@@ -100,7 +100,15 @@ pub fn review(store: AnyStore, address: &Address, asked: Review, clock: Clock) -
         ));
     }
     let seal_key = settings::folder()?.join("seal");
-    let options = Options { port: 0, by: by.clone(), store: name(place)?, utc_offset, seal_key, files };
+    let options = Options {
+        port: 0,
+        by: by.clone(),
+        store: name(place)?,
+        utc_offset,
+        seal_key,
+        files,
+        mandate: factkeep_team::mandate_from,
+    };
     let store = Decides::new(store, &by, clock)?;
     let app =
         start(Arc::new(store), options).map_err(|error: StartError| Error::Invalid(error.to_string()))?;

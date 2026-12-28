@@ -1,0 +1,215 @@
+# Verification
+
+## Part 1: the folder
+
+### Red first
+
+The tests of the scenarios are in `crates/team/tests/folders.rs`, `crates/team/tests/costs.rs` and `crates/cli/tests/server/mandates.rs`. The shapes in the contract changed in the same step, so the tests could not be compiled against the code from before. Their first run against the new code was red in five places, each in memory and in SQLite:
+
+```text
+test a_file_changed_since_they_looked::memory ... FAILED
+test an_old_name_is_used_again::memory ... FAILED
+test it_goes_away_and_comes_back::memory ... FAILED
+test one_is_left_from_a_trial::memory ... FAILED
+test the_words_promise_more::memory ... FAILED
+test result: FAILED. 30 passed; 10 failed; 20 ignored; 0 measured; 0 filtered out
+```
+
+| Test | What it found | Mended in |
+| --- | --- | --- |
+| `a_file_changed_since_they_looked` | A yes to version 1 was taken although version 2 was there | `reviewing.rs`: a yes to a mandate names the newest version |
+| `it_goes_away_and_comes_back` | An agent could put an approved mandate into the trash | `mandates/files.rs` and the list of what only a person does |
+| `an_old_name_is_used_again` | The test itself: a page at an address that another one left is written as a new one | The test |
+| `one_is_left_from_a_trial` | The test itself: no store takes a fact at `sys/mandates` any more, so it cannot be made there | The test has a store with one from before |
+| `the_words_promise_more` | The test itself: without `over_people`, a price that a person settled always waits | The test |
+
+One more was found by reading, and has its line in `it_goes_away_and_comes_back`: an agent could put a page without files over a mandate and into the trash in one step.
+
+`cargo test -p factkeep-core -p factkeep-team`: 1,374 passed, 0 failed.
+
+### Not done yet
+
+- The tests of the server and of the command need a slot on this computer, so 1.5, 1.7 and 1.10 stay open until they ran. "A copy at the edge" is among them, in `edges.rs`.
+
+### What a save costs
+
+`cargo test --release -p factkeep-team --test costs -- --ignored --nocapture`, 1,000 saves below `shop` in memory:
+
+| Mandates | Time before | Calls before | Time after | Calls after |
+| --- | --- | --- | --- | --- |
+| none | 339.956 ms | 6 | 695.764 ms | 8 |
+| 1 for `shop` | 1.050 s | 9 | 1.253 s | 8 |
+| 100 for `shop` | 1.996 s | 108 | 2.129 s | 8 |
+| 100 for `money` | 567.868 ms | 8 | 682.214 ms | 8 |
+
+"Calls" are calls of the store for each save. The computer was busy with other builds during the second run (load 12 to 14), so its times are not comparable to the percent. The calls are. A space without a mandate pays two calls more for each save, because a mandate can now also stand in each place above the fact, and one look goes to each. `a_save_does_not_read_the_files` holds that no file is read, and that 100 cost as many calls as one.
+
+## Part 2: nesting
+
+### Red first
+
+The tests of the team, with the new shapes in place and the old rule. Each of the 13 failed in memory and in SQLite:
+
+```text
+test a_yes_to_an_inner_mandate_is_not_missed ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test an_inner_one_is_taken_away::memory ... FAILED
+test at_most_four_deep::memory ... FAILED
+test one_is_tried_where_it_would_stand::memory ... FAILED
+test tea_is_stricter::memory ... FAILED
+test the_day_is_full_outside::memory ... FAILED
+test the_file_of_the_inner_one_is_damaged::memory ... FAILED
+test the_inner_one_is_paused::memory ... FAILED
+test the_inner_one_waits_for_its_yes::memory ... FAILED
+test the_last_day_of_the_inner_one_is_over::memory ... FAILED
+test the_outer_one_covers_less::memory ... FAILED
+test the_outer_one_is_paused::memory ... FAILED
+test the_yes_to_the_inner_one_is_taken_back::memory ... FAILED
+test what_both_accepted_goes_back_from_each::memory ... FAILED
+test result: FAILED. 41 passed; 26 failed; 33 ignored; 0 measured; 0 filtered out; finished in 2.43s
+```
+
+The rule in the core and its tests in `crates/core/src/mandates/nested.rs` were written together, so they have no red run. `one_more_inside_never_accepts_more` puts one more mandate into 50,000 random trees.
+
+### What else came up
+
+`between.rs` read all files through a reader that gave the same text for each. So since part 1 the mandate in `a_decision_and_a_mandate_never_cross` could not be read, and that test proved nothing. The reader now gives the real file, and the test asks that a mandate answered about the new version.
+
+### Rules that the plan left open
+
+- Two inner ones beside each other that both cover a change must both say yes. If one yes were enough, a second inner one could let through what the first holds.
+- An inner one that cannot be read holds all that the one around it covers, because nobody can tell what it is about.
+- What several accepted together counts for each of them, and each can take it back.
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,522 passed, 0 failed.
+
+## Part 3: who hands one in (3.1 to 3.3)
+
+### Red first
+
+`cargo test -p factkeep-team --test handing_in`, with the new fields in place and nothing that fills them:
+
+```text
+test a_plugin_with_a_broken_mandate::memory ... FAILED
+test the_name_is_taken_by_one_that_waits::memory ... FAILED
+test a_plugin_brings_two::memory ... FAILED
+test an_agent_had_several_sentences::memory ... FAILED
+test a_plugin_brings_a_name_that_is_taken::memory ... FAILED
+test the_plugin_is_gone::memory ... FAILED
+test the_plugin_gets_a_new_version::memory ... FAILED
+test the_name_is_taken_by_one_that_waits::sqlite ... FAILED
+test a_plugin_with_a_broken_mandate::sqlite ... FAILED
+test a_plugin_brings_two::sqlite ... FAILED
+test the_plugin_gets_a_new_version::sqlite ... FAILED
+test the_plugin_is_gone::sqlite ... FAILED
+test a_plugin_brings_a_name_that_is_taken::sqlite ... FAILED
+test an_agent_had_several_sentences::sqlite ... FAILED
+thread 'a_plugin_with_a_broken_mandate::memory' panicked at crates/team/tests/handing_in.rs:157:97:
+called `Result::unwrap_err()` on an `Ok` value: 1
+thread 'the_name_is_taken_by_one_that_waits::memory' panicked at crates/team/tests/handing_in.rs:200:9:
+assertion `left == right` failed
+  left: ("conflict", None)
+ right: ("name_taken", Some(Dependency { key: Key("shop/mandates/stock"), version: Version(1), id: None }))
+thread 'a_plugin_brings_two::memory' panicked at crates/team/tests/handing_in.rs:91:5:
+  left: []
+ right: [Dependency { key: Key("shop/mandates/stock"), version: Version(1), id: None }, Dependency { key: Key("shop/mandates/tea-prices"), version: Version(1), id: None }]
+thread 'an_agent_had_several_sentences::memory' panicked at crates/team/tests/handing_in.rs:175:5:
+thread 'a_plugin_brings_a_name_that_is_taken::memory' panicked at crates/team/tests/handing_in.rs:149:57:
+called `Result::unwrap_err()` on an `Ok` value: Decided { at: Dependency { key: Key("sys/reviews/shop/plugins/feeds/decision"), version: Version(1), id: None }, opened: [], begun: [], opened_tasks: [], begun_tasks: [], stands: None, mandates: [] }
+thread 'the_plugin_is_gone::memory' panicked at crates/team/tests/handing_in.rs:137:40:
+called `Result::unwrap()` on an `Err` value: NotFound(Key("shop/mandates/tea-prices"))
+thread 'the_plugin_gets_a_new_version::memory' panicked at crates/team/tests/handing_in.rs:110:40:
+thread 'the_name_is_taken_by_one_that_waits::sqlite' panicked at crates/team/tests/handing_in.rs:200:9:
+thread 'a_plugin_with_a_broken_mandate::sqlite' panicked at crates/team/tests/handing_in.rs:157:97:
+thread 'a_plugin_brings_two::sqlite' panicked at crates/team/tests/handing_in.rs:91:5:
+thread 'the_plugin_gets_a_new_version::sqlite' panicked at crates/team/tests/handing_in.rs:110:40:
+thread 'the_plugin_is_gone::sqlite' panicked at crates/team/tests/handing_in.rs:137:40:
+thread 'a_plugin_brings_a_name_that_is_taken::sqlite' panicked at crates/team/tests/handing_in.rs:149:57:
+thread 'an_agent_had_several_sentences::sqlite' panicked at crates/team/tests/handing_in.rs:175:5:
+test result: FAILED. 0 passed; 14 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.23s
+```
+
+Four more tests in the same file came after the code, for what I met while writing it: a mandate of a plugin that a person moved, an agent that says a plugin brought its mandate, a task that needs a yes, and a task from before with the old words. They have no red run.
+
+### Rules that the plan left open
+
+- **A plugin leaves alone what did not change.** If a mandate is as the plugin brought it last, a new yes to the plugin hands in nothing, also if a person changed or refused that mandate since.
+- **One that a person moved** to another `mandates` gets its new version there. One that a person put away, out of every `mandates`, gets none.
+- **If one name is taken,** the whole yes to the plugin is refused, and nothing is written.
+- **Only a version that no agent wrote** can say that it came with a plugin.
+- **A mandate is never a draft,** also from an agent on trial or for a task that needs a yes. It waits where it stands, so one yes is enough.
+- **A write without the version that its author saw** is refused at a taken name, as a push is.
+
+### Not done here
+
+- Who may not see the mandate that has the name should get an address with a random ending. That needs the walls, so it waits with 3.4.
+- `mandate suggest` answers with the address in `mandate`. A push over HTTP or MCP answers with it in `written`, as for all else.
+
+### Runs
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,535 passed, 1 failed. The one was `over_a_file` in `random.rs`: "too little happened: 360 claims, 39 finished, 0 writes in a scope". That test asks that chance gave at least one such write. It passed in three runs after that, with nothing changed.
+
+`cargo test -p factkeep-app -p factkeep-review -p factkeep-mcp -p factkeep-store-remote -p factkeep-contract`: 461 passed, 0 failed. Clippy on the whole workspace and `cargo xtask check` found nothing. `cargo test -p factkeep` did not run, so 3.1 and 3.3 stay open.
+
+## Part 4: the page
+
+Code and tests were written together, so this part has no red run. The spec for `trust-page` came before the code of the page.
+
+- `change_mandate` in the team changes the file where the property stands, so remarks stay. It takes the version that the person saw. The new version waits, also when a person who may approve made it.
+- The page sends nothing before "Save". While something is not saved, nobody can say yes to that version.
+- A try now says where the mandate stands. Without that, an inner one was tried as if nothing stood around it.
+- Sentences changed as the review of the look asked, also three that the core writes and one test that quoted the old end.
+
+### Runs
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,547 passed, 1 failed. The one quoted the old sentence. With the quote mended, `cargo test -p factkeep-core --lib -p factkeep-app`: 330 passed, 0 failed.
+
+`vitest run app client design`: 214 passed. Clippy on the whole workspace, `tsc`, and `cargo xtask check` found nothing.
+
+The walks in the browser and `cargo test -p factkeep` did not run. The samples in `shapes.test.ts` were written by hand, and only that second run compares them with the server. So 4.2 and 4.3 stay open.
+
+## The names, the links and the page above
+
+### Red first
+
+`cargo test -p factkeep-team --test handing_in`, with the new fields in place and the title as it was stored:
+
+```text
+test a_mandate_is_called_by_its_title::memory ... FAILED
+test a_plugin_brings_the_titles_too::memory ... FAILED
+test a_mandate_is_called_by_its_title::sqlite ... FAILED
+test a_plugin_brings_the_titles_too::sqlite ... FAILED
+thread 'a_mandate_is_called_by_its_title::memory' panicked at crates/team/tests/handing_in.rs:355:5:
+assertion `left == right` failed: a name for programs is no title
+  left: "tea-prices"
+ right: "Tea prices"
+thread 'a_plugin_brings_the_titles_too::memory' panicked at crates/team/tests/handing_in.rs:396:5:
+assertion `left == right` failed
+  left: ["stock", "tea-prices"]
+ right: ["Stock", "Prices from Harbour Roast"]
+test result: FAILED. 26 passed; 4 failed; 15 ignored; 0 measured; 0 filtered out
+```
+
+The title from a folder, the sentence about two inner ones and the page have no red run: code and test were written together.
+
+### A page above a mandate
+
+`a_page_above_it_goes_away_and_comes_back` and `an_agent_moves_a_page_above_it` passed at once, with no change to the code. The trash takes one page and nothing below it, so the mandate stays where it is, with its yes. A move asks about each page that goes along, so an agent that takes the mandate with it is refused with its name. If `keep-one-tree` lets the trash take what is below, the first of the two turns red.
+
+### Runs
+
+After the merge of the seventh join (e5190206): `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,687 passed, 0 failed. `vitest run`: 474 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing.
+
+`cargo test -p factkeep` and the walks did not run. Two walks are new: `another_title_waits_for_its_yes` and `each_way_to_a_mandate_leads_to_its_page`. The samples in `shapes.test.ts` got the titles by hand.
+
+### What an agent changed before a person
+
+The lead asked for this case. The limits already said what they were, but nothing named a check that goes. Red first, `vitest run app/trust/telling.test.ts` with a function that finds nothing:
+
+```text
+FAIL  app/trust/telling.test.ts > a yes names each check that goes or comes, and other words
+AssertionError: expected { gone: [], come: [], …(1) } to deeply equal { gone: [ { …(2) } ], come: [], …(1) }
+Tests  1 failed | 8 passed (9)
+```
+
+`a_person_changes_what_an_agent_changed` in the team passed at once: both versions were already told whole. The walk `what_an_agent_changed_is_told_beside_my_own_change` did not run.

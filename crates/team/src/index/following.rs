@@ -2,12 +2,34 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Drafted, FactId, Key, Run, Stands, State, StepOf, Steps, Timestamp};
-use factkeep_core::{RunStage, StepStage, Turn, run_stage, work_stage};
+use factkeep_contract::{
+    Dependency, Drafted, FactId, Key, MAX_KEY, Mandate, PageStep, Run, Stands, State, StepOf, Steps,
+    Timestamp,
+};
+use factkeep_core::{
+    RunStage, Signs, StepStage, Turn, has_power, is_left_out, nobody_signs, signed_at, step_is_over,
+    work_stage,
+};
 
-use super::{Entry, Index};
+use super::{Entry, Index, below};
 use crate::members::is_an_agent;
 use crate::shapes::{PageAt, RunIs, ToSign, WaitsForMe, WorkAt};
+
+/// Who signs what a step of work that follows a page made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Signer {
+    /// No yes comes after it.
+    Nobody,
+    /// The person whose step this is. It is not over yet.
+    Later(Key),
+    /// The yes was given already, or the work was stopped before it.
+    Past,
+}
+
+/// Whether agents would work by a new page below this one.
+fn gives_power_below(page: &Key) -> bool {
+    has_power(&below(page.as_str(), "work"))
+}
 
 impl Index {
     /// Why no agent gets this step of work that follows a page: its words name nobody, or somebody who has left since.
@@ -22,23 +44,59 @@ impl Index {
         is_out.then(|| format!("`{agent}` has left the team, so a person must say who does this step"))
     }
 
-    /// Whether a person still signs what this task makes. `None` means that it is no step of work that follows a page.
-    pub fn is_signed_later(&self, task: &Key) -> Option<bool> {
-        let entry = self.tasks.get(task)?;
-        let step = entry.step.as_ref().filter(|step| !step.part)?;
-        let run = self.runs.get(&step.run).filter(|run| run.page.is_some())?;
-        let signs = |(name, _, other): &(&str, &Key, &Entry)| {
-            other.number > entry.number
-                && other.step.as_ref().is_some_and(|step| step.is_yes)
-                && other.state != State::Done
-                && !run.skipped.contains_key(*name)
+    /// Whether this step ends only by the hand of the person whom it names. A claim would let the login of a computer do it,
+    /// which has the name of that person.
+    pub fn is_by_hand(&self, step: &StepOf, agent: Option<&Key>) -> bool {
+        let follows_a_page = || self.runs.get(&step.run).is_some_and(|run| run.page.is_some());
+        !step.part && agent.is_some_and(|agent| !is_an_agent(agent)) && follows_a_page()
+    }
+
+    fn stand(&self, run: &Run, steps: &[(&str, &Key, &Entry)]) -> Vec<Signs> {
+        let one = |(name, _, entry): &(&str, &Key, &Entry)| Signs {
+            is_yes: entry.step.as_ref().is_some_and(|step| step.is_yes),
+            is_left_out: is_left_out(&entry.state, run.skipped.contains_key(*name)),
         };
-        Some(run.stopped.is_none() && self.main_steps(run).iter().any(signs))
+        steps.iter().map(one).collect()
+    }
+
+    /// Who signs what this task makes. What a step split off belongs to the yes of that step. `None` means that it is no
+    /// task of work that follows a page.
+    pub fn signer(&self, task: &Key) -> Option<Signer> {
+        let step = self.tasks.get(task)?.step.as_ref()?;
+        let run = self.runs.get(&step.run).filter(|run| run.page.is_some())?;
+        if run.stopped.is_some() {
+            return Some(Signer::Past);
+        }
+        let steps = self.main_steps(run);
+        let at = steps.iter().position(|(name, ..)| *name == step.name)?;
+        Some(match signed_at(&self.stand(run, &steps), at).map(|yes| steps[yes]) {
+            None => Signer::Nobody,
+            Some((.., yes)) if yes.state == State::Done => Signer::Past,
+            Some((_, yes, _)) => Signer::Later(yes.clone()),
+        })
+    }
+
+    /// What to say of these steps if nobody signs what some of them make, before a person says yes to them.
+    pub fn nobody_signs(&self, steps: &[PageStep]) -> Option<String> {
+        let stand: Vec<Signs> =
+            steps.iter().map(|step| Signs { is_yes: step.is_yes, is_left_out: false }).collect();
+        let stays = steps.iter().enumerate().filter_map(|(at, step)| {
+            let to = self.page_with(step.to.as_ref()?)?;
+            (signed_at(&stand, at).is_none() && gives_power_below(&to)).then(|| {
+                format!(
+                    "What step {} makes stays with the work until a person puts it somewhere: nobody signs after it, and \
+                     agents work by what stands below `{to}`.",
+                    at + 1
+                )
+            })
+        });
+        let all: Vec<String> = nobody_signs(steps).map(str::to_owned).into_iter().chain(stays).collect();
+        (!all.is_empty()).then(|| all.join(" "))
     }
 
     /// Where a draft of this step goes: where a person said, or else below the page that the approved words name. If it
     /// cannot go there, this says why.
-    pub fn goes_to(&self, step: &StepOf, draft: &Drafted) -> (Option<Key>, Option<String>) {
+    pub fn goes_to(&self, step: &StepOf, draft: &Drafted, signer: &Signer) -> (Option<Key>, Option<String>) {
         if let Some(chosen) = &draft.chosen {
             return (chosen.place.clone(), None);
         }
@@ -47,52 +105,72 @@ impl Index {
         let Some(page) = self.page_with(to) else {
             return stays("the page where it should go is in the trash or gone");
         };
+        if *signer == Signer::Nobody && gives_power_below(&page) {
+            return stays(&format!("nobody signs this, and agents work by what stands below `{page}`"));
+        }
         let name = draft.place.as_str().rsplit('/').next().unwrap_or_default();
         match Key::parse(&format!("{page}/{name}")) {
-            Ok(place) => (Some(place), None),
-            Err(_) => stays("its address there would be too long"),
+            Ok(place) if place.as_str().len() <= MAX_KEY => (Some(place), None),
+            _ => stays("its address there would be too long"),
         }
     }
 
     /// The pages that a step made, and where each goes. One that nobody signs any more goes nowhere by itself.
     pub(super) fn made(&self, task: &Key, entry: &Entry) -> Vec<ToSign> {
-        let is_signed = self.is_signed_later(task) == Some(true);
+        let signer = self.signer(task).unwrap_or(Signer::Past);
         let made = |output: &Dependency| {
             let page = self.pages.get(&output.key).filter(|page| !page.trashed)?;
             let draft = entry.drafts.iter().find(|draft| draft.key == output.key);
+            // It waits where its agent put it, for whoever sees there what it means.
+            let own = Mandate::is_place(&output.key)
+                .then(|| "a mandate needs a yes of its own, at the place where it stands".to_owned());
             let (place, why) = draft
                 .zip(entry.step.as_ref())
-                .map_or((None, None), |(draft, step)| self.goes_to(step, draft));
+                .map_or((None, None), |(draft, step)| self.goes_to(step, draft, &signer));
             Some(ToSign {
                 what: Dependency::new(output.key.clone(), page.version),
                 title: page.title.clone(),
                 is_draft: draft.is_some(),
-                place: place.filter(|_| is_signed),
+                place: place.filter(|_| matches!(signer, Signer::Later(_))),
                 chosen_by: draft.and_then(|draft| Some(draft.chosen.as_ref()?.by.clone())),
-                why,
+                why: why.or(own),
             })
         };
         entry.outputs.iter().filter_map(made).collect()
     }
 
+    /// The same for all that a step split off.
+    pub(super) fn made_by_parts(&self, step: &StepOf, only_done: bool) -> Vec<ToSign> {
+        let is_its = |(_, part): &(&Key, &Entry)| {
+            (!only_done || part.state == State::Done)
+                && part.step.as_ref().is_some_and(|part| part.part && part.name == step.name)
+        };
+        self.steps_of(&step.run).filter(is_its).flat_map(|(key, part)| self.made(key, part)).collect()
+    }
+
     /// What the next yes of this work is about, if that is what comes next.
     pub(super) fn to_sign(&self, run: &Run, now: Timestamp) -> Vec<ToSign> {
         let steps = self.main_steps(run);
-        let is_over =
-            |name: &str, entry: &Entry| entry.state == State::Done || run.skipped.contains_key(name);
-        let is_yes = |entry: &Entry| entry.step.as_ref().is_some_and(|step| step.is_yes);
-        let Some(next) = steps.iter().position(|(name, _, entry)| !is_over(name, entry)) else {
+        let stand = self.stand(run, &steps);
+        let is_over = |(name, _, entry): &(&str, &Key, &Entry)| {
+            step_is_over(&entry.state, run.skipped.contains_key(*name))
+        };
+        let Some(next) = steps.iter().position(|step| !is_over(step)) else {
             return Vec::new();
         };
         let (_, task, entry) = steps[next];
-        let waits = matches!(self.turn(task, entry, now), Turn::Blocked(_));
-        if run.page.is_none() || run.stopped.is_some() || !is_yes(entry) || waits {
+        let waits = matches!(self.turn(task, entry, now), Turn::Blocked(_))
+            || steps[..next].iter().any(|(.., entry)| !self.waits_for_yes(entry).is_empty());
+        if run.page.is_none() || run.stopped.is_some() || !stand[next].is_yes || waits {
             return Vec::new();
         }
-        let first = steps[..next].iter().rposition(|(.., entry)| is_yes(entry)).map_or(0, |last| last + 1);
-        let since = steps[first..next].iter().filter(|(name, ..)| !run.skipped.contains_key(*name));
+        let its = steps.iter().enumerate().filter(|(at, _)| signed_at(&stand, *at) == Some(next));
+        let made = its.flat_map(|(_, (_, task, entry))| {
+            let parts = entry.step.iter().flat_map(|step| self.made_by_parts(step, true));
+            self.made(task, entry).into_iter().chain(parts)
+        });
         let (mut all, mut order) = (BTreeMap::new(), Vec::new());
-        for one in since.flat_map(|(_, task, entry)| self.made(task, entry)) {
+        for one in made.filter(|one| !Mandate::is_place(&one.what.key)) {
             let key = one.what.key.clone();
             if all.insert(key.clone(), one).is_none() {
                 order.push(key);
@@ -126,7 +204,10 @@ impl Index {
         let mut steps = steps.map(|(place, (name, key, entry))| {
             (place, self.stage(&self.turn(key, entry, now), entry), name, entry)
         });
-        steps.find(|(_, stage, ..)| !matches!(stage, StepStage::Passed | StepStage::Skipped))
+        steps.find(|(_, stage, name, entry)| {
+            // A step that is done still waits if a person has to approve what it gave.
+            *stage == StepStage::Undecided || !step_is_over(&entry.state, run.skipped.contains_key(*name))
+        })
     }
 
     /// Who has this step, if anyone.
@@ -154,10 +235,7 @@ impl Index {
     }
 
     fn goes_on(&self, run: &Run, now: Timestamp) -> bool {
-        let steps = self.main_steps(run).into_iter();
-        let stages: Vec<_> =
-            steps.map(|(_, key, entry)| self.stage(&self.turn(key, entry, now), entry)).collect();
-        run_stage(run.stopped.is_some(), &stages) == RunStage::Going
+        self.run_stage(run, now) == RunStage::Going
     }
 
     /// For each work with these steps that goes on: the version of the steps that it began with, and the place of the step

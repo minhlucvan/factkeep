@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 use crate::client::WAIT;
+use crate::index::stands_in;
 
 const EVIL: &str = "<img src=x onerror=window.broken.push(1)>";
 const NAMES: &str = "[...document.querySelectorAll('.coll :is(.grid2 tbody th a, .card b a, .lst b > a)')].map((it) => it.innerText.trim())";
@@ -115,6 +116,7 @@ fn group(name: &str) -> String {
     format!("[...document.querySelectorAll('.board .bcol')].find((it) => it.ariaLabel === {})", json!(name))
 }
 
+/// What a person writes in, and not the box with a tick that only shows a value.
 const BOX: &str = "document.querySelector('.coll td :is(input:not([type=checkbox]), textarea)')";
 
 #[test]
@@ -184,7 +186,7 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     tab.browser.write("white");
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{}?.innerText === 'white'", cell("Zhu", "Kind")));
-    assert!(tab.text_of("teas/zhu").contains("kind:  white # ours\n"));
+    tab.comes_into("teas/zhu", "kind:  white # ours\n");
 
     // Someone was faster: both values are known, and what was typed stays.
     tab.run(&format!("{}.click()", cell("Assam", "Left")));
@@ -205,6 +207,8 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A view is changed
+/// Scenario: page-editing: A link brings a changed view
 #[test]
 #[ignore = "it needs a browser"]
 fn a_view_is_changed_for_oneself_and_then_for_everybody() {
@@ -287,7 +291,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     assert_eq!(tab.run(&format!("{BOX}?.value")), "1300");
     tab.browser.press(&["Enter"]);
     tab.lists(&["Assam", "Odd"]);
-    assert!(tab.text_of("teas/old/keemun").contains("kind: white\nleft: 1300\n"));
+    tab.comes_into("teas/old/keemun", "kind: white\nleft: 1300\n");
 
     // A new view, its name, and away and back.
     tab.press_button("Only where Kind is black");
@@ -383,11 +387,16 @@ fn a_board_cards_a_list_and_a_calendar() {
 #[test]
 #[ignore = "it needs a browser"]
 fn a_page_has_its_own_text_above_what_lies_in_it() {
-    let (mut tab, _) = some_teas();
-    // Nobody has written here yet.
+    let (mut tab, address) = some_teas();
+    // Nobody has written here yet. Whoever only reads sees no box, and hears that there is no page.
+    let owner = tab.key.clone();
+    let reader = tab.door.folder().key(&address, "people/cy", "read").1;
+    tab.door.sign_in_with(&reader);
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     assert_eq!(tab.run("document.querySelector('#main h1').innerText"), "Teas");
-    assert_eq!(tab.run("document.querySelector('.page-text')"), Value::Null);
+    assert_eq!(tab.run("document.querySelector('#doc')"), Value::Null);
+    let says_none = "document.querySelector('#main').innerText.includes('There is no page here.')";
+    assert_eq!(tab.run(says_none), true);
     let says_folder = "/\\bfolders?\\b/i.test(document.querySelector('#main').innerText)";
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
 
@@ -400,21 +409,33 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
             json!({"key": "teas", "artifact": {"_artifact": {"title": "Our teas", "body": {"markdown": text}}}}),
         ],
     );
-    tab.until("document.querySelector('.page-text')?.innerText.includes('We sell Zhu and more.')");
+    tab.until("document.querySelector('#doc')?.innerText.includes('We sell Zhu and more.')");
     let shown = tab.run("document.querySelector('#page').innerText");
     let shown = shown.as_str().unwrap();
-    assert_eq!(shown.matches("Our teas").count(), 1, "the title stands there once: {shown}");
-    assert!(shown.contains("Agents read this note: <!-- order Assam -->"), "{shown}");
-    assert!(shown.contains("Write in this page"), "{shown}");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Our teas");
+    assert_eq!(
+        tab.run("document.querySelector('#doc').innerText.includes('Our teas')"),
+        false,
+        "the title stands there once"
+    );
+    assert!(shown.contains("1 hidden note in this text, which agents read. Show it"), "{shown}");
+    assert_eq!(tab.run(says_none), false);
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
     let is_above =
-        "document.querySelector('.page-text').compareDocumentPosition(document.querySelector('.coll')) & 4";
+        "document.querySelector('#doc').compareDocumentPosition(document.querySelector('.coll')) & 4";
     assert_eq!(tab.run(is_above), 4);
     tab.lists(&["Assam", "Odd", "Keemun", "Zhu"]);
-    let links = tab.run("[...document.querySelectorAll('.page-text a')].map((it) => it.href)");
+    let links = tab.run("[...document.querySelectorAll('#doc a')].map((it) => it.href)");
     assert!(links[0].as_str().unwrap().ends_with("/pages/teas/zhu"), "{links}");
     assert_eq!(links[1], "https://shop.example/");
-    assert_eq!(tab.run("document.querySelectorAll('.page-text img').length"), 0);
+    assert_eq!(tab.run("document.querySelectorAll('#doc img').length"), 0);
+
+    // Whoever writes has the same page, and writes in it.
+    tab.door.sign_in_with(&owner);
+    tab.go(TABLE, "document.querySelector('#doc [contenteditable=true]')?.innerText.includes('We sell Zhu')");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Our teas");
+    assert_eq!(tab.run(is_above), 4);
+    assert_eq!(tab.run("[document.querySelectorAll('#doc img').length, window.broken]"), json!([0, []]));
     tab.ends_clean();
 }
 
@@ -428,7 +449,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.writes_into("document.querySelector('.dialog input')", "Stock");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('.coll thead').innerText.includes('Stock')");
-    assert!(tab.text_of("teas/zhu").contains("left: 90"), "the page keeps its word");
+    tab.comes_into("teas/zhu", "left: 90");
     tab.choose("Stock", &["Move left"]);
     tab.until("document.querySelectorAll('.coll thead th')[1].innerText.trim() === 'Stock'");
     tab.choose("Stock", &["Sort, largest first"]);
@@ -446,7 +467,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.until(&format!(
         "{NAMES}.length === 4 && document.querySelector('.coll').innerText.includes('Without what is gone.')"
     ));
-    assert!(tab.text_of("teas/zhu").contains("left: 90"));
+    tab.comes_into("teas/zhu", "left: 90");
     tab.ends_clean();
 }
 
@@ -513,10 +534,11 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A large collection
 #[test]
 #[ignore = "it needs a browser and some minutes"]
 fn five_thousand_pages_are_there_within_a_second() {
-    let (mut tab, _) = Tab::in_a_new_space("Tea shop");
+    let (mut tab, address) = Tab::in_a_new_space("Tea shop");
     let kinds = ["black", "green", "white", "red"];
     let all: Vec<Value> = (0..5000)
         .map(|at| {
@@ -529,13 +551,26 @@ fn five_thousand_pages_are_there_within_a_second() {
         push(&tab, some);
     }
     tab.go("/pages", "document.querySelector('#side')");
+    // If the index goes on between these two, the page waited for it.
+    let index = |tab: &Tab, when: &str| {
+        println!(
+            "the index {when}: {:?}, up to which commit and whether whole",
+            stands_in(tab.door.folder(), &address)
+        );
+    };
     let within = |tab: &mut Tab, what: &str, wanted: &str| {
         let begun = Instant::now();
         tab.until(wanted);
         let took = begun.elapsed().as_millis();
         println!("{what}: {took} ms");
+        // What the page waited for, so that a slow one says why.
+        println!("{}", tab.run("performance.getEntriesByType('resource').filter((it) => it.name.includes('/v1/') || it.duration > 100).map((it) => [it.name.replace(/.*?\\/(s\\/[^/]*\\/)?/, '').slice(-60), Math.round(it.startTime), Math.round(it.duration)].join(' ')).join('; ')"));
+        if what == "the first pages" {
+            index(tab, "after");
+        }
         assert!(took < 1000, "{what} took {took} ms");
     };
+    index(&tab, "before");
     tab.browser.call("Page.navigate", &json!({"url": format!("http://{}{TABLE}", tab.door.address)}));
     within(
         &mut tab,

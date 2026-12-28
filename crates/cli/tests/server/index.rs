@@ -94,8 +94,13 @@ fn forget(folder: &Folder, space: &str) {
 
 /// Up to which commit the file is, and whether that is all.
 fn stands(folder: &Folder) -> Option<(i64, bool)> {
+    stands_in(folder, "acme")
+}
+
+/// The same for any space. It reads the file, because the server waits for the index before it answers.
+pub fn stands_in(folder: &Folder, space: &str) -> Option<(i64, bool)> {
     let index = rusqlite::Connection::open_with_flags(
-        file(folder, "acme"),
+        file(folder, space),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok()?;
@@ -143,25 +148,29 @@ fn a_building_that_was_stopped_goes_on() {
         let server = folder.serve();
         // The first one who asks opens the space. A page opens and is saved, however far the lists are.
         ask(&server, &ana, "/v1/page?key=teas/p7").is(200);
-        server
-            .post(
-                &ana,
-                "/v1/store/commit",
-                &commit(&format!("new/n{was}x{halves}"), &page("New", "bark"), "proposed"),
-            )
-            .is(200);
-        let list = ask(&server, &ana, "/v1/find?words=leaf&limit=1");
-        if list.status == 200 {
-            assert_eq!(list.json()["total"], MANY, "a list came before all pages were in it");
-        } else {
-            list.refused(503, "behind");
-        }
-        // A table comes from the lines in memory, and those are not there before the end either.
-        let table = ask(&server, &ana, "/v1/rows?in=teas&limit=1");
-        if table.status == 200 {
-            assert_eq!(table.json()["total"], MANY, "a table came before all pages were in it");
-        } else {
-            table.refused(503, "behind");
+        // Beginning with the first, each second round asks nothing more, so that it is not done before anyone looks. The
+        // others ask for all else while it builds.
+        if halves % 2 == 1 {
+            server
+                .post(
+                    &ana,
+                    "/v1/store/commit",
+                    &commit(&format!("new/n{was}x{halves}"), &page("New", "bark"), "proposed"),
+                )
+                .is(200);
+            let list = ask(&server, &ana, "/v1/find?words=leaf&limit=1");
+            if list.status == 200 {
+                assert_eq!(list.json()["total"], MANY, "a list came before all pages were in it");
+            } else {
+                list.refused(503, "behind");
+            }
+            // A table comes from the lines in memory, and those are not there before the end either.
+            let table = ask(&server, &ana, "/v1/rows?in=teas&limit=1");
+            if table.status == 200 {
+                assert_eq!(table.json()["total"], MANY, "a table came before all pages were in it");
+            } else {
+                table.refused(503, "behind");
+            }
         }
         // It is killed as soon as it is a little further.
         let now = loop {

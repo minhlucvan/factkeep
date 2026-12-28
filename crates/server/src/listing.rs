@@ -309,7 +309,11 @@ pub(crate) fn leads(
 pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> BTreeMap<Key, String> {
     let title = |known: &Known, key: &Key| Some((key.clone(), known.pages.get(key)?.title.clone()));
     let known = if_known(caller).filter(|_| !keys.is_empty());
-    known.map(|known| keys.iter().filter_map(|key| title(&known, key)).collect()).unwrap_or_default()
+    let mut called: BTreeMap<_, _> =
+        known.map(|known| keys.iter().filter_map(|key| title(&known, key)).collect()).unwrap_or_default();
+    // An approved mandate keeps its name until a person says yes to another one.
+    called.extend(block_on(caller.workspace.team.mandate_titles(keys)).unwrap_or_default());
+    called
 }
 
 /// The sign that stands before the name of a page.

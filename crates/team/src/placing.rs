@@ -7,15 +7,15 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Review, State, Status, Store,
-    Task, Write, mark,
+    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Record, Review, State,
+    Status, Store, Task, Write, mark,
 };
-use serde_json::Value;
 
 use crate::Error;
 use crate::claiming::Holding;
 use crate::following::stand;
-use crate::index::is_below;
+use crate::index::{Signer, is_below};
+use crate::mandates::Brought;
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::team::{Team, is_ours};
 
@@ -36,6 +36,8 @@ pub(crate) struct Placed {
     pub expected: Vec<Expected>,
     /// The page.
     pub stands: Option<Dependency>,
+    /// The mandates that this hands in, if the page is a plugin.
+    pub mandates: Vec<Dependency>,
 }
 
 /// Where this yes puts a draft. `None` means that it is no yes to one.
@@ -78,7 +80,7 @@ impl<S: Store> Team<S> {
         let mut push = push.clone();
         let mut known = Vec::new();
         // In work that follows a page, what an agent calls a new page is no place. A person approved the words that say it.
-        let signed = holding.as_ref().and_then(|holding| self.index().is_signed_later(&holding.key));
+        let signed = holding.as_ref().and_then(|holding| self.index().signer(&holding.key));
         let waits = |holding: &&mut Holding| {
             signed.is_some() || (holding.task.step.is_none() && (holding.task.needs_yes || is_on_trial))
         };
@@ -89,9 +91,9 @@ impl<S: Store> Team<S> {
         }) = holding.filter(waits)
         {
             let answer = question.as_ref().map(|question| question.answer(task));
-            let pages = || push.artifacts.iter().filter(|made| is_page(&made.artifact));
+            let pages = || push.artifacts.iter().filter(|made| is_drafted(made));
             let there = self.newest(pages().map(|made| made.key.clone()).collect()).await?;
-            for made in push.artifacts.iter_mut().filter(|made| is_page(&made.artifact)) {
+            for made in push.artifacts.iter_mut().filter(|made| is_drafted(made)) {
                 let open = |draft: &&Drafted| draft.stands.is_none();
                 // What a person put somewhere is a page now, and the same name means that page.
                 let is_same = |draft: &&Drafted| draft.stays && draft.place == made.key;
@@ -116,8 +118,11 @@ impl<S: Store> Team<S> {
                             stays: signed.is_some(),
                             chosen: None,
                         };
-                        let goes_to = step.as_ref().and_then(|step| self.index().goes_to(step, &draft).0);
-                        match goes_to.filter(|_| signed == Some(false)) {
+                        let nobody = signed.as_ref().filter(|signer| **signer == Signer::Nobody);
+                        let goes_to = step.as_ref().zip(nobody);
+                        let goes_to =
+                            goes_to.and_then(|(step, nobody)| self.index().goes_to(step, &draft, nobody).0);
+                        match goes_to {
                             // Nobody signs, so it goes there at once, as a proposal like each page of an agent.
                             Some(place) if outputs.iter().any(|one| one.key == place) => place,
                             Some(place) => self.free_like(&place)?,
@@ -189,12 +194,11 @@ impl<S: Store> Team<S> {
         let drafts = self.store().history(std::slice::from_ref(&draft.key), At::Latest).await?.pop();
         let mut drafts = drafts.unwrap_or_default().into_iter();
         let record = drafts.find(|record| record.version == draft.version).ok_or_else(missing)?;
-        let (mut writes, mut expected) = self.put_at(who, &record, &place, work.as_ref()).await?;
+        let mut placed = self.put_at(who, &record, &place, work.as_ref()).await?;
         stand(&mut task, draft, &place);
-        writes.push(Write::new(of, task.fact()));
-        expected.push(unmoved);
-        let stands = Some(Dependency::new(place, factkeep_contract::Version(1)));
-        Ok(Placed { writes, expected, stands })
+        placed.writes.push(Write::new(of, task.fact()));
+        placed.expected.push(unmoved);
+        Ok(placed)
     }
 
     /// Writes this version of a draft as a new page, with the yes of this person to it. `work` is the page of the work that
@@ -205,7 +209,7 @@ impl<S: Store> Team<S> {
         record: &Record,
         place: &Key,
         work: Option<&Key>,
-    ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+    ) -> Result<Placed, Error> {
         if is_ours(place) {
             return Err(Error::Invalid(format!("`{place}` belongs to Factkeep: choose another place")));
         }
@@ -220,9 +224,7 @@ impl<S: Store> Team<S> {
         let mut fact = record.fact.clone();
         self.describe(&mut fact, place, work).await?;
         self.files(place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
-        self.is_bundle(place, &fact.value)?;
-        self.is_playbook(place, &fact.value)?;
-        self.is_handbook(place, &fact.value)?;
+        self.fits_its_place(who, place, &fact.value)?;
         let maker = record.by.agent.clone().or_else(|| record.by.person.clone());
         let sources = maker.into_iter().chain([format!("{}@{}", record.key, record.version.0)]);
         fact.evidence.extend(sources.map(|source| Evidence { source, quote: None }));
@@ -233,21 +235,32 @@ impl<S: Store> Team<S> {
             Expected { key: place.clone(), version: None },
             Expected { key: decision.clone(), version: last },
         ]);
-        let yes = approved(who, Dependency::new(place.clone(), factkeep_contract::Version(1)));
-        Ok((vec![Write::new(place.clone(), fact), Write::new(decision, yes)], expected))
+        let stands = Dependency::new(place.clone(), factkeep_contract::Version(1));
+        let brought = self.brought_by(&stands, &fact.value).await?;
+        let mut writes = vec![Write::new(place.clone(), fact)];
+        // A mandate waits there for a yes of its own, after somebody saw what it means at that place.
+        if !Mandate::is_place(place) {
+            writes.push(Write::new(decision, approved(who, stands.clone())));
+        }
+        writes.extend(brought.writes);
+        expected.extend(brought.expected);
+        Ok(Placed { writes, expected, stands: Some(stands), mandates: brought.mandates })
     }
 
-    /// The yes of this person to exactly this version, which must still be the newest.
-    pub(crate) async fn yes_to(&self, who: &Who, record: &Record) -> Result<(Write, Vec<Expected>), Error> {
+    /// The yes of this person to exactly this version, which must still be the newest, with what it hands in.
+    pub(crate) async fn yes_to(&self, who: &Who, record: &Record) -> Result<Brought, Error> {
+        let about = Dependency::new(record.key.clone(), record.version);
         let decision = Review::decision_key(&record.key);
         let decisions = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();
-        let yes = approved(who, Dependency::new(record.key.clone(), record.version));
-        let expected = vec![
+        let mut yes = self.brought_by(&about, &record.fact.value).await?;
+        yes.expected.extend([
             Expected { key: record.key.clone(), version: Some(record.version) },
             Expected { key: decision.clone(), version: decisions.last().map(|record| record.version) },
-        ];
+        ]);
         // Another page stood here, and what people said about it went along.
-        Ok((Write { anew: !record.before.is_empty(), ..Write::new(decision, yes) }, expected))
+        let anew = !record.before.is_empty();
+        yes.writes.push(Write { anew, ..Write::new(decision, approved(who, about)) });
+        Ok(yes)
     }
 
     /// What the approvals of drafts among these writes do. Each draft goes where its agent suggested.
@@ -287,7 +300,7 @@ pub(crate) fn is_draft(key: &Key) -> bool {
     is_below(key, Drafted::SCOPE)
 }
 
-/// Whether this is a page, and not a tip.
-fn is_page(value: &Value) -> bool {
-    mark(value) == Some("_artifact")
+/// Whether this is a page, and not a tip. A mandate waits for a yes where it stands, so it is never a draft before.
+fn is_drafted(Made { key, artifact, .. }: &Made) -> bool {
+    mark(artifact) == Some("_artifact") && !Mandate::is_place(key)
 }

@@ -10,9 +10,9 @@ use factkeep_contract::{
 };
 use factkeep_core::OnlyPeople;
 use factkeep_team::shapes::{
-    Around, ClaimAsk, DecideSteps, Follow, Followed, GiveStep, Held, Judge, PageSteps, PlaceResult, Push,
-    ReadFrom, ReadSteps, Role, RunEvent, RunIs, RunStory, RunsAsk, SeenBy, SendBack, SetMember, Sign, Signed,
-    StepDone, StepIs, Stop, Verdict, Wants, Who, WorkIs,
+    Answer, Around, ClaimAsk, DecideSteps, Follow, Followed, GiveStep, GiveUp, Held, Judge, Made, PageSteps,
+    PlaceResult, Push, ReadFrom, ReadSteps, Role, RunEvent, RunIs, RunStory, RunsAsk, SeenBy, SendBack,
+    SetMember, Sign, Signed, StepDone, StepIs, Stop, Verdict, Wants, Who, WorkIs,
 };
 use factkeep_team::{Error, Someone};
 use serde_json::json;
@@ -79,6 +79,17 @@ over_both! {
     pages_that_can_be_followed
     a_result_gets_the_properties_of_its_list
     a_list_without_them_changes_no_word
+    a_step_for_a_person_is_no_task_to_claim
+    a_skipped_yes_signs_nothing
+    a_part_belongs_to_the_yes_of_its_step
+    a_part_that_ends_late_stays_with_the_work
+    a_place_by_which_agents_work_needs_a_yes
+    the_work_goes_on_without_a_dropped_step
+    a_last_step_that_was_dropped_ends_the_work
+    a_page_with_the_longest_address_stops_nothing
+    no_mandate_signs_a_step
+    a_mandate_from_a_step_waits_where_it_stands
+    a_signed_plugin_brings_its_mandates
 }
 
 const PAGE: &str = "handbook/release";
@@ -1297,6 +1308,7 @@ fn only_whose_step_it_is_sends_back<S: Store>(world: World<S>) {
     for other in [&cleo, &ben(), &agent("builder")] {
         let error = office.send_back(other, &work, "step-1", None).unwrap_err().to_string();
         assert!(error.contains("people/ana"), "{error}");
+        assert!(error.contains(OnlyPeople::SendBack.words()), "{error}");
     }
     let held = {
         office.send_back(&ana(), &work, "step-2", None).unwrap();
@@ -1627,4 +1639,336 @@ fn a_list_without_them_changes_no_word<S: Store>(world: World<S>) {
     let (work, _) = office.at_the_yes();
     office.sign(&ana(), &work, "step-4").unwrap();
     assert_eq!(text_of(&office, "news/fourteen"), "Milk costs 1.20");
+}
+
+/// Scenario: page-runs: A step is for a person
+///
+/// The login of a computer has the name of its person, so a claim would let any agent there do the step.
+fn a_step_for_a_person_is_no_task_to_claim<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    office.page(PAGE, "- Maker: builder\n\n1. Ana tries it on a phone\n2. The maker writes it down");
+    office.read();
+    office.yes(1);
+    let work = office.start("Release 14");
+    assert_eq!(office.stages(&work)[0], StepIs::Ready);
+    assert!(block_on(office.world.team.claim(&ana(), &ClaimAsk::default())).unwrap().is_none());
+    let refused = office.world.claim_named(&ana(), &work.tasks["step-1"]).unwrap_err();
+    assert!(matches!(&refused, Error::NotReady { why, .. } if why.contains("by hand")), "{refused}");
+    office.done(&ana(), &work, "step-1").unwrap();
+    assert!(office.world.claim(&agent("builder")).is_some());
+}
+
+const TWO_YESES: &str = "\
+- Maker: builder
+
+1. The maker plans it, and puts it into [News](../news.md)
+2. Ana signs it
+3. The maker does it
+4. Ana signs it all";
+
+impl<S: Store> Office<S> {
+    fn skip(&self, work: &Followed, step: &str) {
+        let ask =
+            factkeep_team::shapes::Skip { run: work.run.clone(), step: step.into(), why: "Not now".into() };
+        block_on(self.world.team.skip(&ana(), &ask)).unwrap();
+    }
+
+    fn shown(&self, work: &Followed) -> Vec<Dependency> {
+        self.story(work).sign.into_iter().map(|one| one.what).collect()
+    }
+}
+
+/// Scenario: page-runs: An earlier yes was skipped
+fn a_skipped_yes_signs_nothing<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    office.page(PAGE, TWO_YESES);
+    office.read();
+    office.yes(1);
+    let work = office.start("Release 14");
+    let mut gave = office.hand_in("builder", &[("plan", "We do it")]);
+    office.skip(&work, "step-2");
+    gave.extend(office.hand_in("builder", &[("result", "We did it")]));
+    assert_eq!(office.shown(&work), gave);
+    assert_eq!(office.places(&work), [Some("news/plan".into()), None]);
+    assert_eq!(office.sign(&ana(), &work, "step-4").unwrap().line.work.unwrap().stage, WorkIs::Done);
+    assert!(office.world.get("news/plan").is_some());
+}
+
+fn part(name: &str) -> factkeep_team::shapes::NewTask {
+    common::new(name)
+}
+
+/// Scenario: page-runs: A step is split
+fn a_part_belongs_to_the_yes_of_its_step<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    office.hand_in("checker", &[]);
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let push = Push {
+        artifacts: vec![made("fourteen", None, "Milk costs 1.20")],
+        next: vec![part("pictures"), part("words")],
+        ..common::done(&held)
+    };
+    let mut gave = office.world.push(&builder, &push).unwrap().written;
+    let writer = agent("writer");
+    let held = office.world.claim(&writer).unwrap().held;
+    // The other part goes on while Ana signs, and what it has so far is no result yet.
+    let going = office.world.claim(&agent("reader")).unwrap().held;
+    let push = Push { artifacts: vec![made("handbook/early", None, "Half")], ..nothing(Some(&going)) };
+    office.world.push(&agent("reader"), &push).unwrap();
+    let push = Push { artifacts: vec![made("handbook/pictures", None, "A cow")], ..common::done(&held) };
+    gave.extend(office.world.push(&writer, &push).unwrap().written);
+    assert!(gave[1].key.as_str().starts_with("sys/drafts/"), "{gave:?}");
+    assert!(office.world.get("handbook/pictures").is_none(), "an agent chooses no place");
+    assert_eq!(office.shown(&work), gave);
+    assert_eq!(office.places(&work), [Some("news/fourteen".into()), Some("news/pictures".into())]);
+    assert_eq!(office.story(&work).steps[2].made.len(), 3, "the step shows what its parts made");
+    // A person can choose its place too, and nobody signs without it.
+    office.place(&ben(), &work, &gave[1], Some("archive/cow")).unwrap();
+    let less = vec![Signed { key: gave[0].key.clone(), saw: gave[0].version, place: None }];
+    assert!(matches!(office.sign_these(&ana(), &work, "step-4", less), Err(Error::Conflict(_))));
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert!(office.world.get("news/fourteen").is_some());
+    assert_eq!(office.world.get("archive/cow").unwrap().fact.status, Status::Supported);
+}
+
+/// Scenario: page-runs: A step is split
+fn a_part_that_ends_late_stays_with_the_work<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    office.hand_in("checker", &[]);
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let push = Push { next: vec![part("pictures")], ..common::done(&held) };
+    office.world.push(&builder, &push).unwrap();
+    office.sign(&ana(), &work, "step-4").unwrap();
+    let writer = agent("writer");
+    let held = office.world.claim(&writer).unwrap().held;
+    let push = Push { artifacts: vec![made("pictures", None, "A cow")], ..common::done(&held) };
+    let gave = office.world.push(&writer, &push).unwrap().written.remove(0);
+    let late = office.story(&work).steps.remove(2).made.remove(0);
+    assert_eq!((late.what, late.is_draft, late.place), (gave.clone(), true, None));
+    assert!(office.place(&ben(), &work, &gave, Some("news/pictures")).is_err(), "it needs a yes");
+    office.place(&ana(), &work, &gave, Some("news/pictures")).unwrap();
+    assert!(office.world.get("news/pictures").is_some());
+}
+
+/// Scenario: page-runs: Agents work by the place
+fn a_place_by_which_agents_work_needs_a_yes<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    let text =
+        "- Maker: builder\n\n1. The maker writes it, and puts it into [What we check](what-we-check.md)";
+    office.page(PAGE, &format!("{text}\n2. Ana signs it"));
+    assert_eq!(office.read().nobody_signs, None, "the yes puts it there");
+    office.page(PAGE, &text.replace("1. The", "1. Ana signs it\n2. The"));
+    assert!(office.read().nobody_signs.unwrap().contains("step 2"), "this yes comes too early");
+    office.page(PAGE, text);
+    let said = office.read().nobody_signs.unwrap();
+    assert!(said.contains("step 1") && said.contains(CHECKS), "{said}");
+    let waits = office.steps().waits.unwrap();
+    assert_eq!(waits.nobody_signs.as_ref(), Some(&said), "whoever says yes reads it too");
+    office.yes(waits.version.0);
+    let work = office.start("Release 14");
+    let gave = office.hand_in("builder", &[("milk", "Milk is white")]);
+    assert!(gave[0].key.as_str().starts_with("sys/drafts/"), "{gave:?}");
+    let made = office.story(&work).steps.remove(0).made.remove(0);
+    assert!(made.place.is_none() && made.why.as_ref().unwrap().contains(CHECKS), "{made:?}");
+    let place = format!("{CHECKS}/milk");
+    office.place(&ana(), &work, &gave[0], Some(&place)).unwrap();
+    assert!(office.world.get(&place).is_some());
+}
+
+/// Scenario: page-runs: The work goes on without a step
+fn the_work_goes_on_without_a_dropped_step<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let mut gave = office.hand_in("builder", &[("release/all", "Everything")]);
+    let held = office.world.claim(&agent("checker")).unwrap().held;
+    let push = Push { artifacts: vec![made("release/half", None, "Half")], ..nothing(Some(&held)) };
+    let held = office.world.push(&agent("checker"), &push).unwrap().held.unwrap();
+    let drop = GiveUp { held, note: "No phone".into(), drop: true };
+    block_on(office.world.team.give_up(&agent("checker"), &drop)).unwrap();
+    let third = &work.tasks["step-3"];
+    let line = office.story(&work).line.work.unwrap();
+    assert_eq!((line.stage, line.step.as_deref()), (WorkIs::Waits, Some("step-3")));
+    // The dropped step holds nobody up, but the third one is not over.
+    let early = vec![Signed { key: gave[0].key.clone(), saw: gave[0].version, place: None }];
+    let refused = office.sign_these(&ana(), &work, "step-4", early).unwrap_err();
+    assert!(matches!(&refused, Error::NotReady { why, .. } if why.contains("step-3")), "{refused}");
+    assert_eq!(office.world.state(&work.tasks["step-4"]), State::Open);
+    let saw = office.world.get(third.as_str()).unwrap().version;
+    let answer = Answer { task: third.clone(), saw, text: "Go on without it".into(), drop: false };
+    block_on(office.world.team.answer(&ana(), &answer)).unwrap();
+    gave.extend(office.hand_in("builder", &[("fourteen", "Milk costs 1.20")]));
+
+    assert_eq!(office.shown(&work), gave);
+    let today = block_on(office.world.team.today(&ana(), &SeenBy::default())).unwrap();
+    assert!(today.mine.iter().any(|one| one.run == work.run && one.is_yes), "{:?}", today.mine);
+    let error = office.send_back(&ana(), &work, "step-2", None).unwrap_err().to_string();
+    assert!(error.contains("dropped"), "{error}");
+    office.send_back(&ana(), &work, "step-1", None).unwrap();
+    use StepIs::{Blocked, Dropped, Ready, Waiting};
+    assert_eq!(office.stages(&work), [Ready, Dropped, Blocked, Waiting]);
+    office.hand_in("builder", &[]);
+    office.hand_in("builder", &[]);
+    let story = office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!((story.line.stage, story.line.work.unwrap().stage), (RunIs::Skipped, WorkIs::Done));
+    assert!(office.world.get("news/fourteen").is_some());
+}
+
+/// Scenario: page-runs: The work goes on without a step
+fn a_last_step_that_was_dropped_ends_the_work<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    office.page(PAGE, "- Maker: builder\n\n1. The maker does it\n2. The maker tells everyone");
+    office.read();
+    office.yes(1);
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    let held = office.world.claim(&agent("builder")).unwrap().held;
+    let drop = GiveUp { held, note: "Nobody asked".into(), drop: true };
+    block_on(office.world.team.give_up(&agent("builder"), &drop)).unwrap();
+    let story = office.story(&work);
+    assert_eq!((story.line.stage, story.line.work.unwrap().stage), (RunIs::Skipped, WorkIs::Done));
+    assert_eq!(story.steps[1].why.as_deref(), Some("Nobody asked"));
+    assert_eq!(office.steps().beside + office.steps().at.iter().sum::<usize>(), 0);
+}
+
+/// Nothing can stand below such a page, and no program ends because someone asks.
+fn a_page_with_the_longest_address_stops_nothing<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    let long = vec!["a".repeat(factkeep_contract::MAX_KEY / 4 - 1); 4].join("/");
+    office.page(&long, "Long");
+    office.page(PAGE, "- Maker: builder\n\n1. The maker does it, and puts it into [Long](long.md)");
+    let mut around = around();
+    around.links.insert("long.md".into(), key(&long));
+    let ask = ReadSteps { key: key(PAGE), saw: None, is_try: false };
+    let read = block_on(office.world.team.read_steps(&ben(), &ask, &around)).unwrap();
+    assert!(read.steps.steps[0].to.is_some());
+    office.yes(1);
+    let ask = Follow { key: key(PAGE), line: "Release 14".into(), list: Some(key(&long)) };
+    let refused = block_on(office.world.team.follow(&ben(), &ask)).unwrap_err();
+    assert!(refused.to_string().contains("too long"), "{refused}");
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[("tea", "Tea")]);
+    let made = office.story(&work).steps.remove(0).made.remove(0);
+    assert!(made.is_draft && made.why.unwrap().contains("too long"));
+}
+
+/// Says yes to this version of a page as Ana does it in Today.
+fn approve<S: Store>(office: &Office<S>, what: &Dependency) {
+    office.world.judge(what.key.as_str(), what.version.0, Act::Approve);
+}
+
+fn ruling<S: Store>(office: &Office<S>, name: &str) -> Option<factkeep_contract::Ruling> {
+    let record = office.world.get(factkeep_contract::Ruling::key(&key(name)).as_str())?;
+    factkeep_contract::Ruling::read(&record.fact)
+}
+
+/// Scenario: page-runs: A mandate covers the place
+fn no_mandate_signs_a_step<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let terms = json!({"covers": {"scope": "news", "from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    let write = |name: &str, saw, text: &str| {
+        let push = Push { artifacts: vec![made(name, saw, text)], ..nothing(None) };
+        office.world.push(&agent("writer"), &push).unwrap().written.remove(0)
+    };
+    let mandate = Made { artifact: common::mandate(&terms), ..made("mandates/news", None, "") };
+    let push = Push { artifacts: vec![mandate], ..nothing(None) };
+    approve(&office, &office.world.push(&agent("writer"), &push).unwrap().written[0]);
+    write("news/old", None, "Old");
+    assert!(ruling(&office, "news/old").unwrap().accepted, "outside of the work it counts");
+
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    office.hand_in("checker", &[]);
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let pages = vec![made("news/old", Some(1), "Milk costs 1.20"), made("news/fourteen", None, "Fourteen")];
+    let push = Push { artifacts: pages, next: vec![part("pictures")], ..common::done(&held) };
+    let mut gave = office.world.push(&builder, &push).unwrap().written;
+    let writer = agent("writer");
+    let held = office.world.claim(&writer).unwrap().held;
+    let push = Push { artifacts: vec![made("news/cow", None, "A cow")], ..common::done(&held) };
+    gave.extend(office.world.push(&writer, &push).unwrap().written);
+
+    let about = office.world.get(factkeep_contract::Ruling::key(&key("news/old")).as_str()).unwrap();
+    assert_eq!(about.fact.rests_on[0].version, Version(1), "Ana signs this change, so no mandate accepts it");
+    assert!(office.world.get("news/fourteen").is_none() && office.world.get("news/cow").is_none());
+    assert_eq!(office.shown(&work), gave);
+    assert_eq!(office.world.state(&work.tasks["step-4"]), State::Open);
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!(office.world.get("news/fourteen").unwrap().by.person.as_deref(), Some("people/ana"));
+}
+
+/// Scenario: page-runs: An agent hands in a mandate
+fn a_mandate_from_a_step_waits_where_it_stands<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    let mandate = Made { artifact: common::mandate(&terms), ..made("shop/mandates/tea", None, "") };
+    let push = Push { artifacts: vec![made("release/all", None, "All"), mandate], ..common::done(&held) };
+    let gave = office.world.push(&builder, &push).unwrap().written;
+    assert_eq!(gave[1], common::at("shop/mandates/tea", 1));
+    office.hand_in("checker", &[]);
+    office.hand_in("builder", &[]);
+
+    let made = office.story(&work).steps.remove(0).made.remove(1);
+    assert!(made.place.is_none() && made.why.unwrap().contains("a yes of its own"));
+    assert_eq!(office.shown(&work), gave[..1], "the signature is no yes to it");
+    let place = Some(key("shop/mandates/all"));
+    let ask = PlaceResult { run: work.run.clone(), result: gave[0].key.clone(), saw: gave[0].version, place };
+    block_on(office.world.team.place_result(&ben(), &ask)).unwrap();
+    office.sign(&ana(), &work, "step-4").unwrap();
+    for name in ["shop/mandates/tea", "shop/mandates/all"] {
+        assert!(office.world.get(name).is_some());
+        let decision = factkeep_contract::Review::decision_key(&key(name));
+        assert!(office.world.get(decision.as_str()).is_none(), "nobody said yes to {name}");
+    }
+}
+
+/// Scenario: page-runs: A plugin is signed
+fn a_signed_plugin_brings_its_mandates<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    let settings = "name = \"feeds\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[tools.unit]\nabout = \"Is the unit right\"\n\
+                    run = [\"python3\", \"unit.py\"]\n";
+    let folder = |mandate: &str| {
+        let file = format!("mandates/{mandate}/mandate.toml");
+        let words = format!("mandates/{mandate}/README.md");
+        let terms = common::toml(&terms);
+        let files =
+            [("plugin.toml", settings), ("unit.py", "pass"), (file.as_str(), &terms), (&words, "Why.")];
+        common::folder("Feeds", &files)
+    };
+    let new = Made { artifact: folder("tea"), ..made("shop/plugins/feeds", None, "") };
+    let there = Made { artifact: folder("milk"), ..made("news/plugins/feeds", None, "") };
+    let push = Push { artifacts: vec![there], ..nothing(None) };
+    office.world.push(&agent("writer"), &push).unwrap();
+    let there = Made { artifact: folder("milk"), ..made("news/plugins/feeds", Some(1), "") };
+    let there = Made {
+        artifact: {
+            let mut one = there.artifact;
+            one["_artifact"]["title"] = json!("Feeds 2");
+            one
+        },
+        ..there
+    };
+    let push = Push { artifacts: vec![new, there], ..common::done(&held) };
+    let gave = office.world.push(&builder, &push).unwrap().written;
+    office.place(&ben(), &work, &gave[0], Some("shop/plugins/feeds")).unwrap();
+    office.hand_in("checker", &[]);
+    office.hand_in("builder", &[]);
+    office.sign(&ana(), &work, "step-4").unwrap();
+    for name in ["shop/mandates/tea", "news/mandates/milk"] {
+        let mandate = office.world.get(name).unwrap_or_else(|| panic!("{name} was not handed in"));
+        assert_eq!(mandate.fact.status, Status::Proposed);
+    }
 }

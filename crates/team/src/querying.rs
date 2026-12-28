@@ -162,7 +162,8 @@ impl<S: Store> Team<S> {
             return Ok(());
         }
         let read = read_bundle(key, value, |sha256| self.small_file(sha256));
-        read.map(|_| ()).map_err(|problem| Error::Invalid(format!("`{key}`: {problem}")))
+        read.map_err(|problem| Error::Invalid(format!("`{key}`: {problem}")))?;
+        self.carries_mandates(key, value)
     }
 
     /// The version of a bundle that answers: this one, or the newest that a person approved.

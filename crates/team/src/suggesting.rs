@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Record, Review,
-    SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
+    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Record,
+    Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
 };
 use factkeep_core::{
     Approval, NotNow, OnlyPeople, approval, artifacts, asks, asks_the_same, can, judged, verdicts,
@@ -652,9 +652,9 @@ impl<S: Store> Team<S> {
     ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
         let key = &page.key;
         self.files(key, &fact.value).map_err(|problem| Error::Invalid(format!("`{key}`: {problem}")))?;
-        self.is_bundle(key, &fact.value)?;
-        self.is_playbook(key, &fact.value)?;
-        self.is_handbook(key, &fact.value)?;
+        self.fits_its_place(who, key, &fact.value)?;
+        // The yes to a mandate comes after somebody saw what it means as a whole, and never with other words.
+        let approved = approved && !Mandate::is_place(key);
         if approved {
             fact.status = Status::Supported;
         }

@@ -1,4 +1,4 @@
-use factkeep_contract::{Bundle, CommitId, Key, Playbook, Record, Tip, is_rules, is_views};
+use factkeep_contract::{Bundle, CommitId, Key, Mandate, Playbook, Record, Tip, is_rules, is_views};
 
 use crate::HOW_WE_WORK;
 use crate::fixed::{About, listed};
@@ -27,6 +27,8 @@ listed! {
         Agents,
         /// What the team added.
         Plugins,
+        /// What may count without a person.
+        Mandates,
     }
 }
 
@@ -44,6 +46,7 @@ impl Power {
             Self::Rules => "moving the rules of a place",
             Self::Agents => "moving an agent or something that belongs to it",
             Self::Plugins => "moving a plugin",
+            Self::Mandates => "moving a mandate",
         }
     }
 
@@ -52,7 +55,7 @@ impl Power {
     pub fn about(self) -> About {
         match self {
             Self::Agents => About::Agents,
-            Self::Plugins => About::Rights,
+            Self::Plugins | Self::Mandates => About::Rights,
             Self::Handbook
             | Self::Policies
             | Self::HowWeWork
@@ -78,6 +81,7 @@ fn place_of_power(key: &Key) -> Option<(usize, Power)> {
             Playbook::FOLDER => (Power::Playbooks, holds),
             Tip::FOLDER => (Power::Tips, holds),
             Bundle::FOLDER => (Power::Plugins, holds),
+            Mandate::FOLDER => (Power::Mandates, holds),
             HOW_WE_WORK => (Power::HowWeWork, !holds),
             _ => continue,
         };
@@ -152,6 +156,7 @@ mod tests {
             ("types/price", Power::Types),
             ("agents/scout/skills/look", Power::Agents),
             ("plugins/stock", Power::Plugins),
+            ("money/mandates/prices/tea", Power::Mandates),
             // The highest counts: whoever moves it moves all that is in it.
             ("agents/scout/tips/a", Power::Agents),
             ("handbook/how-we-work", Power::Handbook),
@@ -178,6 +183,8 @@ mod tests {
             "sales/eu/tips/round-down",
             "plugins/stock",
             "sales/plugins/stock",
+            "mandates/prices",
+            "sales/mandates/prices/tea",
             "agents/writer",
             "agents/writer/notes",
             "types/product",
@@ -193,6 +200,7 @@ mod tests {
             "how-we-work-2",
             "tips",
             "playbooks",
+            "mandates",
             "sales/tipsy/a",
             "agents-old/writer",
             "people/ana",

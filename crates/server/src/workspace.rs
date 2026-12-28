@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Mandate, Page, Record, Review, Store,
+    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
     StoreError, Suggestion,
 };
 use factkeep_review::Room;
@@ -109,7 +109,10 @@ impl Workspace {
         });
         // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
         let files_at = format!("{place}/v1/files/");
-        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, files_at)));
+        let room = Arc::new(Room::with_proved_authors(
+            factkeep_review::Files::kept(read, files_at),
+            factkeep_team::mandate_from,
+        ));
         let say = move |what: &str| eprintln!("factkeep: workspace {name}: {what}");
         let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
             .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
@@ -282,10 +285,10 @@ impl Guarded {
     }
 
     /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role. Only the rule
-    /// of a folder and a mandate can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a
-    /// person approved it.
+    /// of a folder can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a person
+    /// approved it.
     fn check(&self, key: &Key) -> Result<(), StoreError> {
-        if is_within(key.as_str(), "sys") && !Folder::is_place(key) && !Mandate::is_place(key) {
+        if is_within(key.as_str(), "sys") && !Folder::is_place(key) {
             return Err(StoreError::NotAllowed(not_yours(key.as_str())));
         }
         Ok(())

@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Expected, Fact, Folder, Key, Mandate,
-    Page, Question, Record, Review, Seat, Store, TryState, Version, Write as Written,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Page, Question, Record,
+    Review, Seat, Store, TryState, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
@@ -72,11 +72,11 @@ pub type Answered<T> = Result<T, Box<Refusal>>;
 
 fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     let report = error.report();
-    refusal(report.code, report.message)
+    Box::new(Refusal { taken: report.taken, ..*refusal(report.code, report.message) })
 }
 
 pub fn refusal(code: &str, message: String) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message, current: None, store: None })
+    Box::new(Refusal { code: code.into(), message, current: None, store: None, taken: None })
 }
 
 /// The folder of the files that are too large for a store on this computer. It may not be there yet.
@@ -106,8 +106,7 @@ pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
         || key.as_str().starts_with("sys/tasks/")
         || Drafted::task(key).is_some()
-        || Folder::is_place(key)
-        || Mandate::is_place(key);
+        || Folder::is_place(key);
     has_page.then(|| page(app, key))
 }
 
@@ -319,26 +318,6 @@ impl Office {
             Side::Here { team, who, .. } => block_on(team.undo(who, ask)).map_err(|error| refused(&error)),
             Side::There(client) => client.tell("/v1/do/mandate.undo", ask),
         }
-    }
-
-    /// Hands in the next version of a mandate, and gives its number.
-    pub fn suggest(&self, key: &Key, fact: Fact) -> Result<Version, Problem> {
-        let versions = self.history(key)?.0;
-        let saw = versions.last().map(|record| record.version);
-        let (writes, expected) =
-            (vec![Written::new(key.clone(), fact)], vec![Expected { key: key.clone(), version: saw }]);
-        let versions = match &self.side {
-            Side::Here { team, who, .. } => {
-                block_on(team.write(who, writes, expected)).map_err(|error| refused(&error))?.versions
-            }
-            // The server knows who it is by the key, whatever this says.
-            Side::There(_) => {
-                block_on(self.store.commit(writes, expected, Author::default()))
-                    .map_err(Error::from)?
-                    .versions
-            }
-        };
-        versions.first().copied().ok_or_else(|| Problem::new("storage", "the store named no version"))
     }
 
     pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {

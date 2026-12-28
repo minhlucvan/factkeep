@@ -196,6 +196,7 @@ mod tests {
             checks: Vec::new(),
             sample: false,
             again: None,
+            around: Vec::new(),
             also: Vec::new(),
         };
         let about = |version| Record {

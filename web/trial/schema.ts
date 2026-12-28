@@ -49,6 +49,9 @@ export const SCHEMA: AnyExtension[] = [
     renderHTML: ({ node }: { node: { attrs: { level: number } } }) => [`h${node.attrs.level}`, 0],
   }),
   block("blockquote", "blockquote", "block*", { defining: true }),
+  block("callout", "div", "boxTitle? block*", { defining: true, addAttributes: attrs({ word: "note", tone: null, fold: null, next: null }) }),
+  block("toggle", "div", "boxTitle block*", { defining: true, addAttributes: attrs({ word: "note", tone: null, fold: null, next: null }) }),
+  Node.create({ name: "boxTitle", content: "inline*", defining: true, renderHTML: () => ["div", 0] }),
   block("horizontalRule", "hr", "", { renderHTML: () => ["hr"] }),
   block("codeBlock", "pre", "text*", {
     marks: "",

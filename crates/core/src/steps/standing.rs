@@ -3,7 +3,7 @@
 
 use std::ops::RangeInclusive;
 
-use factkeep_contract::{Key, PageStep};
+use factkeep_contract::{Key, PageStep, State};
 
 use crate::editing::{Kind, Line, Part, Says, parts};
 use crate::{RunStage, StepStage};
@@ -79,6 +79,33 @@ fn add_line(words: &mut String, line: &Line) {
             Says::Wrap | Says::Break => words.push(' '),
         }
     }
+}
+
+/// Whether the work goes on without this step. What it made is then no result, and if it is a yes, nobody gave it.
+pub fn is_left_out(state: &State, skipped: bool) -> bool {
+    skipped || matches!(state, State::Dropped(_))
+}
+
+/// Whether the work has gone past this step.
+pub fn step_is_over(state: &State, skipped: bool) -> bool {
+    *state == State::Done || is_left_out(state, skipped)
+}
+
+/// What decides which yes a step belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Signs {
+    /// Whether the step is the yes of a person.
+    pub is_yes: bool,
+    /// Whether the work goes on without it.
+    pub is_left_out: bool,
+}
+
+/// The place of the yes that is about what the step at `at` made: the first one after it that is not left out. `None` if
+/// nobody signs it, as with a step that is left out itself.
+pub fn signed_at(steps: &[Signs], at: usize) -> Option<usize> {
+    steps.get(at).filter(|step| !step.is_left_out)?;
+    let signs = |step: &Signs| step.is_yes && !step.is_left_out;
+    steps.iter().enumerate().skip(at + 1).find(|(_, step)| signs(step)).map(|(at, _)| at)
 }
 
 /// The steps that are open again when a run at the step `at` is sent back to the step `to`, both counted from 0. `None` if

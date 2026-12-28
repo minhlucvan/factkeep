@@ -142,8 +142,8 @@ fn is_movable(from: &Key, to: &Key) -> Result<(), Error> {
             || FactId::at(key).is_some()
             || key.as_str() == Folder::SCOPE
             || is_below(key, Folder::SCOPE)
-            || key.as_str() == Mandate::SCOPE
-            || is_below(key, Mandate::SCOPE)
+            || key.as_str() == Mandate::OLD
+            || is_below(key, Mandate::OLD)
     };
     match [from, to].into_iter().find(|key| is_fixed(key)) {
         Some(key) => Err(Error::Invalid(format!(

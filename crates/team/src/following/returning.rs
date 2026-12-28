@@ -1,7 +1,7 @@
 //! Sending work back to an earlier step, because something in it is not right.
 
 use factkeep_contract::{Expected, Key, Run, Said, SentBack, State, Store, Task, Version, Write};
-use factkeep_core::opened_again;
+use factkeep_core::{OnlyPeople, is_left_out, opened_again, step_is_over};
 
 use super::doing::Free;
 use crate::Error;
@@ -19,6 +19,12 @@ struct Step {
     task: Task,
 }
 
+impl Step {
+    fn is_left_out(&self, run: &Run) -> bool {
+        is_left_out(&self.task.state, run.skipped.contains_key(&self.name))
+    }
+}
+
 impl<S: Store> Team<S> {
     /// Sends work back from the step that it is at to an earlier one. That step and all after it are open again, and each
     /// keeps what it gave: a new version takes its place when there is one. Needs `work`, and whoever has the step.
@@ -33,9 +39,9 @@ impl<S: Store> Team<S> {
             let Some(again) = to.and_then(|to| opened_again(at, to)) else {
                 return Err(Error::Invalid(no_way_back(&run, &steps, at, &ask.to)));
             };
-            if run.skipped.contains_key(&ask.to) {
+            if steps.iter().any(|step| step.name == ask.to && step.is_left_out(&run)) {
                 return Err(Error::Invalid(format!(
-                    "a person skipped the step `{}`: name another one",
+                    "the step `{}` was skipped or dropped, and the work goes on without it: name another one",
                     ask.to
                 )));
             }
@@ -48,7 +54,7 @@ impl<S: Store> Team<S> {
             let mut writes = Vec::new();
             for step in &mut steps[again] {
                 expected.push(Expected { key: step.key.clone(), version: Some(step.version) });
-                if run.skipped.contains_key(&step.name) {
+                if step.is_left_out(&run) {
                     continue;
                 }
                 let task = &mut step.task;
@@ -101,7 +107,7 @@ impl<S: Store> Team<S> {
             })?;
             return Ok((at, holding.expected()));
         }
-        let is_over = |step: &Step| step.task.state == State::Done || run.skipped.contains_key(&step.name);
+        let is_over = |step: &Step| step_is_over(&step.task.state, run.skipped.contains_key(&step.name));
         let Some(at) = steps.iter().position(|step| !is_over(step)) else {
             return Err(Error::Invalid("this work is done, so nothing goes back: start a new one".into()));
         };
@@ -109,9 +115,10 @@ impl<S: Store> Team<S> {
         if is_an_agent(&who.name) || whose != Some(&who.name) {
             let whose = whose.map_or_else(|| "nobody yet".to_owned(), |name| format!("`{name}`"));
             return Err(Error::Invalid(format!(
-                "the work is at `{}`, which is for {whose}: only whoever has that step sends it back, and an agent names \
-                 its claim",
-                steps[at].name
+                "the work is at `{}`, which is for {whose}: only whoever has that step sends it back. Only a \
+                 person does {}, so an agent names its claim",
+                steps[at].name,
+                OnlyPeople::SendBack.words()
             )));
         }
         let free: Free = self.free_step(&ask.run, &steps[at].name).await?;
@@ -123,7 +130,7 @@ impl<S: Store> Team<S> {
 /// Whoever has only tools learns from this which steps there are.
 fn no_way_back(run: &Run, steps: &[Step], at: usize, to: &str) -> String {
     let now = &steps[at].name;
-    let earlier = steps[..at].iter().filter(|step| !run.skipped.contains_key(&step.name));
+    let earlier = steps[..at].iter().filter(|step| !step.is_left_out(run));
     let earlier: Vec<String> = earlier.map(|step| format!("`{}` ({})", step.name, step.task.title)).collect();
     if earlier.is_empty() {
         return format!("the work is at `{now}`, and there is no earlier step to which it could go back");

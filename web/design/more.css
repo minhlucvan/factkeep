@@ -21,6 +21,32 @@
   outline: 2px solid var(--act);
   outline-offset: 1px;
 }
+/* The design has both in one element, and the text of the editor has them in two. */
+.fact:has(> .new) {
+  box-shadow: 0 2px 0 light-dark(#b26a00, #f0b429);
+}
+/* A value and a link that one presses in a text, as the design has them there. */
+button:is(.fact, .men) {
+  font: inherit;
+  text-align: start;
+}
+/* A table that is wider than its page shows on its side that it goes on. The ground covers the shadow at the end. */
+:is(.tableWrapper, .page-table) {
+  background:
+    linear-gradient(to left, var(--bg) 14px, transparent) right / 40px 100% local no-repeat,
+    linear-gradient(to left, var(--shadow), transparent) right / 14px 100% scroll no-repeat;
+}
+/* The design gives all columns the same part of the page. With many of them each word would break, so the table gets more
+ * room than the page has, and moves by itself. */
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(8)) {
+  min-width: 56rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(12)) {
+  min-width: 96rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(20)) {
+  min-width: 180rem;
+}
 /* Words for a screen reader alone. */
 .unseen {
   position: absolute;
@@ -80,12 +106,12 @@ a.nav {
 .news {
   position: relative;
 }
-.tiptap .news :is(section, .mandate) > ul {
+.tiptap .news :where(section, .mandate) > ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.news :is(section, .mandate) > ul > li {
+.news :where(section, .mandate) > ul > li {
   display: flex;
   position: relative;
   flex-wrap: wrap;
@@ -96,25 +122,54 @@ a.nav {
   padding: 7px 8px;
   border-radius: 6px;
 }
-.news :is(section, .mandate) > ul > li:hover {
+.news :where(section, .mandate) > ul > li:hover {
   background: var(--hover);
 }
-.news :is(section, .mandate) > ul a {
+.news :where(section, .mandate) > ul b > a {
   display: inline-block;
   outline: 0;
   color: inherit;
   text-decoration: none;
 }
-/* All of the row can be pressed. */
-.news :is(section, .mandate) > ul a::after {
+/* All of the row can be pressed. Only its name does that, or of two links in a row the last one would lie over the other. */
+.news :where(section, .mandate) > ul b > a::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 6px;
 }
-.news :is(section, .mandate) > ul a:focus-visible::after {
+.news :where(section, .mandate) > ul b > a:focus-visible::after {
   outline: 2px solid var(--act);
   outline-offset: 1px;
+}
+
+/* A line that opens has an arrow, which turns. */
+.opens > summary {
+  position: relative;
+  padding-block: 5px;
+  padding-inline-start: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.opens > summary::-webkit-details-marker {
+  display: none;
+}
+.opens > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 0.75em;
+  width: 7px;
+  height: 7px;
+  border: solid var(--soft);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
+.opens[open] > summary::before {
+  rotate: 135deg;
+}
+.trust .opens {
+  margin-top: 6px;
 }
 
 /* What can be pressed all over: a line of a list and a card. Its name is the link, and other things to press lie above. */
@@ -210,6 +265,13 @@ a.nav {
 /* What only a screen reader says lies in it too, and would make the page as wide as the table. */
 .tw2 {
   position: relative;
+}
+/* The name of each page stays in sight while a wide table moves below it. */
+.grid2 tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg);
 }
 .grid2 th > span {
   display: flex;
@@ -371,6 +433,11 @@ body:not(:has(#side)) {
 #side .go {
   scroll-margin-block: 8px;
 }
+/* What to do about a page that is not in step. It stands on a line of its own. */
+.path > .next {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
 /* The line of the design for a part of a text that is moved. */
 .drop-line {
   position: absolute;
@@ -468,9 +535,33 @@ main:has(> #news:not(:empty)) {
   margin-bottom: calc(12px + round(down, 1lh, 1px) - 1lh);
   overflow-wrap: anywhere;
 }
+/* In the design the editing library puts these into the page by itself. Here it may not, and without them a space at the end
+   of a line is lost while someone writes. */
+.tiptap {
+  position: relative;
+  overflow-wrap: break-word;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+.tiptap [contenteditable="false"] {
+  white-space: normal;
+}
+.tiptap pre {
+  white-space: pre-wrap;
+}
+.menu [role="alert"] {
+  padding: 5px 9px;
+  max-width: 260px;
+  font-size: 0.875rem;
+}
+/* What someone else just changed. The colour goes away by itself. */
+.tiptap .came {
+  background: var(--yellow);
+  border-radius: 4px;
+}
 /* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
 @media (forced-colors: active) {
-  :is(.glyph, .pic, .tag) {
+  :is(.glyph, .pic, .tag, .callout) {
     border: 1px solid;
   }
   .row.on {
@@ -514,4 +605,64 @@ main:has(> #news:not(:empty)) {
   margin: 4px 8px 6px;
   color: var(--ink);
   font-size: 13px;
+}
+/* In the dark theme the quiet letters are too faint on the yellow ground: 3.6 to 1, and 4.5 is the least. */
+:is(.banner, #news) :is(.soft, .more, .quiet, .compared-says, dt) {
+  color: light-dark(var(--soft), var(--ink));
+}
+/* The rest of the app has lists without signs. In a text they have those that a browser gives them. */
+.tiptap ul:not([data-type="taskList"]),
+.tiptap ol {
+  list-style: revert;
+}
+/* A list can have a box to tick between other lines. */
+.tiptap ul:not([data-type="taskList"]) > li[data-checked] {
+  display: flex;
+  gap: 9px;
+}
+
+/* What is inside a part that is closed. In the design the editing library hides it. On paper all of it is seen. */
+@media not print {
+  .tiptap [data-type="details"]:not(.is-open) > div > :not(summary) {
+    display: none;
+  }
+}
+/* The covers to choose from, as large as in the design. */
+.menu .picture {
+  display: block;
+  flex: none;
+  width: 225px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* A link in a line is as high as its letters. This makes it large enough for a finger, and moves nothing. */
+#doc :is(a, .men) {
+  padding-block: 3px;
+}
+
+/* The name of a page has the colour of its text, as in the design. There it is no link, and so not blue. */
+:is(.tiptap, .page-text) a.men {
+  color: inherit;
+}
+
+/* The same for a box to tick. */
+.tiptap li[data-checked] > label {
+  align-self: start;
+  padding: 4px;
+  margin: -4px;
+}
+
+/* A value that leads somewhere has the colour of the others, and room for a finger. */
+.prop .value a {
+  display: inline-block;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+}
+.prop .value a:hover {
+  background: var(--hover);
+  border-radius: 4px;
 }

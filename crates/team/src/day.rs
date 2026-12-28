@@ -14,6 +14,7 @@ use factkeep_core::day_of;
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
+use crate::mandates::name_in_words;
 use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
@@ -120,6 +121,8 @@ impl<S: Store> Team<S> {
             (index.sample(earlier(30 * DAY)), index.held_back())
         };
         let mut lines = Vec::new();
+        let titles: BTreeMap<Key, String> =
+            given.iter().map(|one| (one.key.clone(), one.title.clone())).collect();
         for one in given {
             let Tally { day, today, paused, .. } = self.count(&one).await?.tally;
             let accepted = if day >= yesterday { today } else { 0 };
@@ -129,20 +132,26 @@ impl<S: Store> Team<S> {
             if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
                 continue;
             }
-            let own = all.iter().filter(|(sampled, _)| sampled.mandate == one.key);
+            let own = all
+                .iter()
+                .filter(|(sampled, _, around)| sampled.mandate == one.key || around.contains(&one.key));
             lines.push(MandateDay {
                 mandate: one.key.clone(),
+                title: one.title.clone(),
                 day,
                 accepted,
                 waits,
                 paused,
-                until: ends_soon.then(|| one.mandate.until.clone()),
+                until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
-                looked: own.filter(|(_, looked)| *looked).count(),
+                looked: own.filter(|(_, looked, _)| *looked).count(),
             });
         }
         let mut sample: Vec<Sampled> =
-            all.into_iter().filter(|(_, looked)| !looked).map(|(sampled, _)| sampled).collect();
+            all.into_iter().filter(|(_, looked, _)| !looked).map(|(sampled, ..)| sampled).collect();
+        for one in &mut sample {
+            one.under = titles.get(&one.mandate).cloned().unwrap_or_else(|| name_in_words(&one.mandate));
+        }
         sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         Ok((lines, sample))
     }

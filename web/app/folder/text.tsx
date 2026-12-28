@@ -1,13 +1,18 @@
-import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { Doc, LeadsTo } from "../../client/shapes.ts";
+import { isNote } from "../../client/plain.ts";
+import type { Doc, LeadsTo, NewValue } from "../../client/shapes.ts";
+import { Menu } from "../../design/menu.tsx";
+import { HiddenNotes } from "../../design/notes.tsx";
+import { isColor } from "../../design/tile.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
-import { many } from "../words.ts";
+import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
+import { toldOf } from "./moved.ts";
 
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link };
+type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; values?: readonly NewValue[] | undefined };
 
 const same = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -24,10 +29,19 @@ export function partsOf(doc: Doc, title: string): readonly Doc[] {
 /** An empty line is a part too, and says nothing. */
 export const hasWords = (parts: readonly Doc[]): boolean => parts.some(({ type, content }) => type !== "paragraph" || !!content?.length);
 
-/** The text of a page to read. The editor takes its place (task 2.6). */
-export function Text({ parts, links }: { parts: readonly Doc[]; links: Leads["links"] }) {
+/** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. */
+export function Text({ parts, links, values, opensAll = false }: { parts: readonly Doc[]; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean }) {
   const { link } = useGoing();
-  return <Drawn parts={parts} links={links} link={link} />;
+  const [chosen, setChosen] = useState<boolean>();
+  const count = notesIn(parts);
+  // Whoever is asked for a yes sees them at once.
+  const isShown = chosen ?? opensAll;
+  return (
+    <>
+      {count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => setChosen(!isShown)} />}
+      <Drawn parts={parts} links={links} link={link} values={values} opensAll={opensAll} showsNotes={isShown} />
+    </>
+  );
 }
 
 /** Whatever someone wrote only ever becomes words. */
@@ -39,8 +53,13 @@ export function Drawn({ parts, ...leads }: { parts: readonly Doc[] } & Leads) {
   );
 }
 
+const isHidden = (one: Doc): boolean => (one.type === "asIs" || one.type === "asIsWords") && isNote(writtenIn(one));
+/** How many notes only agents read. */
+export const notesIn = (parts: readonly Doc[]): number => parts.reduce((sum, one) => sum + (isHidden(one) ? 1 : notesIn(one.content ?? [])), 0);
+
 const Parts = ({ all = [], ...leads }: { all?: readonly Doc[] | undefined } & Leads) => all.map((one, at) => <Part key={at} one={one} {...leads} />);
 
+const groundOf = ({ tone }: Record<string, unknown>): string | undefined => (typeof tone === "string" && isColor(tone) ? `tone-${tone}` : undefined);
 const writtenIn = ({ attrs }: Doc): string => String(attrs?.["text"] ?? "");
 
 function Part({ one, ...leads }: { one: Doc } & Leads) {
@@ -57,6 +76,29 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
     }
     case "blockquote":
       return <blockquote>{inside}</blockquote>;
+    case "callout":
+      return (
+        <div className={["callout", groundOf(attrs)].filter(Boolean).join(" ")} role="note" aria-label={calledBox(String(attrs["word"]))}>
+          {inside}
+        </div>
+      );
+    case "toggle": {
+      const [title, ...below] = content ?? [];
+      return (
+        <details className={groundOf(attrs)} key={String(leads.showsNotes)} open={leads.opensAll === true || attrs["fold"] === "open" || (leads.showsNotes === true && notesIn(below) > 0)}>
+          <summary>
+            <Line all={title?.content} {...leads} />
+          </summary>
+          <Parts all={below} {...leads} />
+        </details>
+      );
+    }
+    case "boxTitle":
+      return (
+        <p>
+          <b>{words}</b>
+        </p>
+      );
     case "horizontalRule":
       return <hr />;
     case "codeBlock":
@@ -94,31 +136,23 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
     case "tableCell":
       return <td>{inside}</td>;
     case "asIs":
-      return isNote(writtenIn(one)) ? <Note text={writtenIn(one)} /> : <pre className="as-is">{writtenIn(one)}</pre>;
+      return isHidden(one) && !leads.showsNotes ? null : <pre className="as-is">{writtenIn(one)}</pre>;
     default:
       return <div>{content ? inside : writtenIn(one)}</div>;
   }
 }
-
-const isNote = (text: string): boolean => /^(\s*<!--(?:(?!-->)[^])*-->)+\s*$/.test(text);
-
-/** Nobody sees such a note in another program, but every agent reads it. So a person sees it here. */
-const Note = ({ text }: { text: string }) => (
-  <p className="soft small">
-    Agents read this note: <bdi>{text}</bdi>
-  </p>
-);
 
 function Line({ all = [], ...leads }: { all?: readonly Doc[] | undefined } & Leads) {
   return all.map((word, at) => <Fragment key={at}>{drawn(word, leads)}</Fragment>);
 }
 
 /** Only these lead out of the app. */
-const OUTSIDE = /^(https?:\/\/|mailto:)/i;
+export const OUTSIDE = /^(https?:\/\/|mailto:)/i;
 
 function drawn(word: Doc, leads: Leads): ReactNode {
   if (word.type === "wrap") return " ";
   if (word.type === "hardBreak") return <br />;
+  if (isHidden(word) && !leads.showsNotes) return null;
   if (word.type === "asIsWords") return <span className="as-is">{writtenIn(word)}</span>;
   const marks = word.marks ?? [];
   const text = word.text ?? "";
@@ -130,10 +164,29 @@ function drawn(word: Doc, leads: Leads): ReactNode {
     if (type === "code") shown = <code>{shown}</code>;
     if (type === "link") shown = leading(String(attrs?.["href"] ?? ""), shown, leads);
   }
-  return shown;
+  const value = marks.find(({ type }) => type === "value");
+  if (!value) return shown;
+  const moved = leads.values?.find(({ cite }) => cite === value.attrs?.["cite"]);
+  if (!moved) return <span className="fact">{shown}</span>;
+  // A link cannot hold a button.
+  if (marks.some(({ type }) => type === "link")) return <>{shown} <Moved value={moved} link={leads.link}>changed</Moved></>;
+  return <Moved value={moved} link={leads.link}>{shown}</Moved>;
 }
 
-function leading(href: string, words: ReactNode, { links, link }: Leads): ReactNode {
+/** A value of another page that moved. A press says what it was. */
+function Moved({ value, link, children }: { value: NewValue; link: Link; children: ReactNode }) {
+  const { of, was, open } = toldOf(value, Date.now());
+  const { href, onOpen } = link(addressOf(value.key, { opens: true }));
+  return <Menu trigger={<button type="button" className="fact new" title={`${of}. ${was}`}>{children}</button>} groups={[{ name: of, items: [] }, { name: was, items: [{ id: "open", name: open, sign: "doc", href }] }]} onChoose={(_, event) => onOpen(event)} />;
+}
+
+/** Where a link leads: to its page, or to all pages that have its name. */
+export function whereTo(known: LeadsTo): string | undefined {
+  if (known.to !== null) return addressOf(known.to, known) + (known.heading ? `#${encodeURIComponent(known.heading)}` : "");
+  return known.many && known.name ? `/pages?${new URLSearchParams({ find: known.name })}` : undefined;
+}
+
+function leading(href: string, words: ReactNode, { links, link }: Leads, looks?: "men"): ReactNode {
   if (OUTSIDE.test(href)) {
     return (
       <a href={href} title={href} target="_blank" rel="noopener noreferrer">
@@ -143,16 +196,18 @@ function leading(href: string, words: ReactNode, { links, link }: Leads): ReactN
   }
   const known = held(links, href);
   if (!known) return <span title={href}>{words}</span>;
-  if (known.to === null) {
-    return (
-      <span className="soft">
-        {words} ({known.many ? `${many(known.many, "page")} have this name` : "no page yet"})
-      </span>
-    );
+  const pages = known.to === null ? (known.one_of ?? []) : [];
+  if (pages.length) {
+    // One of them left the address that another one has now, so a person says which one is meant.
+    const items = pages.map(({ key, title, opens }) => ({ id: key, name: title, says: key, sign: "doc" as const, href: link(addressOf(key, { opens })).href }));
+    const choose = (id: string, event: MouseEvent) => link(addressOf(id, pages.find(({ key }) => key === id)!)).onOpen(event);
+    return <Menu trigger={<button type="button" className="men">{words}</button>} groups={[{ name: "Which page is meant?", items }]} onChoose={choose} />;
   }
-  const { href: to, onOpen } = link(addressOf(known.to, known) + (known.heading ? `#${encodeURIComponent(known.heading)}` : ""));
+  const way = whereTo(known);
+  if (way === undefined) return <span className="soft">{words} (no page yet)</span>;
+  const { href: to, onOpen } = link(way);
   return (
-    <a href={to} title={known.title} onClick={onOpen}>
+    <a className={looks} href={to} title={known.to === null ? "Several pages have this name. Choose one" : known.title} onClick={onOpen}>
       {words}
     </a>
   );
@@ -165,6 +220,6 @@ function withLinks(text: string, leads: Leads): ReactNode {
     if (at % 2 === 0 || inner === undefined || !held(leads.links, piece)) return piece;
     const [name = "", ...words] = inner.split("|");
     const called = words.join("|").trim() || name.trim().replace(/^#/, "").replaceAll("#", " › ");
-    return <Fragment key={at}>{leading(piece, called, leads)}</Fragment>;
+    return <Fragment key={at}>{leading(piece, called, leads, "men")}</Fragment>;
   });
 }

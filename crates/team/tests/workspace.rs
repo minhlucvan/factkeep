@@ -43,7 +43,13 @@ fn key(text: &str) -> Key {
 }
 
 fn refusal(code: &str) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message: format!("refused: {code}"), current: None, store: None })
+    Box::new(Refusal {
+        code: code.into(),
+        message: format!("refused: {code}"),
+        current: None,
+        store: None,
+        taken: None,
+    })
 }
 
 fn from() -> From {
@@ -1223,4 +1229,34 @@ fn an_agent_says_in_its_folder_what_stays() {
     let task = desk.records(&[(claimed.held.task.clone(), None)]).unwrap().remove(0).unwrap();
     let stays = Task::read(&task.fact).unwrap().step.unwrap().stays;
     assert_eq!((stays[0].version, stays[0].why.as_str()), (Version(1), "The prices still hold"));
+}
+
+/// Scenario: mandates: Its words begin with a heading
+#[test]
+fn a_mandate_from_a_folder_gets_its_title_from_its_words() {
+    let office = Office::new();
+    let place = tempfile::tempdir().unwrap();
+    let folder = place.path().join("draft");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("mandate.toml"), "until = 2026-06-30\n").unwrap();
+    let tea = key("shop/mandates/tea-prices");
+    let title = |before: Option<&Record>| {
+        let made = factkeep_team::workspace::made(&office, tea.clone(), &folder, None, before).unwrap();
+        made.artifact["_artifact"]["title"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(title(None), "Tea prices");
+    std::fs::write(folder.join("README.md"), "Why.\n\n# Prices from Harbour Roast\n").unwrap();
+    assert_eq!(title(None), "Prices from Harbour Roast");
+
+    // A person wrote another title since. It stays until the words are others.
+    let made = factkeep_team::workspace::made(&office, tea.clone(), &folder, None, None).unwrap();
+    let mut value = made.artifact;
+    value["_artifact"]["title"] = json!("Small prices");
+    office.write(tea.as_str(), value);
+    let before = office.records(&[(tea.clone(), None)]).unwrap().remove(0);
+    assert_eq!(title(before.as_ref()), "Small prices");
+    std::fs::write(folder.join("README.md"), "# Prices of tea\n").unwrap();
+    assert_eq!(title(before.as_ref()), "Prices of tea");
+    std::fs::write(folder.join("README.md"), "No heading.\n").unwrap();
+    assert_eq!(title(before.as_ref()), "Small prices");
 }

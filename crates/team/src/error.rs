@@ -1,4 +1,4 @@
-use factkeep_contract::{Key, StoreError, Timestamp, Version};
+use factkeep_contract::{Dependency, Key, StoreError, Timestamp, Version};
 use serde::Serialize;
 
 use crate::shapes::Role;
@@ -95,6 +95,12 @@ pub enum Error {
          choose another place, or leave the draft with its task"
     )]
     PlaceTaken(Key),
+    /// Another mandate has this name, also if it still waits. Nothing was written.
+    #[error(
+        "there is a mandate at `{}` already, at version {}: nothing was written. Take another name, or read that one and \
+         hand in a new version of it with the version that you saw", .0.key, .0.version.0
+    )]
+    NameTaken(Dependency),
     /// The words that a suggestion changes do not stand on the page any more. Nothing was written.
     #[error("{0}")]
     WordsGone(String),
@@ -142,13 +148,17 @@ pub struct Report {
     /// What moved, if something did.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Moved>,
+    /// The mandate that has this name, if that is why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Dependency>,
 }
 
 impl Error {
     /// The error as data.
     pub fn report(&self) -> Report {
         let moved = if let Self::Conflict(moved) = self { moved.clone() } else { Vec::new() };
-        Report { code: self.code(), message: self.to_string(), moved }
+        let taken = if let Self::NameTaken(there) = self { Some(there.clone()) } else { None };
+        Report { code: self.code(), message: self.to_string(), moved, taken }
     }
 
     fn code(&self) -> &'static str {
@@ -163,6 +173,7 @@ impl Error {
             Self::OnlySees { .. } => "only_sees",
             Self::Out(_) => "out",
             Self::PlaceTaken(_) => "place_taken",
+            Self::NameTaken(_) => "name_taken",
             Self::WordsGone(_) => "words_gone",
             Self::Conflict(_) => "conflict",
             Self::Invalid(_) => "invalid",

@@ -35,6 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         utc_offset: 420,
         seal_key: folder.join("seal"),
         files: Some(folder.join("files")),
+        mandate: |_, _| Err(String::new()),
     };
     let app = start(Arc::clone(&store), options)?;
     println!("{}", app.link());

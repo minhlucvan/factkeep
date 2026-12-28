@@ -53,7 +53,7 @@ fn terms(more: &Value) -> Value {
     for (name, value) in more.as_object().unwrap() {
         terms[name] = value.clone();
     }
-    json!({"_mandate": terms})
+    common::mandate(&terms)
 }
 
 fn proposed(value: impl Into<Value>) -> Fact {
@@ -72,7 +72,7 @@ fn write<S: Store>(world: &World<S>, who: &Who, name: &str, value: impl Into<Val
 
 /// An agent suggests it, and Ana says yes.
 fn give<S: Store>(world: &World<S>, name: &str, more: &Value) {
-    let at = format!("sys/mandates/{name}");
+    let at = format!("mandates/{name}");
     let version = write(world, &agent("writer"), &at, terms(more));
     world.judge(&at, version.0, Act::Approve);
 }
@@ -95,13 +95,14 @@ fn why<S: Store>(world: &World<S>, name: &str) -> (StoppedBy, String) {
     (stopped.by, stopped.why)
 }
 
-/// The facts that wait for a person.
+/// What waits for a person. A mandate is a page.
 fn waits<S: Store>(world: &World<S>) -> usize {
-    block_on(world.team.waits_for_people()).unwrap().facts_total
+    let waits = block_on(world.team.waits_for_people()).unwrap();
+    waits.facts_total + waits.artifacts_total
 }
 
 fn tally<S: Store>(world: &World<S>, name: &str) -> Tally {
-    Tally::read(&world.get(&format!("sys/tallies/{name}")).unwrap().fact).unwrap()
+    Tally::read(&world.get(&world.tally_of(name)).unwrap().fact).unwrap()
 }
 
 fn facts(names: impl Iterator<Item = String>) -> Push {
@@ -134,7 +135,7 @@ fn one_yes_for_many_facts<S: Store>(world: World<S>) {
 /// Scenario: mandates: An agent suggests a wider one
 fn a_wider_one_waits<S: Store>(world: World<S>) {
     give(&world, "tea", &json!({}));
-    write(&world, &agent("writer"), "sys/mandates/tea", terms(&json!({"covers": {"from": ["agents"]}})));
+    write(&world, &agent("writer"), "mandates/tea", terms(&json!({"covers": {"from": ["agents"]}})));
     write(&world, &agent("writer"), "shop/market/tea", 4);
     write(&world, &agent("writer"), "shop/staff/pay", 9000);
     assert!(is_accepted(&world, "shop/market/tea") && ruling(&world, "shop/staff/pay").is_none());
@@ -147,7 +148,7 @@ fn without_a_mandate_all_waits<S: Store>(world: World<S>) {
     write(&world, &agent("writer"), "shop/market/tea", 4);
     assert_eq!((waits(&world), ruling(&world, "shop/market/tea")), (1, None));
     // One that nobody approved is none.
-    write(&world, &agent("writer"), "sys/mandates/tea", terms(&json!({})));
+    write(&world, &agent("writer"), "mandates/tea", terms(&json!({})));
     write(&world, &agent("writer"), "shop/market/tea", 5);
     assert_eq!((waits(&world), ruling(&world, "shop/market/tea")), (2, None));
 }
@@ -287,7 +288,7 @@ fn what_gives_power_waits<S: Store>(world: World<S>) {
     write(
         &world,
         &agent("writer"),
-        "sys/mandates/all",
+        "mandates/all",
         terms(&json!({"covers": {"from": ["agents"]}, "per_day": 9})),
     );
     let page = |name: &str| {
@@ -300,11 +301,11 @@ fn what_gives_power_waits<S: Store>(world: World<S>) {
         page(name);
         assert_eq!(ruling(&world, name), None, "{name}");
     }
-    assert_eq!(ruling(&world, "sys/mandates/all"), None);
+    assert_eq!(ruling(&world, "mandates/all"), None);
     page("shop/report");
     assert!(is_accepted(&world, "shop/report"));
     let waiting = block_on(world.team.waits_for_people()).unwrap();
-    assert_eq!((waiting.facts_total, waiting.artifacts_total), (1, 5));
+    assert_eq!((waiting.facts_total, waiting.artifacts_total), (0, 6), "the mandate is a page too");
 }
 
 /// Scenario: mandates: A step asks for a yes
@@ -396,13 +397,14 @@ fn nobody_writes_an_acceptance<S: Store>(world: World<S>) {
     write(&world, &agent("writer"), "shop/market/tea", 4);
     write(&world, &agent("writer"), "shop/other", 4);
     let copy = world.get("sys/reviews/shop/market/tea/ruling").unwrap().fact;
-    let count = world.get("sys/tallies/tea").unwrap().fact;
+    let tally = world.tally_of("tea");
+    let count = world.get(&tally).unwrap().fact;
     let before = world.last();
     for who in [agent("writer"), ana()] {
         for (name, fact) in [
             ("sys/reviews/shop/other/ruling", &copy),
             ("sys/reviews/shop/market/tea/ruling", &proposed(1)),
-            ("sys/tallies/tea", &count),
+            (&*tally, &count),
             ("shop/other", &copy),
         ] {
             let along = Write::new(key("shop/along"), proposed(1));
@@ -412,7 +414,7 @@ fn nobody_writes_an_acceptance<S: Store>(world: World<S>) {
             assert!(refused.is_err(), "{name}");
             let by = factkeep_contract::Author { person: Some("people/ana".into()), ..Default::default() };
             let sealed = block_on(world.team.write_sealed(&ana(), writes, expected, by));
-            assert!(name == "sys/tallies/tea" || sealed.is_err(), "{name}");
+            assert!(name == tally || sealed.is_err(), "{name}");
             let set = json!({"key": name, "saw": null, "set": {"value": fact.value, "kind": "derived"}});
             assert!(world.push(&who, &Push { facts: vec![set], ..nothing(None) }).is_err(), "{name}");
         }
@@ -472,7 +474,7 @@ fn all_that_left_a_change_are_named<S: Store>(world: World<S>) {
         said.also.into_iter().map(|one| (one.mandate.key.to_string(), one.stopped.why)).collect();
     all.push(first);
     all.sort();
-    let named = |name: &str, why: &str| (format!("sys/mandates/{name}"), why.to_owned());
+    let named = |name: &str, why: &str| (format!("mandates/{name}"), why.to_owned());
     assert_eq!(all, [named("five", "`9` is none of `5`"), named("four", "`9` is none of `4`")]);
     for name in ["four", "five"] {
         let count = tally(&world, name);
@@ -492,7 +494,7 @@ fn who_accepts_leaves_nothing<S: Store>(world: World<S>) {
     give(&world, "wide", &json!({}));
     write(&world, &agent("writer"), "shop/market/b", 4);
     let said = ruling(&world, "shop/market/b").unwrap();
-    assert_eq!((said.accepted, said.mandate.key.as_str()), (true, "sys/mandates/wide"));
+    assert_eq!((said.accepted, said.mandate.key.as_str()), (true, "mandates/wide"));
     assert_eq!(said.also, []);
     assert_eq!((tally(&world, "small").over, tally(&world, "wide").accepted), (0, 1));
     // Both are full now, so both left it, and each counts that for its day.
@@ -515,7 +517,7 @@ fn who_accepts_leaves_nothing<S: Store>(world: World<S>) {
 /// Scenario: mandates: An accepted page moves to where agents work by it
 fn an_accepted_page_comes_to_power<S: Store>(world: World<S>) {
     give(&world, "tea", &json!({}));
-    let ask = AcceptedAsk { mandate: key("sys/mandates/tea"), since: None };
+    let ask = AcceptedAsk { mandate: key("mandates/tea"), since: None };
     let accepted = || block_on(world.team.accepted(&ana(), &ask)).unwrap().total;
     write(&world, &agent("writer"), "shop/market/tea", 4);
     let mut from = "shop/market/tea";
@@ -564,18 +566,14 @@ fn two_facts_of_one_commit<S: Store>(world: World<S>) {
 
 fn a_mandate_lasts_at_most_a_year<S: Store>(world: World<S>) {
     for (until, says) in [("2027-06-01", "at most a year"), ("2026-02-01", "is over")] {
-        let refused = try_write(
-            &world,
-            &agent("writer"),
-            "sys/mandates/tea",
-            proposed(terms(&json!({"until": until}))),
-        );
+        let refused =
+            try_write(&world, &agent("writer"), "mandates/tea", proposed(terms(&json!({"until": until}))));
         assert!(refused.unwrap_err().to_string().contains(says), "{until}");
     }
     // One that was written past the team ends all the same.
-    world.put("sys/mandates/tea", proposed(terms(&json!({"until": "2036-01-01"}))));
+    world.put("mandates/tea", proposed(terms(&json!({"until": "2036-01-01"}))));
     let judge = factkeep_team::shapes::Judge {
-        key: key("sys/mandates/tea"),
+        key: key("mandates/tea"),
         saw: Version(1),
         act: Act::Approve,
         text: String::new(),
@@ -626,7 +624,7 @@ fn two_at_one_moment<S: Store>(world: World<S>) {
     let counted = tally(&world, "tea");
     assert_eq!((counted.today, counted.over), (20, 20));
     assert_eq!(waits(&world), 20);
-    assert!(Mandate::is_place(&key("sys/mandates/tea")));
+    assert!(Mandate::is_place(&key("mandates/tea")));
 }
 
 /// An agent begins to try other words for an approved page, and a mandate covers all that agents write.
@@ -653,7 +651,7 @@ fn no_mandate_accepts_a_suggestion<S: Store>(world: World<S>) {
     let given = block_on(world.team.mandates(&ana())).unwrap().mandates;
     assert_eq!((given[0].accepted, given[0].stopped), (0, 0));
     // One that names their place is given to nobody, or accepts none.
-    let at = "sys/mandates/ideas";
+    let at = "mandates/ideas";
     let ideas = json!({"covers": {"scope": "sys/suggestions", "from": ["agents"]}});
     if try_write(&world, &agent("writer"), at, proposed(terms(&ideas))).is_ok() {
         world.judge(at, 1, Act::Approve);

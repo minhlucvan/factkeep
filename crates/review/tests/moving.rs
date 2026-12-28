@@ -283,7 +283,7 @@ fn what_must_not_move_is_named_where_it_stands() {
     go(&*store, "spend/search", "costs/search");
     go(&*store, REPORT, "old/july");
     let files = Files::kept(Box::new(|_, _| Ok(None)), "/files/");
-    let room = Arc::new(Room::with_proved_authors(files));
+    let room = Arc::new(Room::with_proved_authors(files, |_, _| Err(String::new())));
     let desk = factkeep_review::Desk::new(store, "people/ana".into(), room);
     let ask = Asked { post: false, path: "/api/artifact", query: "key=old/july", body: &[] };
     let seen: Value = serde_json::from_slice(&block(desk.answer(ask)).body).unwrap();

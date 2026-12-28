@@ -6,8 +6,8 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Cite, Collection, Dependency, Evidence, Fact, Key, Mandate, Place, Ran, Recipe,
-    Record, Review, Script, Status, Store, StoreError, Unreadable, Value, Version, is_views,
+    Act, Artifact, Body, Cite, Collection, Dependency, Evidence, Fact, Key, Place, Ran, Recipe, Record,
+    Review, Script, Status, Store, StoreError, Unreadable, Value, Version, is_views,
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
@@ -323,7 +323,7 @@ impl<S: Store> Desk<S> {
             standing: self.stood(record, &reviewed, stand.standing),
             before: before(stand.standing),
             decision,
-            lets_through: Mandate::read(&record.fact).and_then(Result::ok).map(|one| in_words(&one)),
+            lets_through: self.room.mandate(record).map(|one| in_words(&one)),
             ruling: self.ruling(record, &reviewed),
             ignored: stand.ignored,
             moved: ground.moved,
@@ -724,6 +724,12 @@ fn cannot_read(bad: &Bad) -> Vec<CannotRead> {
 /// The blocks of a body, unless they would be too large to show.
 pub fn shown_blocks(body: &Body) -> Option<Vec<Block>> {
     (weight(body) <= 4 * TOO_LARGE).then(|| blocks(body))
+}
+
+/// Some words in Markdown as they are shown, unless they are too large.
+pub fn words_shown(text: &str) -> Option<Vec<BlockShown>> {
+    let all = shown_blocks(&Body::Markdown(text.to_owned()))?;
+    Some(all.iter().enumerate().map(|(n, block)| block_shown(n, block)).collect())
 }
 
 /// An artifact that can be read and is not too large to show.

@@ -89,11 +89,21 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 
 **The place of a result.** If a yes comes later in the work, a new page is a draft. It has the place that the text says, or it stays with the work. What the agent wishes does not count here, because a person approved the text. A person can change it before the yes. If no yes comes later, a page with a place goes there at once as a proposal, like every page of an agent. A page without one stays a draft of the work. What stands somewhere already is never replaced by a draft.
 
+**Which yes a step belongs to** is one rule in `crates/core`, `signed_at`: the first yes after it that is not left out. A step is left out if a person skipped it or if it was dropped. What a person sees, what they sign and where a draft goes all ask this rule. A step is over if it is done or left out, and that is one rule too.
+
+- **A part** that a step split off belongs to the yes of that step, and its new pages go where the words of the step say. It counts once it is done. One that ends after the yes stays with the work, and nobody signed it.
+- **A place with power,** such as a page of the handbook, gets nothing by itself. If no yes comes after the step, the result stays with the work. The reading says so, and the person reads it again before the yes to the steps.
+- **A choice of a place** counts only while the yes is open, so it is written only if the yes did not move. A skip and a stop move it too.
+- **Work with a dropped step** goes on once a person lets it, and ends as work with a skipped step does. Nobody signs before all other steps are over.
+- **Sent back,** the parts of a step stay as they are. A wrong page of a part is left out of the yes by putting it in the trash.
+
 **Sent back** keeps everything: the run has a line with who, when, from where, to where and why. The step that is open again keeps what it gave, also if its agent hands in only one page of three again. A new version of the same draft is no second page. A page that an earlier yes has put in its place stays there, and gets the new version as a proposal. After three claims a step waits for a person, as today, so two agents cannot send work to and fro for ever. If a person sends it back, the claims are counted from there.
 
 **An agent on trial:** its step waits for a yes before the next one begins, as its other results do.
 
 **Facts** that a step hands in keep their own yes. Signing is about pages.
+
+**With mandates.** A yes that a person still gives goes before a mandate: what a step or its part makes until then counts by no mandate, and no mandate is a signature. Without a yes to come, a proposal of the work is like any other, and a mandate may accept it. A mandate that a step makes is no draft and no result to sign, because its yes needs a look at what it means at its place. A yes to a plugin hands in what it carries, wherever that yes comes from: a page, a draft or a signature.
 
 ## 5. Reads and actions
 
@@ -135,7 +145,8 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 | `run.place` | work | `PlaceResult` | `PlaceResult` | `RunLine` |
 | `run.stop` | **work**, today approve | `StopRun` | `Stop` | `RunLine` |
 
-- **By hand:** `run.stop`, `run.give`, `run.done` and `run.place` need only the right to write, and a computer's login has that in the name of its person. So the server refuses such a login there, at the door of the action, at `/v1/team/stop` and in the tool `playbook`. A person uses the app, or their own key.
+- **By hand:** `run.stop`, `run.give`, `run.done`, `run.place`, and `run.send_back` without a claim need only the right to write, and a computer's login has that in the name of its person. So the server refuses such a login there, at the door of the action, at `/v1/team/stop` and in the tool `playbook`. A person uses the app, or their own key. With a claim, sending back is the work of whoever holds the step, and counts as a try.
+- **A step that names a person** is never offered and never claimed, or such a login would do it with a push. It ends with `run.done`.
 - **The gap that this closes:** the list says that whoever may write stops a run, and the table still asks for `approve`. No test sees it, because the test of the table looks only at actions that need `approve` or `manage`. It gets a second half: the role of each action with a rule is the one that the rule names. It must fail before `run.stop` is changed.
 - **People** are the members without a standing, as `member_list` tells them apart. Each is called by the last part of the name, as the team does with agents.
 - **Links** come from `leads`, for the newest version of the page. While the pages are not known yet, reading the steps is refused as busy, with the word to try again. Else each link would be told as one that leads nowhere, and a person would approve steps without their pages.

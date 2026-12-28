@@ -43,7 +43,7 @@ Whoever may write SHALL be able to start work from a page with approved steps an
 - **THEN** its order is the approved sentence, and the line is marked as text from outside
 
 ### Requirement: The one whose step it is does it
-A step SHALL be ready when all before it are done. An agent SHALL get the whole sentence, its role, the page to use and the results so far. A step for nobody MUST wait for a person who chooses. A person who may write SHALL be able to do any step that nobody holds, except a yes that is not theirs.
+A step SHALL be ready when all before it are done. An agent SHALL get the whole sentence, its role, the page to use and the results so far. A step for nobody MUST wait for a person who chooses. A step for a person MUST NOT be claimed: that person says that it is done. A person who may write SHALL be able to do any step that nobody holds, except a yes that is not theirs.
 
 #### Scenario: An agent hands a step in
 - **GIVEN** a run whose second step is for `agents/checker` and uses "What we check"
@@ -64,12 +64,22 @@ A step SHALL be ready when all before it are done. An agent SHALL get the whole 
 - **WHEN** a person says that a step is done which an agent holds
 - **THEN** it is refused, and names the agent and until when
 
+#### Scenario: A step is for a person
+- **GIVEN** a step that says "Ana tries it on a phone"
+- **WHEN** someone with the name of Ana asks for work, or claims that step
+- **THEN** it is not offered, and the refusal says that Ana ends it by hand
+
+#### Scenario: The work goes on without a step
+- **GIVEN** a step that its agent dropped, and a person who lets the work go on without it
+- **WHEN** the work comes to the yes of Ana
+- **THEN** Ana finds it in Today with the results of the other steps, can sign it or send it back, and then it is done
+
 #### Scenario: An agent on trial
 - **WHEN** an agent on trial hands in a step
 - **THEN** the next step waits for the yes of a person
 
 ### Requirement: Only a person signs, and only what they saw
-A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written.
+A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written. A yes SHALL be about all that was made since the last yes that a person gave, and one that was skipped or dropped is none.
 
 #### Scenario: Ana signs
 - **GIVEN** a run that waits for the yes of `people/ana`, with three results, one of which goes to News
@@ -84,6 +94,11 @@ A step that is a yes SHALL be ended only by the person it names, who MUST have t
 - **WHEN** an agent, a person who may only write, or a person whom the step does not name signs
 - **THEN** it is refused, and says whose yes it is
 
+#### Scenario: An earlier yes was skipped
+- **GIVEN** work with two yeses, of which a person skipped the first
+- **WHEN** the work comes to the second one
+- **THEN** it shows the results from before the first one too, and signing puts them at their places
+
 #### Scenario: The person is away
 - **WHEN** another person who may approve gives the step to themself and signs
 - **THEN** the run shows both, with the names
@@ -93,7 +108,7 @@ A step that is a yes SHALL be ended only by the person it names, who MUST have t
 - **THEN** after it starts again either all of it is there, or nothing
 
 ### Requirement: A result goes where the text says
-While a yes is still to come, a new page of a step SHALL be a draft of the work. Signing SHALL put it where the approved steps say, or where a person chose, else it stays with the work. Nothing that stands there MUST be replaced. An agent MUST NOT choose the place.
+While a yes is still to come, a new page of a step SHALL be a draft of the work. The same holds for what an agent splits off from its step. Signing SHALL put it where the approved steps say, or where a person chose, else it stays with the work. Without a yes to come, nothing SHALL go by itself to a place by which agents work. Nothing that stands there MUST be replaced. An agent MUST NOT choose the place.
 
 #### Scenario: An agent wishes for another place
 - **GIVEN** a step whose text names no place
@@ -103,10 +118,21 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 #### Scenario: A person chooses the place
 - **WHEN** a person who may write changes the place of a draft before the yes, and Ana signs
 - **THEN** it goes there, and the run says who chose it
+- **AND** if Ana signs first, the choice is not written, because nobody would follow it
 
 #### Scenario: Something stands there already
 - **WHEN** a page appears at the place before Ana signs
 - **THEN** it is not changed, nothing is written, and Ana is asked for another place
+
+#### Scenario: A step is split
+- **GIVEN** a step whose agent asked for a second task, and a yes that comes after the step
+- **WHEN** that task ends with a new page before the yes, and another one after it
+- **THEN** the first page is a draft, is shown for the yes, and goes with it where the step says, and the second one stays with the work until a person puts it somewhere
+
+#### Scenario: Agents work by the place
+- **GIVEN** a step that puts its result into a page of the handbook, and no yes after it
+- **WHEN** the steps are read, and then followed
+- **THEN** the reading and the question for the yes say that the result will stay with the work, and it does, with the reason
 
 #### Scenario: Work without a yes
 - **GIVEN** steps of which none is a yes, and one that puts its result into News
@@ -127,6 +153,22 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 - **GIVEN** a list whose properties are "Kind", with the choice "Document", and "Used in", a page
 - **WHEN** a result goes there, and its author said nothing of both
 - **THEN** it says "Document" and links to the page of the work, and a list without these properties changes no word of it
+
+### Requirement: A yes to come goes before a mandate
+What a step or its part makes while a person still signs it later MUST NOT count by a mandate. A mandate that a step makes SHALL wait where its agent put it, for a yes of its own. A signature SHALL hand in what a plugin carries.
+
+#### Scenario: A mandate covers the place
+- **GIVEN** an approved mandate for what agents write below News, and a yes that is still to come
+- **WHEN** a step, or a part of one, hands in a new page for News and a new version of a page there
+- **THEN** the mandate accepts neither, the new page is a draft, and Ana signs both
+
+#### Scenario: An agent hands in a mandate
+- **WHEN** a step hands in a page below `mandates`, or a person puts a draft there before the yes, and Ana signs
+- **THEN** each stands there without a yes, the run says so for the first one, and the signature does not name it
+
+#### Scenario: A plugin is signed
+- **WHEN** Ana signs a plugin that carries a mandate, as a draft or as a new version of one
+- **THEN** the mandate is handed in with the same commit and waits, as after any yes to a plugin
 
 ### Requirement: Work is sent back with a sentence
 The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
@@ -183,5 +225,5 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **THEN** the agent hears the reason at its next push, the draft is still with the work, and nobody gets a step of it
 
 #### Scenario: An agent uses the login of a computer
-- **WHEN** an agent stops a run, gives a step to someone, ends one by hand or chooses a place, with the login that a computer has in the name of a person
+- **WHEN** an agent stops a run, gives a step to someone, ends one by hand, chooses a place or sends work back without a claim, with the login that a computer has in the name of a person
 - **THEN** each is refused, and says to do it in the app or with the person's own key

@@ -20,7 +20,9 @@ use language::{goes_there, is_article, says_yes};
 use roles::{Named, Role, begins_with_role, named, role};
 use sentences::{Sentence, Words};
 
-pub use standing::{WorkStage, counted_at, opened_again, same_words, work_stage};
+pub use standing::{
+    Signs, WorkStage, counted_at, is_left_out, opened_again, same_words, signed_at, step_is_over, work_stage,
+};
 
 /// The most steps that a page may have, as a playbook in a file.
 const MOST: usize = 20;

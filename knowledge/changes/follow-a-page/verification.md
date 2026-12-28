@@ -85,6 +85,26 @@ run_stop needs Some("work")
 
 **4.1 to 4.3** were written before the server could be built, so their tests were first run together with the code. Eight failed then, all for mistakes in the tests: an old field name, an agent's key with `approve` that cannot be made, a workspace that is not there, a refusal with 409 where the test said 400, two works with the same name for their news, and work that was sent back and claimed again. The breaks below show that they find mistakes.
 
+**4.4, the mends after a second reader.** The new tests were run before the code: seven in `following` failed, each in memory and in SQLite, and one in `between`. They said:
+
+- `a_step_for_a_person_is_no_task_to_claim`: Ana's login was offered the step
+- `a_skipped_yes_signs_nothing`: the plan from before the skipped yes was not shown
+- `a_part_belongs_to_the_yes_of_its_step`: the page of the part stood where its agent chose
+- `a_part_that_ends_late_stays_with_the_work`: the run did not show it
+- `a_place_by_which_agents_work_needs_a_yes`: the reading said nothing
+- `the_work_goes_on_without_a_dropped_step`: `(Running, step-2)`, wanted `(Waits, step-3)`
+- `a_last_step_that_was_dropped_ends_the_work`: `(Going, Running)`, wanted `(Skipped, Done)`
+- `a_person_chooses_a_place_while_ana_signs`: a choice was written after the signature
+
+Two more came up on the way, each red before its mend. With a dropped step, Ana could sign while the step after it was still open. And below a page with a very long address, the push was refused with words about "the list".
+
+**4.5,** on the merge with `68fae413`, `cargo test -p factkeep-team --test following --test handing_in`. Each failed in memory and in SQLite:
+
+- `no_mandate_signs_a_step`: the mandate accepted version 2 of `news/old`, which Ana had still to sign
+- `a_mandate_from_a_step_waits_where_it_stands`: the run gave no reason, and the mandate was among what the signature is about
+- `a_plugin_that_was_a_draft_brings_them_too`: no mandate was handed in. This was so without a page to follow too
+- `a_signed_plugin_brings_its_mandates`: its first red had a mistake of the test. With the right names it was seen to fail only by taking the rule out again, see the breaks
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -117,6 +137,10 @@ The server was killed 8 times within each of a start, a signature and a return. 
 
 The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
+**4.4, the mends after a second reader.** Contract, core and team: 45 programs, 1,617 passed, 0 failed, 513 ignored. The 69 tests of `following` over a vault passed too. After that only a check without use was taken out of `place_result` and a test added to `between`: `following` and `between` ran again, all passed. Clippy with all targets of the three: nothing.
+
+**4.5, on the merge with `68fae413`.** Contract, core and team: 49 programs, 1,747 passed, 0 failed, 570 ignored. The tests of `following`, `handing_in` and `placing` over a vault passed too: 72, 17 and 20. Clippy with all targets of the three: nothing.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -145,7 +169,13 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.1 to 4.3 and the login of a computer:** 15 changes to the server, each alone. 14 failed a test at once: no people, no links, an old address for reading, deciding and starting, nothing that waits for me, the same part again, a start, a list and a show of a page over MCP, a return without its claim, and the refusal of a computer's login left out at each of its three places. The 15th, a day that says it is complete while more waits for me, failed one after the test was made sharper.
 
+**4.4:** 9 changes to the mends, each alone. Seven failed a test. One only offered the step of a person, and the claim refuses it all the same. The last one took out the check that the run did not move while someone chooses a place. It had no use, because a skip and a stop move the yes too, so it is gone, and a test holds the skip.
+
+**4.5:** 7 changes, each alone, and each failed a test: a mandate that accepts before the signature, a mandate in the signature and in what the run shows for it, a yes at the place of a mandate, a plugin that brings nothing when it is placed and when it is signed, and a mandate as a draft.
+
 ## Not run
+
+- The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict
 
 - 3.8, the wall: the base has the rule of who reads a page, but the list of what each place below `sys/` is about is only on `keep-one-tree`, and the team does not ask the walls yet
 - The tests over a vault on the bases e726e20 and 91aa062

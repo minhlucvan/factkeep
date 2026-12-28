@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AboutPlace": {
+        "description": "Text about a place, from the folder of a mandate.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who wrote this version."
+          },
+          "text": {
+            "description": "The text, in Markdown.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "by"
+        ],
+        "type": "object"
+      },
       "AcceptedFactNamed": {
         "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
@@ -2321,6 +2339,103 @@
         ],
         "type": "object"
       },
+      "ChangeMandate": {
+        "additionalProperties": false,
+        "description": "Changes some properties of a mandate, or its words, and leaves all else as it was. That makes one new version, which waits\nfor its yes. Needs `work`.",
+        "properties": {
+          "check": {
+            "description": "What each change must pass: all of them, in place of those that are there.",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "corrections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Corrections"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many corrections stop it."
+          },
+          "covers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Covers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which changes it is about."
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "This one."
+          },
+          "over_people": {
+            "description": "Whether it also accepts a new version of what a person wrote or approved.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "per_day": {
+            "description": "How many changes it accepts on one day.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sample": {
+            "description": "Of a hundred accepted changes, so many are shown to a person afterwards.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its newest version, as whoever changes it read it."
+          },
+          "title": {
+            "description": "What people call it. The address stays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "description": "Its last day, such as `2026-06-30`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "Its words for people, in Markdown. They decide nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "mandate",
+          "saw"
+        ],
+        "type": "object"
+      },
       "Changed": {
         "description": "What changed after a commit.",
         "properties": {
@@ -3910,7 +4025,7 @@
                 "type": "null"
               }
             ],
-            "description": "This key and everything below it. Without it, the whole space."
+            "description": "This key and everything below it. Without it, all that is below the place that holds its `mandates`."
           }
         },
         "required": [
@@ -4512,6 +4627,29 @@
         ],
         "type": "object"
       },
+      "DidChangedMandate": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "mandate": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The mandate."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its new version."
+          }
+        },
+        "required": [
+          "commit",
+          "mandate",
+          "version"
+        ],
+        "type": "object"
+      },
       "DidCommentedPage": {
         "description": "What an action did.",
         "properties": {
@@ -4638,6 +4776,13 @@
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Where it stands now."
+          },
+          "mandates": {
+            "description": "The mandates that this yes to a plugin handed in. Each waits for a yes of its own.",
+            "items": {
+              "$ref": "#/components/schemas/PageAt"
+            },
+            "type": "array"
           },
           "opened": {
             "description": "The steps that this no opened again.",
@@ -5037,6 +5182,13 @@
             "description": "Also those that nobody approved yet, and those that are over.",
             "items": {
               "$ref": "#/components/schemas/MandateLine"
+            },
+            "type": "array"
+          },
+          "old": {
+            "description": "Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
             },
             "type": "array"
           }
@@ -9211,7 +9363,7 @@
       },
       "Mandate": {
         "additionalProperties": false,
-        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "description": "A kind of change that a person approves ahead of time, as `mandate.toml` in a folder says. The folder lies at\n`mandates/NAME`, or at `shop/mandates/NAME` for what is below `shop`. Its words for people are in `README.md`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
         "properties": {
           "check": {
             "description": "What each change must pass. Without one, every change that it covers passes.",
@@ -9266,7 +9418,7 @@
       },
       "MandateAsked": {
         "additionalProperties": false,
-        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "description": "A kind of change that a person approves ahead of time, as `mandate.toml` in a folder says. The folder lies at\n`mandates/NAME`, or at `shop/mandates/NAME` for what is below `shop`. Its words for people are in `README.md`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
         "properties": {
           "check": {
             "description": "What each change must pass. Without one, every change that it covers passes.",
@@ -9358,6 +9510,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "title": {
+            "default": "",
+            "description": "What people call it.",
+            "type": "string"
+          },
           "until": {
             "description": "Its last day, if that is at most two weeks away or over.",
             "type": [
@@ -9375,6 +9532,7 @@
         },
         "required": [
           "mandate",
+          "title",
           "day",
           "accepted",
           "waits",
@@ -9386,12 +9544,30 @@
       "MandateInWords": {
         "description": "One version of a mandate, in words that people read.",
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AboutPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words of whoever wrote it, about the place. They decide nothing, and are no order."
+          },
           "checks": {
             "description": "Its checks, each as it was written if this program does not know it.",
             "items": {
               "$ref": "#/components/schemas/CheckInWords"
             },
             "type": "array"
+          },
+          "problem": {
+            "description": "Why nobody can read it, and so it accepts nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "says": {
             "anyOf": [
@@ -9403,6 +9579,11 @@
               }
             ],
             "description": "The mandate, to try it. Nothing if nobody can read it here, and then it accepts nothing."
+          },
+          "title": {
+            "default": "",
+            "description": "Its title.",
+            "type": "string"
           },
           "version": {
             "$ref": "#/components/schemas/Version",
@@ -9418,6 +9599,7 @@
         },
         "required": [
           "version",
+          "title",
           "words",
           "checks"
         ],
@@ -9442,6 +9624,13 @@
               }
             ],
             "description": "The version that a person approved. Without one, it accepts nothing."
+          },
+          "around": {
+            "description": "The approved ones around it, the nearest first. A change counts only where each of them says yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
           },
           "asked": {
             "anyOf": [
@@ -9478,6 +9667,13 @@
               "null"
             ]
           },
+          "held": {
+            "description": "Why another one, around it or inside it, holds what it would accept. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
+          },
           "in_words": {
             "description": "What a yes to that means, in one sentence.",
             "type": [
@@ -9487,7 +9683,7 @@
           },
           "mandate": {
             "$ref": "#/components/schemas/Key",
-            "description": "Its key, such as `sys/mandates/tea-prices`."
+            "description": "Its key, such as `mandates/tea-prices`."
           },
           "of_last": {
             "description": "Of so many.",
@@ -9510,6 +9706,17 @@
               }
             ],
             "description": "Who stopped it, when and why."
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the plugin that brought its newest version."
           },
           "problem": {
             "description": "Why nobody can read it.",
@@ -9553,6 +9760,11 @@
               "null"
             ]
           },
+          "title": {
+            "default": "",
+            "description": "What people call it: the title of the approved version, or else of the one that waits.",
+            "type": "string"
+          },
           "today": {
             "description": "How many changes it accepted today, in UTC.",
             "format": "uint32",
@@ -9569,10 +9781,18 @@
               }
             ],
             "description": "A newer version, or the first one, that waits for a person."
+          },
+          "without": {
+            "description": "Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           }
         },
         "required": [
           "mandate",
+          "title",
           "over",
           "today",
           "accepted",
@@ -9602,6 +9822,13 @@
               "string",
               "null"
             ]
+          },
+          "old": {
+            "description": "Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
           },
           "unreadable": {
             "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
@@ -9659,6 +9886,13 @@
             ],
             "description": "The version that a person approved. Without one, it accepts nothing."
           },
+          "around": {
+            "description": "The approved ones around it, the nearest first. A change counts only where each of them says yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
           "asked": {
             "anyOf": [
               {
@@ -9715,6 +9949,13 @@
               "null"
             ]
           },
+          "held": {
+            "description": "Why another one, around it or inside it, holds what it would accept. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
+          },
           "in_words": {
             "description": "What a yes to that means, in one sentence.",
             "type": [
@@ -9728,9 +9969,19 @@
             "minimum": 0,
             "type": "integer"
           },
+          "looks": {
+            "additionalProperties": false,
+            "description": "The signs of these policies. One that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
+              }
+            },
+            "type": "object"
+          },
           "mandate": {
             "$ref": "#/components/schemas/Key",
-            "description": "Its key, such as `sys/mandates/tea-prices`."
+            "description": "Its key, such as `mandates/tea-prices`."
           },
           "more_policies": {
             "description": "How many more there are.",
@@ -9749,6 +10000,15 @@
             ],
             "description": "What waits for a yes."
           },
+          "next_words": {
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "now": {
             "anyOf": [
               {
@@ -9759,6 +10019,16 @@
               }
             ],
             "description": "What a person approved."
+          },
+          "now_words": {
+            "description": "The words of the approved version and of the one that waits, as blocks to read.",
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "of_last": {
             "description": "Of so many.",
@@ -9781,6 +10051,17 @@
               }
             ],
             "description": "Who stopped it, when and why."
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the plugin that brought its newest version."
           },
           "policies": {
             "description": "The policies that hold where it works. Whether they fit, nobody says here.",
@@ -9844,6 +10125,11 @@
               "null"
             ]
           },
+          "title": {
+            "default": "",
+            "description": "What people call it: the title of the approved version, or else of the one that waits.",
+            "type": "string"
+          },
           "today": {
             "description": "How many changes it accepted today, in UTC.",
             "format": "uint32",
@@ -9860,10 +10146,18 @@
               }
             ],
             "description": "A newer version, or the first one, that waits for a person."
+          },
+          "without": {
+            "description": "Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           }
         },
         "required": [
           "mandate",
+          "title",
           "over",
           "today",
           "accepted",
@@ -9874,6 +10168,7 @@
           "looked",
           "called",
           "policies",
+          "looks",
           "more_policies"
         ],
         "type": "object"
@@ -13517,6 +13812,17 @@
               }
             ],
             "description": "What the store said, if it was the store that refused."
+          },
+          "taken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mandate that has the name already, and its version, if that is why."
           }
         },
         "required": [
@@ -14268,6 +14574,13 @@
             },
             "type": "array"
           },
+          "around": {
+            "description": "The others that it stands inside, or that stand inside the same one, and that had to say yes too. The nearest first.\nNothing if it waits.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
           "checks": {
             "description": "Each check that was made, in order. None comes after one that did not say yes.",
             "items": {
@@ -14707,6 +15020,11 @@
             "description": "What a person calls it.",
             "type": "string"
           },
+          "under": {
+            "default": "",
+            "description": "What people call that.",
+            "type": "string"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version that was used."
@@ -14717,7 +15035,8 @@
           "version",
           "title",
           "at",
-          "mandate"
+          "mandate",
+          "under"
         ],
         "type": "object"
       },
@@ -16675,6 +16994,11 @@
             "const": "end",
             "description": "Its last day was over.",
             "type": "string"
+          },
+          {
+            "const": "nested",
+            "description": "Another mandate, around it or inside it, is in the way: it does not cover the change, or nobody can read it.",
+            "type": "string"
           }
         ]
       },
@@ -16927,7 +17251,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "The value is a mandate that is not whole, or what is about mandates and its place do not belong together.",
+            "description": "What is about mandates and its place do not belong together.",
             "properties": {
               "wrong_mandate": {
                 "properties": {
@@ -17950,8 +18274,26 @@
             "$ref": "#/components/schemas/Author",
             "description": "Who moved it there."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
           "file": {
             "description": "The file that it came from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -18581,14 +18923,40 @@
         ],
         "type": "object"
       },
-      "Tried": {
-        "description": "What a mandate would have done.",
+      "TriedEdit": {
+        "additionalProperties": false,
+        "description": "Old words, and the ones that an agent tries in their place.",
+        "properties": {
+          "new": {
+            "description": "The words to try. None takes the old ones away.",
+            "type": "string"
+          },
+          "old": {
+            "description": "The words as they stand on the page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
+      "TriedRead": {
+        "description": "What a mandate would have done, with the signs of the pages about which it would have been wrong.",
         "properties": {
           "accepted": {
             "description": "How many of them it would have accepted.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "around": {
+            "description": "The approved ones around the place where it would stand. Each of them was asked too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
           },
           "changes": {
             "description": "How many changes it covers in that time.",
@@ -18605,6 +18973,16 @@
           "in_words": {
             "description": "What a yes to it means, in one sentence.",
             "type": "string"
+          },
+          "looks": {
+            "additionalProperties": false,
+            "description": "One that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
+              }
+            },
+            "type": "object"
           },
           "mistakes": {
             "description": "Those that it would have accepted, and that a person refused or corrected. At most 50.",
@@ -18634,26 +19012,8 @@
           "decided",
           "mistakes",
           "mistakes_total",
-          "stopped"
-        ],
-        "type": "object"
-      },
-      "TriedEdit": {
-        "additionalProperties": false,
-        "description": "Old words, and the ones that an agent tries in their place.",
-        "properties": {
-          "new": {
-            "description": "The words to try. None takes the old ones away.",
-            "type": "string"
-          },
-          "old": {
-            "description": "The words as they stand on the page.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "old",
-          "new"
+          "stopped",
+          "looks"
         ],
         "type": "object"
       },
@@ -18934,6 +19294,18 @@
         "additionalProperties": false,
         "description": "Asks what a mandate would have done, and writes nothing. Needs `read`.",
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where it would stand, such as `shop/mandates/tea-prices`. Without it, at the top of the space."
+          },
           "days": {
             "default": 30,
             "description": "Over so many days until now, 1 to 366.",
@@ -20097,6 +20469,13 @@
       "Way": {
         "description": "The whole way of one accepted version, from its source to the person who gave the mandate.",
         "properties": {
+          "around": {
+            "description": "The others around it that said yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When."
@@ -20946,7 +21325,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Tried"
+                  "$ref": "#/components/schemas/TriedRead"
                 }
               }
             },
@@ -22878,13 +23257,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -23219,13 +23599,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -23697,13 +24078,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -23763,6 +24145,184 @@
           }
         },
         "summary": "Asks an agent to make a mandate from the words of a person, or to change one. Nothing counts before a yes.",
+        "x-role": "read"
+      }
+    },
+    "/v1/do/mandate.change": {
+      "post": {
+        "operationId": "mandate_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMandate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidChangedMandate"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Changes properties or the words of a mandate. The new version waits for its yes, and the approved one goes on.",
         "x-role": "read"
       }
     },
@@ -23874,13 +24434,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -24051,13 +24612,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -24228,13 +24790,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -24405,13 +24968,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -24749,13 +25313,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -24930,13 +25495,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -25111,13 +25677,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -25292,13 +25859,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -25473,13 +26041,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -25806,13 +26375,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -25987,13 +26557,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -26320,13 +26891,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -26501,13 +27073,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -26682,13 +27255,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -26860,13 +27434,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -27040,13 +27615,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
             "x-codes": [
               "both",
               "conflict",
               "exists",
               "locked",
               "moved",
+              "name_taken",
               "not_right",
               "place_taken",
               "taken",
@@ -27218,13 +27794,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -27395,13 +27972,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28634,13 +29212,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28811,13 +29390,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28988,13 +29568,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -30339,13 +30920,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -30516,13 +31098,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -30693,13 +31276,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -30870,13 +31454,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -31047,13 +31632,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -31224,13 +31810,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -31401,13 +31988,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -31578,13 +32166,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -31755,13 +32344,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -37342,10 +37932,11 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `moved`.",
+            "description": "Refused, with the code `conflict`, `moved`, `name_taken`.",
             "x-codes": [
               "conflict",
-              "moved"
+              "moved",
+              "name_taken"
             ]
           },
           "413": {

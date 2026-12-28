@@ -1,24 +1,33 @@
 //! What a person approved ahead of time, how far it is, and how they stop it and take back what it did.
 
+use std::collections::BTreeMap;
+
 use factkeep_contract::{
-    Author, CheckInWords, Checked, CommitId, Dependency, Evidence, Key, Mandate, Pause, Stopped, Timestamp,
-    Value, Version, Word,
+    Author, Check, CheckInWords, Checked, CommitId, Corrections, Covers, Dependency, Evidence, Key, Mandate,
+    Pause, Stopped, Timestamp, Value, Version, Word,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 /// The mandates of a space, by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct MandateList {
     /// Also those that nobody approved yet, and those that are over.
     pub mandates: Vec<MandateLine>,
+    /// Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub old: Vec<Key>,
 }
 
 /// One mandate, and how far it is.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct MandateLine {
-    /// Its key, such as `sys/mandates/tea-prices`.
+    /// Its key, such as `mandates/tea-prices`.
     pub mandate: Key,
+    /// What people call it: the title of the approved version, or else of the one that waits.
+    #[serde(default)]
+    pub title: String,
     /// The version that a person approved. Without one, it accepts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved: Option<Version>,
@@ -40,6 +49,9 @@ pub struct MandateLine {
     /// The words of a person from which its newest version was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked: Option<AskedFor>,
+    /// The version of the plugin that brought its newest version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<Dependency>,
     /// What it says: the approved version, or else the one that waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,
@@ -49,6 +61,15 @@ pub struct MandateLine {
     /// Why nobody can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
+    /// The approved ones around it, the nearest first. A change counts only where each of them says yes too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Key>,
+    /// Why another one, around it or inside it, holds what it would accept. Nothing if none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<Word>,
+    /// Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<Word>,
     /// Whether its last day is over.
     #[serde(default)]
     pub over: bool,
@@ -77,6 +98,69 @@ pub struct PauseMandate {
     /// Why, which everyone can read.
     #[serde(default)]
     pub why: String,
+}
+
+/// Changes some properties of a mandate, or its words, and leaves all else as it was. That makes one new version, which waits
+/// for its yes. Needs `work`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeMandate {
+    /// This one.
+    pub mandate: Key,
+    /// Its newest version, as whoever changes it read it.
+    pub saw: Version,
+    /// Which changes it is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covers: Option<Covers>,
+    /// Its last day, such as `2026-06-30`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// How many changes it accepts on one day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_day: Option<u32>,
+    /// How many corrections stop it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<Corrections>,
+    /// Of a hundred accepted changes, so many are shown to a person afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<u32>,
+    /// Whether it also accepts a new version of what a person wrote or approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_people: Option<bool>,
+    /// What each change must pass: all of them, in place of those that are there.
+    #[serde(default, rename = "check", skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Vec<Check>>,
+    /// Its words for people, in Markdown. They decide nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+    /// What people call it. The address stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+impl ChangeMandate {
+    /// The changed properties, by their names in `mandate.toml`.
+    pub(crate) fn settings(&self) -> BTreeMap<&'static str, Value> {
+        let all = [
+            ("covers", self.covers.as_ref().map(|covers| json!(covers))),
+            ("until", self.until.as_ref().map(|until| json!(until))),
+            ("per_day", self.per_day.map(|per_day| json!(per_day))),
+            ("corrections", self.corrections.map(|corrections| json!(corrections))),
+            ("sample", self.sample.map(|sample| json!(sample))),
+            ("over_people", self.over_people.map(|over_people| json!(over_people))),
+            ("check", self.checks.as_ref().map(|checks| json!(checks))),
+        ];
+        all.into_iter().filter_map(|(name, value)| Some((name, value?))).collect()
+    }
+}
+
+/// The version of a mandate that waits after that.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ChangedMandate {
+    /// The mandate.
+    pub mandate: Key,
+    /// Its new version.
+    pub version: Version,
 }
 
 /// Goes on with a mandate. Corrections from before are not counted again. Needs `approve`.
@@ -161,6 +245,9 @@ pub struct KeptBack {
 pub struct TryMandate {
     /// What it would say.
     pub says: Mandate,
+    /// Where it would stand, such as `shop/mandates/tea-prices`. Without it, at the top of the space.
+    #[serde(default)]
+    pub at: Option<Key>,
     /// Over so many days until now, 1 to 366.
     #[serde(default = "a_month")]
     pub days: u32,
@@ -175,6 +262,9 @@ fn a_month() -> u32 {
 pub struct Tried {
     /// What a yes to it means, in one sentence.
     pub in_words: String,
+    /// The approved ones around the place where it would stand. Each of them was asked too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Key>,
     /// How many changes it covers in that time.
     pub changes: usize,
     /// How many of them it would have accepted.
@@ -214,6 +304,9 @@ pub struct WouldStop {
 pub struct MandateDay {
     /// The mandate.
     pub mandate: Key,
+    /// What people call it.
+    #[serde(default)]
+    pub title: String,
     /// The day, in UTC.
     pub day: String,
     /// How many changes it accepted on it.
@@ -247,6 +340,9 @@ pub struct Sampled {
     pub at: Timestamp,
     /// The mandate that accepted it.
     pub mandate: Key,
+    /// What people call that.
+    #[serde(default)]
+    pub under: String,
 }
 
 /// Asks for the facts that a mandate accepted and that still stand. Needs `read`.
@@ -367,6 +463,9 @@ pub struct Changing {
 pub struct MandateInWords {
     /// The version.
     pub version: Version,
+    /// Its title.
+    #[serde(default)]
+    pub title: String,
     /// The mandate, to try it. Nothing if nobody can read it here, and then it accepts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,
@@ -374,6 +473,21 @@ pub struct MandateInWords {
     pub words: Vec<Word>,
     /// Its checks, each as it was written if this program does not know it.
     pub checks: Vec<CheckInWords>,
+    /// Why nobody can read it, and so it accepts nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// The words of whoever wrote it, about the place. They decide nothing, and are no order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<AboutPlace>,
+}
+
+/// Text about a place, from the folder of a mandate.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct AboutPlace {
+    /// The text, in Markdown.
+    pub text: String,
+    /// Who wrote this version.
+    pub by: Author,
 }
 
 /// Asks how one accepted version came. Needs `read`.
@@ -402,6 +516,9 @@ pub struct Way {
     pub checks: Vec<Checked>,
     /// The mandate, at the version that accepted it.
     pub mandate: Dependency,
+    /// The others around it that said yes too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
     /// Who gave that.
     pub given_by: String,
     /// When they did, if it is still the version that counts.

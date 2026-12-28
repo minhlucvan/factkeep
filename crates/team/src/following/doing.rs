@@ -107,6 +107,8 @@ impl<S: Store> Team<S> {
         let before: BTreeMap<Key, Task> = before.collect();
         let first = self.first(&before).await?;
         let states = task.after.iter().map(|key| (key, first.states.get(key)));
+        // Whoever does this step by hand lets the work go on without a dropped one. The others must be over all the same.
+        let states = states.filter(|(_, state)| !matches!(state, Some(State::Dropped(_))));
         if let Turn::Blocked(first) = turn(key, &task.state, task.tries, states, [], self.now()) {
             let first: Vec<_> = first.iter().take(5).map(|key| format!("`{key}`")).collect();
             let why = format!("it waits for {}", first.join(", "));
