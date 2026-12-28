@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import type { Agents, Called, Page as PageShown, PageAt, Under as UnderShown } from "../../client/shapes.ts";
+import type { Agents, AtWork, Called, Page as PageShown, PageAt, Under as UnderShown } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { Paste } from "../../design/paste.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { partsOf, Text } from "../folder/index.tsx";
-import { AGENTS, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
+import { AGENTS, AT_WORK, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
 import { taskAddress } from "../journal/index.tsx";
@@ -26,11 +26,14 @@ export function Under({ page, pen, onComment }: { page: PageShown; pen: Pen | un
   const { key } = page;
   const { value: under, why } = useAnswer<UnderShown>(underOf(key));
   const { value: agents } = useAnswer<Agents>(AGENTS);
+  // Only a person asks, and only who may write.
+  const asks = page.writes && !isAgent(space.me.name);
+  const { value: atWork, why: noPages } = useAnswer<AtWork>(asks ? AT_WORK : null);
   const pages = [...new Set((under?.questions ?? []).flatMap(({ answer }) => (answer?.rests_on ?? []).map(({ key }) => key)))];
   const { value: called } = useAnswer<Called>(calledOf(pages));
   // Neither a no nor a comment waits for the questions.
   const box = pen && <PenBox pageKey={key} pen={pen} />;
-  if (page.trashed || !under || !agents) return box ? <section id="under" aria-label="Questions about this page"><h2>Questions about this page</h2>{box}</section> : page.trashed ? null : <NoAnswer why={why} />;
+  if (page.trashed || !under || !agents || (asks && !atWork)) return box ? <section id="under" aria-label="Questions about this page"><h2>Questions about this page</h2>{box}</section> : page.trashed ? null : <NoAnswer why={why ?? noPages} />;
   const does: Does = async (path, body, says) => {
     try {
       await space.act(path, body, [underOf(key), pageOf(key)]);
@@ -42,19 +45,18 @@ export function Under({ page, pen, onComment }: { page: PageShown; pen: Pen | un
     }
   };
   const { questions, total, newest } = under;
-  // Only a person asks, and only who may write.
-  const asks = page.writes && !isAgent(space.me.name);
+  const all = answerers(agents, atWork?.agents ?? []);
   if (!asks && !questions.length && !box) return null;
   return (
     <section id="under" aria-label="Questions about this page">
       <h2>Questions about this page</h2>
       <div className="tk">
         {questions.map((one) => (
-          <One key={one.question} one={one} page={page} newest={newest} agents={agents} names={called?.names ?? {}} asks={asks} does={does} />
+          <One key={one.question} one={one} page={page} newest={newest} agents={agents} all={all} names={called?.names ?? {}} asks={asks} does={does} />
         ))}
         {total > questions.length && <p className="soft">{many(total, "question")} stand here, and the newest {questions.length} are shown.</p>}
       </div>
-      {box ?? (asks && <Ask page={page} agents={agents} does={does} onComment={onComment} />)}
+      {box ?? (asks && <Ask page={page} all={all} does={does} onComment={onComment} />)}
     </section>
   );
 }
@@ -64,8 +66,7 @@ const NoAnswer = ({ why }: { why: unknown }) => (why === undefined ? null : <sec
 /** Stands for whoever answers, if nobody has to. */
 const NOBODY = "nobody";
 
-function Ask({ page, agents, does, onComment }: { page: PageShown; agents: Agents; does: Does; onComment: (() => void) | undefined }) {
-  const all = answerers(agents);
+function Ask({ page, all, does, onComment }: { page: PageShown; all: ReturnType<typeof answerers>; does: Does; onComment: (() => void) | undefined }) {
   const [words, setWords] = useWords(page.key, "question");
   const [to, setTo] = useWords(page.key, "who answers");
   const box = useRef<HTMLInputElement>(null);
@@ -130,9 +131,9 @@ function Who({ all, chosen, name, title, isComment = false, onChoose }: { isComm
   );
 }
 
-type OneOwn = { one: Question; page: PageShown; newest: number | null; agents: Agents; names: Record<string, string>; asks: boolean; does: Does };
+type OneOwn = { one: Question; page: PageShown; newest: number | null; agents: Agents; all: ReturnType<typeof answerers>; names: Record<string, string>; asks: boolean; does: Does };
 
-function One({ one, page, newest, agents, names, asks, does }: OneOwn) {
+function One({ one, page, newest, agents, all, names, asks, does }: OneOwn) {
   const { answer } = one;
   const [isGiven, setGiven] = useState(false);
   const is = { question: one.question, saw: one.version };
@@ -190,7 +191,7 @@ function One({ one, page, newest, agents, names, asks, does }: OneOwn) {
           </button>
         </div>
       )}
-      {isGiven && <Give one={one} agents={agents} does={does} onDone={() => setGiven(false)} />}
+      {isGiven && <Give one={one} all={all} does={does} onDone={() => setGiven(false)} />}
     </div>
   );
 }
@@ -231,8 +232,7 @@ function Waiting({ one, agents }: { one: Question; agents: Agents }) {
 }
 
 /** Someone does what the answer says. The first line is the name of the work. */
-function Give({ one, agents, does, onDone }: { one: Question; agents: Agents; does: Does; onDone: () => void }) {
-  const all = answerers(agents);
+function Give({ one, all, does, onDone }: { one: Question; all: ReturnType<typeof answerers>; does: Does; onDone: () => void }) {
   const [goal, setGoal] = useWords(one.question, "work");
   const [to, setTo] = useState(one.for);
   const { tell } = useTelling();
