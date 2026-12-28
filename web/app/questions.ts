@@ -36,6 +36,8 @@ export const touchedBy = (key: string): string[] => {
   const above = key.split("/").slice(0, -1).join("/");
   return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
 };
+/** The steps that were read from a page, which is named by its key or its id. */
+export const stepsOf = (page: { key: string } | { id: string }): string => `/v1/page/steps?${new URLSearchParams(page)}`;
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";

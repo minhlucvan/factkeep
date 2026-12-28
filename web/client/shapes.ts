@@ -371,8 +371,8 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 /** One of several lists in an answer. `total` counts also what is not there. */
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
-/** Something that needs the yes of a person. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+/** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "steps" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -519,7 +519,8 @@ export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: str
 export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
 /** What stands in a task. A claim fixes `inputs` and the pages in `applies`. A draft waits in `drafts` until a yes puts it
- * at its `place`, and then it `stands` there. */
+ * at its `place`, and then it `stands` there. One that `stays` came from a step: there `place` is only what its agent wished
+ * for, and the steps or the choice of a person count. */
 export type Task = {
   title: string;
   goal: string;
@@ -534,7 +535,7 @@ export type Task = {
   needs_yes?: boolean;
   inputs?: { key: string; version?: number | null; newest?: boolean }[];
   outputs?: PageAt[];
-  drafts?: { key: string; place: string; stands?: PageAt | null }[];
+  drafts?: { key: string; place: string; stands?: PageAt | null; stays?: boolean; chosen?: { place?: string | null; by: string } | null }[];
   applies?: (PageAt & { approved: boolean })[];
   locks?: string[];
   asked: number;
