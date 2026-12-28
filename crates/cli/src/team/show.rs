@@ -2,7 +2,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, Drafted, Key, State, Wanted};
+use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Wanted};
+use factkeep_team::needs_yes;
 use factkeep_team::shapes::{
     Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
     Queried, Reach, TipLine, ToolLine, ToolList,
@@ -12,6 +13,17 @@ use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 use serde_json::json;
 
 use super::office::{page, text_page};
+
+/// Where a person reads what was written. It promises a yes only where one is needed.
+pub fn read_at(Dependency { key, version, .. }: &Dependency, page: &str) -> String {
+    if needs_yes(key) || Folder::is_place(key) || Drafted::task(key).is_some() {
+        format!("A person reads it, and says yes or no, at {page}\n")
+    } else if version.0 > 1 {
+        format!("A person reads it at {page}. It waits for a yes only if a person approved it before\n")
+    } else {
+        format!("It needs no yes. A person can read it at {page}\n")
+    }
+}
 
 pub fn nothing_ready() -> String {
     "No task is ready. To wait for one: factkeep inbox --wait\n".into()
@@ -384,6 +396,19 @@ mod tests {
         let computer = waiting(&person, Some("https://facts.example.com/"));
         assert!(computer.contains("https://facts.example.com/w/reports/may"), "{computer}");
         assert!(!computer.contains("factkeep approve"), "{computer}");
+    }
+
+    #[test]
+    fn a_yes_is_promised_only_where_one_is_needed() {
+        let said = |key: &str, version| {
+            read_at(&Dependency::new(Key::parse(key).unwrap(), Version(version)), "PAGE")
+        };
+        for key in ["agents/writer", "handbook/prices", "how-we-work", "sys/folders/shop", "tips/round-down"]
+        {
+            assert_eq!(said(key, 1), "A person reads it, and says yes or no, at PAGE\n", "{key}");
+        }
+        assert_eq!(said("goal", 1), "It needs no yes. A person can read it at PAGE\n");
+        assert!(said("goal", 2).contains("only if a person approved it before"), "{}", said("goal", 2));
     }
 
     /// At the place of a plain fact the app shows an empty page to write in, and a handbook gets its yes elsewhere.

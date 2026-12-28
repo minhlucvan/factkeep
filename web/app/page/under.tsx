@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent } from "react";
 
 import type { Agents, AtWork, Called, Page as PageShown, PageAt, Under as UnderShown } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
@@ -7,7 +7,7 @@ import { Sign } from "../../design/signs.tsx";
 import { partsOf, Text } from "../folder/index.tsx";
 import { AGENTS, AT_WORK, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
-import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { ago, isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
@@ -232,7 +232,9 @@ function TaskName({ task, isFirst }: { task: string; isFirst: boolean }) {
 }
 
 function Waiting({ one, agents }: { one: Question; agents: Agents }) {
-  const waits = waitsFor(one, agents);
+  // An open page does not ask again only because admin was heard. So what counts is how old that was when the answer came.
+  const came = useMemo(() => Date.now(), [agents]);
+  const waits = waitsFor(one, agents, came);
   const [isOpen, setOpen] = useState(false);
   const { value: start, why } = useAnswer<{ text: string }>(isOpen && waits.is === "start" ? startOf(waits.start) : null);
   const who = nameOf(one.for);
@@ -245,7 +247,9 @@ function Waiting({ one, agents }: { one: Question; agents: Agents }) {
   return (
     <>
       <p className="soft">
-        {waits.start === one.for ? `${who} is not here now.` : `${starts} starts ${who}, and is not here now.`} The question stays here.
+        {waits.heard
+          ? `Nobody has answered yet. ${starts} starts ${who}, and was last here ${ago(Date.parse(waits.heard), Date.now())}. If its window is closed, start it again.`
+          : `${waits.start === one.for ? `${who} is not here now.` : `${starts} starts ${who}, and is not here now.`} The question stays here.`}
       </p>
       <div className="acts">
         <Press aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>How to start {starts}</Press>

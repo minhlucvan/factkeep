@@ -128,6 +128,9 @@ const add_ = (element, children) => {
   return element;
 };
 
+/** What the server writes for agents if the reasons of a no are comments. People read those right below, and no address. */
+const forPeople = (words) => words.replace(/^Refused\. The open comments below `[^`]*` say what is wrong\./, "The comments below say what is wrong.");
+
 /** What was decided, by whom, and with which words. A decision about an older version says so. */
 function verdict({ decision, standing, moved, version }) {
   if (!decision) return null;
@@ -135,7 +138,7 @@ function verdict({ decision, standing, moved, version }) {
   const isHere = decision.version === version;
   return h("div", { class: `state-of ${isHere ? standing : "before"}` },
     h("p", { class: isHere ? `state ${standing === "approved" && moved.length ? "moved" : standing}` : "soft small" }, whom(decision.by), said_, isHere ? null : ` to version ${decision.version}`, ", ", when(decision.recorded_at)),
-    decision.words && h("p", { class: "words" }, h("bdi", {}, decision.words)));
+    decision.words && h("p", { class: "words" }, h("bdi", {}, forPeople(decision.words))));
 }
 
 function redraw(focus) {
@@ -153,9 +156,12 @@ function refuse() {
   box.focus({ preventScroll: true });
 }
 
+/** Only a task opens again after a no. Nothing tells the writer of a handbook, or of what comes in from a folder. */
+const hearsNo = () => /^(agents|sys\/folders)\//.test(now.key) ? "Nobody is told of this no. So tell admin in its window, or whoever wrote it: then they read this, and can mend it." : "Whoever wrote it reads this, and can mend it.";
+
 function refusing() {
   const said_ = words("What is wrong?", "refusal");
-  return h("div", { class: "no" }, h("h2", {}, "What is wrong?"), h("p", { class: "soft" }, "Whoever wrote it reads this, and can mend it."), said_.box,
+  return h("div", { class: "no" }, h("h2", {}, "What is wrong?"), h("p", { class: "soft" }, hearsNo()), said_.box,
     h("div", { class: "row" }, button("Say no", () => {
       if (said_.box.value.trim()) return decide("refuse", said_);
       news("Say what is wrong first, so that someone can mend it.");
@@ -285,7 +291,9 @@ function drawAs(view) {
   const part = h("aside", { id: ID, class: "yes-part", "aria-label": "Your yes", tabindex: "-1" }, h("p", { class: "soft" }, "Opening…"));
   $("main").replaceChildren(text, part);
   now = { key: view.key, review: view, asked: view.standing === "waiting", means: "" };
-  if (host.decides && view.standing === "waiting" && !host.yes(view)?.closed) text.append(line(view.before ? `Version ${view.before} counts until you say yes to this one.` : "This waits for your yes. Read it first.", "Go to the yes"));
+  // `before` is the version of the last decision, and that can be a no.
+  const counts = view.before && view.decision?.act === "approve";
+  if (host.decides && view.standing === "waiting" && !host.yes(view)?.closed) text.append(line(counts ? `Version ${view.before} counts until you say yes to this one.` : "This waits for your yes. Read it first.", "Go to the yes"));
   else if (view.standing === "approved") text.append(h("p", { class: "approved-by soft small" }, "Approved by ", byWhom(view.decision.by), ", ", when(view.decision.recorded_at)));
   else if (view.standing === "refused") text.append(line([whom(view.decision.by), " said no to this version."], "Read why"));
   Promise.resolve(as.draw(view, text)).then((more) => {

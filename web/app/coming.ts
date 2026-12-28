@@ -7,3 +7,8 @@ export function whoCanCome(agents: Agents["agents"], pages: AtWork["agents"]): A
   const hasPage = new Set(pages.filter(({ version }) => version !== undefined).map(({ key }) => key));
   return agents.filter(({ agent, approved, waits, stands }) => stands !== "out" && (approved !== undefined || (waits === undefined && !hasPage.has(agent))));
 }
+
+/** A command that waits for work asks at least every 100 seconds, and the server writes down once a minute that it heard
+ * an agent. One that was silent for longer than both may work, or its window is closed: nobody can know. */
+const SILENT = 3 * 60_000;
+export const isSilent = (heard_at: string, now: number): boolean => now - Date.parse(heard_at) > SILENT;
