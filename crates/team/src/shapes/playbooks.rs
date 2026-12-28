@@ -235,10 +235,13 @@ pub struct StepLine {
     pub task: Key,
     /// How far it is.
     pub stage: StepIs,
+    /// Whether it is a yes, which a person signs, in work that follows a page.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_yes: bool,
     /// The agent it is for.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub agent: Option<Key>,
-    /// Who worked on it.
+    /// Who worked on it, in the order in which they began.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub by: Vec<String>,
     /// What it gave.

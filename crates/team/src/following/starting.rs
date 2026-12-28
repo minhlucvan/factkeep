@@ -77,9 +77,9 @@ fn name_for(title: &str) -> String {
     if name.is_empty() { "work".into() } else { name.into() }
 }
 
-/// An empty page. One that an agent makes is a proposal, like everything of an agent.
-fn empty_page(who: &Who, title: String, run: &Key) -> Fact {
-    let body = Body::Markdown(String::new());
+/// A page with no more than its sign. One that an agent makes is a proposal, like everything of an agent.
+fn empty_page(who: &Who, title: String, sign: String, run: &Key) -> Fact {
+    let body = Body::Markdown(sign);
     let page = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
     let is_proposal = who.role < Role::Approve || is_agent(who);
     let kind = if is_agent(who) { Kind::Derived } else { Kind::Asserted };
@@ -128,11 +128,15 @@ impl<S: Store> Team<S> {
             };
             let mut writes = vec![
                 Write::new(run_key.clone(), run.fact()),
-                Write::new(page.clone(), empty_page(who, line.to_owned(), &run_key)),
+                Write::new(
+                    page.clone(),
+                    empty_page(who, line.to_owned(), self.sign_of_work(&page).await?, &run_key),
+                ),
             ];
             if list.version.is_none() {
                 let title = format!("Work: {}", known.title());
-                writes.push(Write::new(list.key.clone(), empty_page(who, title, &run_key)));
+                let sign = self.sign_of_work(&list.key).await?;
+                writes.push(Write::new(list.key.clone(), empty_page(who, title, sign, &run_key)));
             }
             for ((write, step), new) in making.writes.into_iter().zip(&steps.steps).zip(&new) {
                 let Some(mut task) = Task::read(&write.fact) else { continue };

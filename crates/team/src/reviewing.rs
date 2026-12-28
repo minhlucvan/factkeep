@@ -95,16 +95,25 @@ impl<S: Store> Team<S> {
             let (mut writes, mut expected, mut said) = (Vec::new(), self.still(unmoved).await?, None);
             expected.extend(still);
             if *act == Act::Refuse && text.is_empty() {
-                let (comment, words) = self.open_comment(who, key, *saw).await?.ok_or_else(|| {
-                    Error::Invalid(
-                        "the text is empty: say what is wrong, or comment on this version first".into(),
-                    )
-                })?;
-                expected.push(comment);
-                said = Some(words);
+                match self.open_comment(who, key, *saw).await? {
+                    Some((comment, words)) => {
+                        expected.push(comment);
+                        said = Some(words);
+                    }
+                    // Nobody made the steps of a page: they were read from its words, and so nobody reads a reason.
+                    None if Steps::page(key).is_some() => {}
+                    None => {
+                        return Err(Error::Invalid(
+                            "the text is empty: say what is wrong, or comment on this version first".into(),
+                        ));
+                    }
+                }
             }
             if *act != Act::Comment {
                 let (status, words) = match act {
+                    Act::Refuse if text.is_empty() && said.is_none() => {
+                        (Status::Disputed, "Refused.".to_owned())
+                    }
                     Act::Refuse => (
                         Status::Disputed,
                         format!(

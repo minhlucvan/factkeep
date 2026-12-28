@@ -6980,14 +6980,85 @@
         ],
         "type": "object"
       },
-      "Followable": {
-        "description": "A page whose steps a person approved.",
+      "FollowableListPart": {
+        "description": "A list, or a part of one.",
         "properties": {
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pages": {
+            "description": "Each page once, by its address.",
+            "items": {
+              "$ref": "#/components/schemas/FollowableNamed"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          }
+        },
+        "required": [
+          "pages",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
+      "FollowableNamed": {
+        "description": "Something about pages, with what people call these, how they look, and what changed.",
+        "properties": {
+          "called": {
+            "additionalProperties": false,
+            "description": "The titles of the pages that this space lists, if they do not stand here already.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the page, if this is about one that changed. Nothing stands here if there is no version to\ncompare with, if that one cannot be read, or if neither a property nor the title nor the text is another.\nWhat waits for a yes never has it: `page` tells what changed since the last yes."
+          },
           "going": {
             "description": "How much work that follows it goes on.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "looks": {
+            "additionalProperties": false,
+            "description": "The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
+              }
+            },
+            "type": "object"
           },
           "page": {
             "$ref": "#/components/schemas/PageAt",
@@ -7009,46 +7080,6 @@
           "title",
           "steps",
           "going"
-        ],
-        "type": "object"
-      },
-      "FollowableListPart": {
-        "description": "A list, or a part of one.",
-        "properties": {
-          "complete": {
-            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
-            "type": "boolean"
-          },
-          "next": {
-            "description": "Give this as `cursor` to get what comes after this part.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "pages": {
-            "description": "Each page once, by its address.",
-            "items": {
-              "$ref": "#/components/schemas/Followable"
-            },
-            "type": "array"
-          },
-          "unreadable": {
-            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
-            "items": {
-              "$ref": "#/components/schemas/Unreadable"
-            },
-            "type": "array"
-          },
-          "upto": {
-            "$ref": "#/components/schemas/CommitId",
-            "description": "The commit that this part was read at. A later part can be of a later one."
-          }
-        },
-        "required": [
-          "pages",
-          "complete",
-          "upto"
         ],
         "type": "object"
       },
@@ -11213,6 +11244,81 @@
               "page",
               "by",
               "at"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The newest thing that someone else did in work that follows a page. Each work is one line.",
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/Timestamp",
+                "description": "When."
+              },
+              "by": {
+                "description": "Who.",
+                "type": "string"
+              },
+              "doing": {
+                "description": "The step in a few words, if it is about one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gave": {
+                "description": "What came of it, or what was signed.",
+                "items": {
+                  "$ref": "#/components/schemas/Dependency"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "work",
+                "type": "string"
+              },
+              "page": {
+                "$ref": "#/components/schemas/Dependency",
+                "description": "The page of the work."
+              },
+              "run": {
+                "$ref": "#/components/schemas/Key",
+                "description": "The run."
+              },
+              "step": {
+                "description": "The step.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "description": "What people call it, such as \"Release 14\".",
+                "type": "string"
+              },
+              "to": {
+                "description": "The earlier step to which it went back, or who has the step now.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "what": {
+                "$ref": "#/components/schemas/RunEvent",
+                "description": "What."
+              },
+              "why": {
+                "description": "The reason, or what was said with it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "run",
+              "page",
+              "title",
+              "what",
+              "at",
+              "by"
             ],
             "type": "object"
           }
@@ -16623,7 +16729,7 @@
             "type": "array"
           },
           "by": {
-            "description": "Who worked on it.",
+            "description": "Who worked on it, in the order in which they began.",
             "items": {
               "type": "string"
             },
@@ -16653,6 +16759,10 @@
               "$ref": "#/components/schemas/Dependency"
             },
             "type": "array"
+          },
+          "is_yes": {
+            "description": "Whether it is a yes, which a person signs, in work that follows a page.",
+            "type": "boolean"
           },
           "made": {
             "description": "The pages that it made in work that follows a page, and where each goes.",
@@ -20394,6 +20504,10 @@
             "description": "What people call it, such as \"Release 14\".",
             "type": "string"
           },
+          "trashed": {
+            "description": "Whether its page is in the trash. A list of work leaves it out then.",
+            "type": "boolean"
+          },
           "who": {
             "anyOf": [
               {
@@ -20812,6 +20926,10 @@
           "title": {
             "description": "What people call it, such as \"Release 14\".",
             "type": "string"
+          },
+          "trashed": {
+            "description": "Whether its page is in the trash. A list of work leaves it out then.",
+            "type": "boolean"
           },
           "who": {
             "anyOf": [

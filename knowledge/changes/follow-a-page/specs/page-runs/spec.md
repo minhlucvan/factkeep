@@ -209,6 +209,31 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **WHEN** a person and an agent read it
 - **THEN** both get each start, end, return and signature with who, when, the reason and the result, in order
 
+#### Scenario: What happened is news
+- **GIVEN** work in which others finished a step, sent it back or signed since Ana last looked
+- **WHEN** Ana opens Today
+- **THEN** one line for this work says the newest of it, with the step, who and when, and it is gone once she looked
+- **AND** what she did herself is no news, and neither is work that waits for her, because Today says that already
+
+#### Scenario: Someone may not read the work
+- **GIVEN** a person who may not read the page of a work, or the page that it follows
+- **WHEN** something happens in it, and that person opens Today
+- **THEN** nothing there tells of it, and the number of news does not count it
+
+#### Scenario: Why it waits, in words for people
+- **GIVEN** a step that an agent began three times without a result, one after a step that was dropped, and one whose agent has left
+- **WHEN** a person opens the work, or Today
+- **THEN** the reason names agents, steps and pages as people call them, without an address and without a sign of code
+
+#### Scenario: The page of the work is in the trash
+- **GIVEN** work whose own page is in the trash
+- **WHEN** someone asks for the list of work
+- **THEN** its line says that it is in the trash, so that a list can leave it out
+
+#### Scenario: The pages of the work have a sign
+- **WHEN** the first work of a kind starts, and the place has no property with the name of a sign or a colour
+- **THEN** its page and the page that lists all such work have the sign of a list on blue, and a place that has such a property gets no word of it
+
 #### Scenario: How much stands at each step
 - **GIVEN** two runs at step 2, and one that began with older steps
 - **WHEN** a person looks at the page

@@ -18,10 +18,10 @@ use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
     Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
     ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
-    FolderRound, Follow, FollowableAsk, FollowableList, Followed, Framed, GiveStep, GiveUp, Inbox,
-    KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps,
-    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried,
-    Query, ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
+    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
+    LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps, PauseMandate,
+    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
+    ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
     SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
     Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate,
     TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
@@ -455,7 +455,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<FollowableAsk>),
-        gives: json::<Part<FollowableList>>(),
+        gives: json::<Part<read_following::FollowableList>>(),
         ..Route::read("/v1/steps", "steps", "Lists the pages that work can follow.", || {
             get(read_following::followable)
         })

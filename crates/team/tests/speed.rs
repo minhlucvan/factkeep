@@ -4,17 +4,23 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{agent, ana, block_on, done, in_a_file, key, made, new, nothing};
 use factkeep_app::Fields;
-use factkeep_contract::{Act, Author, Expected, Kind, State, Store, Task, Tips, Write};
+use factkeep_contract::{
+    Act, Author, CommitId, Expected, Kind, Stands, State, Store, Task, Tips, Version, Write,
+};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::Team;
 use factkeep_team::files::Files;
-use factkeep_team::shapes::{BoardAsk, ClaimAsk, JournalAsk, Made, NewTask, Push, Role, SeenBy, Start};
+use factkeep_team::shapes::{
+    Around, BoardAsk, ClaimAsk, DecideSteps, Follow, JournalAsk, Made, NewTask, News, Push, ReadSteps, Role,
+    SeenBy, SetMember, Start, Verdict,
+};
 use serde_json::json;
 
 const FINISHED: usize = 100_000;
@@ -389,5 +395,47 @@ fn offers(world: &common::World<SqliteStore>, files: &Files, count: usize) {
             let artifacts = vec![made(&format!("{scope}/{kind}"), None, "A short text")];
             world.push(&me, &Push { artifacts, ..done(&held) }).unwrap();
         }
+    }
+}
+
+/// Works that follow a page with ten steps, all done by an agent, and a person who has seen none of it.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn news_of_works() {
+    for count in [50, 100, 200] {
+        let folder = tempfile::tempdir().unwrap();
+        let world = in_a_file(&folder);
+        let team = &world.team;
+        let stands = SetMember { agent: key("agents/builder"), stands: Some(Stands::Team), undo: None };
+        block_on(team.set_member(&ana(), &stands)).unwrap();
+        let steps: String = (1..=10).map(|n| format!("{n}. The maker writes part {n}.\n")).collect();
+        let page = made("handbook/release", None, &format!("- Maker: builder\n\n{steps}"));
+        world.push(&ana(), &Push { artifacts: vec![page], ..nothing(None) }).unwrap();
+        let page = key("handbook/release");
+        let read = ReadSteps { key: page.clone(), saw: None, is_try: false };
+        block_on(team.read_steps(&ana(), &read, &Around { people: Vec::new(), links: BTreeMap::default() }))
+            .unwrap();
+        let yes =
+            DecideSteps { key: page.clone(), saw: Version(1), what: Verdict::Approve, text: String::new() };
+        block_on(team.decide_steps(&ana(), &yes)).unwrap();
+        for n in 0..count {
+            let follow = Follow { key: page.clone(), line: format!("Release {n}"), list: None };
+            block_on(team.follow(&ana(), &follow)).unwrap();
+        }
+        for _ in 0..count * 10 {
+            let held = world.claim(&agent("builder")).unwrap().held;
+            world.push(&agent("builder"), &done(&held)).unwrap();
+        }
+        let ben = common::who("people/ben", Role::Work, "page");
+        let day = |upto| {
+            let seen = SeenBy { upto, ..SeenBy::default() };
+            block_on(team.today(&ben, &seen)).unwrap()
+        };
+        let now = day(CommitId::default()).upto;
+        let news = day(CommitId::default()).news;
+        assert!(news.iter().filter(|one| matches!(one, News::Work { .. })).count() >= count.min(98));
+        assert_eq!(day(now).news.len(), 0);
+        measure(&format!("Today, {count} works of 10 steps, all seen"), 50, || drop(day(now)));
+        measure(&format!("Today, {count} works of 10 steps, all new"), 50, || drop(day(CommitId::default())));
     }
 }

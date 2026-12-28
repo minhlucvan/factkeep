@@ -4,7 +4,7 @@ use factkeep_contract::{CommitId, Dependency, FactId, Key, PageAnswer, Seat, Sta
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, MandateDay, Sampled, Stage, TryDid, WaitsForMe};
+use super::{Happened, Held, Judged, MandateDay, Sampled, Stage, TryDid, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -375,6 +375,21 @@ pub enum News {
         by: String,
         /// When.
         at: Timestamp,
+    },
+    /// The newest thing that someone else did in work that follows a page. Each work is one line.
+    Work {
+        /// The run.
+        run: Key,
+        /// The page of the work.
+        page: Dependency,
+        /// What people call it, such as "Release 14".
+        title: String,
+        /// The step in a few words, if it is about one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doing: Option<String>,
+        /// What it was, who did it and when.
+        #[serde(flatten)]
+        happened: Happened,
     },
 }
 

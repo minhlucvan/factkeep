@@ -138,6 +138,11 @@ impl Index {
         self.pages.get(key).map(|page| page.title.clone())
     }
 
+    /// What the page at this address is, wherever it stands.
+    pub fn id(&self, key: &Key) -> Option<&FactId> {
+        self.pages.get(key)?.id.as_ref()
+    }
+
     /// Whether the newest version of a page is in the trash.
     pub fn is_trashed(&self, key: &Key) -> bool {
         self.pages.get(key).is_some_and(|page| page.trashed)

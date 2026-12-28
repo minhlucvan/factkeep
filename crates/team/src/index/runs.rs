@@ -8,6 +8,7 @@ use factkeep_core::{
     step_stage,
 };
 
+use super::following::who_tried;
 use super::{Entry, Index};
 use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, TrialCount};
 use crate::steps::way_out;
@@ -245,7 +246,7 @@ impl Index {
             let (mut why, mut blocked_by) = (None, Vec::new());
             match (turn, &entry.state) {
                 _ if skipped.is_some() => {}
-                (Turn::Person(reason), _) => why = Some(reason),
+                (Turn::Person(reason), _) => why = Some(self.for_people(entry, reason)),
                 (_, State::Dropped(reason)) => why = Some(reason.clone()),
                 (Turn::Blocked(first), _) => blocked_by = first,
                 _ => {}
@@ -255,7 +256,6 @@ impl Index {
                 made = self.made(key, entry);
                 made.extend(self.made_by_parts(step, false));
             }
-            let names: BTreeSet<&String> = entry.held_by.iter().map(|holder| &holder.by).collect();
             let promised = entry.step.as_ref();
             let is_promised = |one: &&Dependency| {
                 run.page.is_some() || promised.is_some_and(|step| step.gives.contains(&one.key))
@@ -267,8 +267,9 @@ impl Index {
                 made,
                 task: key.clone(),
                 stage,
+                is_yes: run.page.is_some() && entry.step.as_ref().is_some_and(|step| step.is_yes),
                 agent: entry.agent.clone(),
-                by: names.into_iter().cloned().collect(),
+                by: who_tried(entry).into_iter().cloned().collect(),
                 gave: entry.outputs.iter().filter(is_promised).cloned().collect(),
                 stays: promised.map(|step| step.stays.clone()).unwrap_or_default(),
                 blocked_by,

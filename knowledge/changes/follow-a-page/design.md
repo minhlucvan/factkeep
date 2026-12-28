@@ -121,7 +121,7 @@ A run whose steps are older than the approved ones is counted at the step with t
 
 **For agents over MCP:** `playbook` with `start` takes the key of a page and the line. `hold` gets `send_back`. All descriptions together have 10,000 characters, and nearly all are used. The limit stays, so other words become shorter first.
 
-What happened is read from the versions of the tasks, at most 20 of them, and from the run. It is not written a second time. What a signature was about is read from the decisions of its commit.
+What happened is read from the versions of the tasks, at most 20 of them, and from the run. Today reads the same for the work that changed since a person looked, at most the 100 that changed last, and shows the newest thing of each that somebody else did. It is not written a second time. What a signature was about is read from the decisions of its commit.
 
 **On Today** a step of a person is a line for that person, and a step for nobody is one for whoever started the work. If an agent started it, it stands among the questions, for everyone. Each is said once.
 

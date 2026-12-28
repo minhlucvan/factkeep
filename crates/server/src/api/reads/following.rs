@@ -7,12 +7,14 @@ use axum::Extension;
 use axum::extract::{RawQuery, State};
 use factkeep_contract::{At, Key, Store};
 use factkeep_team::Someone;
-use factkeep_team::shapes::{Around, FollowableAsk, FollowableList, PageSteps};
+use factkeep_team::shapes::{Around, Followable, FollowableAsk, PageSteps};
 use pollster::block_on;
+use schemars::JsonSchema;
+use serde::Serialize;
 
 use crate::Server;
 use crate::api::lists::Part;
-use crate::api::reads::lists::{Lost, whole};
+use crate::api::reads::lists::{Lost, Named, whole, with_looks};
 use crate::api::reads::named::there;
 use crate::api::reads::on;
 use crate::api::reads::pages::OfPage;
@@ -25,6 +27,13 @@ use crate::routes::Answered;
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
+
+/// The pages whose steps a person approved, with how they look.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FollowableList {
+    /// Each page once, by its address.
+    pages: Vec<Named<Followable>>,
+}
 
 pub(crate) async fn steps(
     State(server): Here,
@@ -45,7 +54,7 @@ pub(crate) async fn followable(
 ) -> Answered<Part<FollowableList>> {
     whole(server, &caller, query, Lost::Others, |_, caller, ask: &FollowableAsk| {
         let pages = block_on(caller.workspace.team.followable(&caller.who, ask.scope.as_ref()))?;
-        Ok(FollowableList { pages })
+        Ok(FollowableList { pages: with_looks(caller, pages, |one| &one.page.key)? })
     })
     .await
 }

@@ -77,6 +77,18 @@ test("what is new says what is there now, and beside it who did it and when", ()
   expect(says(folder(1, 0, 1))[1]).toBe("1 page went to the trash");
 });
 
+test("what others did in a work is one line, with the step in words", () => {
+  const work = (own: object): NewsLine => ({ kind: "work", run: "sys/runs/a", page: { key: "work-release/release-14", version: 1 }, title: "Release 14", what: "done", by: "agents/checker", at, ...own });
+  const row = newsRow(work({ step: "step-3", doing: "Writes in plain words what is new", why: "It is short." }), ME);
+  expect(row).toMatchObject({ id: "sys/runs/a", name: "Release 14", says: ["Finished step 3: Writes in plain words what is new"], by: "checker", to: "/pages/work-release/release-14", look: { sign: "list", tone: "blue" } });
+  const says = (own: object) => newsRow(work(own), ME).says[0];
+  expect(says({ what: "signed", step: "step-5", doing: "Signs it", by: "people/ben" })).toBe("Signed it");
+  expect(says({ what: "sent_back", step: "step-2", to: "step-1", why: "Milk costs 1.20 on the site" })).toBe("Sent it back to step 1: Milk costs 1.20 on the site");
+  expect(says({ what: "given", step: "step-2", to: "agents/checker" })).toBe("Gave step 2 to checker");
+  expect(says({ what: "started" })).toBe("Started it");
+  expect(says({ what: "stopped", why: "We wait" })).toBe("Stopped it: We wait");
+});
+
 test("only what waits for a yes hides its time", () => {
   expect(yesRow({ kind: "page", key: "teas/zhu", version: 2, title: "Zhu", at }, ME).isTimeless).toBe(true);
   expect(newsRow({ kind: "folder", folder: "sys/folders/shop", pages: 1, at }, ME).isTimeless).toBeUndefined();

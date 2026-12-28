@@ -266,6 +266,9 @@ pub struct WorkAt {
     /// Who has it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub who: Option<Key>,
+    /// Whether its page is in the trash. A list of work leaves it out then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// How work that follows a page stands.
@@ -379,11 +382,4 @@ pub struct FollowableAsk {
     #[serde(deserialize_with = "place")]
     #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
-}
-
-/// The pages whose steps a person approved.
-#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-pub struct FollowableList {
-    /// Each page once, by its address.
-    pub pages: Vec<Followable>,
 }

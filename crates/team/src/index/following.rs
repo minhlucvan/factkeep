@@ -3,17 +3,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Dependency, Drafted, FactId, Key, MAX_KEY, Mandate, PageStep, Run, Stands, State, StepOf, Steps,
-    Timestamp,
+    CommitId, Dependency, Drafted, FactId, Key, MAX_KEY, Mandate, PageStep, Run, Stands, State, StepOf,
+    Steps, Timestamp,
 };
 use factkeep_core::{
-    RunStage, Signs, StepStage, Turn, has_power, is_left_out, nobody_signs, signed_at, step_is_over,
+    RunStage, Signs, StepStage, Turn, gave_up, has_power, is_left_out, nobody_signs, signed_at, step_is_over,
     work_stage,
 };
 
 use super::{Entry, Index, below};
 use crate::members::is_an_agent;
-use crate::shapes::{PageAt, RunIs, ToSign, WaitsForMe, WorkAt};
+use crate::shapes::{PageAt, RunIs, SeenBy, ToSign, WaitsForMe, WorkAt};
 
 /// Who signs what a step of work that follows a page made.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,6 +24,40 @@ pub(crate) enum Signer {
     Later(Key),
     /// The yes was given already, or the work was stopped before it.
     Past,
+}
+
+/// Work in which something was written since a person looked.
+pub(crate) struct Touched {
+    pub run: Key,
+    /// Its page, and what that is wherever it stands.
+    pub page: Dependency,
+    pub id: FactId,
+    /// The page that it follows. The words of the steps come from there.
+    pub follows: FactId,
+    pub title: String,
+    /// The name, the task and the few words of each step, in their order.
+    pub steps: Vec<(String, Key, String)>,
+    /// Up to where that person has seen it.
+    pub seen: CommitId,
+}
+
+fn last_part(address: &str) -> &str {
+    address.rsplit('/').next().unwrap_or_default()
+}
+
+fn below_people(key: &Key) -> bool {
+    key.as_str().starts_with("people/")
+}
+
+/// Who worked on it, each once, in the order in which they first began.
+pub(super) fn who_tried(entry: &Entry) -> Vec<&String> {
+    let mut all: Vec<&String> = Vec::new();
+    for holder in &entry.held_by {
+        if !all.contains(&&holder.by) {
+            all.push(&holder.by);
+        }
+    }
+    all
 }
 
 /// Whether agents would work by a new page below this one.
@@ -41,7 +75,50 @@ impl Index {
             return Some("this step names nobody, so a person must say who does it".into());
         };
         let is_out = self.member(agent).is_some_and(|(_, member)| member.stands == Stands::Out);
-        is_out.then(|| format!("`{agent}` has left the team, so a person must say who does this step"))
+        is_out.then(|| {
+            format!(
+                "{} has left the team, so a person must say who does this step",
+                last_part(agent.as_str())
+            )
+        })
+    }
+
+    /// Why a task waits for a person, as people say it. What an agent wrote itself stays as it is.
+    pub fn for_people(&self, entry: &Entry, why: String) -> String {
+        if matches!(entry.state, State::Waiting(_)) {
+            return why;
+        }
+        let mut why = why;
+        if let Some(rest) = why.strip_prefix(&gave_up(entry.tries)) {
+            let who = match who_tried(entry).as_slice() {
+                [only] => format!("{} tried it {} times", last_part(only), entry.tries),
+                _ => format!("it was tried {} times", entry.tries),
+            };
+            why = format!("{who}, and nothing came{rest}");
+        }
+        let follows_a_page = |step: &StepOf| self.runs.get(&step.run).is_some_and(|run| run.page.is_some());
+        if entry.step.as_ref().is_some_and(follows_a_page) { self.without_addresses(&why) } else { why }
+    }
+
+    /// The same sentence with what people call each page, task and agent in it, where its address stood as code.
+    fn without_addresses(&self, said: &str) -> String {
+        let parts = said.split('`').enumerate();
+        let in_words = |(at, part): (usize, &str)| {
+            if at % 2 == 0 { part.to_owned() } else { self.called(part) }
+        };
+        parts.map(in_words).collect()
+    }
+
+    /// What people call the page, the task or the agent at this address.
+    fn called(&self, address: &str) -> String {
+        let plain = address.split_once('@').map_or(address, |(key, _)| key);
+        let Ok(key) = Key::parse(plain) else { return format!("“{address}”") };
+        if is_an_agent(&key) || below_people(&key) {
+            return last_part(plain).to_owned();
+        }
+        let title = self.tasks.get(&key).map(|entry| &entry.title);
+        let title = title.or_else(|| self.pages.get(&key).map(|page| &page.title));
+        format!("“{}”", title.map_or(last_part(plain), String::as_str).replace('`', ""))
     }
 
     /// Whether this step ends only by the hand of the person whom it names. A claim would let the login of a computer do it,
@@ -85,8 +162,9 @@ impl Index {
             (signed_at(&stand, at).is_none() && gives_power_below(&to)).then(|| {
                 format!(
                     "What step {} makes stays with the work until a person puts it somewhere: nobody signs after it, and \
-                     agents work by what stands below `{to}`.",
-                    at + 1
+                     agents work by what stands below {}.",
+                    at + 1,
+                    self.called(to.as_str())
                 )
             })
         });
@@ -106,7 +184,10 @@ impl Index {
             return stays("the page where it should go is in the trash or gone");
         };
         if *signer == Signer::Nobody && gives_power_below(&page) {
-            return stays(&format!("nobody signs this, and agents work by what stands below `{page}`"));
+            return stays(&format!(
+                "nobody signs this, and agents work by what stands below {}",
+                self.called(page.as_str())
+            ));
         }
         let name = draft.place.as_str().rsplit('/').next().unwrap_or_default();
         match Key::parse(&format!("{page}/{name}")) {
@@ -231,6 +312,7 @@ impl Index {
             step: at.map(|(_, _, name, _)| name.to_owned()),
             doing: at.map(|(.., entry)| entry.title.clone()),
             who: who.filter(|_| at.is_some()).cloned(),
+            trashed: page.trashed,
         })
     }
 
@@ -243,6 +325,39 @@ impl Index {
     pub fn standing(&self, steps: &Key, now: Timestamp) -> Vec<(Dependency, usize)> {
         let runs = self.runs.values().filter(|run| run.playbook.key == *steps && self.goes_on(run, now));
         runs.filter_map(|run| Some((run.playbook.clone(), self.step_now(run, now)?.0))).collect()
+    }
+
+    /// The work that follows a page in which something was written since this person looked, the newest first. Not that
+    /// whose page is in the trash.
+    pub fn touched(&self, seen: &SeenBy) -> Vec<Touched> {
+        let one = |(run, last): (&Key, &CommitId)| {
+            let run_now = self.runs.get(run)?;
+            let key = self.names.link(run_now.page.as_ref()?).key;
+            let page = self.pages.get(&key).filter(|page| !page.trashed)?;
+            let (id, follows) = (page.id.clone()?, Steps::page(&run_now.playbook.key)?);
+            let upto = seen.of(&key, Some(&id), self.upto);
+            (*last > upto).then(|| {
+                let steps = self.main_steps(run_now).into_iter();
+                let steps =
+                    steps.map(|(name, task, entry)| (name.to_owned(), task.clone(), entry.title.clone()));
+                let (page, title) = (Dependency::new(key, page.version), page.title.clone());
+                (
+                    *last,
+                    Touched {
+                        run: run.clone(),
+                        page,
+                        id,
+                        follows,
+                        title,
+                        steps: steps.collect(),
+                        seen: upto,
+                    },
+                )
+            })
+        };
+        let mut all: Vec<_> = self.last_in_run.iter().filter_map(one).collect();
+        all.sort_by(|(one, a), (other, b)| (other, &a.run).cmp(&(one, &b.run)));
+        all.into_iter().map(|(_, work)| work).collect()
     }
 
     /// The own page of this run, where it stands now.
@@ -291,7 +406,7 @@ impl Index {
             // What a step gave waits for a yes, and Today asks for that by itself.
             let (Some(task), true) = (run.tasks.get(name), stage != StepStage::Undecided) else { continue };
             let why = match self.turn(task, entry, now) {
-                Turn::Person(why) => Some(why),
+                Turn::Person(why) => Some(self.for_people(entry, why)),
                 _ => None,
             };
             let whose = self.whose(entry).filter(|whose| !is_an_agent(whose));
