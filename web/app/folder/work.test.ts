@@ -1,0 +1,50 @@
+import { expect, test } from "vitest";
+
+import type { RunLine, WorkStage } from "../../client/shapes.ts";
+import type { View } from "../../views/view.ts";
+import { listOf, VIEWS } from "./work.ts";
+
+const run = (name: string, stage: WorkStage, started_by = "people/ben", at = "2026-02-06T09:00:00Z"): RunLine => ({
+  run: `sys/runs/${name}`,
+  playbook: { key: "sys/steps/f1-a", version: 1 },
+  scope: "website",
+  stage: stage === "stopped" ? "stopped" : "going",
+  started_by,
+  started_at: at,
+  work: { page: { key: `website/releases/${name}`, version: 1, id: `id-${name}` }, title: `Release ${name}`, stage },
+});
+const runs = [run("14", "running", "agents/planner"), run("13", "waits"), run("12", "done"), run("11", "stopped")];
+const [all, board] = VIEWS as [View, View];
+const titles = (view: View, words = "") => listOf(runs, view, words).groups.map(({ name, rows }) => [name, rows.map(({ title }) => title)]);
+
+test("the list has a line for each work, with how it stands and who started it", () => {
+  const { groups, total, all: whole, writes, columns } = listOf(runs, all);
+  expect([total, whole, writes, columns.map(({ called }) => called)]).toEqual([4, 4, false, ["Status", "Started by"]]);
+  expect(groups[0]?.rows.map(({ key, fields }) => [key, fields["Status"], fields["Started by"]])).toEqual([
+    ["website/releases/14", "Running", "agents/planner"],
+    ["website/releases/13", "Waits for a person", "people/ben"],
+    ["website/releases/12", "Done", "people/ben"],
+    ["website/releases/11", "Stopped", "people/ben"],
+  ]);
+  // A work whose page is in the trash has none.
+  const { work: _, ...gone } = run("10", "done");
+  expect(listOf([...runs, gone], all).all).toBe(4);
+});
+
+test("the board has a column for each way that work can stand, also an empty one", () => {
+  expect(titles(board)).toEqual([["Running", ["Release 14"]], ["Waits for a person", ["Release 13"]], ["Done", ["Release 12"]], ["Stopped", ["Release 11"]]]);
+  expect(listOf([], board).groups.map(({ name, count }) => [name, count])).toEqual([["Running", 0], ["Waits for a person", 0], ["Done", 0], ["Stopped", 0]]);
+});
+
+test("a filter, an order and a word narrow it as in any other list", () => {
+  const only = (test: "is" | "is_not", choice: string): View => ({ ...all, only: { all: [{ property: "status", test, choice }] } });
+  expect(titles(only("is", "Done"))).toEqual([[null, ["Release 12"]]]);
+  expect(titles(only("is_not", "Done"))).toEqual([[null, ["Release 14", "Release 13", "Release 11"]]]);
+  expect(titles({ ...all, only: { any: [{ property: "started_by", test: "is", value: "agents/planner" }, { not: { property: "status", test: "is_not", choice: "Stopped" } }] } })).toEqual([[null, ["Release 14", "Release 11"]]]);
+  expect(titles({ ...all, only: { all: [{ property: "status", test: "empty" }] } })).toEqual([]);
+  expect(titles({ ...all, sort: [{}] })).toEqual([[null, ["Release 11", "Release 12", "Release 13", "Release 14"]]]);
+  expect(titles({ ...all, sort: [{ property: "started_by", down: true }] })[0]?.[1]).toEqual(["Release 13", "Release 12", "Release 11", "Release 14"]);
+  expect(titles(all, "release 13")).toEqual([[null, ["Release 13"]]]);
+  // By the name that people read.
+  expect(titles({ ...all, by: "started_by" })).toEqual([["people/ben", ["Release 13", "Release 12", "Release 11"]], ["agents/planner", ["Release 14"]]]);
+});

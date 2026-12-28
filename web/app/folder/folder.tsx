@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Called, ChangedCollection, Column, Held, PageAt, RowOf } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, PageAt, PageSteps, RowOf } from "../../client/shapes.ts";
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
@@ -9,7 +9,8 @@ import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
 import { Waiting } from "../frame/index.tsx";
-import { belowOf, calledOf, folderAddress, rowsOf } from "../questions.ts";
+import { usePlace } from "../place.ts";
+import { belowOf, calledOf, folderAddress, rowsOf, stepsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
@@ -18,6 +19,7 @@ import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
+import { WorkBelow } from "./work-list.tsx";
 import "./folder.css";
 
 /** With so many pages one looks for a word instead of reading all of them. */
@@ -31,8 +33,19 @@ type Change = { id: string; field: string; now: Held; version: number };
 /** A view as this person wants it for everybody, until the server has it. */
 type Wanted = { id: string; at: number; view: View };
 
-/** What lies in a page: its views, and the pages in one of them. It has no title and no frame of its own. */
-export function Below({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
+/** What lies in a page. The page that lists work says of each how it stands, which no page has written on it. */
+export function Below(own: { place: string; title: string; query: URLSearchParams }) {
+  const { one } = usePlace(own.place);
+  // A place without a page has no steps, and the server would say so again and again.
+  const isAsked = one?.page?.opens === true;
+  const { value, why } = useAnswer<PageSteps>(isAsked ? stepsOf({ key: own.place }) : null);
+  // Nobody sees the plain pages first and the work after them.
+  if (isAsked && !value && why === undefined) return <Waiting why={undefined} />;
+  return value?.is_list ? <WorkBelow {...own} /> : <PagesBelow {...own} />;
+}
+
+/** Its views, and the pages in one of them. It has no title and no frame of its own. */
+function PagesBelow({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
