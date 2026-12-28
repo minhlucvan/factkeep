@@ -98,6 +98,14 @@ Three changes were not noticed:
 - The question to the index does not leave out what is below `sys`. The index does not take what Factkeep keeps for itself as a value, so this is a second guard.
 - A link with several possible pages takes the first one. The two pages with one name in the test are another case, and no line leads to them.
 
+### The graph and the page say the same
+
+The test holds together what was there already, so it was green when it could first read the page. Each of these made `a_thing_stands_in_the_graph_as_on_its_page` fail:
+
+- The short way: a yes to any version counts, a yes from before the move counts, what nobody looked at waits, or what a mandate left does not wait. The last one was noticed only after the test got a page whose first version was left.
+- The long way: refused is told as nobody, what a mandate accepted waits, or a newer version after a yes is looked at by nobody.
+- The page: it does not say that a mandate accepted it.
+
 ## Green
 
 ### A yes makes nothing stale, from 1.1
@@ -136,6 +144,13 @@ $ cargo test -p factkeep-server -p factkeep-review -p factkeep-team
 ```
 
 The two larger runs were before the last change, which cuts a value after 2,000 characters. The numbers are in `design.md`. They were taken before that change too, with values that are not cut.
+
+### The graph and the page say the same
+
+```text
+$ cargo test -p factkeep --test server graph::
+test result: ok. 13 passed; 0 failed
+```
 
 ## Not run
 

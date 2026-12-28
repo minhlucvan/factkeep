@@ -40,6 +40,20 @@ What is different from the first sketch, and why:
 
 *For 0.2, when places can be closed:* the mark `out_of_date` must come only through things that this reader may see. A mark that comes from a closed thing alone would tell of it. The same holds for `behind`, and for a mandate or a task that is closed.
 
+**The graph says the same as the page.** There are three ways to how a thing stands: a short one from the newest decision, a long one through all versions, and the one of the page itself. One test holds them together: `a_thing_stands_in_the_graph_as_on_its_page`. The words differ:
+
+| The page says | The graph says |
+| --- | --- |
+| `approved` | `approved`, with a line to the person |
+| `accepted` | `approved`, with a line to the mandate |
+| `refused` | `refused` |
+| `waiting` | `waits` or `nobody` |
+| `let_on` | `waits` |
+
+- The page has one word for what waits and for what nobody looked at. The test compares what it says besides: if the page names an approved version before, or what a mandate said, the graph never says `nobody`.
+- For a yes from before a page came to a place that agents work by, the page says only `waiting`. The graph says `waits`.
+- `let_on` is not in the test. Only what a run makes can stand like that, and nobody can say it about another page.
+
 ## Limits
 
 The most is 2,000 things for now, because of the browser. In Chrome on one Mac, without the graphics card and with four lines for each thing, the graph was open after 3.8 s with 2,000 things and moved with about 30 pictures a second. With 1,000 it took 1.3 s and moved with 50, and with 5,000 it took 21 s and moved with 13. The number is also in `docs/limits.md`.

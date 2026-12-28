@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::client::{Folder, Server, commit};
+use crate::commands::Someone;
 use crate::mandates::in_a_month;
 
 struct Space {
@@ -383,4 +384,96 @@ fn a_long_value_is_cut() {
     let words = |key: &str| graph.at(key)["value"].as_str().unwrap().to_owned();
     assert_eq!(words("texts/fits"), "ü".repeat(2_000));
     assert_eq!(words("texts/long"), format!("{}…", "ü".repeat(2_000)));
+}
+
+/// The graph has a short way to how a thing stands, for what the newest decision tells, and a long one through all
+/// versions. A page has a way of its own. All three must say the same.
+#[test]
+fn a_thing_stands_in_the_graph_as_on_its_page() {
+    let space = Space::new();
+    let accepts = |at: &str, more: &Value| {
+        let mut terms = json!({"until": in_a_month(), "sample": 0, "over_people": true});
+        terms.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        space.write(at, &space.server.mandate(&space.writer, &terms), &[]);
+        space.decide(at, "approve");
+    };
+    accepts("mandates/all", &json!({"covers": {"scope": "shop", "from": ["agents"]}}));
+    accepts(
+        "mandates/new",
+        &json!({"covers": {"scope": "stand", "from": ["agents"]}, "check": [{"rule": "new-only"}]}),
+    );
+    accepts(
+        "mandates/said",
+        &json!({"covers": {"scope": "said", "from": ["agents"]},
+            "check": [{"rule": "said-by", "names": ["people/ana"]}]}),
+    );
+    let two = |at: &str, act: Option<&str>| {
+        space.page(at, "One.", &[]);
+        act.iter().for_each(|act| space.decide(at, act));
+        space.page(at, "Two.", &[]);
+    };
+    // The last word is about an older version, so the newest decision alone does not tell.
+    let on_the_first = |at: &str| {
+        let said = json!({"key": at, "saw": 1, "act": "refuse", "text": "Not this one"});
+        space.server.post(&space.ana, "/v1/team/review", &said).is(200);
+    };
+    for name in ["notes/nobody", "notes/approved", "notes/refused", "notes/moved", "shop/accepted"] {
+        space.page(name, "Words.", &[]);
+    }
+    space.decide("notes/approved", "approve");
+    space.decide("notes/refused", "refuse");
+    two("notes/approved-long", None);
+    space.decide("notes/approved-long", "approve");
+    on_the_first("notes/approved-long");
+    two("notes/newer", Some("approve"));
+    two("notes/newer-refused", Some("approve"));
+    space.decide("notes/newer-refused", "refuse");
+    space.decide("notes/moved", "approve");
+    // The command takes along what was said about it.
+    let person = Someone::logged_in(&space.server, &space.ana).with("FACTKEEP_KEY", &space.ana);
+    person.run(&["mv", "notes/moved", "handbook/moved"]);
+    two("stand/left", None);
+    space.page("said/left", "Nobody is quoted.", &[]);
+    two("shop/accepted-long", None);
+    on_the_first("shop/accepted-long");
+
+    let ana = Some("people/ana");
+    let graph = space.graph();
+    for (key, page_says, graph_says, by) in [
+        ("notes/nobody", "waiting", "nobody", None),
+        ("notes/approved", "approved", "approved", ana),
+        ("notes/approved-long", "approved", "approved", ana),
+        ("notes/refused", "refused", "refused", None),
+        ("notes/newer", "waiting", "waits", None),
+        ("notes/newer-refused", "refused", "refused", None),
+        ("handbook/moved", "waiting", "waits", None),
+        ("shop/accepted", "accepted", "approved", Some("mandates/all")),
+        ("shop/accepted-long", "accepted", "approved", Some("mandates/all")),
+        ("stand/left", "waiting", "waits", None),
+        ("said/left", "waiting", "waits", None),
+    ] {
+        let path = format!("/api/artifact?key={key}");
+        let page = space.server.with(&space.ana, "GET", &path, b"").is(200).json();
+        let told = graph.at(key);
+        assert_eq!(
+            (&page["standing"], &told["standing"]),
+            (&json!(page_says), &json!(graph_says)),
+            "{key}: {page}"
+        );
+        assert_eq!(page["version"], told["version"], "{key}");
+        let own = format!("{key} approved ");
+        let lines = graph.lines();
+        let from_graph: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix(&own)).collect();
+        assert_eq!(from_graph, by.into_iter().collect::<Vec<_>>(), "{key}");
+        let from_page = match page_says {
+            "approved" => &page["decision"]["by"],
+            "accepted" => &page["ruling"]["mandate"]["key"],
+            _ => &Value::Null,
+        };
+        assert_eq!(from_page, &json!(by), "{key}: {page}");
+        // Of what waits, a page names the version that counts and what a mandate said. Then the graph never says that
+        // nobody looked.
+        let is_told = !page["before"].is_null() || !page["ruling"].is_null();
+        assert!(!is_told || graph_says != "nobody", "{key}: {page}");
+    }
 }
