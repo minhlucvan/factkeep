@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Called, Commit, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
+import type { Called, Commit, Page, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
@@ -477,11 +477,19 @@ function SendBack({ steps, isOff, onSend }: { steps: readonly PageStep[]; isOff:
   );
 }
 
+const isDraft = (key: string) => key.startsWith("sys/drafts/");
+
+/** What a draft is called that is no result, such as a page that came with sending the work back. No list has its name. */
+function DraftName({ page, version }: { page: string; version: number }) {
+  const { value } = useAnswer<Page>(pageOf(page, version));
+  return value?.title ?? "a page";
+}
+
 function WhatHappened({ run }: { run: RunStory }) {
   const all = trailOf(run);
   // A draft is called what the work says, since its own place is only a number.
   const titles = new Map(madeBy(run).map(({ what, title }) => [what.key, title]));
-  const pages = [...new Set(all.flatMap(({ gave }) => gave.map(({ key }) => key)))].filter((key) => !titles.has(key)).sort();
+  const pages = [...new Set(all.flatMap(({ gave }) => gave.map(({ key }) => key)))].filter((key) => !titles.has(key) && !isDraft(key)).sort();
   const { value } = useAnswer<Called>(calledOf(pages));
   const line = ({ by, did, isStart, why, at, gave }: Told, place: number) => (
     <div key={place}>
@@ -502,7 +510,7 @@ function WhatHappened({ run }: { run: RunStory }) {
         <span key={key}>
           {" "}
           <PageLink page={key} version={version}>
-            {titles.get(key) ?? value?.names[key] ?? placeName(key)}
+            {titles.get(key) ?? (isDraft(key) ? <DraftName page={key} version={version} /> : (value?.names[key] ?? placeName(key)))}
           </PageLink>
         </span>
       ))}{" "}

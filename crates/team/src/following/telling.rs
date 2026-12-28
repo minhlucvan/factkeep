@@ -149,26 +149,24 @@ fn of_the_run(records: &[Record]) -> Vec<(CommitId, Happened)> {
     let mut before: Option<Run> = None;
     for record in records {
         let Some(run) = Run::read(&record.fact) else { continue };
-        let mut add = |what, step: Option<&String>, to: Option<&String>, why: &str| {
+        let mut add = |what, step: Option<&String>, to: Option<&String>, why: &str, gave: &[Dependency]| {
             let (commit, one) = event(record, what);
-            told.push((
-                commit,
-                Happened { step: step.cloned(), to: to.cloned(), why: why.to_owned(), ..one },
-            ));
+            let (step, to, why, gave) = (step.cloned(), to.cloned(), why.to_owned(), gave.to_vec());
+            told.push((commit, Happened { step, to, why, gave, ..one }));
         };
         let Some(old) = &before else {
-            add(RunEvent::Started, None, None, &run.why);
+            add(RunEvent::Started, None, None, &run.why, &[]);
             before = Some(run);
             continue;
         };
         for back in run.sent_back.iter().skip(old.sent_back.len()) {
-            add(RunEvent::SentBack, Some(&back.from), Some(&back.to), &back.said.why);
+            add(RunEvent::SentBack, Some(&back.from), Some(&back.to), &back.said.why, &back.gave);
         }
         for (step, said) in run.skipped.iter().filter(|(step, _)| !old.skipped.contains_key(*step)) {
-            add(RunEvent::Skipped, Some(step), None, &said.why);
+            add(RunEvent::Skipped, Some(step), None, &said.why, &[]);
         }
         if let Some(said) = run.stopped.as_ref().filter(|_| old.stopped.is_none()) {
-            add(RunEvent::Stopped, None, None, &said.why);
+            add(RunEvent::Stopped, None, None, &said.why, &[]);
         }
         before = Some(run);
     }

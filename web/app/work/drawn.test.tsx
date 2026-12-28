@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { Followable, FollowableList, PageStep, PageSteps, Role, RunStory, StepsRead } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
-import { FOLLOWABLE, keptSteps, runOf, runsOf, stepsWith, taskOf, triedSteps } from "../questions.ts";
+import { FOLLOWABLE, keptSteps, pageOf, runOf, runsOf, stepsWith, taskOf, triedSteps } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { StandingAt } from "./map.tsx";
 import { newOrSame, Way } from "./steps.tsx";
@@ -129,6 +129,17 @@ test("what happened calls a result by its title, and only what goes somewhere is
   expect(wordsOf(work(run))).toMatch(/What happenedbuilder .*Release 14: all of it/);
   delete draftOf(run).place;
   expect(wordsOf(work({ ...run, sign: run.steps[0]!.made! }))).not.toContain("draft");
+});
+
+test("a page that came with sending the work back is linked there by its title, and is no result", () => {
+  const key = "sys/drafts/x/step-2/1";
+  const back = { what: "sent_back" as const, at, by: "agents/checker", step: "step-2", to: "step-1", why: "Milk is wrong", gave: [{ key, version: 1 }] };
+  const run = story({ happened: [back] });
+  const html = work(run, "approve", undefined, { [pageOf(key, 1)]: { title: "First check" } });
+  expect(wordsOf(html)).toMatch(/What happenedchecker .*Milk is wrong First check/);
+  expect(html).toContain('href="/pages/sys/drafts/x/step-2/1?v=1"');
+  expect(html.match(/First check/g)).toHaveLength(1);
+  expect(wordsOf(work(run))).toMatch(/Milk is wrong a page/);
 });
 
 test("the app says nothing in the name of an agent that leads", () => {

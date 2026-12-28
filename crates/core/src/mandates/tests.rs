@@ -506,6 +506,9 @@ fn nothing_of_our_own_is_ever_covered() {
     {
         assert!(needs_a_person_always(&key(name)), "{name}");
     }
+    // Neither is a draft, such as a page that came with sending work back, by a mandate for all that agents write.
+    let by = agent("agents/market");
+    assert!(covered(TEA, &by, &[], "agents", None) && !covered("sys/drafts/a/1", &by, &[], "agents", None));
 }
 
 /// Each kind of check has words of its own, with its limit in them.

@@ -176,6 +176,10 @@ pub struct Drafted {
     /// What a person said about where it goes, instead of what the approved words say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen: Option<Chosen>,
+    /// Whether its agent sent the work back with it. Then it is no result until it is handed in again, or until a person
+    /// signs a result that rests on it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub went_back: bool,
 }
 
 /// Where a person wants a draft to go once it has a yes.

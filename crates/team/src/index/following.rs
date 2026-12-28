@@ -198,6 +198,42 @@ impl Index {
 
     /// The pages that a step made, and where each goes. One that nobody signs any more goes nowhere by itself.
     pub(super) fn made(&self, task: &Key, entry: &Entry) -> Vec<ToSign> {
+        self.shown(task, entry, &entry.outputs)
+    }
+
+    /// What went along with sending this work back, and is a result all the same, because one of these rests on it. Each with
+    /// the task that made it.
+    pub(super) fn brought<'a>(
+        &'a self,
+        run: &Key,
+        results: impl Iterator<Item = &'a Dependency>,
+    ) -> Vec<(&'a Key, &'a Entry, Dependency)> {
+        let one = |draft: &Key| {
+            let (task, entry) = self.tasks.get_key_value(&Drafted::task(draft)?)?;
+            let is_one = entry.step.as_ref().is_some_and(|step| step.run == *run)
+                && entry.drafts.iter().any(|one| one.key == *draft && one.went_back);
+            is_one.then_some((task, entry, Dependency::new(draft.clone(), self.newest(draft)?)))
+        };
+        let mut found = BTreeMap::new();
+        let mut left: Vec<&Key> = results.map(|one| &one.key).collect();
+        while let Some(key) = left.pop() {
+            for draft in self.rests_on_drafts.get(key).into_iter().flatten() {
+                if let Some(one) = one(draft).filter(|_| !found.contains_key(draft)) {
+                    found.insert(draft, one);
+                    left.push(draft);
+                }
+            }
+        }
+        found.into_values().collect()
+    }
+
+    /// Whether something that this work gave rests on a draft that went along with sending it back.
+    pub fn is_brought(&self, run: &Key, draft: &Key) -> bool {
+        let results = self.steps_of(run).flat_map(|(_, entry)| &entry.outputs);
+        self.brought(run, results).iter().any(|(.., one)| one.key == *draft)
+    }
+
+    pub(super) fn shown(&self, task: &Key, entry: &Entry, outputs: &[Dependency]) -> Vec<ToSign> {
         let signer = self.signer(task).unwrap_or(Signer::Past);
         let made = |output: &Dependency| {
             let page = self.pages.get(&output.key).filter(|page| !page.trashed)?;
@@ -217,20 +253,19 @@ impl Index {
                 why: why.or(own),
             })
         };
-        entry.outputs.iter().filter_map(made).collect()
+        outputs.iter().filter_map(made).collect()
     }
 
-    /// The same for all that a step split off.
-    pub(super) fn made_by_parts(&self, step: &StepOf, only_done: bool) -> Vec<ToSign> {
+    /// The tasks that a step split off.
+    pub(super) fn parts_of<'a>(&'a self, step: &'a StepOf) -> impl Iterator<Item = (&'a Key, &'a Entry)> {
         let is_its = |(_, part): &(&Key, &Entry)| {
-            (!only_done || part.state == State::Done)
-                && part.step.as_ref().is_some_and(|part| part.part && part.name == step.name)
+            part.step.as_ref().is_some_and(|part| part.part && part.name == step.name)
         };
-        self.steps_of(&step.run).filter(is_its).flat_map(|(key, part)| self.made(key, part)).collect()
+        self.steps_of(&step.run).filter(is_its)
     }
 
     /// What the next yes of this work is about, if that is what comes next.
-    pub(super) fn to_sign(&self, run: &Run, now: Timestamp) -> Vec<ToSign> {
+    pub(super) fn to_sign(&self, key: &Key, run: &Run, now: Timestamp) -> Vec<ToSign> {
         let steps = self.main_steps(run);
         let stand = self.stand(run, &steps);
         let is_over = |(name, _, entry): &(&str, &Key, &Entry)| {
@@ -246,10 +281,14 @@ impl Index {
             return Vec::new();
         }
         let its = steps.iter().enumerate().filter(|(at, _)| signed_at(&stand, *at) == Some(next));
-        let made = its.flat_map(|(_, (_, task, entry))| {
-            let parts = entry.step.iter().flat_map(|step| self.made_by_parts(step, true));
-            self.made(task, entry).into_iter().chain(parts)
+        let makers = its.flat_map(|(_, (_, task, entry))| {
+            let parts = entry.step.iter().flat_map(|step| self.parts_of(step));
+            std::iter::once((*task, *entry)).chain(parts.filter(|(_, part)| part.state == State::Done))
         });
+        let makers: Vec<(&Key, &Entry)> = makers.collect();
+        let made = makers.iter().flat_map(|(task, entry)| self.made(task, entry));
+        let brought = self.brought(key, makers.iter().flat_map(|(_, entry)| &entry.outputs)).into_iter();
+        let made = made.chain(brought.flat_map(|(task, entry, one)| self.shown(task, entry, &[one])));
         let (mut all, mut order) = (BTreeMap::new(), Vec::new());
         for one in made.filter(|one| !Mandate::is_place(&one.what.key)) {
             let key = one.what.key.clone();
