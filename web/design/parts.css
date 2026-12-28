@@ -319,16 +319,18 @@ a.button.line {
   font-size: 0.90625rem;
 }
 /* Enter in the box opens the first. */
-.finder input:focus + .inside .lst > li:first-child {
+.finder input:focus + .inside > button:first-child,
+.finder input:focus + .inside > .lst:first-child > li:first-child {
   background: var(--hover);
 }
 .finder .lst b {
   font-weight: 400;
 }
-.finder .inside > :is(p, a) {
+.finder .inside > :is(p, a, button) {
   padding: 6px 9px;
 }
-.finder .inside > a {
+.finder .inside > :is(a, button) {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -337,11 +339,20 @@ a.button.line {
   color: inherit;
   text-decoration: none;
 }
-.finder .inside > a:hover {
+.finder .inside > :is(a, button):hover {
   background: var(--hover);
 }
-.finder .inside > a:focus-visible {
+.finder .inside > :is(a, button):focus-visible {
   outline-offset: -2px;
+}
+.finder .inside > button {
+  text-align: start;
+}
+.finder .inside > button small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
 }
 
 .toast p {

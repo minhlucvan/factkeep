@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useState, type MouseEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 
-import type { Found } from "../../client/shapes.ts";
+import type { Followable, FollowableList, Found } from "../../client/shapes.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
-import { foundBy } from "../questions.ts";
-import { useAnswer, useGoing } from "../using.tsx";
+import { FOLLOWABLE, foundBy } from "../questions.ts";
+import { start as startWork, startsFor } from "../starting.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { many, whyOf } from "../words.ts";
 import { FoundLines } from "./found-lines.tsx";
 
@@ -29,7 +30,23 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
   // The last list stays until the next one is here, or it would jump with each letter.
   const [last, setLast] = useState<{ asked: string; found: Found }>();
   if (value && last?.found !== value) setLast({ asked, found: value });
-  const { link } = useGoing();
+  const space = useSpace();
+  const { tell } = useTelling();
+  const { go, link } = useGoing();
+  const { value: ways } = useAnswer<FollowableList>(isOpen && space.me.role !== "read" ? FOLLOWABLE : null);
+  const isStarting = useRef(false);
+  const begin = async ({ page: { key } }: Followable) => {
+    if (isStarting.current) return;
+    isStarting.current = true;
+    try {
+      const to = await startWork(space, key, words.trim());
+      onOpen(false);
+      go(to);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+    isStarting.current = false;
+  };
   const page = useAskable();
   const ask = () => {
     onOpen(false);
@@ -48,6 +65,15 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
         <p role="alert">{whyOf(why)}</p>
       ) : (
         <>
+          {startsFor(ways?.pages ?? [], words).map((one) => (
+            <button key={one.page.key} type="button" onClick={() => void begin(one)}>
+              <Sign name="list" />
+              <span>
+                {`Start “${words.trim()}”`}
+                <small>{`It follows ${one.title}`}</small>
+              </span>
+            </button>
+          ))}
           {shown && <FoundLines isShort found={shown.found.slice(0, MOST)} onOpen={away} />}
           <p className={shown?.total ? "unseen" : "soft"} role="status">
             {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total ? many(shown.total, "page") : "No page has these words. Try fewer, or another one."}
