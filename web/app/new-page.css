@@ -72,8 +72,15 @@
 .starts :is(b, small) {
   display: block;
   overflow: hidden;
+}
+.starts b {
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.starts small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .starts small {
   color: var(--soft);

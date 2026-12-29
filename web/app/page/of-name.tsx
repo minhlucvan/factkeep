@@ -36,6 +36,7 @@ type Own = {
 export function OfName({ name, known, forPrograms, ways = [], place, ofKind, onRename, onFrom, onOff, onCopy, onTell, onEnd }: Own) {
   const [words, setWords] = useState(name);
   const isDone = useRef(false);
+  const [isMore, setMore] = useState(false);
   /** Says whether the window can close. */
   const keep = (): boolean => {
     if (isDone.current) return true;
@@ -82,11 +83,17 @@ export function OfName({ name, known, forPrograms, ways = [], place, ofKind, onR
           Take off
         </button>
       )}
-      <button type="button" onClick={onCopy}>
-        <span>
-          Name for programs <small>{forPrograms}</small>
-        </span>
+      <button type="button" aria-expanded={isMore} onClick={() => setMore(!isMore)}>
+        <Sign name="more" />
+        More
       </button>
+      {isMore && (
+        <button type="button" onClick={onCopy}>
+          <span>
+            Name for programs <small>{forPrograms}</small>
+          </span>
+        </button>
+      )}
       {onRename && <p className="foot">{ofKind ? `A change here holds for all ${ofKind.all}.` : `A new name holds for all pages in ${place}.`}</p>}
     </>
   );

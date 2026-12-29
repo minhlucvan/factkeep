@@ -6,6 +6,7 @@ import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { Sign } from "../../design/signs.tsx";
 import { Table, type TableColumn } from "../../design/table.tsx";
 import { Cover, Tile } from "../../design/tile.tsx";
 import { lookOf, toneOf } from "../looks.ts";
@@ -138,6 +139,23 @@ function Beside({ place, row: { key, checked } }: { place: string; row: RowOf })
   );
 }
 
+/** The same in a line of a table: the place in a few words, and the yes as a sign that says who gave it, and when. */
+export function InShort({ place, row: { key, checked } }: { place: string; row: RowOf }) {
+  const path = deeper(place, key);
+  const who = checked?.by ? nameOf(checked.by) : "someone";
+  const says = checked && (checked.look ? `Changed since ${who} said yes${checked.no_yes ? ", and the newest version has no yes" : ""}` : `Yes from ${who}, ${ago(Date.parse(checked.at), Date.now())}`);
+  return (
+    <>
+      {path && <span className="soft deeper" title={`in ${path}`}>{`in ${path}`}</span>}
+      {says && (
+        <span className={checked.look ? "yes-of moved" : "yes-of"} role="img" aria-label={says} title={says}>
+          <Sign name={checked.look ? "clock" : "check"} />
+        </span>
+      )}
+    </>
+  );
+}
+
 const hasBeside = (place: string, { key, checked }: RowOf): boolean => !!checked || deeper(place, key) !== "";
 
 function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }: Own & { group: RowGroup }) {
@@ -156,13 +174,7 @@ function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }:
         id: idOf(row),
         look: lookAt(row),
         name: <bdi>{row.title}</bdi>,
-        ...(hasBeside(place, row) && {
-          says: (
-            <p className="folder-beside">
-              <Beside place={place} row={row} />
-            </p>
-          ),
-        }),
+        ...(hasBeside(place, row) && { says: <InShort place={place} row={row} /> }),
         href: wayTo(row).href,
         cells: Object.fromEntries(columns.map((column) => [column.id, <Cell key={column.id} row={row} column={column} writes={rows.writes} onPut={onPut} onEdit={onEdit} />])),
       }))}

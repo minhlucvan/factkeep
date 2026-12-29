@@ -4,6 +4,7 @@ import type { Called, ChangedCollection, Column, Held, PageAt, PageSteps, RowOf 
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
+import { FindHere } from "../../design/find-here.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
@@ -211,11 +212,11 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
       <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} onTurn={inText?.turn}>
+        {isLong && <FindHere name={`Search in ${title}`} words={words} onWords={setWords} />}
         {inText?.adds}
       </Bar>
       <Asked view={view} isChanged={isChanged && !isKeeping} columns={columns} onView={turn} onBack={() => show(views, saved)} />
-      <div className={isLong || (total !== null && total < whole) ? "lfind" : "unseen"}>
-        {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
+      <div className={total !== null && total < whole ? "lfind" : "unseen"}>
         <p className="soft" role="status">
           {total === null ? "" : total < whole ? `${total.toLocaleString("en-GB")} of ${many(whole, "page")}` : many(whole, "page")}
         </p>

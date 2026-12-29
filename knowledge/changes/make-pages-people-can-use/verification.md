@@ -179,6 +179,20 @@ The server of this branch knows no kinds, so the pictures and the walk by the ke
 
 Two things of the design are left out. "A file" waits until the app can take one. A no without words, beside "Send back with a note", is refused by the server: a no needs words, so "No" asks for them.
 
+### What was found when the page was looked at
+
+```text
+$ pnpm exec vitest run app/page/state app/page/rows app/page/unknown
+      Tests  7 failed | 8 passed (15)
+$ pnpm exec vitest run app/page/inside
+      Tests  1 failed | 4 passed (5)
+
+$ pnpm exec vitest run
+      Tests  762 passed (762)
+```
+
+The width, the lines of the table, the search as a sign and the folder beside the table were looked at in the real app. The folder beside has no test of its own yet. The words after a version is brought back whose values do not fit have never been seen, because the server of this branch does not send them.
+
 ## Not run
 
 - The walks need a browser and a large build. They are changed with the words, and run at the join.

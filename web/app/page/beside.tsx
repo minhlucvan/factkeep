@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "
 import type { Called, Page as PageShown } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { hasWords, opener, partsOf, Text, withBeside } from "../folder/index.tsx";
+import { Below, hasWords, opener, queryIn, partsOf, Text, withBeside } from "../folder/index.tsx";
 import { addressOf, Waiting, wayTo, type KindOfProperty } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { usePlace } from "../place.ts";
@@ -25,8 +25,8 @@ import { WithProperties } from "./with-properties.tsx";
  * large, and there one writes in the text. */
 export function PageBeside({ place }: { place: string }) {
   const { place: at, go, link } = useGoing();
-  const { one: own } = usePlace(place);
-  const { value: came, why, isFresh, at: upto } = useAnswer<PageShown>(pageOf(place));
+  const { one: own, isKnown } = usePlace(place);
+  const { value: came, why, isFresh, at: upto } = useAnswer<PageShown>(isKnown && own && !own.page ? null : pageOf(place));
   const { page, waits, show } = useStill(came, undefined);
   useLooked(place, page && !waits && !page.trashed ? page.version : undefined, isFresh ? upto : undefined);
   const part = useRef<HTMLElement>(null);
@@ -60,9 +60,15 @@ export function PageBeside({ place }: { place: string }) {
       <h2 className="name">
         <bdi>{title}</bdi>
       </h2>
-      {page ? <Inside page={page} waits={waits} onShow={show} /> : why === undefined ? <Waiting why={why} /> : <p role="alert">{whyOf(why)}</p>}
+      {page ? <Inside page={page} waits={waits} onShow={show} /> : own && !own.page ? <InFolder place={place} title={title} /> : why === undefined ? <Waiting why={why} /> : <p role="alert">{whyOf(why)}</p>}
     </aside>
   );
+}
+
+/** What a folder without words of its own holds. It has its view for itself, and the address is that of the page beside it. */
+function InFolder({ place, title }: { place: string; title: string }) {
+  const [query, setQuery] = useState(() => new URLSearchParams());
+  return <Below place={place} title={title} query={query} inText={{ turn: (address) => setQuery(queryIn(address)) }} />;
 }
 
 function Inside({ page, waits, onShow }: { page: PageShown; waits: string | undefined; onShow: () => void }) {

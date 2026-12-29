@@ -73,6 +73,20 @@
   padding-inline-start: 8px;
   font-size: 0.8125rem;
 }
+.prop > .value > .as-seen {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+  color: var(--act);
+  font-size: 0.8125rem;
+}
+/* What changes a value that leads somewhere is there for whoever is at it. */
+@media (hover: hover) {
+  .prop:not(:hover, :focus-within) > .value > .change-it {
+    opacity: 0;
+  }
+}
 /* What would fit, beside a value that does not. */
 .prop > .value > .fits {
   padding-inline: 4px 8px;
@@ -273,8 +287,12 @@
   padding-block: 3px;
 }
 /* What a space holds comes right after its words. The room to press below a short text is for a page that ends there. */
-#doc:has(~ .inside) > .tiptap {
+#doc:has(~ :is(.inside, .coll)) > .tiptap {
   min-height: 0;
+}
+/* Above a list one quiet line is enough, until somebody writes in it. */
+#doc:has(~ .coll):has(> .tiptap > p:only-child > br:only-child) + .add-here {
+  display: none;
 }
 .inside ul {
   margin: 0;
@@ -1040,5 +1058,23 @@ main:has(> #pan) > :is(#bar, #news) {
   }
   .part .part-add {
     margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .prop > .value > .was {
+    flex: 1 0 100%;
+    padding-inline: 8px;
+  }
+  /* A finger has no way to be at something, so a cover is offered at the title, and in the menu with the dots. */
+  #page > .adds,
+  #page:hover > .adds {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #page:has(#title:focus-within, #title:focus) > .adds,
+  #page > .adds:focus-within {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

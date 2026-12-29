@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ChangedField, Column, Held, Kind, LeadsTo, OneProperty, Page, ValueWaits } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
@@ -104,6 +104,9 @@ type Own = {
   onSeen: () => void;
 };
 
+/** Whether a row only says the title again. The file and the table keep it. */
+const isTitle = ({ value, changed, own }: Row, title: string): boolean => value === title && !changed && !own?.waits && !own?.fits && /^(name|title)$/i.test(own?.name ?? "");
+
 /** What is known about the page, below its title. A press on a value changes it where it stands. */
 export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, kind, onOffKind, me, onTake, onSeen }: Own) {
   const [fresh, setFresh] = useState<string>();
@@ -115,7 +118,8 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
     isLeft.current = false;
   }, [adding]);
   const [isAll, setAll] = useState(false);
-  const { rows, apart } = rowsIn(page, columns, older);
+  const { rows: all, apart } = rowsIn(page, columns, older);
+  const rows = all.filter((row) => !isTitle(row, page.title));
   const { beside } = page.properties;
   const writes = page.writes && page.version === page.newest && !page.trashed;
   if (!rows.length && !beside.length && !apart.length && !adding) return null;
@@ -123,20 +127,27 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   const empty = rows.filter(isEmpty);
   // Many empty ones say nothing, and take the room of the text.
   const isFolded = !isAll && empty.length > 1;
-  const count = rows.filter(({ changed }) => changed).length + apart.length;
+  const changed = rows.filter((row) => row.changed);
+  const count = changed.length + apart.length;
+  // One press is for all of them, so it stands once: at the end of the last line that changed.
+  const seen = count > 0 && page.upto !== undefined && (
+    <button type="button" className="as-seen" onClick={onSeen}>
+      {count === 1 ? "Mark as seen" : "Mark all as seen"}
+    </button>
+  );
   return (
     <section className="props" aria-label="Properties">
       {(isFolded ? rows.filter((one) => !isEmpty(one)) : rows).map((row, at) => (
-        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh || calledIn(row.column) === fresh} kind={kind} onOffKind={onOffKind} page={page} me={me} row={row} leads={leadsIn(row.value, page.links)} writes={writes} known={rows.map(({ column }) => column).filter((one) => one !== row.column)} renaming={renaming} onPut={(was, now) => onPut(row.column, was, now)} onTake={onTake} onTell={onTell} onGone={() => more.current?.focus()} />
+        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh || calledIn(row.column) === fresh} kind={kind} onOffKind={onOffKind} page={page} me={me} row={row} leads={leadsIn(row.value, page.links)} writes={writes} seen={!apart.length && row === changed.at(-1) && seen} known={all.map(({ column }) => column).filter((one) => one !== row.column)} renaming={renaming} onPut={(was, now) => onPut(row.column, was, now)} onTake={onTake} onTell={onTell} onGone={() => more.current?.focus()} />
       ))}
-      {apart.map((one) => (
+      {apart.map((one, at) => (
         <div className="prop" key={one.name}>
           <span className="name">
             <Sign name="text" />
             <bdi>{nameInWords(one.name)}</bdi>
           </span>
           <span className="value">
-            <bdi>{said(one.now, "words") || "Gone"}</bdi> <Was one={one} />
+            <bdi>{said(one.now, "words") || "Gone"}</bdi> <Was one={one} /> {at === apart.length - 1 && seen}
           </span>
         </div>
       ))}
@@ -154,8 +165,8 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
         <NewName
           key={adding}
           kind={adding}
-          first={freeName(adding, rows.map(({ column }) => column))}
-          why={(name) => whyNoName(name, rows.map(({ column }) => column))}
+          first={freeName(adding, all.map(({ column }) => column))}
+          why={(name) => whyNoName(name, all.map(({ column }) => column))}
           onTell={onTell}
           onEnd={() => {
             isLeft.current = true;
@@ -182,11 +193,6 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
           onChoose={onAdding}
         />
       )}
-      {count > 0 && page.upto !== undefined && (
-        <button type="button" className="more" onClick={onSeen}>
-          {count === 1 ? "Seen" : `Seen all ${count}`}
-        </button>
-      )}
     </section>
   );
 }
@@ -197,8 +203,8 @@ const Was = ({ one }: { one: ChangedField }) => (
   </span>
 );
 
-type RowOwn = Pick<Own, "kind" | "onOffKind" | "page" | "me" | "onTake" | "onTell" | "renaming"> & { known: readonly Column[]; onGone: () => void; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> };
-function OneRow({ page, me, row: { column, value, changed, own }, leads, writes, isFresh, known, renaming, kind, onOffKind, onPut, onTake, onTell, onGone }: RowOwn) {
+type RowOwn = Pick<Own, "kind" | "onOffKind" | "page" | "me" | "onTake" | "onTell" | "renaming"> & { known: readonly Column[]; seen: ReactNode; onGone: () => void; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> };
+function OneRow({ page, me, row: { column, value, changed, own }, leads, writes, isFresh, seen, known, renaming, kind, onOffKind, onPut, onTake, onTell, onGone }: RowOwn) {
   const line = useRef<HTMLDivElement>(null);
   const telling = useTelling();
   const { link } = useGoing();
@@ -298,6 +304,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
         ) : (
           was && <> {was}</>
         )}
+        {seen}
       </span>
     </div>
   );

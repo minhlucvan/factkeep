@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Doc, Face, Kinds, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, Kinds, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
@@ -25,7 +25,7 @@ import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
-import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
+import { InsideSpace, isListOf, isSpace, standsInTable, tableAddress } from "./inside.tsx";
 import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { itsKind, PagesThatLead } from "./kind.tsx";
@@ -163,7 +163,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   // Whoever chose a view, or a part of one, in the address sees the table.
   const isPlace = !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
   const isTable = isPlace && query.size > 0;
-  const isWide = frame.wide || isList || isTable;
+  const isWide = frame.wide || isList || isTable || (!trashed && !isOld && below !== undefined && standsInTable(key, below));
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
@@ -197,7 +197,11 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (frame.locked) return tell("This page is locked. Unlock it in the menu with three dots.");
     try {
       const { doc, title } = await space.asStored(key, version);
-      if (doc && (await does("/api/page/save", { key, saw: newest, title, left: (doc.content ?? []).map((node) => ({ node })) }))) go(folderAddress(key));
+      const saved = doc && (await does<PageSaved>("/api/page/save", { key, saw: newest, title, left: (doc.content ?? []).map((node) => ({ node })) }));
+      if (!saved) return;
+      go(folderAddress(key));
+      // The kind can allow less than it did then. The words are back, and these values stay as they are now.
+      if (saved.not_taken?.length) tell(`${saved.not_taken.map(({ fits }) => `${fits}.`).join(" ")} This stays as it is now.`);
     } catch (error) {
       tell(whyOf(error));
     }
@@ -206,7 +210,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, of: ofWork, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, isList: isList || (isNew && (below?.all ?? 0) > 0), of: ofWork, touched, does });
   const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
   const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
   /** What the text has at this moment, while someone writes in it. */
@@ -236,15 +240,6 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     forPrograms(key),
     ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
-  const panel = usePanel(key, beside !== undefined);
-  const tools = isNew ? undefined : (
-    <>
-      <Star key={key} place={key} />
-      <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />
-      <PanelButton panel={panel} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
-    </>
-  );
   const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const { value: kinds } = useAnswer<Kinds>(page.kind ? KINDS : null);
@@ -266,7 +261,16 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     return made !== undefined;
   };
   const face = writes && !isNew ? { look: ownLook, onLook } : undefined;
-  const { cover: change, add: addCover } = useCover(face);
+  const { cover: change, add: addCover, open: openCovers } = useCover(face);
+  const panel = usePanel(key, beside !== undefined);
+  const tools = isNew ? undefined : (
+    <>
+      <Star key={key} place={key} />
+      {comments.isKnown && <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />}
+      <PanelButton panel={panel} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={addCover ? [{ id: "cover", name: "Add a cover", sign: "pic" as const }, ...more] : more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "cover" ? openCovers() : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+    </>
+  );
   const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
   const shown = coverOf(ownLook);
   const cover = shown && (

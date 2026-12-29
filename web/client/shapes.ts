@@ -227,7 +227,7 @@ export type Reviewed = Comparison & {
 };
 
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
-export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean };
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean; /** Values that do not fit the kind of the page. The page has what stood there before. */ not_taken?: { name: string; fits: string }[] };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };

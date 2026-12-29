@@ -22,7 +22,7 @@ export const isResult = (key: string): boolean => key.startsWith("sys/drafts/") 
 const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
 
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
-type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; of: OfWork | undefined; touched: readonly string[]; does: Does };
+type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; isList?: boolean; of: OfWork | undefined; touched: readonly string[]; does: Does };
 
 export type Judged = {
   /** Stands below the title: how the page stands, in one line. */
@@ -38,7 +38,7 @@ export type Judged = {
 };
 
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
-export function useJudged({ page, policy, isBehind, writing, isPlain, of, touched, does }: Own): Judged {
+export function useJudged({ page, policy, isBehind, writing, isPlain, isList = false, of, touched, does }: Own): Judged {
   const space = useSpace();
   const asks = of?.asks;
   const { key, version, approved } = page;
@@ -72,7 +72,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, of, touche
   const made = useMadeIn(page, of, review);
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made ? void approve() : setWanted(version));
-  const state = <State page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  const state = <State isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <Above
       page={asked}

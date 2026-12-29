@@ -73,12 +73,18 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 - **WHEN** Ana opens a page that is a file in a folder
 - **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do
 
+#### Scenario: A folder that nobody looked at for some hours
+
+- **GIVEN** a page from the folder larkmoor that was the same as its file when somebody last looked, three hours ago
+- **WHEN** Ana opens the page
+- **THEN** its line says only "Saved in the folder larkmoor", without a mark. After more than a day, or if the page and its file are not the same, the line says that with a mark
+
 ### Requirement: A property says who wrote its value
 At the end of the line of each value SHALL stand who wrote it and when, and a press there SHALL open a small window with the story of the value. The app MUST NOT guess a writer that the server does not name. A name SHALL open what one can do with the property.
 
 #### Scenario: Each value says who wrote it
 - **WHEN** Ana opens a page whose stock an agent counted
-- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Seen"
+- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Mark as seen"
 
 #### Scenario: A value says where it comes from
 - **WHEN** Ana presses the end of that line
@@ -118,6 +124,19 @@ A press on a row of a table, a board, a list, cards or a calendar SHALL open its
 #### Scenario: A row opens beside its table
 - **WHEN** Ana presses "Black Krim" in the table of the varieties
 - **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
+
+### Requirement: A table has the room that it needs
+A page with a table SHALL take the whole width. Each page in the table MUST have one line, and what is longer is cut. A table that is still wider moves by itself, with a soft edge where more of it is.
+
+#### Scenario: A table of pages with values
+
+- **WHEN** Ana opens the varieties, a folder with many properties and no text of its own
+- **THEN** the page is as wide as the window lets it be, one quiet line is there to write in, and the search is a sign that opens. The yes to a page is a sign that says who gave it, and when
+
+#### Scenario: A folder without words opens beside a table
+
+- **WHEN** Ana opens the suppliers, a folder without a text, beside the varieties
+- **THEN** she sees the pages in it, and nobody tells her that there is no page
 
 ### Requirement: People and agents talk on the page
 

@@ -5,7 +5,7 @@ import { Button, SignButton } from "../../design/button.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { Below, leadsTo, SHOWS, wantsView, type Links, type PartOf } from "../folder/index.tsx";
+import { Below, leadsTo, queryIn, SHOWS, wantsView, type Links, type PartOf } from "../folder/index.tsx";
 import { addressOf, isApart, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
@@ -158,12 +158,7 @@ function Inside({ part, place }: { part: PartOf; place: string }): ReactNode {
     return why === undefined ? <Waiting why={undefined} /> : <p role="alert">The tasks did not come. Load the page again.</p>;
   }
   if (part.show === "pages") return <PagesHere place={place} />;
-  const turn = (address: string) => {
-    const all = new URLSearchParams(address.split("?")[1] ?? "");
-    // Some addresses have the place among what they ask.
-    all.delete("in");
-    setQuery(all);
-  };
+  const turn = (address: string) => setQuery(queryIn(address));
   return <Below place={place} title={part.title} query={query} inText={{ turn, kind: part.kind, adds: <NewHere place={place} />, foot: <NewHere place={place} isLine /> }} />;
 }
 

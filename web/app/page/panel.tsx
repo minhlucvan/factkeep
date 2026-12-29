@@ -19,6 +19,8 @@ const TABS = [
   { id: "links", name: "Links" },
   { id: "history", name: "History" },
 ] as const;
+/** Without comments at the server there is no part for them. */
+export const tabsWith = (hasComments: boolean) => TABS.filter(({ id }) => id !== "comments" || hasComments);
 type TabId = (typeof TABS)[number]["id"];
 
 /** Whoever goes on to the next page finds the panel as they left it. */
@@ -72,10 +74,11 @@ type Own = { panel: Panel; page: Pick<Page, "key" | "version" | "newest" | "link
 /** What there is to know about a page, beside it: its headings, what was said about it, what it is tied to, and who changed it. */
 export function PagePanel({ panel, page, title, parts, above, comments }: Own) {
   const isNarrow = useIsNarrow();
-  const { tab } = panel;
+  const all = tabsWith(comments.isKnown);
+  const tab = all.some(({ id }) => id === panel.tab) ? panel.tab : "contents";
   return (
     <aside id="pan" aria-label="About this page" onKeyDown={onEscape(panel)}>
-      <Tabs name="About this page" all={TABS} at={tab} onChoose={panel.onTab} />
+      <Tabs name="About this page" all={all} at={tab} onChoose={panel.onTab} />
       <div role="tabpanel" aria-label={TABS.find(({ id }) => id === tab)?.name}>
         {tab === "contents" && (
           <Contents

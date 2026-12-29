@@ -52,3 +52,10 @@ export const viewsHere = (own: readonly View[], isOwn: boolean, first?: View, co
 
 /** The view that a part names, as an address says it. */
 export const wantsView = ({ view }: Pick<PartOf, "view">): URLSearchParams => new URLSearchParams(view ? { view } : {});
+
+/** What an address asks of a list, for one that keeps its view for itself. Some addresses have the place among it. */
+export function queryIn(address: string): URLSearchParams {
+  const all = new URLSearchParams(address.split("?")[1] ?? "");
+  all.delete("in");
+  return all;
+}

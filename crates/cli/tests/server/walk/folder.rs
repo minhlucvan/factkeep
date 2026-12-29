@@ -248,7 +248,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
         assert!(shown.as_str().unwrap().contains(words), "{shown}");
     }
     assert!(!shown.as_str().unwrap().contains("Only you"), "{shown}");
-    assert_eq!(tab.run("document.querySelector('.lfind').innerText"), "2 of 4 pages");
+    assert_eq!(tab.run("document.querySelector('.coll [role=status]').innerText"), "2 of 4 pages");
 
     // It is kept for everybody at once, and the address has nothing left of it.
     tab.until("!location.search.includes('sort') && !location.search.includes('only')");
@@ -576,17 +576,18 @@ fn five_thousand_pages_are_there_within_a_second() {
         &mut tab,
         "the first pages",
         &format!(
-            "{NAMES}.includes('Tea 0') && document.querySelector('.lfind').innerText.includes('5,000 pages')"
+            "{NAMES}.includes('Tea 0') && document.querySelector('.coll [role=status]').innerText.includes('5,000 pages')"
         ),
     );
     assert_eq!(tab.run(&format!("{NAMES}.length <= 100")), json!(true), "not all at once");
-    let find = "document.querySelector('.lfind input')";
+    tab.presses("Search in Teas");
+    let find = "document.querySelector('.find-here')";
     tab.writes_into(find, "tea 4321");
     within(
         &mut tab,
         "one page",
         &format!(
-            "{NAMES}.join() === 'Tea 4321' && document.querySelector('.lfind').innerText.includes('1 of 5,000 pages')"
+            "{NAMES}.join() === 'Tea 4321' && document.querySelector('.coll [role=status]').innerText.includes('1 of 5,000 pages')"
         ),
     );
     assert_eq!(tab.run(&format!("document.activeElement === {find}")), json!(true));
