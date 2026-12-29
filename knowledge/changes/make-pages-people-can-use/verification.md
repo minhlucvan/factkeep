@@ -269,6 +269,29 @@ $ cargo test -p factkeep --test server
 - `taking_back::a_task_is_taken_for_a_day`: the test calls `task.make`, which is no action. For the work too.
 - `described::a_program_without_a_key_reads_it`: `docs/openapi.json` is made anew at the join.
 
+### A value that was refused, and what a page rests on
+
+Four faults that were seen while recording an older program. Red first:
+
+```text
+$ pnpm exec vitest run app/folder/saving client/wire app/page/above
+Error: Cannot find module './saving.ts'
+ FAIL  client/wire.test.ts > a value that does not fit says only what fits
+ FAIL  app/page/above.test.tsx > what moved under a page is called by its title
+Received: "Out of date. Black krim, which it rests on, has changed. ..."
+      Tests  2 failed | 24 passed (26)
+
+$ pnpm exec vitest run
+      Tests  795 passed (795)
+```
+
+- A property above a text said only what fits already. A value saved by the other way still brought the address of the page along. Now no refusal of a value does, and it says what to do.
+- Leaving the box sent the refused value again, so a press on "Close" brought the words back.
+- Nothing took the words away once the right value was saved.
+- What moved under a page has its title, if this person may read it.
+
+Tried with a real mouse and keys in the built app, with an invented refusal in the shape of `make-kinds-of-pages`: 960 refused, closed, a press elsewhere (nothing was sent), 96 saved (the words were gone), 500 left with a press elsewhere (refused, and the keyboard was back in the box), Escape. No walk ran on this.
+
 ## Not run
 
 - `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.

@@ -124,7 +124,7 @@ function Inside({ space }: { space: Space }) {
   useEffect(() => space.watch(draw), [space]);
   const [said, setSaid] = useState<Said>();
   const [news, setNews] = useState("");
-  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
+  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews, untell: (words) => setNews((now) => (now === words ? "" : now)) }), []);
   const inTab = useRef<(to: string, name: string) => void>(() => undefined);
   const onTab = useCallback((to: string, name: string) => inTab.current(to, name), []);
   const going = useWays(() => setNews(""), onTab);

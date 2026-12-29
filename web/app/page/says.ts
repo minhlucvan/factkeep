@@ -18,12 +18,13 @@ export function standsNow(page: Page, review: Reviewed | undefined): Stands {
 /** One thing that is not as it was approved. */
 export type Differs = { of: string | null; key: string; name?: string; was?: Held; now?: Held; rests?: true } | { name: string; was: Held; now: Held } | { text: boolean };
 
-/** Each of them once. Nobody may think that nothing changed, so `text: false` says that nobody can tell what. */
-export function sinceYes({ approved, values = [], moved = [] }: Page): Differs[] {
+/** Each of them once. Nobody may think that nothing changed, so `text: false` says that nobody can tell what.
+ * `called` has the titles of pages. */
+export function sinceYes({ approved, values = [], moved = [] }: Page, called: Readonly<Record<string, string>> = {}): Differs[] {
   const all = new Map<string, Differs>();
   const add = (one: Differs) => all.set(JSON.stringify(one), one);
-  for (const { key, title, name, was, now } of values) add({ of: title, key, ...(name !== null && { name }), ...(now !== null && { was, now }) });
-  for (const { key } of moved) if (!values.some((one) => one.key === key)) add({ of: null, key, rests: true });
+  for (const { key, title, name, was, now } of values) add({ of: title ?? called[key] ?? null, key, ...(name !== null && { name }), ...(now !== null && { was, now }) });
+  for (const { key } of moved) if (!values.some((one) => one.key === key)) add({ of: called[key] ?? null, key, rests: true });
   for (const { name, was, now } of approved?.fields ?? []) add({ name, was, now });
   if (approved?.words) add({ text: true });
   return all.size ? [...all.values()] : [{ text: false }];

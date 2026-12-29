@@ -11,7 +11,8 @@ export class Refusal extends Error {
   readonly fits: readonly string[];
 
   constructor(status: number, { code, message, now, values = [] }: Refused & Partial<FieldRefused> & { values?: { fits: string }[] }) {
-    super(message);
+    // What fits is said for people. The message of the server names the address of the page too, for programs.
+    super(values.length ? values.map(({ fits }) => `${fits}.`).join(" ") : message);
     this.status = status;
     this.code = code;
     this.now = now;

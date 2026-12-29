@@ -30,6 +30,8 @@ export type Telling = {
   say: (said: Said) => void;
   /** What did not work, or what a person has to know. It stays until they close it. */
   tell: (words: string) => void;
+  /** Takes these words away, if they still stand there and are not true any more. */
+  untell?: (words: string) => void;
 };
 
 /** The parts of the settings: first those of this person, and then those of the space. */
