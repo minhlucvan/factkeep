@@ -174,8 +174,11 @@ impl<S: Store> Team<S> {
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
         let (titles, unmoved) = self.same_titles(writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
+        let (along, unmoved) = self.yes_along(writes).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let more = titles
             .into_iter()
+            .chain(along)
             .chain(opened)
             .chain(placed.writes)
             .chain(brought.writes)
