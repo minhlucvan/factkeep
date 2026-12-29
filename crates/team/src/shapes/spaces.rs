@@ -353,6 +353,8 @@ pub enum Wants {
     Rule,
     /// The steps that were read from a page.
     Steps,
+    /// The plan of a task. A yes to it is given with `plan.start`.
+    Plan,
     /// A mandate, which lets changes count ahead of time.
     Mandate,
     /// A change that a mandate covers and did not accept.

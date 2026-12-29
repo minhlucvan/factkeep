@@ -65,6 +65,7 @@ mod people_first;
 mod place;
 mod places;
 mod placing;
+mod plans;
 mod playbooks;
 mod plugins;
 mod properties;

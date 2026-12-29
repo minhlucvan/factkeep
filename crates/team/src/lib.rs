@@ -26,6 +26,7 @@ mod moving;
 mod names;
 mod opening;
 mod placing;
+mod planning;
 mod playbooks;
 mod plugins;
 mod pushing;

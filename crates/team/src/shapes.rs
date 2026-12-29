@@ -23,6 +23,7 @@ mod kinds;
 mod mandates;
 mod messages;
 mod pages;
+mod plans;
 mod playbooks;
 mod spaces;
 mod standing;
@@ -65,6 +66,10 @@ pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
     SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
+};
+pub use plans::{
+    AnswerPlan, BeginJob, ChangePlan, GivePlan, JobAsk, JobIs, JobShown, JobTask, PlanPlace, PlanQuestion,
+    PlanShown, PlanStep, PlanWill, StartPlan, StepGoes, ThreadAnswer,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
