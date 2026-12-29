@@ -29,7 +29,17 @@ async function files(world) {
 const COST = 'notes/prices/what-a-sensor-costs-us', QUAY = 'notes/customers/north-quay-marina', MEETING = 'notes/meetings/2026-11-18-north-quay', OFFER = 'notes/offers/offer-for-north-quay';
 /** What the first agent types in the folder, and what the program really says. */
 const LOOK = 'factkeep folder look .';
-const look = (world, lines = 7) => world.run(LOOK.split(' ').slice(1), undefined, { FACTKEEP_AGENT: 'agents/admin' }).split('\n').slice(0, lines).join('\n').replaceAll('`', '');
+const look = world => {
+  const said = world.run(LOOK.split(' ').slice(1), undefined, { FACTKEEP_AGENT: 'agents/admin' }).replaceAll('`', '').split('\n'), why = said.find(line => line.startsWith('A page moves only inside its part.'));
+  if (!why) throw Error('folder look does not say any more that a page moves only inside its part');
+  return [...said.slice(0, 5), '  …', why.split('. ')[0] + '. …'].join('\n');
+};
+/** Then the agent takes the whole folder as one part, and the window shows its command and what the program says to it. */
+const SUGGEST = "factkeep folder suggest fernhill . --part '.=notes'";
+async function agentLooks(o, before = '') {
+  const seen = `${before}$ ${LOOK}\n${look(o.world)}`; await agentSees(o, seen); await o.w(1200);
+  await agentSees(o, `${seen}\n$ ${SUGGEST}\n${o.world.suggest().trim().split('\n')[0].replaceAll('`', '')}\n  …`); await o.w(1000); await o.still();
+}
 const agentSees = (o, text) => o.st('file', 'The window of your agent', text);
 /** A person opens the window for a new task, and picks who does it. */
 async function asks(o, agent) {
@@ -71,9 +81,9 @@ export const flows = [
       { seconds: 1.4, words: 'A folder of notes on your computer.', play: async o => { await o.w(900); await o.still(); } },
       { seconds: 2.8, words: 'Your agent looks at your folder.',
         play: async o => {
-          await o.st('stands', 'beside'); await o.w(450); await agentSees(o, '$ ' + LOOK); await o.w(700); await agentSees(o, `$ ${LOOK}\n${look(o.world)}\n…`); await o.w(1200); await o.still(); } },
+          await o.st('stands', 'beside'); await o.w(450); await agentSees(o, '$ ' + LOOK); await o.w(700); await agentLooks(o); } },
       { seconds: 3, words: 'You say what may come in.',
-        before: async o => { o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
+        before: async o => { await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
         play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.6, words: 'Each note is a page, and the links work.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/notes/customers/north-quay-marina'); await o.see('Ruth Ellery'); },
@@ -118,9 +128,9 @@ export const flows = [
       { seconds: 3.6, words: 'You paste one line. Your agent looks.',
         play: async o => {
           const { text } = await o.world.ask('ana', '/v1/start-text?agent=agents/admin'), line = text.split('. ')[0] + '. …';
-          await agentSees(o, '> ' + line); await o.w(1300); await agentSees(o, `> ${line}\n\n$ ${LOOK}\n${look(o.world, 5)}\n…`); await o.w(1500); await o.still(); } },
+          await agentSees(o, '> ' + line); await o.w(1300); await agentLooks(o, `> ${line}\n`); } },
       { seconds: 3, words: 'You read what may come in, and say yes.',
-        before: async o => { o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
+        before: async o => { await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
         play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.4, words: 'Each note is a page, with its links.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
