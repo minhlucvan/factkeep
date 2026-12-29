@@ -988,6 +988,51 @@ fn the_side_has_the_sign_of_each_page() {
     tab.ends_clean();
 }
 
+/// Safari refuses the 101st change of the history within 10 seconds. The page goes on then, and is never blank.
+/// No scenario: a fault of 0.2.0, and no new promise.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_browser_that_refuses_the_history_still_opens_pages() {
+    let mut tab = Tab::new();
+    for name in ["Ash", "Elm", "Oak", "Yew"] {
+        tab.page(&format!("plants/{}", name.to_lowercase()), name, "leaf");
+    }
+    let link = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('#side li .go')].find((it) => it.textContent.endsWith('{name}'))"
+        )
+    };
+    let is_open = |name: &str| {
+        format!(
+            "document.querySelector('h1')?.textContent === '{name}' && document.querySelector('#main').innerText.includes('Words about {name}.')"
+        )
+    };
+    let refuses = |names: &str| {
+        format!(
+            "for (const name of {names}) history[name] = () => {{ throw new DOMException('more than 100 times per 10 seconds', 'SecurityError'); }}"
+        )
+    };
+    tab.go("/pages/plants/ash", &format!("{} && {}", is_open("Ash"), link("Oak")));
+    // Opening a page costs little: its address, and once the tabs.
+    tab.run("window.changes = 0; for (const name of ['pushState', 'replaceState']) { const was = history[name]; history[name] = function (...given) { window.changes += 1; return was.apply(this, given); }; }");
+    tab.run(&format!("{}.click()", link("Elm")));
+    tab.until(&is_open("Elm"));
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    let changes = tab.run("window.changes").as_i64().unwrap();
+    assert!(changes <= 2, "{changes} changes of the history for one page");
+    // What is only kept for a reload may be refused.
+    tab.run(&refuses("['replaceState']"));
+    tab.run(&format!("{}.click()", link("Oak")));
+    tab.until(&is_open("Oak"));
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    assert_eq!(tab.run(&is_open("Oak")), true, "the page is still there");
+    // Without a new address the page is loaded anew, and comes all the same.
+    tab.run(&refuses("['pushState', 'replaceState']"));
+    tab.run(&format!("{}.click()", link("Yew")));
+    tab.until(&format!("location.pathname.endsWith('/pages/plants/yew') && {}", is_open("Yew")));
+    tab.ends_clean();
+}
+
 /// The page of a file says below its title in which folder it is saved, on a phone too, and a press says which file it is.
 /// A page that was written here says nothing of that.
 /// Scenario: web-pages: One line says where a page is saved

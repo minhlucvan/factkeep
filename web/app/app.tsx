@@ -12,6 +12,7 @@ import { makeNamed, NewPageButton, NewPageWindow } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
 import { fetchPage, OnePage } from "./page/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
+import { changeHistory } from "./history.ts";
 import { asksToLeave } from "./leaving.ts";
 import { Nothing } from "./nothing.tsx";
 import { newAddress, placeIn } from "./questions.ts";
@@ -65,7 +66,7 @@ function here(): Place {
   const before = PREFIX.exec(location.pathname)?.[0] ?? "";
   const now = newAddress(location.pathname.slice(before.length), new URLSearchParams(location.search), location.hash);
   // Whoever has a link of before gets the same page, and the way back does not stop there.
-  if (now) history.replaceState(history.state, "", before + now);
+  if (now && !changeHistory("replaceState", history.state, before + now)) location.replace(before + now);
   return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
 }
 
@@ -212,8 +213,9 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
       if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
       if (address !== location.pathname + location.search) {
         heights.keep();
-        if (how === "instead") history.replaceState(history.state, "", address);
-        else history.pushState(heights.fresh(), "", address);
+        const isThere = how === "instead" ? changeHistory("replaceState", history.state, address) : changeHistory("pushState", heights.fresh(), address);
+        // The browser takes no more addresses for some seconds. A link that loads the page anew always works.
+        if (!isThere) return how === "instead" ? location.replace(address) : location.assign(address);
       }
       onGo();
       const before = document.activeElement;
@@ -240,7 +242,8 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
     });
     const settle = (space: string) => {
       if (place.before) return;
-      history.replaceState(history.state, "", `/s/${space}${location.pathname}${location.search}${location.hash}`);
+      const address = `/s/${space}${location.pathname}${location.search}${location.hash}`;
+      if (!changeHistory("replaceState", history.state, address)) return location.replace(address);
       setPlace(here());
     };
     return { place, go, link, settle };

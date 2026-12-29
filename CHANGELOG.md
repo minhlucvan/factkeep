@@ -12,6 +12,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 ### Fixed
 
 - While a round asks whether many files may go, the pages of the files that are gone are not called in step any more.
+- The app no longer goes blank when someone opens many pages quickly in Safari, which refuses more than 100 changes of its history in 10 seconds.
 
 ## [0.2.0] - 2026-12-29
 
