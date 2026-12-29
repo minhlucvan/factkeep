@@ -293,3 +293,14 @@ The new server tests, against the runner of 5bafdc64:
 For these runs `docs/openapi.json` and the built app were made anew, and then put back: whoever joins the branches makes them. **Without that, two tests are red:** `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`, and the walk shows the old Today.
 
 **Not run:** `cargo xtask verify` as one command, the crates conformance and example and the three stores, the other walks, the tests that are left out for being slow, and a real container.
+
+## An agent hears of a no
+
+29 December 2026, with the list of work (f715785c) and the kinds at 94efcdf9.
+
+- **Red:** `an_agent_hears_of_a_no_once_and_does_not_start_for_it`, with the runner of before: the first words had the message and nothing of the refused page. Two earlier tries of this test were wrong and proved nothing: in a container an agent writes pages only in a task, and the server asks for a reason.
+- **Written with the code, never seen red:** `a_no_without_a_reason_names_only_the_page`. This is rare: the server asks for a reason, except for steps that were read out of a page.
+- **Green:** the crates server and cli: 7 test programs, 1,052 passed, 1 failed, 183 left out, with a description of the interface that was made for this run and then put back. The three walks of the agents. The lint of both crates.
+- **The one that failed** is `holds::a_yes_covers_what_moved_below_as_it_was_shown`. It asked for a space that does not exist. Work has mended it in ddef337f or before, and that is joined now.
+
+**Not run:** server and cli after the last join (2b889f19), which brings a change in `crates/server/src/holds.rs`. There were 9 GB free, too few to build. In that state only the 14 checks, the types and the web tests ran.
