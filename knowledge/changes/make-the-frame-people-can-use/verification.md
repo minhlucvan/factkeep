@@ -108,6 +108,24 @@ After that, with the branches of the page and of the server for tasks merged:
 server tests taking_back and briefs               12 passed; 0 failed
 ```
 
+**All that a yes covers stands before it.** The walk `a_page_gets_its_yes_where_it_is_read` was red, and it was right: "What waits" said
+of a new page only that all of it is new, and offered the yes without its text.
+
+```text
+Bean / writer, just now / All of it is new. Nothing stood there before. / Why / Goes to / Touches / Yes
+```
+
+Two more gaps of the same kind were found by reading: of a link that leads elsewhere it said "Its values and its words are as before",
+and small changes together showed no warning and no source. Now all of it stands there, and the yes can be pressed only after that. The
+walk has a new step for the link. Its steps for the text now ask Today and no more the old page, which had a choice "Leave it with its
+task" that Today does not have.
+
+```text
+81 walks, with this one                          81 ok, in one run
+vitest                                           788 passed
+first load                                       163,107 of 200,000 bytes
+```
+
 ## Not run
 
 - `cargo xtask verify` as a whole, and the walks of others.
