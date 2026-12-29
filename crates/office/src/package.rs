@@ -12,9 +12,13 @@ use miniz_oxide::inflate::core::inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUT
 use miniz_oxide::inflate::core::{DecompressorOxide, decompress};
 
 use crate::Refusal;
+use crate::room::Room;
 
 const MB: usize = 1 << 20;
-const LARGEST: usize = 256 * MB;
+/// The largest file. Whoever calls holds it whole, and a change makes a second one.
+const LARGEST: usize = 64 * MB;
+/// What all parts may say that they unpack to. Pictures and films count too, and are never unpacked.
+const LARGEST_UNPACKED: usize = 256 * MB;
 const MOST_PARTS: usize = 10_000;
 /// How many times smaller packing may make a part, once it is larger than 1 MB.
 const MOST_PACKED: usize = 200;
@@ -39,6 +43,8 @@ struct Part<'a> {
 
 pub struct Package<'a> {
     bytes: &'a [u8],
+    /// Counts what is kept of it.
+    pub room: &'a Room<'a>,
     parts: Vec<Part<'a>>,
     /// Names in lower case, because Office does not tell `A.xml` from `a.xml`.
     by_name: HashMap<String, usize>,
@@ -93,13 +99,13 @@ fn wrong_name(name: &str) -> bool {
 }
 
 impl<'a> Package<'a> {
-    pub fn open(bytes: &'a [u8]) -> Result<Self, Refusal> {
+    pub fn open(bytes: &'a [u8], room: &'a Room<'a>) -> Result<Self, Refusal> {
         let old = bytes.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1");
         if !old && !bytes.starts_with(b"PK\x03\x04") {
             return Err(Refusal::NotOffice);
         }
         if bytes.len() > LARGEST {
-            return Err(Refusal::TooLarge("it has more than 256 MB".into()));
+            return Err(Refusal::TooLarge("it has more than 64 MB".into()));
         }
         if old {
             return Err(old_file(bytes));
@@ -120,7 +126,7 @@ impl<'a> Package<'a> {
             return Err(broken("the list of parts does not end where it should"));
         }
         let mut package =
-            Self { bytes, parts: Vec::with_capacity(count), by_name: HashMap::new(), list_end: end };
+            Self { bytes, room, parts: Vec::with_capacity(count), by_name: HashMap::new(), list_end: end };
         let mut at = list;
         for _ in 0..count {
             at = package.add(at, end)?;
@@ -186,7 +192,7 @@ impl<'a> Package<'a> {
             return Err(broken("something stands before the first part"));
         }
         // The limits first, so that a file which only says that it is large is refused for that.
-        if self.parts.iter().map(|part| part.size).sum::<usize>() > LARGEST {
+        if self.parts.iter().map(|part| part.size).sum::<usize>() > LARGEST_UNPACKED {
             return Err(Refusal::TooLarge("it unpacks to more than 256 MB".into()));
         }
         for (nth, index) in order.iter().enumerate() {
@@ -212,12 +218,13 @@ impl<'a> Package<'a> {
         self.by_name.contains_key(&name.to_ascii_lowercase())
     }
 
-    /// The text of an XML part.
-    pub fn text(&self, name: &str) -> Result<String, Refusal> {
+    /// The unpacked bytes of a part.
+    pub fn content(&self, name: &str) -> Result<Vec<u8>, Refusal> {
         let broken = |problem: &str| Refusal::Broken { at: name.to_owned(), problem: problem.to_owned() };
         let index = self.by_name.get(&name.to_ascii_lowercase());
         let part =
             index.and_then(|index| self.parts.get(*index)).ok_or_else(|| broken("this part is missing"))?;
+        self.room.take(part.size)?;
         let packed = self.bytes.get(part.packed.clone()).unwrap_or_default();
         let content = match part.method {
             STORED => packed.to_vec(),
@@ -226,7 +233,15 @@ impl<'a> Package<'a> {
         if content.len() != part.size || crc(&content) != part.crc {
             return Err(broken("its sum is wrong, so it was damaged on the way"));
         }
-        let text = String::from_utf8(content).map_err(|_| broken("it is not written in UTF-8"))?;
+        Ok(content)
+    }
+
+    /// The text of an XML part.
+    pub fn text(&self, name: &str) -> Result<String, Refusal> {
+        let text = String::from_utf8(self.content(name)?).map_err(|_| Refusal::Broken {
+            at: name.to_owned(),
+            problem: "it is not written in UTF-8".into(),
+        })?;
         Ok(text.strip_prefix('\u{FEFF}').map(str::to_owned).unwrap_or(text))
     }
 
@@ -345,7 +360,7 @@ fn check_part(bytes: &[u8], part: &mut Part, end: usize) -> Result<(), Refusal> 
 }
 
 fn small(number: usize) -> Result<u32, Refusal> {
-    let largest = || Refusal::TooLarge("the changed file has more than 256 MB".into());
+    let largest = || Refusal::TooLarge("the changed file has more than 64 MB".into());
     u32::try_from(number).ok().filter(|number| *number as usize <= LARGEST).ok_or_else(largest)
 }
 

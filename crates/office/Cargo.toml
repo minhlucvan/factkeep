@@ -14,5 +14,9 @@ categories = ["parser-implementations"]
 workspace = true
 
 [dependencies]
+factkeep-contract.workspace = true
 miniz_oxide.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+factkeep-core.workspace = true

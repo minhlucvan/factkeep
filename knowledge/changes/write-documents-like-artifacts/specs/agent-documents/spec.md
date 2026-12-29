@@ -35,6 +35,29 @@ A read SHALL name the parts of a document first, and give a part by its address.
 - **WHEN** an agent reads a workbook with 20,000 rows
 - **THEN** it gets a card of at most 2 kB with its sheets, and then the cells it asks for
 
+#### Scenario: One address for reading and changing
+- **WHEN** an answer names a cell as `May!B7` or `'May''s sales'!B7`
+- **THEN** the same words name that cell in the next read and in the next change
+
+#### Scenario: An address that means nothing
+- **WHEN** an agent asks for `B7` without a sheet, for lines 9 to 3, or for a cell that no sheet has
+- **THEN** it is refused, and the answer shows how each kind of part is named
+
+### Requirement: An edit says one thing
+An edit SHALL either put new words for old ones or set one cell. What a cell cannot take as it is meant MUST be refused.
+
+#### Scenario: An edit that is both or neither
+- **WHEN** an edit names a cell and old words, or a cell without a value
+- **THEN** it is refused, and the answer says what is missing or too much
+
+#### Scenario: Nothing and no value
+- **WHEN** an edit sets a cell to `null`
+- **THEN** the cell is emptied, and leaving the value out is refused
+
+#### Scenario: A formula as words
+- **WHEN** an edit sets a cell to `=SUM(B2:B11)`
+- **THEN** it is refused, because it would stand there as words and count nothing
+
 ### Requirement: Bytes come in once and only there
 An address for bytes MUST take one file of the named size for the named document, once, and within ten minutes.
 

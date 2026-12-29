@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use crate::done::Done;
 use crate::relations::{File, Link, links};
+use crate::room::Room;
 use crate::words::{Dialect, Paragraph, Run, Segment, Story, Wanted, change as change_words, pieces, wanted};
 use crate::xml::{Event, Reader, Space, Tag};
 use crate::{Area, Card, Edit, Heading, Kind, Place, Reading, Refusal};
@@ -155,8 +156,8 @@ enum Open {
     Mixed(bool),
 }
 
-#[derive(Default)]
-struct Walk {
+struct Walk<'a> {
+    room: &'a Room<'a>,
     paragraphs: Vec<Paragraph>,
     open: Vec<Open>,
     /// The paragraphs that are open. One inside a text box stands in another one.
@@ -169,8 +170,28 @@ struct Walk {
     fields: Vec<bool>,
 }
 
-impl Walk {
-    fn add(&mut self, words: &str, at: std::ops::Range<usize>, barrier: Option<&'static str>) {
+impl<'a> Walk<'a> {
+    fn new(room: &'a Room<'a>) -> Self {
+        Self {
+            room,
+            paragraphs: Vec::new(),
+            open: Vec::new(),
+            inside: Vec::new(),
+            runs: Vec::new(),
+            barriers: Vec::new(),
+            homes: Vec::new(),
+            last_home: 0,
+            fields: Vec::new(),
+        }
+    }
+
+    fn add(
+        &mut self,
+        words: &str,
+        at: std::ops::Range<usize>,
+        barrier: Option<&'static str>,
+    ) -> Result<(), Refusal> {
+        self.room.take_one::<Segment>(words.len())?;
         let field = (!self.fields.is_empty()).then_some("a field");
         let segment = Segment {
             words: words.to_owned(),
@@ -182,6 +203,7 @@ impl Walk {
         if let Some(paragraph) = self.inside.last().and_then(|index| self.paragraphs.get_mut(*index)) {
             paragraph.segments.push(segment);
         }
+        Ok(())
     }
 
     fn new_home(&mut self) {
@@ -206,7 +228,7 @@ impl Walk {
 fn story(file: &File, part: String, area: Area, levels: &Levels) -> Result<Story, Refusal> {
     let text = file.package.text(&part)?;
     let mut reader = Reader::new(&part, &text)?;
-    let mut walk = Walk::default();
+    let mut walk = Walk::new(file.package.room);
     let (mut prefix, mut last_id) = (String::new(), 0);
     while let Some(event) = reader.next()? {
         let tag = match event {
@@ -243,7 +265,7 @@ fn story(file: &File, part: String, area: Area, levels: &Levels) -> Result<Story
             }
             _ => {
                 if matches!(walk.open.last(), Some(Open::Paragraph | Open::Home)) {
-                    walk.add("", tag.at.clone(), Some("a formula or another thing that is not words"));
+                    walk.add("", tag.at.clone(), Some("a formula or another thing that is not words"))?;
                 }
                 Some(Open::Plain)
             }
@@ -271,6 +293,7 @@ fn word_tag(
     let barrier = match tag.name {
         "p" => {
             let number = u32::try_from(walk.paragraphs.len() + 1).unwrap_or(u32::MAX);
+            walk.room.take_one::<Paragraph>(0)?;
             walk.inside.push(walk.paragraphs.len());
             walk.paragraphs.push(Paragraph {
                 place: Place::Paragraph { area, number },
@@ -305,12 +328,12 @@ fn word_tag(
             if walk.fields.iter().all(|result| *result) {
                 let keeps = tag.get_in(Space::Xml, "space").is_some_and(|space| space == "preserve");
                 let words = if keeps { &words } else { words.trim_matches([' ', '\n', '\t', '\r']) };
-                walk.add(words, at.start..end.end, None);
+                walk.add(words, at.start..end.end, None)?;
             }
             return Ok(None);
         }
         "fldChar" => {
-            walk.add("", at, Some("a field"));
+            walk.add("", at, Some("a field"))?;
             match tag.get("fldCharType").as_deref() {
                 Some("begin") => walk.fields.push(false),
                 Some("separate") => walk.fields.last_mut().into_iter().for_each(|result| *result = true),
@@ -324,7 +347,7 @@ fn word_tag(
             return Ok(Some(Open::Home));
         }
         "del" | "moveFrom" | "rt" => {
-            walk.add("", at, Some("a tracked change"));
+            walk.add("", at, Some("a tracked change"))?;
             ids(reader, last_id)?;
             return Ok(None);
         }
@@ -335,25 +358,25 @@ fn word_tag(
         "txbxContent" => "a text box",
         "ruby" => "a help for reading",
         "tab" | "ptab" if in_run => {
-            walk.add("\t", at, Some("a tab"));
+            walk.add("\t", at, Some("a tab"))?;
             return Ok(Some(Open::Plain));
         }
         "br" | "cr" if in_run => {
-            walk.add("\n", at, Some("a line break"));
+            walk.add("\n", at, Some("a line break"))?;
             return Ok(Some(Open::Plain));
         }
         "noBreakHyphen" if in_run => {
-            walk.add("\u{2011}", at, Some("a special hyphen"));
+            walk.add("\u{2011}", at, Some("a special hyphen"))?;
             return Ok(Some(Open::Plain));
         }
         "sym" if in_run => {
-            walk.add("\u{FFFD}", at, Some("a symbol"));
+            walk.add("\u{FFFD}", at, Some("a symbol"))?;
             return Ok(Some(Open::Plain));
         }
         "instrText" | "delText" | "delInstrText" | "lastRenderedPageBreak" => return Ok(Some(Open::Plain)),
         _ => {
             if in_run {
-                walk.add("", at, Some("a picture, a note or another thing that is not words"));
+                walk.add("", at, Some("a picture, a note or another thing that is not words"))?;
             }
             return Ok(Some(Open::Plain));
         }

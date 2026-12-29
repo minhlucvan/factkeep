@@ -35,6 +35,7 @@
 mod compare;
 mod done;
 mod edit;
+mod everything;
 mod excel;
 mod look;
 mod package;
@@ -43,22 +44,32 @@ mod powerpoint;
 mod reading;
 mod refusal;
 mod relations;
+mod room;
 mod setting;
 mod word;
 mod words;
 mod xml;
 
 pub use compare::compare;
-pub use edit::{Changed, ChangedPlace, Difference, Edit, Suggestion, Value};
-pub use place::{Area, Cell, InvalidCell, Place};
+pub use edit::{Changed, ChangedPlace, Difference, Edit, Suggestion};
+pub use everything::every_text;
+pub use factkeep_contract::{Cell, CellValue as Value};
+pub use place::{Area, Place};
 pub use reading::{Card, Content, Heading, Kind, OutsideLink, Piece, Reading, Sheet, Slide};
 pub use refusal::Refusal;
 
 use relations::File;
+use room::{Room, Turn};
 
 /// Reads the card and the text of a file.
+///
+/// As for all functions here, a large file waits until no other large one is worked on. Call it where a thread may wait.
 pub fn read(bytes: &[u8]) -> Result<Reading, Refusal> {
-    read_file(&File::open(bytes)?)
+    read_in(bytes, &Room::new(&Turn::default()))
+}
+
+fn read_in(bytes: &[u8], room: &Room) -> Result<Reading, Refusal> {
+    read_file(&File::open(bytes, room)?)
 }
 
 fn read_file(file: &File) -> Result<Reading, Refusal> {
@@ -80,7 +91,9 @@ fn read_file(file: &File) -> Result<Reading, Refusal> {
 
 /// Reads the card of a file. A file that cannot be read has a card too, which gives the reason.
 pub fn card(bytes: &[u8]) -> Card {
-    let file = match File::open(bytes) {
+    let turn = Turn::default();
+    let room = Room::new(&turn);
+    let file = match File::open(bytes, &room) {
         Ok(file) => file,
         Err(refusal) => return Card { unreadable: Some(refusal), ..Card::default() },
     };
@@ -101,23 +114,27 @@ pub fn change(bytes: &[u8], edits: &[Edit]) -> Result<Changed, Refusal> {
     if edits.is_empty() {
         return Err(Refusal::Invalid("there is no edit: say what to change".into()));
     }
-    let file = File::open(bytes)?;
+    let turn = Turn::default();
+    let room = Room::new(&turn);
+    let file = File::open(bytes, &room)?;
     if file.signed {
         return Err(Refusal::Signed);
     }
     let done = match file.kind {
-        Kind::Excel => setting::change(&file, excel::read(&file)?.text, edits)?,
+        // The old text is counted by itself, so that a file which can be read can be changed too.
+        Kind::Excel => setting::change(&file, read_in(bytes, &Room::new(&turn))?.text, edits)?,
         Kind::Word => word::Document::open(&file)?.change(&file, edits)?,
         Kind::PowerPoint => powerpoint::Show::open(&file)?.change(edits)?,
     };
     let bytes = file.package.with(&done.texts)?;
-    read_back(&bytes, &done.expected)?;
+    drop(done.texts);
+    read_back(&bytes, &done.expected, &turn)?;
     Ok(Changed { bytes, places: done.places, results_removed: done.results_removed, notes: done.notes })
 }
 
 /// Guards against our own mistakes: the new file must read exactly as it should.
-fn read_back(bytes: &[u8], expected: &[Piece]) -> Result<(), Refusal> {
-    match read(bytes) {
+fn read_back(bytes: &[u8], expected: &[Piece], turn: &Turn) -> Result<(), Refusal> {
+    match read_in(bytes, &Room::new(turn)) {
         Ok(reading) if reading.text == expected => Ok(()),
         _ => Err(Refusal::ReadBack),
     }
@@ -130,10 +147,10 @@ mod tests {
     #[test]
     fn a_file_that_reads_otherwise_is_never_given_back() {
         let bytes = include_bytes!("../tests/files/streamed.docx");
-        let mut text = read(bytes).unwrap().text;
-        assert_eq!(read_back(bytes, &text), Ok(()));
-        assert_eq!(read_back(&bytes[1..], &text), Err(Refusal::ReadBack));
+        let (mut text, turn) = (read(bytes).unwrap().text, Turn::default());
+        assert_eq!(read_back(bytes, &text, &turn), Ok(()));
+        assert_eq!(read_back(&bytes[1..], &text, &turn), Err(Refusal::ReadBack));
         text.pop();
-        assert_eq!(read_back(bytes, &text), Err(Refusal::ReadBack));
+        assert_eq!(read_back(bytes, &text, &turn), Err(Refusal::ReadBack));
     }
 }

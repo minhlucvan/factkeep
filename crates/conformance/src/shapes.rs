@@ -1,6 +1,6 @@
 //! Whether a described shape and the code that reads it say the same.
 
-use factkeep_contract::{FactId, Key, Timestamp};
+use factkeep_contract::{CellAt, DocumentPart, FactId, Key, Timestamp};
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde::Serialize;
@@ -251,11 +251,13 @@ fn fits_format(format: &Value, value: &Value) -> Result<bool, String> {
     }
 }
 
-/// We describe only three patterns: a key, a place and a SHA-256. So it needs no library for patterns.
+/// We describe only a few patterns, such as a key and a SHA-256. So it needs no library for patterns.
 fn fits_pattern(pattern: &Value, value: &Value) -> Result<bool, String> {
     let Some(text) = value.as_str() else { return Ok(true) };
     match pattern.as_str() {
         Some(Key::PATTERN) => Ok(Key::parse(text).is_ok()),
+        Some(CellAt::PATTERN) => Ok(text.parse::<CellAt>().is_ok()),
+        Some(DocumentPart::PATTERN) => Ok(text.parse::<DocumentPart>().is_ok()),
         Some(FactId::PATTERN) => Ok(FactId::parse(text).is_ok()),
         Some(Key::PLACE_PATTERN) => Ok(Key::parse(text.strip_suffix('/').unwrap_or(text)).is_ok()),
         Some("^[0-9a-f]{64}$") => {

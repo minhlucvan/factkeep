@@ -125,6 +125,16 @@ pub enum Content {
     },
 }
 
+impl Content {
+    /// How many bytes its words have.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Words(words) | Self::Value(words) => words.len(),
+            Self::Formula { formula, result } => formula.len() + result.as_ref().map_or(0, String::len),
+        }
+    }
+}
+
 impl fmt::Display for Content {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

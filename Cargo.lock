@@ -473,6 +473,8 @@ dependencies = [
 name = "factkeep-office"
 version = "0.2.0"
 dependencies = [
+ "factkeep-contract",
+ "factkeep-core",
  "miniz_oxide",
  "thiserror",
 ]

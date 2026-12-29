@@ -1,4 +1,4 @@
-use crate::{Cell, Content, Piece, Place};
+use crate::{Cell, Content, Piece, Place, Value};
 
 /// One change to a file.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,17 +30,6 @@ pub enum Edit {
         /// The words to put there. Empty takes the old ones out.
         new: String,
     },
-}
-
-/// What a cell is set to.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Value {
-    /// A number. A day is a number too: Excel counts days, and the look of the cell makes a date of it.
-    Number(f64),
-    /// Words. They are never read as a number, a date or a formula.
-    Words(String),
-    /// Nothing. The cell keeps its look.
-    Empty,
 }
 
 /// Who suggests a tracked change, and when. The caller gives both, because this crate has no clock.

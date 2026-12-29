@@ -4,33 +4,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
+use factkeep_contract::CellBlock;
+
 use crate::look::{self, Look};
+use crate::package::Package;
 use crate::relations::{File, links};
 use crate::xml::{Event, Reader, Space, Tag};
 use crate::{Card, Cell, Content, Piece, Place, Reading, Refusal, Sheet};
-
-/// A rectangle of cells, such as `A7:B8`.
-#[derive(Clone, Copy)]
-pub struct Block {
-    pub first: Cell,
-    pub last: Cell,
-}
-
-impl Block {
-    pub fn read(text: &str) -> Option<Self> {
-        let (first, last) = text.split_once(':').unwrap_or((text, text));
-        let (first, last): (Cell, Cell) = (first.parse().ok()?, last.parse().ok()?);
-        Some(Self {
-            first: Cell::new(first.column().min(last.column()), first.row().min(last.row()))?,
-            last: Cell::new(first.column().max(last.column()), first.row().max(last.row()))?,
-        })
-    }
-
-    pub fn holds(self, cell: Cell) -> bool {
-        (self.first.column()..=self.last.column()).contains(&cell.column())
-            && (self.first.row()..=self.last.row()).contains(&cell.row())
-    }
-}
 
 pub struct Listed {
     pub name: Arc<str>,
@@ -67,7 +47,7 @@ impl Book {
         let shared = match part("sharedStrings")? {
             Some(part) => {
                 read.push(part.clone());
-                shared(&part, &file.package.text(&part)?)?
+                shared(&part, &file.package)?
             }
             None => Vec::new(),
         };
@@ -97,13 +77,22 @@ impl Book {
                     let link = links.iter().find(|known| Some(&known.id) == link.as_ref());
                     let link = link.ok_or_else(|| reader.broken("a sheet leads to no part"))?;
                     let name = tag.get("name").ok_or_else(|| reader.broken("a sheet has no name"))?;
+                    let part = if link.kind == "worksheet" { Some(link.part()?) } else { None };
+                    let twice = |known: &&Listed| {
+                        part.is_some()
+                            && known.part.as_ref().map(|part| part.to_ascii_lowercase())
+                                == part.as_ref().map(|part| part.to_ascii_lowercase())
+                    };
+                    if sheets.iter().find(twice).is_some() {
+                        return Err(reader.broken("two sheets are one part"));
+                    }
                     if sheets.iter().any(|known| *known.name == *name) {
                         return Err(reader.broken("two sheets have the same name"));
                     }
                     sheets.push(Listed {
                         name: name.into(),
                         hidden: tag.get("state").is_some_and(|state| state != "visible"),
-                        part: if link.kind == "worksheet" { Some(link.part()?) } else { None },
+                        part,
                     });
                 }
                 "calcPr" => {
@@ -204,14 +193,17 @@ fn looks(part: &str, text: &str) -> Result<Vec<Look>, Refusal> {
 }
 
 /// The words that cells share, by their number.
-fn shared(part: &str, text: &str) -> Result<Vec<String>, Refusal> {
-    let mut reader = Reader::new(part, text)?;
+fn shared(part: &str, package: &Package) -> Result<Vec<String>, Refusal> {
+    let text = package.text(part)?;
+    let mut reader = Reader::new(part, &text)?;
     let mut all = Vec::new();
     while let Some(event) = reader.next()? {
         if let Event::Start(tag) = event
             && tag.is(Space::Sheet, "si")
         {
-            all.push(rich(&mut reader)?);
+            let words = rich(&mut reader)?;
+            package.room.take_one::<String>(words.len())?;
+            all.push(words);
         }
     }
     Ok(all)
@@ -263,13 +255,13 @@ pub enum Met<'a, 'b> {
 
 /// The array formulas that reach into the row that is read. They never overlap, so one search finds the right one.
 #[derive(Default)]
-struct Arrays(BTreeMap<u32, (Block, Cell)>);
+struct Arrays(BTreeMap<u32, (CellBlock, Cell)>);
 
 impl Arrays {
     fn over(&mut self, cell: Cell) -> Option<Cell> {
         loop {
             let (column, (block, master)) = self.0.range(..=cell.column()).next_back()?;
-            if block.last.row() >= cell.row() {
+            if block.last().row() >= cell.row() {
                 return block.holds(cell).then_some(*master);
             }
             let column = *column;
@@ -278,18 +270,18 @@ impl Arrays {
     }
 
     /// `None` if it meets another one.
-    fn add(&mut self, block: Block, master: Cell) -> Option<()> {
-        while let Some((column, (known, _))) = self.0.range(..=block.last.column()).next_back() {
-            if known.last.column() < block.first.column() {
+    fn add(&mut self, block: CellBlock, master: Cell) -> Option<()> {
+        while let Some((column, (known, _))) = self.0.range(..=block.last().column()).next_back() {
+            if known.last().column() < block.first().column() {
                 break;
             }
-            if known.last.row() >= block.first.row() {
+            if known.last().row() >= block.first().row() {
                 return None;
             }
             let column = *column;
             self.0.remove(&column);
         }
-        self.0.insert(block.first.column(), (block, master));
+        self.0.insert(block.first().column(), (block, master));
         Some(())
     }
 }
@@ -379,8 +371,8 @@ fn found<'a>(
                 let words = reader.words()?.0;
                 let kind = tag.get("t").unwrap_or_default();
                 if matches!(kind.as_str(), "array" | "dataTable") {
-                    let block = tag.get("ref").and_then(|block| Block::read(&block));
-                    let block = block.filter(|block| block.first == cell);
+                    let block = tag.get("ref").and_then(|block| block.parse::<CellBlock>().ok());
+                    let block = block.filter(|block| block.first() == cell);
                     let added = block.and_then(|block| arrays.add(block, cell));
                     added.ok_or_else(|| reader.broken("an array formula has no clear place"))?;
                 }
@@ -434,6 +426,7 @@ pub fn read(file: &File) -> Result<Reading, Refusal> {
             walk(part, &file.package.text(part)?, &mut |met| {
                 let Met::Cell(found) = met else { return Ok(()) };
                 if let Some(content) = book.content(part, &found)? {
+                    file.package.room.take_one::<Piece>(content.len())?;
                     sheet.filled += 1;
                     sheet.formulas += usize::from(found.formula.is_some());
                     text.push(Piece {

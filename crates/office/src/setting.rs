@@ -4,9 +4,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
+use factkeep_contract::CellBlock;
+
 use crate::done::Done;
-use crate::excel::{Block, Book, Found, Listed, Met, walk};
+use crate::excel::{Book, Found, Listed, Met, walk};
 use crate::look;
+use crate::package::Package;
 use crate::relations::{File, links};
 use crate::xml::{Event, Reader, Space, Splice, Tag, can_hold, escaped, keeps_white, spliced};
 use crate::{Cell, ChangedPlace, Content, Edit, Piece, Place, Refusal, Value};
@@ -27,6 +30,7 @@ struct Target<'a> {
 
 /// One sheet while it is changed.
 struct Setting<'a> {
+    package: &'a Package<'a>,
     book: &'a Book,
     listed: &'a Listed,
     part: &'a str,
@@ -42,17 +46,17 @@ struct Setting<'a> {
     /// Where the cells of this row begin, if a cell of the row is set.
     cells: Vec<(Cell, usize)>,
     /// Cells that belong to something larger, and to what.
-    closed: Vec<(Block, &'static str)>,
+    closed: Vec<(CellBlock, &'static str)>,
     /// Cells with a rule for what may be typed.
-    ruled: Vec<Block>,
+    ruled: Vec<CellBlock>,
     /// The hint how far the sheet goes.
-    reach: Option<(Block, Range<usize>)>,
+    reach: Option<(CellBlock, Range<usize>)>,
     prefix: String,
     formulas: bool,
     results_removed: usize,
 }
 
-pub fn change(file: &File, old: Vec<Piece>, edits: &[Edit]) -> Result<Done, Refusal> {
+pub fn change<'a>(file: &'a File<'a>, old: Vec<Piece>, edits: &[Edit]) -> Result<Done, Refusal> {
     let book = Book::open(file)?;
     if book.closed {
         let why = "this workbook asks for a password before it may be changed: change it in Excel";
@@ -68,7 +72,7 @@ pub fn change(file: &File, old: Vec<Piece>, edits: &[Edit]) -> Result<Done, Refu
             return Err(why.of(edit, edits.len()));
         }
     }
-    let mut done = Done::default();
+    let mut done = Done { expected: Vec::with_capacity(old.len() + edits.len()), ..Done::default() };
     let mut formulas = false;
     let mut old = old.into_iter().peekable();
     let mut places: Vec<(usize, ChangedPlace)> = Vec::new();
@@ -77,7 +81,7 @@ pub fn change(file: &File, old: Vec<Piece>, edits: &[Edit]) -> Result<Done, Refu
         let mut set = BTreeMap::new();
         if let Some(part) = &listed.part {
             let text = file.package.text(part)?;
-            let mut sheet = Setting::new(&book, listed, part, &text, edits.len(), targets);
+            let mut sheet = Setting::new(&file.package, &book, listed, part, &text, edits.len(), targets);
             sheet.belongs(file)?;
             walk(part, &text, &mut |met| sheet.meet(met))?;
             sheet.finish()?;
@@ -177,6 +181,7 @@ fn check<'a>(file: &File, book: &'a Book, edit: &'a Edit) -> Result<(&'a Listed,
 
 impl<'a> Setting<'a> {
     fn new(
+        package: &'a Package<'a>,
         book: &'a Book,
         listed: &'a Listed,
         part: &'a str,
@@ -185,6 +190,7 @@ impl<'a> Setting<'a> {
         targets: BTreeMap<Cell, Target<'a>>,
     ) -> Self {
         Self {
+            package,
             book,
             listed,
             part,
@@ -226,7 +232,7 @@ impl<'a> Setting<'a> {
             let mut reader = Reader::new(&part, &text)?;
             while let Some(event) = reader.next()? {
                 let Event::Start(tag) = event else { continue };
-                let block = tag.get("ref").and_then(|block| Block::read(&block));
+                let block = tag.get("ref").and_then(|block| block.parse::<CellBlock>().ok());
                 let (true, Some(block)) = (tag.space == Space::Sheet, block) else { continue };
                 let rows = |name: &str, without: u32| {
                     tag.get(name).and_then(|rows| rows.parse().ok()).unwrap_or(without)
@@ -234,16 +240,16 @@ impl<'a> Setting<'a> {
                 if tag.name == "location" {
                     self.closed.push((block, "it is part of a pivot table"));
                 } else if tag.name == "table" {
-                    let (first, last) = (block.first.row(), block.last.row());
+                    let (first, last) = (block.first().row(), block.last().row());
                     for (from, to) in [
                         (first, (first + rows("headerRowCount", 1).min(last)).saturating_sub(1)),
                         ((last + 1).saturating_sub(rows("totalsRowCount", 0)), last),
                     ] {
-                        let first = Cell::new(block.first.column(), from.max(first));
-                        let last = Cell::new(block.last.column(), to.max(1));
+                        let first = Cell::new(block.first().column(), from.max(first));
+                        let last = Cell::new(block.last().column(), to.max(1));
                         if let (true, Some(first), Some(last)) = (from <= to, first, last) {
                             self.closed
-                                .push((Block { first, last }, "it is a heading or a total of a table"));
+                                .push((CellBlock::new(first, last), "it is a heading or a total of a table"));
                         }
                     }
                 }
@@ -254,7 +260,7 @@ impl<'a> Setting<'a> {
 
     fn meet(&mut self, met: Met<'a, '_>) -> Result<(), Refusal> {
         match met {
-            Met::Tag(tag) => self.tag(tag),
+            Met::Tag(tag) => self.tag(tag)?,
             Met::Cell(found) => self.cell(&found)?,
             Met::Row(number, tag, end) => self.row(number, tag, end)?,
             Met::Rows(tag, end) => {
@@ -265,11 +271,11 @@ impl<'a> Setting<'a> {
         Ok(())
     }
 
-    fn tag(&mut self, tag: &Tag) {
+    fn tag(&mut self, tag: &Tag) -> Result<(), Refusal> {
         if tag.space != Space::Sheet {
-            return;
+            return Ok(());
         }
-        let block = tag.get("ref").and_then(|block| Block::read(&block));
+        let block = tag.get("ref").and_then(|block| block.parse::<CellBlock>().ok());
         match tag.name {
             "worksheet" => self.prefix = tag.prefix.to_owned(),
             "dimension" => {
@@ -284,15 +290,18 @@ impl<'a> Setting<'a> {
             "mergeCell" => self.closed.extend(block.map(|block| (block, "it is part of a merged area"))),
             "sheetProtection" if tag.yes("sheet", false) => {
                 let whole = Cell::new(1, 1).zip(Cell::new(16_384, 1_048_576));
-                let whole = whole.map(|(first, last)| Block { first, last });
+                let whole = whole.map(|(first, last)| CellBlock::new(first, last));
                 self.closed.extend(whole.map(|whole| (whole, "its sheet is protected")));
             }
             "dataValidation" => {
+                // The shortest one is `A1` with a space.
+                self.package.room.take(tag.at.len() / 3 * size_of::<CellBlock>())?;
                 let blocks = tag.get("sqref").unwrap_or_default();
-                self.ruled.extend(blocks.split(' ').filter_map(Block::read));
+                self.ruled.extend(blocks.split(' ').filter_map(|block| block.parse::<CellBlock>().ok()));
             }
             _ => {}
         }
+        Ok(())
     }
 
     fn cell(&mut self, found: &Found) -> Result<(), Refusal> {
@@ -482,7 +491,7 @@ impl<'a> Setting<'a> {
         if new.is_empty() {
             return Ok(());
         }
-        let all = || new.iter().copied().chain([reach.first, reach.last]);
+        let all = || new.iter().copied().chain([reach.first(), reach.last()]);
         let first =
             Cell::new(all().map(Cell::column).min().unwrap_or(1), all().map(Cell::row).min().unwrap_or(1));
         let last =

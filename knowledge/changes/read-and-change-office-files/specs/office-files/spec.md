@@ -163,3 +163,37 @@ The size, the number of parts, the compression and the depth SHALL have hard lim
 #### Scenario: Macros stay as they are
 - **WHEN** a cell is set in a workbook with macros
 - **THEN** the macros are the same to the byte
+
+#### Scenario: A small file that needs much memory
+- **WHEN** a file of a few kilobytes has one long text that thousands of cells share, or an endless row of empty paragraphs
+- **THEN** it is refused before the memory is used, and the refusal says that it can still be stored whole
+
+### Requirement: One large file at a time
+A file that needs much memory SHALL wait until no other such file is read or changed. A small file MUST NOT wait for it.
+
+#### Scenario: A small file beside a large one
+- **WHEN** a large file is being read and somebody reads a small one
+- **THEN** the small one is read at once
+
+#### Scenario: Two large files
+- **WHEN** two large files are read at the same moment
+- **THEN** one is read after the other, and both are read right
+
+### Requirement: Every word can be looked over
+A program that looks for keys SHALL get every text of a file, also of comments, charts, notes, hidden parts, words that a tracked change took out, and files inside of the file. A part that cannot be looked into MUST be named, so that the file can be held back with this reason. Words that Office split MUST come in one piece, and the cells of a row in one line.
+
+#### Scenario: A key in a comment
+- **WHEN** a comment holds a key that Office split into two runs
+- **THEN** the key is found, although the text of the file does not have it
+
+#### Scenario: A key in a chart
+- **WHEN** the title of a chart, or the workbook inside of it, holds a key
+- **THEN** the key is found
+
+#### Scenario: A password beside its name
+- **WHEN** one cell says `Password` and the next one holds it
+- **THEN** both come in one line
+
+#### Scenario: A part that nobody can look into
+- **WHEN** a file holds macros or an embedded thing of another program
+- **THEN** that part is named, and pictures and fonts are not

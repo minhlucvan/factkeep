@@ -57,6 +57,12 @@ pub struct Attribute<'a> {
     pub at: Range<usize>,
 }
 
+impl Attribute<'_> {
+    pub fn value(&self) -> Cow<'_, str> {
+        plain(self.raw)
+    }
+}
+
 pub struct Tag<'a> {
     pub space: Space,
     /// The name without its prefix.
@@ -77,7 +83,7 @@ impl Tag<'_> {
 
     /// The value of an attribute without a prefix, or with the prefix of the element's own family.
     pub fn get(&self, name: &str) -> Option<String> {
-        self.find(name).map(|found| plain(found.raw).into_owned())
+        self.find(name).map(|found| found.value().into_owned())
     }
 
     pub fn find(&self, name: &str) -> Option<&Attribute<'_>> {
@@ -88,7 +94,7 @@ impl Tag<'_> {
 
     pub fn get_in(&self, space: Space, name: &str) -> Option<String> {
         let found = self.attributes.iter().find(|found| found.name == name && found.space == space)?;
-        Some(plain(found.raw).into_owned())
+        Some(found.value().into_owned())
     }
 
     /// Whether an attribute says yes. An element such as `<w:trackRevisions/>` says yes without one.

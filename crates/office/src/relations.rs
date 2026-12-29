@@ -2,6 +2,7 @@
 
 use crate::package::Package;
 use crate::reading::OutsideLink;
+use crate::room::Room;
 use crate::xml::{Event, Reader, Space};
 use crate::{Kind, Refusal};
 
@@ -52,6 +53,7 @@ pub fn links(package: &Package, from: &str) -> Result<Vec<Link>, Refusal> {
     while let Some(event) = reader.next()? {
         let Event::Start(tag) = event else { continue };
         if tag.is(Space::Relations, "Relationship") {
+            package.room.take_one::<Link>(tag.at.len())?;
             let get = |name: &str| tag.get(name).ok_or_else(|| reader.broken("a link is not whole"));
             links.push(Link {
                 id: get("Id")?,
@@ -76,8 +78,8 @@ pub struct File<'a> {
 }
 
 impl<'a> File<'a> {
-    pub fn open(bytes: &'a [u8]) -> Result<Self, Refusal> {
-        let package = Package::open(bytes)?;
+    pub fn open(bytes: &'a [u8], room: &'a Room<'a>) -> Result<Self, Refusal> {
+        let package = Package::open(bytes, room)?;
         if !package.has("[Content_Types].xml") {
             return Err(Refusal::NotOffice);
         }

@@ -114,10 +114,12 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
         };
         let barrier = barriers.last().map(|(_, what)| *what);
         let mut add = |words: &str, at, barrier| {
+            file.package.room.take_one::<Segment>(words.len())?;
             let segment = Segment { words: words.to_owned(), at, barrier, home: 0, run: run.clone() };
             if let Some(paragraph) = paragraphs.last_mut() {
                 paragraph.segments.push(segment);
             }
+            Ok::<_, Refusal>(())
         };
         match (tag.space, tag.name) {
             (Space::Slide, "sld") => hidden = !tag.yes("show", true),
@@ -130,13 +132,14 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
                 reader.skip()?;
             }
             (Space::Drawing, "p") => {
+                file.package.room.take_one::<Paragraph>(0)?;
                 let paragraph = u32::try_from(paragraphs.len() + 1).unwrap_or(u32::MAX);
                 let place = Place::Slide { slide, notes, paragraph };
                 paragraphs.push(Paragraph { place, segments: Vec::new(), level: None });
             }
             (Space::Drawing, "r") => run = Run { open: tag.at.clone(), ..Run::default() },
             (Space::Drawing, "fld") => barriers.push((depth, "a field")),
-            (Space::Drawing, "br") => add("\n", tag.at.clone(), barrier.or(Some("a line break"))),
+            (Space::Drawing, "br") => add("\n", tag.at.clone(), barrier.or(Some("a line break")))?,
             (Space::Drawing, "t") => {
                 if prefix.is_empty() {
                     prefix = tag.prefix.to_owned();
@@ -144,7 +147,7 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
                     return Err(reader.broken("it gives the names of drawings two prefixes"));
                 }
                 let (words, end) = reader.words()?;
-                add(&words, tag.at.start..end.end, barrier);
+                add(&words, tag.at.start..end.end, barrier)?;
             }
             _ => {}
         }

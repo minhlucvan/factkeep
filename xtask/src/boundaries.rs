@@ -143,7 +143,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
         ],
     ),
     // It reads bytes from strangers, so it stays small and pure: see D-office-files-stay-whole.
-    ("factkeep-office", &["miniz_oxide", "thiserror"]),
+    ("factkeep-office", &["factkeep-contract", "miniz_oxide", "thiserror"]),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
@@ -154,6 +154,8 @@ const MAY_USE: &[(&str, &[&str])] = &[
 const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep-contract", &["factkeep-conformance"]),
     ("factkeep-core", &["serde_json"]),
+    // To see that the check for keys finds one in a comment and in a chart.
+    ("factkeep-office", &["factkeep-core"]),
     ("factkeep-store-memory", &["factkeep-conformance"]),
     ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
     ("factkeep-store-vault", &["factkeep-conformance", "tempfile"]),

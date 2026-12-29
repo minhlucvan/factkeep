@@ -14,6 +14,10 @@ An Excel, Word or PowerPoint file stays the file that a person made. An agent ch
 
 `crates/office` reads the package and its XML itself, and uses no general library for either. It refuses what it does not understand. Packing with DEFLATE is not written by us: `miniz_oxide` does it, with `adler2`. The owner said yes to these two, and to nothing larger, on the same day.
 
+`crates/office` takes the address of a cell and what it is set to from `crates/contract`, so that every door names a cell in the same words. Its tests use the check for keys of `crates/core`.
+
+What a file takes in memory is counted while it is read, not guessed from its size: a file of 50 kB could take 1.1 GB. The limit and the turn of large files stand in `crates/office/src/room.rs`, so they hold for every caller.
+
 ## Why
 
 - Every form of our own loses what it does not know, such as shapes, macros or the look of a chart.
