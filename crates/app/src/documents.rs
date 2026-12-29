@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use factkeep_contract::{Artifact, Body, Bytes, Cell, CellBlock, DocumentEdit, DocumentPart, FileRef, Span};
-use factkeep_core::{NoSuchPart, WordEdits, added_key, lines_of, near, nearly, sections, text_part};
+use factkeep_core::{NoSuchPart, WordEdits, added_key, lines_of, near, nearly, sections, text_part, visible};
 use factkeep_office as office;
 use office::{Area, Place, Refusal};
 use serde::Serialize;
@@ -538,7 +538,7 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         let (has, most) = (size_in_words(*size), size_in_words(MOST_BYTES));
         return other(
             "a file",
-            format!("`{name}` is too large ({has}, and at most {most} are opened), so it"),
+            format!("{} is too large ({has}, and at most {most} are opened), so it", quoted(name)),
         );
     }
     let brought = bring(&bytes).map_err(DocumentError::Bytes)?;
@@ -546,20 +546,21 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         && (brought.len() as u64 != *size || hash(&brought) != *sha256)
     {
         return Err(DocumentError::Bytes(format!(
-            "`{name}` has other bytes than this document names: nothing was done. Put the file in again"
+            "{} has other bytes than this document names: nothing was done. Put the file in again",
+            quoted(name)
         )));
     }
     let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
     match ending.as_str() {
         _ if is_office(name) => return Ok(Held::Office(brought)),
-        "pdf" => return other("a PDF", format!("`{name}`")),
+        "pdf" => return other("a PDF", quoted(name)),
         _ => {}
     }
     match String::from_utf8(brought) {
         Ok(words) if !words.contains(|sign: char| sign < ' ' && !"\t\n\r\u{c}".contains(sign)) => {
             text("a text", words, matches!(ending.as_str(), "md" | "markdown"))
         }
-        _ => other("a file", format!("`{name}`")),
+        _ => other("a file", quoted(name)),
     }
 }
 
@@ -573,8 +574,9 @@ fn meant_files(asked: &str, names: Vec<&str>) -> Vec<String> {
     meant.into_iter().take(3).map(quoted).collect()
 }
 
+/// A name in a message. Nobody looks at the name of a file before it is kept, so it could break a line.
 fn quoted(name: &str) -> String {
-    format!("`{name}`")
+    format!("`{}`", visible(name))
 }
 
 /// A card with as many parts as it has room for.

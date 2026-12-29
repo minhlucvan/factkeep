@@ -15,6 +15,7 @@ over_both! {
     the_plugin_is_gone
     a_plugin_brings_a_name_that_is_taken
     a_plugin_with_a_broken_mandate
+    no_mandate_with_a_file_that_nobody_can_search_gets_a_yes
     an_agent_had_several_sentences
     the_name_is_taken_by_one_that_waits
     a_person_moved_the_one_that_a_plugin_brought
@@ -172,6 +173,30 @@ fn a_plugin_with_a_broken_mandate<S: Store>(world: World<S>) {
     assert!(words.contains("mandates/tea-prices") && words.contains("works only below"), "{words}");
     let inner = plugin("0.1.0", &[("tea/prices", &terms(&json!({})))]);
     assert!(try_put(&world, PLUGIN, None, inner).is_err(), "a plugin brings none inside others");
+}
+
+/// So the page of a mandate has no such file to name beside its yes.
+fn no_mandate_with_a_file_that_nobody_can_search_gets_a_yes<S: Store>(world: World<S>) {
+    let toml = toml(&terms(&json!({})));
+    let with_pdf = common::folder("Tea", &[("mandate.toml", &toml), ("quote.pdf", "%PDF-1.7")]);
+    let is_refused = |refused: Error| {
+        let words = refused.to_string();
+        assert!(words.contains("`quote.pdf`") && words.contains("holds only"), "{words}");
+    };
+    is_refused(try_put(&world, ONE, None, with_pdf.clone()).unwrap_err());
+    assert!(world.get(ONE).is_none(), "it does not wait either");
+    // One that came past this check, such as from an older program, waits and gets no yes.
+    world.put(ONE, Fact::new(with_pdf, Kind::Asserted, Status::Proposed));
+    is_refused(says(&world, ONE, 1, Act::Approve).unwrap_err());
+    let ask = |name: &str| factkeep_team::shapes::MandateAsk { mandate: key(name) };
+    let next = block_on(world.team.mandate(&ana(), &ask(ONE))).unwrap().next.unwrap();
+    assert!(next.says.is_none() && next.problem.unwrap().contains("`quote.pdf`"), "its page offers no yes");
+    // A single file is no mandate, wherever it lies.
+    let file = json!({"name": "quote.pdf", "media": "application/pdf", "bytes": {"base64": "JVBERi0xLjc="}});
+    let alone = json!({"_artifact": {"title": "Quote", "body": {"file": file}}});
+    try_put(&world, TWO, None, alone).unwrap();
+    assert!(lines(&world).iter().all(|line| line.mandate != key(TWO)));
+    assert!(matches!(block_on(world.team.mandate(&ana(), &ask(TWO))), Err(Error::NotFound(_))));
 }
 
 /// Scenario: mandates: An agent had several sentences
