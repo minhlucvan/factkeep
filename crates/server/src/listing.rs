@@ -628,7 +628,7 @@ fn drafts(caller: &Caller, asked: &Asked) -> Result<Vec<FoundDraft>, Refused> {
         if !has_all(&format!("{title} {text}")) {
             return None;
         }
-        let Face { icon, color, cover } = face(&fields(text), &|_| false);
+        let Face { icon, color, cover, picture: _ } = face(&fields(text), &|_| false);
         let line = line_with(text, asked);
         let opens = matches!(body, Body::Markdown(_));
         let table = matches!(body, Body::Table(_));

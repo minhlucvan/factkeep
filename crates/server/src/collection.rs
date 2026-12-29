@@ -20,7 +20,7 @@ use crate::api::lists::{Part, Question, few};
 use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
-use crate::editor::{TRIES, stands, write};
+use crate::editor::{TRIES, stands, write_from};
 use crate::faces::Collections;
 use crate::index::Line;
 use crate::kinds::{Kinds, OfPage};

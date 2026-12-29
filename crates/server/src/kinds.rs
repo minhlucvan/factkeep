@@ -486,7 +486,7 @@ impl Kinds {
         };
         let ruled: Vec<Key> = keys.iter().filter(ruled).copied().cloned().collect();
         let mut stands = self.stands(caller, &ruled)?;
-        let mut shown = |key: &Key| {
+        let shown = |key: &Key| {
             let pages = pages.get(key).map(|all| &all[..]).unwrap_or_default();
             let properties = self.properties(key);
             let has = properties.iter().filter(|one| !one.removed).map(|one| {
