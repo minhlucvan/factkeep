@@ -38,6 +38,8 @@ async function asks(o, agent) {
 }
 /** They say what they want, and give it. */
 async function says(o, words) { await o.press({ css: '[role=dialog] textarea' }, 100); await o.type(words, 22); await o.w(300); await o.still(); await o.press('Give it', 250); }
+/** Asks the program whether the yes on the picture really happened, and whether the page is up to date with it. */
+const counts = (o, key) => o.until('the yes to ' + key + ' counts', async () => { const { review } = await o.world.page(key); return review.standing === 'approved' && !review.moved.length; }, 5000);
 const BUYER = `# buyer
 
 ## Role
@@ -86,7 +88,7 @@ export const flows = [
         play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1700); await o.still(); } },
       { seconds: 4, words: 'What changed waits for your yes.',
         before: async o => { await o.folder(); await o.open('/today'); await o.see('5 things wait'); },
-        play: async o => { await o.w(500); await o.press({ css: 'main a', has: 'Ardent Cells' }, 300); await o.see('13.20', '.review'); await o.w(1300); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700); } },
+        play: async o => { await o.w(500); await o.press({ css: 'main a', has: 'Ardent Cells' }, 300); await o.see('13.20', '.review'); await o.w(1300); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700); await counts(o, CELLS); } },
     ] },
 
   { id: 'process', first: 'Run a process.', who: 'You say: “Start release 15.”', last: 'Release 15,<br>signed by you.', note: NOTE, needs: ['/v1/do/run.follow'],
@@ -106,7 +108,7 @@ export const flows = [
           await step('builder', 'What is new in release 15', 'One list of all boats, dry or wet.\n', NEWS + '/release-15'); await o.w(900); await o.still();
         } },
       { seconds: 3, words: 'You read it, and sign.',
-        play: async o => { await o.see('sign it'); await o.mouse({ css: 'button', has: 'Yes, sign it' }); await o.w(900); await o.still(); await o.press({ css: 'button', has: 'Yes, sign it' }, 400); await o.w(900); } },
+        play: async o => { await o.see('sign it'); await o.mouse({ css: 'button', has: 'Yes, sign it' }); await o.w(900); await o.still(); await o.press({ css: 'button', has: 'Yes, sign it' }, 400); await o.w(900); await o.see('All steps are done'); } },
     ] },
 
   { id: 'vault', isBare: true, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Bring your vault in.', who: 'You paste one line into your agent.', last: 'Your notes are pages.<br>Your files stay where they are.', note: NOTE,
@@ -146,20 +148,20 @@ export const flows = [
         before: async o => { const { world } = o; world.offer('buyer', BUYER); await o.open('/today'); await o.see('1 thing waits'); },
         play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main a', has: 'Look at it' }, 300); await o.press({ css: 'button,a', is: 'Open' }, 300); await o.see('What I never do'); } },
       { seconds: 3.6, words: 'You read it, and say yes.', face: true,
-        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); await o.w(900); } },
+        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); await o.w(900); await o.until('the yes to buyer counts', async () => (await o.world.page('agents/buyer')).review.standing === 'approved', 5000); } },
     ] },
 
-  { id: 'true-docs', first: 'Keep the docs true.', who: 'You say nothing. A price changes.', last: 'The page is true again.', note: NOTE,
+  { id: 'true-docs', side: ['Customers', 'Prices', 'Suppliers'], first: 'Keep the docs true.', who: 'You say nothing. A price changes.', last: 'The page is true again.', note: NOTE,
     see: 'A price changes. A page that an agent made from it says that it is out of date. An agent writes the new text, and a person approves it.',
     before: async o => {
       // The page knows what it is made from, because an agent wrote it in a task that names the price.
-      const { world } = o; await world.yes(CELLS); await costs(world, 'Add up what a sensor costs us', '11.40', '11.40', '36.90', '36.90'); await world.yes(COST); world.sync(); await o.open('/pages/' + COST); await o.see('36.90');
+      const { world } = o; await world.yes(CELLS); await costs(world, 'Add up what a sensor costs us', '11.40', '11.40', '36.90', '36.90'); await world.yes(COST); world.sync(); await o.folder(); await o.open('/pages/' + COST); await o.see('36.90');
     },
     beats: [
       { seconds: 2.4, words: 'A battery costs more from January.',
-        play: async o => { await o.w(200); o.world.write('Suppliers/Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').replace('price: 11.40', 'price: 13.20')); await o.st('file', 'Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').split('\n').slice(0, 5).join('\n')); await o.w(1200); await o.still(); } },
+        play: async o => { await o.w(200); o.world.write('Suppliers/Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').replace('price: 11.40', 'price: 13.20')); await o.folder('Ardent Cells'); await o.st('file', 'Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').split('\n').slice(0, 5).join('\n')); await o.w(1200); await o.still(); } },
       { seconds: 2.2, words: 'The page that was made from it says so.', face: true,
-        before: async o => { await o.st('file'); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); },
+        before: async o => { await o.st('file'); await o.folder(); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); },
         play: async o => { await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You ask an agent for the new text.',
         before: async o => { await o.open('/today'); await asks(o, 'keeper'); },
@@ -168,8 +170,7 @@ export const flows = [
         before: async o => { await costs(o.world, null, '11.40', '13.20', '36.90', '38.70'); await o.open('/today'); await o.see('What a sensor costs us', 'main'); },
         play: async o => {
           await o.press({ css: 'main a', has: 'What a sensor costs us' }, 300); await o.see('38.70', '.review'); await o.w(900); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700);
-          // The last picture says that the page is true again. So ask the program.
-          await o.until('the page is up to date', async () => { const { review } = await o.world.page(COST); return review.standing === 'approved' && !review.moved.length; }, 5000); } },
+          await counts(o, COST); } },
     ] },
 
   { id: 'ask', first: 'Ask your company.', who: 'You say: “What did we promise this customer?”', last: 'An answer,<br>and where it comes from.', note: NOTE,
