@@ -214,6 +214,7 @@ const samples = /* samples */ {
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
   "day": {
+    "aside": [],
     "aside_total": 0,
     "complete": true,
     "mentions_total": 0,
