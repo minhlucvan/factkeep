@@ -147,7 +147,9 @@ fn a_page_and_a_person_are_picked_by_their_names() {
         tab.until("document.activeElement.matches('[role=dialog] input')");
     };
     // In the table, by what one types. Only the pages of its kind are there.
-    tab.go("/pages/seeds", &held("Grower"));
+    // A property that is empty on every page is not in the table until somebody asks for it.
+    tab.go("/pages/seeds", &button("Show Grower, Keeper"));
+    presses(&mut tab, "Show Grower, Keeper");
     opens(&mut tab, "Grower");
     tab.until(&format!("{list} === 'Hillfoot Farm|Mill End|Choose several'"));
     can_be_read(&mut tab);
