@@ -253,7 +253,13 @@ impl<S: Store> Team<S> {
             ends.iter().any(|task| task.needs_yes && task.outputs.iter().any(|gave| gave.key == *key))
                 || self.index().is_before_a_yes(key, who.name.as_str())
         };
-        let asked: Vec<&Write> = asked.into_iter().filter(|write| !is_asked(&write.key)).collect();
+        // A yes to a plan starts work, so it is always one of a person who saw the plan.
+        let is_plan = |key: &Key| {
+            let mut plans = ends.iter().filter_map(|task| task.plan.as_ref()?.page.as_ref());
+            plans.any(|page| page == key) || self.index().is_plan(key)
+        };
+        let asked = asked.into_iter().filter(|write| !is_asked(&write.key) && !is_plan(&write.key));
+        let asked: Vec<&Write> = asked.collect();
         if asked.is_empty() {
             return Ok(none);
         }

@@ -22,9 +22,6 @@ pub struct BeginJob {
     /// Pages and files to work from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Key>,
-    /// The models that the person saw before sending. No agent takes the job that says it has another one, or none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub models: Vec<String>,
     /// Whether nothing is written before a person has approved a plan.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plan: bool,
@@ -208,7 +205,7 @@ pub struct PlanShown {
     /// The agents that a yes adds, each with its handbook at this version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<Dependency>,
-    /// What was not understood. It stops nothing.
+    /// What was not understood. It stops nothing. Step 0 is the plan as a whole.
     pub unsure: Vec<UnsureStep>,
     /// What must be clear before anybody can start it, such as a line that points nowhere.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

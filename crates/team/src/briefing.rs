@@ -460,7 +460,7 @@ fn what_to_write(brief: &Task, pages: &[BriefPage]) -> String {
 }
 
 /// A new task that says nothing yet.
-fn named(name: &str) -> NewTask {
+pub(crate) fn named(name: &str) -> NewTask {
     NewTask {
         name: name.into(),
         title: String::new(),

@@ -66,6 +66,15 @@ impl<S: Store> Team<S> {
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
         }
+        if matches!(act, Act::Approve | Act::Refuse) {
+            self.refresh().await?;
+            if let Some(job) = self.index().job_of_plan(key) {
+                return Err(Error::Invalid(format!(
+                    "`{key}` is the plan of `{job}`, and a yes to it starts the work: say it with `plan.start`, or say with \
+                     `plan.change` what should be different"
+                )));
+            }
+        }
         for _ in 0..ROUNDS {
             if is_draft(key) {
                 self.is_open(key).await?;

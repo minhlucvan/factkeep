@@ -85,14 +85,8 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.ask_brief(me, &ask)).map(drop)
         }
         OnlyPeople::GiveJob => {
-            let ask = BeginJob {
-                text: why,
-                done_when: Vec::new(),
-                below: None,
-                inputs: Vec::new(),
-                models: Vec::new(),
-                plan: true,
-            };
+            let ask =
+                BeginJob { text: why, done_when: Vec::new(), below: None, inputs: Vec::new(), plan: true };
             block_on(team.begin_job(me, &ask)).map(drop)
         }
         OnlyPeople::StartPlan => {

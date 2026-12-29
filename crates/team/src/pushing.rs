@@ -299,6 +299,7 @@ impl<S: Store> Team<S> {
         let push = &self.as_drafts(asked_for, holding.as_mut(), is_on_trial).await?;
         if let Some(holding) = &holding {
             Self::keeps_to_brief(holding, asked_for, push)?;
+            Self::keeps_to_plan(holding, asked_for, push)?;
         }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
@@ -541,6 +542,7 @@ fn names(task: &Task, page: &Key) -> bool {
     let step = task.step.iter().flat_map(|step| step.reads.iter().chain(&step.gives));
     let keys = task.inputs.iter().map(|input| &input.key).chain(&task.locks).chain(step);
     let keys = keys.chain(task.gives.iter().map(|wanted| &wanted.key));
+    let keys = keys.chain(task.planned.iter().flat_map(|planned| &planned.places));
     let links = task.outputs.iter().chain(&task.earlier).chain(&task.tips.learned);
     keys.chain(links.map(|link| &link.key)).any(|key| key == page)
 }

@@ -44,6 +44,16 @@ impl Handbook {
         self.held.as_ref()?.runs.as_ref()
     }
 
+    /// The newest version, if nobody has decided about it.
+    pub fn waits(&self) -> Option<Version> {
+        self.waits
+    }
+
+    /// Whether a person approved a version of it.
+    pub fn is_approved(&self) -> bool {
+        self.approved.is_some()
+    }
+
     /// Whether a person gave it a place in which it does no tasks.
     pub fn only_sees(&self) -> bool {
         self.held.as_ref().is_some_and(|seat| seat.place == Sees::Sees)

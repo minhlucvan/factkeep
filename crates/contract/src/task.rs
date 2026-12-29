@@ -79,10 +79,6 @@ pub struct Task {
     /// Who handed it over to whom, the last one last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handed: Vec<Handed>,
-    /// The models that may work on it, as the person saw them before sending files. Without one, any may. What model an
-    /// agent has is the word of its computer.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub models: Vec<String>,
     /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

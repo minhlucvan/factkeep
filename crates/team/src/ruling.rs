@@ -680,7 +680,7 @@ impl<S: Store> Team<S> {
                 above.extend(task.parent);
             }
         }
-        Ok(Some(depth.map(|depth| Origin { key: known, depth, asked: 0, step: None })))
+        Ok(Some(depth.map(|depth| Origin { key: known, depth, asked: 0, step: None, planned: None })))
     }
 
     /// Makes a task for each case, until the rule must stop.

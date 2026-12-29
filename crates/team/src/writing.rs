@@ -392,14 +392,24 @@ impl<S: Store> Team<S> {
         let grips = match named {
             // Whoever names a claim is held to it, also if its time is over.
             Some(Holding { key, version, task, .. }) => {
-                vec![Grip { task: key.clone(), version: *version, scope: task.scope.clone() }]
+                let grip = |scope| Grip { task: key.clone(), version: *version, scope };
+                match &task.planned {
+                    // Its own address is no page, so a task that may write nowhere lets nothing through.
+                    Some(planned) => {
+                        planned.places.iter().chain([key]).map(|place| grip(Some(place.clone()))).collect()
+                    }
+                    None => vec![grip(task.scope.clone())],
+                }
             }
             None => {
                 self.refresh().await?;
                 self.index().grips(who, self.now())
             }
         };
-        Ok(factkeep_app::in_scope(keys, &grips)?)
+        let mut expected = factkeep_app::in_scope(keys, &grips)?;
+        // A task from a plan can have several places, which stand side by side here.
+        expected.dedup();
+        Ok(expected)
     }
 
     /// Refuses if another task holds a lock on one of these keys. Else gives what the commit must expect, so that no

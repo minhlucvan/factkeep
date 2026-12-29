@@ -8,8 +8,9 @@ use factkeep_contract::{Key, State, Store, Version};
 use factkeep_core::Someone;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, Held, JobAsk, JobIs, JobShown, Line, Made,
-    NewTask, PlanWill, Push, Role, SeenBy, StartPlan, TaskIs, ThreadAnswer, ThreadsAsk, Wants, Who,
+    Answer, AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, Held, JobAsk, JobIs, JobShown,
+    Judge, Line, Made, NewTask, PlanWill, Push, Role, SeenBy, StartPlan, TaskIs, ThreadAnswer, ThreadsAsk,
+    Wants, Who,
 };
 
 over_both! {
@@ -39,9 +40,10 @@ over_both! {
     handed_to_one_with_fewer_rights
     handed_over_to_get_more
     round_and_round
-    files_and_another_model
     nobody_takes_it
     another_agent_does_the_step
+    an_ordinary_yes_is_refused
+    the_job_is_dropped
 }
 
 const WORDS: &str = "Our holiday rules are in nine files.\n\nMake *one* page of them.";
@@ -99,7 +101,6 @@ fn asks<S: Store>(world: &World<S>, text: &str, plan: bool) -> JobShown {
         done_when: vec!["A new colleague finds the number of days".into()],
         below: None,
         inputs: Vec::new(),
-        models: Vec::new(),
         plan,
     };
     block_on(world.team.begin_job(&ana(), &ask)).unwrap()
@@ -543,7 +544,6 @@ fn ana_names_one<S: Store>(world: World<S>) {
         done_when: Vec::new(),
         below: None,
         inputs: Vec::new(),
-        models: Vec::new(),
         plan: false,
     };
     refused(&world, || block_on(world.team.begin_job(&ana(), &nobody)));
@@ -609,34 +609,6 @@ fn round_and_round<S: Store>(world: World<S>) {
     assert_eq!(today.questions.iter().map(|one| &one.key).collect::<Vec<_>>(), [&asked.task]);
 }
 
-/// Scenario: task-plans: Files and another model
-fn files_and_another_model<S: Store>(world: World<S>) {
-    world
-        .push(
-            &ana(),
-            &Push { artifacts: vec![made("files/secret-name", None, "Old rules")], ..nothing(None) },
-        )
-        .unwrap();
-    let ask = BeginJob {
-        text: WORDS.into(),
-        done_when: Vec::new(),
-        below: None,
-        inputs: vec![key("files/secret-name")],
-        models: vec!["deepseek-flash".into()],
-        plan: false,
-    };
-    let task = block_on(world.team.begin_job(&ana(), &ask)).unwrap().task;
-    let with = |name: &str, model: Option<&str>| Who { model: model.map(str::to_owned), ..agent(name) };
-    for model in [None, Some("another")] {
-        let who = with("writer", model);
-        assert!(world.claim(&who).is_none());
-        let error = refused(&world, || world.claim_named(&who, &task)).to_string();
-        assert!(!error.contains("secret-name"), "{error}");
-    }
-    let right = with("checker", Some("deepseek-flash"));
-    assert_eq!(world.claim(&right).unwrap().held.task, task);
-}
-
 /// Scenario: task-plans: Nobody takes it
 fn nobody_takes_it<S: Store>(world: World<S>) {
     let asked = asks(&world, WORDS, false);
@@ -661,4 +633,31 @@ fn another_agent_does_the_step<S: Store>(world: World<S>) {
     let now = job(&world, &shown.task);
     assert_eq!((now.is, now.tasks[0].who.clone()), (JobIs::Works, Some(key("agents/checker"))));
     assert_eq!(now.plan.unwrap().approved, shown.plan.unwrap().approved);
+}
+
+fn an_ordinary_yes_is_refused<S: Store>(world: World<S>) {
+    let waits = planned(&world, PLAN);
+    let page = waits.plan.unwrap().page;
+    let judge = Judge {
+        key: page.key,
+        saw: page.version,
+        act: factkeep_contract::Act::Approve,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    let error = refused(&world, || block_on(world.team.review(&ana(), &judge))).to_string();
+    assert!(error.contains("plan.start"), "it names the right way: {error}");
+}
+
+fn the_job_is_dropped<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    writes(&world, "writer", &shown.tasks[0].line.key, "people/holidays");
+    let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Not now.".into(), drop: true };
+    block_on(world.team.answer(&ana(), &drop)).unwrap();
+    assert_eq!(world.state(&shown.tasks[0].line.key), State::Done, "what is done stays");
+    assert!(matches!(world.state(&shown.tasks[1].line.key), State::Dropped(_)));
+    assert!(world.claim(&agent("checker")).is_none(), "nobody works on for a job that is over");
 }

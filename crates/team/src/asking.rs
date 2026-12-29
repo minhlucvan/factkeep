@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Dependency, Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Wanted, Write,
+    Dependency, Expected, Input, Key, MAX_KEY, Planned, State, StepOf, Store, Task, Timestamp, Tips, Wanted,
+    Write,
 };
 use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
 use serde_json::Value;
@@ -45,6 +46,8 @@ pub(crate) struct Origin {
     pub asked: u32,
     /// The step of a run that they become a part of.
     pub step: Option<StepOf>,
+    /// The step of a plan that they become a part of. They get no more than it has.
+    pub planned: Option<Planned>,
 }
 
 /// The same step for a task that its work asks for.
@@ -132,6 +135,9 @@ impl<S: Store> Team<S> {
                 short(&task.name)
             )));
         }
+        if let Some((key, job)) = parent.filter(|_| !new.is_empty()) {
+            asks_by_its_plan(key, job)?;
+        }
         self.make_as(who, new, parent).await
     }
 
@@ -157,7 +163,9 @@ impl<S: Store> Team<S> {
         let origin = match parent {
             Some((key, task)) => {
                 let step = task.step.as_ref().map(part_of);
-                Some(Origin { key: Some(key.clone()), depth: task.depth, asked, step })
+                // A question of the plan held the step itself, and is answered by now.
+                let planned = task.planned.clone().map(|planned| Planned { needs: Vec::new(), ..planned });
+                Some(Origin { key: Some(key.clone()), depth: task.depth, asked, step, planned })
             }
             None => self.origin(who).await?,
         };
@@ -251,6 +259,8 @@ impl<S: Store> Team<S> {
             let input = |input: &Input| Input { newest: false, ..input.clone() };
             // Work that comes from a task belongs where that belongs, unless it says otherwise.
             let scope = task.scope.as_ref().or(belongs);
+            let planned = origin.as_ref().and_then(|origin| origin.planned.as_ref());
+            let planned = planned.map(|planned| a_part_of(planned, task)).transpose()?;
             if let Some(scope) = scope
                 && let Some(Wanted { key, .. }) =
                     task.gives.iter().find(|wanted| !wanted.key.is_within(scope))
@@ -283,15 +293,14 @@ impl<S: Store> Team<S> {
                 brief: None,
                 done_when: Vec::new(),
                 plan: None,
-                planned: None,
+                needs_yes: task.needs_yes || planned.as_ref().is_some_and(|part| !part.places.is_empty()),
+                planned,
                 handed: Vec::new(),
-                models: Vec::new(),
                 applies: Vec::new(),
                 tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,
                 step: origin.as_ref().and_then(|origin| origin.step.clone()),
                 under: None,
-                needs_yes: task.needs_yes,
                 gives: task.gives.clone(),
                 given: Vec::new(),
                 earlier: Vec::new(),
@@ -402,8 +411,52 @@ impl<S: Store> Team<S> {
                 "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
             )));
         }
-        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0, step: None }))
+        Ok(index.deepest(who, now).map(|depth| Origin {
+            key: None,
+            depth,
+            asked: 0,
+            step: None,
+            planned: None,
+        }))
     }
+}
+
+/// Refuses work that a job asks for beside its plan.
+fn asks_by_its_plan(key: &Key, job: &Task) -> Result<(), Error> {
+    let plan = job.plan.as_ref().filter(|plan| plan.first || plan.page.is_some());
+    match plan {
+        None => Ok(()),
+        Some(_) => Err(Error::Invalid(format!(
+            "the tasks of `{key}` come from its plan, which a person approves: hand in a plan with these steps, or a new \
+             version of it"
+        ))),
+    }
+}
+
+/// What a task may do that the work on a step of a plan asks for. It lies inside the places of that step.
+fn a_part_of(planned: &Planned, task: &NewTask) -> Result<Planned, Error> {
+    let Some(scope) = &task.scope else { return Ok(planned.clone()) };
+    if !planned.places.iter().any(|place| scope.is_within(place)) {
+        return Err(Error::Invalid(format!(
+            "`{}` has the scope `{scope}`, and {}",
+            task.name,
+            only_as_planned(planned)
+        )));
+    }
+    Ok(Planned { places: vec![scope.clone()], ..planned.clone() })
+}
+
+/// Where a step of a plan may write, and what to do if that is not enough.
+pub(crate) fn only_as_planned(planned: &Planned) -> String {
+    let places: Vec<_> = planned.places.iter().map(|place| format!("`{place}`")).collect();
+    let places = match places.as_slice() {
+        [] => "nothing".into(),
+        places => format!("only {} and what is below", places.join(", ")),
+    };
+    format!(
+        "the plan that a person approved lets this step write {places}. If more is needed, ask a person with a question \
+         about your task, so that the plan can be changed"
+    )
 }
 
 fn too_many(asked: u32, more: usize) -> Error {

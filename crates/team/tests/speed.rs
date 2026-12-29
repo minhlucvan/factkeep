@@ -80,7 +80,6 @@ fn speed() {
                 plan: None,
                 planned: None,
                 handed: Vec::new(),
-                models: Vec::new(),
                 under: None,
                 needs_yes: false,
                 gives: Vec::new(),

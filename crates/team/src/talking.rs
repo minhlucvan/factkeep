@@ -3,7 +3,7 @@
 //! A thread is a comment with what replies to it, or a question to an agent from before there were threads.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Act, At, Closed, Dependency, Expected, Fact, Input, Key, Kind, PageQuestion, Place, Record, Review,
@@ -65,6 +65,16 @@ struct Words<'a> {
     named: &'a Names,
     /// What was said before.
     so_far: String,
+}
+
+/// A comment that is written with other things.
+pub(crate) struct Beside {
+    /// The version of the page that it begins a thread on.
+    pub about: Option<Version>,
+    /// Or the thread that it goes on with.
+    pub to: Option<Key>,
+    pub text: String,
+    pub at: Option<Place>,
 }
 
 impl<S: Store> Team<S> {
@@ -204,6 +214,46 @@ impl<S: Store> Team<S> {
         let mut found: Vec<Mentioned> = named.into_iter().filter_map(told).collect();
         found.sort_by_key(|one| Reverse(one.at));
         Ok(found)
+    }
+
+    /// Comments on one page that name nobody, for a commit that does more. Each goes on with a thread, or begins one.
+    pub(crate) async fn comments_beside(
+        &self,
+        who: &Who,
+        page: &Key,
+        all: Vec<Beside>,
+    ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        let taken = if all.is_empty() { BTreeSet::new() } else { self.reviews(page).await? };
+        let free = (1..).map(|number| Review::comment_key(page, number)).filter(|key| !taken.contains(key));
+        for (Beside { about, to, text, at }, said) in all.into_iter().zip(free) {
+            let about = match (&to, about) {
+                (Some(to), _) => {
+                    let thread = self.thread(who, to).await?;
+                    if thread.page.key != *page {
+                        return Err(Error::Invalid(format!(
+                            "`{to}` is no thread on `{page}`: name one of its own"
+                        )));
+                    }
+                    expected.push(Expected { key: thread.key, version: Some(thread.version) });
+                    thread.page
+                }
+                (None, Some(version)) => Dependency::new(page.clone(), version),
+                (None, None) => continue,
+            };
+            let review = Review { at, to, ..Review::new(Act::Comment, who.name.to_string()) };
+            let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Proposed);
+            fact.rests_on = vec![about];
+            fact.text = text;
+            // Another page could have stood here, with a comment of the same number.
+            let there = self.store().history(std::slice::from_ref(&said), At::Latest).await?.concat();
+            writes.push(Write { anew: !there.is_empty(), ..Write::new(said.clone(), fact) });
+            expected.push(Expected { key: said, version: None });
+        }
+        // Two answers in one thread expect it once.
+        expected.sort_by(|one, other| one.key.cmp(&other.key));
+        expected.dedup();
+        Ok((writes, expected))
     }
 
     /// Writes one comment, with the questions to the agents that it names. `None` means that something moved.
@@ -585,13 +635,13 @@ fn not_the_first(key: &Key, thread: &Key) -> Error {
     Error::Invalid(format!("`{key}` is a reply: name its thread, `{thread}`"))
 }
 
-fn said_by(record: &Record) -> String {
+pub(crate) fn said_by(record: &Record) -> String {
     let by = record.by.person.as_ref().or(record.by.agent.as_ref());
     by.cloned().unwrap_or_else(|| "someone".into())
 }
 
 /// The marked words, for one who does not see the page.
-fn marked(at: &Place) -> String {
+pub(crate) fn marked(at: &Place) -> String {
     match at {
         Place::Passage { quote, .. } => format!("It is about these words: \"{quote}\"\n\n"),
         Place::Cell { row, column, .. } => {

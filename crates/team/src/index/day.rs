@@ -34,6 +34,7 @@ impl Index {
                 }
             }
         }
+        all.extend(self.plans_that_wait().map(|one| (one.what.key.clone(), one)));
         for (_, key) in &self.drafts_by_age {
             if all.contains_key(key) {
                 continue;
@@ -58,11 +59,16 @@ impl Index {
             gave.filter_map(|gave| self.result(task, entry, &gave)).next()
         };
         let tasks = self.promised.get(key).into_iter().flatten();
-        tasks.filter_map(result).next().or_else(|| self.undecided_of(key))
+        let plan = || self.plans.get(key).and_then(|job| self.plan_that_waits(job));
+        tasks.filter_map(result).next().or_else(plan).or_else(|| self.undecided_of(key))
     }
 
     /// A proposal that something waits for, and that nobody decided on.
     fn undecided_of(&self, key: &Key) -> Option<NeedsYes> {
+        // Its job asks for the yes, or it is over.
+        if self.plans.contains_key(key) {
+            return None;
+        }
         let draft = self.drafts.get(key)?;
         let kind = self.wants(key, draft)?;
         if self.is_decided(key, draft).unwrap_or(false) {
