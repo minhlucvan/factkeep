@@ -335,6 +335,33 @@ $ pnpm exec vitest run
 - Seen in the built app with seven invented rows whose details came 1.5 seconds later.
 - Two steps of `walk.js` have the new words, and one waits for the text of the page. They did not run here.
 
+### The first seconds of a new page, and one quiet line
+
+Somebody who had never seen the app tried it (points 1 to 4 of that list). Red first:
+
+```text
+$ pnpm exec vitest run app/page
+ first-keys.test.ts, lines.test.ts     the modules did not exist
+ writing.test.ts, acts.test.ts, links.test.ts   failed
+$ pnpm exec vitest run app/page/above.test.tsx app/page/state.test.tsx
+      Tests  10 failed | 17 passed (27)
+$ pnpm exec vitest run app/comparing
+ FAIL  a link in a text is told by the title of its page, unless only a part of it changed
+
+$ pnpm exec vitest run
+      Tests  862 passed (862)
+```
+
+Tried in the built app on the demo company, with real keys and presses:
+
+- "Open day", Enter, "Bring tea" typed at once after the press: a title and a line, also with 400 ms more on the way. The same with a meeting and a decision.
+- A press in the gap and one below the text write into lines there. A bare press saves nothing.
+- A to-do that ends in a link is 56 pixels high before and after a reload. It was 105 after it.
+- The order for spring says "Out of date: Red Kuri changed, Grams left 310 → 140." on one line of 29 pixels, and on a phone the answers stand below it. **The names of the changed properties were put into the answer by the test.** The server of this branch does not send `properties` and `titles`. Without them the line says "Red Kuri changed", and "See what changed" still shows lines of the file.
+- A letter made of two keys (a dead key) that is typed before the title is there is not kept.
+
+The walks have the new words and one new walk (`what_one_types_at_once_is_the_title_and_then_the_text`). They were neither built nor run here.
+
 ## Not run
 
 - `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.

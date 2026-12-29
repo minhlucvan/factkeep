@@ -60,7 +60,7 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     assert_eq!(tab.run(MOVED), "");
     write(&tab, "prices/milk", Some(1), &json!(1.5), &json!([]));
     tab.until(&format!("{MOVED} === '1.50,1.50'"));
-    tab.until(&format!("{LOOK_AGAIN}?.innerText.includes('The newest is 1.50.')"));
+    tab.until(&format!("{LOOK_AGAIN}?.querySelector('.from-to')?.textContent.includes('1.50')"));
     assert_eq!(tab.run(&format!("{LOOK_AGAIN}.innerText.includes('the text')")), false);
     can_be_read(&mut tab);
     tab.presses("I read it");
@@ -131,7 +131,7 @@ fn still_right_is_only_for_what_was_read() {
     // The same for another version, which an agent or a person wrote.
     ben_writes(&tab, "notes/shop", |text| text.replace("Monday", "Friday"));
     // It rests on the price, and no text says that. So that has to be opened first.
-    tab.presses("Look at");
+    tab.presses("See what changed");
     tab.until(&is_off(true));
     assert_eq!(version_of(&tab, "notes/shop"), 2);
     tab.presses("I read it");
@@ -211,7 +211,7 @@ fn a_yes_says_what_it_covers() {
         "[...document.querySelectorAll('.asks button')].some((it) => it.innerText === 'Yes, take it')";
     assert_eq!(tab.run(still), false, "not before they opened it");
     can_be_read(&mut tab);
-    tab.presses("Look at");
+    tab.presses("See what changed");
     let all = "['https://a.example/ask', 'Bring money', 'Pay Eve on Friday']";
     tab.until(&format!("{all}.every((it) => ({covers}).includes(it))"));
     // What comes while it is open stands there too, so nobody has to close it and open it again.
@@ -236,7 +236,7 @@ fn a_yes_says_what_it_covers() {
     own["_artifact"]["body"]["markdown"] = json!(text);
     let saw = version_of(&tab, "notes/shop");
     tab.post("/v1/team/push", &json!({"artifacts": [{"key": "notes/shop", "saw": saw, "artifact": own}]}));
-    tab.sees("You changed this after your yes, and nobody approved this version yet.");
+    tab.sees("You changed this after your yes");
     assert_eq!(tab.run(LOOK_AGAIN), Value::Null);
     let notes = "[...document.querySelectorAll('#doc .as-is')].filter((it) => it.offsetParent).map((it) => it.textContent).join()";
     tab.until(&format!("({notes}).includes('Pay Eve on Friday')"));
@@ -261,7 +261,7 @@ fn a_yes_says_what_it_covers() {
     tab.door.sign_in_with(&reader);
     tab.go("/pages?in=notes%2Fshop", &format!("{LOOK_AGAIN} !== null"));
     tab.until(&format!("{LOOK_AGAIN}.innerText.includes('the text')"));
-    for name in ["Yes, take it", "No", "Still right", "Comment", "No, something is wrong"] {
+    for name in ["Yes, take it", "No", "Still right", "Comment", "Something is wrong"] {
         let is_there = format!(
             "[...document.querySelectorAll('#main button')].some((it) => it.innerText.trim() === {})",
             json!(name)

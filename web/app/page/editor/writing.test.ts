@@ -245,6 +245,28 @@ test("a new and empty page has room to write, and an empty line is nothing to sa
   }
 });
 
+// Scenario: web-pages: A line under each heading
+test("the lines under the headings are no change, and what is written in one stands below its heading", async () => {
+  const heading = (text: string): JSONContent => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
+  const page = new Writing({ version: 1, title: "Tea", doc: { type: "doc", content: [heading("What"), heading("Why")] } }, { save: async () => { throw new Error("nothing was written"); }, read: async () => { throw new Error("no"); } });
+  expect(page.doc.content.content.map(wordsOf)).toEqual(["What", "", "Why", ""]);
+  expect([page.isSaved, page.unsaved]).toEqual([true, []]);
+  // Someone else writes there meanwhile: it takes the place of the empty line.
+  page.heard({ version: 2, title: "Tea", doc: { type: "doc", content: [heading("What"), ...doc("green").content!, heading("Why")] } });
+  expect(page.doc.content.content.map(wordsOf)).toEqual(["What", "green", "Why", ""]);
+  expect(page.isSaved).toBe(true);
+});
+
+test("an empty line alone is nothing to save, and the line of someone else still comes in", async () => {
+  const { writing, server, screen, wait } = open("a|b");
+  screen.dispatch(screen.state.tr.insert(screen.state.doc.content.size, schema.nodes["paragraph"]!.create()));
+  writing.changed();
+  await wait(5_000);
+  expect([server.sent, writing.isSaved]).toEqual([[], true]);
+  writing.heard({ version: 2, title: "Tea", doc: doc("a1|b") });
+  expect(writing.doc.content.content.map(wordsOf)).toEqual(["a1", "b", ""]);
+});
+
 test("after it is forgotten, no word is left and nothing is sent", async () => {
   const { writing, server, write, hide, wait } = open("secret");
   write(0, "more secret");

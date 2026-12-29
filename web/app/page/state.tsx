@@ -73,7 +73,7 @@ function Standing({ page, stands, me, decides, called }: Pick<Own, "page" | "sta
   if (yes && (stands === "approved" || (stands === "look again" && yes.version === version)))
     return (
       <span>
-        <Dot />
+        <Dot waits={stands === "look again"} />
         Approved by{" "}
         <b>
           {yes.by ? <bdi>{nameOf(yes.by)}</bdi> : "a person"}, <When at={yes.at} />

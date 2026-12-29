@@ -21,6 +21,7 @@ type Hunk = { a: number; b: number; c: number; d: number };
 const MOST = 4_000_000;
 
 const isSame = (one: Part, other: Part): boolean => one === other || one.eq(other);
+const isLine = (part: Part): boolean => part.type.name === "paragraph" && !part.childCount;
 const words = (part: Part): string => part.textBetween(0, part.content.size, "", ({ attrs }) => String(attrs["text"] ?? "")).replace(/\s+/g, "");
 const atServer = ({ part, stored }: Known): Part => stored ?? part;
 const isKnown = (one: Known, other: Part): boolean => isSame(atServer(one), other);
@@ -148,10 +149,12 @@ export class Follow {
   #old: readonly Known[];
   #theirs: readonly Part[];
 
-  constructor(version: number, theirs: readonly Part[]) {
+  /** `shown` can have empty lines beside what the server has. */
+  constructor(version: number, theirs: readonly Part[], shown = theirs) {
     this.#version = version;
     this.#theirs = theirs;
-    this.#old = theirs.map((part) => ({ part, isOwn: false }));
+    const its = new Set(theirs);
+    this.#old = shown.map((part) => ({ part, isOwn: !its.has(part) }));
   }
 
   /** The version that `left` counts from. */
@@ -187,7 +190,9 @@ export class Follow {
 
   /** Whether someone wrote here since the last save. */
   isTouched(mine: readonly Part[]): boolean {
-    return mine.length !== this.#old.length || mine.some((part, at) => !isSame(part, this.#old[at]!.part));
+    // The server keeps no empty line, so one that came or went is nothing to save.
+    const [old, now] = [this.#old.filter(({ part }) => !isLine(part)), mine.filter((part) => !isLine(part))];
+    return now.length !== old.length || now.some((part, at) => !isSame(part, old[at]!.part));
   }
 
   /** These changes stand on the screen now, or the person chose between both. */

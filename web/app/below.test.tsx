@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Below as One, Page, Reviewed } from "../client/shapes.ts";
 import { GoingContext, type Going } from "./using.tsx";
-import { Below, comparisonsOf, isAllThere, staysAsItIs, toRead } from "./below.tsx";
+import { Below, comparisonsOf, isAllThere, staysAsItIs, toRead, whatMoved } from "./below.tsx";
 
 const going = { link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going;
 const by = { person: "people/ben" };
@@ -51,4 +51,22 @@ test("a yes can say that a page is still right only where the server takes it", 
   expect(staysAsItIs(page([price], { key: "sys/drafts/may/1" }))).toBe(false);
   expect(staysAsItIs(page([{ ...price, version: null }]))).toBe(false);
   expect(staysAsItIs(page([price], { values: [{ key: "prices/milk", was: "1.20", now: null }] }))).toBe(false);
+});
+
+// Scenario: web-pages: A page is out of date
+test("one line tells what changed below a page, and says if there is more to read than it can hold", () => {
+  const changed = (more: object = {}) => ({ [question]: told(3, { blocks: [], properties: [{ name: "stock", called: "Grams left", type: "number", was: "310", now: "140" }], ...more }) });
+  const of = (below: One[], answers = {}, more: object = {}) => whatMoved(page(below, more), answers, { "prices/milk": "Milk" });
+  expect(of([guide], changed())).toEqual({ pages: [{ key: "notes/guide", title: "Guide", changes: [{ name: "Grams left", was: "310", now: "140" }], hasMore: false, isGone: false }], isAll: true });
+  // Its text changed too, or nobody knows yet what did: that has to be opened first.
+  expect(of([guide], changed({ blocks: [{ n: 0, marks: [], shape: "paragraph", change: "new", text: "Tea" }] }))).toMatchObject({ pages: [{ changes: [{ name: "Grams left" }], hasMore: true }], isAll: false });
+  expect(of([guide])).toMatchObject({ pages: [{ title: "Guide", changes: [], hasMore: true }], isAll: false });
+  expect(of([price])).toMatchObject({ pages: [{ title: "Milk", changes: [{ was: "1.2", now: "1.5" }], hasMore: false }], isAll: true });
+  // What the text of the page says of it comes with the name of the value.
+  const value = { cite: 0, key: "prices/milk", title: "Milk", name: "price_per_kg", was: "1.20", now: "1.50", by, at: null };
+  expect(of([price], {}, { values: [value, { ...value, cite: 1 }] })).toMatchObject({ pages: [{ title: "Milk", changes: [{ name: "Price per kg", was: "1.20", now: "1.50" }] }], isAll: true });
+  // More than a line can hold is none of its business.
+  const many = [1, 2, 3, 4].map((n) => ({ name: `p${n}`, called: `P${n}`, was: "1", now: "2" }));
+  expect(of([guide], changed({ properties: many }))).toMatchObject({ pages: [{ changes: [{ name: "P1" }, { name: "P2" }, { name: "P3" }], hasMore: true }], isAll: false });
+  expect(of([], {}, { moved: [{ key: "notes/guide", version: 5 }] })).toMatchObject({ pages: [{ title: "Guide", hasMore: true }] });
 });

@@ -411,31 +411,27 @@
 .menu.note #strip > p {
   margin: 0;
 }
-/* What waits for an answer: one quiet line, its answers at the end. What has to be read first takes a line of its own,
- * and then the answers stand below it. */
+/* What waits for an answer: one quiet line without a ground, its answers at the end. What has to be read first takes a line
+ * of its own, and then the answers stand below it. */
 .asks,
 .old {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 4px 12px;
   align-items: center;
   margin-bottom: 16px;
-  padding: 8px 8px 8px 12px;
-  border-radius: 6px;
   font-size: 0.875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-.asks {
-  background: var(--side);
 }
 .asks > * {
   flex: 1 0 100%;
   min-width: 0;
   margin: 0;
 }
+/* As long as its words, so that the answers come right behind them. */
 .asks > header {
-  flex: 1 1 300px;
+  flex: 0 1 auto;
 }
 .asks > header p {
   margin: 0;
@@ -443,39 +439,20 @@
 .asks b {
   font-weight: 600;
 }
-.asks > .of {
-  margin-bottom: -4px;
-  color: var(--soft);
+.asks > .diff,
+.asks > .below {
+  padding: 0;
+  padding-inline-start: 14px;
+  border: 0;
+  border-inline-start: 2px solid var(--line);
 }
-/* What it was, and what it is now, as one reads a change in a text. */
-.asks .pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: baseline;
+.asks .compared-part {
+  margin: 6px 0;
+  padding-inline-start: 0;
+  border: 0;
 }
-.asks .pair > div {
-  min-width: 0;
-}
-.asks .pair dt {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.asks .pair dd {
-  margin: 0;
-}
-.asks .pair > div:first-child dd {
-  color: var(--soft);
-  text-decoration: line-through;
-}
-.asks .pair > div + div dd {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--green);
-  font-weight: 600;
+.from-to {
+  white-space: nowrap;
 }
 :is(.asks, .old) .acts {
   display: flex;
@@ -490,8 +467,19 @@
   border-radius: 6px;
   font-size: 0.875rem;
 }
-.asks .line {
+/* They look like "Approve" in the line above, and are as high as a finger needs. */
+.asks :is(.solid, .line) {
+  padding-inline: 6px;
   border-color: transparent;
+  background: none;
+  color: var(--act);
+}
+.asks :is(.solid, .line):not(:disabled):hover {
+  background: var(--hover);
+}
+.asks > .acts:not(:nth-child(2)),
+.asks > .late > button {
+  margin-inline-start: -6px;
 }
 /* On a colour a word alone does not look like something to press. */
 .old .line {
@@ -501,9 +489,9 @@
   column-gap: 6px;
 }
 .asks .solid {
-  margin-inline-end: 4px;
+  font-weight: 600;
 }
-.asks .solid:disabled {
+.asks :is(.solid, .line):disabled {
   opacity: 0.5;
 }
 :is(.asks, .old) .late {
@@ -525,7 +513,8 @@
   background: var(--bg);
 }
 .old {
-  background: var(--red);
+  padding: 8px 8px 8px 12px;
+  border-radius: 6px;
 }
 .old > :first-child {
   flex: 1 1 260px;
@@ -1075,6 +1064,13 @@ main:has(> #pan) > :is(#bar, #news) {
 /* The plus stands beside the last tab, as one more of them. */
 #page > .tabs > [role="tablist"] {
   flex: 0 1 auto;
+}
+/* The editor puts it behind a link that ends a line, so that the cursor finds a place there. As a block, like the pictures of
+ * a text, it would take a line of its own. */
+.tiptap img.ProseMirror-separator {
+  display: inline !important;
+  border: 0 !important;
+  margin: 0 !important;
 }
 /* What stands in a part looks as it does everywhere else, and not like the text around it. */
 .tiptap [data-part] table {

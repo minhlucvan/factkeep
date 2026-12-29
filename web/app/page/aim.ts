@@ -70,6 +70,8 @@ export function toHeading(words: string, nth: number): void {
 
 /** Asks for the tab of the page in which a place stands. Whoever draws the tabs answers. */
 export const REVEAL = "factkeep-reveal";
+/** Asks the text to take the cursor where it begins. The browser would put it into the first heading. */
+export const BEGIN = "factkeep-begin";
 
 /** Opens every closed part that this stands in, and its tab. */
 export function reveal(found: HTMLElement): void {
