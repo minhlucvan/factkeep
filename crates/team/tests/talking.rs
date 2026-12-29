@@ -6,12 +6,13 @@ mod common;
 use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, FactId, Key, Place, State, Store, Version};
+use factkeep_contract::{Act, Fact, FactId, Key, Kind, Place, State, Status, Store, Version};
 use factkeep_team::shapes::{
     AskPage, BeginThread, CloseQuestion, Judge, MakeWork, Mentioned, NewTask, Push, Reply, ReplyInThread,
     Role, SaidInThread, SeenBy, Thread, Threads, ThreadsAsk, TurnThread, Who,
 };
 use factkeep_team::{Error, Team};
+use serde_json::json;
 
 over_both! {
     a_thread_on_marked_words
@@ -24,6 +25,7 @@ over_both! {
     a_person_is_named
     a_person_who_may_not_read_the_page
     an_agent_that_may_not_read_the_page
+    a_question_under_a_plain_fact
     a_page_that_is_closed_after_the_question
     a_claim_that_is_over_opens_nothing
     a_task_on_a_closed_page
@@ -324,6 +326,37 @@ fn an_agent_that_may_not_read_the_page<S: Store>(world: World<S>) {
     };
     assert_eq!(refused(PAGE), refused("shop/none"), "nobody asks about a page that is closed to them");
     assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// Scenario: agent-conversations: A question under a plain fact
+fn a_question_under_a_plain_fact<S: Store>(world: World<S>) {
+    with_page(&world);
+    let below = format!("{PAGE}/count");
+    let today = "sys/today/people/ana";
+    for name in ["shop/count", &below, today] {
+        world.put(name, Fact::new(json!(42), Kind::Asserted, Status::Supported));
+    }
+    write(&world, "shop/old", None, "We open 40 shops.");
+    let mut gone = made("shop/old", Some(1), "We open 40 shops.");
+    gone.artifact["_artifact"]["trashed"] = json!(true);
+    world.push(&ana(), &Push { artifacts: vec![gone], ..nothing(None) }).unwrap();
+    let world = with_walls(world);
+    let asks = |who: &Who, page: &str| {
+        let ask = AskPage { page: at(page, 1), agent: key("agents/stock"), question: "Right?".into() };
+        block_on(world.team.ask_page(who, &ask)).map(|asked| asked.question)
+    };
+    let before = world.last();
+    let refused = |page: &str| asks(&mai(), page).unwrap_err().to_string().replace(page, "it");
+    let none = refused("shop/none");
+    assert!(none.contains("there is no page `it`"), "{none}");
+    for page in [below.as_str(), "shop/old", PAGE, today] {
+        assert_eq!(refused(page), none, "{page}");
+    }
+    let named = asks(&ana(), &below).unwrap_err().to_string();
+    assert!(named.contains("`agents/stock` may not read this page"), "{named}");
+    assert_eq!(world.last(), before, "nothing was written");
+    let question = asks(&mai(), "shop/count").unwrap();
+    assert_eq!(world.claim(&agent("stock")).unwrap().held.task, question);
 }
 
 /// What an agent gets of a task that it may not know of: the same as of one that does not exist.

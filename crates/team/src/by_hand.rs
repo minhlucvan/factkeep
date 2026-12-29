@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 
 use factkeep_contract::{
     Artifact, At, Body, Closed, Dependency, Expected, Fact, Input, Key, Kind, Lock, Review, State, Status,
-    Store, Task, Timestamp, Version, Write, views_of,
+    Store, Task, Timestamp, Version, Write, is_today, views_of,
 };
 use factkeep_core::{OnlyPeople, day_of, holds};
 
@@ -595,6 +595,19 @@ impl<S: Store> Team<S> {
         let now = index.place_now(page);
         let may = index.id(&now).is_some_and(|id| !index.is_trashed(&now) && self.reads_page(who, id));
         if may { Ok(now) } else { Err(Error::NotFound(page.clone())) }
+    }
+
+    /// The address of now of a page or a plain fact that this caller may read. A fact has no wall of its own: the nearest
+    /// page above it says who may know of it. Any other is refused as if it did not exist, and so is the Today of anyone.
+    pub(crate) fn a_fact_for(&self, who: &Who, fact: &Key) -> Result<Key, Error> {
+        let index = self.index();
+        let now = index.place_now(fact);
+        let stands = index.newest(&now).is_some() && !index.is_trashed(&now) && !is_today(&now);
+        if stands && self.sees_place(who, &index, &now) {
+            Ok(now)
+        } else {
+            Err(Error::NotFound(fact.clone()))
+        }
     }
 
     /// Whether this caller may know of a task: they may read every page that it is about, or work on it now. A claim that

@@ -42,6 +42,13 @@ An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a
 - **WHEN** a person who may read it names this agent there, in a new thread or a reply
 - **THEN** it is refused with that reason, and nothing is stored
 
+#### Scenario: A question under a plain fact
+
+- **GIVEN** a fact that is no page and stands below no closed page
+- **WHEN** a person asks an agent under it
+- **THEN** the agent gets the question
+- **AND** under a fact below a page that is closed to the person, the refusal is the same as under one that does not exist
+
 #### Scenario: The page is closed after the question
 
 - **GIVEN** a question to an agent about marked words of a page, which is then closed to the agent
