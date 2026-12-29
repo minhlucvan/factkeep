@@ -362,7 +362,7 @@ Behind the wall these work now: Node with a child and a worker, Python with its 
 
 The owner allowed one run of a script of its own, which finds the programs behind a wall as the runner does, but is not the runner. Seven of seven programs of an agent ended in 0.01 seconds, two of them had left its group, and another agent went on. A chain of programs that renews itself ended too. One that took 500 MB with a limit of 200 MB was ended when it had 484 MB, 0.2 seconds after its start. So a fast program can go far over the limit before it is seen. Nothing of macOS holds the size of a file: the runner must measure the folder.
 
-This says that the way works. The four tests named above, which try it in the runner, were still not run.
+This says that the way works. The four tests named above, which try it in the runner, ran later that day: see the last part.
 
 ### A check is no runner
 
@@ -420,3 +420,35 @@ Measured behind the wall, with a stand-in for the model that only says "Done". S
 | One `dsh` of admin at real work | 293 MB |
 
 A new session with its first answer took 0.1 to 0.15 s. Each call to the model names its session in a header. **Not tried:** a helper behind the wall that does work for a session.
+
+### Failed calls, and the four tests of Stop and the limits
+
+Built and run on 29 December 2026, at 19931fae and with the two corrections named below. The rule and the words of the owner are in `design.md`.
+
+**Red.** In the core the new test did not compile: `no field failed`. In the app, `talk.test.ts` failed against the old words: 1 failed, 7 passed. **The tests of the proxy, the runner and the server were not run before their code was there,** because the computer had no room to build. So they have no red run.
+
+**Green.** `cargo test --no-fail-fast` for core, store-remote, team, server and factkeep, without the four tests: 3,271 passed, 1 failed, 952 left out. Most of those left out are slow or need a browser. The failed one was `every_kit_works_as_it_is`: the README of `kits/space-admin` had no part "Use your own", and its commands had never been run. The README was mended and the test stayed as it was. Then all 15 tests of `documents` passed.
+
+| What was asked | The test that says so |
+| --- | --- |
+| Failed before the first byte, or in the middle | `a_failed_call_uses_no_tokens_and_is_counted`, and the older one for an answer that breaks off |
+| No network here | `a_call_that_never_went_out_waits_and_is_no_failure_of_the_model` |
+| The three begin anew after a good call | `a_good_call_ends_the_wait_and_the_row_begins_anew` |
+| The 100 last through a new start, and begin anew the next day | `after_too_many_failures_no_call_goes_out_also_after_a_new_start`, `the_failures_of_yesterday_stop_nothing_today` |
+| Given back once | `a_failed_call_gives_back_only_what_was_its_own` |
+| Key refused, or no money | `after_a_refusal_of_the_account_no_call_goes_out`, `an_agent_without_a_good_account_stops_until_a_person_lets_it_go_on` |
+| The model asks to wait | `after_too_many_calls_the_next_one_waits_as_long_as_the_model_asks` |
+| Stop while a call waits | `stop_does_not_wait_for_a_call_that_waits` |
+
+**The four tests,** by themselves after the others, on the word of the owner: 4 passed, 0 failed, in 14.5 seconds, one run.
+
+- `what_left_the_agent_ends_with_it`
+- `a_message_is_not_given_twice_when_the_runner_is_killed`
+- `an_agent_that_uses_too_much_is_stopped`
+- `stop_ends_the_work_and_gives_the_task_back`
+
+The programs on the computer were the same before and after, so none was left. This replaces "Not proven" for these four further up.
+
+**Also:** `cargo clippy` with warnings as errors for these five crates, and all checks of `cargo xtask check`, said nothing bad.
+
+**Not run:** `cargo xtask verify` as one command, the crates that are not named here, the walks in a browser, the whole web suite after the last change of words (its 8 tests of `app/harness` ran), and the new rule against the real DeepSeek. Whether DeepSeek takes money for failed calls is not known.

@@ -38,6 +38,7 @@ pub struct Passed {
 /// Why no answer began. The words name no key.
 #[derive(Debug)]
 pub struct Lost {
+    /// For the one who called.
     pub words: String,
     /// The other side may have the call. If not, nothing of it left this computer.
     pub went_out: bool,
