@@ -1,19 +1,26 @@
 //! The words of a view and the properties that they meant when it was stored.
 
+use std::collections::BTreeMap;
+
 use factkeep_contract::{Given, Show, ViewAsk, ViewFile, ViewNames};
 
+use super::limits::limits;
 use super::slots::{Piece, Slot, pieces};
-use super::source::{find, kind, source, taken_off, word_of};
-use super::{Place, Respelled, ViewFault, ViewSource, ViewWorld};
+use super::source::{Source, kind, source};
+use super::{Place, Respelled, ViewFault, ViewStep, ViewWorld};
 
-/// Which property each word of the view means now. Keep it beside the file.
+/// Which property each word of the view means now. Keep it beside the file. A view that has too much has none, because
+/// nobody can store it.
 #[must_use]
 pub fn view_names(view: &ViewFile, world: &ViewWorld<'_>) -> ViewNames {
     let mut names = ViewNames::default();
-    let mut note = |source: &ViewSource<'_>, word: &str, _: &Place| {
-        if let Some(Ok(property)) = find(source, word) {
-            names.0.entry(source.word.into()).or_default().insert(word.into(), property.id.clone());
-        }
+    if !limits(view).is_empty() {
+        return names;
+    }
+    let mut note = |source: &Source<'_>, word: &str, _: &Place, _: bool| {
+        let named = source.find(word).ok()?.named?;
+        let of = if source.is_place { &mut names.places } else { &mut names.kinds };
+        of.entry(source.word()?.into()).or_default().insert(word.into(), named);
         None
     };
     Walk { world, on: &mut note, changed: Vec::new() }.view(&mut view.clone());
@@ -24,15 +31,17 @@ pub fn view_names(view: &ViewFile, world: &ViewWorld<'_>) -> ViewNames {
 #[must_use]
 pub fn with_view_names(view: &ViewFile, names: &ViewNames, world: &ViewWorld<'_>) -> Respelled {
     let mut view = view.clone();
-    let mut faults = Vec::new();
-    let mut respell = |source: &ViewSource<'_>, word: &str, at: &Place| {
-        let id = names.0.get(source.word)?.get(word)?;
-        let property = source.properties.iter().find(|one| one.id == *id);
-        match property.filter(|one| !one.removed) {
-            Some(property) => Some(word_of(property, source).to_owned()),
-            None => {
-                let called = property.map_or(word, |one| one.called());
-                faults.push(ViewFault { at: at.0.clone(), says: taken_off(called, source) });
+    let mut faults = limits(&view);
+    if !faults.is_empty() {
+        return Respelled { view, faults, changed: Vec::new() };
+    }
+    let mut respell = |source: &Source<'_>, word: &str, at: &Place, in_braces: bool| {
+        let of = if source.is_place { &names.places } else { &names.kinds };
+        let named = of.get(source.word()?)?.get(word)?;
+        match source.respell(word, named, in_braces) {
+            Ok(word) => Some(word),
+            Err(says) => {
+                faults.push(ViewFault { at: at.0.clone(), says });
                 None
             }
         }
@@ -43,21 +52,28 @@ pub fn with_view_names(view: &ViewFile, names: &ViewNames, world: &ViewWorld<'_>
     Respelled { view, changed, faults }
 }
 
+/// Another word for one of a source, at a place, and whether it stands in braces.
+type On<'a> = dyn FnMut(&Source<'_>, &str, &Place, bool) -> Option<String> + 'a;
+
 /// Goes to each word of a view that names a property which somebody described. `on` may give another word for it.
 struct Walk<'a, 'w> {
     world: &'a ViewWorld<'w>,
-    on: &'a mut dyn FnMut(&ViewSource<'_>, &str, &Place) -> Option<String>,
-    changed: Vec<(Vec<super::ViewStep>, String)>,
+    on: &'a mut On<'a>,
+    changed: Vec<(Vec<ViewStep>, String)>,
 }
 
 impl<'w> Walk<'_, 'w> {
     fn view(&mut self, view: &mut ViewFile) {
         let before = view.clone();
-        let of_read = |name: &str| source(&before, name, self.world).and_then(|source| source.own);
-        let reads: Vec<(String, Option<ViewSource<'w>>)> =
-            before.read.keys().map(|name| (name.clone(), of_read(name))).collect();
-        let own = |name: &str| reads.iter().find(|(read, _)| read == name).and_then(|(_, own)| *own);
-        let this = before.top_of.as_deref().and_then(|word| kind(word, self.world));
+        let sources: BTreeMap<&str, Source<'w>> = before
+            .read
+            .keys()
+            .filter_map(|name| Some((name.as_str(), source(&before, name, self.world)?)))
+            .collect();
+        let own = |name: &str| sources.get(name);
+        let this = before.stands_on().and_then(|word| kind(word, self.world));
+        let this = this.map(|this| Source::of_kind(this, self.world));
+        let this = this.as_ref();
         let top = Place::default();
         for (name, setting) in &mut view.can_set {
             self.given(this, setting.start.as_mut(), &top.word("can_set").word(name).word("start"));
@@ -79,14 +95,14 @@ impl<'w> Walk<'_, 'w> {
             }
         }
         for (number, show) in view.show.iter_mut().enumerate() {
-            self.show(&own, this, show, &top.word("show").at(number));
+            self.show(&sources, this, show, &top.word("show").at(number));
         }
     }
 
     fn show(
         &mut self,
-        own: &dyn Fn(&str) -> Option<ViewSource<'w>>,
-        this: Option<ViewSource<'w>>,
+        sources: &BTreeMap<&str, Source<'w>>,
+        this: Option<&Source<'w>>,
         show: &mut Show,
         at: &Place,
     ) {
@@ -102,20 +118,20 @@ impl<'w> Walk<'_, 'w> {
         for (name, given) in &mut show.set {
             self.given(this, Some(given), &at.word("set").word(name));
         }
-        let from = show.rows.as_deref().and_then(own);
+        let from = show.rows.as_deref().and_then(|name| sources.get(name));
         self.words(from, &mut show.fields, &at.word("fields"));
         if let Some(by) = &mut show.by {
             self.word(from, by, &at.word("by"));
         }
         for (number, show) in show.inner.iter_mut().enumerate() {
-            self.show(own, this, show, &at.word("in").at(number));
+            self.show(sources, this, show, &at.word("in").at(number));
         }
     }
 
     fn asks(
         &mut self,
-        from: Option<ViewSource<'w>>,
-        this: Option<ViewSource<'w>>,
+        from: Option<&Source<'w>>,
+        this: Option<&Source<'w>>,
         asks: &mut [ViewAsk],
         at: &Place,
     ) {
@@ -129,33 +145,33 @@ impl<'w> Walk<'_, 'w> {
         }
     }
 
-    fn words(&mut self, from: Option<ViewSource<'w>>, words: &mut [String], at: &Place) {
+    fn words(&mut self, from: Option<&Source<'w>>, words: &mut [String], at: &Place) {
         for (number, word) in words.iter_mut().enumerate() {
             self.word(from, word, &at.at(number));
         }
     }
 
-    fn word(&mut self, from: Option<ViewSource<'w>>, word: &mut String, at: &Place) {
-        let Some(from) = from.filter(|_| !is_fixed(word)) else { return };
-        if let Some(new) = (self.on)(&from, word, at).filter(|new| new != word) {
+    fn word(&mut self, from: Option<&Source<'w>>, word: &mut String, at: &Place) {
+        let Some(from) = from else { return };
+        if let Some(new) = (self.on)(from, word, at, false).filter(|new| new != word) {
             self.changed.push((at.0.clone(), new.clone()));
             *word = new;
         }
     }
 
-    fn given(&mut self, this: Option<ViewSource<'w>>, given: Option<&mut Given>, at: &Place) {
+    fn given(&mut self, this: Option<&Source<'w>>, given: Option<&mut Given>, at: &Place) {
         if let Some(Given::Words(text)) = given {
             self.text(this, text, at);
         }
     }
 
     /// Changes the words of the open page in a text, and nothing else in it.
-    fn text(&mut self, this: Option<ViewSource<'w>>, text: &mut String, at: &Place) {
+    fn text(&mut self, this: Option<&Source<'w>>, text: &mut String, at: &Place) {
         let Some(this) = this else { return };
         let mut written = String::new();
         for piece in pieces(text).unwrap_or_default() {
             let new = match &piece {
-                Piece::Slot(Slot::OfThis(word), _) if !is_fixed(word) => (self.on)(&this, word, at),
+                Piece::Slot(Slot::OfThis(word), _) => (self.on)(this, word, at, true),
                 _ => None,
             };
             match (piece, new) {
@@ -171,9 +187,4 @@ impl<'w> Walk<'_, 'w> {
         self.changed.push((at.0.clone(), written.clone()));
         *text = written;
     }
-}
-
-/// Whether every row has this, so that nobody can call it something else.
-fn is_fixed(word: &str) -> bool {
-    word == super::source::TITLE || word.starts_with("page.")
 }

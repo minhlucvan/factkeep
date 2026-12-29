@@ -3,7 +3,8 @@
 use factkeep_contract::{FieldKind, Given, Look, Property, Show, Test, ViewFile};
 
 use super::Place;
-use super::check::{Check, Class, as_property, braced, called};
+use super::check::{Check, Class, Meant, as_property, braced, called};
+use super::limits::looks as all_looks;
 use super::slots::{Piece, Slot, alone, pieces};
 use super::source::not_there;
 use crate::plain::quoted;
@@ -60,10 +61,6 @@ fn class(property: &Property) -> Option<Class> {
     property.kind.map(Class::of)
 }
 
-fn count(shows: &[Show]) -> usize {
-    shows.iter().map(|show| 1 + count(&show.inner)).sum()
-}
-
 /// The looks that can draw rows with these properties.
 fn fitting(properties: &[Property]) -> String {
     let has = |wanted: Class| properties.iter().any(|one| class(one) == Some(wanted));
@@ -83,13 +80,8 @@ fn fitting(properties: &[Property]) -> String {
 
 impl Check<'_> {
     pub(super) fn looks(&mut self, shows: &[Show], at: &Place) {
-        let all = count(shows);
-        if all > ViewFile::MOST_LOOKS {
-            let says = format!(
-                "the view has {all} looks, and at most {} are possible: put some into a view of their own",
-                ViewFile::MOST_LOOKS
-            );
-            self.wrong(at, says);
+        if let Some(says) = self.too_much() {
+            return self.wrong(at, says);
         }
         for (number, show) in shows.iter().enumerate() {
             self.look(show, &at.at(number), 1);
@@ -119,10 +111,11 @@ impl Check<'_> {
         }
         match show.look {
             Look::Text => {}
-            Look::Number => self.value(show, &[Class::Number, Class::Day], at),
+            Look::Number => drop(self.value(show, &[Class::Number, Class::Day], at)),
             Look::Progress => {
-                self.value(show, &[Class::Number], at);
-                self.number(show.of.as_ref(), &at.word("of"));
+                let part = self.value(show, &[Class::Number], at);
+                let whole = self.number(show.of.as_ref(), &at.word("of"));
+                self.in_one_unit(part, whole, &at.word("of"));
             }
             Look::Columns | Look::Stack if level >= ViewFile::MOST_LEVELS => {
                 let says = format!(
@@ -138,8 +131,9 @@ impl Check<'_> {
             }
             Look::View => self.nested(show, at),
             _ => {
-                self.number(show.mark.as_ref(), &at.word("mark"));
-                self.rows(show, at);
+                let mark = self.number(show.mark.as_ref(), &at.word("mark"));
+                let drawn = self.rows(show, at);
+                self.in_one_unit(drawn, mark, &at.word("mark"));
             }
         }
     }
@@ -158,10 +152,25 @@ impl Check<'_> {
         }
     }
 
-    fn value(&mut self, show: &Show, wanted: &[Class], at: &Place) {
+    /// Two numbers in one picture have one unit, or 500 g of 2 kg would be a lot. A number that stands in the file has the
+    /// unit of the other one.
+    fn in_one_unit(&mut self, one: Option<Meant>, other: Option<Meant>, at: &Place) {
+        let (Some(one), Some(other)) = (one, other) else { return };
+        if one.class.is_some() && other.class.is_some() && one.unit != other.unit {
+            let unit = |unit: Option<String>| unit.map_or_else(|| "no unit".into(), |unit| quoted(&unit));
+            let says =
+                format!("one is in {}, and this in {}: both need one unit", unit(one.unit), unit(other.unit));
+            self.wrong(at, says);
+        }
+    }
+
+    fn value(&mut self, show: &Show, wanted: &[Class], at: &Place) -> Option<Meant> {
         let (text, at) = (show.value.as_deref().unwrap_or_default(), at.word("value"));
         let slot = match pieces(text) {
-            Err(says) => return self.wrong(&at, says),
+            Err(says) => {
+                self.wrong(&at, says);
+                return None;
+            }
             Ok(pieces) => alone(&pieces),
         };
         let Some(slot) = slot else {
@@ -170,25 +179,34 @@ impl Check<'_> {
             let says = format!(
                 "a value comes from what the view knows, such as {such_as}, and nothing stands beside it"
             );
-            return self.wrong(&at, says);
+            self.wrong(&at, says);
+            return None;
         };
-        self.is_one_of(&slot, text, wanted, show.look, &at);
+        self.is_one_of(&slot, text, wanted, show.look, &at)
     }
 
-    /// A number that somebody wrote, or that the view knows.
-    fn number(&mut self, given: Option<&Given>, at: &Place) {
-        let Some(given) = given else { return };
+    /// A number that the view knows, or one that somebody wrote, which gives nothing here.
+    fn number(&mut self, given: Option<&Given>, at: &Place) -> Option<Meant> {
+        let given = given?;
         let text = given.to_string();
         match pieces(&text).map(|pieces| alone(&pieces)) {
             Err(says) => self.wrong(at, says),
-            Ok(Some(slot)) => self.is_one_of(&slot, &text, &[Class::Number], Look::Number, at),
+            Ok(Some(slot)) => return self.is_one_of(&slot, &text, &[Class::Number], Look::Number, at),
             Ok(None) if matches!(given, Given::Number(_)) => {}
             Ok(None) => self.wrong(at, format!("{} is no number", quoted(&text))),
         }
+        None
     }
 
-    fn is_one_of(&mut self, slot: &Slot, text: &str, wanted: &[Class], look: Look, at: &Place) {
-        let Some(meant) = self.slot(slot, at) else { return };
+    fn is_one_of(
+        &mut self,
+        slot: &Slot,
+        text: &str,
+        wanted: &[Class],
+        look: Look,
+        at: &Place,
+    ) -> Option<Meant> {
+        let meant = self.slot(slot, at)?;
         if meant.class.is_some_and(|class| !wanted.contains(&class)) {
             let day = if wanted.contains(&Class::Day) { " or day" } else { "" };
             let says = format!(
@@ -197,10 +215,13 @@ impl Check<'_> {
                 look.word()
             );
             self.wrong(at, says);
+            return None;
         }
+        Some(meant)
     }
 
-    fn rows(&mut self, show: &Show, at: &Place) {
+    /// What is drawn of the rows, if that is one number for each.
+    fn rows(&mut self, show: &Show, at: &Place) -> Option<Meant> {
         let name = show.rows.as_deref().unwrap_or_default();
         let place = at.word("rows");
         self.is_used(name);
@@ -210,10 +231,11 @@ impl Check<'_> {
         if !self.view.read.contains_key(name) {
             let known: Vec<&str> =
                 self.view.read.keys().chain(self.view.work.keys()).map(String::as_str).collect();
-            return self.wrong(&place, not_there("there is no read", name, "", &known));
+            self.wrong(&place, not_there("there is no read", name, "", &known));
+            return None;
         }
         if !self.is_known(name) {
-            return;
+            return None;
         }
         let mut shown = Vec::new();
         for (number, word) in show.fields.iter().enumerate() {
@@ -248,7 +270,8 @@ impl Check<'_> {
                             quoted(name),
                             fits()
                         );
-                        return self.wrong(at, says);
+                        self.wrong(at, says);
+                        return None;
                     }
                     self.is_day(by, &fits(), at);
                 }
@@ -261,6 +284,7 @@ impl Check<'_> {
                         );
                         self.wrong(&at.word("fields").at(0), says);
                     }
+                    ([_], [Some(field)]) => return Some(Meant::by(field)),
                     ([_], _) => {}
                     _ => {
                         let says = format!("`{look}` draw one number of each row: name it in `fields`");
@@ -270,6 +294,7 @@ impl Check<'_> {
             }
             _ => {}
         }
+        None
     }
 
     fn is_day(&mut self, by: Option<(&str, Option<Property>)>, fits: &str, at: &Place) {
@@ -281,36 +306,74 @@ impl Check<'_> {
     }
 
     /// What was worked out for each group has two parts: the group and its number.
-    fn groups(&mut self, show: &Show, name: &str, at: &Place) {
-        let Some(work) = self.view.work.get(name) else { return };
+    fn groups(&mut self, show: &Show, name: &str, at: &Place) -> Option<Meant> {
+        let work = self.view.work.get(name)?;
         let Some(by) = &work.by else {
             let says = format!(
                 "{} is one number and no rows: use the look `number`, or give it a `by`",
                 quoted(name)
             );
-            return self.wrong(&at.word("rows"), says);
+            self.wrong(&at.word("rows"), says);
+            return None;
         };
         for word in ["fields", "by"].into_iter().filter(|word| written(show).contains(word)) {
-            self.wrong(
-                &at.word(word),
-                format!("each row of {} is a group and its number: take this out", quoted(name)),
-            );
+            let says = format!("each row of {} is a group and its number: take this out", quoted(name));
+            self.wrong(&at.word(word), says);
         }
-        let by = self.gives(&work.of).into_iter().find(|one| one.called() == by || one.field == *by);
+        let by = self.property(&work.of, by);
+        let result = self.result(work);
         let is_day = by.as_ref().and_then(class) == Some(Class::Day);
+        // Without a class something is wrong with the work, and that is told there.
+        let has_number = result.class.is_none_or(|class| class == Class::Number);
         let is_right = match show.look {
-            Look::Bars | Look::Table | Look::List => true,
-            Look::Line => is_day || by.is_none(),
+            Look::Table | Look::List => true,
+            Look::Bars => has_number,
+            Look::Line => has_number && (is_day || by.is_none()),
             _ => false,
         };
         if !is_right {
-            let line = if is_day { ", `line`" } else { "" };
+            let what = if has_number { "number" } else { "day" };
+            let bars = if has_number { "`bars`, " } else { "" };
+            let line = if has_number && is_day { "`line`, " } else { "" };
             let says = format!(
-                "`{}` cannot draw one number for each {}. These fit: `bars`{line}, `table`, `list`",
+                "`{}` cannot draw one {what} for each {}. These fit: {bars}{line}`table`, `list`",
                 show.look.word(),
                 by.map_or_else(|| "group".into(), |by| called(&by))
             );
             self.wrong(at, says);
+            return None;
+        }
+        Some(result)
+    }
+
+    /// Why the view with all that stand in it is too much, or nothing. It ends as soon as that is sure.
+    fn too_much(&self) -> Option<String> {
+        let (mut looks, mut reads) = (0, 0);
+        self.add_up(self.view, 1, &mut looks, &mut reads);
+        let most = |what: &str, most: usize| {
+            format!("with all views in it, the view has more than {most} {what}: take some out")
+        };
+        if looks > ViewFile::MOST_LOOKS {
+            return Some(most("looks", ViewFile::MOST_LOOKS));
+        }
+        (reads > ViewFile::MOST_READS_IN_ALL).then(|| most("reads", ViewFile::MOST_READS_IN_ALL))
+    }
+
+    fn add_up(&self, view: &ViewFile, deep: usize, looks: &mut usize, reads: &mut usize) {
+        *looks += all_looks(&view.show);
+        *reads += view.read.len();
+        let mut inner = Vec::new();
+        views_in(&view.show, &mut inner);
+        for name in inner {
+            if deep == ViewFile::MOST_DEEP
+                || *looks > ViewFile::MOST_LOOKS
+                || *reads > ViewFile::MOST_READS_IN_ALL
+            {
+                return;
+            }
+            if let Some(other) = self.other(name) {
+                self.add_up(&other, deep + 1, looks, reads);
+            }
         }
     }
 
@@ -322,14 +385,13 @@ impl Check<'_> {
         if let Some(says) = self.too_deep(name, &mut vec![own.to_owned()]) {
             return self.wrong(&place, says);
         }
-        let Some(other) = (self.world.view)(name) else {
+        let Some(other) = self.other(name) else {
             return self
                 .wrong(&place, format!("there is no view {}: look at the list of views", quoted(name)));
         };
-        if other.top_of.is_some() && other.top_of != self.view.top_of {
-            let kind = other.top_of.as_deref().unwrap_or_default();
+        if let Some(kind) = other.stands_on().filter(|_| other.stands_on() != self.view.stands_on()) {
             let says = format!(
-                "{} stands on top of a kind, so this view needs `top_of = {kind:?}` too",
+                "{} stands on pages of one kind, so this view needs `on = {kind:?}` too",
                 quoted(name)
             );
             self.wrong(&place, says);
@@ -337,7 +399,10 @@ impl Check<'_> {
         for (word, given) in &show.set {
             let at = at.word("set").word(word);
             match other.can_set.get(word) {
-                Some(setting) => self.compared(&as_property(word, setting), Test::Is, given, &at),
+                Some(setting) => {
+                    self.compared(&as_property(word, setting), Test::Is, given, &at);
+                    self.days(&other, word, given, &at);
+                }
                 None => {
                     let known: Vec<&str> = other.can_set.keys().map(String::as_str).collect();
                     self.wrong(
@@ -352,22 +417,14 @@ impl Check<'_> {
     /// Why this view cannot stand below those on the way to it, or nothing. The way never gets longer than the limit, so
     /// this ends.
     fn too_deep(&self, name: &str, way: &mut Vec<String>) -> Option<String> {
-        let line = |way: &[String]| {
-            way.iter().map(String::as_str).chain([name]).map(quoted).collect::<Vec<_>>().join(" → ")
-        };
-        if let Some(start) = way.iter().position(|one| one == name) {
-            return Some(format!("a view cannot show itself. This is a circle: {}", line(&way[start..])));
+        if let Some(says) = nesting_problem(way, name) {
+            return Some(says);
         }
-        if way.len() == ViewFile::MOST_DEEP {
-            return Some(format!(
-                "views stand at most {} deep in each other, and here is one more: {}",
-                ViewFile::MOST_DEEP,
-                line(way)
-            ));
-        }
-        let other = (self.world.view)(name)?;
+        let other = self.other(name)?;
         let mut inner = Vec::new();
-        names_in(&other.show, &mut inner);
+        views_in(&other.show, &mut inner);
+        inner.sort_unstable();
+        inner.dedup();
         way.push(name.to_owned());
         let found = inner.iter().find_map(|inner| self.too_deep(inner, way));
         way.pop();
@@ -375,13 +432,31 @@ impl Check<'_> {
     }
 }
 
-/// The views that stand in these looks, each once.
-fn names_in(shows: &[Show], found: &mut Vec<String>) {
+/// Why the view with this name cannot be drawn below those on the way to it, or nothing.
+///
+/// Whoever draws asks this too. A view is checked when it is written, and another one that stands in it can change later,
+/// or be one that the writer could not see.
+#[must_use]
+pub fn nesting_problem(way: &[String], name: &str) -> Option<String> {
+    let line = |way: &[String]| {
+        way.iter().map(String::as_str).chain([name]).map(quoted).collect::<Vec<_>>().join(" → ")
+    };
+    if let Some(start) = way.iter().position(|one| one == name) {
+        return Some(format!("a view cannot show itself. This is a circle: {}", line(&way[start..])));
+    }
+    (way.len() >= ViewFile::MOST_DEEP).then(|| {
+        format!(
+            "views stand at most {} deep in each other, and here is one more: {}",
+            ViewFile::MOST_DEEP,
+            line(way)
+        )
+    })
+}
+
+/// The names of the views that stand in these looks, each as often as it does.
+fn views_in<'a>(shows: &'a [Show], found: &mut Vec<&'a str>) {
     for show in shows {
-        if let Some(name) = show.view.as_ref().filter(|name| show.look == Look::View && !found.contains(name))
-        {
-            found.push(name.clone());
-        }
-        names_in(&show.inner, found);
+        found.extend(show.view.as_deref().filter(|_| show.look == Look::View));
+        views_in(&show.inner, found);
     }
 }

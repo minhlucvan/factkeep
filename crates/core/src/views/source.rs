@@ -1,7 +1,10 @@
 //! Where the rows of a read come from, and what each of them has.
 
-use factkeep_contract::{Choice, FieldKind, Property, ReadFrom, ViewFile, ViewRead};
+use factkeep_contract::{
+    Choice, FieldKind, Property, ReadFrom, ViewFile, ViewNamed, ViewNamedThere, ViewRead, type_name,
+};
 
+use super::slots::fits_in_braces;
 use super::{ViewSource, ViewWorld};
 use crate::nearest::nearest;
 use crate::plain::{quoted, short};
@@ -13,11 +16,24 @@ pub(super) const TITLE: &str = "title";
 #[derive(Clone, Debug)]
 pub(super) struct Source<'a> {
     /// The kind or the place, if it has something of its own.
-    pub own: Option<ViewSource<'a>>,
+    own: Option<ViewSource<'a>>,
+    /// Whether that is a place. A kind and a place can have one word.
+    pub is_place: bool,
     /// What people call the rows, for a message.
     called: String,
     /// What each row has, whatever anybody described.
     fixed: Vec<Property>,
+    /// All kinds, for the page that a property leads to.
+    kinds: &'a [ViewSource<'a>],
+}
+
+/// A property that a word means.
+#[derive(Clone, Debug)]
+pub(super) struct Meaning {
+    /// The property. One of another page is called as the view calls it, such as `Grower.Hours`.
+    pub property: Property,
+    /// How to know it again. `None` for what every row has, because nobody can call that something else.
+    pub named: Option<ViewNamed>,
 }
 
 fn fixed(word: &str, kind: FieldKind) -> Property {
@@ -78,16 +94,25 @@ pub(super) fn kind<'a>(word: &str, world: &ViewWorld<'a>) -> Option<ViewSource<'
 
 /// What the read itself names. `None` if it names nothing, or something that is not there.
 fn named<'a>(read: &ViewRead, world: &ViewWorld<'a>) -> Option<Source<'a>> {
+    let kinds = world.kinds;
     if let Some(from) = read.from {
-        return Some(Source { own: None, called: from.word().into(), fixed: of(from) });
+        return Some(Source {
+            own: None,
+            is_place: false,
+            called: from.word().into(),
+            fixed: of(from),
+            kinds,
+        });
     }
-    let own = match (&read.kind, &read.below) {
-        (Some(word), _) => Some(kind(word, world)?),
-        (None, Some(below)) => world.places.iter().find(|one| one.word == place(below)).copied(),
-        (None, None) => return None,
-    };
-    let called = own.map_or_else(|| "a page".into(), |own| short(own.called));
-    Some(Source { own, called, fixed: of_pages() })
+    match (&read.kind, &read.below) {
+        (Some(word), _) => Some(Source::of_kind(kind(word, world)?, world)),
+        (None, Some(below)) => {
+            let own = world.places.iter().find(|one| one.word == place(below)).copied();
+            let called = own.map_or_else(|| "a page".into(), |own| short(own.called));
+            Some(Source { own, is_place: true, called, fixed: of_pages(), kinds })
+        }
+        (None, None) => None,
+    }
 }
 
 /// Where the rows of the read with this name come from in the end.
@@ -105,27 +130,163 @@ pub(super) fn source<'a>(view: &ViewFile, name: &str, world: &ViewWorld<'a>) -> 
 
 impl<'a> Source<'a> {
     /// The rows of a kind, or its open page.
-    pub(super) fn of_kind(own: ViewSource<'a>) -> Self {
-        Self { own: Some(own), called: short(own.called), fixed: of_pages() }
+    pub(super) fn of_kind(own: ViewSource<'a>, world: &ViewWorld<'a>) -> Self {
+        let called = short(own.called);
+        Self { own: Some(own), is_place: false, called, fixed: of_pages(), kinds: world.kinds }
+    }
+
+    /// The word of the kind or the place, if it has something of its own.
+    pub(super) fn word(&self) -> Option<&'a str> {
+        self.own.map(|own| own.word)
     }
 
     /// The property with this word, or why there is none.
-    pub(super) fn find(&self, word: &str) -> Result<&Property, String> {
-        if let Some(fixed) = self.fixed.iter().find(|one| one.field == word) {
-            return Ok(fixed);
-        }
-        let own = self.own.as_ref();
-        if let Some(found) = own.and_then(|own| find(own, word)) {
+    ///
+    /// What every row has goes first, so a property that people call `title` is known by its field or its id. A name with
+    /// a point in it goes before a step to another page.
+    pub(super) fn find(&self, word: &str) -> Result<Meaning, String> {
+        if let Some(found) = self.here(word) {
             return found;
         }
-        let described = own.map(|own| own.properties).unwrap_or_default().iter().filter(|one| !one.removed);
-        let known: Vec<&str> = described.chain(&self.fixed).map(Property::called).collect();
-        Err(not_there(&format!("{} has no", self.called), word, "", &known))
+        for (at, _) in word.match_indices('.') {
+            if let Some(Ok(first)) = self.here(&word[..at]) {
+                return self.step(&first, word, &word[at + 1..]);
+            }
+        }
+        let described = self.own.map(|own| own.properties).unwrap_or_default();
+        let known = described.iter().filter(|one| !one.removed).chain(&self.fixed).map(Property::called);
+        Err(not_there(&format!("{} has no", self.called), word, "", &known.collect::<Vec<_>>()))
+    }
+
+    /// The same for the rows themselves.
+    fn here(&self, word: &str) -> Option<Result<Meaning, String>> {
+        if let Some(fixed) = self.fixed.iter().find(|one| one.field == word) {
+            return Some(Ok(Meaning { property: fixed.clone(), named: None }));
+        }
+        let found = found_in(self.own.as_ref()?, word)?;
+        Some(found.map(|property| Meaning {
+            named: Some(ViewNamed { id: property.id.clone(), there: None }),
+            property: property.clone(),
+        }))
+    }
+
+    /// What stands on the page that `first` leads to.
+    fn step(&self, first: &Meaning, word: &str, rest: &str) -> Result<Meaning, String> {
+        let name = quoted(first.property.called());
+        if !matches!(first.property.kind, Some(FieldKind::Page | FieldKind::Who)) {
+            return Err(format!("{name} leads to no page, so there is no {}", quoted(word)));
+        }
+        let Some(to) = kind_at_the_end(&first.property) else {
+            return Err(format!(
+                "{name} does not say to which kind of page it leads: say it in its kind first"
+            ));
+        };
+        let Some(there) = self.kinds.iter().find(|one| one.word == to) else {
+            let known: Vec<&str> = self.kinds.iter().map(|one| one.word).collect();
+            return Err(not_there(&format!("{name} leads to a kind that is not there:"), to, "", &known));
+        };
+        let there = Source { own: Some(*there), called: short(there.called), ..self.of_a_page() };
+        let found = match there.here(rest) {
+            Some(found) => found?,
+            None => {
+                let goes_on =
+                    rest.match_indices('.').any(|(at, _)| matches!(there.here(&rest[..at]), Some(Ok(_))));
+                if goes_on {
+                    return Err(format!(
+                        "{} goes further than one step: a view reads the next page and no more",
+                        quoted(word)
+                    ));
+                }
+                // It is not there, so this is the message.
+                return there.find(rest);
+            }
+        };
+        if found.named.is_some() && there.is_fixed(&found.property.id) {
+            return Err(format!(
+                "{} has the id {}, and that is what every page has: a view cannot tell them apart",
+                quoted(found.property.called()),
+                quoted(&found.property.id)
+            ));
+        }
+        let end = ViewNamedThere { kind: to.to_owned(), id: found.property.id.clone() };
+        Ok(Meaning {
+            property: Property { name: Some(word.to_owned()), ..found.property },
+            named: first.named.clone().map(|named| ViewNamed { there: Some(end), ..named }),
+        })
+    }
+
+    fn is_fixed(&self, id: &str) -> bool {
+        self.fixed.iter().any(|one| one.id == id)
+    }
+
+    fn of_a_page(&self) -> Self {
+        Self { own: None, is_place: false, called: String::new(), fixed: of_pages(), kinds: self.kinds }
+    }
+
+    /// The word of now for a property that a word meant, or why there is none. It always leads back to that property.
+    pub(super) fn respell(&self, word: &str, named: &ViewNamed, in_braces: bool) -> Result<String, String> {
+        let gone = |word: &str| taken_off(word, &self.called);
+        let own = self.own.map(|own| own.properties).unwrap_or_default();
+        let first = own.iter().find(|one| one.id == named.id).ok_or_else(|| gone(word))?;
+        if first.removed {
+            return Err(gone(first.called()));
+        }
+        let mut words = words_for(first);
+        if let Some(end) = &named.there {
+            if kind_at_the_end(first) != Some(end.kind.as_str()) {
+                return Err(format!(
+                    "the view needs {}, and {} does not lead to {} any more: say again what is meant",
+                    quoted(word),
+                    quoted(first.called()),
+                    quoted(&end.kind)
+                ));
+            }
+            let there = self.kinds.iter().find(|one| one.word == end.kind);
+            let there = there.ok_or_else(|| format!("there is no kind {}", quoted(&end.kind)))?;
+            let last = match there.properties.iter().find(|one| one.id == end.id) {
+                _ if self.of_a_page().is_fixed(&end.id) => vec![end.id.as_str()],
+                Some(last) if last.removed => return Err(taken_off(last.called(), &short(there.called))),
+                Some(last) => words_for(last),
+                None => return Err(taken_off(word, &short(there.called))),
+            };
+            let both = words.iter().flat_map(|first| last.iter().map(move |last| format!("{first}.{last}")));
+            let both = both.collect::<Vec<_>>();
+            return self.leading_back(&both, named, in_braces).ok_or_else(|| no_word(word));
+        }
+        words.dedup();
+        let words: Vec<String> = words.into_iter().map(str::to_owned).collect();
+        self.leading_back(&words, named, in_braces).ok_or_else(|| no_word(word))
+    }
+
+    fn leading_back(&self, words: &[String], named: &ViewNamed, in_braces: bool) -> Option<String> {
+        let leads_back = |word: &&String| {
+            (!in_braces || fits_in_braces(word))
+                && self.find(word).is_ok_and(|found| found.named.as_ref() == Some(named))
+        };
+        words.iter().find(leads_back).cloned()
     }
 }
 
+/// What a file can call this property, the best first.
+fn words_for(property: &Property) -> Vec<&str> {
+    vec![property.called(), &property.field, &property.id]
+}
+
+fn kind_at_the_end(property: &Property) -> Option<&str> {
+    type_name(&property.to.as_ref()?.key)
+}
+
+fn no_word(word: &str) -> String {
+    format!("what the view calls {} has no name now that means it alone: give it another name", quoted(word))
+}
+
+/// What is said of something that a view needs and that nobody has any more.
+fn taken_off(word: &str, from: &str) -> String {
+    format!("the view needs {}, which was taken off {from}: bring it back, or take it out here", short(word))
+}
+
 /// The property that a word of a file means among those that people described, or why two could be meant.
-pub(super) fn find<'a>(source: &ViewSource<'a>, word: &str) -> Option<Result<&'a Property, String>> {
+fn found_in<'a>(source: &ViewSource<'a>, word: &str) -> Option<Result<&'a Property, String>> {
     let used = || source.properties.iter().filter(|one| !one.removed);
     let called: Vec<&Property> = used().filter(|one| one.called() == word).collect();
     if let [_, _, ..] = called[..] {
@@ -143,22 +304,7 @@ pub(super) fn find<'a>(source: &ViewSource<'a>, word: &str) -> Option<Result<&'a
         return Some(Ok(found));
     }
     let gone = source.properties.iter().find(|one| one.removed && one.called() == word);
-    gone.map(|gone| Err(taken_off(gone.called(), source)))
-}
-
-/// What is said of something that a view needs and that nobody has any more.
-pub(super) fn taken_off(word: &str, source: &ViewSource<'_>) -> String {
-    format!(
-        "the view needs {}, which was taken off {}: bring it back, or take it out here",
-        short(word),
-        short(source.called)
-    )
-}
-
-/// The word that a file has for this property. It always leads back to it.
-pub(super) fn word_of<'a>(property: &'a Property, source: &ViewSource<'_>) -> &'a str {
-    let leads_back = |word: &&str| matches!(find(source, word), Some(Ok(found)) if found.id == property.id);
-    [property.called(), &property.field].into_iter().find(leads_back).unwrap_or(&property.id)
+    gone.map(|gone| Err(taken_off(gone.called(), &short(source.called))))
 }
 
 /// The most words that a message lists.

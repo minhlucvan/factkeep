@@ -3,6 +3,7 @@
 //! It knows no file: a fault names its place, such as `read.low.fields[1]`, and whoever read the file knows the line.
 
 mod check;
+mod limits;
 mod looks;
 mod names;
 mod slots;
@@ -12,7 +13,8 @@ use factkeep_contract::{Property, ViewFile, ViewWork, WorkHow};
 
 use crate::plain::short;
 
-pub use check::view_faults;
+pub use check::{setting_problem, view_faults};
+pub use looks::nesting_problem;
 pub use names::{view_names, with_view_names};
 
 /// A kind or a place that a view can read, with what its pages have.

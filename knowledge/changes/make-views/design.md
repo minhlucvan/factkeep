@@ -108,12 +108,13 @@ look = "columns"
 | --- | --- | --- |
 | Pages of a kind, or below a place | Rows with the named fields | Conditions as in a table |
 | This page | One row | `{this}` |
+| The page that a property leads to | One value of it, such as `Who.Hours` | One step and no more, with the rights of the reader |
 | Pages that lead here | Rows | The other end of a relation |
 | Tasks, and the journal | Rows with fixed fields | The same conditions |
 | Facts below a place | Rows with value, date and status | The same conditions, and a day for past views |
 | Another read of the same view | Its rows | Its name |
 
-**At most eight reads in one view, 10,000 rows for each, and three views deep.** A view that would show itself is refused. If there are more rows, the view says how many it left out, and never shows a sum of a part as if it were the whole.
+**At most eight reads in one view, 24 with all views in it, 10,000 rows for each read, 50 looks with those of all views in it, and three views deep.** Beyond a limit only the limit is told, and nothing else is looked at. A view that would show itself is refused. If there are more rows, the view says how many it left out, and never shows a sum of a part as if it were the whole.
 
 ## What it can work out
 
@@ -203,12 +204,12 @@ Task 1.1, written on 29 December 2026 before any code. Larkmoor Seeds and all th
 | 4 | Open invoices by month | Yes | A sum over payments, and a formula | No |
 | 5 | A content calendar | Yes | Nothing | No |
 | 6 | The state of all policies | Yes | Nothing | No |
-| 7 | Workload by person | **In part.** One limit for all, and not the hours that each person has | Nothing | **Yes, for the rest** |
+| 7 | Workload by person | Yes, since a view goes one step to another page. Before that it was so in part | Nothing | No |
 | 8 | A stock chart | **No.** It shows today, and not how the stock went | Nothing | No, a script could not do it either |
 | 9 | Three numbers on a page | Yes | Nothing | No |
 | 10 | A project page | Yes | Nothing | No |
 
-**Eight of ten are whole without a script, one is so in part, and one cannot be made.** So the shape stays, and 1.2 does not stop us. Two things keep this honest:
+**Eight of ten were whole without a script, one was so in part, and one cannot be made.** So the shape stays, and 1.2 did not stop us. The lead then added the step to another page, and with it 7 is whole too: nine of ten. Two things keep this honest:
 
 - **Three of the eight lean on formulas and sums of the kind** (1, 3 and 4). Without them five are whole. So views alone would not have passed, and the two pieces belong in one release.
 - **Whoever wrote the screens also made the words for them.** The real test is 5.1, where agents build the same ten from the sentences alone.
@@ -223,15 +224,24 @@ Task 1.1, written on 29 December 2026 before any code. Larkmoor Seeds and all th
 | `any`, one level of "or" | Tables have it already | 6 |
 | A setting without `start` | Until somebody sets it, its condition does not count: "all channels" | 5 |
 | `most` on a look, never on a read | The first eight, and "12 more" below. A sum still counts all | 2, 8 |
-| `mark` on bars and lines | A limit that one can see | 7 |
+| `mark` on bars and lines | A limit that one can see | None since 7 has the hours of each person |
 
 ### What is still missing
 
-- **The value of the page that a page leads to.** The chance of a deal belongs to its stage, and the hours of a person to that person. A formula reads only its own page, and a sum only pages that lead to it. With this, 7 is whole and 3 needs no typing.
-- **A condition in a sum of a kind,** such as only jobs that are not done.
+- **The value of another page in a formula.** A view has it now, and a formula reads only its own page, by a decision of its own. So in 3 people still type the chance of each deal.
 - **Former values of a property.** The versions hold them, and no read gives them. This is all that 8 needs. Until then a company can keep a page for each count.
-- **`{this}` on a page of any kind.** It needs `top_of`, or nobody could check what it leads to. So a block for one project alone is not possible yet.
 - **A look for time from left to right,** with a beginning and an end. Nobody here asked for it, and a project will.
+
+### What the review of the first code decided
+
+- **What every page has goes before what people call so.** If somebody calls a property `title`, a view names it by its field or its id. It is never swapped, and a word that means two things is refused.
+- **The kept words say whether they belong to a kind or to a place,** because both can be called `variety`. A word with a step keeps both ids and the kind at its end.
+- **`{this}` alone works on any page.** `{this.Stock}` needs to know the kind of that page: `top_of` for a view on each page of a kind, or `on` for a view that people put on some pages by hand.
+- **Both numbers of one picture have one unit,** also a limit in `mark`. A number that is written into the file has the unit of the other one.
+- **Drawing has a guard of its own** against views in a circle or too deep. Checking is not enough, because a view that stands in this one can change later.
+- **A row that nobody can judge is counted and named.** If a condition asks for a value that is unclear or out of sight, the row is not in the rows, and every result says how many were left out so.
+- **A page that is out of sight and one that is not there get the same words.** Else the answer would tell that a hidden page exists.
+- **In a past view, `{today}` is the day of that view.** "Late" as of 1 March is what was late on 1 March.
 
 ### What the reading and the sums must do with it
 
@@ -591,7 +601,7 @@ label = "All"
 
 ### 7. Workload by person
 
-"Who has more to do in the next two weeks than they have hours for?" It shows the hours of each person and one line for all. **It cannot set Ana's 20 hours a week beside Ben's 40.** A script could put both together, and so could the value of the page that a job leads to.
+"Who has more to do in the next week than they have hours for?" A Person has "Hours a week". The left picture shows what each has to do, and the right one what each has time for. They stand beside each other and not in one bar.
 
 ```toml
 view = 1
@@ -599,14 +609,8 @@ title = "Who has how much to do"
 
 [can_set.days]
 type = "number"
-start = 14
+start = 7
 label = "For how many days"
-
-[can_set.hours]
-type = "number"
-unit = "h"
-start = 60
-label = "Too much from"
 
 [read.jobs]
 kind = "job"
@@ -615,7 +619,7 @@ only = [
   { property = "Until", test = "under", value = "{today+days}" },
 ]
 sort = { property = "Until" }
-fields = ["title", "Who", "Hours", "Until"]
+fields = ["title", "Who", "Hours", "Until", "Who.Hours a week"]
 
 [read.nobody]
 read = "jobs"
@@ -628,11 +632,24 @@ how = "sum"
 field = "Hours"
 by = "Who"
 
+[work.time]
+of = "jobs"
+how = "largest"
+field = "Who.Hours a week"
+by = "Who"
+
 [[show]]
+look = "columns"
+
+[[show.in]]
 look = "bars"
 rows = "load"
-mark = "{hours}"
-label = "Hours in the next {days} days"
+label = "Hours to do in the next {days} days"
+
+[[show.in]]
+look = "bars"
+rows = "time"
+label = "Hours that each has in a week"
 
 [[show]]
 look = "table"

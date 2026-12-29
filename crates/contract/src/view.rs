@@ -21,6 +21,10 @@ pub struct ViewFile {
     /// The kind on top of whose pages it stands, such as `variety`. Then `{this.Stock}` is the Stock of the open page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_of: Option<String>,
+    /// The kind of the pages on which people put it by hand, one by one. It says the same as `top_of` of `{this.Stock}`, and
+    /// puts the view nowhere. `{this}` alone needs neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
     /// What a person can turn where it stands, by a name that is free.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub can_set: BTreeMap<String, ViewSetting>,
@@ -321,27 +325,71 @@ impl std::fmt::Display for Given {
     }
 }
 
-/// Which property each word of a view meant when it was stored: first the kind or place, then the word, then the id. It is
-/// kept beside the file, so a view goes on when people call a property something else.
+/// Which property each word of a view meant when it was stored: first the kind or the place, then the word. It is kept
+/// beside the file, so a view goes on when people call a property something else.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct ViewNames(pub BTreeMap<String, BTreeMap<String, String>>);
+#[serde(deny_unknown_fields)]
+pub struct ViewNames {
+    /// By the name of the kind, such as `variety`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub kinds: BTreeMap<String, BTreeMap<String, ViewNamed>>,
+    /// By the place. A kind and a place can have one name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<String, BTreeMap<String, ViewNamed>>,
+}
+
+/// The property that a word meant.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ViewNamed {
+    /// Its id.
+    pub id: String,
+    /// What was meant of the page that it leads to, as in `Grower.Hours`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub there: Option<ViewNamedThere>,
+}
+
+/// A property of the page that another one leads to.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ViewNamedThere {
+    /// The kind of that page. Two kinds can have properties with one id.
+    pub kind: String,
+    /// The id of the property.
+    pub id: String,
+}
 
 impl ViewFile {
     /// The format that this program writes and reads.
     pub const FORMAT: u64 = 1;
     /// The most reads in one view.
     pub const MOST_READS: usize = 8;
+    /// The most reads of a view with all that stand in it.
+    pub const MOST_READS_IN_ALL: usize = 24;
+    /// The most properties that one read gives.
+    pub const MOST_FIELDS: usize = 100;
+    /// The most settings, and the most things that are worked out.
+    pub const MOST_NAMES: usize = 50;
+    /// The most words that a setting offers.
+    pub const MOST_CHOICES: usize = 200;
+    /// The most days before or after today: a hundred years.
+    pub const MOST_DAYS: u32 = 36_500;
     /// The most rows of one read.
     pub const MOST_ROWS: usize = 10_000;
     /// How many views may stand in each other, with the outermost.
     pub const MOST_DEEP: usize = 3;
-    /// The most looks in one view, with those in others.
+    /// The most looks in one view, with those of all views that stand in it.
     pub const MOST_LOOKS: usize = 50;
     /// How deep looks may stand in each other.
     pub const MOST_LEVELS: usize = 4;
     /// The most conditions in one read.
     pub const MOST_ASKED: usize = 50;
+
+    /// The kind of the page on which it stands, if it says one.
+    #[must_use]
+    pub fn stands_on(&self) -> Option<&str> {
+        self.top_of.as_deref().or(self.on.as_deref())
+    }
 }
 
 #[cfg(test)]

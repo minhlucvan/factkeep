@@ -1,13 +1,16 @@
 //! Goes through a view once and notes what is wrong, and at the end what nobody uses.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use factkeep_contract::{
     FieldKind, Given, Key, Property, ReadFrom, Test, ViewAsk, ViewFile, ViewRead, ViewSetting, ViewWork,
     WorkHow, type_name,
 };
 
-use super::slots::{Days, Piece, Slot, TAKEN, alone, is_name, pieces};
+use super::limits::{counts_days, limits};
+use super::slots::{Days, Piece, Slot, TAKEN, alone, is_days, is_name, pieces};
 use super::source::{Source, TITLE, kind, not_there, source};
 use super::{Place, ViewFault, ViewSource, ViewWorld};
 use crate::fields::{FieldValue, fits};
@@ -15,19 +18,24 @@ use crate::plain::{quoted, short};
 
 /// Everything that is wrong with this view. `name` is its own, so that it cannot stand in itself.
 ///
-/// If this is empty, the view can be shown. What is never used is named only if nothing else is wrong, because one wrong
+/// If this is empty, the view can be shown. If it has too much of something, only that is told. What is never used is named only if nothing else is wrong, because one wrong
 /// word can leave much without a use.
 #[must_use]
 pub fn view_faults(name: &str, view: &ViewFile, world: &ViewWorld<'_>) -> Vec<ViewFault> {
+    let too_much = limits(view);
+    if !too_much.is_empty() {
+        return too_much;
+    }
     let sources = view.read.keys().filter_map(|read| Some((read.as_str(), source(view, read, world)?)));
     let mut check = Check {
         name,
         view,
         world,
         sources: sources.collect(),
-        this: view.top_of.as_deref().and_then(|word| kind(word, world)),
+        this: view.stands_on().and_then(|word| kind(word, world)),
         used: BTreeSet::new(),
         fields: BTreeSet::new(),
+        others: RefCell::default(),
         faults: Vec::new(),
     };
     check.all();
@@ -79,14 +87,14 @@ impl Class {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Meant {
     pub class: Option<Class>,
-    unit: Option<String>,
+    pub unit: Option<String>,
     /// The kind of the page that it is.
     leads_to: Option<String>,
     choices: Vec<String>,
 }
 
 impl Meant {
-    fn by(property: &Property) -> Self {
+    pub(super) fn by(property: &Property) -> Self {
         let to = property.to.as_ref().and_then(|to| type_name(&to.key));
         let choices = property.choices.iter().filter(|one| !one.removed).map(|one| one.word.clone());
         Self {
@@ -113,12 +121,24 @@ pub(super) struct Check<'a> {
     used: BTreeSet<String>,
     /// The same for the fields of a read.
     fields: BTreeSet<(String, String)>,
+    /// The other views that were asked for already.
+    others: RefCell<BTreeMap<String, Option<Rc<ViewFile>>>>,
     faults: Vec<ViewFault>,
 }
 
 impl<'a> Check<'a> {
     pub(super) fn wrong(&mut self, at: &Place, says: impl Into<String>) {
         self.faults.push(ViewFault { at: at.0.clone(), says: says.into() });
+    }
+
+    /// Another view by its name. It is loaded once, however often it stands there.
+    pub(super) fn other(&self, name: &str) -> Option<Rc<ViewFile>> {
+        if let Some(known) = self.others.borrow().get(name) {
+            return known.clone();
+        }
+        let loaded = (self.world.view)(name).map(Rc::new);
+        self.others.borrow_mut().insert(name.to_owned(), loaded.clone());
+        loaded
     }
 
     fn all(&mut self) {
@@ -137,22 +157,18 @@ impl<'a> Check<'a> {
         if view.title.trim().is_empty() {
             self.wrong(&top.word("title"), "the view has no title: write what people call it");
         }
-        if let Some(word) = &view.top_of
-            && self.this.is_none()
-        {
-            self.no_kind(word, &top.word("top_of"));
+        match (&view.top_of, &view.on) {
+            (Some(_), Some(_)) => {
+                let says = "the view stands on top of each page already, as `top_of` says: take `on` out";
+                self.wrong(&top.word("on"), says);
+            }
+            (Some(word), _) if self.this.is_none() => self.no_kind(word, &top.word("top_of")),
+            (_, Some(word)) if self.this.is_none() => self.no_kind(word, &top.word("on")),
+            _ => {}
         }
         self.names();
         for (name, setting) in &view.can_set {
             self.setting(name, setting, &top.word("can_set").word(name));
-        }
-        if view.read.len() > ViewFile::MOST_READS {
-            let says = format!(
-                "the view has {} reads, and at most {} are possible: put some into a view of their own",
-                view.read.len(),
-                ViewFile::MOST_READS
-            );
-            self.wrong(&top.word("read"), says);
         }
         for (name, read) in &view.read {
             self.read(name, read, &top.word("read").word(name));
@@ -200,18 +216,23 @@ impl<'a> Check<'a> {
 
     fn setting(&mut self, name: &str, setting: &ViewSetting, at: &Place) {
         if let Some(start) = &setting.start {
-            self.compared(&as_property(name, setting), Test::Is, start, &at.word("start"));
+            let at = at.word("start");
+            self.compared(&as_property(name, setting), Test::Is, start, &at);
+            self.days(self.view, name, start, &at);
+            let next = |name: &str| match alone(
+                &pieces(&self.view.can_set.get(name)?.start.as_ref()?.to_string()).ok()?,
+            )? {
+                Slot::Name(name) | Slot::Today(Some(Days::Setting(name))) => Some(name),
+                _ => None,
+            };
+            if let Some(circle) = circle(name, self.view.can_set.len(), next) {
+                self.wrong(&at, format!("the settings go in a circle: {circle}"));
+            }
         }
     }
 
     fn read(&mut self, name: &str, read: &'a ViewRead, at: &Place) {
         self.takes_from(name, read, at);
-        let asked: usize = read.only.iter().map(|ask| ask.any.len().max(1)).sum();
-        if asked > ViewFile::MOST_ASKED {
-            let says =
-                format!("it has {asked} conditions, and at most {} can be asked", ViewFile::MOST_ASKED);
-            self.wrong(&at.word("only"), says);
-        }
         let source = self.sources.get(name).cloned();
         for (number, ask) in read.only.iter().enumerate() {
             self.ask(ask, source.as_ref(), &at.word("only").at(number), true);
@@ -251,7 +272,8 @@ impl<'a> Check<'a> {
                     self.view.read.keys().map(String::as_str).filter(|one| *one != name).collect();
                 return self.wrong(&at.word("read"), not_there("there is no read", other, "", &known));
             }
-            if let Some(circle) = self.circle(name) {
+            let next = |name: &str| self.view.read.get(name)?.read.clone();
+            if let Some(circle) = circle(name, self.view.read.len(), next) {
                 self.wrong(&at.word("read"), format!("the reads go in a circle: {circle}"));
             }
             return;
@@ -288,19 +310,11 @@ impl<'a> Check<'a> {
         }
     }
 
-    /// The circle that this read stands in, if it does.
-    fn circle(&self, name: &str) -> Option<String> {
-        let mut way = vec![name];
-        loop {
-            let next = self.view.read.get(*way.last()?)?.read.as_deref()?;
-            if next == name {
-                way.push(name);
-                return Some(way.into_iter().map(quoted).collect::<Vec<_>>().join(" → "));
-            }
-            if way.contains(&next) {
-                return None;
-            }
-            way.push(next);
+    /// Whether a number that is counted in days is one of those that can be.
+    pub(super) fn days(&mut self, view: &ViewFile, name: &str, given: &Given, at: &Place) {
+        let text = given.to_string();
+        if counts_days(view, name) && !text.contains('{') && !is_days(&text) {
+            self.wrong(at, wrong_days(name));
         }
     }
 
@@ -417,9 +431,9 @@ impl<'a> Check<'a> {
                 }
                 Some(Meant::just(Class::Day))
             }
-            Slot::This | Slot::OfThis(_) if self.view.top_of.is_none() => {
-                let says = "nobody knows which page `{this}` is: say on top of which kind the view stands, such as \
-                            `top_of = \"variety\"`";
+            Slot::OfThis(_) if self.view.stands_on().is_none() => {
+                let says = "nobody knows what this page has: say on which kind of page the view stands, such as \
+                            `on = \"variety\"`, or `top_of` for each page of it";
                 self.wrong(at, says);
                 None
             }
@@ -427,7 +441,7 @@ impl<'a> Check<'a> {
                 Some(Meant { leads_to: self.this.map(|this| this.word.into()), ..Meant::just(Class::Page) })
             }
             Slot::OfThis(word) => {
-                let this = Source::of_kind(self.this?);
+                let this = Source::of_kind(self.this?, self.world);
                 self.find(&this, word, at).map(|property| Meant::by(&property))
             }
             Slot::Name(name) => self.named(name, at),
@@ -473,7 +487,10 @@ impl<'a> Check<'a> {
                 let source = self.sources.get(work.of.as_str());
                 let found = work.field.as_deref().zip(source).and_then(|(word, from)| from.find(word).ok());
                 // What cannot be worked out is told at the work, and not again wherever it is shown.
-                found.map(Meant::by).filter(|meant| can_work(work.how, meant.class)).unwrap_or_default()
+                found
+                    .map(|found| Meant::by(&found.property))
+                    .filter(|meant| can_work(work.how, meant.class))
+                    .unwrap_or_default()
             }
         }
     }
@@ -551,12 +568,19 @@ impl<'a> Check<'a> {
         Some(property)
     }
 
-    /// The same without a message and without a use.
+    /// What a read gives under this word, without a message and without a use.
+    pub(super) fn property(&self, read: &str, word: &str) -> Option<Property> {
+        Some(self.sources.get(read)?.find(word).ok()?.property)
+    }
+
+    /// All that it gives.
     pub(super) fn gives(&self, read: &str) -> Vec<Property> {
         let source = self.sources.get(read);
         let fields = self.view.read.get(read).map(|read| read.fields.as_slice()).unwrap_or_default();
         source
-            .map(|source| fields.iter().filter_map(|word| source.find(word).ok().cloned()).collect())
+            .map(|source| {
+                fields.iter().filter_map(|word| source.find(word).ok().map(|found| found.property)).collect()
+            })
             .unwrap_or_default()
     }
 
@@ -580,7 +604,7 @@ impl<'a> Check<'a> {
 
     fn find(&mut self, source: &Source<'_>, word: &str, at: &Place) -> Option<Property> {
         match source.find(word) {
-            Ok(property) => Some(property.clone()),
+            Ok(found) => Some(found.property),
             Err(says) => {
                 self.wrong(at, says);
                 None
@@ -618,6 +642,35 @@ impl<'a> Check<'a> {
 fn can_work(how: WorkHow, class: Option<Class>) -> bool {
     let may_be_day = matches!(how, WorkHow::Smallest | WorkHow::Largest);
     class == Some(Class::Number) || (may_be_day && class == Some(Class::Day))
+}
+
+/// The circle that begins and ends with this name, if each leads to the next. Of so many names there are no more steps.
+fn circle(name: &str, most: usize, next: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let mut way = vec![name.to_owned()];
+    for _ in 0..most {
+        let after = next(way.last()?)?;
+        let is_closed = after == name;
+        way.push(after);
+        if is_closed {
+            return Some(way.iter().map(|one| quoted(one)).collect::<Vec<_>>().join(" → "));
+        }
+    }
+    None
+}
+
+/// Why nobody can set this in the view, or nothing. It is asked for what stands on a page, and for what a person turns.
+#[must_use]
+pub fn setting_problem(view: &ViewFile, name: &str, words: &str) -> Option<String> {
+    let Some(setting) = view.can_set.get(name) else {
+        let known: Vec<&str> = view.can_set.keys().map(String::as_str).collect();
+        return Some(not_there("nobody can set", name, "", &known));
+    };
+    let wrong = literal(&as_property(name, setting), Test::Is, words);
+    wrong.or_else(|| (counts_days(view, name) && !is_days(words)).then(|| wrong_days(name)))
+}
+
+fn wrong_days(name: &str) -> String {
+    format!("{} is a number of days from today, so it goes from 0 to {}", quoted(name), ViewFile::MOST_DAYS)
 }
 
 /// A setting as something that a value can be asked of.

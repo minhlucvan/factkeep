@@ -1,5 +1,7 @@
 //! What stands in braces: `{count}`, `{this.Stock}`, `{today+30}`, `{me}`. Two braces are one that people see.
 
+use factkeep_contract::ViewFile;
+
 /// Something that the view knows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Slot {
@@ -32,8 +34,7 @@ pub(super) enum Piece<'a> {
     Slot(Slot, &'a str),
 }
 
-/// A hundred years.
-const MOST_DAYS: u32 = 36_500;
+const MOST_DAYS: u32 = ViewFile::MOST_DAYS;
 
 /// These mean something already.
 pub(super) const TAKEN: [&str; 3] = ["today", "this", "me"];
@@ -74,17 +75,27 @@ pub(super) fn alone(pieces: &[Piece<'_>]) -> Option<Slot> {
     }
 }
 
+/// Whether these words are a number of days that can be counted from today.
+pub(super) fn is_days(words: &str) -> bool {
+    words.parse::<u32>().is_ok_and(|days| days <= MOST_DAYS)
+}
+
+/// Whether the word can stand in braces for a property of the open page.
+pub(super) fn fits_in_braces(word: &str) -> bool {
+    let text = format!("{{this.{word}}}");
+    pieces(&text).ok().and_then(|pieces| alone(&pieces)) == Some(Slot::OfThis(word.to_owned()))
+}
+
 fn slot(inside: &str) -> Result<Slot, String> {
     if let Some(word) = inside.strip_prefix("this.").map(str::trim).filter(|word| !word.is_empty()) {
         return Ok(Slot::OfThis(word.to_owned()));
     }
-    if let Some(days) = inside.strip_prefix("today").map(str::trim_start).filter(|days| !days.is_empty()) {
-        let days = days.strip_prefix(['+', '-']).map(str::trim);
+    // `{today_count}` is a name like any other.
+    let days = inside.strip_prefix("today").map(str::trim_start);
+    if let Some(days) = days.and_then(|days| days.strip_prefix(['+', '-'])).map(str::trim) {
         return match days {
-            Some(days) if days.parse::<u32>().is_ok_and(|days| days <= MOST_DAYS) => {
-                Ok(Slot::Today(Some(Days::Fixed)))
-            }
-            Some(name) if is_name(name) => Ok(Slot::Today(Some(Days::Setting(name.to_owned())))),
+            days if is_days(days) => Ok(Slot::Today(Some(Days::Fixed))),
+            name if is_name(name) => Ok(Slot::Today(Some(Days::Setting(name.to_owned())))),
             _ => Err(format!(
                 "after `today` comes `+` or `-` with 0 to {MOST_DAYS} days or a setting, such as `{{today+30}}`"
             )),
