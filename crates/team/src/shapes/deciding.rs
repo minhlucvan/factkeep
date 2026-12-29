@@ -1,6 +1,6 @@
 //! What a person sees before a yes, and how they take one back.
 
-use factkeep_contract::{Dependency, FactId, Key, Version};
+use factkeep_contract::{Dependency, FactId, FieldKind, Key, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -109,6 +109,15 @@ pub struct Change {
     /// The property, if it is one. Without it, it is the title or a piece of the text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub property: Option<String>,
+    /// What the page calls that property. Only a server gives this, and the next two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub called: Option<String>,
+    /// What its values are, if somebody said so.
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<FieldKind>,
+    /// The unit of its numbers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
     /// What stands there now. Without it, it is new.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<String>,

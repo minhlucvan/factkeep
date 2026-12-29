@@ -1,8 +1,8 @@
 //! What the pages of the web app ask for, besides artifacts and what agents can ask for too.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::http::StatusCode;
 use factkeep_contract::wire::MOST_KEYS;
@@ -691,8 +691,13 @@ pub(crate) fn desk(caller: &Caller) -> Desk<Guarded> {
     let desk =
         Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room));
     let caller = caller.clone();
+    // A page can have many links, and all of them start at the same place.
+    let places: Mutex<BTreeMap<Key, Option<Key>>> = Mutex::default();
     desk.with_names(Arc::new(move |record, page, to, words| {
-        listing::names_its_page(&caller, record, page, to, words)
+        let mut places = places.lock().unwrap_or_else(PoisonError::into_inner);
+        let place = places.entry(record.key.clone());
+        let place = place.or_insert_with(|| listing::draft_place(&caller, &record.key));
+        listing::names_its_page(&caller, record, page, place.as_ref(), to, words)
     }))
 }
 

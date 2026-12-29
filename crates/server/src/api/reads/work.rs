@@ -26,6 +26,7 @@ use crate::api::reads::{look, on};
 use crate::api::unknown;
 use crate::app::{Arrow, beside, desk};
 use crate::caller::Caller;
+use crate::comparing::name_changes;
 use crate::listing::{PageLook, called, looks};
 use crate::map::{RuleOnMap, rules_for};
 use crate::members;
@@ -107,6 +108,7 @@ fn as_shown(caller: &Caller, waiting: &mut Waiting) -> Result<(), Refused> {
     waiting.reaches.retain(|one| caller.may_see(&one.key));
     waiting.from.retain(|one| caller.may_see(&one.key));
     waiting.holds_up.retain(|one| caller.may_see(&one.task));
+    name_changes(caller, waiting)?;
     let what = &waiting.one.what;
     waiting.shown = match block_on(desk(caller).artifact(&what.key, Some(what.version), None)) {
         Ok(page) => Some(page.shown),

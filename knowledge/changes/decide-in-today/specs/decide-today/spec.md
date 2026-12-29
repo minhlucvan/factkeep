@@ -199,7 +199,7 @@ Every count of what waits for a yes SHALL follow the rule of Today. A proposed p
 
 ### Requirement: A link hides nothing if it says where it leads
 
-Before a yes, a page SHALL list the words of its source that it does not show. The address of a link SHALL NOT be among them if the link leads to a page of this space that the reader may see, and its words name exactly that page, as a link by name would find it. Every other address of a link to a page MUST be listed.
+Before a yes, a page SHALL list the words of its source that it does not show. The address of a link SHALL NOT be among them if the link leads to a page of this space that the reader may see, for a draft from the place where a yes puts it, and its words name exactly that page, as a link by name would find it. Every other address of a link to a page MUST be listed.
 
 #### Scenario: A link says the name of its page
 
@@ -213,9 +213,21 @@ Before a yes, a page SHALL list the words of its source that it does not show. T
 - **WHEN** a person reads the page before a yes
 - **THEN** the words of each such address are listed as not shown
 
+#### Scenario: A link in a draft says the name of its page
+
+- **GIVEN** a draft that waits for a yes and goes to a place in the newsletter, with links whose way starts at that place
+- **WHEN** a person reads it before a yes
+- **THEN** nothing is said about a link whose words name the page that it leads to from there, and the address of every other link is listed
+
 ### Requirement: A comparison names what changed as the page does
 
-A comparison of two versions of a page SHALL list each property that changed with the name that its page shows, what it was and what it is, and with its kind and its unit if somebody described them. It SHALL give the title of each page that the two versions link to, and none for a page that is not there or that the reader may not see. What a yes covers stays the same.
+A comparison of two versions of a page SHALL list each property that changed with the name that its page shows, what it was and what it is, and with its kind and its unit if somebody described them. Today and the journal SHALL name a property in the same way. It SHALL give the title of each page that the two versions link to, and none for a page that is not there or that the reader may not see. What a yes covers stays the same.
+
+#### Scenario: Today names a property as its page does
+
+- **GIVEN** an approved page whose property `stock` is called "Grams left" and has the unit g, and that an agent changed from 310 to 140
+- **WHEN** a person who may approve reads what waits, and the journal
+- **THEN** both give the name "Grams left" and the unit beside the two values. A property that nobody described has the word of the page
 
 #### Scenario: A comparison names the properties
 

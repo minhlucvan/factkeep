@@ -7,7 +7,7 @@ use factkeep_contract::{
     Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, FactId, Key, Meant, Record,
     Review, Ruling, Run, State, Status, Store, StoreError, Tally, Task, Version, Write,
 };
-use factkeep_core::{Approval, OnlyPeople, about, approval, artifacts, page_changes};
+use factkeep_core::{Approval, OnlyPeople, PageChange, about, approval, artifacts, page_changes};
 
 use crate::Error;
 use crate::index::{by_a_person, is_below};
@@ -41,6 +41,17 @@ struct Undone {
 }
 
 impl<S: Store> Team<S> {
+    /// Where a yes puts this draft, if it waits for one and goes to a place that this person may see.
+    pub async fn goes_to(&self, who: &Who, draft: &Key) -> Result<Option<Key>, Error> {
+        if !is_draft(draft) {
+            return Ok(None);
+        }
+        self.refresh().await?;
+        let index = self.index();
+        let place = index.need(draft).and_then(|one| one.place);
+        Ok(place.filter(|place| self.sees_place(who, &index, draft) && self.sees_place(who, &index, place)))
+    }
+
     /// What a yes to something that waits would change, why it was made, and what rests on it. Needs `approve`.
     pub async fn waiting(&self, who: &Who, ask: &WaitingAsk) -> Result<Waiting, Error> {
         self.may(who, Role::Approve, OnlyPeople::Decide.words())?;
@@ -146,8 +157,14 @@ impl<S: Store> Team<S> {
         };
         let more = changes.len().saturating_sub(SHOWN);
         let changes = changes.into_iter().take(SHOWN);
-        let changes =
-            changes.map(|one| Change { property: one.property, before: one.before, after: one.after });
+        let changes = changes.map(|PageChange { property, before, after }| Change {
+            property,
+            called: None,
+            kind: None,
+            unit: None,
+            before,
+            after,
+        });
         let reason = match &one.task {
             Some(task) => self.read_task(task).await?.1.note,
             None => String::new(),

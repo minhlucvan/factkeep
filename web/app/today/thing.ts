@@ -3,7 +3,7 @@ import type { Look } from "../../design/tile.tsx";
 import { usePlace } from "../place.ts";
 import { stepsWith } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
-import { many, nameOf } from "../words.ts";
+import { calledAs, many, nameOf } from "../words.ts";
 import type { OneThing } from "./going.ts";
 import { askRow, inSentences, mineRow, pageOfSteps, yesRow } from "./rows.ts";
 
@@ -24,10 +24,12 @@ export function useRowOf(thing: OneThing): ThingRow {
   }
   if (thing.is === "alike") {
     const { by, properties, of } = thing.one;
+    const changes = of.flatMap(({ changes = [] }) => changes);
+    const names = properties.map((name) => changes.find(({ property }) => property === name)?.called).map((called, at) => calledAs(properties[at]!, called));
     const list = new Intl.ListFormat("en-GB");
     const titles = of.map(({ title }) => title);
     const says = list.format(titles.length > 3 ? [...titles.slice(0, 2), `${titles.length - 2} more`] : titles);
-    return { name: `${many(of.length, "change")} of ${list.format(properties)}`, look: { sign: "data", tone: "teal" }, who: by, says, to: undefined };
+    return { name: `${many(of.length, "change")} of ${list.format(names)}`, look: { sign: "data", tone: "teal" }, who: by, says, to: undefined };
   }
   if (thing.is === "ask") {
     const { look, to } = askRow(thing.one, me.name);

@@ -1,5 +1,5 @@
 import type { ChangedPage, Held, MandateChange } from "../../client/shapes.ts";
-import { dayWords, nameInWords, placeName } from "../words.ts";
+import { calledAs, dayWords, placeName, withUnit } from "../words.ts";
 
 /** So many letters of a value stand in a line. All of it stands on the page. */
 const LONGEST = 60;
@@ -20,10 +20,14 @@ function short(value: Held): string {
   return letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : letters.join("");
 }
 
+type Changed = ChangedPage["values"][number];
+/** The name that the page has for it, what it was and what it is. */
+const read = ({ name, called, unit, was, now }: Changed): [string, string, string] => [calledAs(name, called), withUnit(short(was), unit), withUnit(short(now), unit)];
+
 /** What changed in a page, each in a line of its own, as Today has it: "Price 1.50, was 1.20". */
 export function changedInLines({ values, more, text }: ChangedPage): string[] {
   const lines = values.map((value) => {
-    const [name, was, now] = [nameInWords(value.name), short(value.was), short(value.now)];
+    const [name, was, now] = read(value);
     return `${name} ${now || "taken away"}${was && `, was ${was}`}`;
   });
   if (more > 0) lines.push(`And ${more.toLocaleString("en-GB")} more`);
@@ -41,7 +45,7 @@ export function whatMoved({ moved, changed }: Pick<MandateChange, "moved" | "cha
 /** What changed in a page, after the name of who did it: "changed Price to 1.50, it was 1.20". */
 export function changedInWords({ values, more, text }: ChangedPage): string {
   const parts = values.map((value) => {
-    const [name, was, now] = [nameInWords(value.name), short(value.was), short(value.now)];
+    const [name, was, now] = read(value);
     const before = was && `, it was ${was}`;
     if (!now) return `took ${name} away${before}`;
     return was ? `changed ${name} to ${now}${before}` : `set ${name} to ${now}`;

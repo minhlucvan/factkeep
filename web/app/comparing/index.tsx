@@ -23,6 +23,9 @@ export function Compared({ told, isWhole = false }: { told: Comparison; isWhole?
   // Without an older version all of it is there to read.
   const isAll = isWhole || change === "new" || since === null;
   const properties = changesOf(told);
+  // What is no page has one value, and the server calls it so. It needs no name.
+  const alone = also?.find(({ name }) => name === VALUE);
+  const others = also?.filter((one) => one !== alone) ?? [];
   const isSame = !isAll && blocks && !blocks.some((block) => block.change) && !not_compared && !also?.length && !source?.lines.length && !properties.length;
   return (
     <TitlesContext value={told.titles ?? NONE}>
@@ -44,15 +47,20 @@ export function Compared({ told, isWhole = false }: { told: Comparison; isWhole?
             ))}
           </dl>
         )}
-        {also && also.length > 0 && (
+        {alone && (
+          <p>
+            <BeforeAndNow {...alone} />
+          </p>
+        )}
+        {others.length > 0 && (
           <section aria-label="Also changed">
             <p className="compared-says">Also changed</p>
             <dl>
-              {also.map(({ name, was, now }, at) => (
+              {others.map(({ name, was, now }, at) => (
                 <div key={at}>
                   <dt>{name}</dt>
                   <dd>
-                    {was && <Gone says="gone">{was}</Gone>} {now ? <New says="new">{now}</New> : "nothing now"}
+                    <BeforeAndNow was={was} now={now} />
                   </dd>
                 </div>
               ))}
@@ -79,6 +87,13 @@ export function Compared({ told, isWhole = false }: { told: Comparison; isWhole?
   );
 }
 const NONE = {};
+const VALUE = "value";
+
+const BeforeAndNow = ({ was, now }: { was: string; now: string }) => (
+  <>
+    {was && <Gone says="gone">{was}</Gone>} {now ? <New says="new">{now}</New> : "nothing now"}
+  </>
+);
 
 /** Each block that changed, and with `isAll` those that stayed in between, drawn as they are read. */
 function partsOf(blocks: readonly Block[], isAll: boolean): ReactNode[] {

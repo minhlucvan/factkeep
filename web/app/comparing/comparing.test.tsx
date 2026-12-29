@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Block, Comparison, Mark } from "../../client/shapes.ts";
-import { Compared, FromTo, isToldByProperties } from "./index.tsx";
+import { changesOf, Compared, FromTo, isToldByProperties } from "./index.tsx";
 
 const drawn = (told: Comparison, isWhole = false) => renderToStaticMarkup(<Compared told={told} isWhole={isWhole} />);
 /** What a screen reader says, and what stands there without color. */
@@ -128,6 +128,11 @@ test("it says that the words are the same only if that was found", () => {
 
 test("what changed besides the words, and in the source of a page, is there too", () => {
   expect(read({ also: [{ name: "title", was: "Zhu", now: "Zhu tea" }, { name: "due", was: "2026-02-06", now: "" }] })).toBe("Also changed title gone: Zhu new: Zhu tea due gone: 2026-02-06 nothing now");
+  // A property that nobody named is written as on the page.
+  expect(changesOf({ properties: [{ name: "price", called: "price", was: "11.40", now: "13.20" }] } as Comparison)).toEqual([{ name: "Price", was: "11.40", now: "13.20" }]);
+  // A value that stands alone needs no name.
+  expect(read({ also: [{ name: "value", was: "50", now: "70" }] })).toBe("gone: 50 new: 70");
+  expect(read({ also: [{ name: "value", was: "50", now: "70" }, { name: "due", was: "", now: "2026-02-06" }] })).toBe("gone: 50 new: 70 Also changed due new: 2026-02-06");
   const line = { shape: "code", text: "<b>hi</b>", marks: [], change: "new" } as Block;
   expect(drawn({ source: { lines: [line], total: 3 } })).toContain("&lt;b&gt;hi&lt;/b&gt;");
   expect(read({ source: { lines: [line], total: 3 } })).toContain("2 more lines changed.");

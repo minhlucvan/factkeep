@@ -24,9 +24,11 @@
 
 ```json
 {"kind": "page", "key": "shop/launch", "version": 9, "title": "Launch", "by": "agents/stock", "at": "2026-12-29T09:00:00Z",
- "before": 7, "changes": [{"property": "Shops", "before": "42", "after": "40"}, {"before": "We open in May.", "after": "We open in June."}],
+ "before": 7, "changes": [{"property": "shops", "called": "Shops now", "type": "number", "before": "42", "after": "40"}, {"before": "We open in May.", "after": "We open in June."}],
  "more": 0, "reason": "Two shops closed", "reaches": [{"key": "shop/plan", "version": 3}], "reaches_total": 1, "shown": "5f1c"}
 ```
+
+A change of a property has `called`, what its page calls it, and `type` and `unit` if somebody said them. So have the `values` that changed in a page, in Today, in the journal and in what a mandate accepted.
 
 Its answer also has `shown`. Give it to `page.decide`, so that a yes counts only for what the person saw.
 

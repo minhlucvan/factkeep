@@ -13,8 +13,8 @@ import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY } from "../questions.ts"
 import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
-import { daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, linksRead, nextOf, oldAlready, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
+import { calledAs, daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
+import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -386,14 +386,14 @@ function Together(own: WithHead & { group: Alike; who: string }) {
                   <bdi>{title}</bdi>
                 </a>
                 <span>
-                  {changes.map(({ property, before, after }, at) => (
+                  {changes.map(({ property, called, before, after, ...is }, at) => (
                     <span key={at}>
-                      {group.properties.length > 1 && <small>{property} </small>}
+                      {property && group.properties.length > 1 && <small>{calledAs(property, called)} </small>}
                       <span className="soft">
-                        <bdi>{before ?? "Nothing"}</bdi> →{" "}
+                        <bdi>{valueRead(before, is) ?? "Nothing"}</bdi> →{" "}
                       </span>
                       <b>
-                        <bdi>{after ?? "Nothing"}</bdi>
+                        <bdi>{valueRead(after, is) ?? "Nothing"}</bdi>
                       </b>
                     </span>
                   ))}
@@ -591,20 +591,20 @@ function Changes({ one }: { one: WaitingOne }) {
   if (!changes.length) return null;
   return (
     <>
-      {changes.map(({ property, before: was, after }, at) => (
-        <div key={at} className="change" role="group" aria-label={property ?? "The text"}>
+      {changes.map(({ property, called, before: was, after, ...is }, at) => (
+        <div key={at} className="change" role="group" aria-label={property ? calledAs(property, called) : "The text"}>
           {property && (
             <h2>
-              <bdi>{property}</bdi>
+              <bdi>{calledAs(property, called)}</bdi>
             </h2>
           )}
           <div>
             <small>Now</small>
-            <bdi className={property && "value"}>{linksRead(was) ?? <span className="soft">Nothing</span>}</bdi>
+            <bdi className={property && "value"}>{valueRead(was, is) ?? <span className="soft">Nothing</span>}</bdi>
           </div>
           <div>
             <small>New</small>
-            <bdi className={property && "value"}>{linksRead(after) ?? <span className="soft">It goes away</span>}</bdi>
+            <bdi className={property && "value"}>{valueRead(after, is) ?? <span className="soft">It goes away</span>}</bdi>
           </div>
         </div>
       ))}

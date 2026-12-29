@@ -292,10 +292,7 @@ pub(crate) fn leads(
         return Some(BTreeMap::new());
     }
     let known = if_known(caller)?;
-    let line = known.pages.get(&record.key);
-    let line = line.filter(|line| record.id.as_ref() == Some(&line.id) && line.version == record.version);
-    let from = || vec![Names::new(&record.key, &page.title, page.from_file.as_ref())];
-    let from = line.map_or_else(from, |line| line.froms());
+    let from = links_start(&known, record, page, draft_place(caller, &record.key).as_ref());
     let mut places = BTreeMap::new();
     let told = links.iter().filter_map(|(written, link)| {
         let to = |key: &Key, title: &str, opens: bool| LeadsTo::Page {
@@ -329,12 +326,30 @@ pub(crate) fn leads(
     Some(told.collect())
 }
 
+/// Where a yes puts this page, if it is a draft that waits for one. A draft is kept with its task, but its links are written
+/// for the place where it will stand. Whoever cannot learn that place gets none.
+pub(crate) fn draft_place(caller: &Caller, key: &Key) -> Option<Key> {
+    block_on(caller.workspace.team.goes_to(&caller.who, key)).unwrap_or_default()
+}
+
+/// The names of the page from which its links start.
+fn links_start(known: &Known, record: &Record, page: &Artifact, place: Option<&Key>) -> Vec<Names> {
+    let line = known.pages.get(&record.key);
+    let line = line.filter(|line| record.id.as_ref() == Some(&line.id) && line.version == record.version);
+    line.map_or_else(
+        || vec![Names::new(place.unwrap_or(&record.key), &page.title, page.from_file.as_ref())],
+        |line| line.froms(),
+    )
+}
+
 /// Whether the words of a Markdown link name the page that its address leads to, as `[[words]]` would find it from there.
-/// If two pages can be meant, or nobody knows the pages yet, they do not: the reader is told the address then.
+/// If two pages can be meant, or nobody knows the pages yet, they do not: the reader is told the address then. `place` is
+/// that of [`draft_place`].
 pub(crate) fn names_its_page(
     caller: &Caller,
     record: &Record,
     page: &Artifact,
+    place: Option<&Key>,
     to: &str,
     words: &str,
 ) -> bool {
@@ -345,12 +360,7 @@ pub(crate) fn names_its_page(
     let [Some(by_path), Some(by_name)] = [to, &format!("[[{words}]]")].map(link_as_written) else {
         return false;
     };
-    let line = known.pages.get(&record.key);
-    let line = line.filter(|line| record.id.as_ref() == Some(&line.id) && line.version == record.version);
-    let from = line.map_or_else(
-        || vec![Names::new(&record.key, &page.title, page.from_file.as_ref())],
-        |line| line.froms(),
-    );
+    let from = links_start(&known, record, page, place);
     match (known.leads(&by_path, &from), known.leads(&by_name, &from)) {
         (Leads::To(path), Leads::To(name)) => path == name,
         _ => false,
