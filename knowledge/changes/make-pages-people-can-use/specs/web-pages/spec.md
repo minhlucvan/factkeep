@@ -50,7 +50,7 @@ If work can follow a page, a person who may write SHALL be able to start it on t
 ## ADDED Requirements
 
 ### Requirement: The head of a page says how it stands
-Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one box below that line and nowhere else. The line MUST NOT say that a page is approved if a person approved only an older version of it.
+Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one quiet line of its own below that, with the answers at its end, and nowhere else. Neither of the two lines repeats the other. The line MUST NOT say that a page is approved if a person approved only an older version of it.
 
 #### Scenario: One line says how a page stands
 - **WHEN** Ana opens a page that Ben approved, one that nobody approved, and one that only she wrote
@@ -59,15 +59,15 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 #### Scenario: Something new waits for a person
 - **GIVEN** a page that Ana approved, and a new value of an agent
 - **WHEN** Ana opens it
-- **THEN** the line says "Something new waits for you". The box shows the value that counts now beside the new one, who wrote it and when, with "Yes, take it" and "No". A reader sees both values and no button
+- **THEN** a line says who changed what and when, and who approved the page before. The value that counts now stands there struck through, with the new one beside it, and then "Yes, take it" and "No". A reader sees both values and no button
 
 #### Scenario: A page is out of date
 - **WHEN** a value changed that an approved page shows, and the page itself did not
-- **THEN** a box says "Out of date", what the page says, and what the newest is, with "Still right"
+- **THEN** a line says "Out of date", what the page says, and what the newest is, with "Still right"
 
 #### Scenario: A person says no
 - **WHEN** Ana presses "No"
-- **THEN** the same box asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
+- **THEN** a box in the same place asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
 
 #### Scenario: One line says where a page is saved
 - **WHEN** Ana opens a page that is a file in a folder
