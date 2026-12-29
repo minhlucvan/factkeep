@@ -423,6 +423,8 @@ pub struct SeenBy {
     pub pages: std::collections::BTreeMap<Key, factkeep_contract::CommitId>,
     /// What they put aside, by the key that it had then.
     pub aside: std::collections::BTreeMap<Key, super::PutAside>,
+    /// The day for which they took a task of theirs.
+    pub days: std::collections::BTreeMap<Key, String>,
 }
 
 /// Says that a person has looked. It is kept for this person alone, and is no fact.

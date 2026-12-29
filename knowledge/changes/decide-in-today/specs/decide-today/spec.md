@@ -22,6 +22,25 @@ For each thing that waits, a person who may approve SHALL get what a yes changes
 - **WHEN** the person looks at it
 - **THEN** that page is neither named nor counted
 
+#### Scenario: What waits for it, and where it is from
+
+- **GIVEN** a draft for which a second task waits, and a changed page that rests on another one
+- **WHEN** Ana looks at each
+- **THEN** the first names the task that it holds up, and the second the page that it is from
+- **AND** neither tells of a task or a page that Ana may not read
+
+#### Scenario: A draft for a closed place
+
+- **WHEN** Ana asks for a draft that would go to a place that is closed to them
+- **THEN** the answer is the same as for something that does not exist
+
+#### Scenario: Small changes come together
+
+- **GIVEN** three approved pages on which one agent changed only the stock, and one where it changed the text too
+- **WHEN** Ana looks at what waits
+- **THEN** the three come together, each with its own version and what was shown, and the fourth does not
+- **AND** what Ana put aside or may not read is in no group, and one change alone is none
+
 #### Scenario: Someone who may not approve
 
 - **WHEN** a person who may not approve asks for it
@@ -116,6 +135,18 @@ A person SHALL put aside something that waits until a day. It SHALL change nothi
 
 - **WHEN** Ana puts aside a page that waits for nothing, an older version, or names a day that is over
 - **THEN** it is refused, and nothing is kept
+
+### Requirement: A person takes a task for a day
+
+A person SHALL take a task of theirs for a day. Only they SHALL learn of it, and the task SHALL stay as it is.
+
+#### Scenario: A task for today
+
+- **GIVEN** a task of Tom that ends in two months
+- **WHEN** Tom takes it for today
+- **THEN** it stands in this week of Tom with that day, its last day is as before, and nobody else sees a change
+- **AND** when the day is over, it stands where its last day puts it
+- **AND** a task of someone else, one that is done and a day that is over are refused
 
 ### Requirement: A day that is over can be read
 

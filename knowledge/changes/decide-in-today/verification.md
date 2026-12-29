@@ -50,6 +50,19 @@ test the_morning_far_from_utc::sqlite ... FAILED
 test result: FAILED. 16 passed; 2 failed; 9 ignored; 0 measured; 0 filtered out
 ```
 
+`cargo test -p factkeep-team --no-fail-fast --test taking_back --test by_hand`, for groups, what a yes holds up, a draft for a closed place and a task for today. The code was written beside its tests, and these rules were switched off by hand for this run. That a draft for a closed place could be read one by one was a real fault of the version before.
+
+```text
+test a_task_for_today::memory ... FAILED
+test a_task_for_today::sqlite ... FAILED
+test a_draft_for_a_closed_place::memory ... FAILED
+test a_draft_for_a_closed_place::sqlite ... FAILED
+test small_changes_come_together::memory ... FAILED
+test what_waits_for_it_and_where_it_is_from::memory ... FAILED
+test what_waits_for_it_and_where_it_is_from::sqlite ... FAILED
+test small_changes_come_together::sqlite ... FAILED
+```
+
 **Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
 
 - `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.
@@ -64,6 +77,7 @@ test result: FAILED. 16 passed; 2 failed; 9 ignored; 0 measured; 0 filtered out
 
 ## Not run
 
+- The server and the command line since commit `1e703939`: days by the clock, `today.take`, `today/alike`, `from` and `holds_up` are written there and not compiled
 - The vault tests, which are ignored without their flag
 - `cargo xtask verify` as a whole
 - `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together

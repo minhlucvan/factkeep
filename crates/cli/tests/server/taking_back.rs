@@ -120,6 +120,40 @@ fn something_is_put_aside_and_comes_back() {
     assert_eq!(shop.waits(), json!(1), "nobody hides it from someone else");
 }
 
+/// Scenario: decide-today: A task for today
+#[test]
+fn a_task_is_taken_for_a_day() {
+    let shop = shop();
+    let ana =
+        json!({"tasks": [{"name": "call", "title": "Call the shop", "goal": "Ask", "for": "people/ana"}]});
+    let made = act(&shop.server, &shop.ana, "task.make", &ana).is(200).json();
+    let task = made["tasks"][0].clone();
+    let take = |key: &str, ask: &Value| act(&shop.server, key, "today.take", ask);
+    let ask = json!({"task": task, "day": "2999-01-04"});
+    let was = take(&shop.ana, &ask).is(200).json();
+    let days = || look(&shop.server, &shop.ana, "my-tasks").is(200).json()["days"].clone();
+    assert_eq!(days(), json!([ask]));
+    for (key, ..) in &shop.others {
+        assert_ne!(take(key, &ask).status, 200, "it is no task of theirs");
+        let theirs = look(&shop.server, key, "my-tasks");
+        assert!(theirs.status != 200 || theirs.json()["days"] == json!([]));
+    }
+    take(&shop.ana, &json!({"task": "sys/tasks/none", "day": "2999-01-04"})).refused(404, "not_found");
+    take(&shop.ana, &was["undo"]).is(200);
+    assert_eq!(days(), json!([]));
+}
+
+/// Scenario: decide-today: Small changes come together
+#[test]
+fn what_is_alike_is_only_for_one_who_decides() {
+    let shop = shop();
+    let alike = |key: &str| look(&shop.server, key, "today/alike");
+    assert_eq!(alike(&shop.ana).is(200).json(), json!({"groups": []}), "one change alone is no group");
+    let stock = &shop.others[3].0;
+    assert_ne!(alike(stock).status, 200);
+    assert_ne!(look(&shop.server, "no-key", "today/alike").status, 200);
+}
+
 /// Scenario: decide-today: The day before
 #[test]
 fn a_day_that_is_over() {

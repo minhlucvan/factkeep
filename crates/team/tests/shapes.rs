@@ -428,7 +428,7 @@ fn doing_tasks_by_hand() {
     agrees::<MyTasksAsk>(&[json!({"day": "2026-12-29"})]);
     agrees::<MyTasks>(&[json!({
         "this_week": [line()], "this_week_total": 1, "later": [line()], "later_total": 1, "asked": [line()],
-        "asked_total": 1, "done": [line()], "done_total": 1,
+        "asked_total": 1, "days": [{"task": "sys/tasks/1", "day": "2026-12-29"}], "done": [line()], "done_total": 1,
     })]);
     agrees::<NewWords>(&[json!({"version": 3, "by": "people/ana", "title": "t", "goal": "g"})]);
 }
@@ -478,8 +478,14 @@ fn deciding_with_what_changes() {
     agrees::<Waiting>(&[json!({
         "kind": "page", "key": "a", "version": 2, "title": "t", "by": "agents/writer", "at": AT, "before": 1,
         "changes": [{"property": "Shops", "before": "42", "after": "40"}], "more": 1, "reason": "r",
+        "from": [at()], "holds_up": [{"task": "sys/tasks/1", "title": "t", "for": "agents/writer"}],
         "reaches": [at()], "reaches_total": 1, "shown": HASH,
     })]);
+    let one = json!({"kind": "page", "key": "a", "version": 2, "title": "t", "at": AT, "more": 0, "reaches_total": 0});
+    agrees::<AllAlike>(&[json!({"groups": [{"by": "agents/stock", "properties": ["Stock"], "of": [one]}]})]);
+    let taken = json!({"task": "sys/tasks/1", "day": "2026-12-29"});
+    agrees::<TakeForDay>(&[taken.clone(), json!({"task": "sys/tasks/1"})]);
+    agrees::<WasTakenForDay>(&[with(taken, json!({"undo": {"task": "sys/tasks/1"}}))]);
     let aside = json!({"key": "a", "version": 2, "until": "2027-01-04"});
     agrees::<PutAside>(&[aside.clone(), at(), with(aside.clone(), json!({"offset": 420}))]);
     agrees::<WasPutAside>(&[with(aside.clone(), json!({"undo": at()}))]);

@@ -160,7 +160,8 @@ pub struct MyTasksAsk {
 /// The tasks of a person, each once, the first day first and those without a day last. At most 50 of each.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct MyTasks {
-    /// Those that end until Sunday or should have ended, and those that they have begun.
+    /// Those that end until Sunday or should have ended, those that they took for a day until Sunday, and those that they
+    /// have begun.
     pub this_week: Vec<Line>,
     /// How many there are.
     pub this_week_total: usize,
@@ -172,6 +173,9 @@ pub struct MyTasks {
     pub asked: Vec<Line>,
     /// How many there are.
     pub asked_total: usize,
+    /// Those of `this_week` and `later` that they took for a day that is not over, for themself alone.
+    #[serde(default)]
+    pub days: Vec<super::TakeForDay>,
     /// Their own that are done, the last one first.
     pub done: Vec<Line>,
     /// How many there are.

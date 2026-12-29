@@ -33,6 +33,12 @@ pub struct Waiting {
     /// Why whoever made it did so, in their words: the last words of the task.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reason: String,
+    /// What this version says that it rests on, at most 20. What this person may not read is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub from: Vec<Dependency>,
+    /// The tasks that cannot go on before a yes, at most 20. Those that this person may not see are left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holds_up: Vec<HeldUp>,
     /// The pages that rest on it and that a yes makes older than what they rest on, at most 20.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reaches: Vec<Dependency>,
@@ -42,6 +48,58 @@ pub struct Waiting {
     /// What was shown, for `page.decide`: a yes that names it counts only for that. Only a server gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shown: Option<String>,
+}
+
+/// A task that waits for a yes.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct HeldUp {
+    /// The task.
+    pub task: Key,
+    /// What a person calls it.
+    pub title: String,
+    /// Who does it, if that is said.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+}
+
+/// Small changes that wait and that a person can look at together.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct AllAlike {
+    /// The one with the most first. Whatever is in none stands in Today alone.
+    pub groups: Vec<Alike>,
+}
+
+/// Small changes of the same properties by one agent, at least two. There is no yes for a group: each one that a person
+/// ticks gets its own, with its own `version` and `shown`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Alike {
+    /// The agent.
+    pub by: String,
+    /// The properties that all of them change, and nothing else.
+    pub properties: Vec<String>,
+    /// All of them, the oldest first.
+    pub of: Vec<Waiting>,
+}
+
+/// Takes a task of one's own for a day. Only this person learns of it, and the task stays as it is.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TakeForDay {
+    /// The task.
+    pub task: Key,
+    /// The day, such as `2026-12-29`, by the clock of this person. Without one, it is taken for no day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day: Option<String>,
+}
+
+/// What was taken for a day, or not any more.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct WasTakenForDay {
+    /// What it is now.
+    #[serde(flatten)]
+    pub now: TakeForDay,
+    /// The request that takes it back.
+    pub undo: TakeForDay,
 }
 
 /// One place where two versions of a page differ.

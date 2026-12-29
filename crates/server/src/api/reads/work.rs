@@ -8,11 +8,11 @@ use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{Key, Word};
 use factkeep_review::{BlockShown, words_shown};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedFact, AcceptedList, Beginning, BriefAsk, BriefShown, Briefs, DayAsk, Doubt, Inbox,
-    LeftAsk, LeftFact, LeftList, Line, MandateAsk, MandateInWords, MandateList, MandateStory, MyTasks,
-    MyTasksAsk, PastDay, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList, RunStory,
-    RunsAsk, Story, Threads, ThreadsAsk, TipList, TipsAsk, ToolList, Tried, TryMandate, Waiting, WaitingAsk,
-    Wants, Way, WayAsk,
+    AcceptedAsk, AcceptedFact, AcceptedList, AllAlike, Beginning, BriefAsk, BriefShown, Briefs, DayAsk,
+    Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line, MandateAsk, MandateInWords, MandateList, MandateStory,
+    MyTasks, MyTasksAsk, PastDay, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList,
+    RunStory, RunsAsk, SeenBy, Story, Threads, ThreadsAsk, TipList, TipsAsk, ToolList, Tried, TryMandate,
+    Waiting, WaitingAsk, Wants, Way, WayAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -29,6 +29,7 @@ use crate::caller::Caller;
 use crate::listing::{PageLook, called, looks};
 use crate::map::{RuleOnMap, rules_for};
 use crate::members;
+use crate::refused::Refused;
 use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::routes::{inbox_of, queried_after};
 
@@ -53,8 +54,13 @@ pub(crate) async fn my_tasks(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<MyTasks> {
-    on(server, &caller, query, |_, caller, ask: &MyTasksAsk| {
-        Ok(block_on(caller.workspace.team.my_tasks(&caller.who, ask))?)
+    on(server, &caller, query, |server, caller, ask: &MyTasksAsk| {
+        // The login of a computer has the name of a person, and what they took for a day is for them alone.
+        let seen = match caller.key.is_own() {
+            true => server.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?,
+            false => SeenBy::default(),
+        };
+        Ok(block_on(caller.workspace.team.my_tasks(&caller.who, &seen, ask))?)
     })
     .await
 }
@@ -68,17 +74,47 @@ pub(crate) async fn today_one(
     on(server, &caller, query, |_, caller, ask: &WaitingAsk| {
         caller.must_see(&ask.key)?;
         let mut waiting = block_on(caller.workspace.team.waiting(&caller.who, ask))?;
-        waiting.reaches.retain(|one| caller.may_see(&one.key));
-        let what = &waiting.one.what;
-        waiting.shown = match block_on(desk(caller).artifact(&what.key, Some(what.version), None)) {
-            Ok(page) => Some(page.shown),
-            // What a mandate left can be a plain fact. It is decided on by its version alone.
-            Err(_) if waiting.one.kind == Wants::Stopped => None,
-            Err(refused) => return Err(refused.into()),
-        };
+        as_shown(caller, &mut waiting)?;
         Ok(waiting)
     })
     .await
+}
+
+/// The small changes that wait and that this person can look at together.
+pub(crate) async fn today_alike(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<AllAlike> {
+    on(server, &caller, query, |server, caller, _: &Nothing| {
+        let seen = match caller.key.is_own() {
+            true => server.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?,
+            false => SeenBy::default(),
+        };
+        let mut all = block_on(caller.workspace.team.alike(&caller.who, &seen))?;
+        for group in &mut all.groups {
+            group.of.retain(|one| caller.may_see(&one.one.what.key));
+            group.of.iter_mut().try_for_each(|one| as_shown(caller, one))?;
+        }
+        all.groups.retain(|group| group.of.len() > 1);
+        Ok(all)
+    })
+    .await
+}
+
+/// Leaves out what this person may not see, and says what is shown.
+fn as_shown(caller: &Caller, waiting: &mut Waiting) -> Result<(), Refused> {
+    waiting.reaches.retain(|one| caller.may_see(&one.key));
+    waiting.from.retain(|one| caller.may_see(&one.key));
+    waiting.holds_up.retain(|one| caller.may_see(&one.task));
+    let what = &waiting.one.what;
+    waiting.shown = match block_on(desk(caller).artifact(&what.key, Some(what.version), None)) {
+        Ok(page) => Some(page.shown),
+        // What a mandate left can be a plain fact. It is decided on by its version alone.
+        Err(_) if waiting.one.kind == Wants::Stopped => None,
+        Err(refused) => return Err(refused.into()),
+    };
+    Ok(())
 }
 
 /// A day of this person that is over.

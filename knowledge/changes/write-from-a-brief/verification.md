@@ -42,6 +42,7 @@ The same command: 28 passed, 0 failed, over memory and SQLite. The tests of `fac
 
 ## Not run
 
+- The server and the command line for a brief without a place: written, not compiled
 - The vault tests, which are ignored without their flag
 - `cargo xtask verify` as a whole
 - `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together
