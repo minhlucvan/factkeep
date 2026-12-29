@@ -42,6 +42,11 @@ The side list SHALL name Policies, Mandates and Members each as one entry, and e
 - **WHEN** they open the page of the mandates
 - **THEN** a button there begins a new one, and the menu of the page stops all of them
 
+#### Scenario: Kinds stand in Company
+- **GIVEN** a server that knows kinds of pages, one from Factkeep and one that a person made
+- **WHEN** a person opens Kinds at the side
+- **THEN** both stand below it with their own signs, and the menu of the one from Factkeep offers no other name and no trash
+
 ### Requirement: Several pages at hand
 The web app SHALL keep several pages open as tabs of its own, and SHALL show them only when there is more than one. They MUST be there after a reload of the same tab of the browser, and MUST NOT be kept anywhere else.
 

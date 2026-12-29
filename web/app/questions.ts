@@ -62,6 +62,8 @@ export const KEYS = "/v1/keys";
 export const belowOf = (key: string): string => rowsOf({ in: key });
 /** The policies, and what always needs a person. */
 export const TRUST = "/v1/trust";
+/** The kinds of pages, each with its look. */
+export const KINDS = "/v1/kinds";
 /** What a person approved ahead of time. */
 export const MANDATES = "/v1/mandates";
 const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;

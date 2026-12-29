@@ -797,6 +797,9 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
 
+/** One kind of pages, as the list at the side needs it. The server says more, which the page of the kinds reads. */
+export type KindAtSide = { key: string; name: string; icon?: string; color?: string; from: "factkeep" | object; pages: number };
+
 /** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
 export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };
 

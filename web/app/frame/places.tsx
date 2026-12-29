@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import type { Places as Answer } from "../../client/shapes.ts";
+import type { KindAtSide, Places as Answer } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Deep, DropLine, Row } from "../../design/row.tsx";
 import { lookOf } from "../looks.ts";
-import { folderAddress, placeIn, placesIn } from "../questions.ts";
+import { folderAddress, KINDS, placeIn, placesIn } from "../questions.ts";
 import { usePlace } from "../place.ts";
 import { useAnswer, useGoing, useOpening, useSpace, type Place } from "../using.tsx";
-import { isMandate, mandateAddress, mandateAt, namesIn } from "../words.ts";
+import { isMandate, isUnknown, mandateAddress, mandateAt, namesIn } from "../words.ts";
 import { useOrdering, type Moves, type Over } from "./ordering.ts";
 import type { OnePlace } from "./place-items.ts";
 import { usePlaceMenu } from "./place-menu.tsx";
@@ -25,14 +25,17 @@ const SKILLS = "skills";
 const POLICIES = "policies";
 /** Folders with what agents may do without asking. They have a page of their own too. */
 const MANDATED = "mandates";
+/** What each kind of pages is. All of them have one page, and each has its own. */
+const KIND = "types";
 /** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "Members". */
-export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, SKILLS, "agents"].includes(key);
-const OWN: Readonly<Record<string, string>> = { [POLICIES]: "/trust", [MANDATED]: "/trust?mandates" };
+export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, KIND, SKILLS, "agents"].includes(key);
+const OWN: Readonly<Record<string, string>> = { [POLICIES]: "/trust", [MANDATED]: "/trust?mandates", [KIND]: "/kinds" };
 /** Where the way at the top leads for a place above. */
 export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
 /** Which place of the space is open now, also one that has a page of its own. */
 export function hereOf({ path, query }: Pick<Place, "path" | "query">): string | null {
   if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
+  if (path === OWN[KIND]) return KIND;
   return path.startsWith("/trust/") ? mandateAt(path.slice("/trust/".length)) : placeIn(path, query);
 }
 
@@ -149,7 +152,7 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
 }
 
 /** What stands in Company. Factkeep itself reads these places, so they stay where they are. */
-const FIXED: readonly string[] = [COMPANY, POLICIES, MANDATED, SKILLS];
+const FIXED: readonly string[] = [COMPANY, POLICIES, MANDATED, KIND, SKILLS];
 
 /** The dots, the plus and the right click of a row. All of them open the one menu of the list. */
 export function useRowMenu(one: OnePlace, onNew?: () => void) {
@@ -158,7 +161,7 @@ export function useRowMenu(one: OnePlace, onNew?: () => void) {
   const { newPage } = useOpening();
   const { go } = useGoing();
   const { key, name } = one;
-  const asked = { ...one, isFixed: FIXED.includes(key), isMandate: isMandate(key) };
+  const asked = { ...one, isFixed: one.isFixed ?? FIXED.includes(key), isMandate: isMandate(key) };
   const makes = ({ altKey }: { altKey: boolean }) => {
     // A mandate begins with a sentence, and stands in the list only after a yes.
     if (key === MANDATED || isMandate(key)) return go("/trust?new");
@@ -192,24 +195,61 @@ export function useRowMenu(one: OnePlace, onNew?: () => void) {
   };
 }
 
-const NAMES: Readonly<Record<string, string>> = { [COMPANY]: "Handbook", [POLICIES]: "Policies", [MANDATED]: "Mandates", [SKILLS]: "Skills" };
+const NAMES: Readonly<Record<string, string>> = { [COMPANY]: "Handbook", [POLICIES]: "Policies", [MANDATED]: "Mandates", [KIND]: "Kinds", [SKILLS]: "Skills" };
 /** What holds for everybody: the handbook, the policies, the mandates, and what every agent can do. Policies and mandates
  * stand there before the first of them, because this is where one makes them. */
 export function Company() {
   const { value } = useAnswer<Answer>(placesIn(""));
+  const kinds = useAnswer<{ kinds: KindAtSide[] }>(KINDS);
   if (!value) return null;
   const shown = FIXED.flatMap((key) => {
     const one = value.places.find((one) => one.key === key);
+    // A server that knows no kinds has at most a folder of this name.
+    if (key === KIND && !kinds.value) return one && isUnknown(kinds.why) ? [one] : [];
     return one ? [one] : key in OWN ? [{ key, page: null, below: 0, is_collection: false, written: null } satisfies Listed] : [];
   });
   return (
     <>
       <h2>Company</h2>
       <ul>
-        {shown.map((one) => (
+        {shown.map((one) => one.key === KIND && kinds.value ? <Kinds key={KIND} all={kinds.value.kinds} /> : (
           <Item key={one.key} one={one} name={one.page?.title ?? NAMES[one.key] ?? one.key} depth={0} />
         ))}
       </ul>
     </>
+  );
+}
+
+/** What a row says of each kind. Those that Factkeep brings keep their name and stay. */
+export const kindRows = (all: readonly KindAtSide[]) =>
+  all.map(({ key, name, icon, color, from }) => ({ key, name, look: lookOf(key, { ...(icon !== undefined && { icon }), ...(color !== undefined && { color }) }), isFixed: from === "factkeep" }));
+
+/** All kinds of pages, and each of them below. What a new page begins with and the views of a kind are no pages to read,
+ * so they do not stand here. */
+function Kinds({ all }: { all: readonly KindAtSide[] }) {
+  const { place, link } = useGoing();
+  const here = hereOf(place);
+  const [isShown, setShown] = useState(here?.startsWith(`${KIND}/`) ?? false);
+  return (
+    <li>
+      <Row look={lookOf(KIND, null)} name="Kinds" inside={all.length ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(OWN[KIND]!)} isHere={here === KIND} />
+      {isShown && (
+        <ul>
+          {kindRows(all).map((one) => (
+            <Kind key={one.key} one={one} isHere={here === one.key} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function Kind({ one, isHere }: { one: ReturnType<typeof kindRows>[number]; isHere: boolean }) {
+  const { link } = useGoing();
+  const menu = useRowMenu({ key: one.key, name: one.name, isFolder: false, isFixed: one.isFixed });
+  return (
+    <li>
+      <Row look={one.look} name={one.name} depth={1} {...link(folderAddress(one.key))} isHere={isHere} {...menu} />
+    </li>
   );
 }
