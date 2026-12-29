@@ -106,3 +106,10 @@ A button in the bar SHALL open a panel beside every page, with its contents, its
 #### Scenario: The panel shows who changed a page
 - **WHEN** Ana presses "History"
 - **THEN** all versions stand there, the newest first, with who and when, and a press opens one. Escape closes the panel, and the keyboard is on its button again
+
+### Requirement: A row opens beside its table
+A press on a row of a table, a board, a list, cards or a calendar SHALL open its page beside them, with how it stands, its properties and its text. The address SHALL name both, so a reload and a link show the same. A new tab gets the page itself.
+
+#### Scenario: A row opens beside its table
+- **WHEN** Ana presses "Black Krim" in the table of the varieties
+- **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large

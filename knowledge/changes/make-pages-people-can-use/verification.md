@@ -58,6 +58,16 @@ Error: Cannot find module './panel.tsx' imported from web/app/page/panel.test.ts
      Tests  2 failed | 3 passed (5)
 ```
 
+### A row beside its table, from 2.4
+
+```text
+$ pnpm exec vitest run app/folder/beside
+Error: Cannot find module './beside.ts' imported from web/app/folder/beside.test.ts
+     Tests  no tests
+```
+
+In the browser it did not open in a folder where nobody has written yet: `["?beside=varieties%2Fblack-krim","",5]`, with no page beside. The walk `a_row_opens_beside_its_table` holds that.
+
 ## Green
 
 ### The window for a new page, from 1.1
@@ -94,6 +104,13 @@ $ pnpm exec vitest run app/page/panel
 ```
 
 The graph of the server does not know a link that stands in a property. The page adds its own, so "This page links to" is whole. "Pages that link here" lacks such pages until the server counts them.
+
+### A row beside its table, from 2.4
+
+```text
+$ pnpm exec vitest run app/folder/beside
+     Tests  3 passed (3)
+```
 
 ## Not run
 

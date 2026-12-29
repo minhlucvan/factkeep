@@ -4,6 +4,7 @@ import type { Doc, Graph, GraphLine, GraphThing, Page } from "../../client/shape
 import { SignButton } from "../../design/button.tsx";
 import { Tabs } from "../../design/tabs.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
+import { withBeside } from "../folder/index.tsx";
 import { VersionLines, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { folderAddress, graphOf, versionAddress } from "../questions.ts";
@@ -23,18 +24,24 @@ const kept: { isOpen: boolean; tab: TabId } = { isOpen: false, tab: "contents" }
 
 type Panel = { isOpen: boolean; tab: TabId; onTab: (tab: TabId) => void; turn: () => void; close: () => void; button: RefObject<HTMLButtonElement | null> };
 
-/** Whether the panel of this page is open. Where it lies over the page, it is open only for the page that it was opened on. */
-export function usePanel(page: string): Panel {
+/** Whether the panel of this page is open. Where it lies over the page, it is open only for the page that it was opened on.
+ * Another page that is open beside this one has its room, until somebody asks for the panel. */
+export function usePanel(page: string, isTaken = false): Panel {
+  const { place, go } = useGoing();
   const isNarrow = useIsNarrow();
   const button = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState({ ...kept, page: "" });
-  const isOpen = now.isOpen && (!isNarrow || now.page === page);
+  const isOpen = now.isOpen && !isTaken && (!isNarrow || now.page === page);
   const set = (next: Partial<typeof kept>) => setNow({ ...Object.assign(kept, next), page });
   return {
     isOpen,
     tab: now.tab,
     onTab: (tab) => set({ tab }),
-    turn: () => set({ isOpen: !isOpen }),
+    turn: () => {
+      const alone = isTaken ? withBeside(place, undefined) : undefined;
+      if (alone) go(alone, "instead");
+      set({ isOpen: !isOpen });
+    },
     close: () => {
       set({ isOpen: false });
       button.current?.focus();

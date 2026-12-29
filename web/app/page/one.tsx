@@ -1,31 +1,33 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps, ValueWaits } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Face, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, calledIn, hasWords, LinkedContext, linkedIn, OUTSIDE, partsOf, said, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, besideIn, hasWords, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, valueOf, versionsOf } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
-import { isMandate, nameInWords, nameOf, parents, placeName, whyOf } from "../words.ts";
+import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
+import { PageBeside } from "./beside.tsx";
 import { Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { Title } from "../../design/title.tsx";
 import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
-import { AllHere, InTheTrash, isPolicy, usePolicy, WasThen } from "./holding.tsx";
+import { AllHere, InTheTrash, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
+import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
@@ -33,9 +35,10 @@ import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { storedAddress, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
-import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
+import { rowsIn } from "./properties.tsx";
 import { useStill } from "./still.ts";
 import { Under } from "./under.tsx";
+import { WithProperties } from "./with-properties.tsx";
 import "./page.css";
 
 type Editor = typeof import("./editor/index.tsx");
@@ -49,7 +52,8 @@ const seen = (query: URLSearchParams): number | undefined => {
 
 /** A page: its title, its properties, whether one can trust it, its text to write in, and what lies in it. Where nobody
  * has written yet, all of that is empty, and the first words make the page. */
-export function OnePage({ place, query }: { place: string; query: URLSearchParams }) {
+export function OnePage({ place, query: asked }: { place: string; query: URLSearchParams }) {
+  const { beside, rest: query } = useMemo(() => besideIn(asked), [asked]);
   const { me } = useSpace();
   const version = seen(query);
   const { one: own, isKnown, why: whyNoPlace, isFresh: isBesideFresh, at: besideAt } = usePlace(place);
@@ -86,10 +90,10 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
     if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
     wasHere.current = false;
   }, [isDrawn]);
-  if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
-  if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
+  if (page) return <Written page={page} title={title} look={look} way={way} query={query} beside={beside} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
+  if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} beside={beside} isNew />;
   return (
-    <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
+    <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />} side={beside && <PageBeside key={beside} place={beside} />}>
       <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
       {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isMandate(place) && version === undefined} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
@@ -107,18 +111,6 @@ function Leaving({ onLeave }: { onLeave: (isHere: boolean) => void }) {
 
 /** Where Factkeep keeps what is no page, such as a mandate or the rule of a folder. Nobody can write a page there. */
 const isOurs = (place: string): boolean => place === "sys" || place.startsWith("sys/");
-
-/** Tells the server once for each version that this person has it before them. */
-function useLooked(place: string, version: number | undefined, at: Commit | undefined): void {
-  const space = useSpace();
-  const told = useRef("");
-  useEffect(() => {
-    const which = `${version} ${place}`;
-    if (version === undefined || at === undefined || told.current === which) return;
-    told.current = which;
-    void space.looked(place, at, [TODAY]);
-  }, [space, place, version, at]);
-}
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
 
@@ -142,9 +134,9 @@ const noPage = (key: string, title: string): PageShown => ({
   only_words_of_folder: false,
 });
 
-type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
+type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; beside?: string | undefined; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
 
-function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofWork, waits, onShow }: Own) {
+function Written({ page, title, look: lookOfPage, way, query, beside, isNew = false, ofWork, waits, onShow }: Own) {
   const space = useSpace();
   const { go } = useGoing();
   const telling = useTelling();
@@ -167,23 +159,9 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
   const { writing, left, why: whyNoText } = useWriting(space, page, writes, editor);
-  const touched = [...(isPolicy(key) ? [TRUST, TODAY] : []), pageOf(key), versionsOf(key), besidesOf(key), belowOf(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
+  const touched = [...touchedIn(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
 
-  /** Does one thing, once, and says if it did not work. */
-  const isBusy = useRef(false);
-  const does = async <Value,>(path: string, body: unknown, also: readonly string[] = []): Promise<Value | undefined> => {
-    if (isBusy.current) return undefined;
-    isBusy.current = true;
-    try {
-      return await space.act<Value>(path, body, [...touched, ...also]);
-    } catch (error) {
-      tell(whyOf(error));
-      return undefined;
-    } finally {
-      isBusy.current = false;
-    }
-  };
-
+  const does = useDoes(touched);
   const open = (link: string) => {
     const to = Object.hasOwn(page.links, link) ? page.links[link] : undefined;
     const way = to && whereTo(to);
@@ -239,7 +217,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     forPrograms(key),
     ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
-  const panel = usePanel(key);
+  const panel = usePanel(key, beside !== undefined);
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
@@ -291,7 +269,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   }, [text, writing, editor]);
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
   return (
-    <Page look={look} title={title} way={way} tools={tools} side={panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
+    <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
@@ -428,50 +406,3 @@ const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | 
   const [above, last] = [parents(key).at(-1), way.at(-1)];
   return above === undefined || !last ? undefined : { key: above, name: last.name };
 };
-
-type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
-
-/** The properties, with what the folder around the page says of them. */
-function WithProperties({ page, way, adding, onAdding, touched, does }: { page: PageShown; way: Own["way"]; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does }) {
-  const space = useSpace();
-  const { key } = page;
-  const place = parents(key).at(-1);
-  const { value: around } = useAnswer<Rows>(place ? rowsOf({ in: place, limit: 1 }) : null);
-  /** Those that this person made here. The folder knows one as soon as a page has a value for it. */
-  const [made, setMade] = useState<readonly Column[]>([]);
-  const columns = useMemo(() => withNew(around?.columns ?? [], made), [around, made]);
-  const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
-  const { value: called } = useAnswer<Called>(calledOf(linked));
-  const { tell, say } = useTelling();
-  const put = async (column: Column, was: Held, now: Held) => {
-    await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
-    if (!place || !around || !made.includes(column)) return;
-    // The server describes no property that no page has, so its kind comes behind its first value. The value stands,
-    // also if this does not work.
-    const what = { type: { property: `field:${column.name}`, type: column.kind } };
-    try {
-      await space.act<ChangedCollection>("/v1/do/collection.change", { in: place, ...(around.saw !== null && { saw: around.saw }), what }, [rowsOf({ in: place, limit: 1 }), belowOf(place)]);
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
-  /** The place keeps the name, so all its pages have it. No page is written anew. */
-  const rename = async (column: Column, name: string, before = calledIn(column), saw = around?.saw ?? null) => {
-    const done = await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(saw !== null && { saw }), what: { rename: { property: column.id, name } } }, [rowsOf({ in: place!, limit: 1 }), belowOf(place!)]);
-    if (done) say({ says: `${before} is called ${name} now.`, undo: () => void rename(column, before, name, done.saw ?? null) });
-  };
-  const take = async (name: string, { what, version, held }: ValueWaits, yes: boolean) => {
-    const before = page.properties.list.find((one) => one.name === name)?.held ?? null;
-    if (!(await does("/v1/do/value.take", { key, saw: page.version, name, what, version, yes }, [valueOf(key, name)]))) return;
-    const words = said(held, "words") || "nothing";
-    if (!yes) return say({ says: `You said no to ${words}.` });
-    say({ says: `${nameInWords(name)} is ${words} now.`, undo: () => void does("/v1/do/page.set", { key, ...(place && { in: place }), name, was: held, now: before }, [valueOf(key, name)]) });
-  };
-  /** It is on this page until it has a value, and then the folder has it. */
-  const add = (name: string, kind: Kind) => setMade([...made, { name, id: name, called: name, kind }]);
-  return (
-    <LinkedContext value={called?.names ?? {}}>
-      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} renaming={place && around ? { place: way.at(-1)?.name ?? placeName(place), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
-    </LinkedContext>
-  );
-}

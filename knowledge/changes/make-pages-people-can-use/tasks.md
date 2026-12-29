@@ -13,7 +13,7 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 - [x] 2.1 One line of state, and one box for what waits. `pnpm test`
 - [x] 2.2 Properties with who wrote each value at the end of the line, the menu of a name, and the small window of a value. `pnpm test`
 - [x] 2.3 The panel: contents, links, history. `pnpm test`
-- [ ] 2.4 A row opens beside its table, and then as a page. `pnpm test`
+- [x] 2.4 A row opens beside its table, and then as a page. `pnpm test`
 
 ## 3. Comments and parts
 
