@@ -4,6 +4,10 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- The app no longer goes blank when someone opens many pages quickly in Safari, which refuses more than 100 changes of its history in 10 seconds.
+
 ## [0.2.0] - 2026-12-29
 
 The app looks new, and people can do most of their work in it. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how.

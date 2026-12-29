@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { changeHistory } from "./history.ts";
+
 /** What moves in the frame. It takes the keyboard on a new page, so that its keys move the page. */
 const page = (): HTMLElement | null => document.getElementById("scroll");
 export const toPage = (): void => page()?.focus({ preventScroll: true });
@@ -74,14 +76,14 @@ export class Heights {
 
   /** Keeps the heights as long as the app is there. Gives what ends that. */
   watch(): () => void {
-    if (!stateNow()) history.replaceState(this.fresh(), "");
+    if (!stateNow()) changeHistory("replaceState", this.fresh());
     const moved = ({ target }: Event) => {
       const now = stateNow();
       if (now && target === page()) this.#tops.set(now.id, page()?.scrollTop ?? 0);
     };
     const leave = () => {
       const now = stateNow();
-      if (now) history.replaceState({ ...now, top: this.#tops.get(now.id) ?? now.top ?? 0 }, "");
+      if (now) changeHistory("replaceState", { ...now, top: this.#tops.get(now.id) ?? now.top ?? 0 });
     };
     document.addEventListener("scroll", moved, { capture: true, passive: true });
     addEventListener("pagehide", leave);
