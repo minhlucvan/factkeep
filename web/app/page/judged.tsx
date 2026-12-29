@@ -72,7 +72,8 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const made = useMadeIn(page, of, review);
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made ? void approve() : setWanted(version));
-  const state = <State isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
+  const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <Above
       page={asked}
