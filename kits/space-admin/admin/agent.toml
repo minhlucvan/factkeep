@@ -1,0 +1,3 @@
+place = "writes"
+window = false
+runs = "plugins/dsh"

@@ -238,7 +238,7 @@ fn an_order_replaces_nothing_that_cannot_be_read() {
     let server = folder.serve();
     let ana = Who(&server, key);
     ana.write(&[("a", "x"), ("b", "x")]);
-    for (saw, data) in [(None, json!({"views": "Low"})), (Some(1), json!({"format": 4, "views": []}))] {
+    for (saw, data) in [(None, json!({"views": "Low"})), (Some(1), json!({"format": 5, "views": []}))] {
         let artifact = json!({"_artifact": {"title": "The views of teas", "body": {"json": data}}});
         let made = json!([{"key": "teas/collection.views", "saw": saw, "artifact": artifact}]);
         server.post(&ana.1, "/v1/team/push", &json!({"artifacts": made})).is(200);

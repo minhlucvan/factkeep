@@ -9,6 +9,7 @@ use factkeep_contract::{
 
 use crate::artifact::{Approval, about, approval, artifacts, by_a_person, that_stand, verdicts};
 use crate::power::{has_power, yes_counts};
+use crate::tips::Verdicts;
 
 mod amounts;
 mod nested;
@@ -242,6 +243,42 @@ impl<'a> Past<'a> {
             decisions: until(self.decisions),
             rulings: until(self.rulings),
         }
+    }
+
+    /// The newest version with a yes that counts where the fact stands: one of a person, or the word of a mandate. This is
+    /// the rule for what stands for approved, on the page, in Today and in a file outside.
+    ///
+    /// [`Approval::Never`] means that nobody ever said yes to any version, wherever the fact stood. If yeses were taken
+    /// back or do not count here, it is [`Approval::TakenBack`]. A yes to the trash names the version that is in it.
+    #[must_use]
+    pub fn approval(self) -> Approval {
+        let Some(newest) = self.versions.last() else { return Approval::Never };
+        let said = verdicts(self.versions, self.decisions, by_a_person);
+        let mut versions = self.versions.iter().rev().map(|record| record.version);
+        if let Some(version) = versions.find(|version| self.is_yes(&said, *version)) {
+            return Approval::Version(version);
+        }
+        let is_about_it = |record: &Record| about(record, newest).is_some();
+        let was_yes = |record: &&Record| {
+            by_a_person(record)
+                && matches!(Review::read(&record.fact), Some(Ok(Review { act: Act::Approve, .. })))
+        };
+        let was_accepted =
+            |record: &&Record| Ruling::read(&record.fact).is_some_and(|ruling| ruling.accepted);
+        let ever = self.decisions.iter().filter(was_yes).any(is_about_it)
+            || self.rulings.iter().filter(was_accepted).any(is_about_it);
+        if ever { Approval::TakenBack } else { Approval::Never }
+    }
+
+    /// Whether this version has a yes that counts where the fact stands: see [`Past::approval`].
+    #[must_use]
+    pub fn has_a_yes(self, version: Version) -> bool {
+        self.is_yes(&verdicts(self.versions, self.decisions, by_a_person), version)
+    }
+
+    fn is_yes(self, said: &Verdicts, version: Version) -> bool {
+        said.get(&version).is_some_and(|(act, _)| *act == Act::Approve)
+            || accepted_by(version, self).is_some()
     }
 
     /// The newest version that counts: one that a person approved, that a mandate accepted, or that nobody had to decide

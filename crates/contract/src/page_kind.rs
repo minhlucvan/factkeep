@@ -14,6 +14,9 @@ pub struct PageKind {
     /// What it does, in the order that people see.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub does: Vec<Sentence>,
+    /// What must hold on each of its pages. One counts only in a version that a person approved.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<KindCheck>,
     /// The agents and mandates that work with it. It gives them no right.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub works: Vec<Key>,
@@ -23,6 +26,18 @@ pub struct PageKind {
     /// The ready-made set that it came with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set: Option<String>,
+}
+
+/// Something that must hold between the values of one page.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindCheck {
+    /// Never changes, and is never used again in this kind.
+    pub id: String,
+    /// What whoever breaks it reads, such as "A visit ends after it begins."
+    pub words: String,
+    /// A formula that gives yes or no, such as `{p-2} > {p-1}`, with the ids of properties in braces.
+    pub holds: String,
 }
 
 /// One thing that a kind does, in the words of a person.
@@ -121,6 +136,8 @@ pub enum Whom {
 impl PageKind {
     /// The most sentences of one kind.
     pub const MOST_DOES: usize = 50;
+    /// The most checks of one kind.
+    pub const MOST_CHECKS: usize = 50;
     /// The most agents and mandates of one kind.
     pub const MOST_WORKS: usize = 50;
     /// The most letters of a sentence.
@@ -140,6 +157,20 @@ impl PageKind {
         };
         most("sentences", self.does.len(), Self::MOST_DOES)
             .or_else(|| most("agents and mandates", self.works.len(), Self::MOST_WORKS))
+            .or_else(|| most("checks", self.checks.len(), Self::MOST_CHECKS))
+            .or_else(|| {
+                let twice = |at: usize, id: &str| self.checks[..at].iter().any(|other| other.id == id);
+                let found = self.checks.iter().enumerate().find(|(at, one)| twice(*at, &one.id));
+                found.map(|(_, one)| format!("the check `{}` is there twice: give one another id", one.id))
+            })
+            .or_else(|| {
+                let is_wrong = |one: &&KindCheck| {
+                    let long = one.words.chars().count();
+                    one.words.trim().is_empty() || long > Self::MOST_WORDS || one.holds.trim().is_empty()
+                };
+                let help = "a check says in 1 to 500 letters what must hold, and has a formula";
+                self.checks.iter().find(is_wrong).map(|_| help.to_owned())
+            })
             .or_else(|| {
                 let twice =
                     |at: usize, one: &Sentence| self.does[..at].iter().any(|other| other.id == one.id);

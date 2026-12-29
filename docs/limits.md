@@ -100,7 +100,8 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
-- **A file does not say whether a person said yes to it.** It gets each change of its page, also one that still waits for a yes or was refused. So do not sell, send or decide by a file alone: [look at the page first](folder.md#5-keep-both-in-step).
+- **A file does not say whether a person said yes to it.** That of an approved page gets [only approved text](folder.md#which-text-a-file-has). But a page that nobody ever approved gives its file the newest text, and what somebody typed into a file stays there. So before you sell, send or decide by a file alone, look at the page.
+- **An older program does not know this.** Up to 0.2.0 it writes each new text into the file, also one that waits. Update it on each computer that keeps the folder in step, and update the server first: an older server does not take what the new program says about files with the approved text. The rounds are good all the same.
 - **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, one that is a single plain word such as `password: teapotlid`, or one in a picture leaves the folder if the rule names that file.
 - **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
 - **No link comes in,** also not one that stays inside the folder.
@@ -111,9 +112,10 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
+- To give a file only approved text costs a little time where many answers are new. Measured once on one Mac with 5,000 notes and a server on the same computer: a round that finds nothing new took 0.2 to 0.5 seconds, and 0.2 to 0.3 with version 0.2.0. The first round after the update took 0.6 seconds, and one after 5,000 answers at once 1.7 seconds instead of 0.8.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files. **Nobody has looked at [an Obsidian vault in step](folder.md#an-obsidian-vault) in the Obsidian program yet.**
 - **A dry round does not foresee a value that its kind refuses.** With `--dry-run`, such a file still counts as one that would be sent. The real round does not write its page. The file stays as it is on your computer, and the round names it and says which value does not fit.
-- **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
+- **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, wait for a yes or have a text that nobody approved, no page of the folder says anything.
 - **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
 - **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
 - **A picture inside a note is not shown in the app.** `![[teapot.png]]` stays as these words, and so does another note that is put into a page this way. A link to a heading that is not there opens the page at its top.

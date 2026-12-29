@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FACTKEEP = ROOT / "target/debug/factkeep"
+FACTKEEP = Path(os.environ.get("FACTKEEP_PROGRAM", ROOT / "target/debug/factkeep"))
 REPORT = "# Order milk\n\nMilk is enough for a few days. The best month was 2026-05.\n"
 asked = []
 kill = False

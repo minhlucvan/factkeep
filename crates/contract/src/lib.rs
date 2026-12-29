@@ -38,6 +38,7 @@ mod time;
 mod tip;
 pub mod tree;
 mod types;
+mod view;
 pub mod wire;
 
 pub use access::{Access, Level, WrongAccess};
@@ -67,10 +68,12 @@ pub use mandate::{
 };
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use message::{Halt, Heard, Message, Saying};
-pub use page_kind::{KindRule, PageKind, Sentence, Then, When, Whom, beginning_of, kind_of_beginning};
+pub use page_kind::{
+    KindCheck, KindRule, PageKind, Sentence, Then, When, Whom, beginning_of, kind_of_beginning,
+};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
-pub use property::{Choice, Means, Property};
+pub use property::{AddUp, Choice, FromPages, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
@@ -91,3 +94,7 @@ pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
 pub use tree::{Change, Entry, Pointer, Spot, Still};
 pub use types::{TYPE_WORD, is_type, type_at, type_name};
+pub use view::{
+    Each, Given, Look, ReadFrom, Show, ViewAsk, ViewFile, ViewNamed, ViewNamedThere, ViewNames, ViewRead,
+    ViewSetting, ViewSort, ViewWork, WorkHow,
+};

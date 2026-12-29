@@ -4,22 +4,25 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 
 ## 1. Is the shape right?
 
-- [ ] 1.1 Write ten screens that companies would ask for as files, before any code: what to order, a morning screen, a sales pipeline, open invoices by month, a content calendar, the state of all policies, workload by person, a stock chart, three numbers on a page, a project page. Count how many need a script. File: `design.md`
-- [ ] 1.2 **Stop.** With fewer than six of ten, the shape is wrong. Show the owner
+- [x] 1.1 Write ten screens that companies would ask for as files, before any code: what to order, a morning screen, a sales pipeline, open invoices by month, a content calendar, the state of all policies, workload by person, a stock chart, three numbers on a page, a project page. Count how many need a script. File: `design.md`
+- [x] 1.2 **Stop.** With fewer than six of ten, the shape is wrong. Show the owner. It was eight, so nothing stopped
 
 ## 2. The data
 
-- [ ] 2.1 A formula: reading, working out, units, missing values, circles. Failing test first, also with random formulas. File: new `crates/core/src/formula.rs`. Test: `cargo test -p factkeep-core formula`
-- [ ] 2.2 Worked-out properties in a kind, and refused by hand at every way in. Files: `crates/contract/src/property.rs`, `crates/core/src/page_kinds.rs`. Test: `cargo test -p factkeep --test server computed::`
+- [x] 2.1 A formula: reading, working out, units, missing values, circles. Failing test first, also with random formulas. File: new `crates/core/src/formula.rs`. Test: `cargo test -p factkeep-core formula`
+- [x] 2.2a Worked-out properties and checks of a kind, as shapes and as a pure rule. Files: `crates/contract/src/property.rs`, `crates/contract/src/page_kind.rs`, `crates/core/src/formula/kinds.rs`, `crates/core/src/fitting.rs`. Test: `cargo test -p factkeep-core`
+- [ ] 2.2b The same rule at every way in: `settled` where a kind is stored, `unfit_checks` beside `unfit_changes`. Files: `crates/app/src/kinds.rs`, `crates/server/src/properties.rs`, `crates/team/src/writing.rs`. Test: `cargo test -p factkeep --test server computed::`
 - [ ] 2.3 The index keeps a copy, and rules see a change. Files: `crates/server/src/index`, `crates/core/src/kind_rules.rs`. Test: `cargo test -p factkeep-team --test kind_rules`
 
 ## 3. The view
 
-- [ ] 3.1 The shape of `view.toml`. File: new `crates/contract/src/view.rs`. Test: `cargo test -p factkeep-contract --lib`
-- [ ] 3.2 What is wrong with a view, in words and with its line. Failing test first. File: new `crates/core/src/views.rs`. Test: `cargo test -p factkeep-core views`
+- [x] 3.1 The shape of `view.toml`. File: new `crates/contract/src/view.rs`. Test: `cargo test -p factkeep-contract --lib`
+- [x] 3.2 What is wrong with a view, in words and with its line. Failing test first. File: new `crates/core/src/views.rs`. Test: `cargo test -p factkeep-core views`
 - [ ] 3.3 Reading and working out with the rights of the reader. Failing tests first: another account, a hidden place, a kept answer, a past day. File: new `crates/app/src/views.rs`. Test: `cargo test -p factkeep-app --test views`
 - [ ] 3.4 **Stop.** Somebody who did not write 3.3 tries to see through a view what they may not read
 - [ ] 3.5 The doors: `view.guide`, `view.try`, `view.save`, `view.answer`, `view.approve`, `view.switch`, also over MCP. Test: `cargo test -p factkeep --test server views::`
+- [ ] 3.6 How a value went over time, after 3.3 and before 3.4. Failing tests first: every case in the design, each point against a past view, and never more than the history of a page shows. File: new `crates/core/src/views/over.rs`. Test: `cargo test -p factkeep-core views::over`
+- [ ] 3.7 "Only for me", after 3.5. Failing test first: nobody else sees it, and it says "Yours"
 
 ## 4. For people
 

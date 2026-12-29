@@ -2,11 +2,14 @@
 //!
 //! Nothing of this stands in a space until somebody changes it there. So a space from before opens as it was.
 
+use std::collections::BTreeSet;
+
 use factkeep_contract::{
-    Artifact, Choice, Collection, Color, FieldKind, Key, KindRule, Mandate, Pointer, Property, Sentence,
-    Then, When, Whom, type_at,
+    Artifact, Choice, Collection, Color, FieldKind, Key, KindCheck, KindRule, Mandate, Pointer, Property,
+    Sentence, Then, When, Whom, type_at,
 };
 
+use crate::formula::reading::ids_in;
 use crate::hints::OF_VAULT;
 
 /// A kind that comes with Factkeep.
@@ -227,6 +230,45 @@ pub fn counting<'a>(now: &'a Collection, approved: Option<&Collection>) -> Vec<&
     now.kind.does.iter().filter(|one| one.on).filter(is_approved).collect()
 }
 
+/// The checks of a kind that count: exactly the same as a person approved, with all that they ask. So nobody can keep
+/// others from writing with a check that no person said yes to.
+///
+/// Give both with the things that come with Factkeep: see [`with_standard`].
+#[must_use]
+pub fn checks_that_count<'a>(now: &'a Collection, approved: Option<&Collection>) -> Vec<&'a KindCheck> {
+    let Some(then) = approved else { return Vec::new() };
+    let has_its_unit = |id: &str| {
+        let unit =
+            |all: &Collection| all.properties.iter().find(|one| one.id == id).map(|one| one.unit.clone());
+        unit(now) == unit(then)
+    };
+    let counts = |one: &&KindCheck| {
+        let ids = ids_in(&one.holds);
+        then.kind.checks.contains(one)
+            && ids.iter().all(|id| means_the_same(id, &now.properties, &then.properties))
+            && named_through(ids.iter().map(String::as_str), &now.properties)
+                .iter()
+                .all(|id| has_its_unit(id))
+    };
+    now.kind.checks.iter().filter(counts).collect()
+}
+
+/// These properties and all that they are worked out from on the same page, by their ids. A circle ends too.
+pub(crate) fn named_through<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+    properties: &[Property],
+) -> BTreeSet<String> {
+    let mut left: Vec<String> = ids.into_iter().map(str::to_owned).collect();
+    let mut found = BTreeSet::new();
+    while let Some(id) = left.pop() {
+        let formula = properties.iter().find(|one| one.id == id).and_then(|one| one.formula.as_deref());
+        if found.insert(id) {
+            left.extend(formula.map(ids_in).unwrap_or_default());
+        }
+    }
+    found
+}
+
 /// The properties that a rule names, by their ids.
 fn named_in(rule: &KindRule) -> impl Iterator<Item = &str> {
     let waits = match &rule.when {
@@ -247,16 +289,21 @@ fn named_in(rule: &KindRule) -> impl Iterator<Item = &str> {
 }
 
 /// Whether a property is read as it was when a person said yes to a rule that names it. What people call it does not
-/// matter, nor do more choices.
+/// matter, nor do more choices. A worked-out one is read as it was if all that it is worked out from is.
 fn means_the_same(id: &str, now: &[Property], then: &[Property]) -> bool {
+    named_through([id], now).iter().all(|id| is_read_the_same(id, now, then))
+}
+
+fn is_read_the_same(id: &str, now: &[Property], then: &[Property]) -> bool {
     let find = |all: &[Property]| all.iter().find(|one| one.id == id && !one.removed).cloned();
     let Some((now, then)) = find(now).zip(find(then)) else { return false };
     (&now.field, &now.was, now.kind) == (&then.field, &then.was, then.kind)
+        && (&now.formula, &now.from) == (&then.formula, &then.from)
         && then.choices.iter().all(|choice| now.choices.contains(choice))
 }
 
 /// What an agent would change about a kind that only a person changes, in words. An agent can add a thing, a choice, a limit
-/// where there is none, a sentence, and the rule of a sentence, which waits for a yes.
+/// where there is none, a sentence, and the rule of a sentence or a check, which both wait for a yes.
 #[must_use]
 pub fn beyond_an_agent(before: &Collection, after: &Collection) -> Option<String> {
     for was in &before.properties {
@@ -276,6 +323,9 @@ pub fn beyond_an_agent(before: &Collection, after: &Collection) -> Option<String
         if is.is_none_or(|is| (&is.words, is.on) != (&was.words, was.on)) {
             return Some(format!("changes the sentence \u{201c}{}\u{201d}", was.words));
         }
+    }
+    if let Some(was) = before.kind.checks.iter().find(|was| !after.kind.checks.contains(was)) {
+        return Some(format!("changes the check \u{201c}{}\u{201d}", was.words));
     }
     if before.gives != after.gives {
         return Some("changes which kind the pages have".into());
@@ -470,6 +520,68 @@ mod tests {
         assert_eq!(after(&|all| all[0].choices[1].word = "low".into()), 0);
         assert_eq!(after(&|all| all[1].removed = true), 0);
         assert_eq!(after(&|all| drop(all.remove(1))), 0);
+    }
+
+    /// Scenario: computed-values: A check that nobody approved
+    /// Scenario: computed-values: What a formula stands on changes
+    #[test]
+    fn a_yes_ends_when_what_is_worked_out_means_something_else() {
+        let worked = |id: &str, formula: &str| Property {
+            formula: Some(formula.into()),
+            ..property(id, id, FieldKind::Number)
+        };
+        let when = When::Becomes { property: "left".into(), test: Test::Under, value: "100".into() };
+        let rule = KindRule { when, then: Then::Task { words: "Order".into(), whom: None } };
+        let approved = Collection {
+            properties: vec![
+                property("stock", "Stock", FieldKind::Number),
+                worked("good", "{stock} / 2"),
+                worked("left", "{good} - 1"),
+                property("note", "Note", FieldKind::Words),
+            ],
+            kind: PageKind {
+                does: vec![Sentence { id: "s".into(), words: "Order".into(), on: true, rule: Some(rule) }],
+                checks: vec![KindCheck { id: "c".into(), words: "Some".into(), holds: "{left} > 0".into() }],
+                ..PageKind::default()
+            },
+            ..Collection::default()
+        };
+        let after = |change: &dyn Fn(&mut Collection)| {
+            let mut now = approved.clone();
+            change(&mut now);
+            (counting(&now, Some(&approved)).len(), checks_that_count(&now, Some(&approved)).len())
+        };
+        assert_eq!(checks_that_count(&approved, None).len(), 0);
+        assert_eq!(after(&|_| {}), (1, 1));
+        assert_eq!(after(&|all| all.properties[3].kind = None), (1, 1));
+        assert_eq!(
+            after(&|all| all.properties[1].formula = Some("{stock}".into())),
+            (0, 0),
+            "two steps away"
+        );
+        assert_eq!(after(&|all| all.properties[0].field = "left_over".into()), (0, 0));
+        assert_eq!(after(&|all| all.properties[0].unit = Some("kg".into())), (1, 0));
+        assert_eq!(after(&|all| all.kind.checks[0].holds = "{left} > 1".into()), (1, 0));
+        assert_eq!(after(&|all| all.kind.checks[0].words = "None".into()), (1, 0));
+        // A circle that somebody stored by hand ends.
+        let mut round = approved.clone();
+        round.properties[1].formula = Some("{left}".into());
+        assert_eq!(counting(&round, Some(&round)).len(), 1);
+
+        // An agent adds a check, which waits for a yes, and changes none. Nor does it change a formula.
+        let beyond = |change: &dyn Fn(&mut Collection)| {
+            let mut now = approved.clone();
+            change(&mut now);
+            beyond_an_agent(&approved, &now)
+        };
+        let new = KindCheck { id: "d".into(), words: "More".into(), holds: "{stock} > 0".into() };
+        assert_eq!(beyond(&|all| all.kind.checks.push(new.clone())), None);
+        assert_eq!(beyond(&|all| all.properties.push(worked("more", "{stock}"))), None);
+        assert!(beyond(&|all| all.kind.checks.clear()).unwrap().contains("\u{201c}Some\u{201d}"));
+        assert!(beyond(&|all| all.kind.checks[0].holds = "yes".into()).is_some());
+        assert!(beyond(&|all| all.properties[1].formula = Some("1".into())).is_some());
+        let new = crate::since_a_yes(&approved.properties, &round.properties).first;
+        assert_eq!(new, ["good"], "a page of the kind says that its formula is new");
     }
 
     #[test]

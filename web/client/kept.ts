@@ -1,8 +1,8 @@
-/** The only place that keeps something in the browser: choices of the look, and what signing in needs. Never a page, an
+/** The only place that keeps something in the browser: choices of the look and the keys, and what signing in needs. Never a page, an
  * answer or a word that someone typed. */
 
 /** The choices, and what each may be. Anything else there is as if nothing was chosen. */
-const CHOICES = { look: ["light", "dark"] } as const;
+const CHOICES = { look: ["light", "dark"], letters: ["off"] } as const;
 
 export type Choice = keyof typeof CHOICES;
 export type Chosen<Name extends Choice> = (typeof CHOICES)[Name][number];

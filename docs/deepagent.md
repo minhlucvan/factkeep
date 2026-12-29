@@ -6,7 +6,7 @@ DeepAgent is an agent that works on its own, on a Mac that you choose. You write
 
 It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS that keeps it in one folder. **It is not there until you turn it on.**
 
-**Not all of it is proven yet.** Nobody has run the real harness behind this wall, and four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
+**Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
 
 ![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
 
@@ -42,7 +42,7 @@ A message is talk. **For work that should have a result, press "Give work":** th
 
 ## Stop it
 
-**Read the page of the agent after a Stop, and do not only trust the button.** Our test of the whole Stop [did not run yet](#what-was-not-tried).
+**Read the page of the agent after a Stop, and do not only trust the button.** With the real harness we tried Stop once: no program of it was left after 2.2 seconds, and the page said so after 2.3. Our test of the whole Stop [did not run yet](#what-was-not-tried).
 
 **Stop** ends its work with all that it started, and gives back every task that it holds.
 
@@ -77,23 +77,23 @@ Its page shows these limits below **Rights**. They can only be read there, and a
 
 ## What it costs
 
-DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. We tried that with a stand-in for the model. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. A call that fails at DeepSeek before its answer begins uses no tokens of the day. After 100 of them on one day the agent stops until tomorrow. We do not know whether DeepSeek takes money for such calls, so your bill can be higher than the count. If DeepSeek refuses the key, or says that the account has no money left, the agent stops at once, and its page says which of both it was. Put it right, then let the agent go on. In our trial with the real model, one agent reached a limit of 5 million tokens in a little over 5 minutes. It had read about 60 pages one by one and really used about 2.15 million. The rest had been set aside for calls that failed, which counted at that time. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
 
 ## What was not tried
 
-- **The DeepSeek Harness itself behind this wall, and the real model.** In our tests of the wall, a small program of ours played both.
-- **Four tests of Stop and of the limits.** They were written and not run in this form of the program. So it is not proven that:
-  - Stop ends the work, all that a command left behind, and gives the task back
-  - programs that left the agent end with it
-  - nothing goes on, and no message is given twice, when the runner is killed
-  - an agent with too much memory or too many programs is stopped
+- **More than one space, one model and one day** with the real DeepSeek Harness. In our tests that run by themselves, a small program of ours plays the harness and the model.
 - **Work that takes hours.**
-
-We tried the way in which Stop finds and ends programs once by hand, with a script of its own: all seven programs of an agent ended, and another agent went on. The runner itself was not part of that.
 
 All of this was on one version of macOS, 27.0.1.
 
-What did run, with the real wall: the agent sees its own folder and finds no way out, and `factkeep runner check` notices an open wall.
+What did run, with the real wall:
+
+- The agent sees its own folder and finds no way out, and `factkeep runner check` notices an open wall.
+- Stop ends the work and all that a command left behind, and gives the task back.
+- When the runner is killed, nothing goes on, and no message is given twice.
+- An agent with too much memory or too many programs is stopped. One that grows fast can go over the limit before it is seen.
+
+The last three ran once, on one computer.
 
 ## What can go wrong
 
@@ -102,6 +102,8 @@ What did run, with the real wall: the agent sees its own folder and finds no way
 - **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
 - **"Stopped by itself".** The reason stands below it:
   - **"It used its tokens of today, and goes on tomorrow."** There is no button for this, and messages wait until the next day. Somebody can change the limit at its computer.
+  - **"Its model failed too often today, so it goes on tomorrow."** 100 calls to DeepSeek failed. Look whether DeepSeek has a fault.
+  - **Its model does not take the key any more, or the account has no money left.** Put that right first, then press **Let it go on**.
   - **It had no result five times in a row.** Read what it wrote, then press **Let it go on**.
 - **"It is not known whether the agent read this, because its runner ended in the middle of it."** Press **Send again** if you want to.
 - **"Tokens of today are not known yet".** Its computer has told nothing yet. This is no sign that it used none.

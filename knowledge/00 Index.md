@@ -148,6 +148,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
+- [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
@@ -155,7 +156,9 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/try-something-better/proposal|try-something-better]]
+- [[changes/use-by-keyboard/proposal|use-by-keyboard]]
 - [[changes/write-documents-like-artifacts/proposal|write-documents-like-artifacts]]
 - [[changes/write-from-a-brief/proposal|write-from-a-brief]]
+- [[changes/write-only-approved-text/proposal|write-only-approved-text]]
 
 <!-- auto:end -->

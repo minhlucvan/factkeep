@@ -11,6 +11,11 @@ const STREAM: &str = "event: message_start\ndata: {\"type\": \"message_start\", 
 
 /// A server that keeps each call it gets, and always says the same.
 fn far(says: String) -> (String, Receiver<String>) {
+    far_in_turn(vec![says])
+}
+
+/// The same with an answer for each call. The last one comes again and again.
+fn far_in_turn(mut says: Vec<String>) -> (String, Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let (tell, told) = channel();
@@ -32,7 +37,10 @@ fn far(says: String) -> (String, Receiver<String>) {
             let mut body = vec![0; size];
             from.read_exact(&mut body).unwrap();
             tell.send(head + &String::from_utf8(body).unwrap()).ok();
-            (&caller).write_all(says.as_bytes()).ok();
+            (&caller).write_all(says[0].as_bytes()).ok();
+            if says.len() > 1 {
+                says.remove(0);
+            }
         }
     });
     (address, told)
@@ -80,7 +88,22 @@ fn world_in(place: tempfile::TempDir, limit: u64, model_says: &str, may: May) ->
 }
 
 fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, port: u16) -> World {
-    let (model_at, model) = far(model_says.into());
+    world_to(place, limit, far(model_says.into()), may, port, |_| Duration::ZERO)
+}
+
+fn world_that(limit: u64, model_says: &str, pause: fn(u32) -> Duration) -> World {
+    let model = far(model_says.into());
+    world_to(tempfile::tempdir().unwrap(), limit, model, |_| true, PORT, pause)
+}
+
+fn world_to(
+    place: tempfile::TempDir,
+    limit: u64,
+    (model_at, model): (String, Receiver<String>),
+    may: May,
+    port: u16,
+    pause: fn(u32) -> Duration,
+) -> World {
     let facts_say =
         "HTTP/1.1 200 X\r\nmcp-session-id: s1\r\nset-cookie: a=b\r\nconnection: close\r\n\r\nfacts";
     let (facts_at, facts) = far(facts_say.into());
@@ -98,6 +121,7 @@ fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, 
         most_written: 100,
         used: place.path().join("used.json"),
         today: || "2026-12-28".into(),
+        pause,
         log: Mutex::new(Box::new(log.clone())),
         most_log: 2000,
         inside: Inside::default(),
@@ -152,6 +176,14 @@ impl World {
     }
 
     fn used(&self) -> u64 {
+        self.count().tokens
+    }
+
+    fn failed(&self) -> u64 {
+        self.count().failed.into()
+    }
+
+    fn count(&self) -> Used {
         // The answer is with the agent a moment before the count is written.
         let read = || read_used(&std::fs::read(self.place.path().join("used.json")).ok()?);
         let mut last = None;
@@ -159,7 +191,7 @@ impl World {
             thread::sleep(Duration::from_millis(10));
             last = read();
         }
-        last.unwrap().tokens
+        last.unwrap()
     }
 }
 
@@ -409,7 +441,7 @@ fn a_model_at_a_local_address_is_not_called() {
     let (address, told) = far(said(200, "application/json", ANSWER));
     let model = Forward::new(&address, is_public, vec![("x-api-key", KEY.into())]).unwrap();
     let Err(why) = model.pass("POST", "/v1/messages", &[], Some(b"{}")) else { panic!("it was called") };
-    assert!(!why.contains(KEY) && told.try_recv().is_err(), "{why}");
+    assert!(!why.words.contains(KEY) && !why.went_out && told.try_recv().is_err(), "{why:?}");
     for bad in ["http://a.example", "ftp://a.example", "https://", "https://a@b.example", "a.example"] {
         assert!(Forward::new(bad, is_public, vec![]).is_err(), "{bad}");
     }
@@ -453,7 +485,6 @@ fn an_answer_without_a_whole_count_costs_all_that_was_set_aside() {
         (200, "application/json", "{}", ASIDE),
         (200, "application/json", "no json", ASIDE),
         (200, "text/event-stream", broken, ASIDE),
-        (500, "application/json", "{}", ASIDE),
         // It refused before it began.
         (429, "application/json", "{}", 0),
         (400, "application/json", "{}", 0),
@@ -467,6 +498,153 @@ fn an_answer_without_a_whole_count_costs_all_that_was_set_aside() {
     let world = world(1000, cut);
     world.ask();
     assert_eq!(world.used(), ASIDE);
+}
+
+/// Scenario: agent-wall: A call fails at the model
+#[test]
+fn a_failed_call_uses_no_tokens_and_is_counted() {
+    for status in [401, 402, 403, 408, 429, 500, 503, 529] {
+        let world = world(1000, &said(status, "application/json", ANSWER));
+        assert!(world.ask().starts_with(&format!("HTTP/1.1 {status}")));
+        assert_eq!((world.used(), world.failed()), (0, 1), "{status}");
+    }
+    // It answers nothing at all.
+    let world = world(1000, "");
+    assert!(world.ask().starts_with("HTTP/1.1 502"));
+    assert_eq!((world.used(), world.failed()), (0, 1));
+}
+
+/// Scenario: agent-wall: The key is refused or the money is gone
+#[test]
+fn after_a_refusal_of_the_account_no_call_goes_out() {
+    for (status, word) in [(401, NO_KEY), (403, NO_KEY), (402, NO_MONEY)] {
+        let world = world(1000, &said(status, "application/json", "{}"));
+        assert!(world.ask().starts_with(&format!("HTTP/1.1 {status}")));
+        next(&world.model);
+        assert!(world.ask().starts_with("HTTP/1.1 403"));
+        assert!(world.model.try_recv().is_err(), "{status}: a second call went out");
+        let log = String::from_utf8(held(&world.log.0).clone()).unwrap();
+        assert_eq!(log.matches(&format!(r#""no":"{word}""#)).count(), 1, "{log}");
+        assert!(!log.contains(r#""no":"limit""#), "{log}");
+    }
+}
+
+/// Scenario: agent-wall: The model asks to wait
+#[test]
+fn after_too_many_calls_the_next_one_waits_as_long_as_the_model_asks() {
+    let waits = ["7", " 7 ", "600", "0", "soon", "Tue, 29 Dec 2026 12:00:00 GMT"]
+        .map(|asked| asked_wait(asked).as_secs());
+    assert_eq!(waits, [7, 7, 60, 0, 0, 0]);
+    let full =
+        "HTTP/1.1 429 X\r\nretry-after: 1\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{}";
+    let answers = vec![full.to_owned(), said(200, "application/json", ANSWER)];
+    let place = tempfile::tempdir().unwrap();
+    let world = world_to(place, 1000, far_in_turn(answers), |_| true, PORT, |_| Duration::ZERO);
+    assert!(world.ask().starts_with("HTTP/1.1 429"));
+    for (is_long, what) in [(true, "it did not wait"), (false, "it waits for ever")] {
+        let begun = Instant::now();
+        assert!(world.ask().starts_with("HTTP/1.1 200"));
+        assert_eq!(begun.elapsed() >= Duration::from_millis(700), is_long, "{what}");
+    }
+}
+
+/// Scenario: agent-wall: The model refuses one call
+#[test]
+fn a_refusal_of_one_call_is_no_failure() {
+    for status in [400, 404, 413, 422] {
+        let world = world(1000, &said(status, "application/json", "{}"));
+        world.ask();
+        assert_eq!((world.used(), world.failed()), (0, 0), "{status}");
+    }
+}
+
+/// Scenario: agent-wall: Several calls fail in a row
+#[test]
+fn the_wait_begins_after_three_failures_and_grows_to_a_minute() {
+    let waits: Vec<u64> = [0, 1, 2, 3, 4, 5, 6, 7, 8, u32::MAX].map(|row| pause(row).as_secs()).into();
+    assert_eq!(waits, [0, 0, 0, 5, 10, 20, 40, 60, 60, 60]);
+    let long = |row| if row == 3 { Duration::from_millis(400) } else { Duration::ZERO };
+    let world = world_that(1000, &said(500, "application/json", "{}"), long);
+    let time = || {
+        let begun = Instant::now();
+        world.ask();
+        begun.elapsed() >= Duration::from_millis(400)
+    };
+    assert_eq!([time(), time(), time(), time()], [false, false, false, true]);
+}
+
+#[test]
+fn a_good_call_ends_the_wait_and_the_row_begins_anew() {
+    let (bad, good) = (said(500, "application/json", "{}"), said(200, "application/json", ANSWER));
+    let answers = vec![bad.clone(), bad.clone(), bad.clone(), good, bad];
+    let long = |row| if row >= 3 { Duration::from_millis(400) } else { Duration::ZERO };
+    let place = tempfile::tempdir().unwrap();
+    let world = world_to(place, 1000, far_in_turn(answers), |_| true, PORT, long);
+    let waited: Vec<bool> = (0..8)
+        .map(|_| {
+            let begun = Instant::now();
+            world.ask();
+            begun.elapsed() >= Duration::from_millis(400)
+        })
+        .collect();
+    assert_eq!(waited, [false, false, false, true, false, false, false, true]);
+    assert_eq!(world.failed(), 7, "a good call does not take back the failures of the day");
+}
+
+/// Scenario: agent-wall: This computer has no network
+#[test]
+fn a_call_that_never_went_out_waits_and_is_no_failure_of_the_model() {
+    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let model = (format!("http://{closed}"), channel().1);
+    let long = |row| if row == 3 { Duration::from_millis(400) } else { Duration::ZERO };
+    let world = world_to(tempfile::tempdir().unwrap(), 1000, model, |_| true, PORT, long);
+    for _ in 0..3 {
+        assert!(world.ask().starts_with("HTTP/1.1 502"));
+    }
+    let begun = Instant::now();
+    world.ask();
+    assert!(begun.elapsed() >= Duration::from_millis(400));
+    assert_eq!((world.used(), world.failed()), (0, 0));
+}
+
+/// What other calls hold or used stays, so nothing is given back twice.
+#[test]
+fn a_failed_call_gives_back_only_what_was_its_own() {
+    let place = tempfile::tempdir().unwrap();
+    std::fs::write(place.path().join("used.json"), r#"{"day": "2026-12-28", "tokens": 500}"#).unwrap();
+    let world = world_in(place, 1000, &said(500, "application/json", "{}"), |_| true);
+    for failed in 1..=2 {
+        world.ask();
+        assert_eq!((world.used(), world.failed()), (500, failed));
+    }
+}
+
+#[test]
+fn the_failures_of_yesterday_stop_nothing_today() {
+    let place = tempfile::tempdir().unwrap();
+    let count = json!({"day": "2026-12-27", "tokens": 7, "failed": MOST_FAILED}).to_string();
+    std::fs::write(place.path().join("used.json"), count).unwrap();
+    assert!(!is_failing(place.path()));
+    let world = world_in(place, 1000, &said(200, "application/json", ANSWER), |_| true);
+    assert!(world.ask().starts_with("HTTP/1.1 200"));
+    assert_eq!((world.used(), world.failed()), (100, 0));
+}
+
+/// Scenario: agent-wall: Too many calls failed today
+#[test]
+fn after_too_many_failures_no_call_goes_out_also_after_a_new_start() {
+    let place = tempfile::tempdir().unwrap();
+    let count = json!({"day": "2026-12-28", "tokens": 7, "failed": MOST_FAILED - 1}).to_string();
+    std::fs::write(place.path().join("used.json"), count).unwrap();
+    let first = world_in(place, 1000, &said(500, "application/json", "{}"), |_| true);
+    assert!(first.ask().starts_with("HTTP/1.1 500"));
+    let again = world_in(first.place, 1000, &said(200, "application/json", ANSWER), |_| true);
+    let answer = again.ask();
+    assert!(answer.starts_with("HTTP/1.1 402") && answer.contains("failed"), "{answer}");
+    assert!(again.model.try_recv().is_err());
+    assert_eq!((again.used(), again.failed()), (7, u64::from(MOST_FAILED)));
+    // The runner looks for this word to stop the agent.
+    assert!(String::from_utf8(held(&again.log.0).clone()).unwrap().contains(r#""no":"limit""#));
 }
 
 #[test]

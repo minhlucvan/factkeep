@@ -1,10 +1,10 @@
 //! What comes in from a folder of a person, what never leaves it, and what never goes back.
 
-use factkeep_contract::{Folder, Key, LeftOut, Part, is_views};
+use factkeep_contract::{Folder, Key, LeftOut, Part, Version, is_views};
 use factkeep_core::{
-    Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, takes_its_file_along,
-    too_many_gone, twins,
+    Counting, Held, LeftIn, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports,
+    is_page_of, joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step,
+    takes_its_file_along, too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
@@ -410,10 +410,10 @@ fn a_page_that_began_in_the_space_gets_a_path() {
     assert_eq!(page_path(&all, &key("wiki/a"), true).as_deref(), Some("a.md"));
 }
 
-/// The table of the design, with every case that three texts can make.
+/// A page that nobody ever approved: its file follows the newest version, as if both sides were equal partners.
 #[test]
-fn every_case_of_the_table() {
-    let [a, b, c] = [Some(1), Some(2), Some(3)];
+fn each_side_goes_to_the_other() {
+    let (a, b, c) = (Some("a"), Some("b"), Some("c"));
     for (file, page, both, expected) in [
         (a, a, a, Step::Nothing),
         (b, a, a, Step::Send),
@@ -431,8 +431,148 @@ fn every_case_of_the_table() {
         (a, a, None, Step::Nothing),
         (None, None, None, Step::Nothing),
     ] {
-        assert_eq!(step(file, page, both), expected, "{file:?} {page:?} {both:?}");
+        for is_ours in [true, false] {
+            let left = both.map(|text| LeftIn { text: Some(text), version: Version(1), is_ours });
+            let version = Version(if page == both { 1 } else { 2 });
+            let follows = Some(Counting { text: page, version });
+            assert_eq!(step(file, page, left, follows), expected, "{file:?} {page:?} {both:?} {is_ours}");
+        }
     }
+}
+
+/// A page with a yes, or that had one. What stands in the file is `old`, `ok`, `new` or what a person `typed`.
+#[test]
+fn a_file_follows_what_was_approved() {
+    let (old, ok, new, typed) = (Some("old"), Some("ok"), Some("new"), Some("typed"));
+    let (ours, theirs) = (true, false);
+    let left = |text, version, is_ours| Some(LeftIn { text, version: Version(version), is_ours });
+    let is = |text, version| Some(Counting { text, version: Version(version) });
+    let mut wrong = Vec::new();
+    for (what, file, page, left, follows, expected) in [
+        ("a change waits", ok, new, left(ok, 2, ours), is(ok, 2), Step::Nothing),
+        (
+            "a change waits, and they had typed the approved text",
+            ok,
+            new,
+            left(ok, 2, theirs),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        ("the yes came", ok, new, left(ok, 2, ours), is(new, 3), Step::Write),
+        (
+            "the yes came, and they had typed the older text",
+            ok,
+            new,
+            left(ok, 2, theirs),
+            is(new, 3),
+            Step::Write,
+        ),
+        ("an older version got the first yes", new, new, left(new, 3, ours), is(ok, 2), Step::Write),
+        (
+            "the same, and they had typed the newer one",
+            new,
+            new,
+            left(new, 3, theirs),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        (
+            "their text got a no, and another change waits",
+            typed,
+            new,
+            left(typed, 3, theirs),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        ("a later one than theirs got a yes", typed, new, left(typed, 3, theirs), is(new, 4), Step::Write),
+        ("every yes was taken back", new, new, left(new, 3, ours), None, Step::Nothing),
+        ("the same, and a change waits", ok, new, left(ok, 3, ours), None, Step::Nothing),
+        ("the same text came again", ok, ok, left(ok, 4, ours), is(ok, 2), Step::Nothing),
+        ("the trash waits", ok, None, left(ok, 2, ours), is(ok, 2), Step::Nothing),
+        ("the trash got its yes", ok, None, left(ok, 2, theirs), is(None, 3), Step::TrashFile),
+        ("the yes to the trash was taken back", None, None, left(None, 3, ours), is(ok, 2), Step::Write),
+        (
+            "it came back out of the trash and waits",
+            None,
+            new,
+            left(None, 3, ours),
+            is(None, 3),
+            Step::Nothing,
+        ),
+        (
+            "they deleted it, and the trash waits or got a no",
+            None,
+            None,
+            left(None, 3, theirs),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        (
+            "the same, and the page came back and waits",
+            None,
+            new,
+            left(None, 3, theirs),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        ("the same, and that got a yes", None, new, left(None, 3, theirs), is(new, 4), Step::Write),
+        ("they typed", typed, ok, left(ok, 2, ours), is(ok, 2), Step::Send),
+        ("they typed, and every yes is gone", typed, ok, left(ok, 2, ours), None, Step::Send),
+        ("they typed while a change waits", typed, new, left(ok, 2, ours), is(ok, 2), Step::Join),
+        ("they typed, and the yes came", typed, new, left(ok, 2, ours), is(new, 3), Step::Join),
+        ("they typed what waits", new, new, left(ok, 2, ours), is(ok, 2), Step::Nothing),
+        (
+            "another computer wrote the approved text here",
+            ok,
+            new,
+            left(old, 1, ours),
+            is(ok, 2),
+            Step::Nothing,
+        ),
+        ("stopped after an older text was written", ok, new, left(new, 3, ours), is(ok, 2), Step::Nothing),
+        ("the same, and another change waits", ok, typed, left(new, 3, ours), is(ok, 2), Step::Nothing),
+        (
+            "stopped after the file went to an older trash",
+            None,
+            new,
+            left(new, 3, ours),
+            is(None, 2),
+            Step::Nothing,
+        ),
+        ("the same, and another change waits", None, typed, left(new, 3, ours), is(None, 2), Step::Nothing),
+        (
+            "they deleted it, and the trash has an older yes",
+            None,
+            new,
+            left(new, 3, theirs),
+            is(None, 2),
+            Step::TrashPage,
+        ),
+        ("they went back to the approved text", ok, typed, left(typed, 3, theirs), is(ok, 2), Step::Send),
+        ("they typed while the trash waits", typed, None, left(ok, 2, ours), is(ok, 2), Step::Ask),
+        ("they deleted it", None, ok, left(ok, 2, ours), is(ok, 2), Step::TrashPage),
+        ("they deleted it while a change waits", None, new, left(ok, 2, ours), is(ok, 2), Step::Ask),
+        ("they deleted it while the trash waits", None, None, left(ok, 2, ours), is(ok, 2), Step::Nothing),
+        (
+            "they wrote one again where both were gone",
+            typed,
+            None,
+            left(None, 3, theirs),
+            is(ok, 2),
+            Step::Send,
+        ),
+        ("they wrote one, and the page came back", typed, new, left(None, 3, theirs), is(ok, 2), Step::Ask),
+        ("a new computer", None, new, None, is(ok, 2), Step::Write),
+        ("a new computer, and no yes counts", None, new, None, None, Step::Nothing),
+        ("a new computer, and it is in the trash", None, new, None, is(None, 3), Step::Nothing),
+        ("no record, and the file has what waits", new, new, None, is(ok, 2), Step::Nothing),
+        ("no record, and the file has what was approved", ok, new, None, is(ok, 2), Step::Nothing),
+        ("no record, and the file has something else", old, new, None, is(ok, 2), Step::Ask),
+    ] {
+        let does = step(file, page, left, follows);
+        wrong.extend((does != expected).then(|| format!("{what}: {does:?} and not {expected:?}")));
+    }
+    assert_eq!(wrong, [""; 0]);
 }
 
 #[test]

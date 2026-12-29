@@ -1,10 +1,14 @@
 //! Which values a kind of page takes. A rule looks only at what a write brings, so what stood there before stays.
 
-use factkeep_contract::{FieldKind, Property, Timestamp};
+use std::collections::BTreeMap;
+
+use factkeep_contract::{FieldKind, KindCheck, Property};
 
 use crate::collections::words;
 use crate::fields::{Field, FieldValue, Said, fits, is_empty, said_of};
+use crate::formula::{Formula, Got, Moment, work_out, written};
 use crate::numbers::Digits;
+use crate::page_kinds::named_through;
 use crate::plain::short;
 
 /// A value that a kind does not take.
@@ -26,13 +30,16 @@ pub fn unfit(property: &Property, held: &FieldValue, apart: Apart<'_>) -> Option
     if property.removed || is_empty(held) {
         return None;
     }
+    if property.is_worked_out() {
+        return Some(format!("{} is worked out, so nobody writes it", short(property.called())));
+    }
     let choices: Vec<&str> =
         property.choices.iter().filter(|one| !one.removed).map(|one| one.word.as_str()).collect();
     let kind = property.kind.or_else(|| (!choices.is_empty()).then_some(FieldKind::Choice))?;
     let name = short(property.called());
     // A calendar shows whatever looks like a day. Here it has to be one.
     let is_no_day = matches!(kind, FieldKind::Date | FieldKind::DateTime)
-        && words(held).iter().any(|word| Timestamp::end_of_day(word.get(..10).unwrap_or(word), 0).is_err());
+        && words(held).iter().any(|word| Moment::read(word).is_none());
     if is_no_day || !fits(property, kind, held) {
         return Some(match kind {
             FieldKind::Number => match property.unit.as_deref().map(short) {
@@ -103,7 +110,16 @@ pub fn unfit_changes(
                 }
                 held => held.clone(),
             };
-            let fits = unfit(property, &brought, apart);
+            let fits = unfit(property, &brought, apart).map(|fits| match &property.formula {
+                Some(formula) => match Formula::read(formula, properties) {
+                    Ok(formula) => format!("{fits}: {}", short(&formula.in_words(properties))),
+                    Err(_) => fits,
+                },
+                None if property.from.is_some() => {
+                    format!("{} is added up from other pages, so nobody writes it", short(property.called()))
+                }
+                None => fits,
+            });
             found.extend(fits.map(|fits| Unfitting { name: field.name.clone(), fits }));
         }
         let had_one = matches!(said_of(property, before), Said::Held(_) | Said::Both(_));
@@ -111,6 +127,48 @@ pub fn unfit_changes(
             let fits = format!("{} is needed", short(property.called()));
             found.push(Unfitting { name: property.field.clone(), fits });
         }
+    }
+    found
+}
+
+/// The checks that a write breaks, each by what it changed. Give only those that a person approved: see
+/// [`checks_that_count`](crate::checks_that_count).
+///
+/// A page that broke one before stays as it is, as long as nobody touches what that check asks. If something is missing, a
+/// check refuses nothing.
+#[must_use]
+pub fn unfit_checks(
+    before: &[Field],
+    after: &[Field],
+    properties: &[Property],
+    checks: &[KindCheck],
+) -> Vec<Unfitting> {
+    // Each write of a page comes here, and most kinds have none.
+    if checks.is_empty() {
+        return Vec::new();
+    }
+    let worked = properties
+        .iter()
+        .filter(|one| !one.removed)
+        .filter_map(|one| Some((one.id.clone(), Formula::read(one.formula.as_deref()?, properties).ok()?)));
+    let formulas: BTreeMap<String, Formula> = worked.collect();
+    let after_worked = work_out(&formulas, properties, after, &BTreeMap::new());
+    let touched = |id: &str| {
+        let property = properties.iter().find(|one| one.id == id && !one.is_worked_out())?;
+        let is_other = written(property, before).value != written(property, after).value;
+        is_other.then_some(property)
+    };
+    let mut found = Vec::new();
+    for check in checks {
+        let Ok(holds) = Formula::read(&check.holds, properties) else { continue };
+        if holds.work_out(properties, after, &after_worked).value != Ok(Got::YesNo(false)) {
+            continue;
+        }
+        let asked = named_through(holds.uses(), properties);
+        let Some(property) = asked.iter().find_map(|id| touched(id)) else { continue };
+        let name =
+            after.iter().find(|field| property.has(&field.name)).map_or(&property.field, |field| &field.name);
+        found.push(Unfitting { name: name.clone(), fits: check.words.clone() });
     }
     found
 }
@@ -266,5 +324,87 @@ mod tests {
             *(if wrong.is_empty() { &mut taken } else { &mut not_taken }) += 1;
         }
         assert!(taken > 2_000 && not_taken > 2_000, "{taken} taken, {not_taken} not");
+    }
+
+    fn visits() -> Vec<Property> {
+        serde_json::from_value(json!([
+            {"id": "f", "name": "Begins", "field": "begins", "was": ["from"], "type": "date_time"},
+            {"id": "t", "name": "Ends", "field": "ends", "type": "date_time"},
+            {"id": "l", "name": "Length", "field": "length", "type": "number", "unit": "min", "formula": "minutes({t} - {f})"},
+            {"id": "n", "name": "Notes", "field": "notes", "type": "number", "from":
+                {"kind": {"key": "types/note"}, "through": "x", "how": "count"}},
+        ]))
+        .unwrap()
+    }
+
+    /// Scenario: computed-values: Written by hand
+    #[test]
+    fn nobody_writes_what_is_worked_out() {
+        let refused = |before: &str, after: &str| {
+            let all = unfit_changes(&page(before), &page(after), &visits(), &apart);
+            all.into_iter().map(|one| (one.name, one.fits)).collect::<Vec<_>>()
+        };
+        let length = "Length is worked out, so nobody writes it: minutes(Ends - Begins)";
+        assert_eq!(refused("", "length: 45"), [("length".to_owned(), length.to_owned())]);
+        let notes = "Notes is added up from other pages, so nobody writes it";
+        assert_eq!(refused("", "notes: 3"), [("notes".to_owned(), notes.to_owned())]);
+        // What stood there before the formula came stays, does not count, and can be taken away.
+        assert_eq!(refused("length: 45", "length: 45\nends: 2026-02-06"), []);
+        assert_eq!(refused("length: 45", "length: 46").len(), 1);
+        assert_eq!(refused("length: 45", ""), []);
+        assert!(
+            unfit(&visits()[2], &FieldValue::One("45".into()), &apart).unwrap().contains("nobody writes it")
+        );
+    }
+
+    /// Scenario: computed-values: The end before the beginning
+    /// Scenario: computed-values: Pages from before a check
+    #[test]
+    fn a_check_is_asked_of_what_a_write_brings() {
+        let check = |words: &str, holds: &str| KindCheck {
+            id: words.into(),
+            words: words.into(),
+            holds: holds.into(),
+        };
+        let checks = [
+            check("A visit ends after it begins.", "{t} > {f}"),
+            check("A visit has at most an hour.", "{l} <= 60"),
+        ];
+        let refused = |before: &str, after: &str| {
+            let all = unfit_checks(&page(before), &page(after), &visits(), &checks);
+            all.into_iter().map(|one| (one.name, one.fits)).collect::<Vec<_>>()
+        };
+        let ends = |name: &str| vec![(name.to_owned(), "A visit ends after it begins.".to_owned())];
+        let (good, bad) = (
+            "begins: 2026-02-06 09:00\nends: 2026-02-06 09:30",
+            "begins: 2026-02-06 09:00\nends: 2026-02-06 08:30",
+        );
+        assert_eq!(refused("", good), []);
+        assert_eq!(refused("", bad), ends("begins"));
+        assert_eq!(refused(good, bad), ends("ends"), "it names what was changed");
+        assert_eq!(refused(good, "from: 2026-02-06 09:45\nends: 2026-02-06 09:30"), ends("from"));
+        // A page from before stays, as long as nobody touches what the check asks.
+        assert_eq!(refused(bad, &format!("{bad}\nnote: new")), []);
+        assert_eq!(refused(bad, "begins: 2026-02-06 09:00\nends: 2026-02-06 08:45"), ends("ends"));
+        assert_eq!(refused(bad, good), []);
+        // Something missing refuses nothing, and neither does a check that cannot be read any more.
+        assert_eq!(refused(good, "begins: 2026-02-06 09:00"), []);
+        let broken = [check("It is right.", "{gone} > 1")];
+        assert_eq!(unfit_checks(&[], &page(bad), &visits(), &broken), []);
+        // Through a formula of the page. What the page itself says of that does not count.
+        let long = "begins: 2026-02-06 09:00\nends: 2026-02-06 10:30\nlength: 5";
+        assert_eq!(refused("length: 5", long)[0].1, "A visit has at most an hour.");
+    }
+
+    /// Scenario: kind-values: Each kind of value
+    #[test]
+    fn a_time_that_nobody_can_read_does_not_fit() {
+        let refused = |after: &str| unfit_changes(&[], &page(after), &visits(), &apart).len();
+        for good in ["2026-02-06", "2026-02-06 09:00", "2026-02-06T09:00:00Z", "2026-02-06T09:00:00+07:00"] {
+            assert_eq!(refused(&format!("begins: {good}")), 0, "{good}");
+        }
+        for bad in ["2026-02-06 soon", "2026-02-06 25:00", "2026-02-06 09:00 maybe"] {
+            assert_eq!(refused(&format!("begins: {bad}")), 1, "{bad}");
+        }
     }
 }

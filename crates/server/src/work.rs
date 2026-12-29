@@ -83,7 +83,7 @@ impl Works {
         let mut work = held.work.clone();
         // Each day begins with none, also before the runner says so.
         if let Some(uses) = work.uses.as_mut().filter(|_| held.day != day_of(now)) {
-            (uses.tokens, uses.spent) = (0, false);
+            (uses.tokens, uses.spent, uses.failing) = (0, false, false);
         }
         work
     }
@@ -130,6 +130,7 @@ mod tests {
             tokens: 900,
             tokens_per_day: 1_000,
             spent: true,
+            failing: true,
             minutes: 240,
             starts_per_day: 50,
             memory_mb: 2_048,
@@ -139,8 +140,9 @@ mod tests {
         let tell = |uses| TellWork { runs: false, at: None, steps: Vec::new(), uses };
         works.told("acme", &agent, tell(Some(uses)), Some("Office".into()), at(0));
         works.told("acme", &agent, tell(None), None, at(DAY + 1));
-        let told = |now| works.of("acme", &agent, at(now)).uses.map(|uses| (uses.tokens, uses.spent));
-        assert_eq!((told(DAY - 1), told(DAY)), (Some((900, true)), Some((0, false))));
+        let told =
+            |now| works.of("acme", &agent, at(now)).uses.map(|uses| (uses.tokens, uses.spent, uses.failing));
+        assert_eq!((told(DAY - 1), told(DAY)), (Some((900, true, true)), Some((0, false, false))));
         assert_eq!(works.of("acme", &agent, at(0)).computer.as_deref(), Some("Office"));
     }
 }

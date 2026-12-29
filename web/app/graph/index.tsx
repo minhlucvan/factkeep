@@ -4,6 +4,7 @@ import type { Graph, Places, Today } from "../../client/shapes.ts";
 import { DrawingButton } from "../../design/drawing.tsx";
 import { Drawing, isWho, trace, useLaid, type Board, type Laid, type Thing } from "../drawing/index.ts";
 import { SideButton, useIsBehind, Waiting } from "../frame/index.tsx";
+import { useCommands } from "../keys.ts";
 import { graphOf, placesIn, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { withToday } from "../waits.ts";
@@ -130,21 +131,8 @@ function Drawn({ laid: { things, places }, total, isWhole, query }: { laid: Laid
     turn({ mode: "map", chosen: undefined });
     canvas.current?.focus();
   };
-  const back = useRef(() => {});
-  back.current = () => {
-    if (isBehind) return;
-    if (mode === "trace") toMode("map");
-    else if (chosen) close();
-  };
-  useEffect(() => {
-    // Also when nothing has the focus, as after opening an address. What something in front or the search took is over.
-    const listen = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || (event.target instanceof HTMLElement && event.target.closest("[role=dialog], [role=menu]"))) return;
-      back.current();
-    };
-    document.addEventListener("keydown", listen);
-    return () => document.removeEventListener("keydown", listen);
-  }, []);
+  // Also when nothing has the focus, as after opening an address.
+  useCommands({ "graph-back": isBehind ? undefined : mode === "trace" ? () => toMode("map") : chosen && close });
   const filter = (next: Filters) => {
     setFilters(next);
     // Whoever hides what is chosen does not want it any more.

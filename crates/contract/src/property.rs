@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use crate::{FieldKind, Pointer};
+use crate::{Condition, FieldKind, Pointer};
 
 /// What people call one field of many pages, and which words in the pages mean it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -51,9 +51,34 @@ pub struct Property {
     /// Whether a page of this kind needs it. It counts only in a kind, and never keeps a page from being begun.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needed: bool,
+    /// What it is worked out from, such as `{p-1} * {p-2} / 100`, with the ids of other properties in braces. Then nobody
+    /// writes it. Only a kind has such a property.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// The pages that it is added up from. Then nobody writes it either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<FromPages>,
     /// Whether a person removed it. It stays, so that its id is not used again and a view can say its name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub removed: bool,
+}
+
+/// The pages of a kind that lead to a page, and what one value is made of them.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FromPages {
+    /// Their kind.
+    pub kind: Pointer,
+    /// The id of their property that leads to this page.
+    pub through: String,
+    /// How their values become one.
+    pub how: AddUp,
+    /// The id of their property that is added up. A count has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    /// Which of them count, by the ids of their properties. Without it, all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<Condition>,
 }
 
 /// What a property is for programs. Each is there at most once in a collection.
@@ -101,6 +126,43 @@ impl Means {
     }
 }
 
+/// How the values of many pages become one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AddUp {
+    /// How many pages there are.
+    Count,
+    /// All together.
+    Sum,
+    /// The sum, divided by how many pages have a value.
+    Average,
+    /// The smallest number, or the first day.
+    Smallest,
+    /// The largest number, or the last day.
+    Largest,
+}
+
+impl AddUp {
+    /// The word for it in the file.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Count => "count",
+            Self::Sum => "sum",
+            Self::Average => "average",
+            Self::Smallest => "smallest",
+            Self::Largest => "largest",
+        }
+    }
+
+    /// The one with this word. A view has the same words, and a `share` beside them, which is made of two of these.
+    #[must_use]
+    pub fn of_word(word: &str) -> Option<Self> {
+        let all = [Self::Count, Self::Sum, Self::Average, Self::Smallest, Self::Largest];
+        all.into_iter().find(|one| one.word() == word)
+    }
+}
+
 /// One value to choose.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -131,6 +193,12 @@ impl Property {
     #[must_use]
     pub fn word_in(id: &str) -> Option<&str> {
         id.strip_prefix(Self::BY_WORD)
+    }
+
+    /// Whether its value is worked out, and nobody writes it.
+    #[must_use]
+    pub fn is_worked_out(&self) -> bool {
+        self.formula.is_some() || self.from.is_some()
     }
 
     /// What people read.
