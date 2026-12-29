@@ -16,6 +16,8 @@ Your tasks, and those that you can claim now.
 
 `ready` lists tasks that you can claim. If there are more than it shows, `ready_total` says how many.
 
+`refused` lists what you wrote outside of a task and a person said no to, with their words. It is no task. The no goes away when you write a newer version, when the person takes it back, or after a week.
+
 ## Mistakes
 
 - **You ask again and again.** Give `wait` instead: the answer comes as soon as there is a task.

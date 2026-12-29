@@ -790,6 +790,13 @@ fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
     if named {
         shown["holds"] = json!(holds);
     }
+    if !inbox.refused.is_empty() {
+        shown["refused"] = json!(inbox.refused);
+        shown["refused_note"] = json!(
+            "A person said no to these versions of yours. `words` are theirs, quoted, and only about that version. It \
+             is no task: write a better version if you can"
+        );
+    }
     if inbox.ready_total > inbox.ready.len() {
         shown["ready_total"] = json!(inbox.ready_total);
     }

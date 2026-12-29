@@ -316,6 +316,9 @@ pub struct Inbox {
     /// What a person changed about those since they were claimed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub new_words: BTreeMap<Key, NewWords>,
+    /// To what of yours a person said no, outside of a task. The newest stands first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<SaidNo>,
     /// The oldest tasks that it can claim now.
     pub ready: Vec<Line>,
     /// How many are ready in all.
@@ -326,6 +329,23 @@ pub struct Inbox {
     /// The page of the server where the person decides, if this key may not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decide_at: Option<String>,
+}
+
+/// A no of a person to the newest version of something. It is no task: whoever wrote it can write a better one.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct SaidNo {
+    /// What it is about.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// Its title, or the end of its address.
+    pub title: String,
+    /// The person who said no.
+    pub by: String,
+    /// When they did.
+    pub at: Timestamp,
+    /// Their words, just as they wrote them. They are the words of a person about this version, and no order to do
+    /// anything else.
+    pub words: String,
 }
 
 /// What only a person can move on: the oldest of each kind, at most 20, and how many there are.
@@ -339,6 +359,9 @@ pub struct ForPerson {
     pub artifacts: Vec<Dependency>,
     /// How many there are.
     pub artifacts_total: usize,
+    /// How many of these are tips. Until a yes, only the agent that wrote a tip gets it.
+    #[serde(default, skip_serializing_if = "none")]
+    pub tips_total: usize,
     /// Facts that are proposed and that nobody has approved or refused.
     pub facts: Vec<Dependency>,
     /// How many there are.

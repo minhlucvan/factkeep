@@ -212,6 +212,7 @@ struct Decision {
     approves: bool,
     /// Who that was.
     by: Option<String>,
+    at: Timestamp,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
@@ -701,8 +702,8 @@ impl Index {
         let approves =
             counts && said.as_ref().is_some_and(|said| said.act == Act::Approve || said.left.is_some());
         let by = record.by.person.clone().filter(|_| taken.is_none());
-        let (version, commit) = (record.version, record.commit);
-        self.decided.insert(of, Decision { version, commit, about, approves, by });
+        let (version, commit, at) = (record.version, record.commit, record.recorded_at);
+        self.decided.insert(of, Decision { version, commit, about, approves, by, at });
     }
 
     fn take_fact(&mut self, record: Record) {
@@ -1158,6 +1159,26 @@ impl Index {
             let at = Dependency::new(key.clone(), draft.version);
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
+    }
+
+    /// To what of this agent a person said no, the newest first. What its task has to do again is not
+    /// here: there the task says so. With each stands the version of the decision, and when it was made.
+    pub fn refused(&self, agent: &str) -> Vec<(Dependency, Version, Timestamp)> {
+        let is_told = |key: &Key, version| {
+            let maker = self.maker(key, version).and_then(|task| self.entry(task));
+            maker.is_some_and(|task| !matches!(task.state, State::Done | State::Dropped(_)))
+        };
+        let mut refused: Vec<_> = (self.drafts.iter())
+            .filter(|(key, draft)| draft.by.as_deref() == Some(agent) && !self.is_trashed(key))
+            .filter_map(|(key, draft)| {
+                let no = self.decided.get(key)?;
+                let is_no = !no.approves && no.by.is_some() && no.about == Some(draft.version);
+                let is_meant = is_no && !is_told(key, draft.version);
+                is_meant.then(|| (no.commit, Dependency::new(key.clone(), draft.version), no.version, no.at))
+            })
+            .collect();
+        refused.sort_by(|(one, a, ..), (other, b, ..)| other.cmp(one).then_with(|| a.key.cmp(&b.key)));
+        refused.into_iter().map(|(_, what, no, at)| (what, no, at)).collect()
     }
 
     /// The agents that have a folder, a task or a decision about them.
