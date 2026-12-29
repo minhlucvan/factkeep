@@ -68,10 +68,18 @@ export const hidesMore = ({ changes = [], more }: Pick<WaitingOne, "changes" | "
 const SAID_ELSEWHERE = ["title", "sources", "evidence", "status", "known by"];
 export const withoutSaid = <One extends Partial<Pick<Reviewed, "also">>>(review: One): One => (review.also ? { ...review, also: review.also.filter(({ name }) => !SAID_ELSEWHERE.includes(name)) } : review);
 
+/** Whether nothing stood there before. That no version is approved does not say so. A draft is no page until a yes puts it
+ * somewhere, and it never goes where one stands. */
+const isNewPage = ({ version, place }: Pick<WaitingOne, "version" | "place">): boolean => version === 1 || Boolean(place);
+
+/** What stands above all of a text, if there is no approved version to compare it with. */
+export const allIsNew = (one: Pick<WaitingOne, "version" | "place">): string =>
+  isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
+
 /** The first thing that a yes changes, short enough for one line. */
-export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {
+export function changeInShort({ version, place, before, changes = [], more }: Pick<WaitingOne, "version" | "place" | "before" | "changes" | "more">): string | undefined {
   const [first] = changes;
-  if (before === undefined) return "a new page";
+  if (before === undefined) return isNewPage({ version, place }) ? "a new page" : "changed";
   if (!first) return undefined;
   const rest = changes.length - 1 + more;
   const said = first.property === undefined ? "other words" : first.before === undefined ? `${first.property}: ${first.after ?? ""}` : first.after === undefined ? `${first.property} goes away` : `${first.before} → ${first.after}`;

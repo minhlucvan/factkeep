@@ -948,7 +948,7 @@ export type ChangeTask = { task: string; saw: number; title?: string; goal?: str
 export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: string };
 export type OpenedTask = { line: TaskLine; page: PageAt };
 
-/** `/v1/today/one`: what a yes to this changes. Without `before`, all of it is new. */
+/** `/v1/today/one`: what a yes to this changes since `before`, the approved version. Without it, a yes is for all of it. */
 export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; from?: PageAt[]; holds_up?: { task: string; title: string; for?: string | null }[]; shown?: string };
 /** `/v1/today/alike`: small changes of the same properties by one agent. Each has a yes of its own. */
 export type Alike = { by: string; properties: string[]; of: WaitingOne[] };

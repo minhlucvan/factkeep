@@ -114,6 +114,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person looks at Today
 - **THEN** its row says who did it and "88 % → 61 %"
 
+#### Scenario: A page that nobody approved was changed
+- **GIVEN** a page that a person wrote and nobody approved, and that an agent changed
+- **WHEN** the person looks at Today, and opens it there
+- **THEN** its row says "changed" and not "a new page", and the open page says that it was there before. A draft is a new page until a yes puts it somewhere
+
 #### Scenario: Going through what waits
 - **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages
 - **WHEN** the person goes through them and answers each

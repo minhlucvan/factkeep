@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, PastDay, Today } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -119,11 +119,21 @@ test("one is greeted by the hour", () => {
 
 /// Scenario: web-frame: Before and after stand in the row
 test("a row says in short what a yes changes", () => {
-  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
-  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
-  expect(changeInShort({ before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("other words");
-  expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
-  expect(changeInShort({ more: 0 })).toBe("a new page");
+  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
+  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
+  expect(changeInShort({ version: 2, before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("other words");
+  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
+});
+
+// Scenario: web-frame: A page that nobody approved was changed
+test("only what was not there before is a new page", () => {
+  expect(changeInShort({ version: 1, more: 0 })).toBe("a new page");
+  expect(changeInShort({ version: 2, more: 0 })).toBe("changed");
+  // A draft that went back and came again is no page yet.
+  expect(changeInShort({ version: 3, place: "reports/may", more: 0 })).toBe("a new page");
+  expect(allIsNew({ version: 1 })).toBe("All of it is new. Nothing stood there before.");
+  expect(allIsNew({ version: 3, place: "reports/may" })).toBe("All of it is new. Nothing stood there before.");
+  expect(allIsNew({ version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
 });
 
 test("what allows something is decided where all of it stands", () => {
