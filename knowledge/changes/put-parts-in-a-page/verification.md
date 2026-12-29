@@ -38,6 +38,14 @@ the_page_of_a_part_is_no_row: left: [â€¦ "beans/plan", "beans/tasks"], right: [â
 - `cargo test -p factkeep --test server`: 650 passed
 - `cargo test -p factkeep-review --test editor --test pages_stay --test quoted`: 10, 4 and 4 passed
 
-## Not run
+## The whole, on 29 December, with frame, page, work and DeepAgent joined (4044c171)
 
-- The walks with a browser and `cargo xtask verify` (1.4)
+`cargo xtask verify`:
+
+```text
+Totals: 63 passed, 0 failed (63 items)
+verify passed
+```
+
+4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
+737 passed.

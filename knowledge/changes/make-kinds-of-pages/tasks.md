@@ -10,5 +10,5 @@
 - [x] 2.6 Sentences and sets. Files: `crates/core/src/{kind_words,kind_sets}.rs`. Test: `cargo test -p factkeep-core`
 - [x] 2.7 A space of 0.1. Test: `cargo test -p factkeep --test server kinds::`
 - [x] 3.1 The screens in `web/app/kinds`. Test: `pnpm test`
-- [ ] 3.2 A walk with real clicks. Test: `cargo test -p factkeep --test walk`
-- [ ] 4.1 Everything. Test: `cargo xtask verify`
+- [x] 3.2 A walk with real clicks. Test: `cargo test -p factkeep --test server walk::kinds -- --ignored`
+- [x] 4.1 Everything. Test: `cargo xtask verify`
