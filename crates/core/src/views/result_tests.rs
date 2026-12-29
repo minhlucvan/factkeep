@@ -83,6 +83,16 @@ fn invoices() -> Vec<ViewThing> {
 }
 
 fn results(pages: &[ViewThing], only: Value, work: Value) -> BTreeMap<String, ViewResult> {
+    results_on(None, pages, only, work)
+}
+
+/// The same on this page. The read `few` takes its rows from `all`.
+fn results_on(
+    this: Option<&str>,
+    pages: &[ViewThing],
+    only: Value,
+    work: Value,
+) -> BTreeMap<String, ViewResult> {
     let (invoices, people) = (invoice(), [property("p1", "Load", FieldKind::Number)]);
     let kinds = [
         ViewSource { word: "invoice", called: "Invoice", properties: &invoices },
@@ -92,11 +102,15 @@ fn results(pages: &[ViewThing], only: Value, work: Value) -> BTreeMap<String, Vi
     let old = Key::parse("people/anna").unwrap();
     let now = |key: &Key| (*key == old).then(|| Key::parse("people/ana").unwrap());
     let land = ViewLand { pages, tasks: &[], journal: &[], facts: &[], now: &now };
-    let reader = ViewReader { me: None, today: "2026-12-29", this: None, set: &BTreeMap::new() };
+    let this = this.map(|this| Key::parse(this).unwrap());
+    let reader = ViewReader { me: None, today: "2026-12-29", this: this.as_ref(), set: &BTreeMap::new() };
     let fields = ["title", "Amount", "State", "Due", "Who", "Tags", "Open", "Who.Load"];
     let view = json!({
-        "view": 1, "title": "Bills", "show": [], "work": work,
-        "read": { "all": { "kind": "invoice", "only": only, "fields": fields } },
+        "view": 1, "title": "Bills", "on": "invoice", "show": [], "work": work,
+        "read": {
+            "all": { "kind": "invoice", "only": only, "fields": fields },
+            "few": { "read": "all", "fields": ["title"] },
+        },
     });
     let view = serde_json::from_value(view).unwrap();
     let rows = view_rows(&view, &world, &land, &reader).unwrap();
@@ -231,6 +245,44 @@ fn what_is_worked_out_is_added_and_the_old_value_in_the_page_never_counts() {
         asked["it"].left_out,
         BTreeMap::from([(open(ViewLack::Empty), 1), (open(ViewLack::Unclear), 1)])
     );
+}
+
+/// Scenario: view-reading: A row that a partial sum judges
+#[test]
+fn it_is_said_once_that_partial_sums_judged_some_rows() {
+    let partly = Some(("Payments", 2));
+    let all = [
+        open(Ok(3), partly, page("bills/a", "invoice", "amount: 4\nstate: Sent")),
+        open(Ok(5), partly, page("bills/b", "invoice", "amount: 6\nstate: Late")),
+        open(Ok(9), None, page("bills/c", "invoice", "amount: 10\nstate: Paid")),
+    ];
+    let ask = |property: &str, test: &str, value: &str| json!({ "property": property, "test": test, "value": value });
+    let count = |only: Value| {
+        let result =
+            results(&all, only, json!({ "it": { "of": "all", "how": "count" } })).remove("it").unwrap();
+        let Ok(ViewGives::One(added)) = &result.gives else { panic!("{result:?}") };
+        (said(added), result.judged_partly.into_iter().collect::<Vec<_>>())
+    };
+    let open = || vec!["Open".to_owned()];
+    // Two rows are judged by such a sum, and one name says it.
+    assert_eq!(count(json!([ask("Open", "under", "9")])), ("2".into(), open()));
+    // Also if it is the reason that they are not there.
+    assert_eq!(count(json!([ask("Open", "over", "8")])), ("1".into(), open()));
+    // Not if something else decides, whatever the order is.
+    let (over, paid) = (ask("Open", "over", "1"), ask("State", "is", "Paid"));
+    assert_eq!(count(json!([over, paid])), ("1".into(), vec![]));
+    assert_eq!(count(json!([paid, over])), ("1".into(), vec![]));
+    let not_paid = ask("State", "is_not", "Paid");
+    assert_eq!(count(json!([{ "any": [over, not_paid] }])), ("3".into(), vec![]));
+    assert_eq!(count(json!([{ "any": [over, paid] }])), ("3".into(), open()));
+    // That there is a sum hangs on nothing that it left out.
+    assert_eq!(count(json!([{ "property": "Open", "test": "filled" }])), ("3".into(), vec![]));
+    // The sum can stand on the open page, and the rows can come by another read.
+    for (this, says) in [("bills/a", open()), ("bills/c", vec![])] {
+        let work = json!({ "it": { "of": "few", "how": "count" } });
+        let result = results_on(Some(this), &all, json!([ask("Amount", "over", "{this.Open}")]), work);
+        assert_eq!(result["it"].judged_partly.iter().cloned().collect::<Vec<_>>(), says, "{this}");
+    }
 }
 
 /// Scenario: view-reading: The other page is hidden

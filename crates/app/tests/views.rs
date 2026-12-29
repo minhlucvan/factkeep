@@ -45,6 +45,11 @@ fn beside(collection: &Value) -> Value {
 
 /// The invented Larkmoor Seeds: two varieties for all, and one below a place that Ben may not read.
 fn world() -> World {
+    hidden_world(true)
+}
+
+/// The same, with or without what Ben may not read.
+fn hidden_world(has_secrets: bool) -> World {
     let world = World::new();
     world.on("01-01");
     world.add("types/variety", page("Variety", "about: seeds"));
@@ -55,10 +60,12 @@ fn world() -> World {
     world.add("types/variety/collection.views", beside(&json!({"format": 3, "properties": [stock, grower]})));
     world.add("types/grower/collection.views", beside(&json!({"format": 3, "properties": [load]})));
     world.add("growers/ito", page("Ito", "type: grower\nload: 7"));
-    world.add("secret/abe", page("Abe", "type: grower\nload: 9"));
+    if has_secrets {
+        world.add("secret/abe", page("Abe", "type: grower\nload: 9"));
+        world.add("secret/pea", page("Pea", "type: variety\nstock: 5"));
+    }
     world.add("seeds/kale", page("Kale", "type: variety\nstock: 40\ngrower: \"[[growers/ito]]\""));
     world.add("seeds/leek", page("Leek", "type: variety\nstock: 60\ngrower: \"[[secret/abe]]\""));
-    world.add("secret/pea", page("Pea", "type: variety\nstock: 5"));
     world
 }
 
@@ -115,6 +122,58 @@ fn a_number_is_worked_out_of_what_its_reader_may_read() {
         added.worked.value.unwrap().to_string()
     };
     assert_eq!([count(&everybody), count(&ben), count(&everybody)], ["3", "2", "3"]);
+}
+
+/// Scenario: view-reading: A hidden page changes no number
+#[test]
+fn nothing_in_an_answer_differs_because_of_a_page_that_is_hidden() {
+    let everything = r#"view = 1
+title = "All"
+
+[read.all]
+kind = "variety"
+sort = { property = "Grower.Load", down = true }
+fields = ["title", "Stock", "Grower", "Grower.Load", "page.place", "page.changed"]
+
+[read.heavy]
+read = "all"
+only = [{ property = "Grower.Load", test = "over", value = 1 }]
+fields = ["title"]
+
+[work.sum]
+of = "all"
+how = "sum"
+field = "Stock"
+
+[work.load]
+of = "all"
+how = "largest"
+field = "Grower.Load"
+
+[work.growers]
+of = "all"
+how = "share"
+field = "Stock"
+by = "Grower"
+
+[work.heavy]
+of = "heavy"
+how = "count"
+
+[[show]]
+look = "table"
+rows = "all"
+"#;
+    let answer = |world: &World| {
+        let ground = block_on(world.facts.view_ground(ben, 0)).unwrap();
+        let view = factkeep_app::from_toml(everything).unwrap();
+        let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
+        ground.read(&view, &ViewNames::default(), &opened).unwrap()
+    };
+    let (with, without) = (hidden_world(true), hidden_world(false));
+    assert_eq!(answer(&with), answer(&without));
+    // Leek leads to a page that Ben cannot open in the one world and that never was in the other.
+    assert_eq!(answer(&with).rows["heavy"].left_out.values().sum::<usize>(), 1);
 }
 
 /// Scenario: view-reading: A right is taken away

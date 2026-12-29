@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     FieldKind, Given, Key, Property, ReadFrom, Test, Timestamp, ViewAsk, ViewFile, ViewRead, ViewSort,
@@ -33,8 +33,11 @@ pub struct ViewThing {
     pub fixed: Vec<Field>,
     /// What stands in the page itself.
     pub fields: Vec<Field>,
-    /// What is worked out for the page, by the ids of the properties. A sum in it has only pages that the reader may read.
-    /// One that is not in here is told as unclear, because what the page itself says of it never counts.
+    /// What is worked out for the page, by the ids of the properties. One that is not in here is told as unclear, because
+    /// what the page itself says of it never counts.
+    ///
+    /// **It is worked out for this reader alone.** A sum in it, and how many pages it left out, count only pages that the
+    /// reader may read. A page that is hidden must not change either of them, or the answer would tell of it.
     pub worked: BTreeMap<String, Worked>,
 }
 
@@ -128,6 +131,9 @@ pub struct ViewRows {
     /// How many are not in the rows because nobody can say whether they belong there: for each property and reason.
     /// Whoever shows a result of these rows says so beside it.
     pub left_out: BTreeMap<(String, ViewLack), usize>,
+    /// The properties by whose sums some rows were judged, although these sums left out pages without a value. Such a row
+    /// can be in the rows or not. Whoever shows a result of these rows says it once, by the names.
+    pub judged_partly: BTreeSet<String>,
 }
 
 /// The rows of each read, by its name.
@@ -180,7 +186,8 @@ pub fn view_rows(
             let cells = words.iter().map(|meaning| reading.cell(thing, meaning)).collect();
             rows.push(ViewRow { from: thing.key.clone(), cells });
         }
-        all.insert(name.clone(), ViewRows { rows, read: picked.read, left_out: picked.left_out });
+        let Picked { read, left_out, judged_partly, .. } = picked;
+        all.insert(name.clone(), ViewRows { rows, read, left_out, judged_partly });
     }
     Ok(all)
 }
@@ -190,6 +197,7 @@ struct Picked<'a> {
     things: Vec<&'a ViewThing>,
     read: RowsRead,
     left_out: BTreeMap<(String, ViewLack), usize>,
+    judged_partly: BTreeSet<String>,
 }
 
 /// Whether a row belongs to a read.
@@ -199,6 +207,19 @@ enum Judged {
     No,
     /// Nobody can say, because this property has no value.
     Open(String, ViewLack),
+}
+
+/// What came of a condition for one row.
+struct Verdict {
+    judged: Judged,
+    /// The sums on which it hangs and that left something out. None, if it would be the same without them.
+    partly: BTreeSet<String>,
+}
+
+impl Verdict {
+    fn of(judged: Judged) -> Self {
+        Self { judged, partly: BTreeSet::new() }
+    }
 }
 
 /// A condition whose words in braces have their values.
@@ -214,6 +235,8 @@ enum Wanted {
     Words(Option<String>),
     /// A property of the open page that has no value.
     Lacks(String, ViewLack),
+    /// What this property of the open page has, and that is a sum that left something out.
+    Partly(String, String),
 }
 
 struct Reading<'a> {
@@ -239,9 +262,12 @@ impl<'a> Reading<'a> {
             None => self.things(read)?,
         };
         let mut left_out = before.map(|before| before.left_out.clone()).unwrap_or_default();
+        let mut judged_partly = before.map(|before| before.judged_partly.clone()).unwrap_or_default();
         let mut kept = Vec::new();
         for thing in things {
-            match all(only.iter().map(|one| self.judge(thing, one))) {
+            let verdict = all(only.iter().map(|one| self.judge(thing, one)));
+            judged_partly.extend(verdict.partly);
+            match verdict.judged {
                 Judged::Yes => kept.push(thing),
                 Judged::No => {}
                 Judged::Open(property, lack) => *left_out.entry((property, lack)).or_insert(0) += 1,
@@ -255,7 +281,7 @@ impl<'a> Reading<'a> {
             None => RowsRead::found(kept.len()),
         };
         kept.truncate(ViewFile::MOST_ROWS);
-        Ok(Picked { things: kept, read, left_out })
+        Ok(Picked { things: kept, read, left_out, judged_partly })
     }
 
     /// What the read takes before its conditions, by title, so that the same pages always stand in the same order.
@@ -335,9 +361,13 @@ impl<'a> Reading<'a> {
                 let on = self.view.stands_on().and_then(|word| kind(word, self.world));
                 let on = on.ok_or("nobody knows on which kind of page the view stands")?;
                 let meaning = Source::of_kind(on, self.world).find(&word)?;
-                Ok(Some(match self.cell(self.this()?, &meaning).words() {
+                let cell = self.cell(self.this()?, &meaning);
+                Ok(Some(match cell.words() {
                     Err(lack) => Wanted::Lacks(word, lack),
                     Ok(words) if words.len() > 1 => Wanted::Lacks(word, ViewLack::Unclear),
+                    Ok(mut words) if is_partly(&cell) && !words.is_empty() => {
+                        Wanted::Partly(words.remove(0), word)
+                    }
                     Ok(words) => Wanted::Words(words.into_iter().next()),
                 }))
             }
@@ -345,10 +375,9 @@ impl<'a> Reading<'a> {
             Slot::Today(Some(Days::Fixed(days))) => known(self.day(days)?),
             Slot::Today(Some(Days::Setting { name, is_back })) => match self.setting(&name, deep)? {
                 None => Ok(None),
-                Some(Wanted::Words(Some(words))) => {
-                    let days = count_of_days(&words)
-                        .ok_or_else(|| format!("{} is no number of days", quoted(&words)))?;
-                    known(self.day(if is_back { -days } else { days })?)
+                Some(Wanted::Words(Some(words))) => known(self.day_away(&words, is_back)?),
+                Some(Wanted::Partly(words, name)) => {
+                    Ok(Some(Wanted::Partly(self.day_away(&words, is_back)?, name)))
                 }
                 Some(other) => Ok(Some(other)),
             },
@@ -367,6 +396,11 @@ impl<'a> Reading<'a> {
             return Err(format!("the setting {} goes in a circle", quoted(name)));
         }
         setting.start.as_ref().map_or(Ok(None), |start| self.value(start, deep + 1))
+    }
+
+    fn day_away(&self, words: &str, is_back: bool) -> Result<String, String> {
+        let days = count_of_days(words).ok_or_else(|| format!("{} is no number of days", quoted(words)))?;
+        self.day(if is_back { -days } else { days })
     }
 
     /// So many days after the day on which somebody looks.
@@ -445,11 +479,27 @@ impl<'a> Reading<'a> {
         Ok(Cow::Owned(vec![Field { name: meaning.property.field.clone(), held }]))
     }
 
-    fn judge(&self, thing: &'a ViewThing, asked: &Asked) -> Judged {
+    fn judge(&self, thing: &'a ViewThing, asked: &Asked) -> Verdict {
         let (meaning, test, wanted) = match asked {
             Asked::Any(any) => return self.any(thing, any),
             Asked::One { meaning, test, wanted } => (meaning, *test, wanted),
         };
+        let judged = self.compare(thing, meaning, test, wanted);
+        let mut partly = BTreeSet::new();
+        // Whether there is a sum at all is the same with and without the pages that it left out.
+        if !matches!(test, Test::Filled | Test::Empty | Test::Missing) && !matches!(judged, Judged::Open(..))
+        {
+            if let Wanted::Partly(_, name) = wanted {
+                partly.insert(name.clone());
+            }
+            if meaning.property.is_worked_out() && is_partly(&self.cell(thing, meaning)) {
+                partly.insert(meaning.property.called().to_owned());
+            }
+        }
+        Verdict { judged, partly }
+    }
+
+    fn compare(&self, thing: &'a ViewThing, meaning: &Meaning, test: Test, wanted: &Wanted) -> Judged {
         let property = &meaning.property;
         let open = |lack| Judged::Open(property.called().to_owned(), lack);
         let fields = match self.fields(thing, meaning) {
@@ -461,6 +511,7 @@ impl<'a> Reading<'a> {
         let wanted = match wanted {
             Wanted::Lacks(name, lack) => return Judged::Open(name.clone(), *lack),
             Wanted::Words(words) => words.as_deref(),
+            Wanted::Partly(words, _) => Some(words.as_str()),
         };
         if matches!(test, Test::Over | Test::Under) {
             // Nothing is neither more nor less than something, and to drop it in silence would make a sum look whole.
@@ -494,17 +545,8 @@ impl<'a> Reading<'a> {
     }
 
     /// One that fits is enough. If none does and one is open, nobody can say.
-    fn any(&self, thing: &'a ViewThing, any: &[Asked]) -> Judged {
-        let mut found = Judged::No;
-        for one in any {
-            match self.judge(thing, one) {
-                Judged::Yes => return Judged::Yes,
-                Judged::No => {}
-                open @ Judged::Open(..) if found == Judged::No => found = open,
-                Judged::Open(..) => {}
-            }
-        }
-        found
+    fn any(&self, thing: &'a ViewThing, any: &[Asked]) -> Verdict {
+        one_decides(any.iter().map(|one| self.judge(thing, one)), &Judged::Yes, Judged::No)
     }
 
     /// The address that a link means, so that one page has one word however it is written. Words that lead nowhere stay.
@@ -524,17 +566,32 @@ impl<'a> Reading<'a> {
 }
 
 /// One that does not fit is enough. If all others do and one is open, nobody can say.
-fn all(judged: impl Iterator<Item = Judged>) -> Judged {
-    let mut found = Judged::Yes;
-    for one in judged {
-        match one {
-            Judged::No => return Judged::No,
-            Judged::Yes => {}
-            open @ Judged::Open(..) if found == Judged::Yes => found = open,
-            Judged::Open(..) => {}
+fn all(verdicts: impl Iterator<Item = Verdict>) -> Verdict {
+    one_decides(verdicts, &Judged::No, Judged::Yes)
+}
+
+/// Many as one, where a single one that is `decides` is enough, and `else_it_is` holds if none is that and none is open.
+fn one_decides(verdicts: impl Iterator<Item = Verdict>, decides: &Judged, else_it_is: Judged) -> Verdict {
+    let mut found = Verdict::of(else_it_is);
+    for one in verdicts {
+        // It hangs on no sum that left something out, so nothing else matters.
+        if one.judged == *decides && one.partly.is_empty() {
+            return one;
+        }
+        found.partly.extend(one.partly);
+        let is_open = matches!(found.judged, Judged::Open(..));
+        if one.judged == *decides
+            || (matches!(one.judged, Judged::Open(..)) && !is_open && found.judged != *decides)
+        {
+            found.judged = one.judged;
         }
     }
     found
+}
+
+/// Whether it is a sum that left something out.
+fn is_partly(cell: &ViewCell) -> bool {
+    matches!(cell, ViewCell::WorkedOut(worked) if worked.value.is_ok() && !worked.partly.is_empty())
 }
 
 /// The page that a value names, with brackets or without.

@@ -155,6 +155,12 @@ test result: ok. 481 passed; 0 failed    (core)
 
 The other tests of both crates passed too, and one that was ignored before still is.
 
+### Rows judged by a partial sum, 3.3 in `core`
+
+Red, with the new word there and always empty: `test result: FAILED. 53 passed; 1 failed`, for `it_is_said_once_that_partial_sums_judged_some_rows`. Two cases came after the rule, for a sum on the open page and for a read that takes the rows of another. They were seen red by breaking the rule there, and so was that nothing is told when another condition decides.
+
+Green: contract 96 passed, core 482 passed, none failed.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -207,7 +213,7 @@ test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
+- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
 - 3.4 and all after it are not built.
 
 - `cargo xtask verify` and `cargo clippy`. No other crate was built with this.

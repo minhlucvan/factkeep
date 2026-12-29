@@ -600,7 +600,8 @@ For 3.3, 3.5 and the sums that "kinds" builds:
 - **Before anything is worked out, `part_problem` is asked.** A read that takes the rows of a cut read is cut too, however few rows it keeps.
 - **A row with several values, such as tags, is in each of their groups** and once in the whole. The answer says how many rows that are, because the groups together are then more than the whole.
 - **A page or a person is grouped by where it stands now,** however the link is written.
-- **A worked-out value is judged as it is shown.** If the sum in it left out two pages, a condition and an order take that sum, and what it left out goes along to whoever shows it.
+- **A worked-out value is judged as it is shown.** If the sum in it left out two pages, a condition takes that sum. The answer says once by which sums rows were judged so, also if a row is not there because of it, and never how many. It says nothing if another condition decides anyway.
+- **No count tells of a hidden page.** What was left out is counted among the pages that the reader may read, and nothing else reaches the rule. So whoever works out the values of a kind counts for each reader too. A link to a hidden page is counted with those that lead nowhere. The test compares the whole answer in two worlds, one of them without the hidden pages.
 - **A month without rows is no group.** Whoever draws a line leaves its place free, or two months far from each other would look like neighbours.
 - **The yes names all that is asked for,** also what stands only in a condition or in the order. `fields` alone would leave out "Amount" of a view that shows who earns more than 5,000.
 - **`core` names the place of a fault, and `crates/app` its line,** because only `app` may read TOML.

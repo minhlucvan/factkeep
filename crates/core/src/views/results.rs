@@ -22,6 +22,8 @@ pub struct ViewResult {
     /// How many rows are not in it because nobody can say whether they belong there, as in [`ViewRows::left_out`]. Whoever
     /// shows the result says so beside it.
     pub left_out: BTreeMap<(String, ViewLack), usize>,
+    /// By which sums that left something out some rows were judged, as in [`ViewRows::judged_partly`].
+    pub judged_partly: BTreeSet<String>,
 }
 
 /// One value, or one for each group.
@@ -113,7 +115,10 @@ fn one(
         (WorkHow::Count, _) | (_, None) => None,
         (_, Some(field)) => field.property.unit.clone(),
     };
-    let result = |gives| ViewResult { gives, unit, left_out: read.left_out.clone() };
+    let result = |gives| {
+        let (left_out, judged_partly) = (read.left_out.clone(), read.judged_partly.clone());
+        ViewResult { gives, unit, left_out, judged_partly }
+    };
     if let Some(says) = part_problem(work, read.read) {
         return Ok(result(Err(says)));
     }
