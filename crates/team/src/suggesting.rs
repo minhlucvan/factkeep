@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use factkeep_app::fits_their_kinds;
 use factkeep_contract::{
     Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Record,
     Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
@@ -521,6 +522,7 @@ impl<S: Store> Team<S> {
                     let mut fact = Fact { value: artifact.to_value(), ..old.fact.clone() };
                     fact.evidence = sources(&old.fact.evidence, &found, words);
                     let (new, unmoved) = self.written(who, page, fact, approved)?;
+                    fits_their_kinds(self.store(), &new, Key::clone).await?;
                     writes = new;
                     expected.extend(unmoved.into_iter().chain(unlocked).chain(gave.iter().map(as_judged)));
                     wrote = Some(Wrote { version: next(newest), before: newest });

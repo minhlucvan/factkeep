@@ -6,12 +6,15 @@ mod collections;
 mod editing;
 mod face;
 mod fields;
+mod fitting;
 mod fixed;
 mod folder;
 mod found;
 mod gates;
 mod hints;
 mod holds;
+mod kind_sets;
+mod kind_words;
 mod mandates;
 mod nearest;
 mod numbers;
@@ -60,6 +63,7 @@ pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
     Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
 };
+pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
@@ -70,6 +74,8 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use kind_sets::{ReadyKind, ReadySet, ready_sets};
+pub use kind_words::{SaidKind, kind_in_words};
 pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
 pub use mandates::{
     Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,

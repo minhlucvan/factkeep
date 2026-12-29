@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Change, Fields, Source};
+use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
     Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
     Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
@@ -315,6 +315,13 @@ impl<S: Store> Team<S> {
                 prepared => prepared?,
             };
             writes = prepared.writes;
+            // A draft is held to the kind of the place where it should stand.
+            let drafts = || push.artifacts.iter().zip(&asked_for.artifacts);
+            let place = |key: &Key| {
+                let asked = drafts().find(|(made, _)| made.key == *key).map(|(_, asked)| &asked.key);
+                asked.unwrap_or(key).clone()
+            };
+            fits_their_kinds(self.store(), &writes, place).await?;
             expected = prepared.expected;
             expected.extend(self.origins(who, &writes, &expected).await?);
             written =

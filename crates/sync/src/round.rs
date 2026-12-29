@@ -778,8 +778,13 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                     bytes: Some(text.into_bytes()),
                     file: file.clone(),
                 };
+                let waits = self.round.waits.len();
                 if !self.commit(&[coming]).await? {
                     self.round.again.push(path);
+                    continue;
+                }
+                if self.round.waits.len() > waits {
+                    // The page did not take it, so the file stays as it is too.
                     continue;
                 }
                 self.round.sent.retain(|sent| *sent != path);

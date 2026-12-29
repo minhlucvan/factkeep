@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use factkeep_app::unlocked;
+use factkeep_app::{Error as AppError, fits_their_kinds, unlocked};
 use factkeep_contract::{At, Expected, Fact, FactId, FromFile, Key, Store, StoreError, Write};
 use factkeep_core::{held_content, page_key, part_of};
 
@@ -106,7 +106,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         Ok(())
     }
 
-    /// Writes new versions in one commit. Gives `false` if something moved meanwhile, and then nothing was written.
+    /// Writes new versions in one commit. Gives `false` if something moved meanwhile, or if one of many has to wait, and
+    /// then nothing was written. One alone that has to wait says so in the round.
     pub(crate) async fn commit(&mut self, batch: &[Coming]) -> Result<bool, Error> {
         let keys: Vec<Key> = batch.iter().map(|one| one.key.clone()).collect();
         let now = self.store.get_many(&keys, At::Latest).await?;
@@ -145,6 +146,16 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             };
             expected.push(Expected { key: one.key.clone(), version });
             writes.push(Write::new(one.key.clone(), fact));
+        }
+        match fits_their_kinds(self.store, &writes, Key::clone).await {
+            Ok(()) => {}
+            Err(AppError::Store(why)) => return Err(why.into()),
+            // Each of them alone, so that the others do not wait for one.
+            Err(_) if batch.len() > 1 => return Ok(false),
+            Err(why) => {
+                self.wait_for(&batch[0].path, Some(keys[0].clone()), &why.to_string());
+                return Ok(true);
+            }
         }
         let done = match self.store.commit(writes, expected, self.by.clone()).await {
             // Someone changed or moved one of them at the same moment.

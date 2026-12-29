@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use factkeep_app::Grip;
+use factkeep_app::{Grip, fits_their_kinds};
 use factkeep_contract::{
     Act, Artifact, Author, Committed, Dependency, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review,
     Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
@@ -58,6 +58,7 @@ impl<S: Store> Team<S> {
             for write in &writes {
                 self.may_write(who, write, moves.same.contains(&write.key))?;
             }
+            fits_their_kinds(self.store(), &writes, Key::clone).await?;
             let framed = self.only_people_frame(who, &writes).await?;
             all.extend(self.free_names(&writes, &expected).await?);
             // What goes along with a page is in no scope of its own, and its page is.
