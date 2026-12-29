@@ -1,15 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 
-import type { FollowableList, Found } from "../../client/shapes.ts";
+import type { Called, FollowableList, Found } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
-import { FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
+import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { many, whyOf } from "../words.ts";
+import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
+import { many, parents, placeName, whyOf } from "../words.ts";
+import { doable } from "./doable.ts";
 import { Hits } from "./found-lines.tsx";
+import { useRecentPages } from "./tab-strip.tsx";
 
 /** Opens the box to look for something, with words in it if there are some. */
 export const FinderContext = createContext<(words?: string) => void>(() => undefined);
@@ -22,6 +24,7 @@ export type Makes = (space: Pick<Space, "act">, here: string | null, title: stri
 const MOST = 7;
 /** So many of them can be results of work that have no place yet. More of those are found with more words. */
 const DRAFTS = 2;
+const keyIn = (to: string): string => placeIn(to.split("?")[0]!, new URLSearchParams()) ?? "";
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
@@ -54,6 +57,33 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     }
     isMaking.current = false;
   };
+  const recent = useRecentPages();
+  const opening = useOpening();
+  const { value: called } = useAnswer<Called>(isOpen && !asked ? calledOf([...new Set(recent.flatMap(({ to }) => parents(keyIn(to)).at(-1) ?? []))]) : null);
+  const does: Record<string, () => void> = {
+    page: () => opening.newPage(""),
+    task: () => go("/tasks?new"),
+    invite: opening.invite,
+    settings: () => opening.settings(),
+    plugins: () => opening.settings("plugins"),
+    graph: () => go("/graph"),
+    today: () => go("/today"),
+    mandate: () => go("/trust?new"),
+  };
+  const commands = doable(words, space.me.role).map(({ id, name, sign }) => (
+    <button
+      key={id}
+      type="button"
+      onClick={() => {
+        onOpen(false);
+        // The box gives the keyboard back when it closes, and what comes takes it after that.
+        setTimeout(() => does[id]?.());
+      }}
+    >
+      <Sign name={sign} />
+      {name}
+    </button>
+  ));
   const page = useAskable();
   const ask = () => {
     onOpen(false);
@@ -69,11 +99,33 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
   const shown = asked ? last?.found : undefined;
   const drafts = shown?.drafts?.slice(0, Math.max(DRAFTS, MOST - shown.found.length)) ?? [];
   return (
-    <Finder name="Find a page, or ask" hint={space.me.role === "read" ? "Find a page, or ask" : "Find a page, make one, or ask"} isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
+    <Finder name="Find a page, do something, or ask" hint="Find a page, do something, or ask" isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
       {why !== undefined && asked ? (
         <p role="alert">{whyOf(why)}</p>
       ) : (
         <>
+          {!asked && recent.length > 0 && (
+            <>
+              <h3>You were here</h3>
+              <ul aria-label="You were here">
+                {recent.map(({ to, name, sign = "doc" }) => {
+                  const above = parents(keyIn(to)).at(-1);
+                  const { href, onOpen: open } = link(to);
+                  return (
+                    <li key={to}>
+                      <a href={href} onClick={away(open)}>
+                        <Sign name={sign} />
+                        <span>
+                          <bdi>{name}</bdi>
+                          {above && <small>{called?.names[above] ?? placeName(above)}</small>}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
           {startsFor(ways?.pages ?? [], words).map((one) => (
             <button key={one.page.key} type="button" data-careful="" onClick={() => void begin(() => startWork(space, one.page.key, words.trim()))}>
               <Sign name="list" />
@@ -84,15 +136,18 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
             </button>
           ))}
           {shown && <Hits found={shown.found.slice(0, MOST - drafts.length)} drafts={drafts} onOpen={away} />}
-          <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
-            {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
-          </p>
+          {commands.length > 0 && <h3>Do</h3>}
+          {commands}
+          {asked && <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
+            {!shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
+          </p>}
           {shown && shown.total > 0 && (
             <a className="all" href={all.href} onClick={away(all.onOpen)}>
               <Sign name="find" />
               {shown.total > MOST - drafts.length ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
             </a>
           )}
+          {words.trim() && <h3>Or</h3>}
           {space.me.role !== "read" && words.trim() && (
             <button type="button" data-careful="" onClick={() => void begin(() => makes(space, placeIn(place.path, place.query), words.trim()))}>
               <Sign name="plus" />

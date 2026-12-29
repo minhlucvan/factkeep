@@ -7,10 +7,14 @@ import { NewSpace, SignOut, useSignOut } from "../frame/index.tsx";
 import { coloursNow, setColours, type Colours } from "../look.ts";
 import { New, pageOf, Right, Standing, useEveryone } from "../people/index.tsx";
 import { All, Yours } from "../rest/logins.tsx";
-import { useGoing, useSpace, useTelling, type SettingsPart } from "../using.tsx";
+import { useSpace, useTelling, type SettingsPart } from "../using.tsx";
 import { isAgent, MAY, nameOf } from "../words.ts";
 import { loginLine } from "./lines.ts";
+import { Plugins } from "./plugins.tsx";
+import { Way, type Goes } from "./way.tsx";
 import "./settings.css";
+
+export { Invite } from "../people/invite.tsx";
 
 type Own = { at: SettingsPart; onChoose: (part: SettingsPart) => void; onClose: () => void };
 
@@ -32,6 +36,7 @@ export function Settings({ at, onChoose, onClose }: Own) {
         { id: "space", name: "Space", sign: "home" },
         { id: "members", name: "Members", sign: "people" },
         { id: "agents", name: "Agents", sign: "agent" },
+        { id: "plugins", name: "Plugins", sign: "plug" },
         { id: "safety", name: "Safety", sign: "lock" },
       ],
     },
@@ -43,6 +48,7 @@ export function Settings({ at, onChoose, onClose }: Own) {
     space: <ThisSpace onGo={onClose} />,
     members: <Everyone isAgents={false} onGo={onClose} />,
     agents: <Everyone isAgents onGo={onClose} />,
+    plugins: <Plugins onGo={onClose} />,
     safety: <Safety onGo={onClose} />,
   };
   return (
@@ -99,8 +105,9 @@ function YourAccount() {
 }
 
 function Computers() {
+  const { me } = useSpace();
   const { say, tell } = useTelling();
-  const line = loginLine(location.origin);
+  const line = loginLine(location.origin, me.workspace);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(line);
@@ -120,26 +127,6 @@ function Computers() {
         </Button>
       </Setting>
     </>
-  );
-}
-
-type Goes = { onGo: () => void };
-
-/** Leads to a page, and closes the window. */
-function Way({ to, onGo, children }: Goes & { to: string; children: ReactNode }) {
-  const { href, onOpen } = useGoing().link(to);
-  return (
-    <a
-      className="button line"
-      href={href}
-      onClick={(event) => {
-        onOpen(event);
-        // In another tab, this one stays as it is.
-        if (event.defaultPrevented) onGo();
-      }}
-    >
-      {children}
-    </a>
   );
 }
 
@@ -193,7 +180,7 @@ function Everyone({ isAgents, onGo }: Goes & { isAgents: boolean }) {
       ))}
       {!shown.length && <p className="soft">{isAgents ? "There is no agent here yet." : "There is nobody here yet."}</p>}
       <div className="settings-new">
-        <New all={all} hasAdmin={hasAdmin} />
+        <New />
       </div>
       {isAgents && (
         <Setting name="Tips" says="What agents learned at their work">

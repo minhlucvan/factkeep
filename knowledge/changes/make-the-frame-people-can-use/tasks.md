@@ -9,9 +9,9 @@
 
 ## 2. Finding and going
 
-- [ ] 2.1 Find with recent pages and commands. Files: `web/app/frame/finding.tsx`
-- [ ] 2.2 Several open tabs. Files: `web/app/frame`
-- [ ] 2.3 Invite in one window, and plugins as cards. Files: `web/app/settings`
+- [x] 2.1 Find with recent pages and commands. Files: `web/app/frame/finding.tsx`
+- [x] 2.2 Several open tabs. Files: `web/app/frame`
+- [x] 2.3 Invite in one window, and plugins as cards. Files: `web/app/settings`
 
 ## 3. Work
 

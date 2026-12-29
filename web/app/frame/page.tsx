@@ -4,6 +4,7 @@ import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { useGoing } from "../using.tsx";
 import { SideContext } from "./side.tsx";
+import { useTabName } from "./tab-strip.tsx";
 import { Saved } from "./tools.tsx";
 
 /** One part of the way to a page. The last one is the page itself, and has no address. */
@@ -39,12 +40,15 @@ export function Page({ look, title, short = title, heading, way = [], tools, til
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
+  useTabName(title, look.sign);
   const { isShown, isAbove, turn, button } = useContext(SideContext);
   const { link } = useGoing();
   return (
     <>
       <div id="bar" inert={isAbove}>
         <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
+        <SignButton sign="back" name="Back" onClick={() => history.back()} />
+        <SignButton sign="forward" name="Forward" onClick={() => history.forward()} />
         <nav className="crumbs" aria-label="Where you are">
           {way.map(({ name, to = "" }) => {
             const { href, onOpen } = link(to);

@@ -61,7 +61,7 @@ function Shown({ asked, isOpen, onOpen }: { asked: Asked; isOpen: boolean; onOpe
     if (id === "move") setStep("move");
     else if (id.startsWith(TO)) void acts.move(id.slice(TO.length));
     else if (id === "keep") void acts.keep(!what.isKept);
-    else if (id === "tab") tab?.(acts.address);
+    else if (id === "tab") tab?.(acts.address, asked.name);
     else if (id === "beside") beside?.(asked.key);
     else if (id === "rename") acts.rename();
     else if (id === "copy") acts.copy();

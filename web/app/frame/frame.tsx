@@ -4,6 +4,7 @@ import { Button } from "../../design/button.tsx";
 import { useIsNarrow } from "../using.tsx";
 import { Finding, FinderContext, type Makes } from "./finding.tsx";
 import { SideContext, SideList } from "./side.tsx";
+import { TabStrip } from "./tab-strip.tsx";
 import "./frame.css";
 
 /** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar.
@@ -78,6 +79,7 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
               </>
             )}
           </div>
+          <TabStrip />
           {children}
         </main>
         <Finding key={finding.turn} makes={makes} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />

@@ -43,8 +43,10 @@ export type Opening = {
   copy: (key: string) => void;
   /** The one window with all that can be set. */
   settings: (at?: SettingsPart) => void;
+  /** Brings in someone new, a person or an agent. */
+  invite: () => void;
   /** Keeps another page at hand, in a tab of the app. */
-  tab?: (to: string) => void;
+  tab?: (to: string, name: string) => void;
   /** Shows a page beside the one that is read. */
   beside?: (key: string) => void;
 };

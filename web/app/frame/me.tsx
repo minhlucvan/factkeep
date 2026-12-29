@@ -83,6 +83,7 @@ const KEYS = [
   ["⌘K", "Find, or do something"],
   ["⌘\\", "Side list"],
   ["⌘,", "Settings"],
+  ["⌘ click", "Open in a tab"],
   ["/", "Blocks, in a text"],
   ["@", "A page, a person, an agent"],
   ["Esc", "Close what is open"],

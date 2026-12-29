@@ -77,6 +77,7 @@ export const LOOKS = {
   mandate: { sign: "seal", tone: "yellow" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
+  plugin: { sign: "plug", tone: "orange" },
 } as const satisfies Record<string, Look>;
 
 /** What a result looks like: as its page says, or else by what it is. The key of a draft is only a number. */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { hearCopies } from "../client/copied.ts";
@@ -6,7 +6,7 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
-import { Frame } from "./frame/index.tsx";
+import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPage } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
@@ -62,6 +62,10 @@ function here(): Place {
   return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
 }
 
+const isForTab = (event: MouseEvent): boolean => (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && !event.button;
+/** The words of a link, until its page says what it is called. */
+const nameIn = (it: EventTarget): string => (it instanceof Element && (it.querySelector("bdi, [title]") ?? it).textContent?.trim()) || "The page";
+
 /** Whoever wants another tab or another window gets it from the browser. */
 const isForUs = (event: MouseEvent): boolean => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button);
 
@@ -111,7 +115,16 @@ function Inside({ space }: { space: Space }) {
   const [said, setSaid] = useState<Said>();
   const [news, setNews] = useState("");
   const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
-  const going = useWays(() => setNews(""));
+  const inTab = useRef<(to: string, name: string) => void>(() => undefined);
+  const onTab = useCallback((to: string, name: string) => inTab.current(to, name), []);
+  const going = useWays(() => setNews(""), onTab);
+  const tabs = useOpenTabs(going);
+  useEffect(() => {
+    inTab.current = (to, name) => {
+      tabs.add(to, name);
+      setSaid({ says: `${name} is open in a tab.` });
+    };
+  }, [tabs]);
 
   useEffect(() => asksToLeave(space), [space]);
   useEffect(() => hearCopies(), []);
@@ -146,11 +159,11 @@ function Inside({ space }: { space: Space }) {
     <SpaceContext value={space}>
       <GoingContext value={going}>
         <TellingContext value={telling}>
-          <Openings>
+          <TabsHolder value={tabs}><Openings onTab={onTab}>
           <Frame at={at} adds={<NewPage />} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
             {drawn(place)}
           </Frame>
-          </Openings>
+          </Openings></TabsHolder>
           <Toast said={said} onEnd={() => setSaid(undefined)} />
         </TellingContext>
       </GoingContext>
@@ -171,7 +184,7 @@ function Alone({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Where one is, and the ways from there. */
-function useWays(onGo: () => void): Going {
+function useWays(onGo: () => void, onTab: (to: string, name: string) => void): Going {
   const [place, setPlace] = useState(here);
   const heights = useHeights();
   useEffect(() => {
@@ -205,6 +218,11 @@ function useWays(onGo: () => void): Going {
     const link = (to: string, how?: How) => ({
       href: place.before + to,
       onOpen: (event: MouseEvent) => {
+        // As in a browser, but the tab is one of the app. The middle button still asks the browser for one of its own.
+        if (isForTab(event) && isOurs(new URL(to, location.origin).pathname)) {
+          event.preventDefault();
+          return onTab(to, nameIn(event.currentTarget));
+        }
         if (!isForUs(event)) return;
         event.preventDefault();
         go(to, how);

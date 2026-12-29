@@ -11,15 +11,17 @@ import { whyOf } from "./words.ts";
 const useSettings = coming(() => import("./settings/index.tsx"));
 
 /** Says how the app opens what more than one of its parts needs, so that none of them has to know the others. */
-export function Openings({ children }: { children: ReactNode }) {
+export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"]>; children: ReactNode }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
   const [part, setPart] = useState<SettingsPart>();
-  const { part: settings, why } = useSettings(part !== undefined);
+  const [isInviting, setInviting] = useState(false);
+  const { part: settings, why } = useSettings(part !== undefined || isInviting);
   useEffect(() => {
     if (why === undefined) return;
     setPart(undefined);
+    setInviting(false);
     tell("The settings did not come. Load the page again.");
   }, [why, tell]);
   useEffect(() => {
@@ -35,6 +37,11 @@ export function Openings({ children }: { children: ReactNode }) {
     const failed = (error: unknown) => tell(whyOf(error));
     return {
       settings: (at = "look") => setPart(at),
+      invite: () => {
+        setPart(undefined);
+        setInviting(true);
+      },
+      tab: onTab,
       newPage: (at) =>
         void beginPage(space, "page", at).then(({ key, why }) => {
           go(folderAddress(key));
@@ -46,10 +53,11 @@ export function Openings({ children }: { children: ReactNode }) {
           say({ says: isLost ? "Nobody can tell what some of its words say now. The copy has them as they were written." : `This is ${title}.` });
         }, failed),
     };
-  }, [space, go, say, tell]);
+  }, [space, go, say, tell, onTab]);
   return (
     <OpeningContext value={opening}>
       {children}
+      {isInviting && settings && <settings.Invite onClose={() => setInviting(false)} />}
       {part && settings && <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />}
     </OpeningContext>
   );

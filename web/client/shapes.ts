@@ -782,3 +782,19 @@ export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "wa
 
 /** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
 export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };
+
+/** One tool of a plugin: what it answers, and the places whose pages it gets. */
+export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
+export type PluginVersion = {
+  version: number;
+  state: "approved" | "let_on" | "refused" | "waiting";
+  by: string | null;
+  at: string;
+  decided_by?: string;
+  decided_at?: string;
+  bundle?: { name: string; version: string; tools: Record<string, PluginTool>; triggers: Record<string, unknown> };
+  problem?: string;
+};
+/** `GET /v1/plugins`: the tools that the team added. The version that answers stands first, and then a newer one. */
+export type PluginLine = { key: string; versions: PluginVersion[]; problem?: string; answered: number; failed: number; open: number; last: { asked_by: string; asked_at: string }[]; seen: { by: string; at: string } | null };
+export type PluginList = { plugins: PluginLine[] };

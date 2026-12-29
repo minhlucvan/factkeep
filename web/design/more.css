@@ -253,7 +253,8 @@ a.nav {
 .vbar a:hover {
   color: var(--ink);
 }
-.vbar .sp.new {
+.vbar .sp.new,
+.vbar .button.main {
   margin-inline-start: auto;
 }
 .vbar a.new {
@@ -626,8 +627,56 @@ body:not(:has(#side)) {
 main:has(> #news:not(:empty)) {
   grid-template-rows: 46px auto minmax(0, 1fr);
 }
+main:has(> #strip) {
+  grid-template-rows: auto 46px minmax(0, 1fr);
+}
+main:has(> #strip):has(> #news:not(:empty)) {
+  grid-template-rows: auto 46px auto minmax(0, 1fr);
+}
 #bar {
   grid-row: 1;
+}
+#strip {
+  display: flex;
+  grid-row: 1;
+  gap: 2px;
+  padding: 5px 8px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+  font-size: 0.84375rem;
+  scrollbar-width: none;
+}
+#strip ~ #bar {
+  grid-row: 2;
+}
+#strip > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 190px;
+  border-radius: 7px 7px 0 0;
+}
+#strip > .cur {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+#strip a {
+  padding: 5px 8px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#strip .ib {
+  flex: none;
+  padding: 5px 8px;
+}
+#strip .ib .i {
+  width: 13px;
+  height: 13px;
 }
 #scroll {
   grid-row: -2 / -1;

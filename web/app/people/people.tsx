@@ -32,7 +32,7 @@ export function People({ isTable }: { isTable: boolean }) {
             { name: "Table", sign: "table", isShown: isTable, ...link("/people?view=table") },
           ]}
         >
-          {all && <New all={all} hasAdmin={hasAdmin} />}
+          <New />
         </Views>
       {all && isTable ? (
         <AsTable all={all} hasAdmin={hasAdmin} />

@@ -5,3 +5,49 @@
 .settings-own .rest-part > h2 {
   display: none;
 }
+.plugin-find {
+  width: 100%;
+  margin: 12px 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.plugins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.plugins > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.plugins > button:hover {
+  background: var(--hover);
+}
+.plugins .act {
+  color: var(--act);
+}
+.plugins .ready::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: #2f9e5b;
+}
+.plugin-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 1.125rem;
+}

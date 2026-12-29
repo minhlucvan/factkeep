@@ -5,6 +5,7 @@ export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
+export const PLUGINS = "/v1/plugins";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 /** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
