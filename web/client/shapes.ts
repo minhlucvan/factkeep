@@ -350,6 +350,8 @@ export type Face = {
   icon?: string;
   color?: "grey" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "pink";
   cover?: "shelf" | "field" | "stripes" | "sea" | "dots";
+  /** An image of the space in the place of a cover. Only an opened page says it. */
+  picture?: string;
 };
 
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
@@ -854,7 +856,7 @@ export type KindShown = {
 /** `GET /v1/kinds`, all of it. */
 export type KindList = { kinds: KindShown[]; sets: { name: string; icon: string; kinds: string[] }[]; writes: boolean };
 /** `/v1/do/kind.make` and `/v1/do/kind.change`. */
-export type ChangedKind = { commit: Commit; kind: KindShown };
+export type ChangedKind = { commit: Commit; kind?: KindShown };
 export type TookSet = { commit: Commit; made: string[]; there?: string[] };
 /** `/v1/do/kind.put_back`: `stay` are those with pages or with changes, each with the reason. */
 export type PutSetBack = { commit: Commit; gone: string[]; stay?: { key: string; why: string }[] };

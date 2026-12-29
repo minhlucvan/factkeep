@@ -39,10 +39,6 @@ fn order() -> Value {
     serde_json::from_str(ORDER).unwrap()
 }
 
-fn runner() -> Who {
-    agent("runner")
-}
-
 /// Writes what a kind has and does, and gives its version.
 fn does<S: Store>(world: &World<S>, does: &Value) -> Version {
     does_with(world, does, "number")
@@ -95,7 +91,7 @@ fn acts<S: Store>(world: &World<S>) -> KindsActed {
 }
 
 fn acts_as<S: Store>(team: &Team<S>) -> KindsActed {
-    block_on(team.act_for_kinds(&runner())).unwrap()
+    block_on(team.act_for_kinds()).unwrap()
 }
 
 /// Scenario: kind-actions: The stock falls

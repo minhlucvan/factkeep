@@ -35,7 +35,7 @@ pub use error::{Error, Report, UnfitValue};
 pub use factkeep_core::{in_words, near, nearest, plain};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
-pub use kinds::{PageUnfit, fits_their_kinds, has_of_kind, kinds_of_pages, text_of};
+pub use kinds::{PageUnfit, fits_their_kinds, has_of_kind, kinds_of_pages, text_of, words_of};
 pub use locks::unlocked;
 pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system_clock};
 pub use scopes::{Grip, in_scope, worker};

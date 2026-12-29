@@ -5,7 +5,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use factkeep_contract::{CommitId, FactId, Key, Unreadable, Version};
-use factkeep_review::{Leads, Link, Names};
+use factkeep_review::{FieldValue, Leads, Link, Names, links};
 use rusqlite::types::Type;
 use rusqlite::{OptionalExtension as _, Row};
 
@@ -38,6 +38,24 @@ impl Says {
     /// Under which words it is looked for: by its names of now, and by those that it had where it stood before.
     fn called(&self) -> BTreeSet<String> {
         std::iter::once(&self.names).chain(&self.left).flat_map(Names::index).collect()
+    }
+
+    /// Under which words it looks for others with the links in its properties. Few pages have such links.
+    fn names_others(&self) -> BTreeSet<String> {
+        let words = self.fields.iter().flat_map(|field| match &field.held {
+            FieldValue::One(word) => std::slice::from_ref(word),
+            FieldValue::Many(words) => words,
+            FieldValue::Nothing | FieldValue::AsIs(_) => &[],
+        });
+        let mut words = words.filter(|word| word.contains("[[")).peekable();
+        if words.peek().is_none() {
+            return BTreeSet::new();
+        }
+        let froms = self.froms();
+        words
+            .flat_map(|word| links(word).into_values())
+            .flat_map(|link| froms.iter().flat_map(move |from| link.wanted(from)).collect::<Vec<_>>())
+            .collect()
     }
 
     /// From where the links on it are read: from where these words were written. Someone can have written them after a
@@ -93,6 +111,8 @@ pub(crate) struct Known {
     /// Which pages can be called so, by key. Most changes leave it as it is. Nearly every name has one page, and a set takes
     /// ten times the room for that.
     called: Arc<BTreeMap<String, Vec<Key>>>,
+    /// Which pages look for these words with a link in a property.
+    named: Arc<BTreeMap<String, Vec<Key>>>,
     unreadable: BTreeMap<Key, String>,
 }
 
@@ -115,7 +135,10 @@ impl Known {
             let Some(before) = self.pages.remove(key) else { continue };
             let next = changed.lines.get(key).filter(|line| !line.trashed);
             if next.is_none_or(|line| line.called() != before.called()) {
-                self.uncall(key, &before);
+                take_out(&mut self.called, key, before.called());
+            }
+            if next.is_none_or(|line| line.names_others() != before.names_others()) {
+                take_out(&mut self.named, key, before.names_others());
             }
         }
         changed.lines.into_iter().for_each(|(key, line)| self.put(key, line));
@@ -131,31 +154,16 @@ impl Known {
             self.trash.insert(key, line);
             return;
         }
-        let names = line.called();
-        if names.iter().any(|name| self.called.get(name).is_none_or(|keys| keys.binary_search(&key).is_err()))
-        {
-            let called = Arc::make_mut(&mut self.called);
-            for name in names {
-                let keys = called.entry(name).or_default();
-                if let Err(at) = keys.binary_search(&key) {
-                    keys.reserve_exact(1);
-                    keys.insert(at, key.clone());
-                }
-            }
-        }
+        put_in(&mut self.called, &key, line.called());
+        put_in(&mut self.named, &key, line.names_others());
         self.pages.insert(key, line);
     }
 
-    fn uncall(&mut self, key: &Key, before: &Line) {
-        let called = Arc::make_mut(&mut self.called);
-        for name in before.called() {
-            if let Some(keys) = called.get_mut(&name) {
-                keys.retain(|other| other != key);
-                if keys.is_empty() {
-                    called.remove(&name);
-                }
-            }
-        }
+    /// The pages that can lead to this one with a property. Where each link leads is still to be seen.
+    pub(crate) fn naming(&self, page: &Key) -> BTreeMap<&Key, &Line> {
+        let names = self.pages.get(page).map(|line| line.called()).unwrap_or_default();
+        let keys = names.iter().filter_map(|name| self.named.get(name)).flatten();
+        keys.filter_map(|key| self.pages.get_key_value(key)).collect()
     }
 
     /// The same without what this reader may not see. For them it is as if that were not there, so a link to it leads
@@ -193,6 +201,35 @@ impl Known {
     pub(crate) fn bad(&self, is_here: impl Fn(&Key) -> bool) -> Vec<Unreadable> {
         let here = self.unreadable.iter().filter(|(key, _)| is_here(key));
         here.map(|(key, problem)| Unreadable::new(key.clone(), problem.clone())).collect()
+    }
+}
+
+fn put_in(all: &mut Arc<BTreeMap<String, Vec<Key>>>, key: &Key, names: BTreeSet<String>) {
+    if names.iter().all(|name| all.get(name).is_some_and(|keys| keys.binary_search(key).is_ok())) {
+        return;
+    }
+    let all = Arc::make_mut(all);
+    for name in names {
+        let keys = all.entry(name).or_default();
+        if let Err(at) = keys.binary_search(key) {
+            keys.reserve_exact(1);
+            keys.insert(at, key.clone());
+        }
+    }
+}
+
+fn take_out(all: &mut Arc<BTreeMap<String, Vec<Key>>>, key: &Key, names: BTreeSet<String>) {
+    if names.is_empty() {
+        return;
+    }
+    let all = Arc::make_mut(all);
+    for name in names {
+        if let Some(keys) = all.get_mut(&name) {
+            keys.retain(|other| other != key);
+            if keys.is_empty() {
+                all.remove(&name);
+            }
+        }
     }
 }
 

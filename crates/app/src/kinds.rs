@@ -1,5 +1,6 @@
 //! Which kind each page has, read from the store, and the refusal of a value that a kind does not take.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
@@ -54,7 +55,8 @@ pub async fn fits_their_kinds<S: Store>(
     for (write, after) in after {
         let place = place(&write.key);
         let stored = kinds.stored(&stood(write)).or_else(|| kinds.stored(&place));
-        let before = stored.and_then(|record| text_of(&record.fact)).map(fields).unwrap_or_default();
+        // A page that comes out of the trash brings nothing that it did not have.
+        let before = stored.and_then(|record| words_of(&record.fact)).map(fields).unwrap_or_default();
         if before != after {
             pages.push(Page { key: write.key.clone(), place, before, after });
         }
@@ -115,14 +117,16 @@ struct Page {
 }
 
 /// The text of a page. What is in the trash is nobody's page.
+#[must_use]
 pub fn text_of(fact: &Fact) -> Option<&str> {
+    words_of(fact).filter(|_| !Artifact::is_trashed(fact))
+}
+
+/// The same, also of a page in the trash.
+#[must_use]
+pub fn words_of(fact: &Fact) -> Option<&str> {
     // Most facts are no pages, and reading one whole costs more than this.
-    fact.value
-        .get("_artifact")?
-        .get("body")?
-        .get("markdown")?
-        .as_str()
-        .filter(|_| !Artifact::is_trashed(fact))
+    fact.value.get("_artifact")?.get("body")?.get("markdown")?.as_str()
 }
 
 /// What a page says itself about its kind.
@@ -249,7 +253,7 @@ impl<'a, S: Store> Kinds<'a, S> {
         let at = |key: &Key| self.means(key);
         let read = |given: &GivenType| Gives::read(given, |to| Means::of(to, &nobody, &at));
         let folders = gives.iter().map(|(place, given)| (place.clone(), read(given))).collect();
-        let ground = Ground { folders, gates: BTreeSet::new(), means: &at };
+        let ground = Ground { folders: Cow::Owned(folders), gates: BTreeSet::new(), means: &at };
         let one = |(key, word): &(Key, Option<FieldValue>)| match kind_by_place(key) {
             Some(kind) => Some(Type { at: kind, id: None }),
             None => type_of(key, word.as_ref(), &ground).is().cloned(),

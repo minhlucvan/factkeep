@@ -40,6 +40,10 @@ export function doesNow({ stands, rule_says, locked }: KindDoes): { says: string
   return { says: rule_says ?? undefined, hasSwitch: !locked };
 }
 
+/** What an agent is asked to do with a sentence. It must name the words as they stand there, or nobody sees that it was asked. */
+export const forARule = (kind: string, { id, words }: Pick<KindDoes, "id" | "words">): string =>
+  `Make a rule of what this kind does: “${words}”. Give it with \`kind.change\` for ${kind}, as \`rule\` of the sentence \`${id}\`, and then answer here in one sentence what it will do. If no rule can say it, answer why. It counts only after a person says yes.`;
+
 export function fromWords(from: KindFrom): string {
   if (from === "factkeep") return "Comes with Factkeep";
   if ("plugin" in from) return `From the plugin ${placeName(lastPart(from.plugin))}`;

@@ -86,6 +86,31 @@ fn a_value_says_from_which_task_it_comes() {
     assert_eq!(story["now"]["from"]["task"]["title"], "Test all beans", "{story}");
 }
 
+/// Scenario: value-stories: Each source
+#[test]
+fn a_value_says_what_its_writer_said_of_it() {
+    let all = World::new();
+    let reader = all.folder.key("acme", "people/bo", "read").1;
+    let stranger = all.folder.key("beta", "people/eve", "approve").1;
+    all.save(&all.ana, None, &text("90", "One"));
+    let mut set = json!({"key": "seeds/lake", "name": "germination", "was": "90", "now": "88",
+        "from": "the count of 3 February"});
+    act(&all.server, &reader, "page.set", &set).refused(403, "forbidden");
+    act(&all.server, &stranger, "page.set", &set).refused(404, "unknown_name");
+    act(&all.server, &all.agent, "page.set", &set).is(200);
+    let story = all.story(&reader);
+    assert_eq!(story["now"]["from"]["said"], "the count of 3 February", "{story}");
+    assert_eq!(story["now"]["by"]["agent"], "agents/writer");
+    // Another value of the same page has nothing to do with it, and an empty source says nothing.
+    all.save(&all.ana, Some(2), "---\ngermination: 88\nstock: 4\n---\n\nOne\n");
+    let stock = look(&all.server, &reader, "page/value?key=seeds/lake&name=stock").is(200).json();
+    assert_eq!(stock["now"]["from"], Value::Null, "{stock}");
+    assert_eq!(all.story(&reader)["now"]["from"]["said"], "the count of 3 February");
+    (set["was"], set["now"], set["from"]) = (json!("88"), json!("70"), json!(" "));
+    act(&all.server, &all.ana, "page.set", &set).refused(400, "invalid");
+    assert_eq!(all.story(&reader)["now"]["held"], "88");
+}
+
 /// Scenario: value-stories: A page of 200 versions
 #[test]
 fn a_long_story_says_that_there_is_more() {

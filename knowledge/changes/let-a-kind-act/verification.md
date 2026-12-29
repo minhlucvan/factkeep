@@ -31,8 +31,10 @@ what was before the yes counts: a_day_comes_once, a_closed_page_is_told_to_nobod
 - `cargo test -p factkeep-core --lib`: 380 passed
 - `cargo test -p factkeep-team --test kind_rules`: 32 passed, 16 ignored (a vault)
 
+- Core and team after it, all tests: 1,985 passed, 725 ignored (most of them for a vault)
+
 ## Not run
 
-- The addresses, asking an agent, and the program that calls the rules are not built yet, so nothing happens by itself yet
-- The full suites of contract, app and team after this change: begun and stopped, so they are still to run. Before it, after the
-  merge of the tasks for people: 1,637 passed
+- The yes over HTTP, the question to an agent and the program that calls the rules are written and not compiled yet:
+  `cargo test -p factkeep --test server kinds::`
+- `cargo xtask verify`

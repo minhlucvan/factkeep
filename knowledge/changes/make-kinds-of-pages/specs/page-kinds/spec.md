@@ -38,6 +38,14 @@ A person SHALL be able to make a kind that is empty, with a name, from a sentenc
 - **WHEN** an agent adds a thing, a choice, a limit where there is none, and a sentence, and then changes, takes off or switches off what is there, by an action or in a file of its own
 - **THEN** all that it adds is taken, and all else is refused and says that only a person does that
 
+#### Scenario: An agent tries to switch a kind off
+- **WHEN** an agent writes what nobody can read beside a kind or a folder, takes away the kind that a folder gives, puts the page of a kind into the trash, moves it, or writes something there that is no page
+- **THEN** each is refused, and a value that does not fit is refused as before
+
+#### Scenario: An agent adds a thing
+- **WHEN** an agent adds a thing with the id or the word of another one, in a file of its own
+- **THEN** it is refused and told what stands there twice
+
 ### Requirement: Several places can use one kind
 A place SHALL be able to give its pages a kind, and a page SHALL be able to say its own. A list of a kind SHALL have its pages wherever they stand.
 

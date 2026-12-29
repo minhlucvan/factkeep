@@ -173,62 +173,71 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// The yes to each rule of these kinds that counts now, by the kind and the id of the sentence.
-    pub async fn rules_that_count(
-        &self,
-        kinds: &[Key],
-    ) -> Result<BTreeMap<Key, BTreeMap<String, RuleYes>>, Error> {
+    /// The sentences of these kinds whose rule has a yes that counts, by their ids. One that is switched off is among them,
+    /// because it goes on without another yes.
+    pub async fn approved_rules(&self, kinds: &[Key]) -> Result<BTreeMap<Key, BTreeSet<String>>, Error> {
         let known = self.newest(kinds.iter().map(Marks::key).collect()).await?;
         let mut all = BTreeMap::new();
         for kind in kinds {
-            let Some(marks) = known.get(&Marks::key(kind)).and_then(|one| Marks::read(&one.fact)) else {
-                continue;
+            let marks = known.get(&Marks::key(kind)).and_then(|one| Marks::read(&one.fact));
+            let Some((marks, kept)) = marks.zip(self.kind(kind).await?) else { continue };
+            let Some((_, now)) = kept.newest() else { continue };
+            let mut now = now.clone();
+            now.kind.does.iter_mut().for_each(|one| one.on = true);
+            let counts = |id: &String, mark: &Mark| {
+                let Some(yes) = &mark.yes else { return false };
+                counting(&now, kept.at(mark.approval)).iter().any(|one| one.id == *id)
+                    && self.still_approves(&yes.by, yes.at) == Ok(true)
             };
-            let Some(kept) = self.kind(kind).await? else { continue };
-            let counts = marks.0.into_iter().filter_map(|(id, mark)| {
-                let yes = mark.yes.clone()?;
-                let (is_counting, able) =
-                    (kept.counts(&id, &mark, &yes).is_some(), self.still_approves(&yes.by, yes.at));
-                (is_counting && able == Ok(true)).then_some((id, yes))
-            });
-            all.insert(kind.clone(), counts.collect());
+            let ids = marks.0.iter().filter(|(id, mark)| counts(id, mark)).map(|(id, _)| id.clone());
+            all.insert(kind.clone(), ids.collect());
         }
         Ok(all)
     }
 
-    /// Does what the rules of all kinds do, for all that happened since the last time. Needs `work`.
-    pub async fn act_for_kinds(&self, who: &Who) -> Result<KindsActed, Error> {
-        self.may_work(who, "acting for a kind").await?;
+    /// Does what the rules of all kinds do, for all that happened since the last time.
+    ///
+    /// The program that keeps a space calls it. It writes with the name and the right of whoever said yes to each rule, and
+    /// never two of them in one commit.
+    pub async fn act_for_kinds(&self) -> Result<KindsActed, Error> {
         let mut done = KindsActed::default();
         for key in self.all_below(Marks::SCOPE).await? {
-            let kind = key
-                .as_str()
-                .strip_prefix(Marks::SCOPE)
-                .and_then(|key| Key::parse(key.trim_start_matches('/')).ok());
+            let kind = key.as_str().strip_prefix(Marks::SCOPE);
+            let kind = kind.and_then(|key| Key::parse(key.trim_start_matches('/')).ok());
             let Some(kind) = kind.filter(is_type) else { continue };
-            let plan = self.act_for(who, &kind).await?;
-            done.made.extend(plan.made);
-            done.stopped.extend(plan.stopped);
-            done.quiet.extend(plan.quiet);
+            for giver in self.givers(&kind).await? {
+                let plan = self.act_for(&kind, &giver).await?;
+                done.made.extend(plan.made);
+                done.stopped.extend(plan.stopped);
+                done.quiet.extend(plan.quiet);
+            }
         }
         Ok(done)
     }
 
-    async fn act_for(&self, who: &Who, kind: &Key) -> Result<Plan, Error> {
+    /// Who said yes to a rule of this kind.
+    async fn givers(&self, kind: &Key) -> Result<BTreeSet<Key>, Error> {
+        let marks = self.newest([Marks::key(kind)].into()).await?.pop_first();
+        let marks = marks.and_then(|(_, record)| Marks::read(&record.fact)).unwrap_or_default();
+        Ok(marks.0.into_values().filter_map(|mark| Some(mark.yes?.by)).collect())
+    }
+
+    async fn act_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
+        let who = as_giver(giver, "the rules of a kind");
         for _ in 0..ROUNDS {
-            let mut plan = self.plan_for(kind).await?;
+            let mut plan = self.plan_for(kind, giver).await?;
             if !plan.moved {
                 return Ok(plan);
             }
             let (writes, expected) = (std::mem::take(&mut plan.writes), std::mem::take(&mut plan.expected));
-            if self.commit(who, writes, expected).await?.is_some() {
+            if self.commit(&who, writes, expected).await?.is_some() {
                 return Ok(plan);
             }
         }
         Err(Error::Busy)
     }
 
-    async fn plan_for(&self, kind: &Key) -> Result<Plan, Error> {
+    async fn plan_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
         let mut plan = Plan::default();
         let at = Marks::key(kind);
         let Some(old) = self.newest([at.clone()].into()).await?.remove(&at) else { return Ok(plan) };
@@ -238,7 +247,7 @@ impl<S: Store> Team<S> {
         let Some((views, now)) = kept.newest() else { return Ok(plan) };
         let mut rules = Vec::new();
         for (id, mark) in &marks.0 {
-            let Some(yes) = &mark.yes else { continue };
+            let Some(yes) = mark.yes.as_ref().filter(|yes| yes.by == *giver) else { continue };
             let Some((sentence, since)) = kept.counts(id, mark, yes) else { continue };
             let why = match self.still_approves(&yes.by, yes.at) {
                 Ok(true) => None,
@@ -279,13 +288,7 @@ impl<S: Store> Team<S> {
         }
         let pages = self.pages_of(kind, wanted).await?;
         for (id, sentence, since, by) in rules {
-            let giver = Who {
-                name: by,
-                role: Role::Approve,
-                instance: format!("rule {id}"),
-                chosen: true,
-                model: None,
-            };
+            let giver = as_giver(&by, &format!("rule {id}"));
             let works = Works { kept: &kept, sentence, has: &now.properties, giver };
             let Some(mark) = marks.0.get_mut(&id) else { continue };
             if mark.day != today {
@@ -642,6 +645,11 @@ impl Works<'_> {
     fn reason(&self, case: &Value) -> String {
         event_reason(&json!(["kind", self.kept.kind, self.sentence.id, case]))
     }
+}
+
+/// Whoever said yes, with the right that this needed.
+fn as_giver(name: &Key, instance: &str) -> Who {
+    Who { name: name.clone(), role: Role::Approve, instance: instance.into(), chosen: true, model: None }
 }
 
 fn empty() -> NewTask {

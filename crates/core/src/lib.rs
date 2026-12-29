@@ -64,6 +64,7 @@ pub use editing::{
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
     Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
+    with_fields_of,
 };
 pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
@@ -130,5 +131,5 @@ pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
-pub use value_story::{Began, value_alone, value_story};
+pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

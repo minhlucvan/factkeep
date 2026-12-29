@@ -15,12 +15,12 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginPage, BeginTry, Beginning, ChangeCollection, ChangeKind, ChangeMandate, ChangedCollection,
-    ChangedKind, ChangedMandate, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
-    DecidePage, DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep,
-    GiveUp, Inbox, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
-    MandateList, MovePlace, MovedPlace, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult,
+    AcceptedAsk, AgentLine, Answer, ApproveRule, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage,
+    Assign, Assigned, BeginPage, BeginTry, Beginning, ChangeCollection, ChangeKind, ChangeMandate,
+    ChangedCollection, ChangedKind, ChangedMandate, ClaimAsk, CloseQuestion, CommentPage, CommentedPage,
+    ConfirmedPage, DecidePage, DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk, Followed,
+    Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork,
+    MandateAsk, MandateList, MovePlace, MovedPlace, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult,
     PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutBackSet, PutSetBack, Queried,
     Query, ReadFrom, ReadSteps, Reply, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory,
     RunsAsk, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
@@ -1370,6 +1370,19 @@ pub(crate) const ROUTES: &[Route] = &[
             "kind_change",
             "Changes what a kind of pages does and who works with it.",
             || post(actions::kinds::change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveRule>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.approve_rule",
+            "kind_approve_rule",
+            "Says yes to the rule of one sentence of a kind, exactly as it was read. From then on it happens by itself.",
+            || post(actions::kinds::approve_rule),
         )
     },
     Route {

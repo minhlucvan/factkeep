@@ -1,9 +1,11 @@
 //! Who wrote each value of a page, from what, and what waits there: worked out from the versions of the page.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
+use factkeep_app::words_of;
 use factkeep_contract::{Author, Key, Property, Recipe, Record, Suggestion, Version};
-use factkeep_review::{Began, Field, fields, value_story};
+use factkeep_review::{Began, Field, fields, value_since, value_story};
 use factkeep_team::WaitingValue;
 use factkeep_team::shapes::{TakeValue, ValueFrom, ValueStory, ValueThen, ValueWaits};
 use pollster::block_on;
@@ -21,23 +23,33 @@ use crate::today::may_change;
 /// How many earlier values a story tells.
 const MOST_BEFORE: usize = 20;
 
-/// Each version of a page that has a text, with its fields.
+/// Each version of a page that has a text. Its fields are read once, and only if someone asks for them.
 pub(crate) struct Texts<'a> {
     records: Vec<&'a Record>,
-    says: Vec<Vec<Field>>,
+    says: Vec<OnceCell<Vec<Field>>>,
 }
 
 impl<'a> Texts<'a> {
     pub(crate) fn of(history: &'a [Record]) -> Self {
-        let all = history.iter().filter_map(|record| Some((record, fields(&editor::page(record).ok()?.1))));
-        let (records, says) = all.unzip();
+        let records: Vec<_> = history.iter().filter(|record| words_of(&record.fact).is_some()).collect();
+        let says = records.iter().map(|_| OnceCell::new()).collect();
         Self { records, says }
     }
 
-    /// The version that wrote the value of now, if there is one.
+    fn said(&self, at: usize) -> &[Field] {
+        let read = || self.records.get(at).and_then(|record| words_of(&record.fact)).map(fields);
+        self.says.get(at).map(|said| &said.get_or_init(|| read().unwrap_or_default())[..]).unwrap_or_default()
+    }
+
+    /// The version that wrote the value of now, if there is one. It reads back to that one and no further.
     pub(crate) fn wrote(&self, property: &Property) -> Option<&'a Record> {
-        let last = value_story(property, &self.says).pop()?;
-        self.records.get(last.at).copied()
+        let last = self.records.len().checked_sub(1)?;
+        let back = value_since(property, (0..=last).rev().map(|at| self.said(at)))?;
+        self.records.get(last - back).copied()
+    }
+
+    fn all(&self) -> Vec<Vec<Field>> {
+        (0..self.records.len()).map(|at| self.said(at).to_vec()).collect()
     }
 }
 
@@ -102,7 +114,7 @@ pub(crate) fn story(caller: &Caller, key: &Key, name: &str) -> Result<ValueStory
     let undescribed = Property::by_word(name);
     let property = meant(&properties, name).unwrap_or(&undescribed);
     let versions = Texts::of(&history);
-    let mut all = value_story(property, &versions.says);
+    let mut all = value_story(property, &versions.all());
     let waits =
         waiting(caller, key, std::slice::from_ref(property))?.remove(&property.field).unwrap_or_default();
     if all.is_empty() && waits.is_empty() && meant(&properties, name).is_none() {

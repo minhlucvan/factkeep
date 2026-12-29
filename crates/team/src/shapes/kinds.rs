@@ -242,8 +242,9 @@ pub enum KindChange {
 /// A kind after it was made or changed.
 #[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct ChangedKind {
-    /// The kind as it is now.
-    pub kind: KindShown,
+    /// The kind as it is now. It is left out after a card moved, because nothing else of the kind is different then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<KindShown>,
 }
 
 /// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`.

@@ -57,6 +57,7 @@ over_both! {
     a_person_takes_one_value
     a_no_to_one_value_leaves_the_page
     a_value_that_nobody_may_take
+    a_value_that_belongs_to_another_change
 }
 
 const PAGE: &str = "skills/offer";
@@ -1220,4 +1221,16 @@ fn a_value_that_nobody_may_take<S: Store>(world: World<S>) {
     assert_eq!(take(&world, &ana(), &now).unwrap(), at("seeds/lake", 3));
     let again = TakeValue { saw: Version(3), version: Version(2), ..taking(&on, true) };
     refused(&world, || take(&world, &ana(), &again), "invalid", &["germination"]);
+}
+
+/// Scenario: value-stories: Its words are part of another change
+fn a_value_that_belongs_to_another_change<S: Store>(world: World<S>) {
+    put(&world, &ana(), "seeds/lake", None, SEED);
+    // With this value the words of the other change stand there twice.
+    let mut asked = ask("seeds/lake", 1, "Sow it in May", "Sow it in April");
+    asked.edits.push(Tried { old: "germination: 90".into(), new: "germination: Sow it in May".into() });
+    let on = try_begin(&world, &agent("writer"), &asked).unwrap().key;
+    assert!(waiting(&world, &ana()).is_empty(), "taking it would strand the other change");
+    refused(&world, || take(&world, &ana(), &taking(&on, false)), "invalid", &["germination"]);
+    assert_eq!(shown(&world, &ana(), &on).edits.len(), 2);
 }

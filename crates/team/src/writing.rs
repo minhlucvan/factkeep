@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use factkeep_app::{Grip, fits_their_kinds};
 use factkeep_contract::{
     Act, Artifact, Author, Collection, Committed, Dependency, Edge, Expected, Fact, Folder, Frame, Key, Lock,
-    Mandate, Review, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_type,
-    is_views, mark, place_of_views, views_of,
+    Mandate, Record, Review, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today,
+    is_type, is_views, mark, place_of_views, views_of,
 };
 use factkeep_core::{
     OnlyPeople, beyond_an_agent, is_standard, no_key_in_a_recipe, standard, standard_page_problem,
@@ -253,11 +253,26 @@ impl<S: Store> Team<S> {
         // What moves says the same as before.
         let is_views = |write: &&Write| write.from.is_none() && is_views(&write.key);
         let views: Vec<&Write> = writes.iter().filter(is_views).filter(|_| is_agent(who)).collect();
-        if views.is_empty() {
+        let kinds: Vec<&Write> = writes.iter().filter(|write| is_agent(who) && is_type(&write.key)).collect();
+        if let Some(kind) = writes.iter().filter_map(|write| write.from.as_ref()).find(|from| is_type(from))
+            && is_agent(who)
+        {
+            return Err(no_kind_goes(kind));
+        }
+        if views.is_empty() && kinds.is_empty() {
             return Ok(Vec::new());
         }
-        let now = self.newest(views.iter().map(|write| write.key.clone()).collect()).await?;
+        let now = self.newest(views.iter().chain(&kinds).map(|write| write.key.clone()).collect()).await?;
         let mut expected = Vec::new();
+        for write in kinds {
+            let stands = now.get(&write.key);
+            let is_page = matches!(Artifact::read(&write.fact), Some(Ok(page)) if !page.trashed);
+            // Without its page there is no kind, and nothing holds its pages to what it says.
+            if stands.is_some() && !is_page {
+                return Err(no_kind_goes(&write.key));
+            }
+            expected.push(Expected { key: write.key.clone(), version: stands.map(|record| record.version) });
+        }
         for write in views {
             let stands = now.get(&write.key);
             if Frame::of(&write.fact) != stands.map(|record| Frame::of(&record.fact)).unwrap_or_default() {
@@ -268,32 +283,7 @@ impl<S: Store> Team<S> {
                 ))
                 .into());
             }
-            if let Some(kind) = place_of_views(&write.key).filter(is_type) {
-                let standard = standard().into_iter().find(|one| one.key == kind);
-                let read = |fact: &Fact| {
-                    let mut all = Collection::read(fact)?.ok()?;
-                    if let Some(standard) = &standard {
-                        all.properties = with_standard(standard, &all.properties);
-                    }
-                    Some(all)
-                };
-                let nothing = || Collection {
-                    properties: standard.as_ref().map(|one| one.has.clone()).unwrap_or_default(),
-                    ..Collection::default()
-                };
-                let before = stands.map_or_else(|| Some(nothing()), |record| read(&record.fact));
-                let beyond = before
-                    .zip(read(&write.fact))
-                    .and_then(|(before, after)| beyond_an_agent(&before, &after));
-                if let Some(what) = beyond {
-                    return Err(StoreError::NotAllowed(format!(
-                        "this {what}, and that changes what the pages of `{kind}` say: only a person does that. You \
-                         can add a thing, a choice, a limit where there is none, and a sentence. Ask a person for the \
-                         rest"
-                    ))
-                    .into());
-                }
-            }
+            as_an_agent_may(write, stands)?;
             expected.push(Expected { key: write.key.clone(), version: stands.map(|record| record.version) });
         }
         Ok(expected)
@@ -429,4 +419,59 @@ pub(crate) fn no_today(key: &Key) -> Result<(), Error> {
         return Ok(());
     }
     Err(Error::Invalid(format!("`{key}` belongs to the Today of a person: only they change it, in the app")))
+}
+
+fn no_kind_goes(kind: &Key) -> Error {
+    StoreError::NotAllowed(format!(
+        "only a person takes the kind `{kind}` away or moves it, because its pages are held to what it says: leave it, or \
+         ask a person"
+    ))
+    .into()
+}
+
+/// Refuses if an agent changes more of what stands beside a place than it may. At a kind, what nobody can read could say
+/// anything, so an agent neither writes that nor writes over it. At another place it says nothing, also not which kind the
+/// pages there have.
+fn as_an_agent_may(write: &Write, stands: Option<&Record>) -> Result<(), Error> {
+    let key = &write.key;
+    let not_allowed = |what: String| Err(StoreError::NotAllowed(what).into());
+    let kind = place_of_views(key).filter(is_type);
+    let standard = standard().into_iter().find(|one| Some(&one.key) == kind.as_ref());
+    let read = |fact: &Fact| {
+        let Some(mut all) = Collection::read(fact).and_then(Result::ok) else {
+            return kind.is_none().then(Collection::default);
+        };
+        if let Some(standard) = &standard {
+            all.properties = with_standard(standard, &all.properties);
+        }
+        Some(all)
+    };
+    let nothing = || Collection {
+        properties: standard.as_ref().map(|one| one.has.clone()).unwrap_or_default(),
+        ..Collection::default()
+    };
+    let before = stands.map_or_else(|| Some(nothing()), |record| read(&record.fact));
+    let Some((before, after)) = before.zip(read(&write.fact)) else {
+        return not_allowed(format!(
+            "`{key}` says what the pages of a kind have, and either what stands there or what you bring cannot be read: change \
+             it with `collection.change`, or ask a person"
+        ));
+    };
+    if let Some(problem) = after.clash().filter(|_| before.clash().is_none()) {
+        return Err(Error::Invalid(format!("`{key}`: {problem}")));
+    }
+    if let Some(kind) = kind {
+        if let Some(what) = beyond_an_agent(&before, &after) {
+            return not_allowed(format!(
+                "this {what}, and that changes what the pages of `{kind}` say: only a person does that. You can add a \
+                 thing, a choice, a limit where there is none, and a sentence. Ask a person for the rest"
+            ));
+        }
+    } else if before.gives != after.gives {
+        return not_allowed(format!(
+            "`{key}` would give its pages another kind, or none, and only a person does that: leave `gives` as it is, or \
+             ask a person"
+        ));
+    }
+    Ok(())
 }

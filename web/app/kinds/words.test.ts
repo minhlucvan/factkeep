@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { KindProperty } from "../../client/shapes.ts";
 import { isKind } from "../words.ts";
-import { allowed, doesNow, fromWords, limitsIn } from "./words.ts";
+import { allowed, doesNow, forARule, fromWords, limitsIn } from "./words.ts";
 
 const has = (own: Partial<KindProperty>): KindProperty => ({ id: "p-1", name: "Plant", field: "plant", type: "words", ...own });
 const called = (key: string) => (key === "types/supplier" ? "Supplier" : undefined);
@@ -37,6 +37,14 @@ test("only a sentence that happens by itself has a switch", () => {
   expect(doesNow({ ...one, stands: "waits", rule_says: "When Stock falls below 100, make a task" })).toEqual({ says: "Waits for a yes: When Stock falls below 100, make a task", hasSwitch: false });
   expect(doesNow({ ...one, stands: "counts" })).toEqual({ says: undefined, hasSwitch: true });
   expect(doesNow({ ...one, stands: "counts", locked: true }).hasSwitch).toBe(false);
+});
+
+// Scenario: web-kinds: An agent is asked for a rule
+test("the question names the words of the sentence as they stand", () => {
+  const asked = forARule("types/variety", { id: "s-1", words: "When Stock falls below 100 g, order again" });
+  expect(asked).toContain("When Stock falls below 100 g, order again");
+  expect(asked).toContain("types/variety");
+  expect(asked).toContain("s-1");
 });
 
 test("each kind says where it comes from", () => {

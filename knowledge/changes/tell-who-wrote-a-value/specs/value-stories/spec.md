@@ -18,6 +18,10 @@ For each value of an opened page the server SHALL say who wrote it and when. A v
 - **WHEN** a value of such a page is asked for
 - **THEN** the last twenty changes are told, and that there are more
 
+#### Scenario: A page with many versions
+- **WHEN** such a page is opened
+- **THEN** its versions are read back only to where each value began, and of each only the lines at the top
+
 ### Requirement: A value says from what it comes
 The story SHALL name the task, the page, the folder or the words of the writer from which a value comes, if they are known. It MUST NOT guess.
 
@@ -32,6 +36,11 @@ A person who may approve SHALL be able to take one waiting value, or refuse it. 
 - **GIVEN** a proposal of an agent that changes Germination and a sentence
 - **WHEN** a person takes the value
 - **THEN** the page has one new version with only this value changed, and the sentence still waits
+
+#### Scenario: Its words are part of another change
+- **GIVEN** a proposal in which another change needs the words of the value, or could not be found any more with it
+- **WHEN** a person opens the page
+- **THEN** the value is not offered alone, and the proposal waits as a whole
 
 #### Scenario: It is not what the person saw
 - **WHEN** the page or the proposal changed after the person opened it

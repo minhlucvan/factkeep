@@ -91,3 +91,24 @@ a card that somebody moves leaves all others where they are, if it covers none: 
 - By hand: the step back after a set, and the screens as a reader. The program under it was of before the last merge
 - A dry round of a folder does not foresee this refusal yet
 - The walks with a browser and `cargo xtask verify`
+
+## After the review of 29 December
+
+Red, `cargo test -p factkeep-team --test kinds --test suggesting memory`, the new tests with the code from before (4f58436d):
+
+```text
+an_agent_cannot_switch_a_kind_off: a format that nobody can read: Pushed { written: [types/seed/collection.views 2] }
+an_agent_adds_nothing_that_clashes: called `Result::unwrap_err()` on an `Ok` value: Pushed { … }
+a_page_comes_back_from_the_trash_as_it_was: DoesNotFit([germination: "Germination goes from 0 to 100"])
+a_draft_is_held_to_the_place_where_it_goes: called `Result::unwrap_err()` on an `Ok` value: Decided { … }
+a_value_that_belongs_to_another_change: taking it would strand the other change
+```
+
+The first form of the guard for agents was too strict: `a_page_that_comes_during_a_move_keeps_its_views`,
+`how_a_collection_is_shown_is_no_page` and `a_folder_without_a_page_moves_with_its_views` failed. It holds only at kinds now, and
+where a place would give its pages another kind. Those tests stayed as they were.
+
+Green: core and team 1,985 passed, contract, app, review and sync 450 passed. 729 tests are ignored, most of them for a vault.
+
+Not run yet: every test of the server and of the program (a bad value leaves its lines, 10,000 pages, `/kinds`), and the red runs
+of those points.

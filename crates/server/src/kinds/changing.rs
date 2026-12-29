@@ -5,12 +5,13 @@ use factkeep_contract::{
     is_type, type_at, type_name, views_of,
 };
 use factkeep_review::{
-    FieldValue, SaidKind, fields, kind_in_words, ready_sets, standard, with_face, with_field, word_for,
+    FieldValue, SaidKind, fields, kind_in_words, kind_rule_problem, ready_sets, standard, with_face,
+    with_field, word_for,
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    BeginPage, ChangeKind, ChangedKind, KindChange, Made, MakeKind, PageAt, Push, PutBackSet, PutSetBack,
-    StaysKind, TakeSet, TookSet,
+    ApproveRule, BeginPage, ChangeKind, ChangedKind, KindChange, Made, MakeKind, PageAt, Push, PutBackSet,
+    PutSetBack, StaysKind, TakeSet, TookSet,
 };
 use pollster::block_on;
 
@@ -53,7 +54,7 @@ fn text(title: &str, text: String) -> Artifact {
 /// The page of a kind with Factkeep as it is before somebody writes it.
 pub(crate) fn standard_page(kind: &Key) -> Option<Artifact> {
     let one = standard().into_iter().find(|one| one.key == *kind)?;
-    let look = Face { icon: Some(one.icon.into()), color: Some(one.color), cover: None };
+    let look = Face { icon: Some(one.icon.into()), color: Some(one.color), ..Face::default() };
     let words = with_face(&format!("{}\n", one.about), &look, &|_| false).ok()?;
     Some(text(one.name, words))
 }
@@ -119,7 +120,7 @@ pub(crate) fn make(caller: &Caller, ask: &MakeKind) -> Result<ChangedKind, Refus
             // Who works with it and how it counts belongs to the other one.
             let does = kinds.collection(Some(like)).map(|one| one.kind.does.clone()).unwrap_or_default();
             all.kind.does = does.into_iter().map(|one| Sentence { rule: None, ..one }).collect();
-            look = Face { cover: None, ..kinds.look(like) };
+            look = Face { cover: None, picture: None, ..kinds.look(like) };
         }
         if !ask.say.trim().is_empty() {
             let said = kind_in_words(&ask.say).ok_or_else(|| Refused::invalid(NOT_READ))?;
@@ -130,7 +131,7 @@ pub(crate) fn make(caller: &Caller, ask: &MakeKind) -> Result<ChangedKind, Refus
         }
         let key = free(&kinds, &name)?;
         if write_kind(caller, vec![(key.clone(), name.clone(), look, all)])? {
-            return Ok(ChangedKind { kind: one(caller, &key)? });
+            return Ok(ChangedKind { kind: Some(one(caller, &key)?) });
         }
     }
     Err(Refused::busy("many people make kinds at this moment: try it again"))
@@ -152,17 +153,18 @@ fn write_kind(caller: &Caller, kinds: Vec<(Key, String, Face, Collection)>) -> R
 pub(crate) fn change(caller: &Caller, ask: &ChangeKind) -> Result<ChangedKind, Refused> {
     may_write(&caller.who)?;
     let ChangeKind { key, saw, what } = ask;
-    let kinds = Kinds::all(caller)?;
+    // Nothing here asks which pages have the kind.
+    let kinds = Kinds::above(caller, key)?;
     if !is_type(key) || kinds.line(key).is_none() && standard_page(key).is_none() {
         return Err(no_kind(key));
     }
+    // Where a card stands fits any version, and changes nothing that anyone counts.
+    let is_free = matches!(what, KindChange::At(..));
     for _ in 0..TRIES {
         let kept = kept(caller, Some(key))?;
-        // Where a card stands fits any version.
-        let is_free = matches!(what, KindChange::At(..));
         kept.may_change(if is_free { kept.saw } else { *saw })?;
         let mut after = kept.now.clone();
-        with(&mut after, what, &kinds)?;
+        with(&mut after, key, what, &kinds)?;
         if after == kept.now {
             break;
         }
@@ -173,10 +175,11 @@ pub(crate) fn change(caller: &Caller, ask: &ChangeKind) -> Result<ChangedKind, R
             return Err(faster());
         }
     }
-    Ok(ChangedKind { kind: one(caller, key)? })
+    let kind = if is_free { None } else { Some(one(caller, key)?) };
+    Ok(ChangedKind { kind })
 }
 
-fn with(all: &mut Collection, what: &KindChange, kinds: &Kinds) -> Result<(), Refused> {
+fn with(all: &mut Collection, key: &Key, what: &KindChange, kinds: &Kinds) -> Result<(), Refused> {
     let PageKind { does, works, at, .. } = &mut all.kind;
     let find = |does: &mut Vec<Sentence>, id: &str| {
         let help = "this kind has no such sentence, or Factkeep itself does it and it has no switch: look at it again";
@@ -197,6 +200,10 @@ fn with(all: &mut Collection, what: &KindChange, kinds: &Kinds) -> Result<(), Re
         }
         KindChange::Rule { id, rule } => {
             let at = find(does, id)?;
+            // What it names must be there, or people would say yes to something that never happens.
+            if let Some(problem) = kind_rule_problem(rule, &kinds.of_kind(Some(key), &all.properties)) {
+                return Err(Refused::invalid(problem));
+            }
             does[at].rule = Some(rule.clone());
         }
         KindChange::TakeSentence { id } => {
@@ -218,6 +225,15 @@ fn with(all: &mut Collection, what: &KindChange, kinds: &Kinds) -> Result<(), Re
     Ok(())
 }
 
+/// Says yes to the rule of a sentence.
+pub(crate) fn approve_rule(caller: &Caller, ask: &ApproveRule) -> Result<ChangedKind, Refused> {
+    if !is_type(&ask.key) || !caller.may_see(&ask.key) {
+        return Err(no_kind(&ask.key));
+    }
+    block_on(caller.workspace.team.approve_rule(&caller.who, ask))?;
+    Ok(ChangedKind { kind: Some(one(caller, &ask.key)?) })
+}
+
 pub(crate) fn take_set(caller: &Caller, ask: &TakeSet) -> Result<TookSet, Refused> {
     may_write(&caller.who)?;
     let sets = ready_sets();
@@ -233,7 +249,7 @@ pub(crate) fn take_set(caller: &Caller, ask: &TakeSet) -> Result<TookSet, Refuse
             let does = one.does.iter().map(|words| sentence(words)).collect::<Result<_, _>>()?;
             let kind = PageKind { does, set: Some(set.name.into()), ..PageKind::default() };
             let all = Collection { properties: one.has.clone(), kind, ..Collection::default() };
-            let look = Face { icon: Some(one.icon.into()), color: Some(one.color), cover: None };
+            let look = Face { icon: Some(one.icon.into()), color: Some(one.color), ..Face::default() };
             made.push((one.key.clone(), one.name.to_owned(), look, all));
         }
         if made.is_empty() || write_kind(caller, made)? {
@@ -293,7 +309,8 @@ pub(crate) fn begin(caller: &Caller, ask: &BeginPage) -> Result<PageAt, Refused>
     let has_look = fields(&words).iter().any(|field| field.name == Face::ICON);
     let look = kinds.look(kind);
     if !has_look && look.icon.is_some() {
-        words = with_face(&words, &Face { cover: None, ..look }, &|_| false).map_err(unwritten)?;
+        words =
+            with_face(&words, &Face { cover: None, picture: None, ..look }, &|_| false).map_err(unwritten)?;
     }
     let is_given = kinds.kind(key, &[]).is_some_and(|has| has.kind.at == *kind);
     if !is_given {

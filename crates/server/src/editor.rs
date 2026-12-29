@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Property as Described, Record, Timestamp,
-    Version, is_today, views_of,
+    Artifact, At, Author, Body, CommitId, Face, Fact, Frame, FromFile, Key, Kind, Property as Described,
+    Recipe, Record, Status, Timestamp, Version, is_today, views_of,
 };
 use factkeep_review::{
     Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
+    with_fields_of,
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
@@ -21,10 +22,11 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::collection::{PropertyValue, on_page};
-use crate::faces::Collections;
+use crate::collection::{PropertyValue, meant_with, on_page};
+use crate::faces::{Collections, look_of};
 use crate::holds::{self, Holds};
 use crate::in_step::{self, PageRound};
+use crate::kinds::changing::standard_page;
 use crate::kinds::{self, OfPage};
 use crate::listing::{LeadsTo, is_listed, leads};
 use crate::properties::{above, meant};
@@ -54,6 +56,16 @@ pub(crate) fn opened(
     version: Option<Version>,
 ) -> Result<Opened, Refused> {
     let history = history(caller, key)?;
+    if let Some(record) = unwritten(caller, key).filter(|_| history.is_empty() && version.is_none()) {
+        return Ok(Opened {
+            shown: shown(caller, &record, record.version, &[])?,
+            round: None,
+            trashed: false,
+            history: Vec::new(),
+            only_words_of_folder: false,
+            holds: None,
+        });
+    }
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
     let mut shown = shown(caller, record, newest, &history)?;
@@ -83,6 +95,26 @@ pub(crate) fn opened(
         history: told(&history, &brought),
         only_words_of_folder: is_only && brought.contains_key(&record.version),
         holds,
+    })
+}
+
+/// A page that nobody wrote yet and that everybody can open: that of a kind with Factkeep. It is version 0, and the first
+/// words make version 1.
+fn unwritten(caller: &Caller, key: &Key) -> Option<Record> {
+    let page = caller.may_see(key).then(|| standard_page(key))??;
+    Some(Record {
+        id: None,
+        key: key.clone(),
+        version: Version(0),
+        commit: CommitId(0),
+        recorded_at: Timestamp::from_millis(0).ok()?,
+        by: Author::default(),
+        made: None,
+        trashed: false,
+        since: Vec::new(),
+        addresses: Vec::new(),
+        before: Vec::new(),
+        fact: Fact::new(page.to_value(), Kind::Asserted, Status::Proposed),
     })
 }
 
@@ -396,6 +428,7 @@ pub(crate) fn saved(
                 return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
             }
             (None, None) if is_today(key) => (begun(), String::new()),
+            (None, None) if let Some(first) = unwritten(caller, key) => page(&first)?,
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
@@ -434,7 +467,9 @@ pub(crate) fn saved(
             Err(refused) if !refused.unfit().is_empty() => {
                 // A bad value costs nobody their words. If it is all that was brought, there is nothing to save.
                 let not_taken = refused.unfit();
-                let Some(text) = with_those_of(&text, &stored, &not_taken) else { return Err(refused) };
+                let properties = meant_with(caller, key, &fields(&text))?;
+                let text = with_those_of(&text, &stored, &not_taken, &properties);
+                let Some(text) = text else { return Err(refused) };
                 if text == stored && is_same_title && newest.is_some() {
                     return Err(refused);
                 }
@@ -453,13 +488,16 @@ pub(crate) fn saved(
     Err(Refused::busy("many people save this page at this moment: save it again"))
 }
 
-/// The text with these values as they stand in the page. Nothing, if one of them cannot be written without guessing.
-fn with_those_of(text: &str, stored: &str, values: &[Unfit]) -> Option<String> {
-    let before = fields(stored);
+/// The text with these values as the page has them, each under the word and in the lines that stand there. Nothing, if
+/// that would change more.
+fn with_those_of(text: &str, stored: &str, values: &[Unfit], properties: &[Described]) -> Option<String> {
     values.iter().try_fold(text.to_owned(), |text, Unfit { name, .. }| {
-        let held =
-            before.iter().find(|field| field.name == *name).map_or(&FieldValue::Nothing, |one| &one.held);
-        with_field(&text, name, held).ok()
+        let property = meant(properties, name);
+        let is_one = |word: &str| property.map_or(word == name, |property| property.has(word));
+        // A page that never had one keeps the word, with nothing behind it.
+        let is_new = !fields(stored).iter().any(|field| is_one(&field.name));
+        let empty = is_new.then(|| with_field(&text, name, &FieldValue::Nothing).ok()).flatten();
+        empty.or_else(|| with_fields_of(&text, stored, is_one))
     })
 }
 
@@ -481,6 +519,17 @@ pub(crate) fn write(
     saw: Option<Version>,
     artifact: &Artifact,
 ) -> Result<Option<Version>, Refused> {
+    write_from(caller, key, saw, artifact, None)
+}
+
+/// The same, with what whoever writes says of where it comes from.
+pub(crate) fn write_from(
+    caller: &Caller,
+    key: &Key,
+    saw: Option<Version>,
+    artifact: &Artifact,
+    from: Option<&Recipe>,
+) -> Result<Option<Version>, Refused> {
     if is_today(key) {
         // The team takes the place from the name of whoever writes, so it is their own.
         return Ok(block_on(caller.workspace.team.write_today(&caller.who, saw, artifact))?);
@@ -497,7 +546,7 @@ pub(crate) fn write(
         next: Vec::new(),
         dry_run: false,
     };
-    match block_on(caller.workspace.team.push(&caller.who, &push)) {
+    match block_on(caller.workspace.team.push_from(&caller.who, &push, from)) {
         Err(Error::Conflict(_)) => Ok(None),
         Err(error) => Err(error.into()),
         Ok(pushed) => Ok(Some(pushed.written.first().ok_or_else(|| gone(key))?.version)),
@@ -626,7 +675,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) 
             });
         }
     }
-    let (look, words) = Collections::of(caller, &record.key)?.apart(&record.key, &properties);
+    let above = Collections::of(caller, &record.key)?;
+    let (look, words) = look_of(caller, &above, record.now(), &properties)?;
     let of = kinds::of_page(caller, record.now(), &properties)?;
     let mut list = on_page(caller, record.now(), &properties, of.as_ref())?;
     list.retain(|one| !words.contains(&*one.name));

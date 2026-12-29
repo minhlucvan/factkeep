@@ -392,3 +392,56 @@ fn an_agent_hears_of_a_lock_on_every_way() {
     let said = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(output.status.success() && said.contains(words), "{said}{}", err(&output));
 }
+
+/// Scenario: own-covers: A person chooses their picture
+/// Scenario: own-covers: What cannot be a cover
+/// Scenario: own-covers: The image goes away
+#[test]
+fn an_image_of_the_space_is_a_cover() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let reader = folder.key("acme", "people/bo", "read").1;
+    let stranger = folder.key("beta", "people/eve", "work").1;
+    let server = folder.serve();
+    let (ana, eve) = (Who(&server, key), Who(&server, stranger));
+    let file = |who: &Who<'_>, key: &str, media: &str| {
+        let body = json!({"file": {"name": "a", "media": media, "bytes": {"base64": "aGVsbG8="}}});
+        let one = json!({"key": key, "artifact": {"_artifact": {"title": key, "body": body}}});
+        who.0.post(&who.1, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+    };
+    ana.write(&[("ash", "---\nprice: 1\n---\nWords.\n"), ("elm", "Words.\n")]);
+    file(&ana, "pictures/field", "image/png");
+    file(&ana, "pictures/drawing", "image/svg+xml");
+    file(&eve, "pictures/theirs", "image/png");
+    let choose = |who: &Who<'_>, was: &Value, now: &Value| {
+        who.act("page.look", &json!({"key": "teas/ash", "was": was, "now": now}))
+    };
+
+    let own = json!({"picture": "pictures/field"});
+    choose(&Who(&server, reader), &json!({}), &own).refused(403, "forbidden");
+    choose(&eve, &json!({}), &own).refused(404, "unknown_name");
+    for wrong in ["pictures/drawing", "teas/elm", "pictures/theirs", "pictures/nothing"] {
+        choose(&ana, &json!({}), &json!({"picture": wrong})).refused(400, "invalid");
+    }
+    let web = choose(&ana, &json!({}), &json!({"picture": "https://example.com/a.png"}));
+    assert!((400..500).contains(&web.status), "{}", web.text());
+    choose(&ana, &json!({}), &own).is(200);
+    let ash = ana.open("ash");
+    assert_eq!(
+        (&ash["look"], &ash["markdown"]),
+        (&own, &json!("---\nprice: 1\ncover: \"[[pictures/field]]\"\n---\nWords.\n"))
+    );
+    assert_eq!(ash["properties"]["list"].as_array().unwrap().len(), 1, "it is no property: {ash}");
+
+    ana.act("page.trash", &json!({"key": "pictures/field", "saw": 1})).is(200);
+    assert_eq!(ana.open("ash")["look"], json!({}));
+    ana.act("page.restore", &json!({"key": "pictures/field", "saw": 2})).is(200);
+    assert_eq!(ana.open("ash")["look"], own);
+
+    choose(&ana, &own, &json!({"cover": "sea"})).is(200);
+    let ash = ana.open("ash");
+    assert_eq!(
+        (&ash["look"], &ash["markdown"]),
+        (&json!({"cover": "sea"}), &json!("---\nprice: 1\ncover: sea\n---\nWords.\n"))
+    );
+}

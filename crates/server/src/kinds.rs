@@ -3,6 +3,7 @@
 
 pub(crate) mod changing;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -12,13 +13,15 @@ use factkeep_contract::{
 };
 use factkeep_review::{
     Field, FieldValue, Gives, Ground, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf, face,
-    is_standard, kind_by_place, links, properties_of_folder, properties_of_page, ready_sets, standard,
-    type_of, unfit, with_standard,
+    is_standard, kind_by_place, kind_rule_in_words, links, properties_of_folder, properties_of_page,
+    ready_sets, standard, type_of, unfit, with_standard,
 };
+use factkeep_team::name_in_words;
 use factkeep_team::shapes::{
     DoesStand, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks,
-    LeadingPage, LedHere, Role,
+    LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
 };
+use pollster::block_on;
 
 use crate::caller::Caller;
 use crate::index::{Known, Line};
@@ -43,6 +46,15 @@ pub(crate) struct Kinds {
     beside: BTreeMap<Key, Beside>,
     folders: BTreeMap<Option<Key>, Gives>,
     standard: Vec<Standard>,
+}
+
+/// What is known of the sentences of a kind.
+#[derive(Default)]
+struct Stand {
+    /// Those whose rule has a yes.
+    approved: BTreeSet<String>,
+    /// The questions under the kind that no agent has answered.
+    asked: Vec<String>,
 }
 
 /// The kind of a page.
@@ -108,7 +120,7 @@ impl Kinds {
         Self::of(caller, known(caller)?, [page].into_iter().chain(&below))
     }
 
-    /// Those that count for one page, whether it is there or not.
+    /// Those that count for one page, whether it is there or not. It also knows every kind and every page.
     pub(crate) fn above(caller: &Caller, page: &Key) -> Result<Self, Refused> {
         Self::of(caller, known(caller)?, [page])
     }
@@ -157,7 +169,7 @@ impl Kinds {
         }
         let word = own.iter().find(|field| field.name == TYPE_WORD).map(|field| &field.held);
         let means = |key: &Key| self.means(key);
-        let ground = Ground { folders: self.folders.clone(), gates: BTreeSet::new(), means: &means };
+        let ground = Ground { folders: Cow::Borrowed(&self.folders), gates: BTreeSet::new(), means: &means };
         match type_of(page, word, &ground) {
             TypeOf::Is(kind, by) => Some(Has { kind, own: by == SaidBy::Page }),
             _ => None,
@@ -173,7 +185,7 @@ impl Kinds {
     fn each(&self) -> impl Iterator<Item = (&Key, &Line, Type)> {
         let means = |key: &Key| self.means(key);
         let seen = self.known.pages.iter().filter(|(_, line)| line.whole.is_none());
-        let ground = Ground { folders: self.folders.clone(), gates: BTreeSet::new(), means: &means };
+        let ground = Ground { folders: Cow::Borrowed(&self.folders), gates: BTreeSet::new(), means: &means };
         let of = seen.filter_map(|(key, line)| {
             if let Some(at) = kind_by_place(key) {
                 return Some((key, line, Type { at, id: None }));
@@ -399,7 +411,7 @@ pub(crate) fn leading(known: &Known, page: &Key) -> Vec<(Key, Vec<String>)> {
             .any(|word| links(word).values().any(|link| known.leads(link, &line.froms()) == Leads::To(page)))
     };
     let mut found = Vec::new();
-    for (key, line) in known.pages.iter().filter(|(key, _)| *key != page) {
+    for (key, line) in known.naming(page).into_iter().filter(|(key, _)| *key != page) {
         let words = line.fields.iter().filter(|field| leads(line, &field.held));
         let words: Vec<String> = words.map(|field| field.name.clone()).collect();
         if !words.is_empty() {
@@ -468,7 +480,13 @@ impl Kinds {
             .zip(caller.store().read_history(&made, At::Latest)?)
             .filter_map(|(key, versions)| Some((key, versions.first()?.by.clone())))
             .collect();
-        let shown = |key: &Key| {
+        let ruled = |key: &&&Key| {
+            let does = self.collection(Some(key)).map(|one| &one.kind.does[..]).unwrap_or_default();
+            !does.is_empty()
+        };
+        let ruled: Vec<Key> = keys.iter().filter(ruled).copied().cloned().collect();
+        let mut stands = self.stands(caller, &ruled)?;
+        let mut shown = |key: &Key| {
             let pages = pages.get(key).map(|all| &all[..]).unwrap_or_default();
             let properties = self.properties(key);
             let has = properties.iter().filter(|one| !one.removed).map(|one| {
@@ -499,7 +517,7 @@ impl Kinds {
                     (None, None) => KindFrom::Made(made.get(key).cloned().unwrap_or_default()),
                 },
                 has,
-                does: self.does(key, &said.does),
+                does: self.does(key, &said.does, &stands.remove(key).unwrap_or_default()),
                 works: said
                     .works
                     .iter()
@@ -520,7 +538,26 @@ impl Kinds {
         Ok(keys.into_iter().map(shown).collect())
     }
 
-    fn does(&self, kind: &Key, own: &[Sentence]) -> Vec<KindDoes> {
+    /// How the sentences of these kinds stand.
+    fn stands(&self, caller: &Caller, kinds: &[Key]) -> Result<BTreeMap<Key, Stand>, Refused> {
+        let team = &caller.workspace.team;
+        let mut approved = block_on(team.approved_rules(kinds))?;
+        let mut all = BTreeMap::new();
+        for kind in kinds {
+            // Nobody can ask under a page that is not written yet.
+            let asked = match self.line(kind) {
+                Some(_) => block_on(team.under(&caller.who, &UnderAsk { page: kind.clone() }))?.questions,
+                None => Vec::new(),
+            };
+            let is_open = |one: &UnderPage| one.answer.is_none() && one.stage != Stage::Dropped;
+            let asked = asked.into_iter().filter(is_open).map(|one| one.text).collect();
+            let approved = approved.remove(kind).unwrap_or_default();
+            all.insert(kind.clone(), Stand { approved, asked });
+        }
+        Ok(all)
+    }
+
+    fn does(&self, kind: &Key, own: &[Sentence], stand: &Stand) -> Vec<KindDoes> {
         let fixed =
             self.standard_at(kind).map(|one| &one.does[..]).unwrap_or_default().iter().map(|one| KindDoes {
                 sentence: Sentence { id: one.id.into(), words: one.words.into(), on: true, rule: None },
@@ -529,11 +566,21 @@ impl Kinds {
                 locked: true,
                 makes_task: false,
             });
+        let has = self.properties(kind);
+        let called = |key: &Key| {
+            let title = self.known.pages.get(key).map(|line| line.title.clone());
+            title.unwrap_or_else(|| name_in_words(key))
+        };
         let own = own.iter().map(|one| KindDoes {
-            stands: if one.rule.is_some() { DoesStand::Waits } else { DoesStand::Note },
+            stands: match &one.rule {
+                Some(_) if stand.approved.contains(&one.id) => DoesStand::Counts,
+                Some(_) => DoesStand::Waits,
+                None if stand.asked.iter().any(|text| text.contains(&one.words)) => DoesStand::Asked,
+                None => DoesStand::Note,
+            },
             makes_task: matches!(one.rule, Some(KindRule { then: Then::Task { .. }, .. })),
             sentence: one.clone(),
-            rule_says: None,
+            rule_says: one.rule.as_ref().map(|rule| kind_rule_in_words(rule, &has, called)),
             locked: false,
         });
         fixed.chain(own).collect()

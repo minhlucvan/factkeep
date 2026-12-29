@@ -168,6 +168,9 @@ mod tests {
         for (front, says) in [
             ("germination: 120", "Germination goes from 0 to 100"),
             ("germination: -1", "Germination goes from 0 to 100"),
+            ("germination: 120.", "Germination goes from 0 to 100"),
+            ("germination: -.5", "Germination goes from 0 to 100"),
+            ("germination: \"120.\"", "Germination goes from 0 to 100"),
             ("germination: many", "Germination is a number"),
             ("sprouts: 120", "Germination goes from 0 to 100"),
             ("price: 0.2", "Price is at least 0.5"),
@@ -186,6 +189,8 @@ mod tests {
         }
         for front in [
             "germination: 100",
+            "germination: 100.",
+            "germination: .5",
             "state: Done",
             "grower: \"[[farms/nobody-knows]]\"",
             "grower: \"\"",

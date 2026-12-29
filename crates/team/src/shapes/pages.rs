@@ -346,6 +346,9 @@ pub struct SetProperty {
     /// What shall stand there: nothing, one text, or a list of texts.
     #[serde(default)]
     pub now: Value,
+    /// From what the value comes, in your own words, such as `the count of 3 February`. People read it beside the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 /// Asks for a page of HTML, or an image, to show it in a closed frame.

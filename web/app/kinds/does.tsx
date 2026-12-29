@@ -6,7 +6,7 @@ import { Switch } from "../../design/controls.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { AGENTS, MANDATES } from "../questions.ts";
-import { useAnswer, useGoing, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { mandateAddress, mandateName, nameOf } from "../words.ts";
 import type { KindActs } from "./acts.ts";
 import { Locked } from "./has.tsx";
@@ -17,6 +17,8 @@ type Own = { kind: KindShown; acts: KindActs; writes: boolean };
 /** What a kind does, each in one sentence, and who works with it. */
 export function Does({ kind, acts, writes }: Own) {
   const { say } = useTelling();
+  const { me } = useSpace();
+  const canApprove = me.role === "approve" || me.role === "manage";
   const [words, setWords] = useState("");
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -25,7 +27,7 @@ export function Does({ kind, acts, writes }: Own) {
   };
   const off = async ({ id, words }: KindDoes) => {
     const done = await acts.does({ take_sentence: { id } });
-    if (done) say({ says: "It does that no more.", undo: () => void acts.does({ does: words }, done.kind.saw) });
+    if (done) say({ says: "It does that no more.", undo: () => void acts.does({ does: words }, done.kind?.saw) });
   };
   return (
     <>
@@ -39,6 +41,8 @@ export function Does({ kind, acts, writes }: Own) {
                 {one.words}
                 {says && <small className="soft">{says}</small>}
               </span>
+              {one.stands === "waits" && canApprove && <Button onClick={() => void acts.approve(one.id)}>Yes, do this</Button>}
+              {one.stands === "note" && writes && kind.version != null && <AskFor one={one} acts={acts} />}
               {hasSwitch && <Switch name={one.words} isOn={one.on} disabled={!writes} onTurn={(on) => void acts.does({ switch: { id: one.id, on } })} />}
               {one.locked ? <Locked name="It always does this" /> : writes && <SignButton sign="close" name={`Take away: ${one.words}`} onClick={() => void off(one)} />}
             </li>
@@ -56,6 +60,18 @@ export function Does({ kind, acts, writes }: Own) {
       <Works kind={kind} acts={acts} writes={writes} />
     </>
   );
+}
+
+/** An agent can make a rule of a sentence. Until then nothing happens by itself. */
+function AskFor({ one, acts }: { one: KindDoes; acts: KindActs }) {
+  const { say } = useTelling();
+  const [isOpen, setOpen] = useState(false);
+  const { value } = useAnswer<Agents>(isOpen ? AGENTS : null);
+  const items = (value?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => ({ id: agent, name: nameOf(agent), sign: "agent" as const }));
+  const ask = async (agent: string) => {
+    if (agent && (await acts.ask(agent, one))) say({ says: `${nameOf(agent)} is asked. Its rule will wait here for a yes.` });
+  };
+  return <Menu trigger={<Button kind="quiet">Ask an agent</Button>} groups={[{ name: "Make a rule of it", items: items.length ? items : [{ id: "", name: value ? "There is no agent" : "Opening…", isOff: true }] }]} onOpen={setOpen} onChoose={(id) => void ask(id)} />;
 }
 
 /** The agents and mandates that work with this kind. It gives them no right that they do not have. */

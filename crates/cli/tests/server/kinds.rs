@@ -113,6 +113,89 @@ fn a_person_and_an_agent_keep_their_text() {
     }
 }
 
+/// Scenario: kind-values: A page with old values that nobody can write
+#[test]
+fn a_bad_value_leaves_the_lines_that_stood_there() {
+    let all = World::new();
+    let mut has = beside(
+        "types/seed",
+        &json!({"format": 2, "properties": [
+            {"id": "g", "name": "Germination", "field": "germination", "was": ["sprouts"], "type": "number", "min": 0, "max": 100},
+        ]}),
+    );
+    has["saw"] = json!(1);
+    all.server.post(&all.ana, "/v1/team/push", &json!({"artifacts": [has]})).is(200);
+    // An older word of the property, a value of many lines, and a word that stands there twice.
+    for (name, stood) in [
+        ("seeds/one", "sprouts: 90"),
+        ("seeds/two", "sprouts:\n  a: 1\n  b: 2"),
+        ("seeds/three", "germination: 90\ngermination: 80"),
+    ] {
+        // It was written before the place had a kind, so nobody refused it.
+        let notes = name.replace("seeds", "notes");
+        let first = format!("---\n{stood}\nnote: a\n---\n\nOne\n");
+        all.server
+            .post(&all.ana, "/v1/team/push", &json!({"artifacts": [page(&notes, "Krim", &first)]}))
+            .is(200);
+        let typed = first.replace("note: a", "type: seed");
+        all.done(&all.ana, "page.save", &json!({"key": notes, "saw": 1, "text": typed}));
+        let saw = all.page(&notes)["newest"].clone();
+        let stands = all.text(&notes);
+        let bad = "---\ngermination: 120\ntype: seed\n---\n\nTwo\n";
+        let saved = all.done(&all.ana, "page.save", &json!({"key": notes, "saw": saw, "text": bad}));
+        assert_eq!(saved["not_taken"][0]["name"], "germination", "{name}");
+        assert_eq!(all.text(&notes), stands.replace("One", "Two"), "{name}");
+    }
+}
+
+/// What a page and a card cost in a space of 10,000 pages, a third of which lead to another by a property.
+#[test]
+#[ignore = "it only measures, and takes a minute"]
+fn kinds_among_10000_pages() {
+    let all = World::new();
+    let push = |pages: &[Value]| {
+        all.server.post(&all.ana, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    };
+    let growers: Vec<Value> =
+        (0..100).map(|at| page(&format!("farms/f{at}"), &format!("Farm {at}"), "Hill.\n")).collect();
+    push(&growers);
+    let text = |at: usize| match at % 3 {
+        0 => format!("---\ngermination: 90\ngrower: \"[[farms/f{}]]\"\n---\n\nWords.\n", at % 100),
+        _ => "---\ngermination: 80\n---\n\nWords.\n".to_owned(),
+    };
+    let seeds: Vec<Value> =
+        (0..10_000).map(|at| page(&format!("seeds/s{at}"), &format!("Seed {at}"), &text(at))).collect();
+    seeds.chunks(250).for_each(push);
+    let long = "Many words stand here.\n\n".repeat(400);
+    for saw in 0..1_000 {
+        let mut one =
+            page("seeds/long", "Long", &format!("---\ngermination: 90\nnote: {saw}\n---\n\n{long}"));
+        one["saw"] = if saw == 0 { Value::Null } else { json!(saw) };
+        push(&[one]);
+    }
+    let measure = |what: &str, ask: &dyn Fn()| {
+        ask();
+        let mut took: Vec<u128> = (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                ask();
+                start.elapsed().as_millis()
+            })
+            .collect();
+        took.sort_unstable();
+        println!("{what}: {} ms", took[2]);
+    };
+    measure("open a page that 100 lead to", &|| drop(all.page("farms/f0")));
+    measure("open a page that leads", &|| drop(all.page("seeds/s3")));
+    measure("open a page of 1,000 versions", &|| drop(all.page("seeds/long")));
+    measure("look at all kinds", &|| drop(kinds(&all.server, &all.ana)));
+    let left = std::cell::Cell::new(0);
+    measure("move a card", &|| {
+        left.set(left.get() + 1);
+        all.done(&all.ana, "kind.change", &json!({"key": "types/seed", "what": {"at": [left.get(), 1]}}));
+    });
+}
+
 /// Scenario: kind-values: The same value on every way
 #[test]
 fn every_way_over_the_server_says_the_same() {
@@ -187,6 +270,25 @@ fn a_new_space_has_the_kinds_with_factkeep() {
     assert_eq!(all["kinds"][0]["has"][2]["locked"], true);
     assert_eq!(all["sets"].as_array().unwrap().len(), 3);
     assert_eq!(newest(&server, &ana), before);
+    // Its page opens before anybody wrote it, and to look writes nothing. The first words go on in the same text.
+    let bea = folder.key("beta", "people/bea", "read").1;
+    let open = |key: &str| server.with(key, "GET", "/api/page?key=types/decision", b"");
+    let page = open(&ana).is(200).json();
+    assert_eq!(
+        (&page["title"], &page["version"], &page["newest"]),
+        (&json!("Decision"), &json!(0), &json!(0))
+    );
+    assert_eq!((&page["look"]["icon"], &page["history"]), (&json!("bulb"), &json!([])));
+    assert_eq!(open(&bea).is(200).json()["writes"], false);
+    server.with(&ana, "GET", "/api/page?key=types/decision&version=1", b"").refused(404, "not_found");
+    server.with(&ana, "GET", "/api/page?key=types/nothing", b"").refused(404, "not_found");
+    assert_eq!(newest(&server, &ana), before);
+    let mut left: Vec<Value> =
+        page["doc"]["content"].as_array().unwrap().iter().map(|node| json!({"node": node})).collect();
+    left.push(json!({"node": {"type": "paragraph", "content": [{"type": "text", "text": "Ours."}]}}));
+    let save = json!({"key": "types/decision", "title": "Decision", "left": left});
+    let saved = server.post(&ana, "/api/page/save", &save).is(200).json();
+    assert_eq!((&saved["version"], &saved["look"]["icon"]), (&json!(1), &json!("bulb")));
     // It cannot be thrown away, renamed or moved, but it can get more.
     let more = json!({"in": "types/task", "what": {"add": {"name": "Effort", "type": "number"}}});
     act(&server, &ana, "collection.change", &more).is(200);
@@ -234,6 +336,11 @@ fn a_kind_is_made_and_changed() {
     let late = change(&made["saw"], json!({"does": "Send them away"}));
     assert_eq!(act(&all.server, &all.ana, "kind.change", &late).is(409).json()["code"], "conflict");
     assert_eq!(kind(&all.server, &all.ana, "types/customer"), one["kind"]);
+    // A card that moves changes nothing else, so nothing is counted again.
+    let card = json!({"key": "types/customer", "what": {"at": [3, 4]}});
+    assert_eq!(all.done(&all.ana, "kind.change", &card)["kind"], Value::Null);
+    let one = json!({"kind": kind(&all.server, &all.ana, "types/customer")});
+    assert_eq!(one["kind"]["at"], json!([3, 4]));
     // An agent adds, and changes nothing.
     let add = |saw: &Value, what: Value| json!({"in": "types/customer", "saw": saw, "what": what});
     let saw = &one["kind"]["saw"];
@@ -375,6 +482,70 @@ fn nobody_else_hears_of_a_kind() {
     there.is(404);
     act(&all.server, &stranger, "page.begin", &json!({"key": "seeds/mine", "kind": "types/seed"})).is(404);
     assert_eq!(kinds(&all.server, &all.ana)["kinds"].as_array().unwrap().len(), 7);
+}
+
+/// Scenario: kind-actions: No agent is there
+/// Scenario: kind-actions: A rule that nobody approved
+/// Scenario: kind-actions: A rule in plain words
+/// Scenario: kind-actions: A rule that cannot be
+/// Scenario: kind-actions: The stock falls
+#[test]
+fn a_kind_acts_after_a_yes() {
+    let all = World::new();
+    let reader = all.folder.key("acme", "people/bo", "read").1;
+    let stranger = all.folder.key("beta", "people/eve", "approve").1;
+    let does = |now: &Value| now["does"][0].clone();
+    let say =
+        json!({"key": "types/seed", "saw": 1, "what": {"does": "When germination is low, test it again"}});
+    let now = all.done(&all.ana, "kind.change", &say)["kind"].clone();
+    assert_eq!((&does(&now)["stands"], &does(&now)["rule_says"]), (&json!("note"), &Value::Null));
+    let id = does(&now)["id"].clone();
+    let question = format!("Make a rule: {}", does(&now)["words"].as_str().unwrap());
+    let ask =
+        json!({"page": {"key": "types/seed", "version": 1}, "for": "agents/sorter", "question": question});
+    all.done(&all.ana, "question.ask", &ask);
+    assert_eq!(does(&kind(&all.server, &all.ana, "types/seed"))["stands"], "asked");
+
+    let rule = |property: &str| {
+        let when = json!({"becomes": {"property": property, "test": "under", "value": "60"}});
+        let rule = json!({"when": when, "then": {"task": {"words": "Test it again"}}});
+        json!({"key": "types/seed", "saw": now["saw"], "what": {"rule": {"id": id, "rule": rule}}})
+    };
+    act(&all.server, &all.agent, "kind.change", &rule("gone")).refused(400, "invalid");
+    let now = all.done(&all.agent, "kind.change", &rule("g"))["kind"].clone();
+    assert_eq!(does(&now)["stands"], "waits");
+    let says = does(&now)["rule_says"].as_str().unwrap().to_owned();
+    assert!(says.contains("Germination") && says.contains("60") && says.contains("Test it again"), "{says}");
+
+    let yes = |saw: &Value| json!({"key": "types/seed", "saw": saw, "id": id});
+    for who in [&reader, &all.agent] {
+        act(&all.server, who, "kind.approve_rule", &yes(&now["saw"])).refused(403, "forbidden");
+    }
+    let other = act(&all.server, &stranger, "kind.approve_rule", &yes(&now["saw"]));
+    assert_eq!(other.status, 404, "{}", other.text());
+    assert!(!other.text().contains("ermination"), "{}", other.text());
+    act(&all.server, &all.ana, "kind.approve_rule", &yes(&json!(1))).refused(409, "conflict");
+    let text = |germination: u32| format!("---\ngermination: {germination}\n---\n\nBeans.\n");
+    let save = |saw: Value, germination| json!({"key": "seeds/krim", "title": "Krim", "saw": saw, "text": text(germination)});
+    all.done(&all.ana, "page.save", &save(Value::Null, 50));
+    let now = all.done(&all.ana, "kind.approve_rule", &yes(&now["saw"]))["kind"].clone();
+    assert_eq!(does(&now)["stands"], "counts");
+
+    let tasks = || -> Vec<Value> {
+        let list = look(&all.server, &all.ana, "tasks?limit=50").is(200).json();
+        let is_ours = |one: &&Value| one["title"] == "Test it again";
+        list["tasks"].as_array().unwrap().iter().filter(is_ours).cloned().collect()
+    };
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    assert_eq!(tasks().len(), 0, "it was low before the yes");
+    all.done(&all.ana, "page.save", &save(json!(1), 90));
+    all.done(&all.ana, "page.save", &save(json!(2), 55));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while tasks().is_empty() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    let [task] = &tasks()[..] else { panic!("{:?}", tasks()) };
+    assert_eq!(task["asked_by"], "people/ana", "{task}");
 }
 
 /// Scenario: page-kinds: A set is taken and put back

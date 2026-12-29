@@ -2,6 +2,7 @@
 
 use factkeep_contract::Property;
 
+use crate::editing::front;
 use crate::fields::{Field, FieldValue, Said, beside_fields, fields, is_empty, said_of};
 
 /// From when on a page had a value.
@@ -28,6 +29,34 @@ pub fn value_story(property: &Property, versions: &[Vec<Field>]) -> Vec<Began> {
         }
     }
     all
+}
+
+/// How many versions back the value of now was written, given the fields of the versions, the newest first. It asks for no
+/// more of them than it needs. Nothing, if the page has no value there.
+#[must_use]
+pub fn value_since<F: AsRef<[Field]>>(
+    property: &Property,
+    newest_first: impl IntoIterator<Item = F>,
+) -> Option<usize> {
+    let mut versions = newest_first.into_iter();
+    let now = held_now(property, versions.next()?.as_ref());
+    let same = versions.take_while(|own| held_now(property, own.as_ref()) == now).count();
+    (now != FieldValue::Nothing).then_some(same)
+}
+
+/// Whether the other edits of a suggestion can still be made, with one of them made first and without it. Else a yes or a
+/// no to that one alone would leave edits that nobody can decide about.
+#[must_use]
+pub fn stand_without(text: &str, edits: &[(&str, &str)], one: usize) -> bool {
+    let make = |text: String, (old, new): &(&str, &str)| {
+        (!old.is_empty() && text.matches(old).count() == 1).then(|| text.replacen(old, new, 1))
+    };
+    let all_after = |text: String| {
+        let others = edits.iter().enumerate().filter(|(at, _)| *at != one);
+        others.map(|(_, edit)| edit).try_fold(text, make).is_some()
+    };
+    let taken = edits.get(one).and_then(|edit| make(text.to_owned(), edit));
+    all_after(text.to_owned()) && taken.is_some_and(all_after)
 }
 
 /// What a page says there, in the words of now. An empty value is nothing.
@@ -71,8 +100,7 @@ pub fn value_alone(property: &Property, text: &str, old: &str, new: &str) -> Opt
 
 /// What stands below the lines at the top of a page.
 fn below(text: &str) -> &str {
-    let rest = text.strip_prefix("---\n").and_then(|rest| rest.split_once("\n---"));
-    rest.map_or(text, |(_, below)| below)
+    front(text).map_or(text, |top| &text[top.end..])
 }
 
 #[cfg(test)]
@@ -125,6 +153,45 @@ mod tests {
         assert_eq!(story(&state, &["state: ready", "state: for sale"]), own(&[(0, "for sale")]));
     }
 
+    /// Scenario: value-stories: A page with many versions
+    #[test]
+    fn it_reads_only_back_to_where_the_value_began() {
+        use std::cell::Cell;
+        let grows = Property { field: "grows".into(), ..Property::default() };
+        let read = Cell::new(0);
+        let since = |versions: &[&str]| {
+            read.set(0);
+            let one = |front: &&str| {
+                read.set(read.get() + 1);
+                fields(&format!("---\n{front}\n---\n"))
+            };
+            (value_since(&grows, versions.iter().map(one)), read.get())
+        };
+        assert_eq!(since(&["grows: 90", "grows: 90", "grows: 80", "grows: 70", ""]), (Some(1), 3));
+        assert_eq!(since(&["grows: 90"]), (Some(0), 1));
+        assert_eq!(since(&["", "grows: 90"]).0, None);
+        assert_eq!(since(&[]).0, None);
+    }
+
+    /// Scenario: value-stories: Its words are part of another change
+    #[test]
+    fn the_other_changes_stand_with_one_of_them_and_without_it() {
+        let text = "---\ngrows: 90\nplant: bean\n---\n\nIt grows well.\n";
+        let value = ("grows: 90", "grows: 61");
+        assert!(stand_without(text, &[value, ("well", "badly")], 0));
+        assert!(stand_without(text, &[value], 0));
+        assert!(!stand_without(text, &[value, ("grows: 61", "grows: 60")], 0), "it needs the first one");
+        assert!(
+            !stand_without(text, &[value, ("90\nplant", "90\nkind")], 0),
+            "the first one takes its words away"
+        );
+        assert!(
+            !stand_without(text, &[("bean", "bean, well"), ("well", "badly")], 0),
+            "then it is there twice"
+        );
+        assert!(!stand_without(text, &[value, ("not there", "x")], 0));
+    }
+
     /// Scenario: value-stories: A person takes it
     #[test]
     fn an_edit_of_one_value_changes_nothing_else() {
@@ -138,6 +205,12 @@ mod tests {
         assert_eq!(one("of 100", "of 200"), None);
         assert_eq!(one("\ngrows: 90\nplant: bean\n---\n\nIt", "\ngrows: 61\nplant: bean\n---\n\nThis"), None);
         assert_eq!(one("", "x"), None);
+        let from_windows = text.replace('\n', "\r\n");
+        assert_eq!(
+            value_alone(&grows, &from_windows, "\r\ngrows: 90\r\n", "\r\ngrows: 61\r\n"),
+            Some(FieldValue::One("61".into())),
+            "the lines may end in either way"
+        );
         let new = Property { field: "tested".into(), ..Property::default() };
         let adds = value_alone(&new, text, "plant: bean", "plant: bean\ntested: 3 February");
         assert_eq!(adds, Some(FieldValue::One("3 February".into())));

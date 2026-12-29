@@ -109,6 +109,7 @@ function Making({ sets }: { sets: KindList["sets"] }) {
     const done = await act<ChangedKind>("/v1/do/kind.make", {}, touches);
     if (!done) return;
     // Its name is the first thing that it needs.
+    if (!done.kind) return;
     willBegin(done.kind.key);
     go(folderAddress(done.kind.key));
   };

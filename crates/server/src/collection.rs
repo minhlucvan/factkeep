@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    At, Body, Choice, Collection, CommitId, Condition, FieldKind, Key, Layout, Property, Record, SavedView,
-    Unreadable, Version, View, Views, is_type,
+    At, Body, Choice, Collection, CommitId, Condition, FieldKind, Key, Layout, Property, Recipe, Record,
+    SavedView, Unreadable, Version, View, Views, is_today, is_type,
 };
 use factkeep_review::{
     Field, FieldValue, Gone, Group, PageRow, Said, Seen, answered, face_columns, fields, fits, repeats,
@@ -951,6 +951,9 @@ pub(crate) struct SetField {
     pub(crate) was: Value,
     #[serde(default)]
     pub(crate) now: Value,
+    /// From what the value comes, in the words of whoever writes it.
+    #[serde(default)]
+    pub(crate) from: Option<String>,
 }
 
 /// Puts another value in one property. Every other byte of the page stays.
@@ -968,7 +971,7 @@ pub(crate) struct Put {
 
 pub(crate) fn put_field(
     caller: &Caller,
-    SetField { key, name, place, was, now }: &SetField,
+    SetField { key, name, place, was, now, from }: &SetField,
 ) -> Result<Put, Refused> {
     may_write(&caller.who)?;
     may_change(caller, key)?;
@@ -983,6 +986,10 @@ pub(crate) fn put_field(
         }
         _ => return Err(Refused::invalid("`now` is nothing, one text, or a list of texts")),
     };
+    let from = from.as_ref().map(|words| Recipe::Formula { words: words.trim().to_owned() });
+    if from.is_some() && is_today(key) {
+        return Err(Refused::invalid("your Today keeps no sources: leave `from` out"));
+    }
     let properties = meant_there(caller, key, place.as_ref())?;
     let undescribed = Property::by_word(name);
     let property = meant(&properties, name).unwrap_or(&undescribed);
@@ -1006,7 +1013,7 @@ pub(crate) fn put_field(
                 return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": stands})));
             }
             artifact.body = Body::Markdown(new.clone());
-            version = write(caller, key, version, &artifact)?;
+            version = write_from(caller, key, version, &artifact, from.as_ref())?;
             stored = &new;
         } else if version.is_none() {
             return Err(not_begun());
@@ -1032,6 +1039,16 @@ pub(crate) fn meant_there(caller: &Caller, key: &Key, place: Option<&Key>) -> Re
     }
     let own = kinds.line(key).map(|line| line.fields.clone()).unwrap_or_default();
     let kind = kinds.kind(key, &own).map(|has| has.kind.at);
+    Ok(kinds.of_page(key, kind.as_ref()))
+}
+
+/// The same for a page that says this, which it may not say yet.
+pub(crate) fn meant_with(caller: &Caller, key: &Key, own: &[Field]) -> Result<Vec<Property>, Refused> {
+    if if_known(caller).is_none() {
+        return above(caller, key);
+    }
+    let kinds = Kinds::for_change(caller, key, None)?;
+    let kind = kinds.kind(key, own).map(|has| has.kind.at);
     Ok(kinds.of_page(key, kind.as_ref()))
 }
 

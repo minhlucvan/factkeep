@@ -10,7 +10,7 @@ use factkeep_contract::{
     Artifact, Body, Dependency, Fact, Key, Property, SaidOfTry, Store, Suggestion, Timestamp, Tried, TryAct,
     TryState, Wrote,
 };
-use factkeep_core::{FieldValue, OnlyPeople, value_alone};
+use factkeep_core::{FieldValue, OnlyPeople, stand_without, value_alone};
 
 use super::{Found, moved, next, saw_page, sources};
 use crate::Error;
@@ -40,7 +40,8 @@ fn edit_of<'a>(
     property: &Property,
     text: &str,
 ) -> Option<(usize, &'a Tried, FieldValue)> {
-    let mut all = one.edits.iter().enumerate();
+    let edits: Vec<(&str, &str)> = one.edits.iter().map(|edit| (&*edit.old, &*edit.new)).collect();
+    let mut all = one.edits.iter().enumerate().filter(|(at, _)| stand_without(text, &edits, *at));
     all.find_map(|(at, edit)| Some((at, edit, value_alone(property, text, &edit.old, &edit.new)?)))
 }
 

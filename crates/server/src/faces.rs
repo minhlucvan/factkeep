@@ -6,14 +6,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
-use factkeep_contract::{At, Body, Collection, Face, Key, Version, views_of};
-use factkeep_review::{Field, face, face_words, fields, with_face};
+use factkeep_contract::{Artifact, At, Body, Collection, Face, Key, Version, views_of};
+use factkeep_review::{
+    Field, FieldValue, Leads, face, face_words, fields, is_picture, links, with_face, with_field,
+};
 use serde_json::json;
 
 use crate::caller::Caller;
 use crate::editor::{TRIES, stands, write};
 use crate::index::Line;
-use crate::listing::PageLine;
+use crate::listing::{PageLine, if_known};
 use crate::properties::kept_above;
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -93,6 +95,54 @@ impl Collections {
     }
 }
 
+/// The look of one page as a person sees it who opens it, and which of its fields say only that. An image of the space
+/// can stand above it.
+pub(crate) fn look_of(
+    caller: &Caller,
+    above: &Collections,
+    key: &Key,
+    own: &[Field],
+) -> Result<(Face, BTreeSet<&'static str>), Refused> {
+    let (mut look, mut words) = above.apart(key, own);
+    if look.cover.is_none() && !above.takes(Face::COVER) {
+        look.picture = picture(caller, key, own)?;
+        if look.picture.is_some() {
+            words.insert(Face::COVER);
+        }
+    }
+    Ok((look, words))
+}
+
+/// The image that the field `cover` leads to. What this person may not see, what is in the trash and what is no image
+/// says nothing, and the field stays a property like all others.
+fn picture(caller: &Caller, key: &Key, own: &[Field]) -> Result<Option<Key>, Refused> {
+    let mut all = own.iter().filter(|field| field.name == Face::COVER);
+    let (Some(Field { held: FieldValue::One(word), .. }), None) = (all.next(), all.next()) else {
+        return Ok(None);
+    };
+    let word = word.trim();
+    let mut found = links(word);
+    if !(word.starts_with("[[") && word.ends_with("]]") && found.len() == 1) {
+        return Ok(None);
+    }
+    let (Some((_, link)), Some(known)) = (found.pop_first(), if_known(caller)) else { return Ok(None) };
+    let froms = known.pages.get(key).map(|line| line.froms()).unwrap_or_default();
+    let Leads::To(to) = known.leads(&link, &froms) else { return Ok(None) };
+    Ok(is_image(caller, to)?.then(|| to.clone()))
+}
+
+/// Whether an image stands there that this person may see. A drawing of SVG is a program, and is none.
+fn is_image(caller: &Caller, key: &Key) -> Result<bool, Refused> {
+    if !caller.may_see(key) {
+        return Ok(false);
+    }
+    let found = caller.store().read(std::slice::from_ref(key), At::Latest)?.pop().flatten();
+    let Some(Ok(image)) = found.as_ref().and_then(|record| Artifact::read(&record.fact)) else {
+        return Ok(false);
+    };
+    Ok(!image.trashed && matches!(&image.body, Body::File(file) if is_picture(file)))
+}
+
 /// Gives a page another look. Every other byte of it stays.
 pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<Version, Refused> {
     may_write(&caller.who)?;
@@ -101,11 +151,25 @@ pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<
         let (saw, mut artifact, text) = stands_now(caller, key)?;
         stands(key, &artifact)?;
         let above = Collections::of(caller, key)?;
-        let held = above.apart(key, &fields(&text)).0;
+        let held = look_of(caller, &above, key, &fields(&text))?.0;
         if held == *now {
             return saw.ok_or_else(not_begun);
         }
-        let new = with_face(&text, now, &|word| above.takes(word));
+        if let Some(image) = now.picture.as_ref().filter(|image| held.picture.as_ref() != Some(image))
+            && !is_image(caller, image)?
+        {
+            // Whoever may not see it must not learn that it is there.
+            return Err(Refused::invalid(format!(
+                "`{image}` is no image that you can see: send a PNG, JPEG, GIF or WebP to this space first"
+            )));
+        }
+        // An image that stands there now is no property, so its word is free.
+        let free = match &held.picture {
+            Some(_) => with_field(&text, Face::COVER, &FieldValue::Nothing)
+                .map_err(|problem| Refused::invalid(problem.to_string()))?,
+            None => text,
+        };
+        let new = with_face(&free, now, &|word| above.takes(word));
         let new = new.map_err(|problem| Refused::invalid(problem.to_string()))?;
         if held != *was {
             let message =

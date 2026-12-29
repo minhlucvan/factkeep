@@ -223,9 +223,9 @@ pub(crate) async fn set(
     request: Request,
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, ask: SetProperty| {
-        let SetProperty { id, key, name, place, was, now } = ask;
+        let SetProperty { id, key, name, place, was, now, from } = ask;
         let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
-        let ask = SetField { key, name, place, was, now };
+        let ask = SetField { key, name, place, was, now, from };
         let version = put_field(caller, &ask)?.version;
         Ok(told(caller, ask.key, version))
     })

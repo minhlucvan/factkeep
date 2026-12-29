@@ -19,7 +19,7 @@ import { PageBeside } from "./beside.tsx";
 import { Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { Title } from "../../design/title.tsx";
-import { coverOf } from "./cover.ts";
+import { coverOf, imageOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, usePolicy, WasThen } from "./holding.tsx";
@@ -272,9 +272,9 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const { cover: change, add: addCover } = useCover(face);
   const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
   const shown = coverOf(ownLook);
-  const cover = shown && (
+  const cover = (shown || ownLook.picture) && (
     <>
-      <CoverPicture name={shown} />
+      {ownLook.picture ? <img className="own" src={`/s/${space.me.workspace}${imageOf(ownLook.picture)}`} alt="" /> : shown && <CoverPicture name={shown} />}
       {change}
     </>
   );

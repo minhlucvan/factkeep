@@ -29,6 +29,11 @@ The app, HTTP, MCP, the command line, a hand-in of an agent and a folder that is
 - **WHEN** the same value that does not fit comes over each of these ways, alone and in a whole text
 - **THEN** each is refused with the same words, and no way has stored it
 
+#### Scenario: A draft goes to its place
+- **GIVEN** an agent whose pages wait for a yes
+- **WHEN** it changes its draft by the key of the draft, or a person puts the draft at another place than it named, and the value does not fit there
+- **THEN** it is refused, and nothing stands at that place
+
 #### Scenario: A file in a folder that is followed
 - **WHEN** a person writes such a value into a file
 - **THEN** the round leaves the file as it is and says why, and takes all other files
@@ -40,6 +45,20 @@ A later rule MUST NOT change or refuse what a page has already. Such a value SHA
 - **GIVEN** a page with 120, and a rule from 0 to 100 that came after it
 - **WHEN** someone opens the page, and changes its text and another value
 - **THEN** 120 is marked with what fits, both changes are taken, and 120 stands there as before
+
+#### Scenario: A page comes back from the trash
+- **GIVEN** a page in the trash with a value that a later rule does not allow
+- **WHEN** a person takes it out
+- **THEN** it is there as it was. Another value that does not fit is refused
+
+#### Scenario: A page with old values that nobody can write
+- **GIVEN** a page with such a value under an older word, in many lines, or twice
+- **WHEN** a person saves it with new words and a bad value
+- **THEN** the words are saved, and those lines stand there as they were
+
+#### Scenario: A person takes something back
+- **WHEN** a person takes back a yes, or what a mandate did, and an older value comes back that does not fit now
+- **THEN** it stands there as it was before, and is marked
 
 #### Scenario: Random pages and rules
 - **WHEN** random pages, rules and edits meet

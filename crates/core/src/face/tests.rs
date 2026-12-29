@@ -21,14 +21,15 @@ fn shown(front: &str) -> Vec<String> {
 #[test]
 fn a_page_gets_a_look_and_no_property() {
     let text = page("price: 1.50");
-    let wanted = Face { icon: Some("cup".into()), color: Some(Color::Yellow), cover: Some(Cover::Sea) };
+    let wanted =
+        Face { icon: Some("cup".into()), color: Some(Color::Yellow), cover: Some(Cover::Sea), picture: None };
     let made = with_face(&text, &wanted, &free).unwrap();
     assert_eq!(made, page("price: 1.50\nicon: cup\ncolor: yellow\ncover: sea"));
     assert_eq!(face(&fields(&made), &free), wanted);
     assert_eq!(shown("price: 1.50\nicon: cup\ncolor: yellow\ncover: sea"), ["price"]);
     assert_eq!(face(&fields(&text), &free), Face::default());
 
-    let other = Face { icon: Some("☕".into()), color: Some(Color::Red), cover: None };
+    let other = Face { icon: Some("☕".into()), color: Some(Color::Red), cover: None, picture: None };
     let again = with_face(&made, &other, &free).unwrap();
     assert_eq!(again, page("price: 1.50\nicon: ☕\ncolor: red\ncover:"));
     assert_eq!(face(&fields(&again), &free), other);
@@ -36,6 +37,21 @@ fn a_page_gets_a_look_and_no_property() {
     assert_eq!(with_face(&made, &wanted, &free).unwrap(), made);
     let bare = with_face("Words.\n", &wanted, &free).unwrap();
     assert!(bare.ends_with("---\n\nWords.\n"), "{bare}");
+}
+
+/// Scenario: own-covers: A person chooses their picture
+#[test]
+fn an_image_is_written_as_a_link() {
+    let own =
+        Face { picture: Some(factkeep_contract::Key::parse("pictures/field").unwrap()), ..Face::default() };
+    let made = with_face(&page("price: 1.50\ncover:"), &own, &free).unwrap();
+    assert_eq!(made, page("price: 1.50\ncover: \"[[pictures/field]]\""));
+    // Only who knows the other pages can say that it is an image. Until then it is a property like all others.
+    assert_eq!(face(&fields(&made), &free), Face::default());
+    let both = Face { cover: Some(Cover::Sea), ..own.clone() };
+    assert!(with_face("Words.\n", &both, &free).is_err());
+    assert!(with_face(&page("cover: linen"), &own, &free).is_err(), "it is what the page is about");
+    assert!(with_face("Words.\n", &own, &|word| word == "cover").is_err());
 }
 
 /// Scenario: page-look: The colour is what the page is about
@@ -48,7 +64,7 @@ fn data_stays_data() {
     // The column of the signs goes, and that of the colours has all three.
     assert_eq!(columns(&tulips, &free), BTreeSet::from(["icon", "cover"]));
     assert_eq!(columns(&tulips[2..], &free), BTreeSet::from(["icon", "color", "cover"]));
-    let blue = Face { icon: Some("cup".into()), color: Some(Color::Blue), cover: None };
+    let blue = Face { icon: Some("cup".into()), color: Some(Color::Blue), cover: None, picture: None };
     let refused = with_face(&page("color: red"), &blue, &free).unwrap_err().to_string();
     assert!(refused.contains("something else"), "{refused}");
     // Somebody described it, or a view asks for it, so it is a property on every page.
