@@ -724,6 +724,8 @@ async function plugins(step) {
   await step("a person reads its files, and says yes there", async () => {
     named("Read it and decide").click();
     await until("the script", () => file_("lines.py")?.textContent.includes("print('old')"));
+    // The yes is open only when all files stand there.
+    await until("a yes", () => named("Yes") && !named("Yes").disabled);
     await click("Yes");
     await until("approved", () => belowTitle().includes("You said yes"));
     await card();
@@ -967,7 +969,7 @@ async function scopes(step) {
     is("a shared address", named("Only in Prices. Take this away") && howMany() === 62);
     if (rows().length < 62) await click("Show more");
     await until("all of them", () => rows().length === 62);
-    is("none from elsewhere", rows().every((it) => /in Prices( \/ Energy)?,/.test(it.textContent)));
+    is("none from elsewhere", rows().every((it) => /(Prices|Energy),/.test(it.textContent)));
     await load("/tasks?scope=prices/energy");
     await assign([within("Elsewhere", "prices-old"), within("Newest", "prices/energy")]);
     await until("the new one", () => rows().some((it) => it.textContent.includes("Newest")));

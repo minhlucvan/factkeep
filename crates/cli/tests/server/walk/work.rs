@@ -366,7 +366,7 @@ fn pictures_of_work() {
             "document.querySelector('#main').innerText.includes('Letter about opening hours')",
             "0",
         );
-        let new = "document.querySelector('.vbar button.new').click()";
+        let new = "[...document.querySelectorAll('#main button')].find((it) => it.textContent.trim() === 'New task').click()";
         shot(&mut tab, &folder, "new-task", look, "/tasks", &format!("{ROWS} === 10"), new);
         for (name, task) in [
             ("task-asks", "list"),

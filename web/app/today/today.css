@@ -442,3 +442,11 @@ body:has(.review) .toast p {
   background: var(--hover);
   color: inherit;
 }
+.set-up a {
+  color: var(--soft);
+  text-decoration: none;
+}
+.set-up a:is(:hover, :focus-visible) {
+  color: inherit;
+  text-decoration: underline;
+}
