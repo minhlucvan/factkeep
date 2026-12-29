@@ -1,4 +1,4 @@
-//! One round: look at both sides, then send what changed in the folder and write what changed in the space.
+//! One round: look at both sides, then send what changed in the folder and write what counts in the space.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -17,7 +17,8 @@ use crate::Error;
 use crate::disk::{Disk, Walk, Wrote, hash};
 use crate::error::failed;
 use crate::ignored::Ignored;
-use crate::index::{Kept, Known, Recent, Seen, Stood, What};
+use crate::index::{Follows, Joining, Kept, Known, Last, Recent, Seen, Stood, What};
+use crate::judging::is_about;
 use crate::moving::There;
 use crate::page::{Content, Files, is_a_text, is_gone, path_of};
 use crate::rule::{Approved, approved, rule_key};
@@ -93,10 +94,16 @@ pub struct Round {
     pub again: Vec<String>,
     /// How many files are the same as their page.
     pub in_step: usize,
+    /// Files that keep the approved text while a change of their page waits for a yes, each with its page.
+    pub kept_back: BTreeMap<String, Key>,
+    /// Files with a text that nobody approved, though their page has or had a yes. A person typed it, or nobody knows who
+    /// did, so it stays. Each has its page.
+    pub not_approved: BTreeMap<String, Key>,
     /// The commit up to which the space was read.
     pub upto: CommitId,
-    /// Where the pages stand that are not the same as their file now, or of which that is not known. It is more than what
-    /// `in_step` leaves out, because that one has files that are held back and were the same before.
+    /// Where the pages stand that are not the same as their file now, or of which that is not known, without those in
+    /// `kept_back` and `not_approved`. It is more than what these and `in_step` leave out, because that one has files that
+    /// are held back and were the same before.
     pub apart: BTreeSet<Key>,
     /// The space is no longer what this folder was in step with, as after a backup was brought back. Nothing changed on
     /// either side, and the rest says what a first round would do.
@@ -268,11 +275,53 @@ impl Many {
                  there, bring the pages back"
             ),
             What::Text => format!(
-                "the pages of {now} of {all} files changed in the space{more}, and nothing was written. If someone did \
-                 harm there, bring back the older versions"
+                "{now} of {all} files would get another text from the space{more}, and nothing was written. If someone \
+                 did harm there, bring back the older versions"
             ),
         };
         format!("{what}. If a person says that it is right: `factkeep folder sync NAME {option} {many}`")
+    }
+}
+
+/// How a file stands to its page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    /// It is the newest version, and that counts. Or both are gone.
+    Same,
+    /// It has the approved text, and a change of its page waits.
+    KeptBack,
+    /// It has a text that nobody approved, and the page has or had a yes.
+    NotApproved,
+    /// It should have another text.
+    Apart,
+}
+
+impl Stands {
+    fn of(known: &Known) -> Self {
+        let (file, page, counts) = (known.last(), known.newest(), known.counts());
+        let Some(follows) = known.follows.as_ref().filter(|_| known.both.is_some()) else {
+            return Self::Apart;
+        };
+        // A round that wrote nothing, because a person must agree first, leaves files that should have another text.
+        let is_done = step(file, page, known.left(), counts) == Step::Nothing;
+        match counts {
+            _ if !is_done => Self::Apart,
+            _ if file.is_none() || *follows == Follows::Newest => {
+                if file == page {
+                    Self::Same
+                } else {
+                    Self::Apart
+                }
+            }
+            Some(counts) if counts.text == file => {
+                if file == page {
+                    Self::Same
+                } else {
+                    Self::KeptBack
+                }
+            }
+            _ => Self::NotApproved,
+        }
     }
 }
 
@@ -281,7 +330,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     async fn go(&mut self, ignored: &Ignored) -> Result<bool, Error> {
         let walk = self.disk.walk(&self.rule, ignored)?;
         let there = read_all(&self.disk, &walk, &mut self.round.held);
-        let Some(unreadable) = self.news(&there).await? else { return Ok(false) };
+        self.written_before(&walk, &there);
+        let Some(mut unreadable) = self.news(&there).await? else { return Ok(false) };
         if !self.how.dry {
             for left in &walk.left {
                 self.disk.rescue_left(left)?;
@@ -290,6 +340,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
         self.moved_before(&walk, &there);
         self.joined_before();
+        unreadable.extend(self.judge(&unreadable).await?);
         self.round.held.extend(walk.held.clone());
         self.same_names(&walk);
 
@@ -313,10 +364,10 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 self.wait(&path, &why);
                 continue;
             }
-            let page = known.and_then(|known| known.page.as_ref());
-            let both = known.and_then(|known| known.both.as_ref());
-            let sha256 = |seen: &'_ Seen| seen.sha256.clone();
-            let step = step(there.get(&path).cloned(), page.map(sha256), both.map(sha256));
+            let file = there.get(&path);
+            let page = known.and_then(Known::newest);
+            let left = known.and_then(Known::left);
+            let step = step(file, page, left, known.and_then(Known::counts));
             if let Some(trouble) = known.and_then(|known| known.trouble.clone())
                 // A new version from the file sets this right.
                 && !(step == Step::Send && page.is_some())
@@ -325,13 +376,13 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 continue;
             }
             match step {
-                Step::Nothing => self.agree(&path),
+                Step::Nothing => self.agree(&path, file),
                 Step::Send => send.push(path),
                 Step::Write => write.push(path),
                 Step::Join => join.push(path),
                 Step::TrashPage => pages_away.push(path),
                 Step::TrashFile => files_away.push(path),
-                Step::Ask if both.is_none() => self.wait(&path, NEITHER),
+                Step::Ask if left.is_none_or(|left| left.text.is_none()) => self.wait(&path, NEITHER),
                 Step::Ask => self.wait(
                     &path,
                     "one side is gone and the other changed. Neither was touched: bring one back, or take the other \
@@ -340,6 +391,12 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
         }
         let orders = orders(&self.disk, &self.rule, &walk);
+        // Only the file of a page that nobody ever approved gets the joined text at once.
+        let gets_it = |path: &String| {
+            let known = self.kept.index.files.get(path);
+            known.is_some_and(|known| known.follows == Some(Follows::Newest))
+        };
+        let (mut join, only_sent): (Vec<_>, Vec<_>) = join.into_iter().partition(gets_it);
         let mut moving = self.moving(&walk, &there, &orders);
         let mut leaving: Vec<String> = moving.keys().cloned().collect();
         let lists = [
@@ -356,7 +413,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let (back, not) = write.into_iter().partition(|path| may_write(path, &orders));
             self.round.written = back;
             self.suggest(not);
-            self.join(join, &orders).await?;
+            self.join([join, only_sent].concat(), &orders).await?;
             self.round.sent = send;
             (self.round.pages_away, self.round.files_away) = (pages_away, files_away);
             self.round.files_moved = moving;
@@ -364,26 +421,28 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             self.send(send, Goes::New).await?;
             self.send(pages_away, Goes::Away).await?;
             self.kept.save()?;
-            write.extend(self.join(join, &orders).await?);
+            let joined = self.join([join, only_sent].concat(), &orders).await?;
+            self.kept.save()?;
+            // A mandate can have accepted what was just sent.
+            self.judge(&unreadable).await?;
+            write.extend(joined.into_iter().filter(|path| self.gets_another(path)));
             self.kept.save()?;
             self.take_away(files_away, &orders)?;
             self.write(write, &orders).await?;
             // What is in them is right by now, and written down.
             self.move_files(moving)?;
         }
-        let is_in_step = |known: &&Known| known.both.is_some() && known.page == known.both;
-        self.round.in_step = self.kept.index.files.values().filter(is_in_step).count();
         self.round.upto = self.kept.index.upto;
-        self.round.apart = self.apart(&walk);
+        self.sort(&walk, &there);
         if !self.how.dry {
             self.kept.save()?;
         }
         Ok(true)
     }
 
-    /// Where the pages stand that are not the same as their file. Whoever is told of it takes every other page for the
-    /// same, so whatever is not known belongs here too.
-    fn apart(&self, walk: &Walk) -> BTreeSet<Key> {
+    /// Sorts the pages by whether their files are the same. Whoever is told of it takes every other page for the same, so
+    /// whatever is not known is apart.
+    fn sort(&mut self, walk: &Walk, there: &There) {
         let (index, round) = (&self.kept.index, &self.round);
         // Two pages can say that they are one file, and only one of them waits. So the page counts here, and not the path.
         let waits: BTreeSet<&Key> = round.waits.iter().filter_map(|one| one.key.as_ref()).collect();
@@ -395,19 +454,45 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let has_changed = |path: &String, known: &Known| {
             touched.contains(path) && {
                 let there = self.disk.read(path).ok().flatten().map(|bytes| hash(&bytes));
-                there.as_ref() != known.both.as_ref().map(|both| &both.sha256)
+                there.as_ref() != known.last()
             }
         };
-        let is_apart = |(path, known): &(&String, &Known)| {
-            known.page != known.both
+        // Until a person agrees that many files are gone, the record still has the text of each.
+        let moved: BTreeSet<&String> = round.files_moved.iter().map(|(_, to)| to).collect();
+        let is_gone = |path: &String, known: &Known| {
+            known.has_file() && !there.contains_key(path) && !touched.contains(path) && !moved.contains(path)
+        };
+        let (mut in_step, mut apart) = (0, BTreeSet::new());
+        let (mut kept_back, mut not_approved) = (BTreeMap::new(), BTreeMap::new());
+        for (path, known) in &index.files {
+            let stands = Stands::of(known);
+            let is_gone = is_gone(path, known) && !walk.holds(path) && !named.contains(path);
+            in_step += usize::from(stands == Stands::Same && known.has_file() && !is_gone);
+            let is_open = is_gone
+                || known.out.is_some()
                 || waits.contains(&known.key)
                 || named.contains(path)
                 || walk.holds(path)
-                || has_changed(path, known)
-        };
-        let of_files = index.files.iter().filter(is_apart);
-        let of_files = of_files.map(|(_, known)| known.out.as_ref().unwrap_or(&known.key));
-        of_files.chain(index.refused.keys()).cloned().collect()
+                || has_changed(path, known);
+            match stands {
+                Stands::Same if !is_open => {}
+                Stands::KeptBack if !is_open => _ = kept_back.insert(path.clone(), known.key.clone()),
+                Stands::NotApproved if !is_open => _ = not_approved.insert(path.clone(), known.key.clone()),
+                _ => _ = apart.insert(known.out.as_ref().unwrap_or(&known.key).clone()),
+            }
+        }
+        apart.extend(index.refused.keys().cloned());
+        let round = &mut self.round;
+        (round.in_step, round.apart) = (in_step, apart);
+        (round.kept_back, round.not_approved) = (kept_back, not_approved);
+    }
+
+    /// Whether this file gets another text now, or goes, if it still has what this round left in it.
+    fn gets_another(&self, path: &str) -> bool {
+        self.kept.index.files.get(path).is_some_and(|known| {
+            let step = step(known.last(), known.newest(), known.left(), known.counts());
+            step == Step::Write
+        })
     }
 
     /// Reads what changed in the space since the last round. Gives the paths of pages that nobody can read, or `None` if
@@ -422,7 +507,9 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let mut upto = index.upto;
         let mut unreadable = BTreeSet::new();
         // New pages where the page of a file stood that is still there.
-        let mut early: Vec<Record> = Vec::new();
+        let mut early: Vec<(Record, Option<Last>)> = Vec::new();
+        // The pages about which someone decided.
+        let mut decided: BTreeSet<Key> = BTreeSet::new();
         let mut newest: Option<Stood> = None;
         loop {
             let part = match self.store.changed(upto, PAGES).await {
@@ -437,11 +524,12 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 }
             }
             for record in part.records {
-                self.went(&record, &mut by_key, there);
+                decided.extend(is_about(&record.key));
+                let was = self.went(&record, &mut by_key, there);
                 let is_inside = self.rule.parts.iter().any(|part| record.key.is_within(&part.to));
                 // How people look at a collection is no page, so nobody hears about it either.
-                if is_inside && !is_views(&record.key) && !self.hear(&record, &mut by_key, there) {
-                    early.push(record);
+                if is_inside && !is_views(&record.key) && !self.hear(&record, &was, &mut by_key, there) {
+                    early.push((record, was));
                 }
             }
             upto = part.upto;
@@ -459,13 +547,18 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             newest = newest_of(newest, &last.records);
         }
         self.stands_at(newest);
-        for record in early {
-            if !self.hear(&record, &mut by_key, there) {
+        for (record, was) in early {
+            if !self.hear(&record, &was, &mut by_key, there) {
                 // The next round hears of it again, when the file has moved.
                 upto = upto.min(CommitId(record.commit.0.saturating_sub(1)));
             }
         }
         self.kept.index.upto = upto;
+        for path in decided.iter().filter_map(|key| by_key.get(key)) {
+            if let Some(known) = self.kept.index.files.get_mut(path) {
+                known.follows = None;
+            }
+        }
         for (key, (path, why)) in &self.kept.index.refused {
             self.round.waits.push(Waits { path: path.clone(), key: Some(key.clone()), why: why.clone() });
         }
@@ -492,8 +585,15 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
     }
 
-    /// Takes in the newest version of one page. Gives `false` if its file still belongs to a page that moved away.
-    fn hear(&mut self, record: &Record, by_key: &mut BTreeMap<Key, String>, there: &There) -> bool {
+    /// Takes in the newest version of one page. Gives `false` if its file still belongs to a page that moved away. `was`
+    /// says who took the file away, if the page moved without one.
+    fn hear(
+        &mut self,
+        record: &Record,
+        was: &Option<Last>,
+        by_key: &mut BTreeMap<Key, String>,
+        there: &There,
+    ) -> bool {
         if self.is_of_another(record, by_key) {
             return false;
         }
@@ -513,6 +613,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             if let Some(known) = self.kept.index.files.get_mut(path) {
                 known.version = Some(record.version);
                 known.out = None;
+                // The decisions about it are read again.
+                known.follows = None;
                 known.trouble = if !is_page {
                     Some("its page is no page any more. Nothing was touched: bring the page back".into())
                 } else {
@@ -537,13 +639,21 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             return true;
         };
         let mut known = Known::new(record.key.clone(), Some(record.version));
-        // If the file here is what the page had before the trash, it goes there too.
-        *(if gone { &mut known.both } else { &mut known.page }) = Some(seen);
+        if gone {
+            // If the file here is what the page had before the trash, it goes there too, once the trash counts.
+            let before = Version(seen.version.0.saturating_sub(1));
+            known.both = Some(Last::typed(before, Some(seen.sha256)));
+        } else {
+            known.page = Some(seen);
+        }
+        if was.is_some() {
+            known.both.clone_from(was);
+        }
         let Some((path, is_first)) = self.path_for(record, gone, there) else { return true };
         if self.is_leaving(&path) {
             return false;
         }
-        let other = self.kept.index.files.get(&path).map(|other| (other.key.clone(), other.both.is_some()));
+        let other = self.kept.index.files.get(&path).map(|other| (other.key.clone(), other.has_file()));
         if let Some((other, is_in_step)) = other {
             let is_ours = is_in_step || !is_first;
             let loser = if is_ours { record.key.clone() } else { other.clone() };
@@ -604,7 +714,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     fn same_names(&mut self, walk: &Walk) {
         let files = &mut self.kept.index.files;
         // Whoever writes a page can choose its name, so what is in step comes first, and then what is in the folder.
-        let in_step = files.iter().filter(|(_, known)| known.both.is_some()).map(|(path, _)| path);
+        let in_step = files.iter().filter(|(_, known)| known.has_file()).map(|(path, _)| path);
         let names: Vec<String> = in_step.chain(&walk.files).chain(files.keys()).cloned().collect();
         for (path, first) in twins(names.iter().map(|path| &**path)) {
             let is_new = |path: &str| walk.files.contains(path) && !files.contains_key(path);
@@ -623,10 +733,66 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
     }
 
-    /// Both sides have the same.
-    pub(crate) fn agree(&mut self, path: &str) {
-        if let Some(known) = self.kept.index.files.get_mut(path) {
-            known.both.clone_from(&known.page);
+    /// Nothing is to be done with this file. Writes down what stands in it, and of which version it is.
+    fn agree(&mut self, path: &str, file: Option<&String>) {
+        let Some(known) = self.kept.index.files.get_mut(path) else { return };
+        let newest = known.version.filter(|_| known.newest() == file);
+        let counts = known.counts().filter(|counts| counts.text == file).map(|counts| counts.version);
+        match &mut known.both {
+            Some(last) if last.sha256.as_ref() == file => {
+                // The same text counts again, whoever wrote it.
+                if let Some(version) = counts.filter(|version| *version > last.version) {
+                    (last.version, last.text) = (version, None);
+                }
+            }
+            // A person or another computer was here.
+            both => {
+                if let Some(version) = newest.max(counts) {
+                    *both = Some(Last::typed(version, file.cloned()));
+                }
+            }
+        }
+    }
+
+    /// Writes down what these files are about to get, before any of them is touched.
+    fn is_about_to(&mut self, paths: &[String]) -> Result<(), Error> {
+        for path in paths {
+            if let Some(known) = self.kept.index.files.get_mut(path) {
+                known.coming = known.counts().map(|counts| Last::ours(counts.version, counts.text.cloned()));
+            }
+        }
+        self.kept.save()
+    }
+
+    /// Finishes what a stopped round began: if a file has just what it was about to get, this program wrote it.
+    fn written_before(&mut self, walk: &Walk, there: &There) {
+        for (path, known) in &mut self.kept.index.files {
+            // What cannot be read now is looked at in a later round.
+            if known.coming.is_none() || walk.holds(path) || self.round.held.contains_key(path) {
+                continue;
+            }
+            let coming = known.coming.take();
+            if let Some(coming) = coming.filter(|coming| coming.sha256.as_ref() == there.get(path)) {
+                known.both = Some(coming);
+            }
+        }
+    }
+
+    /// This program wrote what the file follows.
+    fn has_followed(&mut self, path: &str) {
+        if let Some(known) = self.kept.index.files.get_mut(path)
+            && let Some(coming) = known.coming.take()
+        {
+            known.both = Some(coming);
+        }
+    }
+
+    /// Whatever was not done with these files is not about to come any more.
+    fn is_past(&mut self, paths: &[String]) {
+        for path in paths {
+            if let Some(known) = self.kept.index.files.get_mut(path) {
+                known.coming = None;
+            }
         }
     }
 
@@ -709,7 +875,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         orders: &BTreeSet<String>,
     ) -> Many {
         let files = &self.kept.index.files;
-        let had = |path: &str| files.get(path).is_some_and(|known| known.both.is_some());
+        let had = |path: &str| files.get(path).is_some_and(Known::has_file);
         let is_in = |path: &str| part_of(&self.rule, path) == Some(part);
         // A new file takes nothing away, and a file that is never written stays as it is.
         let counts =
@@ -723,7 +889,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         Many { what, part: part.clone(), now, before: before.len(), all }
     }
 
-    /// Joins the changes of both sides, first in the page. Gives the files that must get the result.
+    /// Joins the changes of both sides in the page. Gives the files that have another text than the page now. The result
+    /// has what waits, so whether they get it is for [`Side::judge`] to say.
     async fn join(&mut self, paths: Vec<String>, orders: &BTreeSet<String>) -> Result<Vec<String>, Error> {
         let mut write = Vec::new();
         for path in paths {
@@ -748,8 +915,9 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 found.and_then(|content| String::from_utf8(content.bytes(self.files, MOST).ok()?).ok())
             };
             // The text that both had is the one with the hash in our own record, whatever a page says.
-            let texts = known.both.as_ref().zip(known.page.as_ref());
-            let texts = texts.and_then(|(both, page)| Some((with(&both.sha256)?, with(&page.sha256)?)));
+            let both = known.both.as_ref();
+            let both = both.and_then(|both| both.text.clone().or_else(|| with(both.sha256.as_ref()?)));
+            let texts = both.zip(known.newest().and_then(|page| with(page)));
             let result = texts.zip(std::str::from_utf8(&bytes).ok());
             let result =
                 result.and_then(|((both, page), file)| Some((joined_lines(&both, file, &page)?, page)));
@@ -762,7 +930,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let (new, file) = (hash(text.as_bytes()), hash(&bytes));
             if let Some(known) = self.kept.index.files.get_mut(&path) {
                 // If this program is stopped after the commit, the next round knows what is in the page.
-                known.joining = Some((new.clone(), file.clone()));
+                let text = String::from_utf8(bytes).ok();
+                known.joining = Some(Joining { page: new.clone(), file: file.clone(), text });
             }
             if self.how.dry {
                 self.round.joined.push(path);
@@ -787,49 +956,56 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                     // The page did not take it, so the file stays as it is too.
                     continue;
                 }
+                self.joined_before();
                 self.round.sent.retain(|sent| *sent != path);
             }
             self.round.joined.push(path.clone());
-            if new == file {
-                self.agree(&path);
-            } else {
+            if new != file {
                 write.push(path);
             }
         }
         Ok(write)
     }
 
-    /// Finishes what [`Side::join`] began: if the page has the joined text, both had last what stands in the file.
-    fn joined_before(&mut self) {
+    /// Finishes what [`Side::join`] began: if the page has the joined text, what a person typed is in it now.
+    pub(crate) fn joined_before(&mut self) {
         for known in self.kept.index.files.values_mut() {
-            let Some((new, file)) = known.joining.take() else { continue };
+            let Some(Joining { page: new, file, text }) = known.joining.take() else { continue };
             if let Some(page) = known.page.as_ref().filter(|page| page.sha256 == new) {
-                known.both = Some(Seen { version: page.version, sha256: file });
+                known.both = Some(if new == file {
+                    Last::typed(page.version, Some(file))
+                } else {
+                    // The page has more, so this version is newer than what stands in the file.
+                    let before = Version(page.version.0.saturating_sub(1));
+                    Last { text, ..Last::typed(before, Some(file)) }
+                });
             }
         }
     }
 
     /// Moves files whose page is in the trash to the trash of this computer.
     fn take_away(&mut self, paths: Vec<String>, orders: &BTreeSet<String>) -> Result<(), Error> {
-        for path in paths {
-            if !may_write(&path, orders) {
+        self.is_about_to(&paths)?;
+        for path in &paths {
+            if !may_write(path, orders) {
                 self.wait(
-                    &path,
+                    path,
                     "its page is in the trash. This file is never changed from the space: take it away yourself",
                 );
                 continue;
             }
-            let both = self.kept.index.files.get(&path).and_then(|known| known.both.clone());
-            let Some(both) = both else { continue };
-            match self.disk.take_away(&path, &both.sha256)? {
+            let last = self.kept.index.files.get(path).and_then(|known| known.last().cloned());
+            let Some(last) = last else { continue };
+            match self.disk.take_away(path, &last)? {
                 Wrote::Done => {
-                    self.agree(&path);
-                    self.round.files_away.push(path);
+                    self.has_followed(path);
+                    self.round.files_away.push(path.clone());
                 }
-                Wrote::Moved => self.round.again.push(path),
-                Wrote::Refused(why) => self.wait(&path, &format!("its page is in the trash, and {why}")),
+                Wrote::Moved => self.round.again.push(path.clone()),
+                Wrote::Refused(why) => self.wait(path, &format!("its page is in the trash, and {why}")),
             }
         }
+        self.is_past(&paths);
         Ok(())
     }
 
@@ -845,22 +1021,38 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let (good, not): (Vec<String>, _) = paths.into_iter().partition(|path| may_write(path, orders));
         self.suggest(not);
         for some in good.chunks(PAGES) {
+            self.is_about_to(some)?;
             let known = some.iter().filter_map(|path| Some((path, self.kept.index.files.get(path)?.clone())));
             let known: Vec<(&String, Known)> = known.collect();
             let keys: Vec<Key> = known.iter().map(|(_, known)| known.key.clone()).collect();
             let records = self.store.get_many(&keys, At::Latest).await?;
             for ((path, known), record) in known.iter().zip(records) {
+                let version = known.counts().map(|counts| counts.version);
+                let record = match record {
+                    Some(record) if Some(record.version) == version => Some(record),
+                    // What was approved is an older version. If someone changed another page since it was read, the next
+                    // round looks again.
+                    Some(newer)
+                        if Some(newer.version) > version && known.follows != Some(Follows::Newest) =>
+                    {
+                        let versions =
+                            self.store.history(std::slice::from_ref(&known.key), At::Latest).await?;
+                        versions.into_iter().flatten().find(|record| Some(record.version) == version)
+                    }
+                    _ => None,
+                };
                 self.write_one(path, known, record)?;
             }
+            self.is_past(some);
             self.kept.save()?;
         }
         Ok(())
     }
 
     fn write_one(&mut self, path: &str, known: &Known, record: Option<Record>) -> Result<(), Error> {
-        let page = known.page.as_ref();
-        let record = record.filter(|record| page.is_some_and(|page| page.version == record.version));
-        let Some(content) = record.and_then(|record| Content::of(&record.fact)) else {
+        let content = record.and_then(|record| Content::of(&record.fact));
+        let sha256 = known.counts().and_then(|counts| counts.text);
+        let Some(content) = content.filter(|content| Some(&content.sha256()) == sha256) else {
             self.round.again.push(path.to_owned());
             return Ok(());
         };
@@ -875,10 +1067,10 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             self.wait(path, &format!("nothing was written, because of what is in the page: {why}"));
             return Ok(());
         }
-        let before = known.both.as_ref().map(|both| &*both.sha256);
+        let before = known.last().map(String::as_str);
         match self.disk.write(path, before, &bytes)? {
             Wrote::Done => {
-                self.agree(path);
+                self.has_followed(path);
                 self.round.written.push(path.to_owned());
             }
             Wrote::Moved => self.round.again.push(path.to_owned()),

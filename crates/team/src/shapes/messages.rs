@@ -127,6 +127,9 @@ pub struct Uses {
     /// The next call would not fit into the day any more, so it does nothing until tomorrow in UTC.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spent: bool,
+    /// So many calls to its model failed that it does nothing until tomorrow in UTC.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failing: bool,
     /// So many minutes may it work on one task or one message.
     pub minutes: u32,
     /// So often is it started in one day at the most.

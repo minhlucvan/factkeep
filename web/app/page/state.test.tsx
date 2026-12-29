@@ -76,6 +76,13 @@ test("a page from a folder says only its folder, and more where something is wro
   expect(of({ at: now, is: "same" }), "the way of the file is behind the press").not.toContain("Zhu.md");
   expect(plain(of(undefined))).toContain("Saved in the folder larkmoor");
   expect(plain(of({ at: now, is: "apart" }))).toContain("Not the same as its file");
+  // The folder does not have the text of this page, and nobody has to repair anything.
+  for (const [is, says] of [["kept_back", "The folder larkmoor keeps the approved text"], ["not_approved", "The folder larkmoor has a text that nobody approved"]]) {
+    expect(plain(of({ at: now, is }))).toContain(says);
+    expect(plain(of({ at: now, is }))).not.toContain("Saved in");
+    expect(of({ at: now, is })).not.toContain("dot waits");
+    expect(plain(of({ at: new Date(Date.now() - 25 * 3_600_000).toISOString(), is, silent: true }))).toContain("was last looked at");
+  }
   // A few hours say nothing, and a mark on every page says nothing either.
   const hours = (many: number) => new Date(Date.now() - many * 3_600_000).toISOString();
   expect(plain(of({ at: hours(3), is: "same", silent: true }))).toContain("Saved in the folder larkmoor");

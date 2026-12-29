@@ -1,6 +1,7 @@
 //! `factkeep folder`: keeps a folder of a person and the pages of a space in step.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -140,9 +141,17 @@ impl Teller {
     /// Whatever goes wrong here, the round was good.
     fn tell(&self, round: &Round) {
         let Some(rule) = round.rule.filter(|rule| self.deaf.get() != Some(*rule)) else { return };
-        let cut = round.apart.len() > NAMED;
-        let apart = if cut { Vec::new() } else { round.apart.iter().cloned().collect() };
-        let new = FolderRound { folder: self.folder.clone(), rule, upto: round.upto, apart, cut };
+        let cut = round.apart.len() + round.kept_back.len() + round.not_approved.len() > NAMED;
+        let named = |keys: Vec<&Key>| if cut { Vec::new() } else { keys.into_iter().cloned().collect() };
+        let new = FolderRound {
+            folder: self.folder.clone(),
+            rule,
+            upto: round.upto,
+            apart: named(round.apart.iter().collect()),
+            kept_back: named(round.kept_back.values().collect()),
+            not_approved: named(round.not_approved.values().collect()),
+            cut,
+        };
         let is_known =
             self.told.borrow().as_ref().is_some_and(|(told, at)| *told == new && at.elapsed() < OFTEN);
         if is_known {
@@ -530,6 +539,12 @@ impl<'a> Job<'a> {
             "The page changed, and this file is never written. Copy the text if it is right",
             suggested,
         );
+        let stands = |(path, key): (&String, &Key)| format!("{} (page {key})", visible(path));
+        text += &list(
+            "These files have the approved text, and a newer one waits for a yes or got a no",
+            round.kept_back.iter().map(stands),
+        );
+        text += &list("These files have a text that nobody approved", round.not_approved.iter().map(stands));
         let held = round.held.iter().map(|(path, why)| format!("{}: {}", visible(path), visible(why)));
         text += &list("These stay here", held);
         text += &list(
@@ -551,6 +566,9 @@ impl<'a> Job<'a> {
         }
         let waits = round.waits.iter().map(|one| json!({"path": one.path, "key": one.key, "why": one.why}));
         let suggested = round.suggested.iter().map(|(path, key)| json!({"path": path, "key": key}));
+        let stand = |pages: &BTreeMap<String, Key>| -> Vec<Value> {
+            pages.iter().map(|(path, key)| json!({"path": path, "key": key})).collect()
+        };
         let json = json!({
             "folder": self.root, "dry_run": asked_dry, "went_back": round.went_back, "rule": round.rule, "rule_waiting": round.rule_waiting,
             "sent": round.sent, "written": round.written, "joined": round.joined,
@@ -558,7 +576,8 @@ impl<'a> Job<'a> {
             "files_moved": round.files_moved, "saved": round.saved,
             "in_step": round.in_step, "waits": waits.collect::<Vec<_>>(), "many_gone": round.many_gone,
             "many_changed": round.many_changed,
-            "suggested": suggested.collect::<Vec<_>>(), "held": round.held, "again": round.again,
+            "suggested": suggested.collect::<Vec<_>>(), "held": round.held,
+            "kept_back": stand(&round.kept_back), "not_approved": stand(&round.not_approved), "again": round.again,
         });
         Said { found_problems: round.went_back || !round.waits.is_empty(), ..Said::new(text, json) }
     }

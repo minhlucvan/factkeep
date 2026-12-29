@@ -9,7 +9,7 @@ use factkeep_core::{held_content, page_key, part_of};
 use crate::Error;
 use crate::disk::hash;
 use crate::error::failed;
-use crate::index::{Known, Seen, Stood};
+use crate::index::{Known, Last, Seen, Stood};
 use crate::page::{Files, from_file, to_trash};
 use crate::round::Side;
 
@@ -172,13 +172,16 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         });
         self.stands_at(stood);
         for (one, version) in batch.iter().zip(done.versions) {
+            let joining = self.kept.index.files.get_mut(&one.path).and_then(|known| known.joining.take());
+            // Which version counts now, the round finds out after it has sent everything.
             let mut known = Known::new(one.key.clone(), Some(version));
             if let Some(bytes) = &one.bytes {
-                let sha256 = hash(bytes);
-                known.page = Some(Seen { version, sha256 });
-                known.both = Some(Seen { version, sha256: one.file.clone() });
+                known.page = Some(Seen { version, sha256: hash(bytes) });
+                known.both = Some(Last::typed(version, Some(one.file.clone())));
+                known.joining = joining;
                 self.round.sent.push(one.path.clone());
             } else {
+                known.both = Some(Last::typed(version, None));
                 self.round.pages_away.push(one.path.clone());
             }
             self.kept.index.files.insert(one.path.clone(), known);

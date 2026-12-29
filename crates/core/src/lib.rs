@@ -49,6 +49,7 @@ mod triggers;
 mod trying;
 mod types;
 mod value_story;
+mod views;
 mod walls;
 
 pub use artifact::{
@@ -73,9 +74,10 @@ pub use fields::{
 pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes, unfit_checks};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
-    Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
-    rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
+    Counting, Held, Left as LeftIn, Step, folder_problem, gives_orders, goes_back, held_content, held_name,
+    imports, is_page_of, joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key,
+    page_path, part_of, rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone,
+    twins,
 };
 pub use formula::{
     Added, Exact, Formula, Got, KindOf, Lack, LeftOut, Moment, Settled, Worked, added, formula_circle,
@@ -144,4 +146,8 @@ pub use types::{
     properties_of_folder, properties_of_page, type_of,
 };
 pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
+pub use views::{
+    Respelled, RowsRead, ViewFault, ViewSource, ViewStep, ViewWorld, nesting_problem, part_problem,
+    setting_problem, view_faults, view_names, with_view_names,
+};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

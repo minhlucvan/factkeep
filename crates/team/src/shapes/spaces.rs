@@ -34,7 +34,14 @@ pub struct FolderRound {
     /// At most 1,000. What names no page is left out.
     #[serde(default)]
     pub apart: Vec<Key>,
-    /// Whether there are more than fit into `apart`. Then no page of this folder says whether it is in step.
+    /// Where the pages stand whose files have the approved text while a newer one has no yes. Not those in `apart`. All
+    /// three lists together name at most 1,000.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_back: Vec<Key>,
+    /// Where the pages stand whose files have a text that nobody approved, because a person typed it there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_approved: Vec<Key>,
+    /// Whether there are more than fit into the lists. Then no page of this folder says whether it is in step.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
 }

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import { countOf, find, VIEWS, type Filters, type Mode, type ViewName } from "./choosing.ts";
 import { ThingRow } from "./row.tsx";
 import type { Thing } from "../drawing/index.ts";
+import { useCommands } from "../keys.ts";
 import { KINDS, viewWords } from "./words.ts";
 
 type Own = { things: readonly Thing[]; decides: boolean; total: number; filters: Filters; mode: Mode; view: ViewName; onMode: (mode: Mode) => void; onView: (view: ViewName) => void; onChoose: (one: Thing) => void };
@@ -35,17 +36,7 @@ function Find({ things, onChoose }: Pick<Own, "things" | "onChoose">) {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const part = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // The key that people know from other programs. Whoever writes gets the letter.
-    const listen = (event: globalThis.KeyboardEvent) => {
-      const { target } = event;
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable], [role=dialog]"))) return;
-      event.preventDefault();
-      box.current?.focus();
-    };
-    document.addEventListener("keydown", listen);
-    return () => document.removeEventListener("keydown", listen);
-  }, []);
+  useCommands({ "graph-find": () => box.current?.focus() });
   const found = isOpen ? find(things, words) : [];
   const choose = (one: Thing) => {
     setOpen(false);

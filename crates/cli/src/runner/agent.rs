@@ -14,6 +14,7 @@ use factkeep_team::workspace::{From, Workspace};
 
 use super::guard::Plan;
 use super::harness::Harnessed;
+use super::proxy;
 use super::rules::{Rules, Start, how_to_start};
 use super::script::{Ended, tail, watch};
 use super::shift::{self, Shift, Work};
@@ -99,9 +100,12 @@ impl Agent {
         self.boxed.as_ref()?.problem()
     }
 
-    /// Why it has no tokens left today, if so.
+    /// Why its model takes no more calls of it today, if so: no tokens are left, or too many calls failed.
     pub fn is_spent(&self) -> Option<String> {
         let boxed = self.boxed.as_ref()?;
+        if proxy::is_failing(&boxed.place.state()) {
+            return Some(format!("`{}` stopped: {}", self.name, shift::failing()));
+        }
         let limit = boxed.plan.limit;
         shift::is_spent(&boxed.place.folder, &self.day(), limit).then(|| {
             format!(
@@ -163,12 +167,12 @@ impl Agent {
         let Some(boxed) = &self.boxed else { return End::Failed };
         let shift = self.shift(boxed);
         let ran = shift.go(claimed.map_or(Work::Talk, Work::Task));
-        let (why, last, answered, counts) = match ran {
+        let (why, last, answered, counts, refused) = match ran {
             Ok(ended) => {
                 self.remember(boxed, &ended);
-                (ended.why, ended.last, ended.answered, ended.counts)
+                (ended.why, ended.last, ended.answered, ended.counts, ended.refused)
             }
-            Err(why) => (why, String::new(), 0, true),
+            Err(why) => (why, String::new(), 0, true, None),
         };
         let (end, said) = match claimed {
             Some(claimed) => self.look(&claimed.held.task, &why, false),
@@ -181,17 +185,24 @@ impl Agent {
             say_end(end, at, &said, &last);
         }
         let folder = &boxed.place.folder;
-        if end != End::Failed || answered > 0 {
+        if let Some(why) = refused {
+            self.stop_itself(why.to_owned());
+        } else if end != End::Failed || answered > 0 {
             shift::without_a_result(folder, false);
         } else if counts && shift::without_a_result(folder, true) >= MOST_EMPTY {
             shift::without_a_result(folder, false);
             let why = format!("{MOST_EMPTY} sessions in a row brought nothing. The last one: {said}");
-            let stop = WriteMessage { agent: self.name.clone(), says: Saying::Stop { why } };
-            if let Err(refusal) = self.office.write_message(&stop) {
-                eprintln!("{} could not be stopped: {}", self.name, visible(&refusal.message));
-            }
+            self.stop_itself(why);
         }
         end
+    }
+
+    /// Starts nothing more until a person lets it go on.
+    fn stop_itself(&self, why: String) {
+        let stop = WriteMessage { agent: self.name.clone(), says: Saying::Stop { why } };
+        if let Err(refusal) = self.office.write_message(&stop) {
+            eprintln!("{} could not be stopped: {}", self.name, visible(&refusal.message));
+        }
     }
 
     /// What the agent took by itself goes back too, because nothing of it is left.
@@ -205,7 +216,7 @@ impl Agent {
 
     /// Does not start it again today if a call was over the limit.
     fn remember(&self, boxed: &Harnessed, ended: &shift::Ended) {
-        if ended.is_spent {
+        if ended.is_spent && !proxy::is_failing(&boxed.place.state()) {
             shift::spend(&boxed.place.folder, &self.day(), boxed.plan.limit);
         }
     }
@@ -218,11 +229,13 @@ impl Agent {
     pub fn answer(&self, tool: &Tool, claimed: &Claimed, loud: bool) -> End {
         let task = &claimed.held.task;
         let limit = Duration::from_secs(tool.seconds().into());
+        let mut refused = None;
         let ran = match &self.boxed {
             Some(boxed) => {
                 let ended = self.shift(boxed).go(Work::Question(claimed, limit));
                 ended.map(|ended| {
                     self.remember(boxed, &ended);
+                    refused = ended.refused;
                     (ended.why, ended.last)
                 })
             }
@@ -237,6 +250,9 @@ impl Agent {
         let (end, said) = self.look(task, &why, true);
         if let Some(boxed) = &self.boxed {
             self.give_rest_back(&self.shift(boxed), &said);
+        }
+        if let Some(why) = refused {
+            self.stop_itself(why.to_owned());
         }
         if loud || end == End::Failed {
             say_end(end, task, &said, &last);

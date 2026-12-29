@@ -208,6 +208,36 @@
         ],
         "type": "object"
       },
+      "AddUp": {
+        "description": "How the values of many pages become one.",
+        "oneOf": [
+          {
+            "const": "count",
+            "description": "How many pages there are.",
+            "type": "string"
+          },
+          {
+            "const": "sum",
+            "description": "All together.",
+            "type": "string"
+          },
+          {
+            "const": "average",
+            "description": "The sum, divided by how many pages have a value.",
+            "type": "string"
+          },
+          {
+            "const": "smallest",
+            "description": "The smallest number, or the first day.",
+            "type": "string"
+          },
+          {
+            "const": "largest",
+            "description": "The largest number, or the last day.",
+            "type": "string"
+          }
+        ]
+      },
       "Address": {
         "description": "An address that a fact left.",
         "properties": {
@@ -3619,7 +3649,7 @@
         "description": "How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has\nversions like any page.",
         "properties": {
           "format": {
-            "description": "[`Collection::FORMAT`], or [`Collection::KINDS`] if it says what only that one knows. A program refuses one that it\ndoes not know.",
+            "description": "[`Collection::FORMAT`], or a later one if it says what only that one knows: see [`Collection::needs`]. A program\nrefuses one that it does not know.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -4162,6 +4192,24 @@
           "field": {
             "description": "The word in the front matter. New values are written under it.",
             "type": "string"
+          },
+          "formula": {
+            "description": "What it is worked out from, such as `{p-1} * {p-2} / 100`, with the ids of other properties in braces. Then nobody\nwrites it. Only a kind has such a property.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromPages"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pages that it is added up from. Then nobody writes it either."
           },
           "id": {
             "description": "Never changes, and is never used again in this collection.",
@@ -8891,12 +8939,26 @@
             "type": "array"
           },
           "cut": {
-            "description": "Whether there are more than fit into `apart`. Then no page of this folder says whether it is in step.",
+            "description": "Whether there are more than fit into the lists. Then no page of this folder says whether it is in step.",
             "type": "boolean"
           },
           "folder": {
             "$ref": "#/components/schemas/Key",
             "description": "The rule of the folder, such as `sys/folders/shop`."
+          },
+          "kept_back": {
+            "description": "Where the pages stand whose files have the approved text while a newer one has no yes. Not those in `apart`. All\nthree lists together name at most 1,000.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "not_approved": {
+            "description": "Where the pages stand whose files have a text that nobody approved, because a person typed it there.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
           },
           "rule": {
             "$ref": "#/components/schemas/Version",
@@ -9589,6 +9651,48 @@
           "folder",
           "path",
           "sha256"
+        ],
+        "type": "object"
+      },
+      "FromPages": {
+        "additionalProperties": false,
+        "description": "The pages of a kind that lead to a page, and what one value is made of them.",
+        "properties": {
+          "field": {
+            "description": "The id of their property that is added up. A count has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "how": {
+            "$ref": "#/components/schemas/AddUp",
+            "description": "How their values become one."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Pointer",
+            "description": "Their kind."
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of them count, by the ids of their properties. Without it, all."
+          },
+          "through": {
+            "description": "The id of their property that leads to this page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "through",
+          "how"
         ],
         "type": "object"
       },
@@ -10352,13 +10456,23 @@
             "type": "string"
           },
           {
+            "const": "kept_back",
+            "description": "The file has the approved text, and the page a newer one that has no yes. Nobody has to repair anything.",
+            "type": "string"
+          },
+          {
+            "const": "not_approved",
+            "description": "The file has a text that nobody approved. A person typed it there, so it stays.",
+            "type": "string"
+          },
+          {
             "const": "apart",
-            "description": "They were not. `factkeep folder status NAME` says why, on the computer of the folder.",
+            "description": "They were not the same. `factkeep folder status NAME` says why, on the computer of the folder.",
             "type": "string"
           },
           {
             "const": "changed",
-            "description": "The page changed or moved since the round.",
+            "description": "The page changed or moved since the round, or someone decided about what its file should have.",
             "type": "string"
           }
         ]
@@ -11360,6 +11474,30 @@
             "type": "object"
           }
         ]
+      },
+      "KindCheck": {
+        "additionalProperties": false,
+        "description": "Something that must hold between the values of one page.",
+        "properties": {
+          "holds": {
+            "description": "A formula that gives yes or no, such as `{p-2} > {p-1}`, with the ids of properties in braces.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Never changes, and is never used again in this kind.",
+            "type": "string"
+          },
+          "words": {
+            "description": "What whoever breaks it reads, such as \"A visit ends after it begins.\"",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "words",
+          "holds"
+        ],
+        "type": "object"
       },
       "KindDoes": {
         "description": "Something that a kind does.",
@@ -15621,6 +15759,13 @@
               "array",
               "null"
             ]
+          },
+          "checks": {
+            "description": "What must hold on each of its pages. One counts only in a version that a person approved.",
+            "items": {
+              "$ref": "#/components/schemas/KindCheck"
+            },
+            "type": "array"
           },
           "does": {
             "description": "What it does, in the order that people see.",
@@ -25276,6 +25421,10 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "failing": {
+            "description": "So many calls to its model failed that it does nothing until tomorrow in UTC.",
+            "type": "boolean"
           },
           "hosts": {
             "description": "The hosts that it may reach, besides Factkeep and its model.",

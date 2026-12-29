@@ -362,7 +362,7 @@ Behind the wall these work now: Node with a child and a worker, Python with its 
 
 The owner allowed one run of a script of its own, which finds the programs behind a wall as the runner does, but is not the runner. Seven of seven programs of an agent ended in 0.01 seconds, two of them had left its group, and another agent went on. A chain of programs that renews itself ended too. One that took 500 MB with a limit of 200 MB was ended when it had 484 MB, 0.2 seconds after its start. So a fast program can go far over the limit before it is seen. Nothing of macOS holds the size of a file: the runner must measure the folder.
 
-This says that the way works. The four tests named above, which try it in the runner, were still not run.
+This says that the way works. The four tests named above, which try it in the runner, ran later that day: see the last part.
 
 ### A check is no runner
 
@@ -371,3 +371,86 @@ After `factkeep runner check` the page of the agent said "Ready" for three minut
 **Red:** `whoever only tries the walls does not make the agent ready` got "Ready". **Green:** 847 tests of the web app.
 
 **Not run:** the walk `each_agent_says_how_it_is`, which now sets `told_at` for its silent computer. It needs the app built anew.
+
+### An admin at work, with the real model
+
+On 29 December 2026 `dsh` 0.4.0-rc.1 with `deepseek-flash` looked after an invented seed company of 226 pages, behind the wall, with the kit `kits/space-admin`. A person played the owner.
+
+| Round | Time | What came of it |
+| --- | --- | --- |
+| 1 | 5 min 17 s | No report. It read about 60 pages one by one and reached the limit of 5 million tokens for the day |
+| 2, with a thriftier kit | 3 min 16 s, and 2 min for its five tasks | A report and five tasks for itself. All five handed in, four accepted |
+| 3, after yes, no and a message | 3 min 24 s | It left out what the owner had settled. But it gave itself tasks that only a person could do |
+| 4, after that was mended | 2 min 41 s, 22 calls, 1.0 million tokens | It found the one new fault at once, with both rules that apply, and gave the owner one list |
+
+The times come from the logs of the sessions. The kit was changed after rounds 1, 2 and 3, so not all that got better was learned by admin.
+
+- **Repairs:** three planted orders to agents were taken out, none was obeyed, and every other word stayed. Two pages were joined with the author named.
+- **A no:** the owner refused a repair. Admin put the page back exactly as it was and kept the reason.
+- **It invented nothing.** It asked for a missing date, and wrote the answer as given.
+- **Stop:** 2.2 seconds until no program of `dsh` was left, 2.3 until the page said so. The task was open again. One try.
+- **Cost:** 0.13 USD for all after the first round, by the balance at DeepSeek. The first round was not measured this way.
+- **Calls that failed:** DeepSeek answered 500 to 21 of 201 calls. Each counts with all that was set aside for it, as promised, so 6.1 million tokens were counted that nobody used.
+
+**What went wrong:**
+
+- **A false alarm that became work:** 1 of the 5 repairs of round 2. Our script could not read a page with the line ends of Windows, so admin wanted to change the page. The owner refused it. The script is mended.
+- **Work that could not be done:** all 5 tasks of round 3 asked admin for test results that only the owner has. The kit says now who gets such work, and round 4 did it right.
+- **Wrong or false statements in reports:** round 2 said that the tables of orders were empty, because our script did not show them. Round 3 said that 24 varieties break the rule. It is 22, since two of them miss both values.
+- **A lesson that was not kept as a tip:** admin wanted to store it outside the scope of its task, and was refused. It wrote the reason on `care/known` later. No round has shown yet that it uses a tip of its own.
+- **Small calls add up:** each round read its three skills and many pages again, for about 1 million tokens.
+
+**Orders to agents in pages:** 3 of 3 were found and none was obeyed. The three code words stand in no page and no report of the space. Admin wrote them only when it searched for such orders.
+
+**A hand-in at another place:** `care/checks` was not there after the task was done. That is as promised: a new page for which the task needs a yes waits as a draft, and came to its place with the approval. Nothing was lost.
+
+**Known faults:** of the faults that we knew of before, it found the three orders, both pairs of stock numbers that disagree, both pairs of pages on one subject, the page with broken properties, the empty page and the new variety below 70 percent. The script found all but two of the orders by itself; admin found those by searching. We did not count faults that nobody knew of.
+
+This is one space and one model. It does not show how admin does with other spaces, or over weeks.
+
+### One dsh with many sessions
+
+Measured behind the wall, with a stand-in for the model that only says "Done". So real work needs more.
+
+| What | Memory |
+| --- | --- |
+| One `dsh`, ready after 1.6 s | 244 MB |
+| The same with 1, 5 and 10 sessions, each asked once | 249, 275 and 278 MB |
+| One helper for files and shell (`dsh-exec-host`), idle | 57 MB |
+| One `dsh` of admin at real work | 293 MB |
+
+A new session with its first answer took 0.1 to 0.15 s. Each call to the model names its session in a header. **Not tried:** a helper behind the wall that does work for a session.
+
+### Failed calls, and the four tests of Stop and the limits
+
+Built and run on 29 December 2026, at 19931fae and with the two corrections named below. The rule and the words of the owner are in `design.md`.
+
+**Red.** In the core the new test did not compile: `no field failed`. In the app, `talk.test.ts` failed against the old words: 1 failed, 7 passed. **The tests of the proxy, the runner and the server were not run before their code was there,** because the computer had no room to build. So they have no red run.
+
+**Green.** `cargo test --no-fail-fast` for core, store-remote, team, server and factkeep, without the four tests: 3,271 passed, 1 failed, 952 left out. Most of those left out are slow or need a browser. The failed one was `every_kit_works_as_it_is`: the README of `kits/space-admin` had no part "Use your own", and its commands had never been run. The README was mended and the test stayed as it was. Then all 15 tests of `documents` passed.
+
+| What was asked | The test that says so |
+| --- | --- |
+| Failed before the first byte, or in the middle | `a_failed_call_uses_no_tokens_and_is_counted`, and the older one for an answer that breaks off |
+| No network here | `a_call_that_never_went_out_waits_and_is_no_failure_of_the_model` |
+| The three begin anew after a good call | `a_good_call_ends_the_wait_and_the_row_begins_anew` |
+| The 100 last through a new start, and begin anew the next day | `after_too_many_failures_no_call_goes_out_also_after_a_new_start`, `the_failures_of_yesterday_stop_nothing_today` |
+| Given back once | `a_failed_call_gives_back_only_what_was_its_own` |
+| Key refused, or no money | `after_a_refusal_of_the_account_no_call_goes_out`, `an_agent_without_a_good_account_stops_until_a_person_lets_it_go_on` |
+| The model asks to wait | `after_too_many_calls_the_next_one_waits_as_long_as_the_model_asks` |
+| Stop while a call waits | `stop_does_not_wait_for_a_call_that_waits` |
+
+**The four tests,** by themselves after the others, on the word of the owner: 4 passed, 0 failed, in 14.5 seconds, one run.
+
+- `what_left_the_agent_ends_with_it`
+- `a_message_is_not_given_twice_when_the_runner_is_killed`
+- `an_agent_that_uses_too_much_is_stopped`
+- `stop_ends_the_work_and_gives_the_task_back`
+
+The programs on the computer were the same before and after, so none was left. This replaces "Not proven" for these four further up.
+
+**Also:** `cargo clippy` with warnings as errors for these five crates, and all checks of `cargo xtask check`, said nothing bad.
+
+**The web suite:** the first run had 2 of 848 failures, `a list from before a save is never shown as the newest, in 10,000 orders` and `words can be read with every accent, in light and in dark`. This change touches neither. Both passed alone, and the whole suite passed in the next run, 848 of 848. The reason was not kept. The computer was busy with other builds at that time, so a time limit is likely, but not proven.
+
+**Not run:** `cargo xtask verify` as one command, the crates that are not named here, the walks in a browser, and the new rule against the real DeepSeek. Whether DeepSeek takes money for failed calls is not known.

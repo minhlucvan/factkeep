@@ -1,16 +1,10 @@
 import type { Role } from "../../client/shapes.ts";
 import type { SignName } from "../../design/signs.tsx";
+import { COMMANDS, type Command } from "../commands.ts";
 
-type Doable = { id: string; name: string; sign: SignName; /** Other words that people look for. */ also?: string; from?: Role };
+type Doable = Command & { sign: SignName };
 
-const ALL: readonly Doable[] = [
-  { id: "page", name: "New page", sign: "plus", from: "work" },
-  { id: "task", name: "New task", sign: "list", also: "give work agent", from: "work" },
-  { id: "invite", name: "Invite somebody", sign: "people", also: "add person agent member key", from: "work" },
-  { id: "settings", name: "Settings", sign: "settings", also: "look colours dark light account computers sign out" },
-  { id: "plugins", name: "Connect a plugin", sign: "plug", also: "tools", from: "work" },
-  { id: "graph", name: "Open the graph", sign: "graph", also: "map" },
-];
+const ALL = COMMANDS.filter((one): one is Doable => one.sign !== undefined);
 const ROLES: readonly Role[] = ["read", "work", "approve", "manage"];
 
 /** Whether the words begin the name of what one can do, so that whoever types them means it and no page. */

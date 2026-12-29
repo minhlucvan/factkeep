@@ -119,7 +119,9 @@ fn what_a_kind_cannot_have_says_which_and_why() {
         (ask(json!({"property": "b-3", "test": "is", "value": "Lost"})), ["Kept", "“Lost”"]),
         (ask(json!({"all": [{"property": "b-2", "test": "over", "value": "much"}]})), ["Kept", "“much”"]),
     ] {
-        let why = variety(&[has.clone()], "", &batches()).err().unwrap_or_else(|| panic!("{has} was taken"));
+        let why = variety(std::slice::from_ref(&has), "", &batches())
+            .err()
+            .unwrap_or_else(|| panic!("{has} was taken"));
         assert!(says.iter().all(|word| why.contains(word)), "{has}: {why}");
     }
 }

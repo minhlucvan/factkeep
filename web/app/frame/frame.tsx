@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Button } from "../../design/button.tsx";
+import { useCommands } from "../keys.ts";
 import { coming } from "../on-need.ts";
 import { useGoing, useIsNarrow, useTelling } from "../using.tsx";
 import { FinderContext, type Makes } from "./finder.ts";
+import { KeysToKnow } from "./keys-to-know.tsx";
 import { SideContext, SideList } from "./side.tsx";
 import { TabStrip } from "./tab-strip.tsx";
 
@@ -23,7 +25,10 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   const side = useRef<HTMLDivElement>(null);
   const isShown = isNarrow ? isAbove : !isHidden;
   const turn = useCallback(() => (isNarrow ? setAbove : setHidden)((now) => !now), [isNarrow]);
-  const context = useMemo(() => ({ isShown, isAbove: isNarrow && isAbove, turn, button }), [isShown, isNarrow, isAbove, turn]);
+  // It stands here and not at the side, which can be hidden.
+  const [keys, setKeys] = useState<{ isOpen: boolean; back?: RefObject<HTMLElement | null> }>({ isOpen: false });
+  const showKeys = useCallback((back?: RefObject<HTMLElement | null>) => setKeys({ isOpen: true, ...(back && { back }) }), []);
+  const context = useMemo(() => ({ isShown, isAbove: isNarrow && isAbove, turn, button, showKeys }), [isShown, isNarrow, isAbove, turn, showKeys]);
 
   // Whoever went somewhere wants to see it.
   const [last, setLast] = useState({ at, asksForTrash });
@@ -53,20 +58,12 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   }, [whyNoBox, finding.isOpen, tell]);
   // It comes while nobody waits for it, so that it is there at the first press.
   useEffect(() => void loadFinding().catch(() => undefined), []);
-  useEffect(() => {
-    // The keys that people know from other programs. A second time they close it.
-    const listen = (event: KeyboardEvent) => {
-      if (event.key === "\\" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        return turn();
-      }
-      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 }));
-    };
-    document.addEventListener("keydown", listen);
-    return () => document.removeEventListener("keydown", listen);
-  }, [turn]);
+  // The keys that people know from other programs. A second time they close it.
+  useCommands({
+    find: () => setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 })),
+    side: turn,
+    keys: () => showKeys(),
+  });
 
   return (
     <SideContext value={context}>
@@ -99,6 +96,7 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
           <TabStrip />
           {children}
         </main>
+        <KeysToKnow {...keys} onOpen={(isOpen) => setKeys((now) => ({ ...now, isOpen }))} />
         {box && <box.Finding key={finding.turn} makes={makes} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />}
       </FinderContext>
     </SideContext>
