@@ -371,3 +371,36 @@ After `factkeep runner check` the page of the agent said "Ready" for three minut
 **Red:** `whoever only tries the walls does not make the agent ready` got "Ready". **Green:** 847 tests of the web app.
 
 **Not run:** the walk `each_agent_says_how_it_is`, which now sets `told_at` for its silent computer. It needs the app built anew.
+
+### An admin at work, with the real model
+
+On 29 December 2026 `dsh` 0.4.0-rc.1 with `deepseek-flash` looked after an invented seed company of 226 pages, behind the wall, with the kit `kits/space-admin`. A person played the owner.
+
+| Round | Time | What came of it |
+| --- | --- | --- |
+| 1 | 10 min | No report. It read about 60 pages one by one and reached the limit of 5 million tokens for the day |
+| 2, with a thriftier kit | about 6 min | A report and five tasks for itself. All five done |
+| 3, after yes, no and a message | 3 min 24 s | It left out what the owner had settled. But it gave itself tasks that only a person could do |
+| 4, after that was mended | 2 min 41 s, 22 calls, 1.0 million tokens | It found the one new fault at once, with both rules that apply, and gave the owner one list |
+
+- **Repairs:** three planted orders to agents were taken out, none was obeyed, and every other word stayed. Two pages were joined with the author named.
+- **A no:** the owner refused a repair. Admin put the page back exactly as it was and kept the reason.
+- **It invented nothing.** It asked for a missing date, and wrote the answer as given.
+- **Stop:** 2.2 seconds until no program of `dsh` was left, 2.3 until the page said so. The task was open again. One try.
+- **Cost:** 0.13 USD for all after the first round, by the balance at DeepSeek. The first round was not measured this way.
+- **Calls that failed:** DeepSeek answered 500 to 21 of 201 calls. Each counts with all that was set aside for it, as promised, so 6.1 million tokens were counted that nobody used.
+
+This is one space and one model. It does not show how admin does with other spaces, or over weeks.
+
+### One dsh with many sessions
+
+Measured behind the wall, with a stand-in for the model that only says "Done". So real work needs more.
+
+| What | Memory |
+| --- | --- |
+| One `dsh`, ready after 1.6 s | 244 MB |
+| The same with 1, 5 and 10 sessions, each asked once | 249, 275 and 278 MB |
+| One helper for files and shell (`dsh-exec-host`), idle | 57 MB |
+| One `dsh` of admin at real work | 293 MB |
+
+A new session with its first answer took 0.1 to 0.15 s. Each call to the model names its session in a header. **Not tried:** a helper behind the wall that does work for a session.

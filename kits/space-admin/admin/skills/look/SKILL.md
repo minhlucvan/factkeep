@@ -9,7 +9,7 @@ description: Look through the whole space for what needs care, without reading i
 node .agents/skills/look/look.mjs
 ```
 
-It reads every page and prints what needs care, the gravest first. From the second time on it shows only what is new and what is gone. `--all` shows the rest, and `--kind "broken links"` all of one kind.
+It reads every page and prints what needs care, the gravest first. From the second time on it shows which pages changed, what is new and what is gone. The first call of a round is the one that knows it, so keep its output. `--all` shows the rest, and `--kind "broken links"` all of one kind.
 
 After that every page lies as a file in `space/`, by its key. Search there with `rg`, which costs nothing. Its first characters are not the version: that stands in the findings, and `read` gives it.
 

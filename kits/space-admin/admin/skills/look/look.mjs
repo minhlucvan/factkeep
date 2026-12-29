@@ -210,14 +210,17 @@ if (kept.form !== FORM) rmSync("space", { recursive: true, force: true });
 const rows = await listed();
 const isPage = (row) => (row.value_part ?? JSON.stringify(row.value)).startsWith('{"_artifact"');
 const now = {};
+const changed = [];
 let fresh = 0;
 await each(rows.filter(isPage), async ({ key, version }) => {
   if (old[key]?.version === version) return void (now[key] = old[key]);
   fresh++;
+  if (kept.form === FORM) changed.push(old[key] ? `${key}@${version}, before @${old[key].version}` : `${key}@${version}, new`);
   now[key] = await whole(key, version);
   write(fileOf(key), now[key].text);
 });
 for (const key of Object.keys(old)) if (!now[key]) rmSync(fileOf(key), { force: true });
+const went = Object.keys(old).filter((key) => !now[key]);
 write("space/.pages.json", JSON.stringify({ form: FORM, pages: now }));
 
 if (words[0] === "--table") {
@@ -229,6 +232,7 @@ if (words[0] === "--table") {
   }
   process.exit(0);
 }
+const long = Object.values(now).filter(({ text }) => text.length > 40_000).map(({ key, text }) => `${key} (${Math.round(text.length / 1000)},000 characters)`);
 const found = findings(Object.values(now).sort((one, other) => (one.key < other.key ? -1 : 1)));
 for (let after; ; ) {
   const page = await ask("check", after ? { after } : {});
@@ -268,6 +272,7 @@ const gone = [...before].filter((name) => !names.includes(name));
 const isFirst = !existsSync("space/.last.json");
 console.log(`${Object.keys(now).length} pages, ${rows.length - Object.keys(now).length} other facts. ${fresh} were read anew. ${((Date.now() - began) / 1000).toFixed(1)} s, no tokens.`);
 console.log(`${shown.length} findings${isFirst ? "" : `: ${names.filter((name) => !before.has(name)).length} new, ${gone.length} gone since the last look`}. ${found.length - shown.length} stay as they are, by ${KNOWN}.\n`);
+if (changed.length + went.length && !only) console.log(`## changed since the last look: ${changed.length + went.length}\n${[...changed.sort(), ...went.map((key) => `${key}, gone`)].slice(0, 30).map((it) => `- ${it}`).join("\n")}`);
 for (const kind of MOST_FIRST) {
   if (only && only !== kind) continue;
   const here = shown.filter((one) => one.kind === kind);
@@ -277,5 +282,6 @@ for (const kind of MOST_FIRST) {
   for (const { on, what } of only ? some : some.slice(0, FIRST)) console.log(`- ${only ? on.join(", ") : short(on)}: ${what}`);
   if (!only && some.length > FIRST) console.log(`- … ${some.length - FIRST} more: --kind "${kind}"`);
 }
+if (long.length && isFirst) console.log(`\nVery long, so search there with rg and do not print them: ${long.join(", ")}`);
 if (gone.length) console.log(`\n## gone\n${gone.slice(0, 12).map((name) => `- ${name.split("|").slice(0, 2).join(": ")}`).join("\n")}`);
 if (!only) write("space/.last.json", JSON.stringify(names));
