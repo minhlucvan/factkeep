@@ -8,11 +8,11 @@ import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Table, type TableColumn } from "../../design/table.tsx";
 import { Cover, Tile } from "../../design/tile.tsx";
-import { addressOf } from "../frame/index.tsx";
 import { lookOf, toneOf } from "../looks.ts";
-import { useGoing, useTelling } from "../using.tsx";
+import { useTelling } from "../using.tsx";
 import { ago, many, nameOf, placeName, whyOf } from "../words.ts";
 import { calledIn, columnOf, held, isChoice, KIND, monthOf, partOf, said, tickWords, isTicked, type Rows } from "./asked.ts";
+import { useWayToRow } from "./beside.ts";
 import { Cell, Value, Values, type Put } from "./cell.tsx";
 import type { Shown } from "./rows.ts";
 
@@ -141,8 +141,7 @@ function Beside({ place, row: { key, checked } }: { place: string; row: RowOf })
 const hasBeside = (place: string, { key, checked }: RowOf): boolean => !!checked || deeper(place, key) !== "";
 
 function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }: Own & { group: RowGroup }) {
-  const { link } = useGoing();
-  const wayTo = (row: RowOf) => link(addressOf(row.key, row));
+  const wayTo = useWayToRow();
   const columnAt = (id: string) => columns.find((one) => one.id === id);
   return (
     <Table
@@ -187,12 +186,12 @@ function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf):
 
 /** Pages with nothing but their names. */
 export function Plain({ title, rows }: { title: string; rows: readonly RowOf[] }) {
-  const { link } = useGoing();
+  const wayTo = useWayToRow();
   if (!rows.length) return null;
   return (
     <Lines label={title}>
       {rows.map((row) => (
-        <Line key={row.key} look={lookAt(row)} name={<bdi>{row.title}</bdi>} {...link(addressOf(row.key, row))} />
+        <Line key={row.key} look={lookAt(row)} name={<bdi>{row.title}</bdi>} {...wayTo(row)} />
       ))}
     </Lines>
   );
@@ -206,7 +205,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
   // What is ticked stands at the end of the line, in words, and nobody has to wonder to what the tick belongs.
   const tick = columns.find(({ kind }) => kind === "check");
   const isAsked = tick !== undefined && tick !== columnOf(rows.columns, rows.view.by);
-  const { link } = useGoing();
+  const wayTo = useWayToRow();
   return (
     <Lines label={title}>
       {pages.map((row) => (
@@ -214,7 +213,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
           key={idOf(row)}
           look={lookAt(row)}
           name={<bdi>{row.title}</bdi>}
-          {...link(addressOf(row.key, row))}
+          {...wayTo(row)}
           beside={
             <>
               {valuesOf(own, row)
@@ -243,7 +242,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
 type CardOwn = Own & { row: RowOf; isPicture?: boolean; takesKeyboard?: boolean; onTaken?: () => void; onDrag?: (event: DragEvent) => void; onDragEnd?: () => void; children?: ReactNode };
 
 function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, onDragEnd, children, ...own }: CardOwn) {
-  const { link } = useGoing();
+  const wayTo = useWayToRow();
   const go = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (!takesKeyboard) return;
@@ -255,7 +254,7 @@ function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, 
     <>
       <b>
         {!isPicture && <Tile look={lookAt(row)} />}
-        <a ref={go} {...linked(link(addressOf(row.key, row)))}>
+        <a ref={go} {...linked(wayTo(row))}>
           <bdi>{row.title}</bdi>
         </a>
       </b>
@@ -378,7 +377,7 @@ const thisMonth = (): string => {
 
 function Calendar(own: Own) {
   const { rows, more, isAsking, onMonth } = own;
-  const { link } = useGoing();
+  const wayTo = useWayToRow();
   const kind = columnOf(rows.columns, rows.view.by)?.kind;
   if (kind !== "date" && kind !== "date_time") return <p className="soft">A calendar needs a property that holds days. Press the name of the view and choose one below “Day”.</p>;
   const month = monthOf(rows.month ?? thisMonth());
@@ -418,7 +417,7 @@ function Calendar(own: Own) {
               {groups
                 .flatMap((group) => group.rows)
                 .map((row) => (
-                  <a key={idOf(row)} title={row.title} {...linked(link(addressOf(row.key, row)))}>
+                  <a key={idOf(row)} title={row.title} {...linked(wayTo(row))}>
                     <bdi>{row.title}</bdi>
                   </a>
                 ))}

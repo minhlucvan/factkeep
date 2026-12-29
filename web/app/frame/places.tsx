@@ -159,11 +159,11 @@ export function useRowMenu(one: OnePlace, onNew?: () => void) {
   const { go } = useGoing();
   const { key, name } = one;
   const asked = { ...one, isFixed: FIXED.includes(key), isMandate: isMandate(key) };
-  const makes = () => {
+  const makes = ({ altKey }: { altKey: boolean }) => {
     // A mandate begins with a sentence, and stands in the list only after a yes.
     if (key === MANDATED || isMandate(key)) return go("/trust?new");
     onNew?.();
-    newPage(key);
+    newPage(key, { isAtOnce: altKey });
   };
   return {
     more: (

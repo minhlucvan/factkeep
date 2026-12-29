@@ -46,13 +46,21 @@ export function useCover(own: Own | undefined): { cover: ReactElement | undefine
         {
           items: [
             ...COVERS.map((name) => ({ id: name, name: NAMES[name], picture: <CoverPicture name={name} isSmall />, isChosen: name === cover, isLeading: true })),
-            // One that this app cannot draw can be taken away too.
-            ...(look.cover ? [{ id: NONE, name: "No cover", sign: "close" as const, isLeading: true }] : []),
+            // One that this app cannot draw has no picture with a button on it.
+            ...(look.cover && !cover ? [{ id: NONE, name: "No cover", sign: "close" as const, isLeading: true }] : []),
           ],
         },
       ]}
       onChoose={(id) => void choose(id)}
     />
   );
-  return { cover: cover && menu("Change cover"), add: cover ? undefined : menu("Add a cover") };
+  const change = cover && (
+    <div className="ways">
+      {menu("Change cover")}
+      <button type="button" onClick={() => void choose(NONE)}>
+        Remove
+      </button>
+    </div>
+  );
+  return { cover: change, add: cover ? undefined : menu("Add a cover") };
 }

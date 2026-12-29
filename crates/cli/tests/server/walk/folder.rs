@@ -706,3 +706,55 @@ fn pictures_of_folders() {
         }
     }
 }
+
+/// The table stays where it is, the keyboard goes into the page and back to its row, and the way back closes it.
+/// Scenario: web-pages: A row opens beside its table
+#[test]
+#[ignore = "it needs a browser"]
+fn a_row_opens_beside_its_table() {
+    let (mut tab, _) = some_teas();
+    let row = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('.coll tbody th a')].find((it) => it.innerText.trim() === '{name}')"
+        )
+    };
+    let is_open = |name: &str| {
+        format!(
+            "document.querySelector('#beside h2')?.innerText === '{name}' && document.activeElement.id === 'beside'"
+        )
+    };
+    for width in [1360, 375] {
+        sized(&mut tab.browser, width, 900);
+        tab.go(TABLE, &format!("{NAMES}.length === 4"));
+        tab.run(&format!("{}.focus()", row("Zhu")));
+        tab.browser.press(&["Enter"]);
+        tab.until(&is_open("Zhu"));
+        assert_eq!(tab.run(&format!("{NAMES}.length")), 4, "the table is still there");
+        assert_eq!(tab.run("document.documentElement.scrollWidth <= innerWidth"), true, "at {width}");
+        tab.until("document.querySelector('#beside').innerText.includes('mild')");
+        let found = tab.run(READ);
+        assert_eq!(found["wrong"], json!([]), "at {width}");
+        tab.browser.press(&["Escape"]);
+        tab.until(&format!(
+            "!document.querySelector('#beside') && document.activeElement === {}",
+            row("Zhu")
+        ));
+    }
+    // One row after the other, and one way back closes the last. A load of the page keeps it open.
+    sized(&mut tab.browser, 1360, 900);
+    tab.go(TABLE, &format!("{NAMES}.length === 4"));
+    tab.run(&format!("{}.click()", row("Zhu")));
+    tab.until(&is_open("Zhu"));
+    tab.run(&format!("{}.click()", row("Assam")));
+    tab.until(&is_open("Assam"));
+    tab.run("location.reload()");
+    tab.until("document.querySelector('#beside h2')?.innerText === 'Assam'");
+    tab.run("history.back()");
+    tab.until(&format!("!document.querySelector('#beside') && {NAMES}.length === 4"));
+    // One more press makes it large.
+    tab.run(&format!("{}.click()", row("Zhu")));
+    tab.until(&is_open("Zhu"));
+    tab.run("document.querySelector('#beside [aria-label=\"Open as a page\"]').click()");
+    tab.until("location.pathname.endsWith('/pages/teas/zhu') && !document.querySelector('#beside')");
+    tab.ends_clean();
+}

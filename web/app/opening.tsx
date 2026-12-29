@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { beginPage } from "./page/index.tsx";
+import { useNewPage } from "./new-page.tsx";
 import { coming } from "./page/coming.ts";
 import { copyPage } from "./page/making.ts";
 import { folderAddress } from "./questions.ts";
@@ -15,6 +15,7 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
+  const newPage = useNewPage();
   const [part, setPart] = useState<SettingsPart>();
   const [isInviting, setInviting] = useState(false);
   const { part: settings, why } = useSettings(part !== undefined || isInviting);
@@ -42,18 +43,14 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
         setInviting(true);
       },
       tab: onTab,
-      newPage: (at) =>
-        void beginPage(space, "page", at).then(({ key, why }) => {
-          go(folderAddress(key));
-          if (why !== undefined) failed(why);
-        }, failed),
+      newPage: (at, how) => newPage?.(at, how),
       copy: (key) =>
         void copyPage(space, key).then(({ key: made, title, isLost }) => {
           go(folderAddress(made));
           say({ says: isLost ? "Nobody can tell what some of its words say now. The copy has them as they were written." : `This is ${title}.` });
         }, failed),
     };
-  }, [space, go, say, tell, onTab]);
+  }, [space, go, say, tell, onTab, newPage]);
   return (
     <OpeningContext value={opening}>
       {children}

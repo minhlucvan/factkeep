@@ -91,7 +91,7 @@ fn what_a_mandate_did_is_seen_and_is_no_approval() {
 fn a_page_says_what_a_mandate_did_with_it() {
     let (mut tab, reader) = a_market();
     let owner = tab.key.clone();
-    let about = "document.querySelector('#page .approved')?.innerText";
+    let about = "document.querySelector('#page .state')?.innerText";
     let part = "document.querySelector('#yes')?.innerText";
     for login in [None, Some(reader)] {
         if let Some(login) = &login {
@@ -100,8 +100,8 @@ fn a_page_says_what_a_mandate_did_with_it() {
         tab.go("/pages/shop/market/green", &format!("{about} && {part}?.includes('given by')"));
         let words = tab.run(about).as_str().unwrap().to_owned();
         assert!(words.starts_with("Accepted under "), "{words}");
-        assert!(words.ends_with(", and approved by nobody"), "{words}");
-        assert_eq!(tab.run("document.querySelector('#page').innerText.includes('said yes')"), false);
+        assert!(words.contains(", and approved by nobody"), "{words}");
+        assert_eq!(tab.run("document.querySelector('#page').innerText.includes('Approved by')"), false);
         can_be_read(&mut tab);
 
         // Two mandates left this one to a person, each with its reason.
@@ -110,12 +110,16 @@ fn a_page_says_what_a_mandate_did_with_it() {
         for wanted in ["New pages", "Only new", "it replaces version 1"] {
             assert!(words.contains(wanted), "{wanted} is missing in {words}");
         }
-        assert_eq!(tab.run("!document.querySelector('#page .approved')"), true, "nobody accepted it");
+        assert_eq!(
+            tab.run("!document.querySelector('#page .state').innerText.includes('Accepted under')"),
+            true,
+            "nobody accepted it"
+        );
     }
 
     // The name leads to what the mandate says.
     tab.go("/pages/shop/market/green", about);
-    tab.run("document.querySelector('#page .approved a').click()");
+    tab.run("document.querySelector('#page .state a[href*=\"/trust/\"]').click()");
     tab.until("location.pathname.endsWith('/trust/new-pages') && document.querySelector('h1')?.textContent === 'New pages'");
     tab.until("document.querySelector('#main').innerText.toLowerCase().includes('market')");
     // Whoever writes the address of a mandate as that of a page gets there too, and nobody writes a page there.

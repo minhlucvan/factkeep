@@ -121,7 +121,7 @@ fn picture(tab: &mut Tab, name: &str) {
     }
 }
 
-/// Scenario: web-pages: Work starts from the side
+/// Scenario: web-pages: Work starts from its page
 /// Scenario: web-pages: Work starts from the box to find
 /// Scenario: web-pages: Work starts in the list of its kind
 /// Scenario: web-pages: A list of work has other pages too
@@ -130,7 +130,7 @@ fn picture(tab: &mut Tab, name: &str) {
 /// Scenario: web-pages: The box to find makes a page
 /// Scenario: web-pages: The list says how work stands
 /// Scenario: web-pages: An agent is at a step
-/// Ana starts three times, at the side, in the box to find and in the list, and looks at what goes on.
+/// Ana starts three times, on the page, in the box to find and in the list, and looks at what goes on.
 #[test]
 #[ignore = "it needs a browser"]
 fn work_that_follows_a_page_starts_from_three_places() {
@@ -143,36 +143,28 @@ fn work_that_follows_a_page_starts_from_three_places() {
     // Without steps that have a yes, nothing offers to start work.
     let opens =
         "[...document.querySelectorAll('#side .nav')].find((it) => it.innerText.trim() === 'New page')";
-    let menu = "document.querySelector('.menu')?.innerText ?? ''";
+    let window = "document.querySelector('.dialog')?.innerText ?? ''";
     let press = |name: &str| {
         format!(
-            "[...document.querySelectorAll('.menu button')].find((it) => it.innerText.startsWith('{name}')).click()"
+            "[...document.querySelectorAll('.dialog button')].find((it) => it.innerText.startsWith('{name}')).click()"
         )
     };
-    tab.go("/today", opens);
-    tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({menu}).includes('Empty page')"));
-    assert_eq!(tab.run(&format!("({menu}).includes('Start work')")), false);
-    tab.browser.press(&["Escape"]);
+    let starts = "[...document.querySelectorAll('#main button.main')].find((it) => it.innerText === 'Start')";
+    let at = |name: &str| format!("document.querySelector('h1')?.textContent === '{name}'");
+    tab.go("/pages/handbook/release", &at("How we release"));
+    assert_eq!(tab.run(&format!("Boolean({starts})")), false);
 
     let read = tab.post_as(&ben, "/v1/do/steps.read", &json!({"key": "handbook/release"}));
     let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
     tab.post("/v1/do/steps.decide", &yes);
 
-    // At the side of a page, so that the part of the app which draws pages is there already.
-    tab.go("/pages/shop", &format!("{opens} && document.querySelector('h1')?.textContent === 'Shop'"));
-    tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({menu}).includes('Start work')"));
-    tab.run(&press("Start work"));
-    tab.until(&format!("({menu}).includes('Which way of working?') && ({menu}).includes('2 steps')"));
-    picture(&mut tab, "ways");
-    tab.run(&press("How we release"));
+    tab.go("/pages/handbook/release", starts);
+    tab.run(&format!("{starts}.click()"));
     tab.until("document.activeElement.placeholder === 'What is it? For example: Release 14'");
     let title = "document.querySelector('.menu h3').innerText";
     assert_eq!(tab.run(title), "It follows How we release");
     tab.browser.write("Release 14");
     tab.browser.press(&["Enter"]);
-    let at = |name: &str| format!("document.querySelector('h1')?.textContent === '{name}'");
     tab.until(&at("Release 14"));
     // The box is gone, and the keyboard is on the new page.
     let is_on_page = "!document.querySelector('.menu') && document.activeElement.id === 'scroll'";
@@ -183,11 +175,10 @@ fn work_that_follows_a_page_starts_from_three_places() {
     let list = list.as_str().unwrap().to_owned();
     assert!(!list.is_empty());
 
-    // An empty page is there at once, and what one types is its title.
-    tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({menu}).includes('Empty page')"));
-    tab.run(&press("Empty page"));
-    let is_in_title = "document.activeElement.id === 'title' && !document.querySelector('.menu')";
+    // With the alt key an empty page is there at once, and what one types is its title.
+    tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+    tab.run(&format!("{opens}.dispatchEvent(new MouseEvent('click', {{ bubbles: true, altKey: true }}))"));
+    let is_in_title = "document.activeElement.id === 'title' && !document.querySelector('.dialog')";
     tab.until(is_in_title);
     assert_eq!(tab.run("document.activeElement.value"), "", "nobody gave it a title yet");
     picture(&mut tab, "empty");
@@ -206,8 +197,8 @@ fn work_that_follows_a_page_starts_from_three_places() {
     ] {
         tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
         tab.run(&format!("{opens}.click()"));
-        tab.until(&format!("({menu}).includes('From a template')"));
-        picture(&mut tab, "menu");
+        tab.until(&format!("({window}).includes('Begin with')"));
+        picture(&mut tab, "new-page");
         tab.run(&press(name));
         tab.until(&format!(
             "{is_in_title} && document.querySelector('#doc')?.innerText.includes('{wanted}')"
@@ -221,9 +212,14 @@ fn work_that_follows_a_page_starts_from_three_places() {
     );
     tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
     tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({menu}).includes('Collection')"));
-    // Nothing is offered that does nothing yet: the app cannot put a file into a place for files.
-    assert_eq!(tab.run(&format!("({menu}).includes('Drive')")), false);
+    tab.until(&format!("({window}).includes('Collection')"));
+    // It knows the place, and a person can choose another one. Escape closes only the menu.
+    tab.run("document.querySelector('.goes .chip').click()");
+    tab.until("(document.querySelector('.menu')?.innerText ?? '').includes('Spaces, on its own')");
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('.menu') && document.querySelector('.dialog')");
+    // Nothing is offered that does nothing yet: the app cannot take a file.
+    assert_eq!(tab.run(&format!("({window}).includes('A file')")), false);
     tab.run(&press("Collection"));
     tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
     let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";

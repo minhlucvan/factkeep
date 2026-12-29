@@ -37,13 +37,14 @@ fn a_policy_says_which_version_holds() {
     judge(&tab, 1, "approve");
     push(&tab, json!(1), &page("Travel", "Up to 95 a night."));
     judge(&tab, 2, "refuse");
-    tab.go("/pages/policies/travel", "document.querySelector('.banner')?.innerText.includes('still holds')");
-    let said = tab.run("document.querySelector('.banner').innerText").as_str().unwrap().to_owned();
-    assert!(said.contains("said no to this version. The version that you approved still holds."), "{said}");
+    tab.go("/pages/policies/travel", "document.querySelector('.asks')?.innerText.includes('still holds')");
+    let said = tab.run("document.querySelector('.asks').innerText").as_str().unwrap().to_owned();
+    assert!(said.contains("said no to this version."), "{said}");
+    assert!(said.contains("The version that you approved still holds."), "{said}");
     // It leads to the version that holds, and that one is not called one of the past.
-    tab.run("document.querySelector('.banner a').click()");
-    tab.until("document.querySelector('.banner')?.innerText.includes('This is the version that holds.')");
-    let said = tab.run("document.querySelector('.banner').innerText").as_str().unwrap().to_owned();
+    tab.run("document.querySelector('.asks a').click()");
+    tab.until("document.querySelector('.old')?.innerText.includes('This is the version that holds.')");
+    let said = tab.run("document.querySelector('.old').innerText").as_str().unwrap().to_owned();
     assert!(said.contains("A person said no to a newer one."), "{said}");
     assert!(!said.contains("how the page was then"), "{said}");
     assert_eq!(tab.run("location.search"), "?v=1");
@@ -52,7 +53,7 @@ fn a_policy_says_which_version_holds() {
     let waits = "Until a person says yes, the version that you approved holds.";
     tab.go(
         "/pages/policies/travel",
-        &format!("document.querySelector('.banner')?.innerText.includes('{waits}')"),
+        &format!("document.querySelector('.asks')?.innerText.includes('{waits}')"),
     );
 
     tab.post("/v1/do/page.trash", &json!({"key": "policies/travel", "saw": 3}));

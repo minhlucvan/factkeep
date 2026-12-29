@@ -62,7 +62,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
             <Kept />
             <h2>
               Spaces
-              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={() => newPage("")} />}
+              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
             </h2>
             <Places place="" depth={0} />
             <Company />

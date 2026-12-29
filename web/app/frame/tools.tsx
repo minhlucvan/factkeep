@@ -55,6 +55,8 @@ type Past = {
   now?: number;
   /** Stands there as long as there is no such page. */
   none?: string;
+  /** What the newest one is called above what happened. */
+  newest?: string;
 };
 
 /** Who changed this page, and when, beside the page. */
@@ -77,7 +79,7 @@ export function Versions(own: Past) {
             <span id="versions">Versions</span>
             <SignButton sign="close" name="Close" onClick={close} />
           </h2>
-          <Lines {...own} />
+          <VersionLines {...own} />
           <p className="soft">Nothing is overwritten. Bringing a version back adds a new one.</p>
         </aside>
       )}
@@ -85,18 +87,19 @@ export function Versions(own: Past) {
   );
 }
 
-function Lines({ place, addressOf, now, none }: Past) {
+export function VersionLines({ place, addressOf, now, none, newest }: Past) {
   const { value, why } = useAnswer<History>(versionsOf(place));
   const { link } = useGoing();
   const telling = useTelling();
   if (!value) return none && isMissing(why) ? <p className="soft">{none}</p> : <Waiting why={why} />;
-  return value.versions.map((one) => {
+  return value.versions.map((one, place) => {
     const { version, at } = one;
     const { what, folder, beside, agent } = toldOf(one);
     const { href, onOpen } = link(addressOf(version));
     return (
       <Fragment key={version}>
       <a className="v" href={href} aria-current={version === now || undefined} onClick={onOpen}>
+        {newest && place === 0 && <b>{newest}</b>}
         {what}
         {folder !== undefined && (
           <>

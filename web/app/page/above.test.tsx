@@ -22,9 +22,9 @@ const drawn = (more: Partial<Own> = {}) =>
   );
 const button = (html: string, name: string) => new RegExp(`<button([^>]*)>${name}</button>`).exec(html)?.[1];
 
-test("Still right is there for what this person has read, and off for anything else", () => {
-  expect(button(drawn(), "Still right")).not.toContain("disabled");
-  for (const off of [{ isSeen: false }, { isCurrent: false }, { review: undefined }]) expect(button(drawn(off), "Still right"), JSON.stringify(off)).toContain("disabled");
+test("the yes is there for what this person has read, and off for anything else", () => {
+  expect(button(drawn(), "Yes, take it")).not.toContain("disabled");
+  for (const off of [{ isSeen: false }, { isCurrent: false }, { review: undefined }]) expect(button(drawn(off), "Yes, take it"), JSON.stringify(off)).toContain("disabled");
   expect(drawn({ isSeen: false })).toContain(">I read it</button>");
   expect(drawn()).not.toContain(">I read it</button>");
 });
@@ -33,7 +33,7 @@ test("what the text does not show has to be opened first", () => {
   const html = drawn({ covers: [{ says: "Links that lead to", names: [{ name: "https://bad.example" }] }] });
   expect(html).toContain(">Look at 2 changes</button>");
   expect(html).toContain("Your yes also covers something that the text does not show.");
-  expect(html).not.toContain("Still right");
+  expect(html).not.toContain("Yes, take it");
 });
 
 test("the line says which version agents work by", () => {
@@ -43,7 +43,7 @@ test("the line says which version agents work by", () => {
 });
 
 const policy: Policy = { key: "policies/travel", version: 2, title: "Travel", only_for: [], stands: "now", approved_by: "people/ana", approved_at: "2026-12-01T10:00:00Z", newer_waits: true };
-const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "");
+const plain = (html: string) => html.replaceAll(/<\/(?:header|p|div|dt|dd)>/g, " ").replaceAll(/<[^>]+>/g, "").replaceAll(/ +/g, " ").trim();
 const HOLDS = "Until a person says yes, the version that Ana approved holds.";
 
 test("a policy says that the approved version still holds", () => {
@@ -68,29 +68,29 @@ const never = (more: object = {}) => page({ version: 1, newest: 1, approved: und
 const first = { ...NOTHING, version: 1, since: null, standing: "waiting", blocks: [] } as unknown as Reviewed;
 
 // Scenario: page-editing: A page waits for its first yes
-test("a page that waits has its yes and its no in the yellow line", () => {
+test("a page that waits has its yes and its no in its box", () => {
   const html = drawn({ page: never(), review: first });
   expect(plain(html)).toContain("writer wrote it, and it waits for your yes.");
-  expect(button(html, "Yes, this is right")).not.toContain("disabled");
+  expect(button(html, "Yes, take it")).not.toContain("disabled");
   expect(button(html, "No")).toBeDefined();
   expect(html, "nothing was approved before it").not.toContain("See the text");
   expect(button(drawn({ page: never(), review: { ...first, since: 2 } }), "See the text")).toBeDefined();
-  expect(button(drawn({ page: never(), review: first, isReady: false }), "Yes, this is right")).toContain("disabled");
+  expect(button(drawn({ page: never(), review: first, isReady: false }), "Yes, take it")).toContain("disabled");
   const reads = drawn({ page: never(), review: first, decides: false });
-  expect(plain(reads)).toBe("writer wrote it, and it waits for the yes of a person. ");
+  expect(plain(reads)).toMatch(/^A new pagewriter .*writer wrote it, and it waits for the yes of a person\.$/);
 });
 
 test("what a yes covers and the text does not show stands open beside the yes", () => {
   const html = drawn({ page: never(), review: first, covers: [{ says: "Links that lead to", names: [{ name: "https://bad.example" }] }] });
   expect(html).toContain('aria-label="Your yes also covers"');
   expect(html).toContain("https://bad.example");
-  expect(html.indexOf("Yes, this is right")).toBeLessThan(html.indexOf("https://bad.example"));
+  expect(html.indexOf("https://bad.example")).toBeLessThan(html.indexOf("Yes, take it"));
 });
 
 test("what others wrote while the page was open has to be read before the yes", () => {
   const html = drawn({ page: never(), review: first, hasRead: false, isReady: false });
   expect(html).toContain("Someone else changed this page while you had it open.");
-  expect(button(html, "Yes, this is right")).toContain("disabled");
+  expect(button(html, "Yes, take it")).toContain("disabled");
   expect(html, "there is nothing to read yet").not.toContain("I read it");
 });
 
@@ -101,7 +101,7 @@ test("where nobody asks for a yes, nothing stands above the text, until this per
   expect(drawn({ page: page({ version: 2, newest: 2, waits: false, approved: { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", fields: [], agents_get: 2 } }) })).toBe("");
   const html = drawn({ page: nothing, review: first, isWanted: true });
   expect(html).toContain("Yes means that people and agents can rely on this text");
-  expect(button(html, "Yes, this is right")).toBeDefined();
+  expect(button(html, "Yes, take it")).toBeDefined();
 });
 
 test("something that is wrong below a page is said also where nobody asks for a yes", () => {
@@ -109,13 +109,17 @@ test("something that is wrong below a page is said also where nobody asks for a 
   expect(plain(drawn({ page: never({ waits: false }), review: weak }))).toContain("It rests on something that is wrong or in dispute");
 });
 
-test("the yellow line calls a property as the page does", () => {
+test("the box shows what counts now beside what is new, and calls a property as the page does", () => {
   const approved = { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [{ name: "stock_g", was: "40", now: "12" }], look: true, own: false, agents_get: 2 };
   const own = plain(drawn({ page: page({ approved }) }));
-  expect(own).toContain("Stock g 40 to 12");
+  expect(own).toMatch(/^Stock g of Zhu.* Now 40 New 12 /);
   expect(own).not.toContain("stock_g");
   const values = [{ key: "teas/zhu", title: "Zhu", name: "price_per_kg", was: "4", now: "5" }];
-  expect(plain(drawn({ page: page({ approved: { ...approved, fields: [] }, values }) }))).toContain("Zhu, Price per kg 4 to 5");
+  expect(plain(drawn({ page: page({ approved: { ...approved, fields: [] }, values }) }))).toMatch(/^Price per kg of Zhu.* Now 4 New 5 /);
+  // What was not approved in this page moved below it.
+  const below = plain(drawn({ page: page({ version: 2, newest: 2, approved: { ...approved, fields: [] }, values }) }));
+  expect(below).toContain("Out of date. It says 4 for Price per kg of Zhu. The newest is 5.");
+  expect(below).toContain("Still right");
 });
 
 test("what came while the page was open stands on a line of its own, between what changed and the answers", () => {
@@ -125,8 +129,32 @@ test("what came while the page was open stands on a line of its own, between wha
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   };
   const late = '<div class="late"><p>';
-  order(drawn({ isSeen: false }), ["Changed since", ">See the text<", late, ">I read it<", "</div>", ">Still right<", ">No, something is wrong<", ">Both versions side by side<"]);
-  order(drawn({ page: page({ approved: { ...page().approved!, look: false } }), hasRead: false, news: review }), [">See the text<", late, ">I read it<", "</div>", ">Yes, this is right<", ">No<"]);
+  order(drawn({ isSeen: false }), ["What is new", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<", ">Both versions side by side<"]);
+  order(drawn({ page: page({ approved: { ...page().approved!, look: false } }), hasRead: false, news: review }), ["What is new", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<"]);
   // Without it the line is as in the design.
   expect(drawn()).not.toContain(late);
+});
+
+test("whoever says no writes why in the same box, and nothing else can be pressed by mistake", () => {
+  for (const one of [{}, { page: never(), review: first }]) {
+    const html = drawn({ ...one, note: <input aria-label="What is wrong?" /> });
+    expect(html).toContain('aria-label="What is wrong?"');
+    expect(html).not.toContain(">Yes, take it<");
+  }
+  // Also where nobody asked for a yes, such as when somebody takes back theirs.
+  expect(drawn({ page: never({ waits: false }), review: first, note: <input aria-label="Why" /> })).toContain('aria-label="Why"');
+});
+
+test("a value that has no property says too what it was and what it is", () => {
+  const values = [{ key: "prices/milk", title: "Milk", name: null, was: "1.20", now: "1.50" }];
+  const approved = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
+  expect(plain(drawn({ page: page({ approved, values }) }))).toContain("Out of date. It says 1.20 for Milk. The newest is 1.50.");
+  expect(plain(drawn({ page: page({ approved: { ...approved, version: 2 }, values }) }))).toMatch(/^Milk.* Now 1.20 New 1.50 /);
+});
+
+test("the answers are there as long as nobody writes a note", () => {
+  const behind = page({ version: 2, newest: 2, approved: { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 2 }, moved: [{ key: "teas/oolong", version: 2 }] });
+  expect(button(drawn({ note: false }), "Yes, take it")).toBeDefined();
+  expect(button(drawn({ note: false, page: never(), review: first }), "Yes, take it")).toBeDefined();
+  expect(drawn({ note: false, page: behind })).toContain(">Still right</button>");
 });
