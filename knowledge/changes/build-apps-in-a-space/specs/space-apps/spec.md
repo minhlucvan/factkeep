@@ -21,7 +21,7 @@ An app SHALL be a view with screens that opens at an address of its own. It MUST
 Around an app its name SHALL always stand, drawn by Factkeep. A yes, a login or a question for rights MUST never stand inside an app.
 
 #### Scenario: Words that ask for a password
-- **WHEN** an app has a field whose name asks for a password or a key
+- **WHEN** an action of an app has a field whose name asks for a password or a key
 - **THEN** it is refused when it is written
 
 ### Requirement: An app can be given to another space

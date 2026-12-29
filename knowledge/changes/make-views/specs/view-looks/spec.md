@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Looks are made by us and put together freely
-A view SHALL be drawn only with looks that Factkeep has. It MUST NOT bring HTML, styles or code of its own.
+A view SHALL be drawn with looks that Factkeep has. In these looks nothing that a page or a view says MUST ever run.
 
 #### Scenario: Three numbers side by side
 - **WHEN** a view holds columns with a number in each

@@ -37,5 +37,5 @@ The owner asked on 29 December 2026 to "even able to build apps on our system (b
 
 - **Reaching the outside,** such as sending mail or calling a service. That stays with plugins and their runner.
 - **Keys.** They wait for the secrets vault.
-- **HTML, styles or code in the browser** that somebody brings.
+- **HTML and JavaScript in the browser:** [run-html-you-trust](../run-html-you-trust/proposal.md). A screen of an app can be made of it.
 - **An app for people without a login,** and an app store.

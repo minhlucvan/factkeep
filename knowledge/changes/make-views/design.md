@@ -99,7 +99,7 @@ look = "columns"
 | --- | --- |
 | One JSON tree sent by the agent, as [A2UI](https://docs.crewai.com/v1.15.52/en/learn/a2ui.md) does | Made for one answer in a chat. Ours is kept, read by people, compared line by line, and changed for years. We take its idea: a list of parts that we made, bound to data by name |
 | A query language in text | Every part of it must be taught, checked and kept forever. Conditions exist already and are the same as in a table |
-| React or HTML of the author | Nobody can read what they approve, and a fault reaches the login of the reader |
+| Only HTML of the author, and no looks of ours | Nobody could read what they approve, and an agent would build each table anew. It is there beside our looks, for whoever trusts it: [run-html-you-trust](../run-html-you-trust/proposal.md) |
 | A block of code in the page | Other programs show code to a person, and the same view on five pages would be five copies |
 
 ## What it can read

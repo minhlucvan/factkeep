@@ -102,11 +102,11 @@ An app is a view with screens. It adds an address of its own, a name on the phon
 | --- | --- |
 | Scripts that read the store while they run | Nobody could say beforehand what an app reads. And the same input would not give the same answer |
 | Scripts that write | See the actions: what can happen must be readable before the yes |
-| HTML of the author in a frame, as [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) and [Airtable](https://support.airtable.com/docs/ai-generated-interface-elements-in-airtable) do | It is the way to anything one can imagine, and to a screen that looks like our login. Nobody can read what they approve. It can still come later, as one more look, after an attack review |
+| Every app as HTML of the author in a frame, as [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) do | Nobody could read what they approve, and phones and screen readers would depend on each author. It is there for whoever needs it and trusts it: [run-html-you-trust](../run-html-you-trust/proposal.md) |
 | Running it with a service of somebody else | The data would leave the server of the company |
 
 ## What would reverse it
 
-- Of five apps that people ask for, fewer than three can be made. Then we look at the frame for own looks earlier.
+- Of five apps that people ask for, fewer than three can be made. Then our looks are too few, and we look at which ones are missing.
 - Somebody presses a button and does not expect what follows. Then actions show what they will do before each press.
 - A flaw passes the box. Then scripts move to the runner, as [D-scripts-in-a-box](../../decisions/D-scripts-in-a-box.md) says.

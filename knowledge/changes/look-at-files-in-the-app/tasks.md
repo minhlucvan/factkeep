@@ -1,0 +1,12 @@
+# Tasks
+
+**Not started. The owner has not said go.**
+
+- [ ] 1.1 Join the reader of Office files, measure its memory, and set the limit. Test: `cargo test -p factkeep-office`
+- [ ] 1.2 What is shown of a file and what is not, with the reader's rights. Failing test first. Files: `crates/review/src/files.rs`. Test: `cargo test -p factkeep --test server files::`
+- [ ] 1.3 The grid, the simple view, and what changed. Test: `pnpm --dir web test files`
+- [ ] 1.4 The words in find. Test: `cargo test -p factkeep --test server find::`
+- [ ] 1.5 **Stop.** The owner says yes to PDF.js. Then PDF in a closed frame
+- [ ] 1.6 Files from real Excel, Word and PowerPoint. Until now all trial files were made by programs
+- [ ] 1.7 Walk: an agent hands in a workbook, a person looks at it and says yes. Test: `cargo test -p factkeep --test server walk::files`
+- [ ] 1.8 Everything. Test: `cargo xtask verify`

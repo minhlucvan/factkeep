@@ -29,6 +29,7 @@ Proposed on 29 December 2026, after the owner asked for it the same day: "the sp
 - **The ledger stays the truth, and the files are a door to it.** A folder or a Git repository holds a copy that can be edited. What comes back is a suggestion like any other. This follows [[D-files-are-a-surface]] and [[D-the-core-is-a-ledger]].
 - **People never need the files.** All that can be said in a file can be seen in the app, and what people do most can be changed there.
 - **What can be said as data is not written as code.** The order is: a setting, a condition, a sum, a formula, a script. The first that is enough is used.
+- **HTML and JavaScript run if a person trusts them,** at their own risk, for one version, and always apart from the login and the app. The owner asked for this on 29 December 2026.
 - **New logic does nothing before a yes,** or a mandate that a person gave. A mandate never covers a script that decides ([[D-scripts-in-a-box]]).
 
 ## Why

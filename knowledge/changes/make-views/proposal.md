@@ -40,6 +40,7 @@ None. The views of a table and the parts in a page stay as they are. A part can 
 
 - **Scripts, buttons and apps:** [build-apps-in-a-space](../build-apps-in-a-space/proposal.md).
 - **Editing it all as files:** [keep-a-space-as-code](../keep-a-space-as-code/proposal.md).
-- **A look made of somebody's own HTML.** It comes last, after a review of attacks of its own, or never.
+- **HTML and JavaScript of your own:** [run-html-you-trust](../run-html-you-trust/proposal.md). It comes right after this, at the risk of whoever trusts it.
+- **Showing Office files and PDFs:** [look-at-files-in-the-app](../look-at-files-in-the-app/proposal.md).
 - **Views across several spaces,** and data that is not in Factkeep.
 - **Views for people without a login.**
