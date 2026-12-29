@@ -210,6 +210,8 @@ Red, with the new word there and always empty: `test result: FAILED. 53 passed; 
 
 Green: contract 96 passed, core 482 passed, none failed.
 
+After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, none failed, and so did the other tests of both crates.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
