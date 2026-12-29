@@ -124,6 +124,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/keep-mandates-in-folders/proposal|keep-mandates-in-folders]]
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
+- [[changes/make-pages-people-can-use/proposal|make-pages-people-can-use]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]

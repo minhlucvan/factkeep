@@ -60,6 +60,7 @@ const TOOLS = {
   quote: "M6 5v14M10 8h9M10 12h9M10 16h5",
   code: "M9 8l-4 4 4 4M15 8l4 4-4 4",
   line: "M4 12h16",
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
 } as const;
 
 const SIGNS = { ...PAGES, ...TOOLS };

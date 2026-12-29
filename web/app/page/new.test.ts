@@ -14,7 +14,6 @@ const space = (fails = "") => {
 const sent = (act: ReturnType<typeof space>["act"]) => act.mock.calls.map(([path, body]) => [path, body] as [string, Record<string, unknown>]);
 const saysOf = (body: Record<string, unknown> | undefined) => JSON.stringify(body?.["left"]);
 
-// Scenario: web-pages: An empty page opens at once
 test("an empty page is there with one press, and nobody is asked for a name", async () => {
   const { act, space: one } = space();
   const { key } = await beginPage(one, "page", "shop", day);
@@ -45,6 +44,6 @@ test("a collection has its view from the beginning", async () => {
   expect([broken.key.startsWith("shop/"), broken.why]).toEqual([true, new Error("no")]);
 });
 
-test("the menu has the entries of the design in its order", () => {
-  expect(Object.keys(KINDS)).toEqual(["page", "collection", "decision", "how", "meeting"]);
+test("the window has these in the order of the design", () => {
+  expect(Object.keys(KINDS)).toEqual(["page", "meeting", "decision", "how", "collection"]);
 });

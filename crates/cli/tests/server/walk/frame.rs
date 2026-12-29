@@ -209,7 +209,7 @@ fn the_frame_says_what_each_thing_is() {
         "button \"acme\" hasPopup=\"menu\" expanded=false",
         "button \"Hide this list\"",
         "button \"Find or ask\"",
-        "button \"New page\" hasPopup=\"menu\" expanded=false",
+        "button \"New page\" hasPopup=\"dialog\"",
         "link \"Today\"",
         "link \"Graph\"",
         "heading \"Spaces\" level=2",
