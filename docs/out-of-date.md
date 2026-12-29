@@ -6,9 +6,8 @@ A page often rests on a number that stands somewhere else, such as the stock on 
 
 ## What you see
 
-- **"Out of date"** stands above the page. Something changed that it rests on. The box says what it was and what it is now.
-- **"Look again"** stands above the page. Others changed the page itself after its yes. The box shows each value as it was and as it is.
-- **Today** has both, among the things that [wait for you](today.md#go-through-what-waits).
+- **"Out of date"** stands above the page. Something changed that it rests on, and the page itself did not. The box says what it was and what it is now. It does not wait in Today by itself: look for it in the [graph](find.md#the-graph), under **Needs a look**, or open the page.
+- **"Look again"** stands above the page. Others changed the page itself after its yes. The box shows each value as it was and as it is, and this one waits for you in [Today](today.md#go-through-what-waits).
 - **A mark at a number** in the text says that its source has a newer one. Press it to see what it was, who changed it and when.
 
 ## What you do

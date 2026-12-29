@@ -24,7 +24,7 @@ Before you type, the pages stand there on which you were last. At the end you ca
 
 Press **Graph** in the side list. Each page is a card, and a line says what holds two of them together. A green ring means that a person approved it.
 
-- **Everything, Needs a look, Nobody looked yet, Not connected** choose what is shown.
+- **Everything, Needs a look, Nobody looked yet, Not connected** choose what is shown. **Needs a look** is for pages that are [out of date](out-of-date.md), and for what a [mandate](mandates.md) left for a person to decide.
 - **Press a card** to read about it: what it rests on, what follows from it, what it links to. If it waits for you, say yes or no right there.
 - **Trace it** puts one thing in the middle: on one side what it rests on, on the other side what follows from it. Look at this before you change a number.
 - **Show** has more lines, such as who made and who approved something, and also tasks, people and agents.

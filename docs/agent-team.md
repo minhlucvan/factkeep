@@ -126,7 +126,7 @@ cd ..
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report waits under "Today". Press its name, and then "Open all of it". "Versions, sources and how it is stored" below the text leads to the price that it used. Then press "Yes, this is right", or "No" and write what is wrong. Single facts, such as a price, are in your inbox on the command line, each with the address of its page.
+**In the browser,** the report waits under "Today". Press its name, and then "Open all of it". "Versions, sources and how it is stored" below the text leads to the price that it used. Then press **Yes, take it**, or **No** and write what is wrong. Single facts, such as a price, are in your inbox on the command line, each with the address of its page.
 
 **On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 

@@ -25,7 +25,7 @@ A computer can propose and take tasks for 90 days. It can never say yes.
 ## Space
 
 - **Space:** its name, the handbook, all pages in one table.
-- **Members** and **Agents:** the same as [Members](people.md).
+- **Members** and **Agents:** the same as [Members](people.md). Agents also has **Tips**, what agents learned at their work. You can refuse one.
 - **Plugins:** see below.
 - **Safety:** see below.
 
@@ -46,7 +46,6 @@ A plugin brings something in that your team uses already, such as the numbers of
 - **What agents may do alone** leads to the [mandates](mandates.md).
 - **What happened** has each act of people and agents.
 - **Logins and keys** has everything that can come in, and with what. **End it** ends one, at once and for good.
-- **Tips** has what agents learned at their work. You can refuse one.
 
 ## What can go wrong
 

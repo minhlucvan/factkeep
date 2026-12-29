@@ -61,10 +61,10 @@ To try it without notes of your own, type `cargo run -p factkeep-example ../lark
 
 ## 3. Say what comes in, and who works
 
-admin asks which parts of the folder may come in, and which agents you want. For an Obsidian vault, read [what comes in and what stays](folder.md#an-obsidian-vault) first. Then two kinds of things wait for you under **[Today](today.md)**. Press the name of one, and then **Open**:
+admin asks which parts of the folder may come in, and which agents you want. For an Obsidian vault, read [what comes in and what stays](folder.md#an-obsidian-vault) first. Then two kinds of things wait for you under **[Today](today.md)**. Press the name of one:
 
-- **"The folder" and its name, with "admin suggested what comes in".** Read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press the button below, such as "Yes, bring these 174 in". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
-- **The name of an agent, with "admin prepared this agent. Is its handbook right?"** There is one for each agent. The handbook says what the agent does, what it asks first and what it never does. Read it, and press "Yes, this is right", or "No" with a reason. No agent starts before your yes. After a "No", tell admin so in its window: nothing wakes it for that.
+- **"The folder" and its name, with "admin suggested what comes in".** Press **Open** to read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press **Yes**. Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
+- **The name of an agent, with "admin prepared this agent. Is its handbook right?"** There is one for each agent. Press **Open** to read it: what the agent does, what it asks first and what it never does. Press **Yes**, or **No** with a reason. No agent starts before your yes. After a no, tell admin so in its window: nothing wakes it for that.
 
 ## 4. Start the other agents
 
@@ -95,7 +95,7 @@ To ask something about a page, open it, write in the line **Add a comment**, and
 
 For one agent and one project you need no admin. The page `/start` of your space, such as `http://127.0.0.1:4600/start`, shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes. Only `how-we-work`, the rules for every agent, waits there for your yes.
 
-In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
+In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press **Yes, take it**, and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
