@@ -3469,6 +3469,42 @@
         ],
         "type": "object"
       },
+      "CheckMeanwhile": {
+        "description": "An approved check that goes on while a changed one waits.",
+        "properties": {
+          "says": {
+            "description": "Its formula, with the names of now.",
+            "type": "string"
+          },
+          "words": {
+            "description": "Its sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "says"
+        ],
+        "type": "object"
+      },
+      "CheckRests": {
+        "description": "An approved check that rests.",
+        "properties": {
+          "misses": {
+            "description": "The property that it asks, and that is gone or holds something else now.",
+            "type": "string"
+          },
+          "words": {
+            "description": "Its sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "misses"
+        ],
+        "type": "object"
+      },
       "Checked": {
         "additionalProperties": false,
         "description": "What one check said.",
@@ -4130,6 +4166,98 @@
             },
             "required": [
               "add"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One more property of a kind whose values are worked out, so that nobody writes them.",
+            "properties": {
+              "add_worked_out": {
+                "additionalProperties": false,
+                "properties": {
+                  "how": {
+                    "$ref": "#/components/schemas/WorkOut",
+                    "description": "Where its values come from. They also say its type and its unit."
+                  },
+                  "name": {
+                    "description": "What people read. Its word in the pages is made from it.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "how"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "add_worked_out"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Where the values of a property of a kind come from. What pages say of it by hand stays in them and does not count.",
+            "properties": {
+              "work_out": {
+                "additionalProperties": false,
+                "properties": {
+                  "how": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/WorkOut"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Without it, people and agents write the values by hand again."
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "work_out"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The unit of its numbers, such as `kg` or `EUR/h`. No value is converted.",
+            "properties": {
+              "unit": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  },
+                  "unit": {
+                    "description": "Without it, they have none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unit"
             ],
             "type": "object"
           },
@@ -11764,6 +11892,64 @@
           },
           {
             "additionalProperties": false,
+            "description": "Something that must hold between the values of one page. It waits for a yes.",
+            "properties": {
+              "check": {
+                "additionalProperties": false,
+                "properties": {
+                  "holds": {
+                    "description": "A formula that gives yes or no, such as `Ends > Begins`.",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "The check that this replaces. Without it, it is a new one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "description": "What whoever breaks it reads, such as \"A visit ends after it begins.\"",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "words",
+                  "holds"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "check"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Takes a check away.",
+            "properties": {
+              "take_check": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "description": "Its id.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "take_check"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "One more agent or mandate that works with it.",
             "properties": {
               "works": {
@@ -11838,6 +12024,61 @@
           "id",
           "words",
           "holds"
+        ],
+        "type": "object"
+      },
+      "KindCheckShown": {
+        "description": "Something that must hold between the values of one page.",
+        "properties": {
+          "holds": {
+            "description": "A formula that gives yes or no, such as `{p-2} > {p-1}`, with the ids of properties in braces.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Never changes, and is never used again in this kind.",
+            "type": "string"
+          },
+          "meanwhile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckMeanwhile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that a person approved before this was changed. It goes on until this one has a yes."
+          },
+          "rests": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckRests"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that a person approved, if it refuses nothing now, because it can no longer be worked out."
+          },
+          "says": {
+            "description": "The formula with the names of now.",
+            "type": "string"
+          },
+          "stands": {
+            "$ref": "#/components/schemas/DoesStand",
+            "description": "`counts` once a person said yes to it, with all that it asks. Until then it `waits`."
+          },
+          "words": {
+            "description": "What whoever breaks it reads, such as \"A visit ends after it begins.\"",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "words",
+          "holds",
+          "says",
+          "stands"
         ],
         "type": "object"
       },
@@ -12028,6 +12269,24 @@
             "description": "The word in the pages.",
             "type": "string"
           },
+          "formula": {
+            "description": "The formula that gives its values, with the ids of other properties in braces. Nobody writes them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromPages"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From which pages its values are added up. It is left out if the reader may not see their kind."
+          },
           "id": {
             "description": "Never changes. A change names the property by it.",
             "type": "string"
@@ -12058,6 +12317,13 @@
             "description": "Whether a page needs it.",
             "type": "boolean"
           },
+          "says": {
+            "description": "Where its values come from, in words for people. Only a value that is worked out has this.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "to": {
             "anyOf": [
               {
@@ -12078,6 +12344,13 @@
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "unit": {
+            "description": "The unit of its numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12179,6 +12452,13 @@
           "begins": {
             "$ref": "#/components/schemas/Key",
             "description": "Where the text stands with which a new page begins. It is a page like any other, and may not be there yet."
+          },
+          "checks": {
+            "description": "What must hold between the values of one page.",
+            "items": {
+              "$ref": "#/components/schemas/KindCheckShown"
+            },
+            "type": "array"
           },
           "color": {
             "anyOf": [
@@ -27659,6 +27939,37 @@
           }
         ]
       },
+      "WorkOut": {
+        "description": "Where a value comes from that nobody writes.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A formula of other properties of the same page, such as `Stock * Germination`. It names them by what people read,\nin square brackets if there are several words, or by their ids in braces.",
+            "properties": {
+              "formula": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "formula"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A count, a sum, an average, the smallest or the largest over pages that lead to this one.",
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/FromPages"
+              }
+            },
+            "required": [
+              "from"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "WorkStep": {
         "additionalProperties": false,
         "description": "One tool that the agent used.",
@@ -32537,6 +32848,180 @@
         },
         "summary": "Ends a key of the space, but not your own.",
         "x-role": "manage"
+      }
+    },
+    "/v1/do/kind.approve_check": {
+      "post": {
+        "operationId": "kind_approve_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidChangedKind"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `moved`, `unreadable`.",
+            "x-codes": [
+              "conflict",
+              "moved",
+              "unreadable"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes to a check of a kind, exactly as it was read. From then on no page of this kind is written that breaks it.",
+        "x-role": "approve"
       }
     },
     "/v1/do/kind.approve_rule": {
