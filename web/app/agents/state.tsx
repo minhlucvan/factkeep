@@ -4,7 +4,7 @@ const LIGHT = { work: "", ready: "", stopping: " waits", closing: " waits", stop
 
 /** How an agent stands, with its light. The words say all of it. */
 export const State = ({ stand: { is, words } }: { stand: Stand }) => (
-  <span className="state">
+  <span className="how-it-is">
     <i className={`light${LIGHT[is]}`} aria-hidden="true" />
     {words}
   </span>
