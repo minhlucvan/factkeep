@@ -9,6 +9,7 @@ import { Toast, type Said } from "../design/toast.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPage } from "./new-page.tsx";
+import { Openings } from "./opening.tsx";
 import { OnePage } from "./page/index.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
@@ -145,9 +146,11 @@ function Inside({ space }: { space: Space }) {
     <SpaceContext value={space}>
       <GoingContext value={going}>
         <TellingContext value={telling}>
+          <Openings>
           <Frame at={at} adds={<NewPage />} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
             {drawn(place)}
           </Frame>
+          </Openings>
           <Toast said={said} onEnd={() => setSaid(undefined)} />
         </TellingContext>
       </GoingContext>

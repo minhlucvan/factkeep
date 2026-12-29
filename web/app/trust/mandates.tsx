@@ -50,7 +50,7 @@ export function WaitingMandate({ one, inner }: { one: MandateLine; inner: ReactN
   return (
     <li>
       {inner}
-      <Tile look={LOOKS.trust} />
+      <Tile look={LOOKS.mandate} />
       <Name one={one} />
       <span className="x">{one.approved === one.waits ? "It stopped, and needs a new yes" : one.approved === undefined ? `${who} made this mandate${from}` : `${who} changed this mandate${from}`}</span>
       {at > 0 && (
@@ -99,7 +99,7 @@ export function WithoutAsking({ all, why }: { all: readonly MandateLine[] | unde
           {(one, inner) => (
             <li key={one.mandate}>
               {inner}
-              <Tile look={LOOKS.trust} />
+              <Tile look={LOOKS.mandate} />
               <Name one={one} />
               <span className="x">
                 {one.without_giver ? (

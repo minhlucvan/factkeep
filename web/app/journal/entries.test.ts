@@ -83,7 +83,7 @@ test("two rows never have the same name for the page", () => {
 
 test("each act says where it was, as the side calls it", () => {
   const placeOf = (key: string) => rowsOf([entry({ pages: [page(key)] })], "people/ana", true)[0]?.place;
-  expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "People and agents", "", ""]);
+  expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "Members", "", ""]);
 });
 
 test("a page that changed says what changed in it", () => {

@@ -4,11 +4,11 @@ Agents suggest changes, and a person says yes or no. For some changes that is th
 
 A change that a mandate takes over is **accepted**. It is never called approved, because no person looked at it.
 
-You find all of this in the [app of the server](server.md#the-web-app), at the side, under "Policies and mandates". A mandate is also a folder among your pages, such as `mandates/tea-prices`, and opening it there leads to the same place.
+You find all of this in the [app of the server](server.md#the-web-app), at the side, under "Mandates". A mandate is also a folder among your pages, such as `mandates/tea-prices`, and opening it there leads to the same place.
 
 ## Say what you want
 
-1. Open "Policies and mandates" and press **Let something happen without asking**.
+1. Open "Mandates" and press **Let something happen without asking**.
 2. Write one sentence in your own words, for example "Take over prices from our suppliers, if they move by less than a fifth."
 3. An agent gets your sentence as a task and makes a mandate of it. If no agent can do it now, the page says so, and your sentence waits as a task.
 

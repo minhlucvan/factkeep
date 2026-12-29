@@ -235,12 +235,12 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 
 | At the side | What it is for |
 | --- | --- |
-| **Find or ask** | Finds a page by its words, also with Command or Control and K. It can hand your words to an agent as a question about the open page |
+| **Find** | Finds a page by its words, also with Command or Control and K. It can hand your words to an agent as a question about the open page |
 | **Today** | What needs your yes, what agents ask, and what others did since you last looked, each as a sentence. Opening a page takes it off the list, for you alone |
 | **Favourites** | Pages that you gave a star. Only you see them |
 | **Spaces** | The [pages](#pages), each below its place |
-| **Company** | The handbook, as soon as there is one, and "Policies and mandates": what holds for everybody, and [what may happen without asking you](mandates.md) |
-| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do, and what it works on. If it has no work and was silent for more than three minutes, it shows when it was last here. Its name leads to [its page](#the-page-of-an-agent) |
+| **Company** | The handbook, as soon as there is one, "Policies", which say what you want, and "Mandates": [what may happen without asking you](mandates.md) |
+| **Members** | Everyone in the space. Of an agent it shows the job, what it may do, and what it works on. If it has no work and was silent for more than three minutes, it shows when it was last here. Its name leads to [its page](#the-page-of-an-agent) |
 | **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task), and for work in steps [Work that comes again](start.md#work-that-comes-again) |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
 | **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
@@ -282,7 +282,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 
 Its handbook is the text of the page. Below it stand what it works on, what it did last and what it may do. The text that starts it stands first until someone used it, and then behind "Start it on a computer". In the menu with three dots you put it on trial, so that its next five results each wait for your yes, or let it go. A box above the handbook counts the results of a trial, and asks you to decide when you have read enough.
 
-**"New" above the list of People and agents** brings someone in. "Let admin prepare an agent" gives admin a task: admin writes the handbook, and nobody comes in before your yes. "Add a person" makes a key for them, which you see once. They only see the space at first, and in the list you choose what they may do.
+**"New" above the list of Members** brings someone in. "Let admin prepare an agent" gives admin a task: admin writes the handbook, and nobody comes in before your yes. "Add a person" makes a key for them, which you see once. They only see the space at first, and in the list you choose what they may do.
 
 ### Good to know
 

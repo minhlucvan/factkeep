@@ -50,6 +50,19 @@ kbd {
 .menu .bad {
   color: var(--bad);
 }
+.menu .who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 9px;
+}
+.menu .who b,
+.menu .who small {
+  display: block;
+}
+.menu .who small {
+  color: var(--soft);
+}
 .menu .foot {
   padding: 4px 9px;
   color: var(--soft);
@@ -295,4 +308,8 @@ kbd {
   .menu kbd {
     display: none;
   }
+}
+.set .button {
+  padding: 5px 12px;
+  font-size: 0.90625rem;
 }

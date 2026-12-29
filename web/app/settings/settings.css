@@ -1,0 +1,7 @@
+.settings-new {
+  margin: 14px 0;
+}
+/* The window says it already. */
+.settings-own .rest-part > h2 {
+  display: none;
+}

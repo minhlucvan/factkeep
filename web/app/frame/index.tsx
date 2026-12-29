@@ -5,4 +5,8 @@ export { Adds, NewProperty, PageMenu, type PageLook, type KindOfProperty, Star, 
 export { Waiting } from "./waiting.tsx";
 export { useFinder } from "./finding.tsx";
 export { addressOf, isApart, wayTo } from "./places.tsx";
+export { usePlaceActs, usePlaceMenu } from "./place-menu.tsx";
+export { footOf, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
 export { FoundLines } from "./found-lines.tsx";
+export { NewSpace } from "./account.tsx";
+export { SignOut, useSignOut } from "./me.tsx";

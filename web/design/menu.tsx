@@ -20,8 +20,8 @@ const placeOf = (at: MenuPlace) => (at === null || at instanceof HTMLElement ? a
 /** What one can do here. `trigger` is the button that opens it, and it has the keyboard again when it closes. A new `step`
  * says that other things stand in it now, and the keyboard goes to the first of them. Something else can open it too, with
  * `isOpen`, and `back` is what has the keyboard again then. `at` is where it stands if that is not the trigger, such as
- * after a right click, and `foot` is a quiet line at its end. */
-export function Menu({ trigger, groups, step = "", isOpen: isShown, at: where, foot, back, onChoose, onOpen }: { trigger?: ReactElement; at?: MenuPlace | undefined; foot?: ReactNode; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void; isOpen?: boolean; back?: () => HTMLElement | null | undefined }) {
+ * after a right click, `head` says above it whose menu it is, and `foot` is a quiet line at its end. */
+export function Menu({ trigger, groups, step = "", isOpen: isShown, at: where, head, foot, back, onChoose, onOpen }: { trigger?: ReactElement; at?: MenuPlace | undefined; head?: ReactNode; foot?: ReactNode; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void; isOpen?: boolean; back?: () => HTMLElement | null | undefined }) {
   const popup = useRef<HTMLDivElement>(null);
   const before = useRef(step);
   const isLed = useRef(false);
@@ -58,6 +58,12 @@ export function Menu({ trigger, groups, step = "", isOpen: isShown, at: where, f
       <Base.Portal>
         <Base.Positioner sideOffset={4} {...(where && { anchor: placeOf(where) })} align="start" collisionPadding={8} collisionAvoidance={{ side: "flip", align: "shift" }} className="above">
           <Base.Popup ref={keep} className="menu" finalFocus={goesBack}>
+            {head && (
+              <>
+                <div className="who">{head}</div>
+                <hr />
+              </>
+            )}
             {groups.map((group, at) => (
               <Fragment key={group.name ?? at}>
                 {at > 0 && !group.name && <Base.Separator render={<hr />} />}

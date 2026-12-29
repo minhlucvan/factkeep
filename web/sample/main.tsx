@@ -62,7 +62,7 @@ function Sample() {
         <Row look={LOOKS.shop} name="Shop" href="#shop" onOpen={go("Shop")} inside={{ isShown, onTurn: () => setShown(!isShown) }} />
         {isShown && <Row look={LOOKS.offer} name="Spring offer" href="#offer" onOpen={go("Spring offer")} depth={1} isHere />}
         <Row look={LOOKS.money} name="Money" href="#money" onOpen={go("Money")} isClosed />
-        <Row look={LOOKS.shop} name="A favourite with a name that is far too long" href="#long" onOpen={go("A favourite")} isFlat />
+        <Row look={LOOKS.shop} name="A favourite with a name that is far too long" href="#long" onOpen={go("A favourite")} />
       </Part>
       <Part id="tile" picture="milk">
         <Tile look={LOOKS.milk} isLarge /> <Tile look={{ ...LOOKS.milk, own: "🍵" }} isLarge />

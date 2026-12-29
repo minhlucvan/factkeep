@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import type { Places as Answer, Page as PageShown, PageAt } from "../../client/shapes.ts";
+import type { Places as Answer } from "../../client/shapes.ts";
+import { SignButton } from "../../design/button.tsx";
 import { Deep, DropLine, Row } from "../../design/row.tsx";
-import { LOOKS, lookOf } from "../looks.ts";
-import { folderAddress, pageOf, placeIn, placesIn, touchedBy } from "../questions.ts";
-import { goesToo } from "../trash/index.tsx";
+import { lookOf } from "../looks.ts";
+import { folderAddress, placeIn, placesIn } from "../questions.ts";
 import { usePlace } from "../place.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { isMandate, mandateAddress, namesIn, whyOf } from "../words.ts";
+import { useAnswer, useGoing, useOpening, useSpace, type Place } from "../using.tsx";
+import { isMandate, mandateAddress, mandateAt, namesIn } from "../words.ts";
 import { useOrdering, type Moves, type Over } from "./ordering.ts";
-import { PageMenu } from "./tools.tsx";
+import type { OnePlace } from "./place-items.ts";
+import { usePlaceMenu } from "./place-menu.tsx";
 
 type Listed = Answer["places"][number];
 
@@ -22,13 +23,18 @@ const COMPANY = "handbook";
 const SKILLS = "skills";
 /** What people want from agents. Its page is a list of its own, which leads to all that lies here. */
 const POLICIES = "policies";
-/** Folders with what agents may do without asking. They stand on the page of the policies. */
+/** Folders with what agents may do without asking. They have a page of their own too. */
 const MANDATED = "mandates";
-/** What is no page of the space: "Company" and "Skills" have a place of their own at the side, and agents stand under
- * "People and agents". */
+/** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "Members". */
 export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, SKILLS, "agents"].includes(key);
+const OWN: Readonly<Record<string, string>> = { [POLICIES]: "/trust", [MANDATED]: "/trust?mandates" };
 /** Where the way at the top leads for a place above. */
-export const wayTo = (key: string): string => (key === POLICIES || key === MANDATED ? "/trust" : folderAddress(key));
+export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
+/** Which place of the space is open now, also one that has a page of its own. */
+export function hereOf({ path, query }: Pick<Place, "path" | "query">): string | null {
+  if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
+  return path.startsWith("/trust/") ? mandateAt(path.slice("/trust/".length)) : placeIn(path, query);
+}
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -71,7 +77,7 @@ function Part({ place, after, before, most, depth, next, onMore, wasShown = fals
   const isHere = ({ key }: Listed, at: number) => (isAll || at < most - before) && !(place === "" && isApart(key));
   const { shown, over, movesOf } = useOrdering({ place, after, all: value?.places, isHere, nameOf, isTop: before === 0 });
   const { place: address } = useGoing();
-  const wanted = towards(place, placeIn(address.path, address.query));
+  const wanted = towards(place, hereOf(address));
   const isWantedShown = wasShown || wanted === null || shown.some(([{ key }]) => key === wanted);
   if (!value) return null;
   const { places, total } = value;
@@ -112,9 +118,11 @@ function Rest({ at, beside, left, depth, onMore }: { at: string | null; beside: 
   );
 }
 
-function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
+type ItemOwn = { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined };
+
+function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over }: ItemOwn) {
   const { place, link } = useGoing();
-  const here = placeIn(place.path, place.query);
+  const here = hereOf(place);
   const isAbove = here?.startsWith(`${key}/`) ?? false;
   // The pages of a collection are the rows of its views.
   const hasInside = below > 0 && !is_collection;
@@ -129,9 +137,10 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
   useEffect(() => {
     if (isNext) own.current?.querySelector("a")?.focus({ preventScroll: false });
   }, [isNext]);
+  const menu = useRowMenu({ key, name, isFolder: !page?.opens }, () => setShown(true));
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} isEmpty={!below} />} />
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(OWN[key] ?? addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} {...menu} />
       {isShown && hasInside && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
@@ -139,66 +148,68 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
   );
 }
 
-/** What one can do with a page from the side. It asks for the page only when it opens. */
-function RowMenu({ at, name, opens, isEmpty }: { at: string; name: string; opens: boolean; isEmpty: boolean }) {
-  const space = useSpace();
-  const { place, go } = useGoing();
-  const { say, tell } = useTelling();
-  const [isOpen, setOpen] = useState(false);
-  const { value: page, why } = useAnswer<PageShown>(isOpen && opens ? pageOf(at) : null);
-  const above = at.split("/").slice(0, -1).join("/");
-  const touched = touchedBy(at);
-  const now = placeIn(place.path, place.query) ?? "";
-  const trash = async (saw: number) => {
-    try {
-      const { version } = await space.act<PageAt>("/v1/do/page.trash", { key: at, saw }, touched);
-      const wasHere = now === at;
-      if (wasHere) go(above ? folderAddress(above) : "/today");
-      say({ says: "In the trash.", undo: () => void bringBack(version, wasHere) });
-    } catch (error) {
-      tell(whyOf(error));
-    }
+/** What stands in Company. Factkeep itself reads these places, so they stay where they are. */
+const FIXED: readonly string[] = [COMPANY, POLICIES, MANDATED, SKILLS];
+
+/** The dots, the plus and the right click of a row. All of them open the one menu of the list. */
+export function useRowMenu(one: OnePlace, onNew?: () => void) {
+  const open = usePlaceMenu();
+  const { role } = useSpace().me;
+  const { newPage } = useOpening();
+  const { go } = useGoing();
+  const { key, name } = one;
+  const asked = { ...one, isFixed: FIXED.includes(key), isMandate: isMandate(key) };
+  const makes = () => {
+    // A mandate begins with a sentence, and stands in the list only after a yes.
+    if (key === MANDATED || isMandate(key)) return go("/trust?new");
+    onNew?.();
+    newPage(key);
   };
-  // The server refuses if someone else changed the page meanwhile, and says so.
-  const bringBack = async (saw: number, wasHere: boolean) => {
-    try {
-      await space.act("/v1/do/page.restore", { key: at, saw }, touched);
-      if (wasHere) go(folderAddress(at));
-    } catch (error) {
-      tell(whyOf(error));
-    }
+  return {
+    more: (
+      <>
+        <SignButton
+          isInRow
+          sign="dots"
+          name={`More for ${name}`}
+          aria-haspopup="menu"
+          onClick={({ currentTarget }) => {
+            // The button goes when the mouse leaves its row, so the menu keeps only the place where it was.
+            const { left, bottom } = currentTarget.getBoundingClientRect();
+            open({ ...asked, at: { x: left, y: bottom + 2 }, back: currentTarget.closest(".row")?.querySelector("a") ?? null });
+          }}
+        />
+        {role !== "read" && onNew && <SignButton isInRow sign="plus" name={key === MANDATED ? "New mandate" : `New page in ${name}`} onClick={makes} />}
+      </>
+    ),
+    onMenu: (event: MouseEvent<HTMLElement>) => {
+      event.preventDefault();
+      const link = event.currentTarget.querySelector("a");
+      // The key for a menu has no place of its own.
+      const isByKey = event.clientX === 0 && event.clientY === 0;
+      open({ ...asked, at: isByKey ? link : { x: event.clientX, y: event.clientY }, back: link });
+    },
   };
-  const { me } = space;
-  const reason = me.role === "read" ? "You can read this page, but not change it." : isMandate(at) && !opens ? "This is a mandate. Open it to pause or change it." : !opens ? "There is no text here that could go to the trash." : why !== undefined ? whyOf(why) : page && !page.writes ? "You can read this page, but not change it." : undefined;
-  const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(page && goesToo(page, isEmpty)) }];
-  return <PageMenu of={name} more={more} {...(reason && { says: reason })} onOpen={setOpen} onMore={() => page && void trash(page.newest)} />;
 }
 
-/** A folder with a view, as soon as something stands in it. */
-export function Skills() {
-  const { place, link } = useGoing();
+const NAMES: Readonly<Record<string, string>> = { [COMPANY]: "Handbook", [POLICIES]: "Policies", [MANDATED]: "Mandates", [SKILLS]: "Skills" };
+/** What holds for everybody: the handbook, the policies, the mandates, and what every agent can do. Policies and mandates
+ * stand there before the first of them, because this is where one makes them. */
+export function Company() {
   const { value } = useAnswer<Answer>(placesIn(""));
-  const one = value?.places.find(({ key }) => key === SKILLS);
-  if (!one) return null;
-  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={placeIn(place.path, place.query) === SKILLS} />;
-}
-
-/** What holds for everybody: the handbook, as soon as there is one, and the policies with what always needs a person. */
-export function Handbook() {
-  const { place, link } = useGoing();
-  const { value } = useAnswer<Answer>(placesIn(""));
-  const one = value?.places.find(({ key }) => key === COMPANY);
-  const here = placeIn(place.path, place.query);
   if (!value) return null;
+  const shown = FIXED.flatMap((key) => {
+    const one = value.places.find((one) => one.key === key);
+    return one ? [one] : key in OWN ? [{ key, page: null, below: 0, is_collection: false, written: null } satisfies Listed] : [];
+  });
   return (
     <>
       <h2>Company</h2>
-      {one && (
-        <ul>
-          <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
-        </ul>
-      )}
-      <Row look={LOOKS.trust} name="Policies and mandates" {...link("/trust")} isHere={place.path === "/trust" || place.path.startsWith("/trust/") || here === POLICIES || (here?.startsWith(`${POLICIES}/`) ?? false)} />
+      <ul>
+        {shown.map((one) => (
+          <Item key={one.key} one={one} name={one.page?.title ?? NAMES[one.key] ?? one.key} depth={0} />
+        ))}
+      </ul>
     </>
   );
 }

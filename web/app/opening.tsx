@@ -1,0 +1,56 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { beginPage } from "./page/index.tsx";
+import { coming } from "./page/coming.ts";
+import { copyPage } from "./page/making.ts";
+import { folderAddress } from "./questions.ts";
+import { OpeningContext, useGoing, useSpace, useTelling, type Opening, type SettingsPart } from "./using.tsx";
+import { whyOf } from "./words.ts";
+
+/** Few people come here, so it is no part of the first load. */
+const useSettings = coming(() => import("./settings/index.tsx"));
+
+/** Says how the app opens what more than one of its parts needs, so that none of them has to know the others. */
+export function Openings({ children }: { children: ReactNode }) {
+  const space = useSpace();
+  const { go } = useGoing();
+  const { say, tell } = useTelling();
+  const [part, setPart] = useState<SettingsPart>();
+  const { part: settings, why } = useSettings(part !== undefined);
+  useEffect(() => {
+    if (why === undefined) return;
+    setPart(undefined);
+    tell("The settings did not come. Load the page again.");
+  }, [why, tell]);
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => {
+      if (event.key !== "," || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      setPart((now) => (now ? undefined : "look"));
+    };
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
+  const opening = useMemo<Opening>(() => {
+    const failed = (error: unknown) => tell(whyOf(error));
+    return {
+      settings: (at = "look") => setPart(at),
+      newPage: (at) =>
+        void beginPage(space, "page", at).then(({ key, why }) => {
+          go(folderAddress(key));
+          if (why !== undefined) failed(why);
+        }, failed),
+      copy: (key) =>
+        void copyPage(space, key).then(({ key: made, title, isLost }) => {
+          go(folderAddress(made));
+          say({ says: isLost ? "Nobody can tell what some of its words say now. The copy has them as they were written." : `This is ${title}.` });
+        }, failed),
+    };
+  }, [space, go, say, tell]);
+  return (
+    <OpeningContext value={opening}>
+      {children}
+      {part && settings && <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />}
+    </OpeningContext>
+  );
+}

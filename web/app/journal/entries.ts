@@ -93,7 +93,7 @@ export function rowsOf(entries: readonly JournalEntry[], me: string, isAll: bool
 function placeOf(key: string): string {
   const [first] = parents(key);
   // Agents are no pages for a person, and stand under this name at the side.
-  if (first === "agents") return "People and agents";
+  if (first === "agents") return "Members";
   return first ? placeName(first) : "";
 }
 

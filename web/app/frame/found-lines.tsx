@@ -38,7 +38,7 @@ export function FoundLines({ found }: { found: Found["found"] }) {
 export function liesIn(key: string, names: Readonly<Record<string, string>> = {}): string | undefined {
   const above = parents(key).at(-1);
   if (above === undefined) return undefined;
-  return above === "agents" || above === "people" ? "People and agents" : (names[above] ?? placeName(above));
+  return above === "agents" || above === "people" ? "Members" : (names[above] ?? placeName(above));
 }
 
 /** What was found while someone types: only the name of each page and of the one above it. */

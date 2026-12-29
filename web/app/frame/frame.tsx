@@ -38,13 +38,17 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   useEffect(() => {
     // The keys that people know from other programs. A second time they close it.
     const listen = (event: KeyboardEvent) => {
+      if (event.key === "\\" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        return turn();
+      }
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
       setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 }));
     };
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
-  }, []);
+  }, [turn]);
 
   return (
     <SideContext value={context}>
@@ -58,7 +62,7 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
             }}
           >
             {context.isAbove && <div className="beside" onClick={hide} />}
-            <SideList onHide={hide} onFind={() => find()} adds={adds} />
+            <SideList onFind={() => find()} adds={adds} />
           </div>
         )}
         <main id="main">
