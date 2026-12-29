@@ -49,6 +49,7 @@ test("below its title stand the page and whoever asked, but not what the list sa
   expect(underOf(one, "people/ana", (key) => (key === "trials" ? "Trials" : key))).toBe("Trials, asked by Tom");
   expect(underOf({ ...one, asked_by: "people/ana" }, "people/ana", () => "Trials", "trials")).toBe("");
   // Where it may write, if that is another place.
+  expect(underOf({ ...one, state: "open", blocked_by: ["sys/tasks/a", "sys/tasks/b"] }, "people/ana", () => "Trials")).toBe("begins after 2 other tasks, Trials, asked by Tom");
   expect(underOf({ ...one, scope: "trials" }, "people/ana", () => "Trials")).toBe("Trials, asked by Tom");
   expect(underOf({ ...one, scope: "prices/energy" }, "people/ana", () => "Trials")).toBe("Trials, in Prices / Energy, asked by Tom");
 });

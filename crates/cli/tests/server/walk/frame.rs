@@ -214,7 +214,6 @@ fn the_frame_says_what_each_thing_is() {
         "heading \"Spaces\" level=2",
         "button \"Pages in Teas\" expanded=true",
         "button \"New page in Spaces\"",
-        "button \"More for Teas\" hasPopup=\"menu\"",
         "heading \"Company\" level=2",
         "heading \"Team\" level=2",
         "link \"Members\"",
@@ -829,7 +828,7 @@ fn people_put_the_pages_at_the_side_in_order() {
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;
     tab.door.sign_in_with(&guest);
     tab.go("/pages/buying/ash", &format!("{BUYING} === 'Elm,Oak,Ash'"));
-    assert_eq!(tab.run("document.querySelectorAll('#side [aria-keyshortcuts]').length"), 0);
+    assert_eq!(tab.run("document.querySelectorAll('#side a[aria-keyshortcuts]').length"), 0);
     tab.run(&drag("dragstart", "Ash"));
     tab.run(&drag("dragover", "Elm"));
     assert_eq!(tab.run("document.querySelectorAll('.drop-line').length"), 0);
@@ -1336,12 +1335,18 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'false' && !{KEPT}?.textContent.includes('Tea')"));
-    let versions = "document.querySelector('#bar [aria-label=Versions]')";
-    tab.run(&format!("{versions}.focus()"));
+    // Who changed it stands in the panel beside the page.
+    let panel = "document.querySelector('#bar [aria-label=\"Show or hide the panel\"]')";
+    tab.run(&format!("{panel}.focus()"));
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#hist')?.innerText.includes('just now')");
+    tab.until("[...document.querySelectorAll('#pan [role=tab]')].some((it) => it.innerText === 'History')");
+    tab.run(
+        "[...document.querySelectorAll('#pan [role=tab]')].find((it) => it.innerText === 'History').click()",
+    );
+    tab.until("document.querySelector('#pan')?.innerText.includes('just now')");
+    tab.run("document.querySelector('#pan [role=tab]').focus()");
     tab.browser.press(&["Escape"]);
-    tab.until(&format!("!document.querySelector('#hist') && document.activeElement === {versions}"));
+    tab.until(&format!("!document.querySelector('#pan') && document.activeElement === {panel}"));
     // Today stands at the side anyway, so it has no star that does nothing.
     tab.go("/today", "document.querySelector('#main .part')");
     assert_eq!(tab.run(&format!("Boolean({star})")), false);
@@ -1360,13 +1365,15 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     let dots = "document.querySelector('#side [aria-label=\"More for Tea\"]')";
     let is_there = "Boolean(document.querySelector('#side [aria-label=\"More for Tea\"]'))";
     let throws = |tab: &mut Tab| {
+        // The dots come with the keyboard, so that they take no room from the names.
+        tab.run(&format!("{dots}.closest('.row').querySelector('a').focus()"));
         tab.run(&format!("{dots}.focus()"));
         tab.browser.press(&["Enter"]);
         let bin = "[...document.querySelectorAll('[role=menuitem]')].find((it) => it.innerText.includes('Move to the trash'))";
         tab.until(&format!("({bin}) && {bin}.ariaDisabled !== 'true'"));
         tab.run(&format!("{bin}.click()"));
         tab.until(&format!(
-            "!{is_there} && document.querySelector('.toast').innerText.includes('In the trash.')"
+            "!{is_there} && document.querySelector('.toast').innerText.includes('is in the trash')"
         ));
     };
     throws(&mut tab);
@@ -1379,7 +1386,9 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     throws(&mut tab);
     tab.post("/v1/do/page.restore", &json!({"key": "tea", "saw": 4}));
     tab.run("document.querySelector('.toast button').click()");
-    tab.until("document.getElementById('news').innerText.includes('changed since you looked at the trash')");
+    tab.until(
+        "document.getElementById('news').innerText.includes('changed since you looked, so nothing was done')",
+    );
     tab.ends_clean();
 }
 

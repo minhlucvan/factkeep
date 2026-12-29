@@ -131,6 +131,11 @@ export class Wire {
     return this.#post<Value>(path, body);
   }
 
+  /** What is stored, as the bytes that it is. */
+  async file(path: string): Promise<Blob> {
+    return (await this.#send(this.#space + path, {})).blob();
+  }
+
   /** Sent twice, it is done once: the server sees that the new value stands there already. */
   setField(key: string, { name, was, now }: SetField): Promise<Reply> {
     return this.#act(key, () => this.#post<FieldSet>("/api/page/field", { key, name, was, now }));

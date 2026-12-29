@@ -233,6 +233,11 @@ Every address of a page SHALL be drawn by the web app, also those of before. The
 - **WHEN** a person opens it
 - **THEN** after the words of its handbook they read whether it may write, and what each of its tools may do, before they say yes
 
+#### Scenario: A page or a file that is no text
+- **GIVEN** a page of HTML that an agent made, a picture, and a file of Excel
+- **WHEN** a person opens each
+- **THEN** the page stands in a closed frame without scripts, forms or network, the picture is shown, the file is named with its type and size and can be downloaded, and no yes can be given before what can be shown stands there
+
 #### Scenario: What a folder brings in
 - **GIVEN** a newer rule of a folder on a computer
 - **WHEN** a person opens it

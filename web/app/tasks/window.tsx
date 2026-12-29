@@ -121,14 +121,14 @@ function Inside({ story: { line, task }, acts, called, onClose }: Omit<Own, "nam
           </Button>
         )}
         <a
-          className="button line"
+          className={asks === undefined ? "button line" : "button main"}
           href={whole.href}
           onClick={(event) => {
             whole.onOpen(event);
             if (event.defaultPrevented) onClose();
           }}
         >
-          All that happened
+          {asks === undefined ? "All that happened" : "Answer it"}
         </a>
         {may && (
           <Button onClick={() => void acts.open(line)}>

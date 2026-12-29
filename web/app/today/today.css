@@ -42,7 +42,7 @@
 
 /* The approved Today of 29 December 2026: the days, what waits, and the screen that goes through it. */
 .today > .soft:first-child {
-  margin-block: 2px 0;
+  margin-block: -5px 0;
 }
 .week {
   display: flex;

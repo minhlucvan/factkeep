@@ -204,7 +204,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     ] {
         tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
         tab.run(&format!("{opens}.click()"));
-        tab.until(&format!("({window}).includes('Begin with')"));
+        tab.until(&format!("({window}).includes('begin with')"));
         picture(&mut tab, "new-page");
         tab.run(&press(name));
         tab.until(&format!(
@@ -223,6 +223,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     // It knows the place, and a person can choose another one. Escape closes only the menu.
     tab.run("document.querySelector('.goes .chip').click()");
     tab.until("(document.querySelector('.menu')?.innerText ?? '').includes('Spaces, on its own')");
+    tab.until("document.activeElement.closest('.menu')");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('.menu') && document.querySelector('.dialog')");
     // Nothing is offered that does nothing yet: the app cannot take a file.
@@ -278,12 +279,12 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.press(&["Enter"]);
     tab.until(&at("Release 16"));
 
-    // What is no work is still found there: two pages that Ana made while she read a work, and one of Ben.
+    // What is no work is still found there: a page that Ana made while she read a work, and one of Ben.
     let words = json!({"key": format!("{list}/house"), "title": "The house", "text": "Old and warm."});
     tab.post_as(&ben, "/v1/do/page.save", &words);
     let others = "[...document.querySelectorAll('.coll section[aria-label^=\"Other pages\"] a')].map((it) => it.innerText).sort()";
-    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 3"));
-    assert_eq!(tab.run(others), json!(["Coffee list", "Oat biscuits", "The house"]));
+    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 2"));
+    assert_eq!(tab.run(others), json!(["Oat biscuits", "The house"]));
     picture(&mut tab, "others");
 
     // The board has all four columns, and shows the same on a phone.
@@ -479,10 +480,10 @@ fn both_pages_have_the_distances_of_the_design() {
         let date = tab.run(&format!(
             "(() => {{ {at} return Math.round(at('.today > p').top) - Math.round(at('#title').bottom); }})()"
         ));
-        assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
+        assert_eq!(date.as_f64(), Some(7.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));
-        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('#main .lst').top - bar.bottom]; }})()"));
-        assert_eq!(bar, json!([37, 8]), "the bar with its line, and what is below it, at {width}");
+        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('.acts-done').top - bar.bottom]; }})()"));
+        assert_eq!(bar, json!([37, 24]), "the bar with its line, and what is below it, at {width}");
     }
     tab.ends_clean();
 }

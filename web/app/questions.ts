@@ -9,6 +9,8 @@ export const AGENTS = "/v1/team/agents {}";
 export const BRIEFS = "/v1/briefs";
 export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
+/** The folders on computers of which something comes in, each with its rule. */
+export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
 /** The texts that begin the work of an agent. */
@@ -35,7 +37,8 @@ export const pageOf = (key: string, version?: number): string => `/api/page?${ne
 /** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
 export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
-export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
+/** Without a version, the newest. */
+export const reviewOf = (key: string, version?: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, ...(version && { version: String(version) }), ...(since && { since: String(since) }) })}`;
 /** One value of a page: who wrote it, from what, and what stood there before. */
 export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */

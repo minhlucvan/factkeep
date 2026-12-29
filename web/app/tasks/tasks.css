@@ -502,6 +502,11 @@
   .tl {
     flex-wrap: wrap;
   }
+  .tr .came {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .tr {
     flex: 1 0 100%;
     flex-wrap: wrap;

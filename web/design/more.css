@@ -603,14 +603,22 @@ body:not(:has(#side)) {
   padding: 14px 6px 3px;
   font-size: 0.78125rem;
 }
-#side h2 .ib {
-  margin-block: -6px;
+.side-head {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.side-head h2 {
+  flex: 1;
+}
+.side-head .ib {
+  margin-block: 5px -6px;
   margin-inline-start: auto;
   padding: 3px;
   opacity: 0;
 }
-#side h2:hover .ib,
-#side h2 .ib:focus-visible {
+.side-head:hover .ib,
+.side-head .ib:focus-visible {
   opacity: 1;
 }
 #side .row .ad:hover {
