@@ -40,6 +40,18 @@ So all of it has a home, an author, a time and a rule for who may read it. **Wha
 
 **Many other doors do not ask yet,** first of all the plain reads of the store and `renew`. `verification.md` has the list. They belong to `keep-one-tree`, 5.3 to 5.8, and no wall may be set before.
 
+## What the messages to an agent can carry
+
+From the session that builds DeepAgent, on 29 December 2026:
+
+- The answer is no message of its own. It is the text in the state `done` of the message that it answers, so each message has at most one answer. One that was lost says why, and is not given again by itself.
+- Only words, up to 20,000 characters, with no field for a page or a quote. So what is about a page goes into a thread.
+- An agent cannot begin. By itself it writes only a Stop, with its reason.
+- Stop, go on, off and on stand in the same list. The conversation shows each as one quiet line.
+- At most 20 messages wait for one agent. One that is turned off refuses words, and one that is only stopped goes on when somebody writes. The box says both before one sends.
+- `GET /v1/messages` gives the newest 100 and `more`, and no way to the older ones. They are stored. **To lose nothing, it needs a way back,** which is task 1.5.
+- Everyone who may read the space reads all messages of an agent, whoever wrote them. The box says so.
+
 ## The box
 
 `H` or "Ask or give a job" opens it from anywhere. It is the box that `use-by-keyboard` plans, and there is only one.
@@ -137,7 +149,15 @@ The conversation of a team is what was said to its page. The answers stand in th
 
 ## Limits
 
-- **An agent does not remember other pages.** It gets what was said before in this thread (`so_far`), and not the whole conversation. So "as you said yesterday" can miss. To give it more would need a rule for what may go from one page to another, and costs tokens each time. **The app says so where one writes,** and not only the docs. In the box and below a conversation stands: "stock knows what was said in this thread, and not your other conversations." Without a thread, at the first words about something: "This is new to stock. Say all that it needs." It is a quiet line and no window. It stands there each time, because one forgets it.
+- **What an agent remembers depends on how it runs,** and the app says it where one writes, as a quiet line each time:
+
+  | Agent | Remembers | The line |
+  | --- | --- | --- |
+  | without a harness | We give it what was said before in this thread (`so_far`). What its own program keeps, we do not know | "stock gets what was said in this thread. Say what else it needs." |
+  | of DeepAgent | Its messages and tasks go on in one lasting session, **for all people who write to it.** If that cannot be brought back, it begins anew | "builder remembers what everyone here told it, and can forget." |
+
+  To give an agent more would need a rule for what may go from one page to another, and costs tokens each time.
+- **A memory for all people is a way around a wall.** What an agent of DeepAgent read or heard for one person can come up in its answer to another. Part 0 checks what goes in, and cannot hold this. No page can be closed today, so nothing leaks. Before the first wall it needs a decision, such as a session for each circle of readers, or that such an agent reads only what all who may write to it can read. It belongs to `keep-one-tree`.
 - An agent whose program does not run does not answer. The entry says so, as comments do today.
 - Answers can take minutes.
 

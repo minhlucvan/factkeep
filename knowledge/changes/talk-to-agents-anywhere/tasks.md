@@ -18,6 +18,7 @@ First, and by itself. It changes nothing that people see, because no page can be
 - [ ] 1.2 `GET /v1/conversation`: threads, messages, tasks and reviews of one agent and one person, and "Everyone". The scenarios for two people first, on each address
 - [ ] 1.3 Measured with 10,000 entries, and only then the screen
 - [ ] 1.4 The tab "Conversation" at an agent, with a reply that stands under its page
+- [ ] 1.5 A way back to messages older than the newest 100
 
 ## 2. Ask from anywhere
 
@@ -27,7 +28,7 @@ First, and by itself. It changes nothing that people see, because no page can be
 - [ ] 2.4 A question without a page, for agents with and without a harness
 - [ ] 2.5 `H` on a task gives it to someone
 - [ ] 2.6 A reply without a name goes on with the agent that spoke last, and one can take the name out
-- [ ] 2.7 What the agent knows of what was said, as one line where one writes
+- [ ] 2.7 What the agent remembers, as one line where one writes, for agents with and without a harness
 
 ## 3. What is new
 

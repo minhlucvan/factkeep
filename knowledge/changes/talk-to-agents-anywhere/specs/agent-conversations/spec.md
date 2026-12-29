@@ -66,15 +66,21 @@ An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a
 - **WHEN** the person who asked looks at the thread
 - **THEN** it says that the agent may not read the page any more
 
-### Requirement: The box says what the agent knows
+### Requirement: The box says what the agent remembers
 
-Where a person writes to an agent, the app SHALL say in plain words which part of what was said the agent gets.
+Where a person writes to an agent, the app SHALL say in plain words what the agent gets of what was said before, and whether it remembers what others told it.
 
-#### Scenario: A question on another page
+#### Scenario: An agent that gets only the thread
 
-- **GIVEN** a person who talked with an agent on one page and now asks it on another
-- **WHEN** they write in the box
-- **THEN** it says that the agent does not know their other conversations
+- **GIVEN** an agent without a harness, with whom a person talked on another page
+- **WHEN** they write to it in the box
+- **THEN** it says that the agent gets what was said in this thread
+
+#### Scenario: An agent with one memory for all
+
+- **GIVEN** an agent that a harness runs in one lasting session
+- **WHEN** a person writes to it in the box
+- **THEN** it says that the agent remembers what everyone here told it, and can forget
 
 ### Requirement: The box says what it is about
 
@@ -111,6 +117,12 @@ Each agent and each team SHALL have one conversation with a person: the question
 
 - **WHEN** Ana replies to an answer there
 - **THEN** the reply stands in the thread under that page too, and is stored once
+
+#### Scenario: More messages than one answer holds
+
+- **GIVEN** an agent with 250 messages
+- **WHEN** a person goes back in the conversation
+- **THEN** they reach the first one
 
 #### Scenario: The thread was resolved
 
