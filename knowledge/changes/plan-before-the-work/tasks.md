@@ -1,6 +1,6 @@
 # Tasks
 
-The owner has not said yes to the drawing yet. Nothing starts before that.
+The owner saw the drawing and said on 30 December 2026: "ok, after that we gonna have a task, assign to the agent and a plan to review and approve, give it a go". Part 1 starts now. Part 2 waits for the address for bytes, and part 3 for part 2.
 
 ## 1. A plan under a task
 
