@@ -110,4 +110,4 @@ test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 - **`factkeep-app`, `factkeep-team`, `factkeep-review` and `factkeep-server` were not compiled with it,** and their new tests never ran, neither red nor green. When there is a slot, run the new tests first against the code of before, and keep that output here.
 - Its small part in the core and the contract was compiled: 431 and 93 unit tests passed. The core test `a_kind_that_was_wrong_before_can_still_be_changed` was written together with its code, so it was never seen red.
-- What happens to the yes of a rule or a check when its kind gets another address was not looked at in a run. From reading, the marks stay at the old address, so both would wait for a new yes.
+- **A kind gets another address: written as a test and never run.** From reading, `act_for_kinds` finds the marks at the old address, `Team::kind` finds no kind there, and the rule does nothing without a word. `a_yes_goes_along_with_its_kind` in `crates/team/tests/kind_rules.rs` asks only what 0.2.0 has too, so it can run there. `a_new_kind_at_an_old_address_has_no_yes` should be green before and after the repair.

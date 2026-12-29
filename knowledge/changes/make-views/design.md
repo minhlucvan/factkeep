@@ -302,7 +302,8 @@ holds = "State != \"Done\" or not empty(Release)"
 
 - **An agent may add a check, and it waits for a yes,** as a rule does. Else an agent could keep a team from writing. Only a person changes one or takes it away.
 - **The yes stands beside those of the rules,** in the marks of the kind under `check:` and the id. A sentence with such an id gets no yes, or a yes to a harmless sentence could count for a check.
-- **It stays when that person may no longer approve.** A rule and a mandate stop then, because they act with the right of that person. A check gives nobody more than they had.
+- **It stays when that person may no longer approve.** That differs from a rule and a mandate, and here is why. Those two act: they make tasks, or let a change count, with the right of whoever said yes. Without that right nothing may happen in their name. A check does nothing and lets nobody do more. It only refuses, so it gives no right that could be lost. If it stopped, a kind would lose its order because somebody left the team, and nobody would see it. Another person who may approve can take it away.
+- **A yes goes along when its kind gets another address,** for rules and for checks. A new kind at the old address has none.
 - **Whoever writes a kind past the app** must write it as it is stored, with ids, type and unit. The answer says how. Nothing is rewritten in silence. The app does that for people.
 - **A kind that was wrong before can still be changed,** for example if the kind that it adds up is gone. Only its formulas, sums and checks must then stay as they were.
 - **Two people can each change one kind at the same moment** and so make a circle that neither write shows. So the reckoning itself must end in a circle too, and say so.
@@ -357,6 +358,8 @@ Rejected: a lock in the server, because two programs can use one store. Rejected
 - **What is hidden is not counted.** The view says "of what you may see" if the reader has no right to a whole place that it names. It gives no number of what is hidden.
 - **A worked-out value follows the same rule,** so Kept can differ between two people. A rule or a mandate that uses it takes the rights of whoever gave the yes.
 - **An answer that is kept** is kept for one set of rights, and is dropped when a page in it or a right changes.
+- **Views ask one function for the worked-out values of a kind:** it takes the reader, the kind and the pages, and gives each value by the id of its property, with its unit, what was left out and whether it was rounded. The pages below a sum are filtered for that reader first, and only then counted. That holds for each step of a sum of sums, so a sum never takes the kept answer of another reader.
+- **The index keeps only what stands on one page,** and sums in it only beside the set of rights that they were made for. The key of a kept answer has the whole set in it, so a reader with other rights cannot meet it. If the rights of a reader are not known, nothing kept is used.
 
 ## Who can do what
 

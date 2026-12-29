@@ -32,6 +32,8 @@ over_both! {
     a_kind_that_comes_with_factkeep
     words_of_others_are_quoted
     a_stopped_agent_gets_the_task_and_stays_stopped
+    a_yes_goes_along_with_its_kind
+    a_new_kind_at_an_old_address_has_no_yes
     a_check_has_a_yes_of_its_own
 }
 
@@ -453,6 +455,40 @@ fn a_stopped_agent_gets_the_task_and_stays_stopped<S: Store>(world: World<S>) {
     let talk = block_on(world.team.messages(&ana(), &MessagesAsk { agent: key(name), open: false })).unwrap();
     assert!(talk.halted.is_some(), "only a person lets it go on, and its runner asks this before each task");
     assert_eq!(talk.messages.len(), 1, "a task is no message to it");
+}
+
+/// Scenario: kind-actions: A kind gets another address
+fn a_yes_goes_along_with_its_kind<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    assert_eq!(acts(&world), KindsActed::default());
+    world.move_page(KIND, "types/sort");
+    let approved = block_on(world.team.approved_rules(&[key("types/sort")])).unwrap();
+    assert_eq!(approved.values().map(std::collections::BTreeMap::len).sum::<usize>(), 1, "the yes is gone");
+    // The page still says `variety`, and that address leads on.
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world).made.len(), 1, "the rule stopped, and nobody is told");
+    assert_eq!(acts(&world), KindsActed::default(), "one case acts once");
+}
+
+/// Scenario: kind-actions: A new kind stands at the old address
+fn a_new_kind_at_an_old_address_has_no_yes<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    let views = world.get(VIEWS).unwrap().fact;
+    world.move_page(KIND, "types/sort");
+    let text = Fact::new(made(KIND, None, "Another one.\n").artifact, Kind::Asserted, Status::Proposed);
+    let writes = [(KIND, text), (VIEWS, views)];
+    let expected =
+        writes.iter().map(|(name, _)| factkeep_contract::Expected { key: key(name), version: None });
+    let expected = expected.collect();
+    let writes = writes
+        .into_iter()
+        .map(|(name, fact)| factkeep_contract::Write::new(key(name), fact).anew())
+        .collect();
+    block_on(world.team.write(&ana(), writes, expected)).unwrap();
+    page(&world, "varieties/krim", "stock: 120");
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world), KindsActed::default(), "nobody said yes to this kind");
 }
 
 /// Scenario: computed-values: A check that nobody approved

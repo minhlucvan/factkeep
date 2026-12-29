@@ -131,6 +131,19 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 - **WHEN** somebody changes the formula of Good
 - **THEN** the rule and the check stop until the next yes
 
+### Requirement: Each reader gets their own values
+A worked-out value SHALL count only pages that whoever asks may read, at each step of a sum of sums. A kept copy MUST NOT be used for a reader with other rights.
+
+#### Scenario: Two readers with different rights
+- **GIVEN** a batch of 300 g that Ana may read and Ben may not
+- **WHEN** Ana and then Ben open the Variety, and then the other way round
+- **THEN** only the sum of Ana has the 300 g, in both orders, and Ben is not told how much is hidden
+
+#### Scenario: A right is taken away
+- **GIVEN** Ben has just seen a sum
+- **WHEN** Ben may no longer read one of its pages, and opens it again
+- **THEN** the sum is without that page
+
 ### Requirement: Rules can wait for a worked-out value
 A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.
 

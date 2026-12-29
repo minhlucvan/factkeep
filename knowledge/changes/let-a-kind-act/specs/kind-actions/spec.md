@@ -111,3 +111,15 @@ A rule SHALL stop when whoever approved it may no longer approve, and MUST NOT c
 #### Scenario: A closed page
 - **WHEN** the case comes on a page that whoever said yes may not read
 - **THEN** nothing happens. If only the person whom it names may not read it, whoever said yes is told instead
+
+### Requirement: A yes belongs to the kind and not to its address
+A yes to a rule SHALL go along when a person gives its kind another address. A new kind at the address that was left MUST NOT have it.
+
+#### Scenario: A kind gets another address
+- **GIVEN** an approved rule for a stock below 100
+- **WHEN** a person gives the kind another address, and a stock falls to 90
+- **THEN** the rule makes its task, once
+
+#### Scenario: A new kind stands at the old address
+- **WHEN** somebody makes a kind with the same sentence and the same rule at the address that was left
+- **THEN** that rule does nothing until a person says yes to it
