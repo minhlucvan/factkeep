@@ -296,9 +296,9 @@ export type AtWork = {
   more: boolean;
 };
 
-/** `GET /api/agents/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
+/** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
 export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; computer: string | null; uses: Uses | null };
-/** `GET /api/offered`: the agents that come with the program. */
+/** `GET /v1/offers`: the agents that come with the program. */
 export type Offered = { offers: { name: string; about: string; handbook: string }[] };
 
 /** `POST /v1/team/beginning`: how far a new space is with a folder that a team brings in. */

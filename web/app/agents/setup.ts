@@ -1,7 +1,5 @@
 import type { AgentSetup } from "../../client/shapes.ts";
 
-/** Where a person goes for each part of the setup. */
-export const setupAddress = (agent: string, part: "" | "read" | "window" = ""): string => `/${agent}?setup${part && `=${part}`}`;
 /** What a person types on their Mac. The address is there because that Mac may know no space yet. */
 export const commandOf = (agent: string, address: string): string => `factkeep runner setup ${agent} ${address}`;
 

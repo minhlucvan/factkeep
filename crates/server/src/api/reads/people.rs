@@ -14,10 +14,12 @@ use crate::Server;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, whole};
+use crate::api::reads::on;
 use crate::app::{self, KeyList, MemberList};
 use crate::caller::Caller;
 use crate::login::{self, Logins};
 use crate::members;
+use crate::offered::{self, AgentSetup, OfferList, SetupAsk};
 use crate::routes::{Answered, Json, Nothing};
 use crate::start::{self, Ways};
 use crate::trust::{self, Trust};
@@ -61,6 +63,20 @@ pub(crate) async fn agents(
         Ok(Agents { agents: agents.collect() })
     })
     .await
+}
+
+/// The agents that come with the program. They are the same in each space.
+pub(crate) async fn offers(RawQuery(query): RawQuery) -> Answered<OfferList> {
+    let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
+    Ok(Json(offered::look()))
+}
+
+pub(crate) async fn setup(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<AgentSetup> {
+    on(server, &caller, query, |server, caller, ask: &SetupAsk| offered::setup(server, caller, ask)).await
 }
 
 /// What of the policies cannot be read is named, because one of them could hold.

@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import type { Computer } from "../../client/shapes.ts";
-import { Box } from "../../design/box.tsx";
-import { Button } from "../../design/button.tsx";
-import { AGENTS } from "../questions.ts";
-import { toPage } from "../heights.ts";
-import { useSpace, useWords } from "../using.tsx";
-import { whyOf } from "../words.ts";
+import type { Computer } from "../client/shapes.ts";
+import { Box } from "../design/box.tsx";
+import { Button } from "../design/button.tsx";
+import { AGENTS } from "./questions.ts";
+import { toPage } from "./heights.ts";
+import { useSpace, useWords } from "./using.tsx";
+import { whyOf } from "./words.ts";
 
 export type Stage = "typing" | "asked" | "in" | "refused";
 

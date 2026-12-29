@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{Act, Artifact, At, Body, FileRef, Key, Record, Review, Seat, Version};
-use factkeep_review::{OnlyPeople, field};
+use factkeep_review::OnlyPeople;
 use factkeep_team::files::Hash;
-use factkeep_team::shapes::{Judge, Made, Push, Query};
+use factkeep_team::shapes::{Judge, Made, Push, Query, Uses};
 use factkeep_team::{approved_version, folder_of};
 use pollster::block_on;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 
 use crate::Server;
 use crate::app::may_review;
@@ -279,30 +279,58 @@ fn own_key(key: &str) -> Result<Key, Refused> {
     Key::parse(key).map_err(|error| Refused::invalid(error.to_string()))
 }
 
+/// The agents that come with the program.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct OfferList {
+    offers: Vec<OfferShown>,
+}
+
+/// An agent that a person can take.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct OfferShown {
+    name: &'static str,
+    /// What it does, in one line.
+    about: &'static str,
+    handbook: &'static str,
+}
+
 /// What comes with the program, each with its handbook.
-pub(crate) fn look() -> Value {
+pub(crate) fn look() -> OfferList {
     let all = OFFERS.iter().map(|offer| {
-        let handbook = offer.files.iter().find(|(name, _)| *name == HANDBOOK).map(|(_, text)| *text);
-        json!({"name": offer.name, "about": offer.about, "handbook": handbook})
+        let handbook = offer.files.iter().find(|(name, _)| *name == HANDBOOK);
+        let handbook = handbook.map(|(_, text)| *text).unwrap_or_default();
+        OfferShown { name: offer.name, about: offer.about, handbook }
     });
-    json!({"offers": all.collect::<Vec<_>>()})
+    OfferList { offers: all.collect() }
 }
 
 /// Which one to take, and what it is called here.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct TakeAsk {
+pub(crate) struct TakeOffer {
+    /// Its name in the list of offers.
     offer: String,
     /// Such as `scout`, which means `agents/scout`.
     name: String,
 }
 
+/// The new agent, which waits for a yes.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TookOffer {
+    key: Key,
+    version: Version,
+}
+
 /// Writes the handbook of a new agent. It waits for a yes like any other.
-pub(crate) fn take(caller: &Caller, TakeAsk { offer: wanted, name }: &TakeAsk) -> Result<Value, Refused> {
+pub(crate) fn take(
+    caller: &Caller,
+    TakeOffer { offer: wanted, name }: &TakeOffer,
+) -> Result<TookOffer, Refused> {
     may_write(&caller.who)?;
     let offer = offer(wanted).map_err(Refused::invalid)?;
     let name = name.trim().trim_start_matches("agents/");
     let key = own_key(&format!("agents/{name}"))?;
+    caller.must_see(&key)?;
     if !Stored::read(caller, &key)?.versions.is_empty() {
         let help = format!(
             "there is an agent `{key}` already, and its handbook stays as it is: choose another name"
@@ -311,14 +339,15 @@ pub(crate) fn take(caller: &Caller, TakeAsk { offer: wanted, name }: &TakeAsk) -
     }
     let files = offer.named(name).into_iter().map(|(file, text)| Ok((file.to_owned(), keep(caller, &text)?)));
     let version = write(caller, &key, None, files.collect::<Result<_, Refused>>()?)?;
-    Ok(json!({"key": key, "version": version}))
+    Ok(TookOffer { key, version })
 }
 
 /// An agent, and the version of its folder that the person read.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct BeginAsk {
+pub(crate) struct BeginAgent {
     agent: Key,
+    /// The version of its folder that you read.
     saw: Version,
     /// The bundle that shall run it, such as `plugins/dsh`. Without it, what its settings or its offer name.
     #[serde(default)]
@@ -326,29 +355,66 @@ pub(crate) struct BeginAsk {
 }
 
 /// The same, for an agent that goes into a window.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct WindowAsk {
+pub(crate) struct OpenAgent {
     agent: Key,
+    /// The version of its folder that you read.
     saw: Version,
 }
 
+/// The agent that this was about.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ThisAgent {
+    agent: Key,
+}
+
+/// Whose setup to look at.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SetupAsk {
+    /// The agent.
+    agent: Key,
+}
+
+/// How far the setup of an agent is.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AgentSetup {
+    agent: Key,
+    /// The newest version of its folder.
+    version: Option<Version>,
+    /// The version that a person said yes to.
+    approved: Option<Version>,
+    /// Whether it works by itself, and not in a window.
+    runs: bool,
+    /// Its handbook as it is after a yes.
+    handbook: Option<String>,
+    /// The computer that is ready for it.
+    computer: Option<String>,
+    /// What it may use there. Nothing until that computer tells it.
+    uses: Option<Uses>,
+}
+
 /// How far the setup of an agent is, for the page that follows it: what its computer told, and what a yes would be to.
-pub(crate) fn setup(server: &Server, caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let agent = own_key(&field(query, "agent").unwrap_or_default())?;
-    let stored = Stored::read(caller, &agent)?;
+pub(crate) fn setup(
+    server: &Server,
+    caller: &Caller,
+    SetupAsk { agent }: &SetupAsk,
+) -> Result<AgentSetup, Refused> {
+    caller.must_see(agent)?;
+    let stored = Stored::read(caller, agent)?;
     let files = stored.files();
     let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
-    let work = server.works.of(&caller.key.workspace, &agent, server.clock()());
-    Ok(json!({
-        "agent": agent,
-        "version": stored.newest(),
-        "approved": stored.approved,
-        "runs": named_in(&seat).is_some(),
-        "handbook": handbook(caller, &agent, &files)?,
-        "computer": work.computer,
-        "uses": work.uses,
-    }))
+    let work = server.works.of(&caller.key.workspace, agent, server.clock()());
+    Ok(AgentSetup {
+        agent: agent.clone(),
+        version: stored.newest(),
+        approved: stored.approved,
+        runs: named_in(&seat).is_some(),
+        handbook: handbook(caller, agent, &files)?,
+        computer: work.computer,
+        uses: work.uses,
+    })
 }
 
 /// The handbook as it is after the yes, so that nobody approves words that they could not read.
@@ -384,7 +450,10 @@ fn only_a_person(caller: &Caller) -> Result<(), Refused> {
 
 /// The one yes: to the program that runs it, to the round if it is admin, and to its folder. The folder comes last, so an
 /// agent of which only a part was written does not start.
-pub(crate) fn begin(caller: &Caller, BeginAsk { agent, saw, with }: &BeginAsk) -> Result<Value, Refused> {
+pub(crate) fn begin(
+    caller: &Caller,
+    BeginAgent { agent, saw, with }: &BeginAgent,
+) -> Result<ThisAgent, Refused> {
     only_a_person(caller)?;
     let (stored, mut files) = as_read(caller, agent, *saw)?;
     if agent.as_str() == ADMIN {
@@ -405,16 +474,16 @@ pub(crate) fn begin(caller: &Caller, BeginAsk { agent, saw, with }: &BeginAsk) -
         // A space can have another round of its own. Then the next one comes when that says so.
         block_on(caller.workspace.team.query(&caller.who, &ask)).ok();
     }
-    Ok(json!({"agent": agent}))
+    Ok(ThisAgent { agent: agent.clone() })
 }
 
 /// The same agent, from now on in a window that a person opens.
-pub(crate) fn in_window(caller: &Caller, WindowAsk { agent, saw }: &WindowAsk) -> Result<Value, Refused> {
+pub(crate) fn in_window(caller: &Caller, OpenAgent { agent, saw }: &OpenAgent) -> Result<ThisAgent, Refused> {
     only_a_person(caller)?;
     let (stored, mut files) = as_read(caller, agent, *saw)?;
     turn(caller, &mut files, None)?;
     settle(caller, agent, &stored, files)?;
-    Ok(json!({"agent": agent}))
+    Ok(ThisAgent { agent: agent.clone() })
 }
 
 /// Its folder, if it is still the one that the person read.
@@ -423,6 +492,7 @@ fn as_read(
     agent: &Key,
     saw: Version,
 ) -> Result<(Stored, BTreeMap<String, FileRef>), Refused> {
+    caller.must_see(agent)?;
     let stored = Stored::read(caller, agent)?;
     let files = stored.files();
     if !agent.as_str().starts_with("agents/") || files.is_empty() {

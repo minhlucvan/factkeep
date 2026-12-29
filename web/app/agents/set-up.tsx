@@ -9,10 +9,10 @@ import { useAskingAgain } from "../harness/index.ts";
 import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import { AGENTS, AT_WORK, BEGINNING, BROUGHT, PLUGINS, setupOf, startOf, TODAY } from "../questions.ts";
-import { LetIn, type Stage } from "../space/let-in.tsx";
+import { LetIn, type Stage } from "../let-in.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { nameOf, whyOf } from "../words.ts";
-import { commandOf, costOf, partsOf, PRICES_OF, setupAddress, stageOf, tokensInWords, type SetupStage } from "./setup.ts";
+import { nameOf, setupAddress, whyOf } from "../words.ts";
+import { commandOf, costOf, partsOf, PRICES_OF, stageOf, tokensInWords, type SetupStage } from "./setup.ts";
 import "./set-up.css";
 
 /** What its computer tells is no change of a page, so nobody tells it. */
@@ -168,7 +168,7 @@ function Start({ agent, setup }: { agent: string; setup: AgentSetup }) {
   const { isSending, why, send } = useWord(agent, setup.version);
   const { go } = useGoing();
   const start = async () => {
-    if (await send("/api/agents/begin")) go(`/${agent}`);
+    if (await send("/v1/do/agent.begin")) go(`/${agent}`);
   };
   return (
     <>
@@ -217,7 +217,7 @@ function InWindow({ agent, setup }: { agent: string; setup: AgentSetup }) {
       <>
         <p>{name} works by itself on a Mac now. In a window of your own, no runner starts it any more. What it reads then goes to the maker of the program in that window, and not to DeepSeek.</p>
         <div className="acts">
-          <Button kind="main" disabled={word.isSending} onClick={() => void word.send("/api/agents/window")}>
+          <Button kind="main" disabled={word.isSending} onClick={() => void word.send("/v1/do/agent.window")}>
             Let it work in my window
           </Button>
           <To to={`/${agent}`}>Leave it as it is</To>

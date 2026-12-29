@@ -180,7 +180,7 @@ fn four_answers_make_a_mac_ready() {
     }
 
     // The page in the app sees that the Mac is ready, and still nobody said yes to anything.
-    let path = "/api/agents/setup?agent=agents/admin";
+    let path = "/v1/agent/setup?agent=agents/admin";
     let how = mac.space.server.with(&mac.space.key, "GET", path, b"").is(200).json();
     assert_eq!((&how["uses"]["tokens_per_day"], &how["runs"]), (&json!(5_000_000), &json!(false)), "{how}");
 }
@@ -201,7 +201,7 @@ fn after_the_yes_its_first_round_starts_without_a_window() {
     let before: Value = serde_json::from_str(&text(&run())).unwrap();
     assert_eq!((&before["answered"], &before["failed"]), (&json!(0), &json!(0)), "{before}");
     let yes = json!({"agent": "agents/admin", "saw": 1});
-    mac.space.server.post(&mac.space.key, "/api/agents/begin", &yes).is(200);
+    mac.space.server.post(&mac.space.key, "/v1/do/agent.begin", &yes).is(200);
     let after = run();
     let said: Value = serde_json::from_slice(&after.stdout).unwrap();
     assert_eq!(said["failed"], 1, "{said} {}", err(&after));

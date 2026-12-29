@@ -30,7 +30,8 @@ As before: the page MUST NOT show a code that waits, and typing a code alone MUS
 
 ## Not run
 
-- **The Rust of parts 1.2 to 2.4 compiles, and none of its tests was compiled or ran.** `cargo check --locked -p factkeep --bin factkeep --keep-going` ended with 0 on 29 December 2026, as the session of `claude/our-admin` told, which has this branch in its own. The three comments that it missed are there now. Not run yet: `offered.rs` and `set_up.rs` in `crates/cli/tests/server`, and the unit tests of `offered.rs` and `runner/setup.rs`. The large build waits for its slot beside 0.3. The code was written before a test failed.
+- **The five addresses for these agents stand in the described table** since `cargo xtask check` named them: `/v1/offers`, `/v1/agent/setup`, and the actions `offer.take`, `agent.begin` and `agent.window`. Two parts of the app reached into each other, and what both need is beside them now. The text of `docs/openapi.json` is not renewed yet, and this newer state is not compiled.
+- **The Rust of parts 1.2 to 2.4 compiled before that, and none of its tests was compiled or ran.** `cargo check --locked -p factkeep --bin factkeep --keep-going` ended with 0 on 29 December 2026, as the session of `claude/our-admin` told, which has this branch in its own. The three comments that it missed are there now. Not run yet: `offered.rs` and `set_up.rs` in `crates/cli/tests/server`, and the unit tests of `offered.rs` and `runner/setup.rs`. The large build waits for its slot beside 0.3. The code was written before a test failed.
 - The browser walks, which were changed for the new pages.
 - The setup with the real npm, Node.js and `launchctl`. The tests use stand-ins.
 - `docs/openapi.json` does not have `runs` yet. The program writes that file, and its build waits for a slot beside the release of 0.1. Until then a test of `factkeep` that compares the two would fail.

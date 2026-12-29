@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -1313,6 +1313,14 @@ const samples = /* samples */ {
     "pages": [{ "bundle": "plugins/box", "name": "agents", "title": "DeepAgent", "shows": "agents" }],
     "complete": true, "upto": 9
   },
+  "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin" }] },
+  "agent_setup": {
+    "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "computer": "laptop",
+    "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
+  },
+  "agent_setup_before": {
+    "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "handbook": null, "computer": null, "uses": null
+  },
   "harness_agents": {
     "bundle": "plugins/box",
     "agents": [
@@ -1406,6 +1414,9 @@ const samples = /* samples */ {
   run_changed: RunChanged;
   stored: StoredThere;
   bundle_pages: BundlePages;
+  offered: Offered;
+  agent_setup: AgentSetup;
+  agent_setup_before: AgentSetup;
   harness_agents: HarnessAgents;
   talk: Messages;
 };

@@ -8,9 +8,8 @@ import { Steps, type Step } from "../../design/steps.tsx";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, BEGINNING, setupOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
-import { setupAddress } from "../agents/setup.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { lastPart, many, nameOf } from "../words.ts";
+import { lastPart, many, nameOf, setupAddress } from "../words.ts";
 
 const ADMIN = "agents/admin";
 /** That an agent came in is no change of a page, so nobody tells it. As long as the steps are there, they are asked again. */

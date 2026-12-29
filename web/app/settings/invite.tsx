@@ -64,7 +64,7 @@ function Offers({ onClose }: { onClose: () => void }) {
   const offers = useAnswer<Offered>(OFFERED).value?.offers ?? [];
   const take = async (offer: string) => {
     try {
-      const { key } = await space.act<{ key: string }>("/api/offered/take", { offer, name: offer }, [AT_WORK, AGENTS, TODAY]);
+      const { key } = await space.act<{ key: string }>("/v1/do/offer.take", { offer, name: offer }, [AT_WORK, AGENTS, TODAY]);
       onClose();
       go(`/w/${key}`);
     } catch (error) {

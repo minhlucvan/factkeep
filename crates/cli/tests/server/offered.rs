@@ -22,12 +22,12 @@ fn versions(space: &Space, key: &str) -> usize {
 
 /// How the page of the app sees an agent.
 fn setup(space: &Space, agent: &str) -> Value {
-    space.server.with(&space.key, "GET", &format!("/api/agents/setup?agent={agent}"), b"").is(200).json()
+    space.server.with(&space.key, "GET", &format!("/v1/agent/setup?agent={agent}"), b"").is(200).json()
 }
 
 /// The person presses "Yes, start admin".
 fn begin(space: &Space, key: &str, agent: &str, saw: &Value) -> Answer {
-    space.server.post(key, "/api/agents/begin", &json!({"agent": agent, "saw": saw}))
+    space.server.post(key, "/v1/do/agent.begin", &json!({"agent": agent, "saw": saw}))
 }
 
 /// A file in the approved folder of an agent.
@@ -45,13 +45,13 @@ fn file(someone: &Someone, agent: &str, name: &str) -> String {
 #[test]
 fn a_template_becomes_an_agent_that_waits_for_a_yes() {
     let (space, someone) = begun();
-    let offers = space.server.with(&space.key, "GET", "/api/offered", b"").is(200).json();
+    let offers = space.server.with(&space.key, "GET", "/v1/offers", b"").is(200).json();
     let names: Vec<_> = offers["offers"].as_array().unwrap().iter().map(|one| one["name"].clone()).collect();
     assert_eq!(names, ["admin", "researcher", "writer", "builder"]);
 
     // Once in the app, and once on the command line.
     let take = |offer: &str, name: &str| {
-        space.server.post(&space.key, "/api/offered/take", &json!({"offer": offer, "name": name}))
+        space.server.post(&space.key, "/v1/do/offer.take", &json!({"offer": offer, "name": name}))
     };
     assert_eq!(take("researcher", "scout").is(200).json()["key"], "agents/scout");
     someone.json(&["agent", "take", "writer", "--as", "scribe"]);
@@ -176,7 +176,7 @@ fn a_person_can_choose_a_window_again() {
     begin(&space, &space.key, ADMIN, &json!(1)).is(200);
     let how = setup(&space, ADMIN);
     let ask = json!({"agent": ADMIN, "saw": how["version"]});
-    space.server.post(&space.key, "/api/agents/window", &ask).is(200);
+    space.server.post(&space.key, "/v1/do/agent.window", &ask).is(200);
     let now = setup(&space, ADMIN);
     assert_eq!((&now["runs"], &now["version"]), (&json!(false), &now["approved"]));
     let seat = file(&someone, "admin", "agent.toml");
@@ -192,10 +192,10 @@ fn a_person_can_choose_what_runs_an_agent() {
     let (space, someone) = begun();
     let saw = &setup(&space, "agents/admin")["version"];
     let ask = |with: &str| json!({"agent": "agents/admin", "saw": saw, "with": with});
-    let refused = space.server.post(&space.key, "/api/agents/begin", &ask("plugins/strange")).is(400).json();
+    let refused = space.server.post(&space.key, "/v1/do/agent.begin", &ask("plugins/strange")).is(400).json();
     let refused = refused["message"].as_str().unwrap();
     assert!(refused.contains("plugins/strange") && refused.contains("its own guide"), "{refused}");
     assert_eq!(&setup(&space, "agents/admin")["version"], saw, "a refusal writes nothing");
-    space.server.post(&space.key, "/api/agents/begin", &ask("plugins/dsh")).is(200);
+    space.server.post(&space.key, "/v1/do/agent.begin", &ask("plugins/dsh")).is(200);
     assert!(file(&someone, "admin", "agent.toml").contains("runs = \"plugins/dsh\""));
 }
