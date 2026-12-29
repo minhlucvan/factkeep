@@ -1,0 +1,263 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { Refusal } from "../../client/wire.ts";
+import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client/shapes.ts";
+import { Button } from "../../design/button.tsx";
+import { Compared } from "../comparing/index.tsx";
+import { PenBox, useDeciding } from "../deciding.tsx";
+import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
+import { isFolder } from "../journal/index.tsx";
+import { To, When } from "../link.tsx";
+import { Nothing } from "../nothing.tsx";
+import { LOOKS, lookOf } from "../looks.ts";
+import { useBesideYes, type BesideYes } from "../page/index.tsx";
+import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
+import { FolderWords } from "./folder.tsx";
+import { askedOf, changesOf, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
+import "./thing.css";
+
+/** Anything that is stored and has no page of text: a handbook, the rule of a folder, a value, a draft, and each older
+ * version. Here a person reads all of it, compares it, and says yes or no. */
+export function Thing({ name, query }: { name: string; query: URLSearchParams }) {
+  const { go } = useGoing();
+  const asked = askedOf(query);
+  const question = newestOf(name, asked);
+  const { value, why } = useAnswer<Reviewed>(question);
+  const { part, why: whyNoPart } = useBesideYes(true);
+  // What is a page of text is read there. Only the server knows, so it is asked, and a page that it cannot open stays here.
+  const mayBePage = value?.kind === "document" && !name.startsWith("sys/") && asked.since === undefined && !asked.isStored;
+  const { value: page, why: whyNoPage } = useAnswer<PageShown>(mayBePage ? pageOf(name, asked.version) : null);
+  useEffect(() => {
+    if (page) go(folderAddress(name, asked.version ? [["v", String(asked.version)]] : []), "instead");
+  }, [page, go, name, asked.version]);
+  if (isMissing(why)) return <Nothing />;
+  if (!value || !part || (mayBePage && !whyNoPage)) {
+    return (
+      <Page look={lookOf(name, {})} title={placeName(name)}>
+        <Waiting why={why ?? (whyNoPart && "This part of the app did not come. Load the page again.")} />
+      </Page>
+    );
+  }
+  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} />;
+}
+
+const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
+
+/** Without a version it is the newest, and the server says which one that is. */
+const newestOf = (key: string, { version, since }: Asked): string =>
+  version ? reviewOf(key, version, since) : `/api/artifact?${new URLSearchParams({ key, ...(since && { since: String(since) }) })}`;
+
+const looksLike = (key: string) => (isHandbook(key) ? LOOKS.agent : isFolder(key) ? { sign: "folder", tone: "grey" } as const : lookOf(key, {}));
+const wayTo = (key: string, space: string): Step[] =>
+  isHandbook(key) ? [{ name: "Members", to: "/people" }, { name: nameOf(key), to: `/${key}` }]
+  : isMandate(key) ? [{ name: "Mandates", to: "/pages/mandates" }]
+  : isDraft(key) ? [{ name: "Today", to: "/today" }]
+  : key.startsWith("sys/") ? [{ name: space, to: "/pages" }]
+  : parents(key).map((one) => ({ name: placeName(one), to: folderAddress(one) }));
+
+function One({ name, review, asked, question, parts }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+  const { me } = useSpace();
+  const { version, latest, before, standing, decision, unreadable } = review;
+  const title = nameOfThing(review);
+  const address = (version: number, more = "") => `/w/${name}?v=${version}${more}`;
+  const since = asked.since ?? undefined;
+  const older = since ?? before ?? (version > 1 ? version - 1 : null);
+  const isOld = version !== latest;
+  return (
+    <Page
+      look={looksLike(name)}
+      title={title}
+      way={wayTo(name, me.title)}
+      tools={<Versions place={name} now={version} addressOf={(one) => address(one)} />}
+      isWide={asked.isBeside}
+    >
+      <div className="told">
+      <p className="soft">
+        Version {version}, <When at={review.recorded_at} />
+        {decision?.version === version && decision.act !== "refuse" && standing === "approved" && <>. {decision.by === me.name ? "You" : nameOf(decision.by ?? "A person")} said yes</>}
+        {standing === "accepted" && ". Accepted under a mandate"}
+        {older !== null && older < version && (
+          <>
+            {" · "}
+            {since === undefined ? <To to={address(version, `&since=${older}`)}>What changed since version {older}</To> : <To to={address(version)}>Read it without marks</To>}
+            {since !== undefined && <> · {asked.isBeside ? <To to={address(version, `&since=${since}`)}>One text with marks</To> : <To to={address(version, `&since=${since}&side=1`)}>Side by side</To>}</>}
+          </>
+        )}
+      </p>
+      {isOld && (
+        <p className="yellow" role="note">
+          This is version {version}. The newest one is <To to={address(latest)}>version {latest}</To>.
+        </p>
+      )}
+      <parts.Warnings review={review} />
+      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} />}
+      {!asked.isStored && (
+        <p className="soft small">
+          <To to={address(version, "&stored=1")}>How it is stored</To>
+        </p>
+      )}
+      </div>
+    </Page>
+  );
+}
+
+/** Its content for people, and below it the yes. That comes only when all that it is about could be read. */
+function Read({ review, asked, question, parts }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+  const { key, kind, version } = review;
+  const since = asked.since ?? review.since ?? null;
+  const isRule = isFolder(key) && kind === "fact";
+  const { value: stored, why } = useAnswer<unknown>(isRule ? allOf(key, version) : null);
+  const { value: before, why: whyNotBefore } = useAnswer<unknown>(isRule && since !== null ? allOf(key, since) : null);
+  const [files] = useState(() => filesOf(review));
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const rule = ruleIn(stored);
+  const strange = rule ? strangeIn(rule) : [];
+  const isReady = isRule ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
+  if (isRule && !isReady) return <Waiting why={why} />;
+  const was = ruleIn(before);
+  const content: ReactNode =
+    isRule && rule ? (
+      <>
+        {since !== null && <Changed all={was && changesOf(was, rule)} since={since} />}
+        <FolderWords rule={rule} />
+        {strange.length > 0 && <p role="alert">This rule says more than this page knows: {strange.join(", ")}. Read how it is stored before you decide.</p>}
+      </>
+    ) : kind === "folder" && files.all.length ? (
+      <Files review={review} since={since} all={files} onRead={(path) => setRead((now) => new Set([...now, path]))} />
+    ) : (
+      <>
+        {review.value !== undefined && <p className="thing-value"><bdi>{review.value}</bdi>{review.value_cut && "…"}</p>}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={review} isWhole />}
+      </>
+    );
+  return (
+    <>
+      <div className="thing told">{content}</div>
+      <Decide review={review} rule={rule} isReady={isReady} question={question} parts={parts} />
+    </>
+  );
+}
+
+/** Whether the heading says all the words of it already. */
+const isInHeading = (review: Reviewed): boolean => {
+  const [only, more] = review.blocks ?? [];
+  return review.kind === "fact" && !more && only !== undefined && "text" in only && only.text === nameOfThing(review);
+};
+
+/** So many files stand open. Each of the others opens with a press. */
+const OPEN = 2;
+
+function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
+  return (
+    <>
+      {all.map((file, at) => (
+        <OneFile key={file.path} file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+      ))}
+      {gone.map((path) => (
+        <p key={path}>
+          <del>
+            <bdi>{path}</bdi>
+          </del>{" "}
+          is gone
+        </p>
+      ))}
+    </>
+  );
+}
+
+function OneFile({ file: { path, change }, question, isFirst, onRead }: { file: FileAt; question: string; isFirst: boolean; onRead: (path: string) => void }) {
+  const [isOpen, setOpen] = useState(isFirst);
+  const { value, why } = useAnswer<TextFile>(isOpen ? question : null);
+  useEffect(() => {
+    if (value) onRead(path);
+    // It is told once, and `onRead` is a new one with each drawing.
+  }, [value, path]);
+  return (
+    <details open={isOpen} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <bdi>{path}</bdi>
+        {change && <span className="soft">, {change === "new" ? "new" : "changed"}</span>}
+      </summary>
+      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
+    </details>
+  );
+}
+
+const Changed = ({ all, since }: { all: string[] | undefined; since: number }) => (
+  <section aria-label="What changed">
+    <h2>What changed</h2>
+    {all === undefined ? <p role="alert">Nobody can read version {since}, so nobody can tell what changed.</p> : all.length ? <ul>{all.map((one) => <li key={one}>{sentence(one)}</li>)}</ul> : <p>It says the same as version {since}.</p>}
+  </section>
+);
+
+/** Both versions, each whole. What is new has its mark at the right. */
+function Beside({ review, since }: { review: Reviewed; since: number }) {
+  const { value, why } = useAnswer<Reviewed>(reviewOf(review.key, since));
+  return (
+    <div className="thing-beside">
+      <section aria-label={`Version ${since}`}>
+        <h2>Version {since}</h2>
+        {value ? <Compared told={{ blocks: (value.blocks ?? []).filter(({ change }) => change !== "gone").map(({ change: _, ...block }) => block) as NonNullable<Reviewed["blocks"]>, since: null }} isWhole /> : <Waiting why={why} />}
+      </section>
+      <section aria-label={`Version ${review.version}`}>
+        <h2>Version {review.version}</h2>
+        <Compared told={review} isWhole />
+      </section>
+    </div>
+  );
+}
+
+/** All of it, for whoever wants to be sure. */
+function Stored({ name, version }: { name: string; version: number }) {
+  const { value, why } = useAnswer<unknown>(allOf(name, version));
+  if (value === undefined) return <Waiting why={why} />;
+  return (
+    <pre tabIndex={0} aria-label="What is stored">
+      <code>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</code>
+    </pre>
+  );
+}
+
+function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf } }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes }) {
+  const { me } = useSpace();
+  const { key, standing, version, latest, moved, unchecked } = review;
+  const { value: called } = useAnswer<Called>(calledOf(sourcesOf(review)));
+  const { act, approve, refuse, begin, pen } = useDeciding(key, review, [...touchedBy(key), question, TODAY, AGENTS, TRUST]);
+  const part = useRef<HTMLElement>(null);
+  const may = mayDecide(review, me.role);
+  const covers = may && standing !== "approved" ? coversOf(review, undefined, {}, called?.names) : [];
+  const decides = me.role === "approve" || me.role === "manage";
+  const isOpen = version === latest && standing !== "approved" && decides;
+  return (
+    <>
+      <Said called={called?.names} me={me.name} review={review} why={undefined} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} part={part} />
+      {isOpen && isDraft(key) && <p className="soft">The yes to a draft stands in <To to="/today">Today</To>, with the place where it goes.</p>}
+      {isOpen && isMandate(key) && <p className="soft">The yes to a mandate stands on <To to={mandateAddress(key)}>its page</To>, with what it would have done.</p>}
+      {version === latest && me.role !== "read" && (
+        <section className="thing-yes" aria-label="Your yes">
+          {may && standing !== "approved" && <p>{meansOf(review, rule)}</p>}
+          {covers.length > 0 && <CoversBox all={covers} />}
+          <Made review={review} />
+          {pen ? (
+            <PenBox pageKey={key} pen={pen} />
+          ) : (
+            <p className="acts">
+              {may && standing !== "approved" && (
+                <Button kind="main" disabled={!isReady || unchecked || moved.length > 0} onClick={() => void approve()}>
+                  Yes
+                </Button>
+              )}
+              {may && standing !== "refused" && <Button onClick={refuse}>{standing === "approved" ? "Take back the yes" : "No"}</Button>}
+              <Button kind="quiet" onClick={() => begin("comment", {}, "/api/comment", { at: null }, "Your comment is saved.")}>
+                Comment
+              </Button>
+            </p>
+          )}
+          {may && standing !== "approved" && (unchecked || moved.length > 0) && <p className="soft small">{unchecked ? "You can say yes when everything below it can be read." : "You can say yes when it is up to date with what it rests on."}</p>}
+        </section>
+      )}
+    </>
+  );
+}

@@ -238,7 +238,7 @@ function Rest({ day, decides }: { day: Answer; decides: boolean }) {
     <Section
       name="Went without you"
       side={
-        <a className="soft" href={all.href} onClick={all.onOpen}>
+        <a className="soft quiet-link" href={all.href} onClick={all.onOpen}>
           Everything
         </a>
       }

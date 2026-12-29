@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { PageAt, Trash as Answer } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
@@ -17,7 +17,15 @@ const NEWEST: Part = { before: 0 };
 /** The trash at the side: how much is in it, and what can come back. */
 export function Trash() {
   const space = useSpace();
-  const { go } = useGoing();
+  const { go, place } = useGoing();
+  // An address can open it too. It is taken off, so that the way back does not open it again.
+  const isAsked = place.query.get("show") === "trash";
+  const [isOpen, setOpen] = useState(false);
+  useEffect(() => {
+    if (!isAsked) return;
+    setOpen(true);
+    go(place.path, "instead");
+  }, [isAsked, go, place.path]);
   const { tell } = useTelling();
   const [part, setPart] = useState(NEWEST);
   const { value: newest } = useAnswer<Answer>(TRASH);
@@ -46,5 +54,8 @@ export function Trash() {
     </button>
   );
   // A part that is not here yet has nothing for the keyboard, so the step is new only when it is.
-  return <Menu trigger={trigger} groups={groups} step={value ? (part.after ?? "") : "waits"} onChoose={choose} onOpen={(isOpen) => isOpen && setPart(NEWEST)} />;
+  return <Menu trigger={trigger} groups={groups} step={value ? (part.after ?? "") : "waits"} onChoose={choose} isOpen={isOpen} onOpen={(isOpen) => {
+        setOpen(isOpen);
+        if (isOpen) setPart(NEWEST);
+      }} />;
 }

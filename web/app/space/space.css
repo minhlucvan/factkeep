@@ -14,17 +14,17 @@
 .steps .let-in p[tabindex] {
   outline: none;
 }
-.steps .let-in .paste + p {
+:is(.steps, .told) .let-in .paste + p {
   margin-top: 8px;
 }
-.steps .let-in form {
+:is(.steps, .told) .let-in form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
   margin-top: 12px;
 }
-.steps .let-in form .box {
+:is(.steps, .told) .let-in form .box {
   flex: 0 1 260px;
 }
 .steps .mates li {

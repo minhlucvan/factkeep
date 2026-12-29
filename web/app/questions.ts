@@ -1,11 +1,15 @@
 import type { View } from "../views/view.ts";
 
+import { isMandate, mandateAddress } from "./words.ts";
+
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
+/** The texts that begin the work of an agent. */
+export const WAYS_TO_START = "/api/start";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 /** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
@@ -33,6 +37,8 @@ export const reviewOf = (key: string, version: number, since?: number): string =
 export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
+/** All that is stored of one version. */
+export const allOf = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
 export const besidesOf = (key: string): string => {
   const before = key.slice(0, -1);
@@ -79,7 +85,7 @@ export const journalOf = (by: string | null, after?: string | null, most = 50): 
 /** What a person pastes to start this agent. */
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
 /** One file of a page that is a folder. */
-export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
+export const fileOf = (key: string, version: number, path: string, since?: number | null): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path, ...(since && { since: String(since) }) })}`;
 
 /** The steps of a page, by where it stands or by what it is. */
 export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;
@@ -87,7 +93,7 @@ export const stepsWith = (id: string): string => `/v1/page/steps?${new URLSearch
 /** What someone finds when they read the steps again. It writes nothing. */
 export const triedSteps = (key: string): string => `/v1/do/steps.read ${JSON.stringify({ key, try: true })}`;
 /** The steps as a work keeps them, at the version that it began with. */
-export const keptSteps = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
+export const keptSteps = allOf;
 /** The pages that work can follow. */
 export const FOLLOWABLE = "/v1/steps";
 /** All work that follows this page, or that was made below it. */
@@ -108,8 +114,22 @@ export const placeIn = (path: string, query: URLSearchParams): string | null => 
 /** Where an address of before leads now, with all else that it says. */
 export function newAddress(path: string, query: URLSearchParams, hash: string): string | undefined {
   const place = placeIn(path, query);
-  if (path !== PAGES || !place) return undefined;
-  return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+  if (path === PAGES && place) return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+  switch (path) {
+    case "/":
+      // The board of before could be narrowed. The tasks have the same names for it.
+      return query.size ? `/tasks?${query}` : "/today";
+    case "/trash":
+    case "/plugins":
+      return `/today?show=${path.slice(1)}`;
+    case "/artifacts":
+      return query.get("q") ? `${PAGES}?${new URLSearchParams({ find: query.get("q") ?? "" })}` : PAGES;
+  }
+  if (path.startsWith(OWN_TASKS)) return `/t/${path.slice(OWN_TASKS.length)}`;
+  const thing = path.startsWith(THINGS) ? path.slice(THINGS.length) : "";
+  return isMandate(thing) && !query.size ? mandateAddress(thing) + hash : undefined;
 }
+const THINGS = "/w/";
+const OWN_TASKS = `${THINGS}sys/tasks/`;
 /** One version of a page. */
 export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);
