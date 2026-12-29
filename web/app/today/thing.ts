@@ -1,7 +1,10 @@
-import type { PageAt } from "../../client/shapes.ts";
+import type { Mentioned, PageAt } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
+import { pageAddress } from "../journal/index.tsx";
+import { LOOKS } from "../looks.ts";
 import { usePlace } from "../place.ts";
 import { stepsWith } from "../questions.ts";
+import { useNames } from "../tasks/index.tsx";
 import { useAnswer, useSpace } from "../using.tsx";
 import { many, nameOf } from "../words.ts";
 import type { OneThing } from "./going.ts";
@@ -11,6 +14,9 @@ import { askRow, inSentences, mineRow, pageOfSteps, yesRow } from "./rows.ts";
  * happened alone, if that is no reason. */
 export type ThingRow = { name: string; look: Look; who: string | null | undefined; did?: string | undefined; says: string; to: string | undefined };
 
+/** Its page, open at these words. */
+export const talkAddress = ({ page, thread }: Pick<Mentioned, "page" | "thread">): string => `${pageAddress(page.key)}#${encodeURIComponent(thread)}`;
+
 /** The server names steps by the id of their page, so where that stands is asked for. */
 export function useRowOf(thing: OneThing): ThingRow {
   const { me } = useSpace();
@@ -18,6 +24,9 @@ export function useRowOf(thing: OneThing): ThingRow {
   const { value } = useAnswer<{ page: PageAt }>(steps === undefined ? null : stepsWith(steps));
   const key = value?.page.key;
   const { one: listed } = usePlace(key ?? null);
+  const called = useNames(thing.is === "talk" ? [thing.one.page.key] : []);
+  if (thing.is === "talk") return { name: called(thing.one.page.key), look: { sign: "ask", tone: "blue" }, who: thing.one.by, says: `${nameOf(thing.one.by)} wrote to you`, to: talkAddress(thing.one) };
+  if (thing.is === "brief") return { name: thing.one.text, look: LOOKS.agent, who: thing.one.for, says: `${nameOf(thing.one.for)} would make ${many(thing.one.pages.length, "page")}`, to: undefined };
   if (thing.is === "mine") {
     const { name, look, says, to } = mineRow(thing.one);
     return { name, look, who: null, says: inSentences(says), to };

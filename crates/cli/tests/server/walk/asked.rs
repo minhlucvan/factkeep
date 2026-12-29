@@ -83,6 +83,19 @@ fn pages_are_asked_for_without_a_place() {
     tab.until("!document.querySelector('.dialog')");
     let row = "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.innerText.includes('writer would make 2 pages'))";
     tab.until(&format!("{row}?.innerText.includes('Faro in May, with the train')"));
+    // Whoever goes through what waits comes to it too.
+    tab.run("document.querySelector('.today .part a.main').click()");
+    let step = "[...document.querySelectorAll('.review nav button')].find((it) => it.innerText.includes('Faro in May, with the train'))";
+    tab.until(&format!("!!{step}"));
+    tab.run(&format!("{step}.click()"));
+    let look = "[...document.querySelectorAll('.review-answers button')].find((it) => it.textContent === 'Look at them')";
+    tab.until(&format!("!!{look}"));
+    tab.run(&format!("{look}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("{WINDOW}.includes('writer would make this')"));
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('.dialog')");
+    tab.go("/today", &format!("!!{row}"));
     tab.run(&format!("{row}.querySelector('button').focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{WINDOW}.includes('writer would make this')"));

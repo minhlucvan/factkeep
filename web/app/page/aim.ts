@@ -18,11 +18,14 @@ const simple = (words: string): string => words.normalize("NFC").toLowerCase().r
 export const isSameHeading = (heading: string, words: string): boolean => simple(words) !== "" && simple(heading) === simple(words);
 
 /** So long a part of the page may take to come. */
-const LONGEST = 5_000;
-const OWN = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
+export const LONGEST = 5_000;
+export const OWN = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
 /** The entries of the history that led to their place already. The way back leads to the height of then. */
 const reached = new Set<unknown>();
 const entry = (): unknown => history.state?.id;
+/** Whether this entry of the history led to its place already. */
+export const wasReached = (): boolean => reached.has(entry());
+export const reach = (): void => void reached.add(entry());
 
 /** Goes to the heading or the comment that the address names, with the keyboard. If there is none, the page stays where
  * it begins. `isReady` says that the text stands there as it stays. */
@@ -30,13 +33,13 @@ export function useAim(isReady: boolean): void {
   const { place } = useGoing();
   useEffect(() => {
     const aim = aimOf(location.hash);
-    if (!aim || !isReady || reached.has(entry())) return;
+    if (!aim || !isReady || wasReached()) return;
     const page = document.getElementById("page") ?? document.body;
     const look = () => {
       const found = comment(aim) ?? heading(aim);
       if (!found) return;
       stop();
-      reached.add(entry());
+      reach();
       to(found);
     };
     const comes = new MutationObserver(look);

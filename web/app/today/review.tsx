@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { Alike, DecidedPage, WaitingOne } from "../../client/shapes.ts";
+import type { Alike, BriefShown, DecidedPage, Mentioned, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
@@ -11,6 +11,8 @@ import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY } from "../questions.ts";
 import { whatIsShown } from "../deciding.tsx";
+import { useNewPage } from "../new-page.tsx";
+import { threadsOf, useTalk } from "../page/index.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
@@ -19,8 +21,8 @@ import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
-const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", later: "clock" };
-type Undo = { key: string; decision: number } | { key: string; version: number };
+const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", closed: "check", later: "clock" };
+type Undo = { page: string; thread: string } | { key: string; decision: number } | { key: string; version: number };
 type Done = { choice: Choice; words?: string; undo?: readonly Undo[] };
 
 /** Goes through all that waits, one after the other. What was there at the beginning stays in the list, with what was said
@@ -55,7 +57,10 @@ export function Review({ things, total, start, canWait }: { things: readonly One
   const takeBack = async (id: string, { undo }: Done) => {
     if (!undo) return;
     try {
-      for (const one of undo) await space.act("decision" in one ? "/v1/do/page.take_back" : LATER, one, [TODAY, ALIKE, oneWaiting(one.key)]);
+      for (const one of undo) {
+        if ("thread" in one) await space.act("/v1/do/thread.open_again", { thread: one.thread }, [TODAY, threadsOf(one.page), threadsOf(one.page, true)]);
+        else await space.act("decision" in one ? "/v1/do/page.take_back" : LATER, one, [TODAY, ALIKE, oneWaiting(one.key)]);
+      }
       setDone((before) => new Map([...before].filter(([one]) => one !== id)));
       setTaken([...taken, id]);
       setAt(id);
@@ -140,18 +145,20 @@ function One(own: Own) {
           <bdi>{row.name}</bdi>
         </h1>
       </div>
-      <p className="soft">
-        {row.did && !isOnItsPage(thing) ? <bdi>{`${sentence(row.did)} `}</bdi> : row.who && `${whoDid(row.who, me.name)}, `}
-        <time dateTime={thing.at} title={wholeTime(at)}>
-          {daysAgo(at, Date.now())}
-        </time>
-        {thing.tag && (
-          <>
-            {" "}
-            <Label tone={thing.is === "ask" ? "blue" : "orange"}>{thing.tag}</Label>
-          </>
-        )}
-      </p>
+      {thing.is !== "brief" && (
+        <p className="soft">
+          {row.did && !isOnItsPage(thing) ? <bdi>{`${sentence(row.did)} `}</bdi> : row.who && `${whoDid(row.who, me.name)}, `}
+          <time dateTime={thing.at} title={wholeTime(at)}>
+            {daysAgo(at, Date.now())}
+          </time>
+          {thing.tag && (
+            <>
+              {" "}
+              <Label tone={thing.is === "ask" ? "blue" : "orange"}>{thing.tag}</Label>
+            </>
+          )}
+        </p>
+      )}
     </>
   );
   /** Whoever decides on its page comes back to the next one. */
@@ -161,7 +168,7 @@ function One(own: Own) {
   };
   const open = whole && (
     <a className={isOnItsPage(thing) ? "button main" : "button line"} href={whole.href} onClick={leave}>
-      {isOnItsPage(thing) ? "Open" : "Open all of it"}
+      {isOnItsPage(thing) ? "Open" : thing.is === "talk" ? "Open its page" : "Open all of it"}
     </a>
   );
   if (done || isGone) {
@@ -191,6 +198,8 @@ function One(own: Own) {
   }
   if (thing.is === "alike") return <Together {...own} group={thing.one} head={head} name={row.name} open={open} who={whoDid(row.who, me.name)} />;
   if (thing.is === "ask") return <Asked {...own} head={head} name={row.name} open={open} />;
+  if (thing.is === "talk") return <Talked {...own} one={thing.one} head={head} name={row.name} open={open} />;
+  if (thing.is === "brief") return <Suggested one={thing.one} head={head} says={row.says} />;
   if (thing.is === "mine" || isElsewhere(thing.one)) {
     return (
       <>
@@ -318,6 +327,53 @@ function Asked(own: WithHead) {
           Answer
         </Button>
         <PutAside {...own} name={name} />
+      </Answers>
+    </>
+  );
+}
+
+/** Words that name this person, with all that was said there and the line to reply. */
+function Talked({ one, head, name, open, onDone, onSending }: WithHead & { one: Mentioned }) {
+  const { part, why } = useTalk(true);
+  const { key } = one.page;
+  const words = (
+    <p className="review-ask">
+      <bdi>{one.text}</bdi>
+    </p>
+  );
+  return (
+    <>
+      <div className="review-text">
+        {head}
+        {part ? (
+          <part.Talk page={key} thread={one.thread} onSending={onSending} onDone={(what) => onDone(what.is === "said" ? { choice: "said", words: what.words } : { choice: "closed", undo: [{ page: key, thread: one.thread }] }, name)}>
+            {words}
+          </part.Talk>
+        ) : (
+          <>
+            {words}
+            {why !== undefined && <p role="alert">This part of the app did not come. Load the page again.</p>}
+          </>
+        )}
+      </div>
+      <Answers keys={{}}>{open}</Answers>
+    </>
+  );
+}
+
+/** The pages that an agent would make. The window in which this person says which is the same as everywhere. */
+function Suggested({ one, head, says }: { one: BriefShown; head: ReactNode; says: string }) {
+  const open = useNewPage();
+  return (
+    <>
+      <div className="review-text">
+        {head}
+        <p className="review-ask">{says}</p>
+      </div>
+      <Answers keys={{}}>
+        <button type="button" className="button main" aria-haspopup="dialog" onClick={() => open?.(one.place, { brief: one })}>
+          Look at them
+        </button>
       </Answers>
     </>
   );
@@ -674,7 +730,7 @@ function End({ done, left, more }: { done: readonly Done[]; left: number; more: 
   const { link } = useGoing();
   const day = link("/today");
   const count = (choice: Choice) => done.filter((one) => one.choice === choice).length;
-  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
+  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [count("closed"), "resolved"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
   return (
     <section className="review-end">
       <Tile look={{ sign: "check", tone: "green" }} isLarge />

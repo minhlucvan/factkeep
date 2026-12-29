@@ -19,6 +19,8 @@ The next thing comes by itself. The list at the side shows what you said to each
 
 - **"Look closely"** stands on what is unusual, with the reason. These come first.
 - **"Waits for your answer"** is a question of an agent. Write the answer right there.
+- **A comment that names you** comes with all that was said there. Write in the line **Reply** and press Enter, or press the tick to resolve it. **Open its page** goes to the words that it is about.
+- **Pages that an agent would make** open with **Look at them**, and you say which of them you want.
 - **"Open"** in the place of Yes and No means that you decide on the page itself, because there is more to read: the handbook of an agent, a [mandate](mandates.md), a folder that wants to come in, or the steps of a work.
 
 ## What a yes means

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { Agents, Thread } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "../using.tsx";
-import { CommentsButton, CommentsHere, CommentsTab, type Comments } from "./comments.tsx";
+import { CommentsButton, CommentsHere, CommentsTab, OneThread, type Comments } from "./comments.tsx";
 
 const NOW = new Date().toISOString();
 const said = (key: string, by: string, text: string, more = {}) => ({ key, version: 1, by, at: NOW, text, ...more });
@@ -98,4 +98,15 @@ test("a question says that the page changed since, and a comment between people 
   expect(wordsOf(drawn(<CommentsHere comments={comments({ here: [answered] })} />)).match(/an older version/g)).toHaveLength(1);
   expect(wordsOf(drawn(<CommentsHere comments={comments({ here: [{ ...answered, about: 2 }] })} />))).not.toContain("older version");
   expect(wordsOf(drawn(<CommentsHere comments={comments({ here: [one({ about: 1 })] })} />))).not.toContain("older version");
+});
+
+/// Scenario: web-frame: All that is counted is gone through
+test("a thread that stands alone names its words, and says that they are gone only if they are", () => {
+  const at = { passage: { quote: "32 pages" } };
+  const it = one({ at });
+  const alone = (more: Partial<Comments>) => wordsOf(drawn(<OneThread one={it} comments={comments(more)} where="alone" />));
+  expect(alone({ here: [], atWords: [it] })).toMatch(/^32 pages (?!\(no longer)/);
+  expect(alone({ here: [it], atWords: [] })).toContain("32 pages (no longer in the text)");
+  // The words are on the page, so nothing here leads to them.
+  expect(drawn(<OneThread one={it} comments={comments({ here: [], atWords: [it] })} where="alone" />)).not.toContain('class="qt" type="button"');
 });

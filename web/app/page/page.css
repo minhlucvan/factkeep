@@ -828,7 +828,7 @@ main:has(> #pan) > :is(#bar, #news) {
   inset: 0 0 auto auto;
   opacity: 0;
 }
-:is(.th:hover, .menu, .rs) .thb,
+:is(.th:hover, .menu, .rs, .review) .thb,
 .thb:focus-within {
   opacity: 1;
 }

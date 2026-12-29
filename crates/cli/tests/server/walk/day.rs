@@ -137,6 +137,59 @@ fn small_changes_come_with_a_tick_each() {
     tab.ends_clean();
 }
 
+/// Scenario: web-frame: All that is counted is gone through
+/// Scenario: web-frame: What waits for an answer
+/// The writer names Ana at some words. Ana resolves it, takes that back, looks at the words on the page, and answers.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_comment_is_gone_through_and_opens_at_its_words() {
+    let (mut tab, address) = a_shop();
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let tea = json!({"_artifact": {"title": "Assam", "body": {"markdown": "Tea of the first harvest.\n"}}});
+    tab.post("/v1/team/push", &json!({"artifacts": [{"key": "buying/assam", "saw": null, "artifact": tea}]}));
+    let at = json!({"passage": {"quote": "first harvest", "before": "", "after": ""}});
+    let words = json!({"key": "buying/assam", "saw": 1, "text": "@Ana is this still so?", "mentions": ["people/ana"], "at": at});
+    tab.post_as(&writer, "/v1/do/thread.begin", &words);
+
+    // There are as many steps as Today counts, and the comment is one of them.
+    let waits = "Number.parseInt(document.querySelector('.today h2')?.textContent)";
+    tab.go("/today", &format!("{waits} > 0"));
+    let counted = tab.run(waits);
+    tab.run("document.querySelector('.today .part a.main').click()");
+    tab.until("document.querySelectorAll('.review nav li').length > 0");
+    assert_eq!(tab.run("document.querySelectorAll('.review nav li').length"), counted);
+    let row =
+        "[...document.querySelectorAll('.review nav button')].find((it) => it.innerText.includes('Assam'))";
+    tab.run(&format!("{row}.click()"));
+    let step = "document.querySelector('.review-main')?.innerText";
+    tab.until(&format!(
+        "{step}.includes('is this still so?') && !!document.querySelector('.review [aria-label=Reply]')"
+    ));
+    let says = tab.run(step).as_str().unwrap().to_owned();
+    assert!(says.contains("first harvest") && !says.contains("no longer in the text"), "{says}");
+
+    // Resolved, and open again.
+    let left = |tab: &Tab| tab.post("/v1/team/today", &json!({}))["mentions"].as_array().map_or(0, Vec::len);
+    tab.run("document.querySelector('.review [aria-label=Resolve]').click()");
+    tab.until(&format!("{row}.innerText.includes('You resolved it')"));
+    assert_eq!(left(&tab), 0);
+    tab.run(
+        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent === 'Undo').click()",
+    );
+    tab.until(&format!("{step}.includes('is this still so?') && !{row}.innerText.includes('resolved')"));
+    assert_eq!(left(&tab), 1);
+
+    // Its page opens at the words, with what was said there, and the keyboard is where the answer goes.
+    tab.run("[...document.querySelectorAll('.review-answers a')].find((it) => it.textContent === 'Open its page').click()");
+    tab.until("document.querySelector('[aria-label=\"Comments on these words\"]')?.innerText.includes('is this still so?')");
+    tab.until("document.activeElement.ariaLabel === 'Reply'");
+    tab.browser.write("Yes, until May.");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[aria-label=\"Comments on these words\"]')?.innerText.includes('Yes, until May.')");
+    assert_eq!(left(&tab), 0);
+    tab.ends_clean();
+}
+
 /// Scenario: web-pages: A step of work is theirs
 /// Scenario: web-pages: Steps were read from a page
 /// Scenario: web-pages: A step of work made a draft

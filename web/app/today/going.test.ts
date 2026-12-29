@@ -54,6 +54,19 @@ test("words that name this person and pages that an agent would make are in the 
   expect(asksOf({})).toBe(0);
 });
 
+/// Scenario: web-frame: All that is counted is gone through
+test("a comment and the pages that an agent would make are gone through too, after the rest", () => {
+  const mentions = [{ thread: "sys/reviews/plan/c1", page: { key: "plan", version: 2 }, by: "people/ines", at: "2026-12-29T09:00:00Z", text: "@Ana two more?" }];
+  const briefs = [{ brief: "sys/tasks/51d0", text: "An open day", place: "open-day", for: "agents/reporter", pages: [] }];
+  const more = { ...day, mentions, briefs } as unknown as Today;
+  for (const decides of [true, false]) {
+    const all = allThatWaits(more, decides);
+    expect(all.slice(-2).map(({ is, id }) => [is, id])).toEqual([["brief", "sys/tasks/51d0"], ["talk", "sys/reviews/plan/c1"]]);
+    // The number at the side, the one above the list and the way through it are the same.
+    expect(countOf(all)).toBe(waitsForMe(more, decides));
+  }
+});
+
 /// Scenario: web-frame: A result in doubt comes back
 test("a result in doubt is told of once, and not where its yes waits anyway", () => {
   const because = { key: "prices/tips/ask", version: 1 };

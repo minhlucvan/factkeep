@@ -220,6 +220,13 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a comment that names this person, and pages that an agent would make for them
 - **WHEN** they look at Today
 - **THEN** both stand among what waits and in its number, one leads to the page, and the other opens the window that says which pages these are
+- **AND** the page opens at the comment: at its words with what was said there, or at its place below the title
+
+#### Scenario: All that is counted is gone through
+- **GIVEN** a changed page, a comment that names this person, and pages that an agent would make for them
+- **WHEN** they go through what waits
+- **THEN** there are as many steps as Today counts. The comment comes with all that was said there, and can be answered or resolved in its place, and the pages of the agent open in their window
+- **AND** "That is all" stands at the end only when nothing more waits
 
 ### Requirement: Tasks that people can read and move
 The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.

@@ -19,7 +19,7 @@ import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, gr
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { asksOf, needed, overYes } from "../waits.ts";
-import { useRowOf } from "./thing.ts";
+import { talkAddress, useRowOf } from "./thing.ts";
 import "./today.css";
 
 /** So much news stands there before a press. What waits for this person is never behind one. */
@@ -32,7 +32,7 @@ export function Today({ query }: { query: URLSearchParams }) {
   const { me } = useSpace();
   const { value, why } = useAnswer<Answer>(TODAY);
   const decides = me.role === "approve" || me.role === "manage";
-  const { things, total, isReady } = useThings(value, decides);
+  const { things, total: all, isReady } = useThings(value, decides);
   const [chosen, setChosen] = useState<string>();
   const now = new Date();
   const days = daysFrom(now);
@@ -41,8 +41,6 @@ export function Today({ query }: { query: URLSearchParams }) {
   const shown = [before, ...days].find(({ id }) => id === chosen) ?? days[0]!;
   const isToday = shown.id === days[0]?.id;
   const start = query.get("go");
-  /** With what waits for an answer beside them. */
-  const all = total + (value ? asksOf(value) : 0);
   const { value: doubts, why: whyNoDoubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
   const again = doubtsBeside(doubts?.doubted ?? [], things);
   const { value: inbox, why: whyNoInbox } = useAnswer<Undecided>(decides ? INBOX : null);
@@ -52,7 +50,7 @@ export function Today({ query }: { query: URLSearchParams }) {
   const isKnown = !decides || ((inbox !== undefined || whyNoInbox !== undefined) && (doubts !== undefined || whyNoDoubts !== undefined) && (graph !== undefined || whyNoGraph !== undefined));
   const top = topOf({ all, doubts: again.length, tips: values.tips, changed: changed.length, isKnown });
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
-  if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
+  if (start !== null) return value && isReady ? <Review things={things} total={all} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
     <Page look={LOOKS.today} title={isToday ? greeting(now.getHours(), nameOf(me.name)) : shown === before ? "Yesterday" : shown.id === days[1]?.id ? "Tomorrow" : (shown.long.split(" ")[0] ?? "")} short="Today">
       <div className="today">
@@ -66,7 +64,7 @@ export function Today({ query }: { query: URLSearchParams }) {
             ) : top === "quiet" ? (
               (value.aside ?? []).length > 0 && <AsideLine all={value.aside ?? []} />
             ) : (
-              <Waits things={things} total={total} all={all} decides={decides} day={value} />
+              <Waits things={things} all={all} decides={decides} day={value} />
             )}
             {isReady && changed.length > 0 && <Changed all={changed} />}
             {isReady && graph && <OutOfDate graph={graph} />}
@@ -101,7 +99,7 @@ function useThings(day: Answer | undefined, decides: boolean): { things: OneThin
   const pageWith = (id: string) => (told(stepsWith(id)).answer?.value as { page: PageAt } | undefined)?.page.key;
   const once = oncePerPage(few, pageWith);
   const isReady = (!decides || alike.value !== undefined || alike.why !== undefined) && steps.every((question) => told(question).answer !== undefined || told(question).why !== undefined);
-  return { things: allThatWaits(day, decides, once, alike.value?.groups), total: once.total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0), isReady };
+  return { things: allThatWaits(day, decides, once, alike.value?.groups), total: once.total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0) + asksOf(day), isReady };
 }
 
 /** Yesterday, this day and six more. A dot says that something waits on that day, or ends on it. */
@@ -133,26 +131,26 @@ function Section({ name, side, children }: { name: string; side?: ReactNode; chi
 }
 
 /** What waits, and the way through all of it. */
-function Waits({ things, total, all, decides, day: { aside = [], briefs = [], mentions = [] } }: { things: readonly OneThing[]; total: number; all: number; decides: boolean; day: Answer }) {
+function Waits({ things, all, decides, day: { aside = [], briefs = [], mentions = [] } }: { things: readonly OneThing[]; all: number; decides: boolean; day: Answer }) {
   const { link } = useGoing();
   const { values } = useAll<WaitingOne>(things.slice(0, SHORT).flatMap((thing) => (thing.is === "yes" && decides && !isElsewhere(thing.one) ? [oneWaiting(thing.id)] : [])));
   const [first] = things;
   const start = first && link(`/today?go=${encodeURIComponent(first.id)}`);
-  const left = total - countOf(things);
+  const left = all - countOf(things);
   return (
     <Section
       name={all ? `${all.toLocaleString("en-GB")} ${all === 1 ? "thing waits" : "things wait"} for you` : "Nothing waits for you"}
       side={
         start && (
           <a className="button main" href={start.href} onClick={start.onOpen}>
-            {total === 1 ? "Look at it" : "Go through them"}
+            {all === 1 ? "Look at it" : "Go through them"}
           </a>
         )
       }
     >
       {all ? (
         <ul className="rows" aria-label="What waits for you">
-          {things.map((thing) => (
+          {things.filter(({ is }) => is !== "brief" && is !== "talk").map((thing) => (
             <OneRow key={thing.id} thing={thing} known={values.find(({ key }) => key === thing.id)} />
           ))}
           <Briefs all={briefs} />
@@ -192,7 +190,7 @@ function Mentions({ all }: { all: readonly Mentioned[] }) {
   const { link } = useGoing();
   const called = useNames(all.map(({ page }) => page.key));
   return all.map(({ thread, page, by, at, text }) => {
-    const { href, onOpen } = link(pageAddress(page.key));
+    const { href, onOpen } = link(talkAddress({ page, thread }));
     const when = Date.parse(at);
     return (
       <li key={thread}>

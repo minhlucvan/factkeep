@@ -10,6 +10,9 @@ export { beginPage, copyPage, KINDS, makePage, type KindOfPage, type Template, w
 /** What stands beside a yes, for the page of anything that is no page of text. Whoever took it from here at once would bring
  * it into the first part of the app. */
 export const useBesideYes = coming(() => import("./beside-yes.ts"));
+/** One thread of a page, for whoever goes through what waits. */
+export const useTalk = coming(() => import("./talk.tsx"));
+export { threadsOf } from "./threads.ts";
 export type BesideYes = NonNullable<ReturnType<typeof useBesideYes>["part"]>;
 
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can

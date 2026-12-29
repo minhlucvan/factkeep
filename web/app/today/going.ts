@@ -1,12 +1,13 @@
-import type { AgentAsks, Alike, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, BriefShown, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle, sentence, withTitles } from "../words.ts";
 import { inSentences, isDraft, type Both, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
-/** One thing that waits for this person: a yes, an answer to an agent, or a step of work that is theirs. */
-export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe });
+/** One thing that waits for this person: a yes, an answer to an agent, a step of work that is theirs, words that name them, or
+ * the pages that an agent would make. Of the last one nobody knows the time, and `at` is empty. */
+export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe } | { is: "talk"; one: Mentioned } | { is: "brief"; one: BriefShown });
 
 const byAge = (one: OneThing, other: OneThing) => Date.parse(other.at) - Date.parse(one.at);
 
@@ -28,12 +29,14 @@ export function together(rest: readonly OneThing[], groups: readonly Alike[]): O
 }
 
 /** All that waits, in the order in which one goes through it: first what is unusual, then what holds up an agent, and then
- * the rest, the last one first. */
+ * the rest, the last one first. What asks for no yes comes after that. All that is counted is here. */
 export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
   const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, tag: "Waits for your answer", is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
-  return [odd, asks, together(rest, groups)].flatMap((part) => part.toSorted(byAge));
+  const briefs = (day.briefs ?? []).map((one): OneThing => ({ id: one.brief, at: "", is: "brief", one }));
+  const talks = (day.mentions ?? []).map((one): OneThing => ({ id: one.thread, at: one.at, is: "talk", one }));
+  return [...[odd, asks, together(rest, groups)].flatMap((part) => part.toSorted(byAge)), ...briefs, ...talks.toSorted(byAge)];
 }
 
 /** The results to look at again, without those that wait for a yes anyway: a yes or a no there settles the doubt too. */
@@ -101,8 +104,8 @@ export function inRow(says: string, known: WaitingOne | undefined): string {
 }
 
 /** What a person did with one of them. */
-export type Choice = "yes" | "no" | "back" | "said" | "later";
-export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered", later: "You put it aside" };
+export type Choice = "yes" | "no" | "back" | "said" | "closed" | "later";
+export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered", closed: "You resolved it", later: "You put it aside" };
 
 /** What comes after this one: the next that is open, from here on and then from the top. */
 export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {

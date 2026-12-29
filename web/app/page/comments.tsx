@@ -8,9 +8,9 @@ import { Small } from "../../design/small.tsx";
 import { joined, offer } from "../asking.ts";
 import { Text, partsOf } from "../folder/index.tsx";
 import { AGENTS, AT_WORK, calledOf, folderAddress, MEMBERS, pageOf, TODAY, versionAddress } from "../questions.ts";
-import { useAnswer, useSpace, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { isAgent, nameOf, placeName, isUnknown, whyOf } from "../words.ts";
-import { aimOf } from "./aim.ts";
+import { aimOf, LONGEST, OWN, reach, wasReached } from "./aim.ts";
 import { Give, TaskName, Waiting } from "./answer.tsx";
 import { answerers, mayPut } from "./asked.ts";
 import { useDoes } from "./doing.ts";
@@ -111,18 +111,32 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   };
   const able = answerers(agents ?? { agents: [] }, atWork?.agents ?? []);
   const people = (members?.members ?? []).filter(({ name, stands }) => !isAgent(name) && name !== me && stands !== "out").map(({ name }) => name);
-  // An address can name something that was said on words, and the page itself has no element for that.
-  const aimed = useRef("");
+  // An address can name something that was said on words, and the page itself has no element for that. Its window opens there.
+  const { place: address } = useGoing();
   useEffect(() => {
     const aim = aimOf(location.hash);
-    const thread = aim && aimed.current !== aim ? atWords.find(({ said }) => said.some((one) => one.key === aim)) : undefined;
-    if (!thread || !aim) return undefined;
-    // The words stand there a moment after the threads came.
-    const soon = setTimeout(() => {
-      if (show(thread.thread)) aimed.current = aim;
-    }, 300);
-    return () => clearTimeout(soon);
-  });
+    const thread = aim ? atWords.find((one) => one.thread === aim || one.said.some(({ key }) => key === aim))?.thread : undefined;
+    if (!thread || wasReached()) return undefined;
+    // The words stand there a moment after the threads came, and later still in a text to write in.
+    const look = () => {
+      if (!show(thread)) return;
+      stop();
+      reach();
+      const place = placeOf(thread);
+      // Whoever came here goes on in the thread. On a phone the keys would hide it.
+      if (place) onWindow({ thread, takes: matchMedia("(hover: hover)").matches, place });
+    };
+    // Whoever moves the page themself has the last word.
+    const stop = () => {
+      clearInterval(again);
+      clearTimeout(last);
+      for (const name of OWN) removeEventListener(name, stop);
+    };
+    const again = setInterval(look, 150);
+    const last = setTimeout(() => stop(), LONGEST);
+    for (const name of OWN) addEventListener(name, stop, { passive: true });
+    return stop;
+  }, [address, atWords, show, placeOf]);
   return {
     page: key, version, me, here, atWords, why, speaks, does, begin, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
     isThere: found !== undefined,
@@ -258,15 +272,16 @@ export function CommentOnChosen({ comments: { speaks, chosen, onChosen, window: 
 }
 const WHEN = ["pointerup", "keyup", "scroll"] as const;
 
-const LONGEST = 300;
+const MOST = 300;
 /** What a thread is about, if it does not stand at it. */
 function aboutOf({ at }: Thread): string | undefined {
   if (!at) return undefined;
   const words = "cell" in at ? `${at.cell.row}, ${at.cell.column}` : "element" in at ? `Part ${at.element}` : at.passage.quote;
-  return words.length > LONGEST ? `${words.slice(0, LONGEST)}…` : words;
+  return words.length > MOST ? `${words.slice(0, MOST)}…` : words;
 }
 
-function OneThread({ one, comments, where, onShown }: { one: Thread; comments: Comments; where: "page" | "panel" | "words"; onShown?: (() => void) | undefined }) {
+/** One thread with the line to reply. `alone` says that its page is not here, so its words lead nowhere. */
+export function OneThread({ one, comments, where, onShown }: { one: Thread; comments: Comments; where: "page" | "panel" | "words" | "alone"; onShown?: (() => void) | undefined }) {
   const { speaks, does, agents, me, who, atWords, show } = comments;
   const { thread, said, asked = [], resolved, may_resolve } = one;
   const about = where === "words" ? undefined : aboutOf(one);
@@ -282,14 +297,14 @@ function OneThread({ one, comments, where, onShown }: { one: Thread; comments: C
   return (
     <div className="th" role="group" aria-label={`A thread that ${nameOf(said[0]?.by ?? "")} began`}>
       {about &&
-        (isAtWords ? (
+        (isAtWords && where !== "alone" ? (
           <button type="button" className="qt" onClick={() => show(thread) && onShown?.()}>
             <bdi>{about}</bdi>
           </button>
         ) : (
           <p className="qt">
             <bdi>{about}</bdi>
-            {passageIn(one.at) && !resolved && <> (no longer in the text)</>}
+            {!isAtWords && passageIn(one.at) && !resolved && <> (no longer in the text)</>}
           </p>
         ))}
       {speaks && may_resolve && (
