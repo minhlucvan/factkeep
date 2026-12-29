@@ -35,8 +35,8 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use deciding::{
-    Aside, Change, DayAsk, PastDay, PutAside, TakeBack, TookBack, Waiting, WaitingAsk, WasPutAside,
-    WithoutThem,
+    Alike, AllAlike, Aside, Change, DayAsk, HeldUp, PastDay, PutAside, TakeBack, TakeForDay, TookBack,
+    Waiting, WaitingAsk, WasPutAside, WasTakenForDay, WithoutThem,
 };
 pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,

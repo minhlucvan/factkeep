@@ -10,6 +10,7 @@ mod starting;
 mod telling;
 
 pub(crate) use signing::{drafts_under, stand};
+pub(crate) use starting::{MOST_ALIKE, name_for};
 
 use factkeep_contract::{Key, Steps};
 

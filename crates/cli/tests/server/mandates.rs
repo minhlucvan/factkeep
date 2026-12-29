@@ -955,7 +955,7 @@ fn a_mandate_goes_on_when_the_file_of_keys_is_updated() {
         let keys = rusqlite::Connection::open(&path).unwrap();
         assert_eq!(format(&keys), 11);
         keys.execute_batch(
-            "DROP TABLE aside; ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;",
+            "DROP TABLE aside; DROP TABLE task_days; ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;",
         )
         .unwrap();
     }

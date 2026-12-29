@@ -15,20 +15,21 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AddResult, AgentLine, Answer, Ask, AskBrief, AskForMandate, AskPage, AskedForMandate,
-    AskedPage, Assign, Assigned, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, ChangeBrief,
-    ChangeCollection, ChangeMandate, ChangeTask, ChangedCollection, ChangedMandate, ChangedTask, ClaimAsk,
-    CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage,
-    DropBrief, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer,
-    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace, MoveTask, MovedPlace, MovedTask,
-    MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate,
-    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, Queried,
-    Query, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList,
-    RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty,
-    SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack,
-    Thread, Threads, ThreadsAsk, TipsAsk, TookBack, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate,
-    TurnPage, TurnThread, TurnedPlace, Under, UndoMandate, Undone, Waiting, WaitingAsk, WasPutAside, Way,
-    WayAsk, WithdrawTry, WriteBrief,
+    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, Ask, AskBrief, AskForMandate, AskPage,
+    AskedForMandate, AskedPage, Assign, Assigned, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown,
+    Briefs, ChangeBrief, ChangeCollection, ChangeMandate, ChangeTask, ChangedCollection, ChangedMandate,
+    ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage,
+    DecideSteps, DecidedPage, DropBrief, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep,
+    GiveUp, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace,
+    MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt,
+    PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList,
+    Push, Pushed, PutAside, Queried, Query, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace,
+    ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk,
+    SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
+    StillRight, Stop, SuggestPages, TakeBack, TakeForDay, Thread, Threads, ThreadsAsk, TipsAsk, TookBack,
+    ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace, Under,
+    UndoMandate, Undone, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry,
+    WriteBrief,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -775,6 +776,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        gives: json::<AllAlike>(),
+        ..Route::read(
+            "/v1/today/alike",
+            "today_alike",
+            "Gives the small changes that wait and that you can look at together.",
+            || get(read_work::today_alike),
+        )
+    },
+    Route {
         gives: json::<pages::Waits>(),
         ..Route::read(
             "/v1/waiting",
@@ -917,6 +929,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_decide",
             "Says yes or no to one version of a page. A yes to a draft puts it in its place.",
             || post(actions::pages::decide),
+        )
+    },
+    Route {
+        takes: json::<TakeForDay>(),
+        gives: json::<Did<WasTakenForDay>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/today.take",
+            "today_take",
+            "Takes a task of yours for a day, for you alone.",
+            || post(actions::people::take_for_day),
         )
     },
     Route {

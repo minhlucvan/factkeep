@@ -20,6 +20,10 @@ use crate::problem::Problem;
 pub fn run(command: BriefCommand, desktop: &Desktop) -> Result<Said, Problem> {
     let shown = match command {
         BriefCommand::Ask { place, text, agent } => {
+            let place = match place.as_str() {
+                "-" => None,
+                place => Some(Key::parse(place).map_err(|error| Error::Invalid(error.to_string()))?),
+            };
             desktop.office_to_write()?.ask_brief(&AskBrief { text, place, agent })?
         }
         BriefCommand::Show { brief } => desktop.office()?.0.brief(&brief)?,

@@ -12,7 +12,7 @@ use factkeep_core::day_of;
 
 use crate::Error;
 use crate::asking::is_agent;
-use crate::day::came_from;
+use crate::day::{came_from, day_there, may_be_ahead};
 use crate::index::is_below;
 use crate::index::names::Names;
 use crate::mandates::name_in_words;
@@ -193,9 +193,10 @@ impl<S: Store> Team<S> {
                 who.name
             )));
         }
+        may_be_ahead(ask.offset)?;
         let day = ask.day.trim();
         let is_a_day = Timestamp::end_of_day(day, 0).is_ok_and(|end| day_of(end) == day);
-        if !is_a_day || day >= day_of(self.now()).as_str() {
+        if !is_a_day || day >= day_there(self.now(), ask.offset).as_str() {
             return Err(Error::Invalid(format!(
                 "`{day}` is no day that is over: give one before today, such as 2026-12-28"
             )));
@@ -203,8 +204,9 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let mut log = self.log.lock().await;
         self.go_on(&mut log).await?;
+        let is_then = |at: Timestamp| day_there(at, ask.offset) == day;
         let mine = |entry: &&Entry| {
-            entry.by == who.name.as_str() && day_of(entry.at) == day && self.may_read_all(who, entry)
+            entry.by == who.name.as_str() && is_then(entry.at) && self.may_read_all(who, entry)
         };
         let mine: Vec<&Entry> = log.done.iter().rev().filter(mine).collect();
         let of = |is_one: fn(&What) -> bool| -> (Vec<&Entry>, usize) {
@@ -221,12 +223,17 @@ impl<S: Store> Team<S> {
             decided_total,
             finished: self.in_words(&log, finished).await?,
             finished_total,
-            without: self.without_them(who, &log, day).await?,
+            without: self.without_them(who, &log, &is_then).await?,
         })
     }
 
     /// What each mandate accepted on that day, as far as this person may read it.
-    async fn without_them(&self, who: &Who, log: &Log, day: &str) -> Result<Vec<WithoutThem>, Error> {
+    async fn without_them(
+        &self,
+        who: &Who,
+        log: &Log,
+        is_then: &(impl Fn(Timestamp) -> bool + Sync),
+    ) -> Result<Vec<WithoutThem>, Error> {
         // The version of the mandate that accepted last on that day gives the title.
         let mut found: BTreeMap<Key, (Dependency, Vec<Dependency>)> = BTreeMap::new();
         {
@@ -236,11 +243,7 @@ impl<S: Store> Team<S> {
             for one in &log.accepted {
                 let (what, mandate) = (index.names.link(&one.what), index.names.link(&one.mandate));
                 // A page that moves takes its ruling along, and that accepts nothing new.
-                if counted.insert(what.clone())
-                    && day_of(one.at) == day
-                    && may(&what.key)
-                    && may(&mandate.key)
-                {
+                if counted.insert(what.clone()) && is_then(one.at) && may(&what.key) && may(&mandate.key) {
                     let under = found.entry(mandate.key.clone()).or_insert((mandate.clone(), Vec::new()));
                     under.0 = mandate;
                     under.1.push(what);

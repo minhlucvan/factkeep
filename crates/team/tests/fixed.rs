@@ -80,7 +80,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.resolve_thread(me, &thread)).map(drop)
         }
         OnlyPeople::GiveBrief => {
-            let ask = AskBrief { text: why, place: key("yes"), agent: key("agents/scout") };
+            let ask = AskBrief { text: why, place: Some(key("yes")), agent: key("agents/scout") };
             block_on(team.ask_brief(me, &ask)).map(drop)
         }
         OnlyPeople::MoveTask => {

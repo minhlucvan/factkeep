@@ -22,7 +22,7 @@ const LONGEST_LINE: usize = 200;
 /// The longest last part of the address of a page that is made here.
 const LONGEST_NAME: usize = 60;
 /// How many pages with one title may stand below one list.
-const MOST_ALIKE: usize = 1_000;
+pub(crate) const MOST_ALIKE: usize = 1_000;
 
 /// The page below which the page of the work goes.
 struct List {
@@ -69,7 +69,7 @@ fn one_line(line: &str) -> Result<&str, Error> {
 }
 
 /// The last part of an address for this title.
-fn name_for(title: &str) -> String {
+pub(crate) fn name_for(title: &str) -> String {
     let words = title.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty());
     let name = words.map(str::to_ascii_lowercase).collect::<Vec<_>>().join("-");
     let name: String = name.chars().take(LONGEST_NAME).collect();
