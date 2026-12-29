@@ -80,7 +80,8 @@ pub struct Harness {
 }
 
 impl Harness {
-    /// All that a harness can ask for: the name, the method and the address. None of them is the word of a person.
+    /// All that a harness can ask for: the name, the method and the address. None of them approves, refuses or gives a right.
+    /// `page.trash` takes a page away for everybody. An approved one stays until a person says yes to that.
     pub const CALLS: [(&str, &str, &str); 15] = [
         ("me", "GET", "/v1/me"),
         ("page", "GET", "/v1/page"),

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Only admin asks its space for more than the tools
-A bundle SHALL name each call that its harness makes beside the tools at `/mcp`, from a fixed list in which no call is the word of a person. The proxy MUST let through only those that the approved bundle names, and only for `agents/admin`.
+A bundle SHALL name each call that its harness makes beside the tools at `/mcp`, from a fixed list in which no call approves, refuses or gives a right. The proxy MUST let through only those that the approved bundle names, and only for `agents/admin`.
 
 #### Scenario: The admin asks for what its harness names
 - **GIVEN** an approved bundle whose harness names some calls, and `agents/admin` that runs with it
