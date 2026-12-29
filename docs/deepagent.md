@@ -77,7 +77,7 @@ Its page shows these limits below **Rights**. They can only be read there, and a
 
 ## What it costs
 
-DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. In our trial with the real model, one agent that read about 60 pages one by one used up a limit of 5 million tokens in 10 minutes. A call that fails at DeepSeek counts with all that was set aside for it, so the page can show more than was used. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. In our trial with the real model, one agent that read about 60 pages one by one used up a limit of 5 million tokens in a little over 5 minutes. A call that fails at DeepSeek counts with all that was set aside for it, so the page can show more than was used. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
 
 ## What was not tried
 
