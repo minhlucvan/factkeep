@@ -370,7 +370,7 @@ function Teach({ agent, onClose }: { agent: string; onClose: () => void }) {
       const { key, tip } = tipFrom(agent, words, space.me.name);
       await space.act("/v1/team/push", { artifacts: [{ key, artifact: { _tip: tip } }] }, [tipsOf("")]);
       type("");
-      say({ says: `${large(name)} gets this with its next task.` });
+      say({ says: `${name} gets this with its next task.` });
       onClose();
     } catch (error) {
       tell(whyOf(error));

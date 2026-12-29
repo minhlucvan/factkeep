@@ -7,7 +7,7 @@ import { Waiting } from "../frame/index.tsx";
 import { messagesOf } from "../questions.ts";
 import { until } from "../tasks/index.tsx";
 import { useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { isAgent, large, nameOf, sentence, wholeTime, whyOf } from "../words.ts";
+import { isAgent, nameOf, sentence, wholeTime, whyOf } from "../words.ts";
 import { inboxOf, isHalted, isOff, outboxOf, placeAddress, tokensOf, type Harnessed, type Received, type Stand } from "../harness/index.ts";
 
 const When = ({ at }: { at: string }) => (
@@ -169,7 +169,7 @@ function Write({ agent, stand, isSpent, onSay, isSending }: { agent: string; sta
   if (isOff(stand))
     return (
       <p className="write soft small">
-        {large(name)} {stand.is === "closing" ? "is being turned off." : "is turned off and reads nothing."} Somebody at its computer turns it on again with <code>{`factkeep runner on ${agent}`}</code>.
+        {name} {stand.is === "closing" ? "is being turned off." : "is turned off and reads nothing."} Somebody at its computer turns it on again with <code>{`factkeep runner on ${agent}`}</code>.
       </p>
     );
   const send = async (now: boolean) => {

@@ -68,7 +68,7 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
           </h1>
           <div className="acts">
             {mayWork && <Halting stand={stand} needsWord={halted !== undefined} isSending={isSending} onSay={say} />}
-            {decides && line.seat.place === "writes" && <Give agent={agent} isMain={!isHalted(stand)} />}
+            {decides && line.seat.place === "writes" && <Give agent={agent} isMain={!open && !isHalted(stand)} />}
             <a className="button line" href={space.href} onClick={space.onOpen}>
               <Sign name="folder" />
               Open its space
