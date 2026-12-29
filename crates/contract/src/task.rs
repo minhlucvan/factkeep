@@ -58,7 +58,7 @@ pub struct Task {
     /// Who last changed what it asks for after it was made, and when. Until then the words are those of `asked_by`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed: Option<Closed>,
-    /// The version whose words its result follows, if they were changed while someone worked on it.
+    /// The version whose words its result follows, if they are older than the words now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_words: Option<Version>,
     /// What a person wants written, and the pages for it.

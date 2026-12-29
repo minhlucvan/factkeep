@@ -39,6 +39,17 @@ pub struct MoveTask {
     /// What was done, or why it is dropped.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// Whether it is for nobody again, to take back that someone began it. Only with `to_do`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_nobody: bool,
+}
+
+impl MoveTask {
+    /// A move without words.
+    #[must_use]
+    pub fn to(task: &Key, saw: Version, to: TaskIs) -> Self {
+        Self { task: task.clone(), saw, to, note: String::new(), for_nobody: false }
+    }
 }
 
 /// Changes what a task asks for. Only what is named changes. Needs `work`, and the same person as [`MoveTask`].
@@ -70,6 +81,14 @@ pub struct ChangeTask {
     #[serde(default, deserialize_with = "told", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub until: Option<Option<String>>,
+}
+
+impl ChangeTask {
+    /// One that changes nothing yet.
+    #[must_use]
+    pub fn of(task: &Key, saw: Version) -> Self {
+        Self { task: task.clone(), saw, title: None, goal: None, agent: None, page: None, until: None }
+    }
 }
 
 /// So that `null` says something else than nothing.

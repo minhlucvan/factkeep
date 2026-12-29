@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
-    StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
+    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, State,
+    Store, StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -191,7 +191,7 @@ impl<S: Store> Team<S> {
         let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
         let (now, index) = (self.now(), self.index());
         let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
-        let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
+        let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
         if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
             for key in index.ready(who, place, now) {
@@ -201,7 +201,7 @@ impl<S: Store> Team<S> {
                 }
             }
         }
-        Ok(Inbox {
+        let mut inbox = Inbox {
             you: who.clone(),
             agent,
             holds,
@@ -210,7 +210,24 @@ impl<S: Store> Team<S> {
             person,
             decide_at: None,
             new_words: BTreeMap::new(),
-        })
+        };
+        drop(index);
+        self.tell_new_words(&mut inbox).await?;
+        Ok(inbox)
+    }
+
+    /// Adds what people changed about the tasks that are held. Most have no change, and then nothing is read.
+    async fn tell_new_words(&self, inbox: &mut Inbox) -> Result<(), Error> {
+        let told = |line: &&Line| matches!(&line.state, State::Claimed(claim) if claim.words.is_some());
+        let keys: BTreeSet<Key> = inbox.holds.iter().filter(told).map(|line| line.key.clone()).collect();
+        if keys.is_empty() {
+            return Ok(());
+        }
+        for (key, record) in self.newest(keys).await? {
+            let words = self.task_in(&record).and_then(|task| Self::new_words(&task, record.version));
+            inbox.new_words.extend(words.map(|words| (key, words)));
+        }
+        Ok(())
     }
 
     /// What only a person can move on. Whoever calls this knows that a person who may approve will see it.
@@ -279,10 +296,14 @@ impl<S: Store> Team<S> {
         let (now, index) = (self.now(), self.index());
         let missing = || Error::NotFound(key.clone());
         let line = index.line(key, now).ok_or_else(missing)?;
+        if !index.entry(key).is_some_and(|entry| self.sees(who, &index, entry)) {
+            return Err(missing());
+        }
         let (record, task) = versions.into_iter().next_back().ok_or_else(missing)?;
         let task = index.task_now(task, record.commit);
         let lines = |keys: Vec<Key>| -> Vec<Line> {
-            keys.iter().filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
+            let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
+            keys.iter().filter(seen).filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
         };
         let ((above, cut_above), (below, cut_below)) = (index.above(key), index.below(key));
         Ok(Story { line, task, steps, above: lines(above), below: lines(below), cut: cut_above || cut_below })
@@ -301,7 +322,7 @@ impl<S: Store> Team<S> {
         let all = [Stage::Ready, Stage::Blocked, Stage::Claimed, Stage::Waiting, Stage::Done, Stage::Dropped];
         let mut counts: BTreeMap<Stage, usize> = all.map(|stage| (stage, 0)).into();
         let (mut keys, mut total, mut more) = (Vec::new(), 0, false);
-        for (key, entry, stage) in index.stages(now) {
+        for (key, entry, stage) in index.stages(now).filter(|(_, entry, _)| self.sees(who, &index, entry)) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
                 || (ask.questions && entry.question.is_none())
@@ -310,6 +331,11 @@ impl<S: Store> Team<S> {
                     .scope
                     .as_ref()
                     .is_some_and(|wanted| entry.scope.as_ref().is_none_or(|scope| !scope.is_within(wanted)))
+                || ask.page.as_ref().is_some_and(|wanted| {
+                    entry.stands_on().is_none_or(|page| !page.is_within(wanted)) || entry.is_under
+                })
+                || (ask.for_nobody && entry.agent.is_some())
+                || ask.is.is_some_and(|wanted| wanted != index.is(entry, stage))
                 || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != entry.agent.as_ref())
                 || ask.asked_by.as_ref().is_some_and(|wanted| *wanted != entry.asked_by)
             {
@@ -323,7 +349,8 @@ impl<S: Store> Team<S> {
             }
         }
         let next = keys.last().filter(|_| more).map(|&key| key.clone());
-        let [agents, askers, scopes] = if ask.names { index.names() } else { Default::default() };
+        let [agents, askers, scopes] =
+            if ask.names { index.names(|entry| self.sees(who, &index, entry)) } else { Default::default() };
         Ok(Board {
             counts,
             lines: keys.into_iter().filter_map(|key| index.line(key, now)).collect(),

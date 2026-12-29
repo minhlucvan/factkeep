@@ -208,12 +208,12 @@ impl<S: Store> Team<S> {
                 };
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
+                    new_words: Self::new_words(&task, version),
                     task,
                     tips,
                     instructions,
                     from_outside,
                     on_trial: self.is_on_trial(who),
-                    new_words: None,
                     trying: self.trying(who).filter(|_| !runner),
                 }));
             }
@@ -281,6 +281,7 @@ impl<S: Store> Team<S> {
         task.inputs = inputs(&task.inputs, &given, &newest);
         task.tries += 1;
         task.given.clear();
+        (task.begun, task.by_words) = (None, None);
         let until = later(now, minutes)?;
         task.state = State::Claimed(Claim {
             by: who.name.to_string(),
@@ -375,6 +376,7 @@ impl<S: Store> Team<S> {
             let holding = self.held(who, held).await?;
             only_answers(who, place, &holding.task)?;
             if let Some((version, holding)) = self.set_until(who, holding, minutes).await? {
+                let new_words = Self::new_words(&holding.task, version);
                 let held = Held { task: holding.key, claim: version };
                 return Ok(Claimed {
                     held,
@@ -383,7 +385,7 @@ impl<S: Store> Team<S> {
                     instructions: None,
                     from_outside: None,
                     on_trial: self.is_on_trial(who),
-                    new_words: None,
+                    new_words,
                     trying: None,
                 });
             }
@@ -523,10 +525,11 @@ impl<S: Store> Team<S> {
 
     /// Reads a task that the caller says it holds, and refuses if it does not.
     pub(crate) async fn held(&self, who: &Who, held: &Held) -> Result<Holding, Error> {
-        let (version, task) = self.read_task(&held.task).await?;
+        let (version, mut task) = self.read_task(&held.task).await?;
         let lost = |why: String| Err(Error::Lost { task: held.task.clone(), why });
         match &task.state {
-            State::Claimed(claim) if is_mine(claim, who) && version == held.claim => {}
+            State::Claimed(claim)
+                if is_mine(claim, who) && (version == held.claim || claim.claim == Some(held.claim)) => {}
             State::Claimed(claim) if is_mine(claim, who) => {
                 return Err(Error::Invalid(format!(
                     "you hold `{}`, but `held.claim` is {} and your claim is {} now: nothing was written. Send \
@@ -555,6 +558,10 @@ impl<S: Store> Team<S> {
                 Some(record) => locks.push((record.key.clone(), record.version)),
                 None => return lost(format!("the claim ended, and another task has locked `{key}` since")),
             }
+        }
+        // Whatever its holder writes next has a number of its own again.
+        if let State::Claimed(claim) = &mut task.state {
+            claim.claim = None;
         }
         Ok(Holding { key: held.task.clone(), version, task, locks })
     }

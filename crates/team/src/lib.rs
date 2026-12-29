@@ -5,6 +5,7 @@
 
 mod artifact;
 mod asking;
+mod by_hand;
 mod claiming;
 mod control;
 mod day;

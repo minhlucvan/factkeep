@@ -70,7 +70,7 @@ pub(crate) struct Entry {
     /// The page that it is a question about, until someone closes it.
     under: Option<Dependency>,
     /// Whether it is such a question, also after that.
-    is_under: bool,
+    pub is_under: bool,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -81,7 +81,7 @@ pub(crate) struct Entry {
     locks: Vec<Key>,
     tries: u32,
     state: State,
-    changed_at: Timestamp,
+    pub changed_at: Timestamp,
     pub held_by: Vec<Holder>,
     /// The tips that its work used.
     used: Vec<Dependency>,
@@ -99,10 +99,12 @@ pub(crate) struct Entry {
     answered: Option<(Dependency, String, Timestamp, CommitId)>,
     /// The drafts that no person has put anywhere.
     drafts: Vec<Drafted>,
+    /// What it is a question about, if someone closed it.
+    was_under: Option<Key>,
     /// What it gave, if `outputs` does not hold it.
     made: Vec<Dependency>,
     /// The page where it stands, its own page, its last day, and what people did with it by hand.
-    by_hand: Option<Box<ByHand>>,
+    pub by_hand: Option<Box<ByHand>>,
 }
 
 /// What only a task has that a person placed, dated, opened, began or changed. Most have none of it.
@@ -137,6 +139,18 @@ struct Page {
 }
 
 impl Entry {
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// The places that it is about. Whoever may not know of one of them does not hear of the task.
+    pub fn places(&self) -> impl Iterator<Item = &Key> {
+        let hand = self.by_hand.as_deref();
+        let pages = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
+        let under = self.under.iter().map(|page| &page.key).chain(&self.was_under);
+        self.scope.iter().chain(pages).chain(under)
+    }
+
     /// The page where it stands: the one that a person chose, or that of its scope.
     pub fn stands_on(&self) -> Option<&Key> {
         match self.by_hand.as_deref() {
@@ -460,7 +474,7 @@ impl Index {
         }
     }
 
-    fn entry(&self, key: &Key) -> Option<&Entry> {
+    pub fn entry(&self, key: &Key) -> Option<&Entry> {
         self.tasks.get(key).map(|entry| &**entry)
     }
 
@@ -540,6 +554,8 @@ impl Index {
             State::Done => task.missing().cloned().collect(),
             _ => Vec::new(),
         };
+        let was_under = task.under.as_ref().filter(|under| under.closed.is_some());
+        let was_under = was_under.map(|under| under.page.key.clone());
         let under = task.under.filter(|under| under.closed.is_none());
         let answered = under.as_ref().and_then(|under| {
             let answer = under.answer.as_ref()?;
@@ -581,6 +597,7 @@ impl Index {
             if is_asked_for { (task.outputs, Vec::new()) } else { (Vec::new(), task.outputs) };
         let entry = Entry {
             by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
+            was_under,
             made,
             note: if missing.is_empty() { String::new() } else { task.note },
             missing,
@@ -750,17 +767,8 @@ impl Index {
             Turn::Person(why) => (Stage::Waiting, State::Waiting(why), Vec::new()),
             Turn::Over => (over(&entry.state), entry.state.clone(), Vec::new()),
         };
-        let decide = self.to_decide(entry);
+        let (is, decide) = (self.is(entry, stage), self.to_decide(entry));
         let hand = entry.by_hand.as_deref();
-        let is = match stage {
-            Stage::Claimed => TaskIs::InWork,
-            Stage::Waiting => TaskIs::Waits,
-            Stage::Done if !decide.is_empty() => TaskIs::Waits,
-            Stage::Done => TaskIs::Done,
-            Stage::Dropped => TaskIs::Dropped,
-            Stage::Ready | Stage::Blocked if hand.is_some_and(|hand| hand.begun.is_some()) => TaskIs::InWork,
-            Stage::Ready | Stage::Blocked => TaskIs::ToDo,
-        };
         let line = Line {
             is,
             page: entry.stands_on().cloned(),
@@ -787,6 +795,32 @@ impl Index {
             changed_at: entry.changed_at,
         };
         Some(BoardLine { stage, line })
+    }
+
+    /// Where a task stands for people, in one word.
+    pub fn is(&self, entry: &Entry, stage: Stage) -> TaskIs {
+        match stage {
+            Stage::Claimed => TaskIs::InWork,
+            Stage::Waiting => TaskIs::Waits,
+            Stage::Done if !self.to_decide(entry).is_empty() => TaskIs::Waits,
+            Stage::Done => TaskIs::Done,
+            Stage::Dropped => TaskIs::Dropped,
+            Stage::Ready | Stage::Blocked => {
+                let begun = entry.by_hand.as_deref().is_some_and(|hand| hand.begun.is_some());
+                if begun { TaskIs::InWork } else { TaskIs::ToDo }
+            }
+        }
+    }
+
+    /// The page that says who may know of this place: the one there, or else the nearest above.
+    pub fn guard(&self, place: &Key) -> Option<&FactId> {
+        let mut at = place.clone();
+        loop {
+            if let Some(id) = self.id(&at) {
+                return Some(id);
+            }
+            at = Key::parse(at.as_str().rsplit_once('/')?.0).ok()?;
+        }
     }
 
     /// The line of a task that waits for a person, with the reason as people say it.
@@ -914,11 +948,13 @@ impl Index {
     }
 
     /// Everyone that tasks are for, everyone who asked for some, and every scope, with how many of theirs are not over.
-    pub fn names(&self) -> [BTreeMap<String, usize>; 3] {
+    pub fn names(&self, sees: impl Fn(&Entry) -> bool) -> [BTreeMap<String, usize>; 3] {
         let (mut agents, mut askers) = (BTreeMap::new(), BTreeMap::new());
-        let named = self.tasks.values().filter_map(|entry| Some((entry.scope.as_ref()?.to_string(), 0)));
+        let shown: Vec<&Entry> =
+            self.tasks.values().map(|entry| &**entry).filter(|entry| sees(entry)).collect();
+        let named = shown.iter().filter_map(|entry| Some((entry.scope.as_ref()?.to_string(), 0)));
         let mut scopes: BTreeMap<String, usize> = named.collect();
-        for entry in self.tasks.values() {
+        for entry in shown {
             let open = usize::from(!matches!(entry.state, State::Done | State::Dropped(_)));
             *askers.entry(entry.asked_by.clone()).or_default() += open;
             if let Some(agent) = &entry.agent {

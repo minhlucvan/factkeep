@@ -246,7 +246,7 @@ pub struct Line {
     /// Who last changed what it asks for, and when.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed: Option<Closed>,
-    /// The version whose words its result follows, if a person changed them meanwhile.
+    /// The version whose words its result follows, if those are older than the words now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_words: Option<Version>,
     /// The pages that came out of it. A draft stands here until a person puts it in its place.

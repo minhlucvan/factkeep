@@ -243,6 +243,10 @@ impl<S: Store> Team<S> {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        let mut new_words = None;
+        if let Some(holding) = &mut holding {
+            self.follow_words(holding, push.words).await?;
+        }
         if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
             return Err(Error::Invalid(format!(
                 "`{}` is a question under a page, and its answer is words: give it with `reply`, and change no page",
@@ -413,9 +417,13 @@ impl<S: Store> Team<S> {
                 // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
                 task.needs_yes |= is_on_trial && !task.outputs.is_empty();
                 expected.extend(self.ends(task, &push.stays).await?);
+                if let State::Claimed(claim) = &task.state {
+                    task.by_words = claim.words;
+                }
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
             }
+            new_words = Self::new_words(&holding.task, holding.version);
             // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
             expected.extend(holding.expected());
             writes.push(Write::new(holding.key.clone(), holding.task.fact()));
@@ -439,16 +447,7 @@ impl<S: Store> Team<S> {
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
-            return Ok(Some(Pushed {
-                written,
-                drafts,
-                edited,
-                tasks,
-                existed,
-                locked,
-                new_words: None,
-                held,
-            }));
+            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, new_words, held }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -463,7 +462,7 @@ impl<S: Store> Team<S> {
             tasks: making.keys,
             existed,
             locked,
-            new_words: None,
+            new_words,
             held,
         }))
     }

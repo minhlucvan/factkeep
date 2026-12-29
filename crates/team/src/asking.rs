@@ -82,6 +82,9 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid("there is no task in the request: give at least one".into()));
         }
         self.can_do_tasks(ask.tasks.iter().filter_map(|task| task.agent.as_ref())).await?;
+        for page in ask.tasks.iter().filter_map(|task| task.page.as_ref()) {
+            self.a_page_for(who, page)?;
+        }
         for _ in 0..ROUNDS {
             let mut plan = match &ask.from {
                 Some(held) => Some(self.held(who, held).await?),
@@ -342,7 +345,7 @@ impl<S: Store> Team<S> {
                 };
             }
             let gives = task.gives.iter_mut().map(|wanted| &mut wanted.key);
-            gives.chain(&mut task.locks).for_each(|key| *key = index.place_now(key));
+            gives.chain(&mut task.locks).chain(&mut task.page).for_each(|key| *key = index.place_now(key));
         }
         new
     }
@@ -397,6 +400,31 @@ fn too_many(asked: u32, more: usize) -> Error {
         "one task or request may ask for at most {MOST_ASKED} others, and this asks for {more}: it can ask for {left} \
          more. Make larger tasks, or let a person decide"
     ))
+}
+
+/// A title as it is stored.
+pub(crate) fn a_title(title: &str) -> Result<String, Error> {
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.chars().any(char::is_control) {
+        return Err(Error::Invalid(format!("a title is one line of 1 to {LONGEST_TITLE} characters")));
+    }
+    Ok(title.to_owned())
+}
+
+/// The end of a day that a person named.
+pub(crate) fn a_day(day: &str) -> Result<Timestamp, Error> {
+    Timestamp::end_of_day(day, 0)
+        .map_err(|_| Error::Invalid(format!("`{}` is no day: write it like `2026-12-31`", short(day))))
+}
+
+/// Refuses a name that is neither that of an agent nor that of a person.
+pub(crate) fn for_someone(name: &Key) -> Result<(), Error> {
+    if is_below(name, "agents") || is_below(name, "people") {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "`{name}` cannot do a task: name an agent such as `agents/writer`, or a person"
+    )))
 }
 
 /// Refuses a text that would slow down everyone who lists tasks.
@@ -504,9 +532,11 @@ fn hash(text: &str) -> String {
 fn check(new: &[NewTask]) -> Result<(), Error> {
     for task in new {
         let wrong = |what: String| Err(Error::Invalid(format!("the task `{}` {what}", short(&task.name))));
-        let title = task.title.trim();
-        if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.chars().any(char::is_control) {
+        if a_title(&task.title).is_err() {
             return wrong(format!("needs a title: one line of 1 to {LONGEST_TITLE} characters"));
+        }
+        if let Some(day) = &task.until {
+            a_day(day)?;
         }
         if task.goal.trim().is_empty() {
             return wrong("needs a goal: say what to do and what done looks like".into());

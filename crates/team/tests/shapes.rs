@@ -412,7 +412,7 @@ fn work_at() -> Value {
 fn doing_tasks_by_hand() {
     let task = "sys/tasks/1";
     for to in ["to_do", "in_work", "waits", "done", "dropped"] {
-        agrees::<MoveTask>(&[json!({"task": task, "saw": 1, "to": to, "note": "n"})]);
+        agrees::<MoveTask>(&[json!({"task": task, "saw": 1, "to": to, "note": "n", "for_nobody": true})]);
     }
     let all = json!({
         "task": task, "saw": 1, "title": "t", "goal": "g", "for": "people/tom", "page": "a", "until": "2026-12-31",
