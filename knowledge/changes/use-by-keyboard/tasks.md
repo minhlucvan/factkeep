@@ -12,9 +12,9 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 ## 2. Begin, and one key
 
 - [ ] 2.1 `⌘K` opens one box: what works here, what works anywhere, pages, also by everyday words. After it closes, the keys work, and what was chosen does not read the box. Each command also has something to click
-- [ ] 2.2 Areas, with `Tab` and arrows. **Needs the word of the owner about `Tab`,** because a walk holds the order of today. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
+- [ ] 2.2 Areas, with the arrows. `Tab` stays, and so does the walk `the_keyboard_never_gets_lost`. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
-- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing
+- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing. A yes, a no and a "later" wait for a moment, are sent when the page closes, and nothing says "Approved" before the server took it
 - [ ] 2.5 The setting that turns letters off.
 - [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
 - [ ] 2.7 `Space` to look, held or pressed
@@ -36,3 +36,13 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 
 - [ ] 5.1 `.` for the same again
 - [ ] 5.2 Macros: record, read, play, and stop before what is `careful`. `R` and `Q` are no names for one
+
+## 6. Selecting parts of a page
+
+A step of its own. It waits for the owner's yes to the page that one can play, and for the release in which it comes.
+
+- [ ] 6.1 A choice of whole parts in the editor, with `X`, arrows and `⇧`, the handle, and the bar below it
+- [ ] 6.2 Edit, delete and carry, for several parts too, each as one step of the editor's own history
+- [ ] 6.3 `Z` outside of the text takes back what was last, in the text or not
+- [ ] 6.4 Plan in `page-threads`: a thread on several parts, and an answer in the place of the words that it is about
+- [ ] 6.5 Change with AI over such a thread, with "Take it" and "Keep mine"

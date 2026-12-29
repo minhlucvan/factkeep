@@ -59,18 +59,18 @@ The panel of keys SHALL stay open while a person works, until they close it, and
 
 ### Requirement: Areas
 
-`Tab` SHALL go to the next area and `Tab` with Shift to the one before: the side list, the list, the open page. The arrow keys SHALL reach each control of an area. At the last area `Tab` MUST leave the app as in any page. In a text, a table, a drawing, a menu and a dialog these keys MUST keep their own use.
+The arrows to the left and right SHALL go to the area on that side: the side list, the list, the open page. `Tab` SHALL go from control to control through all areas and out of the app, as in any page. In a text, a table, a drawing, a menu and a dialog the arrows MUST keep their own use.
 
-#### Scenario: From the side list to the page and out
+#### Scenario: From the side list to the page
 
 - **GIVEN** a person at the side list, with an entry open beside a list
-- **WHEN** they press `Tab` three times
-- **THEN** they were at the list, then at the open page, and are then outside of the app
+- **WHEN** they press the arrow to the right three times
+- **THEN** they were at the list, are then at the open page, and stay there
 
-#### Scenario: Nothing is out of reach
+#### Scenario: To a button with Tab
 
-- **WHEN** a person goes through an area with the arrow keys
-- **THEN** they come to each button, link and field that one can see there, and `Enter` presses it
+- **WHEN** a person presses `Tab` until a button is marked, and then `Enter`
+- **THEN** they came to each control in the order in which one sees it, and the button did what a click does
 
 ### Requirement: Each press gets an answer
 
@@ -89,7 +89,7 @@ The app SHALL say what a command did, at a place that covers no text, with a but
 
 ### Requirement: Typing without a cursor decides nothing
 
-When a letter without a use at this place comes, all letters MUST do nothing until none came for a moment. A yes, a no or a "later" that came right before such a letter MUST NOT reach the server, and the app SHALL say that nothing was decided. One that was meant MUST reach it, also when the person leaves the page at once.
+When a letter without a use at this place comes, all letters MUST do nothing until none came for a moment. A yes, a no or a "later" that came right before such a letter MUST NOT reach the server, and the app SHALL say that nothing was decided. One that was meant MUST reach it, also when the person leaves the page at once. The app MUST NOT say that something was approved before the server took it.
 
 #### Scenario: A word at the wrong place
 
@@ -101,6 +101,49 @@ When a letter without a use at this place comes, all letters MUST do nothing unt
 
 - **WHEN** a person presses the key for a yes three times quickly, and closes the tab
 - **THEN** the three are approved
+
+#### Scenario: The server refuses
+
+- **GIVEN** a person who gave a yes to a version that has a newer one meanwhile
+- **WHEN** the server refuses it
+- **THEN** the entry is back with the reason, and the app never said that it was approved
+
+### Requirement: Parts of a page can be selected
+
+A person SHALL be able to select a part of a text, all below its heading, or the whole text, with one key or with the mouse, and then edit, move or delete what is selected. Each act SHALL be one step to take back, in the history that the text has already. What is selected MUST be seen, and each act MUST have a button.
+
+#### Scenario: More with each press
+
+- **GIVEN** a person whose cursor was in the second paragraph below a heading
+- **WHEN** they press the key to select three times
+- **THEN** first this paragraph was selected, then the heading and all below it up to the next one, then the whole text without its title
+
+#### Scenario: Three parts are carried and put back
+
+- **GIVEN** a person who picked up three parts and carried them two places up
+- **WHEN** they press `Esc`
+- **THEN** the text is as before, and no version of the page was written
+
+#### Scenario: A delete is taken back
+
+- **WHEN** a person deletes three parts and presses `Z`
+- **THEN** all three are back at their place, with one press
+
+### Requirement: What an agent wrote for a part is a suggestion
+
+A person SHALL be able to ask an agent to change what is selected. The answer SHALL stand beside the old words, and the text MUST stay as it is until the person takes the answer. Taking it SHALL be a change by this person, and MUST approve nothing. The agent MUST need no more rights than for a question about the page.
+
+#### Scenario: An answer is taken
+
+- **GIVEN** a person who may write and not approve, and an answer of an agent for one paragraph
+- **WHEN** they take it
+- **THEN** the paragraph has the new words, as a version by this person, and a page that needs a yes still needs it
+
+#### Scenario: The words changed meanwhile
+
+- **GIVEN** a question about a paragraph that someone else then changed
+- **WHEN** the answer comes and the person takes it
+- **THEN** nothing is replaced, and the app says that the words changed and shows both
 
 ### Requirement: Writing is seen and never lost
 

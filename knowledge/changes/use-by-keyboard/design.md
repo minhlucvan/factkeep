@@ -25,12 +25,13 @@ The first letter means one thing wherever it works. `Y`, `N`, `B`, `L` and `Z` a
 | --- | --- | --- |
 | `⌘K` | opens the box: what works with the thing in front, then what works anywhere, then pages | step 1 |
 | `?` | opens and closes the panel of keys | 1 |
-| `Tab` `⇧Tab`, or `→` `←` | go to the next area, or the one before | 1 |
+| `←` `→` | go to the area on this side | 1 |
+| `Tab` `⇧Tab` | go from button to button, as in any page | 1 |
 | `↑` `↓` or `J` `K` | moves inside the area | 1, 2 |
 | `Enter`, `O`, `Esc` | opens or presses what is marked, opens beside, goes back to where one was | 1, 2 |
 | `Space` | held: looks into an entry until one lets go. A short press leaves it open | 2 |
 | `C` `E` `R` | comment, edit, rename | 2 |
-| `X` | takes this one too, for one act on several | 2 |
+| `X` | selects: in a list this entry too, on a page [the part where one was](#selecting-parts-of-a-page) | 2 |
 | `G` then `T` `P` `K` `A` `G` `M` `J` | goes to Today, pages, tasks, agents, the graph, members, the journal | 3 |
 | `A` then `P` `T` `F` | adds a page, a task, a property (a field) | 3 |
 | `M` then a place | moves the page. The box to find a place opens at once | 3 |
@@ -47,14 +48,13 @@ What works today goes on working: `⌘\`, `⌘,`, all keys in a text, and `Alt` 
 
 There are three: the side list, the list, and the open page. One is in front, and its mark is strong. In the others it is pale.
 
-| Question | Answer |
+| Key | Does |
 | --- | --- |
-| Where does `Tab` end? | After the last area it leaves the app as in any page, and `⇧Tab` before the first one too. So nobody is caught |
-| How does one reach a button? | Each control of an area is a stop for `↑` and `↓`, in the order in which one sees it. None may be left out, because `team-app` promises that everything can be reached |
-| Where do `Tab`, the arrows and `Space` stay as they are? | In a text, a table, a drawing, a menu, a dialog and the box, which have uses of their own. `Space` on a button presses it |
-| What does a screen reader do? | It has its own way through the headings and parts, and that stays. An area is a named part of the page |
+| `←` `→` | go to the area on this side. At the last one nothing moves |
+| `↑` `↓` | move from entry to entry in the area |
+| `Tab` `⇧Tab` | go from button to button as today, through all areas and out of the app. `Enter` or `Space` presses it |
 
-This changes what `Tab` does today, where it goes through every button. The walk `the_keyboard_never_gets_lost` holds that order. **It is changed only if the owner says so,** and then together with a walk that reaches each control of each area with arrows.
+So everything is reached as before, and the arrows are only faster. In a text, a table, a drawing, a menu, a dialog and the box, the arrows keep the uses that they have there. A screen reader has its own way through the headings and parts, and an area is a named part of the page.
 
 ## The box
 
@@ -69,7 +69,7 @@ Two faults came up when the playable page was made, and each has a scenario: aft
 | Part | Has |
 | --- | --- |
 | On this page | what works with the thing in front |
-| The same everywhere | move, open or confirm, back or cancel, next area, look inside, take back, find |
+| The same everywhere | move, open or confirm, back or cancel, go to the area beside it, look inside, take back, find |
 | Go to, Add | the second keys of `G` and `A` |
 
 - Each row can be clicked and does what it says.
@@ -90,7 +90,7 @@ In a try of the playable page, someone typed "why" where no text was, and the `y
 - **A letter that does nothing here pauses all letters** until none came for 0.6 seconds. So in "why" the `w` stops the `y`.
 - **A yes, a no or a "later" counts only after 0.7 seconds, or with the next key that has a use.** If a letter without a use comes before that, as in "yes", nothing is decided, and the app says so.
 
-On the screen the entry goes at once, so nobody waits. Only the request to the server waits. The other way, to send it at once and take it back, is worse: an agent or a synced file could follow the yes in between, and the journal would keep a yes and its end that nobody meant. Who leaves the page in this time meant the yes, so it is sent then. If the server refuses it, the entry comes back with the reason, as today.
+On the screen the entry goes at once, so nobody waits. Only the request to the server waits. The other way, to send it at once and take it back, is worse: an agent or a synced file could follow the yes in between, and the journal would keep a yes and its end that nobody meant. Who leaves the page in this time meant the yes, so it is sent then. If the server refuses it, the entry comes back with the reason, as today. The app says "Approved" only when the server took it. Until then the entry has only left. A no and a "later" go the same way.
 
 The two times are first guesses. Task 4.3 tries them with five people.
 
@@ -122,17 +122,65 @@ One listener on the window takes the keys, after all that is open has heard them
 - Someone writes: in a text, a box to type, or a list to choose from.
 - Letters are being put together, as for "đường". The event says so (`isComposing`, or the key `Process`). An input method that is on while nobody writes is tried with Vietnamese and Japanese in a real browser, because a stand-in proves little there.
 - A menu or a dialog is open. It has its own keys.
-- A key of the browser or the system: `⌘T`, `⌘W`, `⌘N`, `⌘L`, `⌘R`, `⌘1` to `⌘9` stay theirs. So do letters with `Ctrl` and `Option`, which VoiceOver uses. For `Tab` and `Space` see [Areas](#areas).
+- A key of the browser or the system: `⌘T`, `⌘W`, `⌘N`, `⌘L`, `⌘R`, `⌘1` to `⌘9` stay theirs. So do `Tab`, and letters with `Ctrl` and `Option`, which VoiceOver uses. `Space` is ours only at an entry of a list.
 - A screen reader that reads a page takes single letters for itself, and we never get them. Then `⌘K` still does everything.
 - Single letters are off. `⌘K`, arrows, `Enter` and `Esc` work always.
 
 A letter is meant, and not the place of a key, so it is the same on each keyboard. `\` needs `⌥` on a German one, so `S` `L` shows the side list too. On a keyboard without Latin letters, such as a Greek one, the place of the key counts.
 
-On a Mac with its first settings, Tab skips buttons in Safari's engine. We take the key ourselves to go to an area, so there it works the same.
+On a Mac with its first settings, Tab skips buttons in Safari's engine. The arrows and the box reach the main things there too, and the app for the desktop sets it for itself.
 
 ## Moving in a list
 
 One entry has the keyboard, as the guide for lists of the W3C says. After an entry goes away, the next one has the keyboard. After `Esc`, it is on the entry that one came from.
+
+## Selecting parts of a page
+
+**What is there** (read in `web/app/page/editor`, on 29 December 2026):
+
+| Need | There | Missing |
+| --- | --- | --- |
+| The handle | `grip.tsx`: a press opens a menu with turn into, duplicate, move up and down, delete. Dragging moves one part | It does not select, and moves only one |
+| Several parts | `chosen` in `acts.ts` finds all parts that a choice of words touches. `move`, `duplicate` and `remove` take all of them | A choice of whole parts that one sees. `choose` puts only a cursor into a part with words |
+| Carrying | `⌥⇧↑` and `⌥⇧↓` move what is chosen. `carry` puts one part anywhere | `carry` for several, and putting back with `Esc` |
+| Taking back | the history of the editor, with `⌘Z`. `Several` makes many acts one step | `Z` outside of the text has to ask it |
+| Asking an agent about words | `Comment` in the bar over chosen words, with `@` and a name. The agent answers in the thread, and **Put it in the page** adds the answer | It is added at the end of the text, and a comment cannot reach over two paragraphs |
+
+**Selecting**
+
+- `X` leaves the text and selects the part where the cursor was. Again: all below its heading. Again: the whole text. The title and the properties are never in it.
+- `↑` `↓` go to another part. With `⇧` they take in more. `Esc` lets go, and one is where one was.
+- For the mouse a press on the handle selects the part and opens its menu, as today. With `⇧` it takes in all up to there.
+- Below what is selected stands a bar with a button for each act. The panel of keys shows only these. Commands of the page with the same letter, such as `M` and `E`, rest until one lets go.
+- It is a choice of the editor, and no second one beside it. So copying and cutting work with it too.
+
+**Acts**
+
+| Key | Does | With |
+| --- | --- | --- |
+| `I` | asks an agent to change it | a thread on these words, see below |
+| `E`, `Enter` | puts the cursor into the first part | the editor |
+| `M` | picks it up. `↑` `↓` carry it, `Enter` puts it down, `Esc` puts it back | `move`, with all steps as one |
+| `D`, `⌫` | deletes it | `remove` |
+
+Each act is **one** step to take back. `Z` asks the history of the editor as long as the page is open. After that the versions of the page have it, as today. There is no third record. When a page is open and `Z` is pressed, the last thing that this person did there is meant, whether it was in the text or a yes.
+
+**Changing with AI goes the way that a question to an agent goes today:** `thread_begin` on the marked words, naming the agent. No new address, no new kind of work and no new right. So:
+
+- The agent needs what it needs for a question today: it may read this page. It changes nothing.
+- The answer stands beside the old text, with what is new marked, and as a thread like any other. It can take minutes. One goes on working meanwhile, and it waits in the thread.
+- `Y` puts it in the place of the old words **as a change by this person,** in their editor and with their rights. `N` leaves the text as it is, and the thread is resolved.
+- **This `Y` approves no page.** It takes words over, as typing them would. Whether the page needs a yes afterwards is decided as today. So the button says "Take it", and not "Approve".
+- If the old words changed meanwhile, nothing is replaced. The app says so and shows both.
+- Without an agent who may read the page, the app says whom to ask, as comments do today.
+
+| Weighed | Why not |
+| --- | --- |
+| A task with a draft (`task_assign`) | Right for a whole page. For one paragraph it brings a claim, a draft and a yes, and the paragraph stands in a copy of the page |
+| A brief (`brief_ask`) | It makes new pages |
+| `factkeep suggestion` | It tries other words over several results, and only an agent begins it |
+
+What has to be added, each with a scenario: a thread on several parts, and putting an answer in the place of the words that it is about. Both belong to threads, so `page-threads` gets them when this part is planned in full.
 
 ## Macros
 
@@ -189,7 +237,7 @@ The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 sho
 
 - [A letter pressed by mistake does something] → see [Typing without a cursor](#typing-without-a-cursor). What a single key does can be taken back or only opens something. All else is `careful` or asks
 - [Too many keys] → a new key needs a place in the table above and a word of the owner. `⌘K` has the rest
-- [`Tab` surprises people who know it from other pages] → see [Areas](#areas), and the try with five people
 - [Nobody finds `⌘K`, because no button shows it] → the panel has it, and "Keys" stands at the top where one can see it
+- [Someone deletes much with `X` `X` `X` `D`] → one press of `Z` brings it back, and the answer at the top says how many parts went
 - [The hint covers what one reads] → it stands at the lower edge, and at 375 pixels it is one line
 - [Other changes touch the same files] → `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window`

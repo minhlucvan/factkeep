@@ -20,7 +20,7 @@ The owner asked on 29 December 2026 that a person can use the app and the web wi
 
 | Step | A person knows | And can |
 | --- | --- | --- |
-| 1. Begin | `⌘K`, arrows, `Tab`, `Enter`, `Esc` | do everything that the page in front can do, by its name |
+| 1. Begin | `⌘K`, arrows, `Enter`, `Esc`, and `Tab` as everywhere | do everything that the page in front can do, by its name |
 | 2. One key | the key that stands beside each name in `⌘K` and in the panel of keys | move, open, comment, edit without a menu |
 | 3. Chains | two or three keys in a row, such as `G` `T` for Today, `A` `T` to add a task | go and add anywhere. After the first key, **a hint shows which keys can come next** |
 | 4. Repeat | `.` for the same again, and macros | do a whole round of work with one key |
@@ -31,6 +31,7 @@ The owner asked on 29 December 2026 that a person can use the app and the web wi
 - **Each press gets an answer:** the bar at the top says what was done, with a button to take it back, or that the key does nothing here.
 - **Typing without a cursor decides nothing.** Who types a word where no text is, gives no yes with one of its letters.
 - **Macros** record commands and not presses, can be read as a list, and belong to one person. **A macro never gives a yes, sends a task, shares or deletes.** It stops there, and the person presses.
+- **Parts of a page can be selected** with `X`, and then changed with AI, moved or deleted. What an agent wrote is only a suggestion until a person takes it.
 - **Agents read the same list** as Markdown and JSON, with the call over MCP or in the terminal that does the same. The list gives nobody a right that they do not have.
 - **A film without a mouse.**
 
@@ -61,7 +62,7 @@ On 29 December 2026, to the question whether steps 1 to 3 go into 0.3 with singl
 
 How it looks and feels is designed first, as a page that one can play. **The owner has not said yes to that page yet.** Until then the hint, the panel, the answer at the top, the marks in lists and `⌘K` are not built. This plan already follows the page.
 
-**One thing in it needs the owner's word by itself:** `Tab` goes to the next area, and no more to the next button. The walk `the_keyboard_never_gets_lost` holds the order of today, so it would have to say something else. [Design](design.md#areas) says what makes up for it.
+On `Tab` the owner said the same evening: "for example using one command to enter selection and select blocks and edit by ai or delete for example, or tab to a button to click it". So `Tab` goes from button to button as today, and the walk `the_keyboard_never_gets_lost` stays as it is. The arrows to the left and right go from area to area. Selecting parts of a page is a step of its own, part 6 of the tasks. In which release it comes is not decided.
 
 ## Not in this change
 
