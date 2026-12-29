@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { PastDay, Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -22,6 +22,13 @@ test("what is unusual and what holds up others stands first, then the rest by it
 
 test("whoever may not say yes sees nothing that waits for one", () => {
   expect(allThatWaits(day, false).map(({ id }) => id)).toEqual(["sys/tasks/1"]);
+});
+
+/// Scenario: web-frame: A result in doubt comes back
+test("a result in doubt is told of once, and not where its yes waits anyway", () => {
+  const because = { key: "prices/tips/ask", version: 1 };
+  const doubted = [{ key: "new", version: 1, because }, { key: "new", version: 2, because }, { key: "far", version: 1, because }];
+  expect(doubtsBeside(doubted, allThatWaits(day, true)).map(({ key, version }) => `${key}@${version}`)).toEqual(["new@1", "far@1"]);
 });
 
 test("after each answer the next one that is open comes, and then it is over", () => {

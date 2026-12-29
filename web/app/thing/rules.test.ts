@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { Block, Reviewed } from "../../client/shapes.ts";
-import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, type FolderRule } from "./rules.ts";
+import { placeName } from "../words.ts";
+import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, tipsBeside, type FolderRule } from "./rules.ts";
 
 const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
 
@@ -16,6 +17,13 @@ test("a value without a title is called by its own words, and by its address onl
 });
 
 /** Scenario: web-frame: An older version is only read */
+test("a tip has a way back to its neighbours, and is not called by its brackets", () => {
+  expect(tipsBeside("prices/tips/ask")).toBe("/tips?scope=prices");
+  expect(tipsBeside("tips/ask")).toBe("/tips");
+  for (const other of ["prices/tips", "prices/tips/ask/more", "prices/ask"]) expect(tipsBeside(other)).toBeUndefined();
+  expect(nameOfThing({ key: "prices/tips/ask-first", title: null, text: '{"_tip":{"title":"Ask"}}', blocks: [] })).toBe(placeName("ask-first"));
+});
+
 test("only the newest version can be decided on, by whoever may, and only if all below it can be read", () => {
   expect(mayDecide(review({}), "approve")).toBe(true);
   expect(mayDecide(review({}), "work")).toBe(false);

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { Tip, TipLine } from "../../client/shapes.ts";
-import { getsIt, partsOf, scopesOf } from "./tips.ts";
+import { partsOf, tipIn } from "../tip-words.tsx";
+import { getsIt, scopesOf } from "./tips.ts";
 
 const tip: Tip = { title: "Two bills", when: "Two bills differ", do: "Ask which one counts", why: "The newer one is often a copy", ends_if: "They agree" };
 const line = (own: Partial<TipLine>): TipLine => ({ key: "prices/tips/ask", version: 1, reach: "shadow", helped: 0, judged: 0, tip, used_by: [], newer: null, ...own });
@@ -28,4 +29,10 @@ test("the choice of places keeps the one that is chosen, also with no tip left i
   expect(scopesOf({ prices: 2, "prices/old": 1 }, "")).toEqual([{ id: "", name: "Everywhere" }, { id: "prices", name: "Prices", says: "2" }, { id: "prices/old", name: "Prices / Old", says: "1" }]);
   expect(scopesOf({ prices: 2 }, "teas")).toContainEqual({ id: "teas", name: "Teas", says: "0" });
   expect(scopesOf({ prices: 2 }, "constructor")).toContainEqual({ id: "constructor", name: "Constructor", says: "0" });
+});
+
+test("a tip is read from what is stored, and anything else is none", () => {
+  expect(tipIn({ fact: { value: { _tip: tip } } })).toEqual(tip);
+  expect(tipIn({ value: { _tip: tip } })).toEqual(tip);
+  for (const other of [null, "words", { value: "words" }, { value: { _tip: "words" } }, { value: { _tip: { title: "Only this" } } }, { value: { _tip: { ...tip, more: "A part that nobody would see" } } }, { value: { _tip: { ...tip, why: { a: 1 } } } }]) expect(tipIn(other)).toBeUndefined();
 });

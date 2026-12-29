@@ -13,6 +13,12 @@ export function askedOf(query: URLSearchParams): Asked {
 }
 
 export const isHandbook = (key: string): boolean => /^agents\/[^/]+$/.test(key);
+/** Where a tip stands among its neighbours, and nothing for what is none. */
+export function tipsBeside(key: string): string | undefined {
+  if (!/(^|\/)tips\/[^/]+$/.test(key)) return undefined;
+  const scope = key.split("/").slice(0, -2).join("/");
+  return scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips";
+}
 export const isDraft = (key: string): boolean => key.startsWith("sys/drafts/");
 const LONGEST = 120;
 
@@ -24,6 +30,8 @@ export function nameOfThing({ key, title, text, blocks }: Pick<Reviewed, "key" |
   if (title) return title;
   const own = ownThing(key);
   if (own) return large(own);
+  // A tip has its title among its words, and those stand below.
+  if (tipsBeside(key) !== undefined && first.startsWith("{")) return placeName(lastPart(key));
   return first ? ([...first].length > LONGEST ? `${[...first].slice(0, LONGEST).join("")}…` : first) : placeName(lastPart(key));
 }
 
