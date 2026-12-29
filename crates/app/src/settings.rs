@@ -21,6 +21,23 @@ pub fn with_settings(text: &str, changes: &BTreeMap<&str, Json>) -> Result<Strin
     Ok(now)
 }
 
+/// The same text without this setting of the first level, and without the remark behind it. If it cannot be taken out where
+/// it stands, all of it is written anew, as above.
+pub fn without_setting(text: &str, name: &str) -> Result<String, String> {
+    let mut wanted: toml::Table = crate::from_toml(text)?;
+    if wanted.remove(name).is_none() {
+        return Ok(text.to_owned());
+    }
+    let all: BTreeMap<String, Spanned<Value>> = toml::from_str(text).unwrap_or_default();
+    let cut = all.get(name).map(Spanned::span).and_then(|span| {
+        let start = text.get(..span.start)?.rfind('\n').map_or(0, |at| at + 1);
+        let end = text.get(span.end..)?.find('\n').map_or(text.len(), |at| span.end + at + 1);
+        Some([&text[..start], &text[end..]].concat())
+    });
+    let is_right = |now: &String| crate::from_toml::<toml::Table>(now).as_ref() == Ok(&wanted);
+    Ok(cut.filter(is_right).unwrap_or_else(|| wanted.to_string()))
+}
+
 /// A day stays a day of TOML, if it was one.
 fn as_toml(value: &Json, was: Option<&Value>) -> Result<Value, String> {
     if let (Some(Value::Datetime(_)), Some(Ok(day))) = (was, value.as_str().map(str::parse)) {
@@ -83,6 +100,17 @@ mod tests {
             assert_eq!(now["covers"], covers);
             assert!(now["check"][0]["rule"].is_string(), "{now}");
         }
+    }
+
+    #[test]
+    fn a_setting_goes_however_it_is_written() {
+        for line in ["runs = \"a\" # ours", "runs = 'a'", "\"runs\" = 'a'", "runs = \"\"\"\na\"\"\""] {
+            let text = format!("# Mine\n{line}\nplace = \"sees\" # only\n\n[tools]\nruns = \"asks\"\n");
+            let now = without_setting(&text, "runs").unwrap();
+            assert_eq!(now, "# Mine\nplace = \"sees\" # only\n\n[tools]\nruns = \"asks\"\n", "{line}");
+            assert_eq!(without_setting(&now, "runs").unwrap(), now, "it is gone already");
+        }
+        assert!(without_setting("runs =", "runs").is_err());
     }
 
     #[test]

@@ -297,7 +297,7 @@ export type AtWork = {
 };
 
 /** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
-export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; computer: string | null; uses: Uses | null };
+export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
 /** `GET /v1/offers`: the agents that come with the program. */
 export type Offered = { offers: { name: string; about: string; handbook: string }[] };
 

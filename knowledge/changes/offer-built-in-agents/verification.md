@@ -59,7 +59,18 @@ The step "Start admin" leads to a page of its own, as the [drawing](https://clau
 
 As before: the page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
 
+### After the review of the release session
+
+Two gaps, both in what a yes covers. **A yes covered more than the page showed:** a script or a right laid beside a harmless handbook had no word there. Now each file that neither came with Factkeep nor has a yes is named, with a link to all of them. **Settings were read by hand:** `runs = 'plugins/ours'` counted as nothing, and `dsh` took its place. Now the parser of the team reads them.
+
+```text
+$ cargo test -p factkeep-app --lib settings         before: 3 passed; 1 failed     after: 4 passed
+$ pnpm exec vitest run app/agents/setup.test.tsx    before: 5 passed; 1 failed     after, all of web: 916 passed
+```
+
 ## Not run
+
+- **The server part of these two is not compiled yet:** `offered.rs`, its unit tests, and `what_somebody_laid_beside_the_handbook_is_named_before_the_yes`. The app and `docs/openapi.json` are not built anew. All this waits for the large slot.
 
 - The setup with the real npm, Node.js and `launchctl`, and any round with the real model. The tests use stand-ins.
 - `cargo xtask verify` as a whole. The slot was for the two packages above.

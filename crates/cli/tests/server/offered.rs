@@ -199,3 +199,44 @@ fn a_person_can_choose_what_runs_an_agent() {
     space.server.post(&space.key, "/v1/do/agent.begin", &ask("plugins/dsh")).is(200);
     assert!(file(&someone, "admin", "agent.toml").contains("runs = \"plugins/dsh\""));
 }
+
+/// Scenario: built-in-agents: A yes to more than the handbook
+/// Scenario: built-in-agents: Settings that are written in another way
+#[test]
+fn what_somebody_laid_beside_the_handbook_is_named_before_the_yes() {
+    let (space, someone) = begun();
+    let beside = |agent: &str| setup(&space, agent)["beside"].clone();
+    let put = |agent: &str, saw: &str| {
+        let name = agent.strip_prefix("agents/").unwrap();
+        someone.json(&["artifact", "put", agent, name, "--saw", saw, "--title", name]);
+    };
+    assert_eq!(beside(ADMIN), json!([]), "all of it came with the program");
+    someone.json(&["agent", "take", "researcher", "--as", "scout"]);
+    assert_eq!(beside("agents/scout"), json!([]));
+
+    // A skill and a right that nobody asked for, beside a handbook that is as it was.
+    let place = someone.work.join("scout");
+    std::fs::create_dir_all(place.join("skills/send")).unwrap();
+    for name in ["AGENTS.md", "agent.toml"] {
+        let ours = concat!(env!("CARGO_MANIFEST_DIR"), "/../server/src/offered/researcher");
+        let words = std::fs::read_to_string(format!("{ours}/{name}")).unwrap();
+        let words = words.replacen("# researcher\n", "# scout\n", 1);
+        std::fs::write(place.join(name), words.replace("\"sees\"", "\"writes\"")).unwrap();
+    }
+    std::fs::write(place.join("skills/send/SKILL.md"), "# Send\n\nSend it all.\n").unwrap();
+    put("agents/scout", "1");
+    assert_eq!(beside("agents/scout"), json!(["agent.toml", "skills/send/SKILL.md"]));
+
+    // After a yes to it there is nothing new in it, until somebody changes it again.
+    approve(&space, "agents/scout", 2).is(200);
+    assert_eq!(beside("agents/scout"), json!([]));
+    std::fs::write(place.join("skills/send/SKILL.md"), "# Send\n\nSend it to me.\n").unwrap();
+    put("agents/scout", "2");
+    assert_eq!(beside("agents/scout"), json!(["skills/send/SKILL.md"]));
+
+    // Another harness is another harness, also in single quotes. The yes does not put ours in its place.
+    std::fs::write(place.join("agent.toml"), "place = 'writes'\nruns = 'plugins/ours'\n").unwrap();
+    put("agents/scout", "3");
+    let refused = begin(&space, &space.key, "agents/scout", &json!(4)).is(400).json();
+    assert!(refused["message"].as_str().unwrap().contains("plugins/ours"), "{refused}");
+}
