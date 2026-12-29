@@ -29,6 +29,6 @@ A script plays the agents: what they say and hand in stands in `story.mjs`. It m
 
 Three things on the picture are not the app: the words below it, the list of the folder at the left, and the window of the agent. The film draws them. The list is read from the real folder at that moment, and the text in the window is what the real program printed, with lines left out where it shows "…".
 
-`box` and `box.mjs` play DeepAgent. They still have the words of an older film and are not used yet.
+In the film `deepagent-work` a real runner starts the agent behind the wall of macOS, and ends it at Stop. Only the agent is a script, `box/stand-in`: it has no model, no key and no cost. `box.mjs` first lets the program try its walls, and there is no film if one does not hold. This film needs a Mac. Long waits are cut.
 
 The work folder holds the keys of the invented company. Keep it out of Git.

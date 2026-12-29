@@ -7,6 +7,8 @@ const FERNHILL = {
     builder: 'It puts a release together, and writes what is new.',
     tester: 'It tries each release, and goes through what we check.',
   },
+  // Only in the film about DeepAgent, where this one works on a runner.
+  boxed: { buyer: 'It looks after our suppliers: what each part costs, and how long it takes.' },
   asks: 'Before I change what we promised a customer, I ask Ana.', never: 'I never write a number that I did not find.',
 };
 

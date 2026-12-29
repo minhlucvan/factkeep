@@ -1,5 +1,7 @@
 // The films of the README, one job each, as in SCRIPT.md. All of them happen in the invented vault in companies/fernhill. What an
 // agent does is written here, because no model is there to find the words, and it goes to the server with the login of that agent.
+import { box } from './box.mjs';
+
 const NOTE = 'An invented company. A script plays the agents. The program is real.';
 const page = (title, markdown) => ({ _artifact: { title, body: { markdown } } });
 
@@ -195,5 +197,24 @@ export const flows = [
           await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });
           await o.see('within two days'); await o.w(1500); await o.still(); } },
       { seconds: 2.6, words: 'You look it up.', play: async o => { await o.press({ css: 'main a', has: 'North Quay, 18 November' }, 300); await o.see('We promised'); await o.w(900); await o.still(); } },
+    ] },
+
+  { id: 'deepagent-work', boxed: 'buyer', first: 'An agent without<br>an open window.', who: 'DeepAgent works on your Mac. You see each step.', last: 'You see what it does,<br>and you can stop it.', needs: ['/v1/do/message.write'],
+    note: 'An invented company. A script plays the agent. The runner, the wall around the agent and Stop are real.',
+    see: 'DeepAgent compares the suppliers. A person watches its steps, stops it, writes one sentence, and it answers.',
+    before: async o => {
+      await o.world.does('ana', 'task.assign', { tasks: [{ name: 'compare', title: 'Compare our suppliers', goal: 'Compare our suppliers: what they ask, and how long they take.', for: 'agents/buyer', needs_yes: true }] });
+      await box(o.world, 'buyer'); await o.open('/agents/buyer'); await o.see('At work', 'body', 60000); await o.until('its steps', () => o.isThere({ css: 'details.live summary' })); await o.W(6000);
+    },
+    beats: [
+      { seconds: 3.2, words: 'You see what it does.',
+        play: async o => { await o.press({ css: 'details.live summary' }, 300); await o.see('compare.py', 'details.live', 15000); await o.w(900); await o.still(); } },
+      // The words come from the runner, after it has ended the work. The film cuts what is longer than a moment.
+      { seconds: 3, words: 'You stop it.', face: true,
+        play: async o => { await o.press('Stop', 300); await o.quiet(() => o.see('Stopped by you', 'body', 60000)); await o.w(700); await o.still(); } },
+      { seconds: 3.4, words: 'You say what you meant.',
+        play: async o => { await o.press({ css: 'textarea[aria-label="Write to buyer"]' }, 100); await o.type('Only the battery, please.', 32); await o.still(); await o.key('Enter'); await o.see('Only the battery'); } },
+      { seconds: 3, words: 'It reads that, and answers.',
+        before: async o => { await o.see('needs 14 days', 'body', 90000); }, play: async o => { await o.w(1500); await o.still(); } },
     ] },
 ];

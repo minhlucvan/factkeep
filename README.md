@@ -100,10 +100,10 @@ It runs on a Mac that you choose, and for now only there. You see each step, and
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent-work.png">
-  <img src="docs/pictures/deepagent-work.gif" loading="lazy" alt="DeepAgent works on a task. A person watches its steps, stops it, writes one sentence, and it goes on.">
+  <img src="docs/pictures/deepagent-work.gif" loading="lazy" alt="DeepAgent compares the suppliers. A person watches its steps, stops it, writes one sentence, and it answers.">
 </picture>
 
-Here a script plays the agent and its model. The program that stops it is the real one.
+In this picture, a script plays the agent. The runner, the wall around the agent and Stop are the real ones.
 
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->

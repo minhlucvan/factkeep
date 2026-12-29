@@ -63,7 +63,7 @@ export class World {
   /** A new space with one person in it, their agents, and their folder, if `isIn`. */
   async make(isIn = true) {
     fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    const { person, space, folder, parts, agents, asks, never } = this.team;
+    const { person, space, folder, parts, asks, never } = this.team, agents = { ...this.team.agents, ...(this.boxed && this.team.boxed) };
     fs.cpSync(path.join(import.meta.dirname, 'companies', folder), this.company, { recursive: true });
     this.start('new', this.dir + '/team');
     const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));

@@ -1,0 +1,12 @@
+name = "dsh"
+version = "0.1.0"
+protocol = 1
+
+[harness]
+about = "Runs agents"
+lock = "lock.json"
+run = ["stand-in"]
+
+[pages.agents]
+title = "DeepAgent"
+shows = "agents"

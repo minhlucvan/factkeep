@@ -1,48 +1,44 @@
-// A real runner on this computer, with stand-ins for the container program, the harness and the model. So Stop goes the whole
-// way: from the button to the runner, which ends the work and says so. That a real container ends is not shown here.
-// The steps are those of `World` in crates/cli/tests/server/boxed.rs and `with_page` in boxed_talk.rs.
+// A real runner on this computer, with the real wall of macOS around the agent. Only the agent is played, by box/stand-in. So
+// Stop goes the whole way: from the button to the runner, which ends the work and says so. Needs a Mac.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 
-const HERE = import.meta.dirname, KIT = path.join(HERE, '../../kits/dsh/dsh'), BUNDLE = 'plugins/dsh';
-const image = digit => 'sha256:' + digit.repeat(64);
+const HERE = path.join(import.meta.dirname, 'box'), BUNDLE = 'plugins/dsh';
 
 /** Puts the agent `name` on a runner, and starts it. */
 export async function box(world, name) {
-  if (!fs.existsSync(KIT)) throw Error(`there is no ${KIT}. This story needs the plugin that runs DeepAgent.`);
-  const agent = 'agents/' + name, admin = { FACTKEEP_AGENT: 'agents/admin' }, place = world.dir + '/box', settings = world.dir + '/home/.config/factkeep/runner.toml';
-  fs.mkdirSync(place);
+  const agent = 'agents/' + name, admin = { FACTKEEP_AGENT: 'agents/admin' }, mac = { FACTKEEP_AGENT: 'agents/mac' }, place = world.dir + '/box', settings = world.dir + '/home/.config/factkeep/runner.toml';
+  // The runner lets the agent read the folder of its program. So that one is apart from the home folder and all else.
+  const program = place + '/stand-in', kit = place + '/dsh'; for (const at of [program, kit]) { fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(at + '/lock.json', '{}\n'); }
+  fs.copyFileSync(HERE + '/stand-in', program + '/stand-in'); fs.chmodSync(program + '/stand-in', 0o700); fs.copyFileSync(HERE + '/plugin.toml', kit + '/plugin.toml');
 
   // A person says yes to the plugin and to the page that names it, and this computer allows it.
-  world.run(['artifact', 'put', BUNDLE, KIT], undefined, admin); await world.yes(BUNDLE);
+  world.run(['artifact', 'put', BUNDLE, kit], undefined, admin); await world.yes(BUNDLE);
   const book = `${world.dir}/tmp/${name}`, { version } = await world.newest(agent);
   fs.writeFileSync(book + '/agent.toml', `runs = "${BUNDLE}"\n`);
   world.run(['artifact', 'put', agent, book, '--title', name, '--saw', String(version)], undefined, admin); await world.yes(agent);
   // The computer that runs it is a member too, with a page that a person read.
-  const mac = `${world.dir}/tmp/mac`; fs.mkdirSync(mac); fs.writeFileSync(mac + '/AGENTS.md', '# mac\n\n## Role\n\nThis computer runs the agents that have no window.\n');
-  world.run(['artifact', 'put', 'agents/mac', mac, '--title', 'mac'], undefined, admin); await world.yes('agents/mac');
+  world.offer('mac', '# mac\n\n## Role\n\nThis computer runs the agents that have no window.\n'); await world.yes('agents/mac');
   world.run(['login', '--as', agent]); world.run(['login', '--as', 'agents/mac']);
   const { version: seen } = await world.newest(BUNDLE); world.run(['runner', 'allow', BUNDLE, '--saw', String(seen)]);
 
-  // It counts tokens and says nothing else.
-  const model = http.createServer((q, a) => { q.resume(); q.on('end', () => { a.setHeader('content-type', 'application/json'); a.end('{"usage":{"input_tokens":50,"output_tokens":20}}'); }); });
-  await new Promise(go => model.listen(0, '127.0.0.1', go)); model.unref();
-  fs.appendFileSync(settings, `env = { MODEL_KEY = "invented-model-key" }
+  // Nothing listens at the address of the model, and nothing calls it.
+  fs.appendFileSync(settings, `env = { MODEL_KEY = "invented" }
 
 [agents."${agent}"]
 harness = "${BUNDLE}"
-image = "${image('1')}"
-proxy = "${image('2')}"
+programs = ["${fs.realpathSync(program)}"]
 model = "small"
-model_at = "http://127.0.0.1:${model.address().port}"
+model_at = "http://127.0.0.1:9"
 key = "MODEL_KEY"
-tokens_per_day = 5_000_000
+tokens_per_day = 100_000
 takes = "every task for it"
-`);
+`); fs.chmodSync(settings, 0o600);
 
-  fs.writeFileSync(place + '/docker', `#!/bin/sh\nexec python3 '${HERE}/box/docker.py' "$@"\n`, { mode: 0o700 });
+  // The program tries its walls here. It ends with an error if one does not hold, and then there is no film.
+  const held = world.run(['runner', 'check'], undefined, mac); fs.writeFileSync(place + '/check.txt', held);
+  if (!held.includes('held')) throw Error('the walls were not tried: ' + held);
   const log = fs.openSync(place + '/runner.log', 'w');
-  world.runner = spawn(world.program, ['runner'], { cwd: world.company, stdio: ['ignore', log, log], env: world.env({ FACTKEEP_AGENT: 'agents/mac', PATH: `${place}:/usr/bin:/bin`, FILM_PLACES: JSON.stringify([place, world.program, HERE + '/box/harness.py']) }) });
+  world.runner = spawn(world.program, ['runner'], { cwd: world.company, stdio: ['ignore', log, log], env: world.env(mac) });
 }
