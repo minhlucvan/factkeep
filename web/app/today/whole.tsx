@@ -5,10 +5,10 @@ import { Compared } from "../comparing/index.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { useBesideYes } from "../page/index.tsx";
 import { calledOf, reviewOf } from "../questions.ts";
-import { Files, filesOf, MadeFile, MadePage, OPEN, Value } from "../thing/index.tsx";
+import { Files, filesOf, MadeFile, MadePage, OPEN, Value, withoutTitle } from "../thing/index.tsx";
 import { useAnswer } from "../using.tsx";
 import { sentence } from "../words.ts";
-import { hidesMore, withoutSaid, withoutTitle } from "./going.ts";
+import { hidesMore, withoutSaid } from "./going.ts";
 
 /** What a yes to this covers and the short changes do not say: all of a new page, what only its source has, what speaks
  * against it and what it was made from. `onRead` hears whether a yes may be said, and that comes only when all stands here.

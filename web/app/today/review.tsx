@@ -420,6 +420,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dt>Touches</dt>
           <dd>No other page rests on these.</dd>
         </dl>
+        <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
         <Answers keys={{}}>
@@ -529,6 +530,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <Changes one={value} />
         </Whole>
         <Why one={value} says={says} />
+        {!value.trashed && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
       {isBack ? (

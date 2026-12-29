@@ -20,10 +20,10 @@ import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
 import { MadeFile, MadePage, Picture } from "./made.tsx";
 import { MayDo } from "./may.tsx";
-import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
+import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
-export { filesOf, MadeFile, MadePage };
+export { filesOf, MadeFile, MadePage, withoutTitle };
 
 /** Anything that is stored and has no page of text: a handbook, the rule of a folder, a value, a draft, and each older
  * version. Here a person reads all of it, compares it, and says yes or no. */
@@ -164,7 +164,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
       <>
         {!asked.isBeside && <Value review={review} />}
         {review.file ? <MadeFile at={{ name: key, version }} file={review.file} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
-        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={review} isWhole />}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={withoutTitle(review)} isWhole />}
       </>
     );
   return (
