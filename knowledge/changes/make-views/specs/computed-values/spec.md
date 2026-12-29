@@ -23,6 +23,56 @@ A property SHALL be able to have a formula of other properties of the same page,
 - **WHEN** Germination is empty
 - **THEN** Good is empty and says that Germination is missing, and it is never zero
 
+#### Scenario: Only some of the pages
+- **GIVEN** Sold adds up the Count of the sales that are Sent
+- **WHEN** a sale is Open
+- **THEN** it is not in Sold, and it is there as soon as it is Sent
+
+#### Scenario: Some pages say nothing
+- **WHEN** one of four batches has no Weight
+- **THEN** the sum says that 1 page has none, and so does each value that is worked out from the sum
+- **AND** a sum of which no page has a value is empty, and a sum over no pages is 0
+
+### Requirement: Worked-out numbers are exact and keep their units
+A formula SHALL be worked out without rounding, and only `round` and what people read is rounded. It MUST never add or compare two units, and never convert one.
+
+#### Scenario: Thirds
+- **WHEN** a formula is `1 / 3 * 3`
+- **THEN** it is 1
+
+#### Scenario: Thousands of pages
+- **WHEN** the average margin of 10,000 sales is asked for, and each margin is a fraction without an end
+- **THEN** it is right in all places that people see, and the answer says that values were rounded to 18 places before they were added
+
+#### Scenario: A formula and the unit of its property
+- **WHEN** a formula in % is written for a property in kg
+- **THEN** it is refused, and for a property without a unit the unit of the formula is taken
+
+#### Scenario: A time with its zone
+- **WHEN** a visit begins at `2026-02-06T14:30:00Z` and its end says no zone
+- **THEN** there is no length, and the answer says that only one of them has a zone
+
+#### Scenario: Several people
+- **GIVEN** the check Approved by != Asked by
+- **WHEN** Ana and Ben approve what Ana asked for
+- **THEN** the check does not hold, because Ana stands on both sides
+
+#### Scenario: Two units
+- **WHEN** a formula adds Stock in g and Price in EUR
+- **THEN** it is refused when it is written, and the answer names g and EUR
+
+#### Scenario: A unit times a unit
+- **WHEN** Time in h is multiplied with Rate in EUR/h
+- **THEN** the value is in EUR
+
+#### Scenario: Days
+- **WHEN** a visit begins on 2026-02-06 14:30 and ends on 2026-02-06 15:15
+- **THEN** `minutes(Ends - Begins)` is 45 min
+
+#### Scenario: A property gets another name
+- **WHEN** Stock is called In store from now on
+- **THEN** the formula goes on, and people read In store in it
+
 ### Requirement: A formula always ends and never goes in a circle
 A formula MUST have only the signs and words that the guide names. A circle SHALL be refused when it is written.
 
@@ -30,9 +80,56 @@ A formula MUST have only the signs and words that the guide names. A circle SHAL
 - **WHEN** Good would use Left, and Left uses Good
 - **THEN** it is refused, and the answer names both
 
+#### Scenario: A formula that cannot be
+- **WHEN** somebody writes a name that nothing has, a sign that no formula knows, or a day times two
+- **THEN** it is refused, and the answer names the place and what to write instead
+
 #### Scenario: Divided by zero
 - **WHEN** a formula divides by zero
 - **THEN** the value is empty and says why
+
+#### Scenario: Five companies
+- **WHEN** a shop, an agency, a clinic desk, a workshop and a software team write their formulas and checks
+- **THEN** each gives the right value, without a script
+
+#### Scenario: A sum of sums
+- **GIVEN** the Total of an Order adds up its lines, that of a Customer its orders, and that of a Region its customers
+- **WHEN** somebody opens a region
+- **THEN** it has the sum of all lines, and says how many lines had no amount
+- **AND** an amount of a line that is worked out from the total of the region is refused, and the answer names the circle
+
+#### Scenario: What others are added up from
+- **GIVEN** Kept of a Variety adds up the Weight of its batches in g
+- **WHEN** somebody takes Weight off the batches, or gives it the unit kg
+- **THEN** it is refused, and the answer names Kept of Variety
+
+#### Scenario: A program of before meets a worked-out value
+- **WHEN** a program that knows no worked-out values opens such a kind
+- **THEN** it says to update, and lets nobody write such a value by hand
+
+### Requirement: A kind can check several values with a formula
+A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or no. The same check MUST be asked at every way in. It counts only after a person approved it, with all that it asks.
+
+#### Scenario: The end before the beginning
+- **WHEN** a person, an agent or a folder writes an end that is before the beginning
+- **THEN** each gets the sentence of the check, and the value of before stays
+
+#### Scenario: Pages from before a check
+- **WHEN** a check is added that 4 pages do not hold
+- **THEN** they stay as they are until somebody changes a value that the check asks
+
+#### Scenario: A check over other pages
+- **WHEN** somebody writes a check of a value that is added up from other pages
+- **THEN** it is refused, and the answer says to let a rule wait for it
+
+#### Scenario: A check that nobody approved
+- **WHEN** an agent adds a check
+- **THEN** it keeps nobody from writing until a person says yes
+
+#### Scenario: What a formula stands on changes
+- **GIVEN** an approved rule or check that asks Left, and Left is worked out from Good
+- **WHEN** somebody changes the formula of Good
+- **THEN** the rule and the check stop until the next yes
 
 ### Requirement: Rules can wait for a worked-out value
 A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.
