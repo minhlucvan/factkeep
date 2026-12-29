@@ -22,6 +22,8 @@ const ASKS: &str = "/usr/bin/osascript";
 const PROFILE: &str = include_str!("wall.sb");
 const PROXY_PROFILE: &str = include_str!("proxy.sb");
 const BEHIND: &str = include_str!("behind.js");
+/// Where a folder of `programs` can hold them, in the order in which they are looked for.
+pub const INSIDE: [&str; 3] = ["node_modules/.bin", "bin", ""];
 /// Where the programs of the system and of Homebrew lie.
 const PATH: &str = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 /// The libraries of the compiler, if its tools are there.
@@ -530,9 +532,10 @@ fn walled(
 
     let door = format!("http://{at}/{secret}");
     let through = format!("http://{}:{secret}@{at}", proxy::NAME);
-    let ways = place.programs.iter().flat_map(|folder| {
-        ["node_modules/.bin", "bin", ""].map(|inside| folder.join(inside).display().to_string())
-    });
+    let ways = place
+        .programs
+        .iter()
+        .flat_map(|folder| INSIDE.map(|inside| folder.join(inside).display().to_string()));
     let path: Vec<String> = ways.chain([PATH.to_owned()]).collect();
     let here = |path: &Path| path.display().to_string();
     command.env_clear();
