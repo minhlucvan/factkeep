@@ -1,20 +1,18 @@
 //! Jobs and their plans: a person says what they need, an agent writes a plan, and a yes makes the tasks from it.
 
-use factkeep_contract::{Dependency, Key, Place, PlanAnswer, PlanYes, Timestamp, Version};
+use factkeep_contract::{Dependency, Handed, Key, Place, PlanAnswer, PlanYes, Timestamp, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, PageAt, TaskIs, UnsureStep};
+use super::{Held, Line, PageAt, UnsureStep};
 
-/// Gives a job to an agent. It becomes a task and the page of that task. Needs `work`, and a person.
+/// Gives a job to the team. It becomes a task and the page of that task. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BeginJob {
-    /// What the person needs. The words are kept as they are.
+    /// What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for
+    /// that one. Else any agent of the space can take it.
     pub text: String,
-    /// The agent.
-    #[serde(rename = "for")]
-    pub agent: Key,
     /// When it is done, one line each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub done_when: Vec<String>,
@@ -24,6 +22,9 @@ pub struct BeginJob {
     /// Pages and files to work from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Key>,
+    /// The models that the person saw before sending. No agent takes the job that says it has another one, or none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
     /// Whether nothing is written before a person has approved a plan.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plan: bool,
@@ -58,8 +59,8 @@ pub struct ThreadAnswer {
     pub text: String,
 }
 
-/// Says what should be different in a plan. It is a comment there, and the agent has the job again. Needs `work`, and a
-/// person.
+/// Says what should be different in a plan. It is a comment there, and whoever plans has the job again, with all that was
+/// said until then. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChangePlan {
@@ -99,6 +100,18 @@ pub struct StartPlan {
     /// The handbook of each agent that the plan adds, at the version that was shown.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<Dependency>,
+}
+
+/// Gives a task that one holds to another agent. It widens nothing. Needs the claim.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandOver {
+    /// The claim, which ends.
+    pub held: Held,
+    /// The agent that it is for from now on.
+    pub to: Key,
+    /// Why, and what was done so far.
+    pub why: String,
 }
 
 /// Which job.
@@ -144,9 +157,15 @@ pub struct JobShown {
     pub done_when: Vec<String>,
     /// Who asked.
     pub asked_by: String,
-    /// The agent.
+    /// The agent that the person or a hand-over named.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub agent: Option<Key>,
+    /// Who works on it, or did so last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<Key>,
+    /// The hand-overs of the job itself, the last one last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<Handed>,
     /// Its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<PageAt>,
@@ -189,8 +208,11 @@ pub struct PlanShown {
     /// The agents that a yes adds, each with its handbook at this version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<Dependency>,
-    /// What was not understood.
+    /// What was not understood. It stops nothing.
     pub unsure: Vec<UnsureStep>,
+    /// What must be clear before anybody can start it, such as a line that points nowhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stops: Vec<UnsureStep>,
     /// Whether this caller may start it.
     pub may_start: bool,
 }
@@ -198,13 +220,13 @@ pub struct PlanShown {
 /// One step of a plan.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct PlanStep {
-    /// What it is known by. It comes from the title, so a step with another title is another one.
+    /// What it is known by. It comes from the first title that the step had.
     pub name: String,
     /// The title.
     pub title: String,
     /// All its words.
     pub says: String,
-    /// The agent or the person who does it.
+    /// The person who must do it. A plan names no agent for a step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub who: Option<Key>,
     /// Where it may write: there and below.
@@ -213,6 +235,12 @@ pub struct PlanStep {
     pub after: Vec<usize>,
     /// The questions that it needs, counted from 1.
     pub needs: Vec<usize>,
+    /// The steps whose doers must not do it, counted from 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_by: Vec<usize>,
+    /// The title that it had in the approved plan, if that was another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<String>,
     /// What a yes to this version does with it.
     pub will: PlanWill,
 }
@@ -247,6 +275,9 @@ pub struct StepGoes {
     pub task: Key,
     /// What people call it.
     pub title: String,
+    /// Who works on it now, so that this work would be lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_work: Option<Key>,
 }
 
 /// A question of a plan.
@@ -269,17 +300,17 @@ pub struct PlanQuestion {
 /// A task from a plan.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct JobTask {
-    /// The task.
-    pub task: Key,
-    /// The name of its step.
-    pub step: String,
-    /// What people call it.
-    pub title: String,
-    /// Who does it.
+    /// The task, as every list of tasks shows it.
+    #[serde(flatten)]
+    pub line: Line,
+    /// The name of its step in the plan.
+    pub plan_step: String,
+    /// Who works on it, or did so last. Nobody yet if it is not there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub who: Option<Key>,
-    /// How it stands.
-    pub is: TaskIs,
+    /// The hand-overs, the last one last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<Handed>,
     /// Why it waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,

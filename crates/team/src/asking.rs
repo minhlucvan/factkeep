@@ -284,6 +284,8 @@ impl<S: Store> Team<S> {
                 done_when: Vec::new(),
                 plan: None,
                 planned: None,
+                handed: Vec::new(),
+                models: Vec::new(),
                 applies: Vec::new(),
                 tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,

@@ -87,10 +87,10 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         OnlyPeople::GiveJob => {
             let ask = BeginJob {
                 text: why,
-                agent: key("agents/scout"),
                 done_when: Vec::new(),
                 below: None,
                 inputs: Vec::new(),
+                models: Vec::new(),
                 plan: true,
             };
             block_on(team.begin_job(me, &ask)).map(drop)

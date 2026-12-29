@@ -70,12 +70,19 @@ pub struct Task {
     /// When it is done, as whoever asked said it, one line each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub done_when: Vec<String>,
-    /// The plan for it. While it has none that a person approved, no page is written for it.
+    /// The plan for it. Each job that a person gave in a message has one, also before anybody wrote a word of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Plan>,
     /// The step of a plan that it is, and what that lets it do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub planned: Option<Planned>,
+    /// Who handed it over to whom, the last one last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<Handed>,
+    /// The models that may work on it, as the person saw them before sending files. Without one, any may. What model an
+    /// agent has is the word of its computer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
     /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -233,6 +240,9 @@ pub struct BriefPage {
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
+    /// Whether no page is written for the job before a person approved a plan.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
     /// The page. None before the agent has handed one in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<Key>,
@@ -286,6 +296,23 @@ pub struct Planned {
     /// The questions without whose answer it does not begin.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// The names of the steps whose doers must not do it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_by: Vec<String>,
+}
+
+/// One hand-over of a task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handed {
+    /// Who held it.
+    pub by: Key,
+    /// Whom it is for since then.
+    pub to: Key,
+    /// Why, and what was done so far.
+    pub why: String,
+    /// When.
+    pub at: Timestamp,
 }
 
 /// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.

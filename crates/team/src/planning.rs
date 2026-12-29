@@ -5,7 +5,9 @@
 use factkeep_contract::Store;
 
 use crate::Error;
-use crate::shapes::{AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, JobAsk, JobShown, StartPlan, Who};
+use crate::shapes::{
+    AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobShown, Line, StartPlan, Who,
+};
 use crate::team::Team;
 
 fn not_yet<T>() -> Result<T, Error> {
@@ -56,6 +58,11 @@ impl<S: Store> Team<S> {
         _ask: &StartPlan,
         _around: &Around,
     ) -> Result<JobShown, Error> {
+        not_yet()
+    }
+
+    /// Gives a task to another agent, with what was done so far. Needs `work`, and the claim.
+    pub async fn hand_over(&self, _who: &Who, _ask: &HandOver) -> Result<Line, Error> {
         not_yet()
     }
 }

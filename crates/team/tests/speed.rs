@@ -79,6 +79,8 @@ fn speed() {
                 done_when: Vec::new(),
                 plan: None,
                 planned: None,
+                handed: Vec::new(),
+                models: Vec::new(),
                 under: None,
                 needs_yes: false,
                 gives: Vec::new(),
