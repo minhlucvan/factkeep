@@ -76,6 +76,40 @@ test api::reads::asked::tests::a_clock_ahead_or_behind_is_read ... FAILED
 - `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.
 - `cargo xtask check`, "page links": the reach of a yes and a day that is over went by the address of a link, which another page can have after a move. Both now ask which page is meant, and `a_changed_page_waits` moves the page.
 
+**A no, a tip and what moved below.** `cargo test -p factkeep-team --no-fail-fast --test taking_back`, with the shapes there and always empty:
+
+```text
+test a_no_to_a_change_outside_a_task::memory ... FAILED
+test a_no_to_a_change_outside_a_task::sqlite ... FAILED
+test the_agent_hands_in_something_better::memory ... FAILED
+test the_agent_hands_in_something_better::sqlite ... FAILED
+test an_agent_wrote_down_a_tip::memory ... FAILED
+test an_agent_wrote_down_a_tip::sqlite ... FAILED
+test result: FAILED. 38 passed; 6 failed; 22 ignored; 0 measured; 0 filtered out
+```
+
+`a_no_that_opened_a_task_again` was green from the start. With its rule switched off by hand, it was red over both stores.
+
+The test for the tip first had 25 older pages, and passed for a wrong reason: a tip counts among the plain facts. The list has only the 20 oldest of them, so a new tip was lost behind them. The test now has 25 older facts and says that the list does not have the tip.
+
+`cargo test -p factkeep-core renewed`, for words that say the new value already:
+
+```text
+test renewed::tests::words_that_say_the_new_value_already_are_right ... FAILED
+  left: "unclear"
+ right: "same"
+```
+
+`vitest run --root web`, for the app:
+
+```text
+FAIL  app/page/below.test.tsx [ app/page/below.test.tsx ]
+Error: Cannot find module './below.tsx'
+FAIL  app/today/going.test.ts > values that nobody decided on are counted without those that stand above
+FAIL  app/page/above.test.tsx > a page that is out of date gets its yes beside what changed below it
+AssertionError: expected 'Out of date. Milk, which it rests on,…' to match /Milk was: 1\.2 now: 1\.5/
+```
+
 ## Green
 
 - `cargo test -p factkeep-team --test taking_back`: 30 passed, 0 failed, over memory and SQLite.
