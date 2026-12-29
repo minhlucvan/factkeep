@@ -20,7 +20,7 @@ The owner asked on 29 December 2026 for an "agent api for put and edit document,
 - **Three calls for every document:** `read`, `put` and `edit`, the same over HTTP, MCP and the command line.
 - **`edit` works on what it is:** old and new words in Markdown, HTML, CSV, Word and on a slide, a cell in Excel, one file in a folder. Everything else in the file stays the same to the byte.
 - **`read` gives a card first,** then parts by their address, such as `Sheet1!A1:F40`, a heading, or lines 200 to 400.
-- **`put` works without a task,** and asks what the document rests on ([hand-in-documents-without-a-task](../hand-in-documents-without-a-task/proposal.md) is taken in here).
+- **`put` works without a task,** and over MCP asks what a new document rests on ([hand-in-documents-without-a-task](../hand-in-documents-without-a-task/proposal.md) is taken in here).
 - **Large files do not go through the model.** `put` can give back an address that takes the bytes once, within ten minutes.
 - **Each answer says** the version, what changed in words, whether it waits for a yes, and the link for people.
 - **One guide of at most 4 kB** that an agent can ask for, with an example of each kind.
