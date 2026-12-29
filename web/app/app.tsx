@@ -16,16 +16,16 @@ import { toPage, useHeights } from "./heights.ts";
 import { asksToLeave } from "./leaving.ts";
 import { newAddress, placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
-import { Today } from "./today/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
+const TODAY = new Part(() => import("./today/today.tsx"));
 /** It comes only when somebody opens it. */
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/graph" ? GRAPH : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/graph" ? GRAPH : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
@@ -34,7 +34,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (folder) return <OnePage key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People isTable={query.get("view") === "table"} />;
-  if (path === "/today") return <Today />;
+  if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;
   if (path === "/graph") return <Later part={GRAPH}>{({ GraphPage }) => <GraphPage query={query} />}</Later>;
   if (path === "/journal") return <Later part={REST}>{({ Journal }) => <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />}</Later>;
   if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
@@ -83,7 +83,7 @@ export function App() {
         if (isOver) return;
         setSpace(new Space(me, at, wire, thisTab()));
         // The others come now, while nobody waits for them.
-        for (const one of [AGENTS, REST]) one.get().catch(() => undefined);
+        for (const one of [TODAY, AGENTS, REST]) one.get().catch(() => undefined);
       } catch (error) {
         if (isOver) return;
         // The server knows which page a person sees who is not signed in.

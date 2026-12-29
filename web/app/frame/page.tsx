@@ -32,11 +32,13 @@ type Own = {
   /** The font of the page, if it is not that of the app. */
   font?: "serif" | "mono" | undefined;
   isSmall?: boolean | undefined;
+  /** Only what stands in it, from side to side, without the tile and the title. */
+  isBare?: boolean;
   children: ReactNode;
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, short = title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
+export function Page({ look, title, short = title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, isBare = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -70,13 +72,17 @@ export function Page({ look, title, short = title, heading, way = [], tools, til
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}
-        <div id="page" className={[isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
-          {tile ?? <Tile look={look} isLarge />}
-          <div className="adds">{adds}</div>
-          {heading ?? (
-            <h1 id="title">
-              <bdi>{title}</bdi>
-            </h1>
+        <div id="page" className={[isBare && "bare", isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
+          {!isBare && (
+            <>
+              {tile ?? <Tile look={look} isLarge />}
+              <div className="adds">{adds}</div>
+              {heading ?? (
+                <h1 id="title">
+                  <bdi>{title}</bdi>
+                </h1>
+              )}
+            </>
           )}
           {children}
         </div>

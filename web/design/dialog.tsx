@@ -25,7 +25,7 @@ export function Dialog({ trigger, back, name, says, children, isOpen, onOpen, is
       {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop className="behind" />
-        <Base.Popup ref={popup} className="dialog" initialFocus={() => popup.current?.querySelector("input") ?? true} finalFocus={back}>
+        <Base.Popup ref={popup} className="dialog" initialFocus={() => popup.current?.querySelector<HTMLElement>("textarea, input") ?? true} finalFocus={back}>
           <header>
             <Base.Title>{name}</Base.Title>
             {!isHeld && <Base.Close render={<SignButton sign="close" name="Close" />} />}

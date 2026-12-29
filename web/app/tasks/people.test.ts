@@ -1,0 +1,56 @@
+import { expect, test } from "vitest";
+
+import type { TaskLine } from "../../client/shapes.ts";
+import { byPage, byPerson, dayName, mayMove, movesOf, underOf, whereIs } from "./people.ts";
+
+const line = (more: Partial<TaskLine> = {}): TaskLine => ({ key: "sys/tasks/1", version: 1, title: "Weigh the peas", state: "open", asked_by: "people/ana", changed_at: "2026-12-29T09:00:00Z", ...more });
+const ana = { name: "people/ana", role: "work" } as const;
+
+/// Scenario: web-frame: Tasks by person, by page and as a board
+test("a server of before says it in other words, and the app reads them the same", () => {
+  expect(whereIs(line({ is: "in_work" }))).toBe("in_work");
+  expect(whereIs(line())).toBe("to_do");
+  expect(whereIs(line({ state: { claimed: { by: "agents/stock", instance: "a", until: "2026-12-29T10:00:00Z" } } }))).toBe("in_work");
+  expect(whereIs(line({ state: { waiting: "Which peas?" } }))).toBe("waits");
+  expect(whereIs(line({ state: "done", decide: [{ key: "a", version: 1 }] }))).toBe("waits");
+  expect(whereIs(line({ state: "done" }))).toBe("done");
+  expect(whereIs(line({ state: { dropped: "Too late" } }))).toBe("dropped");
+});
+
+test("this person stands first, and what is for nobody yet last", () => {
+  const all = [line({ key: "1" }), line({ key: "2", for: "people/tom" }), line({ key: "3", for: "agents/stock" }), line({ key: "4", for: "people/ana" })];
+  expect(byPerson(all, "people/ana").map(({ name, lines }) => [name, lines.map(({ key }) => key)])).toEqual([["You", ["4"]], ["stock", ["3"]], ["Tom", ["2"]], ["Nobody yet", ["1"]]]);
+});
+
+test("by page, what stands on none comes last", () => {
+  const all = [line({ key: "1" }), line({ key: "2", page: "trials" }), line({ key: "3", page: "trials/week-48" }), line({ key: "4", page: "trials" })];
+  expect(byPage(all).map(({ page, lines }) => [page, lines.length])).toEqual([["trials", 2], ["trials/week-48", 1], [null, 1]]);
+});
+
+/// Scenario: web-frame: Moving a task
+test("one moves what is one's own, and nobody moves what an agent works on or what waits for a yes", () => {
+  expect(mayMove(line({ for: "people/ana" }), ana)).toBe(true);
+  expect(mayMove(line({ asked_by: "people/tom" }), ana)).toBe(true);
+  expect(mayMove(line({ asked_by: "people/tom", for: "people/tom" }), ana)).toBe(false);
+  expect(mayMove(line({ asked_by: "people/tom", for: "people/tom" }), { ...ana, role: "approve" })).toBe(true);
+  expect(mayMove(line(), { ...ana, role: "read" })).toBe(false);
+  const held = line({ is: "in_work", state: { claimed: { by: "agents/stock", instance: "a", until: "2026-12-29T10:00:00Z" } } });
+  expect(movesOf(held, ana)).toEqual(["dropped"]);
+  // What it gave waits for a yes, so the yes or the no moves it. A question can be dropped.
+  expect(movesOf(line({ is: "waits", state: "done" }), ana)).toEqual([]);
+  expect(movesOf(line({ is: "waits", state: { waiting: "Which peas?" } }), ana)).toEqual(["dropped"]);
+  // An agent begins its own.
+  expect(movesOf(line({ for: "agents/stock" }), ana)).toEqual(["done", "dropped"]);
+  expect(movesOf(line(), ana)).toEqual(["in_work", "done", "dropped"]);
+});
+
+test("below its title stand the page and whoever asked, but not what the list says already", () => {
+  const one = line({ page: "trials", asked_by: "people/tom", for: "people/ana" });
+  expect(underOf(one, "people/ana", (key) => (key === "trials" ? "Trials" : key))).toBe("Trials, asked by Tom");
+  expect(underOf({ ...one, asked_by: "people/ana" }, "people/ana", () => "Trials", "trials")).toBe("");
+});
+
+test("a day reads as people say it, wherever the browser is", () => {
+  expect(dayName("2026-12-31")).toBe("Thu 31 Dec");
+  expect(dayName("2027-01-08")).toBe("Fri 8 Jan");
+});

@@ -41,9 +41,6 @@ export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | W
   return { list, total: both.reduce((sum, { total }) => sum + total, 0), complete: both.every(({ complete }) => complete) };
 }
 
-/** Whether nothing is new, and nothing waits for this person. */
-export const isCalm = (day: Today, decides: boolean): boolean => !needed(day, decides).total && !(decides && day.stopped?.total) && !day.questions?.total && !day.news?.total;
-
 /** How many things wait for this person. The number at the side is the one that Today shows. */
 export const waitsForMe = (day: Today, decides: boolean): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0);
 

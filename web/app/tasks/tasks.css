@@ -292,3 +292,204 @@
     border: 1px solid;
   }
 }
+
+/* The lists of tasks, the board, and the small windows of one task and of a new one. */
+.title-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.tls {
+  margin-bottom: 18px;
+}
+.tl {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.tl:hover {
+  background: var(--hover);
+}
+.tl .w {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tl .w > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  padding: 2px 0;
+}
+.tl b {
+  font-weight: 600;
+}
+.tl:has([aria-pressed="true"]) b {
+  color: var(--soft);
+}
+.tl small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.tr {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.875rem;
+}
+.ck {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.6px solid var(--soft);
+  border-radius: 6px;
+}
+.ck .i {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.6;
+}
+.ck[aria-pressed="true"] {
+  border-color: var(--act);
+  background: var(--act);
+  color: var(--on);
+}
+.ck:disabled {
+  opacity: 0.45;
+}
+.came {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 170px;
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--act);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.came:hover {
+  background: var(--hover);
+}
+.came .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.came bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk {
+  position: relative;
+  cursor: grab;
+}
+.tk > b {
+  padding-inline-end: 22px;
+}
+.tk .ln {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.tk > .ib {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  inset-inline-end: 6px;
+}
+.tk .came {
+  position: relative;
+  z-index: 1;
+}
+
+.one-task h3 {
+  margin: 18px 0 6px;
+  font-size: 1rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 2px 8px;
+  margin-block: 14px;
+  font-size: 0.90625rem;
+}
+.facts small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.facts button:not(.tag),
+.facts input {
+  max-width: 100%;
+  margin-inline-start: -6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  text-align: start;
+}
+.facts :is(button:not(.tag), input):hover {
+  background: var(--hover);
+}
+.one-task .say,
+.give textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+.one-task .acts,
+.give .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+.give .acts > :last-child {
+  margin-inline-start: auto;
+}
+.give .date {
+  position: relative;
+}
+.give .date input {
+  font: inherit;
+}
+/* No date yet: the words say so, and a press anywhere opens the calendar. */
+.give .date [data-empty] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.give .date [data-empty]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.give [role="alert"] {
+  margin-top: 6px;
+  color: var(--bad);
+}
+@media (max-width: 800px) {
+  .tl {
+    flex-wrap: wrap;
+  }
+  .tr {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    padding-inline-start: 30px;
+  }
+}

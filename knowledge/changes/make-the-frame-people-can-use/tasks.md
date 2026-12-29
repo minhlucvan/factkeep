@@ -15,9 +15,9 @@
 
 ## 3. Work
 
-- [ ] 3.1 Today, with one thing after the other. Files: `web/app/today`
-- [ ] 3.2 Tasks by person, by page and as a board, and giving work. Files: `web/app/tasks`
-- [ ] 3.3 The journal and the activity in human words. Files: `web/app/journal`, `web/app/rest`
+- [x] 3.1 Today, with one thing after the other. Files: `web/app/today`
+- [x] 3.2 Tasks by person, by page and as a board, and giving work. Files: `web/app/tasks`
+- [x] 3.3 The journal and the activity in human words. Files: `web/app/journal`, `web/app/rest`
 
 ## 4. The end
 

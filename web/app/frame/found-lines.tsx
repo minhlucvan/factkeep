@@ -8,6 +8,7 @@ import { calledOf } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { parents, placeName } from "../words.ts";
 import { addressOf } from "./places.tsx";
+import { plain } from "./plain.ts";
 
 /** Pages that were found, each with where it lies and the line that has the words. */
 export function FoundLines({ found }: { found: Found["found"] }) {
@@ -26,7 +27,7 @@ export function FoundLines({ found }: { found: Found["found"] }) {
             href={href}
             onOpen={onOpen}
             beside={lies.length > 0 && <span className="soft small">{lies.join(" / ")}</span>}
-            says={line !== null && line !== title && <p className="soft small">{line}</p>}
+            says={line !== null && plain(line) !== title && <p className="soft small">{plain(line)}</p>}
           />
         );
       })}

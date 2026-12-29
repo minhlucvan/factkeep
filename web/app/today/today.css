@@ -39,3 +39,361 @@
 .mandate > .more {
   margin-inline-start: -8px;
 }
+
+/* The approved Today of 29 December 2026: the days, what waits, and the screen that goes through it. */
+.today > .soft:first-child {
+  margin-block: 2px 0;
+}
+.week {
+  display: flex;
+  gap: 4px;
+  max-width: 520px;
+  margin-block: 14px 8px;
+}
+.week button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 7px;
+  border-radius: 10px;
+  line-height: 1.35;
+}
+.week button:hover {
+  background: var(--hover);
+}
+.week [aria-pressed="true"] {
+  background: var(--grey);
+}
+.week small {
+  color: var(--soft);
+  font-size: 0.78125rem;
+}
+.week b {
+  font-weight: 500;
+}
+.week .now b {
+  color: var(--act);
+  font-weight: 700;
+}
+.week i {
+  width: 5px;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 9px;
+  background: var(--act);
+}
+.week .no {
+  visibility: hidden;
+}
+.part {
+  margin-top: 30px;
+}
+.part-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 6px;
+}
+.part-head h2 {
+  flex: 1;
+  font-size: 1.1875rem;
+}
+.part > .news {
+  margin-top: 0;
+}
+.part > .news h3 {
+  margin: 14px 0 4px;
+  font-size: 0.9375rem;
+}
+.rows > li {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.rows > li:hover {
+  background: var(--hover);
+}
+.rows .w {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rows small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.rows b > a {
+  color: inherit;
+  text-decoration: none;
+}
+.rows b > a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.more-tasks {
+  margin-top: 10px;
+}
+.more-tasks > summary {
+  padding-block: 4px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#page.bare {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+.review {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.review > nav {
+  padding: 16px 10px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--line);
+}
+.review > nav button {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.90625rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.review > nav button:hover {
+  background: var(--hover);
+}
+.review > nav [aria-current] {
+  background: var(--sel);
+}
+.review > nav :is(b, small) {
+  display: block;
+}
+.review > nav b {
+  font-weight: 550;
+}
+.review > nav small {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.review > nav .past b {
+  color: var(--soft);
+  font-weight: 400;
+}
+.review > nav button > .i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+}
+.review-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 40px 0;
+}
+.review-bar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.875rem;
+}
+.review-bar > .soft {
+  flex: 1;
+}
+.review-text {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 22px 2px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.review-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#page .review-title h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+/* It has the keyboard only so that the name is said. */
+.review-title h1:focus-visible {
+  outline: 0;
+}
+.review-title > :first-child {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.review-title + .soft {
+  margin-top: 6px;
+}
+.review-ask {
+  margin-block: 22px 16px;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+.change {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 22px;
+}
+.change h2 {
+  grid-column: 1 / -1;
+  font-size: 0.9375rem;
+}
+.change > div {
+  padding: 14px 18px;
+  border-radius: 8px;
+  background: var(--grey);
+  white-space: pre-wrap;
+}
+.change > div + div {
+  background: var(--green);
+}
+.change small {
+  display: block;
+  color: var(--soft);
+}
+.change .value {
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.why {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px 12px;
+  margin-block: 22px;
+}
+.why dt {
+  color: var(--soft);
+}
+.why dd {
+  margin: 0;
+}
+.review-said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 22px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--grey);
+}
+.why a,
+.as-link {
+  color: var(--act);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review-answers {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 0 20px;
+  border-top: 1px solid var(--line);
+}
+.review-answers .room {
+  flex: 1;
+}
+.review-answers textarea {
+  flex: 1;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.review-answers kbd {
+  margin-inline-start: 4px;
+  padding: 0 5px;
+  border: 1px solid;
+  border-radius: 4px;
+  color: inherit;
+  opacity: 0.75;
+}
+.review-end {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px 80px;
+  text-align: center;
+}
+.review-end h1 {
+  margin: 0;
+}
+/* The answers stand at the bottom, so what was just done is said above. */
+body:has(.review) .toast p {
+  top: 58px;
+  bottom: auto;
+}
+@media (max-width: 900px) {
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review > nav {
+    display: none;
+  }
+  .review-main {
+    padding: 8px 16px 0;
+  }
+}
+@media (max-width: 700px) {
+  .rows > li {
+    flex-wrap: wrap;
+  }
+  .rows .w {
+    flex-basis: calc(100% - 40px);
+  }
+  .rows > li > .tag {
+    margin-inline-start: 32px;
+  }
+  .rows > li > .r {
+    display: none;
+  }
+  .review-answers {
+    flex-wrap: wrap;
+  }
+  .review-answers kbd {
+    display: none;
+  }
+  .review-answers textarea {
+    flex-basis: 100%;
+  }
+  #page .review-title h1 {
+    font-size: 1.4375rem;
+  }
+  .change .value {
+    font-size: 1.375rem;
+  }
+}

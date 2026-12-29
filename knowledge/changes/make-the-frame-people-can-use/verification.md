@@ -12,16 +12,37 @@ pnpm test settings          Tests  3 failed (3)
                             TypeError: pluginCard is not a function (twice)
 ```
 
+Part 3, the same day:
+
+```text
+pnpm test tasks/people today/going   Error: Cannot find module './going.ts', './people.ts'
+pnpm test tasks/asked                TypeError: taskOfWords is not a function
+pnpm test frame/plain                Error: Cannot find module './plain.ts'
+pnpm test journal rest/activity      Tests  5 failed | 10 passed (15)
+                                     expected [ 'You approved sys/steps/f9ab-1' ] to deeply equal [ 'You approved the steps of a page' ]
+                                     expected 'writer approved sys/steps/f9ab-1, ver…' to be 'writer approved the steps of a page, …'
+                                     TypeError: byDay is not a function
+pnpm test rest/activity              Tests  1 failed | 3 passed (4), for what a mandate was asked about
+```
+
+pnpm test tasks/people today/going, after the server of the tasks was there: 2 failed. The app offered to drop what waits for a
+yes, and to begin a task that is for an agent. `doneToday` was no function.
+
+`changeInShort` and `isElsewhere` in `today/going.ts` got their tests after the code.
+
 For the tests of part 1 no red run was kept: they were written beside the code.
 
 ## Green
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 110 passed (110), Tests 649 passed (649)
+pnpm test    Test Files 113 passed (113), Tests 668 passed (668)
 ```
 
 ## Not run
 
 - `cargo xtask verify`, and the walks in the browser. They still expect the names of before.
 - A plugin in the running app: the space that was looked at has none.
+- Today, the way through what waits, my tasks and the moves of a task against a real server. They were looked at with invented
+  answers in the browser, because the server part is built in `decide-in-today` and `give-tasks-to-people`.
+- Taking a task by the mouse from one column to another. The same move with the menu of a card was not pressed either.

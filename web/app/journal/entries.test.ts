@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { JournalEntry } from "../../client/shapes.ts";
-import { rowsOf } from "./entries.ts";
+import { byDay, rowsOf } from "./entries.ts";
 
 const at = (day: number, hour: number) => new Date(2026, 1, day, hour).toISOString();
 const entry = (own: Partial<JournalEntry>): JournalEntry => ({ at: at(6, 9), by: "agents/writer", act: "did", title: "May", ...own });
@@ -96,4 +96,16 @@ test("a page that changed says what changed in it", () => {
   const brought = entry({ folder: "sys/folders/shop" });
   expect(says(brought)).toEqual([["Changed Price to 1.50, it was 1.20"]]);
   expect(says(brought, brought)).toEqual([[]]);
+});
+
+/// Scenario: web-frame: No raw key in the words of the app
+test("steps that were read from a page have no address in the journal", () => {
+  expect(words([entry({ by: "people/ana", pages: [page("sys/steps/f9ab-1")], title: "sys/steps/f9ab-1", judged: "approved" })])).toEqual(["You approved the steps of a page"]);
+  expect(words([entry({ pages: [page("sys/drafts/a/may")], title: "May", judged: "approved" })])).toEqual(["writer approved May"]);
+});
+
+/// Scenario: web-frame: The journal by days
+test("each day has its own acts, and the last two have a word", () => {
+  const rows = rowsOf([entry({ at: at(6, 9) }), entry({ at: at(6, 8) }), entry({ at: at(5, 9) }), entry({ at: at(1, 9) })], "people/ana", true);
+  expect(byDay(rows, new Date(2026, 1, 6, 12)).map(({ name, rows }) => [name, rows.length])).toEqual([["Today", 2], ["Yesterday", 1], ["Sunday 1 February", 1]]);
 });

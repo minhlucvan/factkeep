@@ -80,3 +80,62 @@ The web app SHALL have one window to invite a person or an agent, and SHALL show
 - **GIVEN** a plugin of which a newer version waits for a yes
 - **WHEN** a person looks at the plugins
 - **THEN** its card says what it does and that it is connected, and its page says that a version waits
+
+### Requirement: One thing after the other
+Today SHALL lead a person through all that waits for them, one thing after the other, and SHALL show what a yes changes before it can be said. A yes MUST name the version that is shown.
+
+#### Scenario: Before and after stand in the row
+- **GIVEN** a page in which an agent changed 88 % to 61 %
+- **WHEN** a person looks at Today
+- **THEN** its row says who did it and "88 % → 61 %"
+
+#### Scenario: Going through what waits
+- **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages
+- **WHEN** the person goes through them and answers each
+- **THEN** the value comes first, then the question, then the pages, what they put off comes last, and at the end it says how they answered
+
+#### Scenario: What allows something
+- **GIVEN** a handbook, a mandate, the rule of a folder or the steps of a page that wait
+- **WHEN** a person comes to it
+- **THEN** no yes stands there, but the way to the page where all of it can be read
+
+#### Scenario: The days of a week
+- **GIVEN** a task of this person that ends the day after tomorrow
+- **WHEN** they look at Today
+- **THEN** a dot stands at that day, and the day shows the task
+
+### Requirement: Tasks that people can read and move
+The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.
+
+#### Scenario: Tasks by person, by page and as a board
+- **GIVEN** tasks of a person, of an agent and of nobody
+- **WHEN** a person looks at Tasks
+- **THEN** their own stand first and those of nobody last, and each says how far it is and what came out of it
+
+#### Scenario: Moving a task
+- **GIVEN** a task on which an agent works, and one of the person themself
+- **WHEN** they look at what can be done with each
+- **THEN** the first one can only be dropped, and the second one can be moved, with a way back
+
+#### Scenario: Giving work in one's own words
+- **GIVEN** a person who wants something done
+- **WHEN** they write it down and choose nothing else
+- **THEN** their first sentence is the title, all of their words are the goal, and whoever fits can take it
+
+### Requirement: Words of people
+The journal, the activity and what was found MUST NOT show an address that the program made for itself, or the signs of a form.
+
+#### Scenario: No raw key in the words of the app
+- **GIVEN** a yes to the steps of a page, and a ruling of a mandate
+- **WHEN** a person reads the journal and the activity
+- **THEN** they read "the steps of a page", and the name of the page that the mandate was asked about
+
+#### Scenario: The journal by days
+- **GIVEN** acts of today, of yesterday and of last week
+- **WHEN** a person reads the journal
+- **THEN** each day has its own heading
+
+#### Scenario: Found lines without signs
+- **GIVEN** a line "Weather.** Frost until March"
+- **WHEN** it is found
+- **THEN** it reads "Weather. Frost until March"
