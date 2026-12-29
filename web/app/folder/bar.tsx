@@ -258,11 +258,12 @@ function Filter({ view, columns, onView }: Pick<Own, "view" | "columns" | "onVie
   );
 }
 
-/** What the view asks for and how it sorts. A press takes it away. Below that it says if only this person sees it so. */
-export function Asked({ view, isChanged, columns, onView, onBack }: Pick<Own, "view" | "isChanged" | "columns" | "onView"> & { onBack: () => void }) {
+/** What the view asks for and how it sorts. A press takes it away. After a change it says who sees the view so: `isChanged` is
+ * for this person alone, and `isKept` for everybody. */
+export function Asked({ view, isChanged, isKept = false, columns, onView, onBack }: Pick<Own, "view" | "isChanged" | "columns" | "onView"> & { isKept?: boolean; onBack: () => void }) {
   const pills = pillsOf(view.only);
   const sort = view.sort ?? [];
-  if (!pills.length && !sort.length && !isChanged) return null;
+  if (!pills.length && !sort.length && !isChanged && !isKept) return null;
   const without = (at: number) => {
     const { sort: _, ...rest } = view;
     const left = sort.filter((_one, one) => one !== at);
@@ -287,6 +288,11 @@ export function Asked({ view, isChanged, columns, onView, onBack }: Pick<Own, "v
           </button>
         );
       })}
+      {isKept && !isChanged && (
+        <p className="soft" aria-live="polite">
+          Everybody sees this view so.
+        </p>
+      )}
       {isChanged && (
         <p>
           <span className="soft">Only you see this view.</span>

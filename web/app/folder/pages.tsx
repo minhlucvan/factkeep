@@ -186,6 +186,9 @@ function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }:
   );
 }
 
+/** What stands before a value outside of a table. A number alone could be anything, and words mostly say what they are. */
+const nameBefore = (column: Column): string | undefined => (column.kind === "number" ? calledIn(column) : undefined);
+
 /** The values of a page in a card or a line, without what its group says already. */
 function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf): { column: Column; held: Held | undefined; value: ReactNode }[] {
   const by = columnOf(rows.columns, rows.view.by);
@@ -233,6 +236,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
                 .slice(0, IN_A_LINE)
                 .map(({ column, value }) => (
                   <span key={column.id} className="soft" title={calledIn(column)}>
+                    {nameBefore(column) && `${nameBefore(column)}\u00a0`}
                     {value}
                   </span>
                 ))}
@@ -273,7 +277,7 @@ function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, 
       {children}
       {values.length > 0 && (
         <div>
-          <Values all={values.map(({ column: { kind }, held: value }) => ({ value, kind }))} />
+          <Values all={values.map(({ column, held: value }) => ({ value, kind: column.kind, name: nameBefore(column) }))} />
         </div>
       )}
       {hasBeside(own.place, row) && (

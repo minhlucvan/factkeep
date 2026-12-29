@@ -18,6 +18,7 @@ import { ago, many, nameOf, whyOf } from "../words.ts";
 import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
+import { NewRow } from "./new-row.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
 import { viewsHere } from "./shown.ts";
@@ -36,8 +37,8 @@ type Change = { id: string; field: string; now: Held; version: number };
 type Wanted = { id: string; at: number; view: View };
 
 /** A list that stands in a text has its view for itself, and not in the address of the page. `turn` gets the address that says
- * the same. `kind` leaves only pages of one kind, `adds` stands at the end of the row of views, and `foot` below the pages. */
-export type InText = { turn: (address: string) => void; kind?: string | null; adds?: ReactNode; foot?: ReactNode };
+ * the same. `kind` leaves only pages of one kind, and `adds` stands at the end of the row of views in place of "New". */
+export type InText = { turn: (address: string) => void; kind?: string | null; adds?: ReactNode };
 type BelowOwn = { place: string; title: string; query: URLSearchParams; inText?: InText };
 
 /** What lies in a page. The page that lists work says of each how it stands, which no page has written on it. */
@@ -121,6 +122,8 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
   };
   const change = (what: unknown) => inTurn(() => changeNow(what));
   const [keeping, setKeeping] = useState<Wanted>();
+  /** The view that this person changed for everybody. As long as they look at it, it says so. */
+  const [mine, setMine] = useState<Omit<Wanted, "view">>();
   const wanted = useRef<Wanted>(undefined);
   const want = (one: Wanted | undefined) => {
     wanted.current = one;
@@ -164,6 +167,7 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
     if (!writes || (isChanged && !isKeeping)) return;
     const mine = { id: saved.id, at: views.indexOf(saved), view: next };
     want(mine);
+    setMine(mine);
     void inTurn(() => keepView(mine));
   };
 
@@ -209,13 +213,15 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
   const total = rows ? countOf(rows) : null;
   const none = view.layout === "table" && rows && total ? rows.columns.filter((one) => one.empty && !asked.has(one.id) && !view.hide?.some((id) => isOf(id, one))) : [];
   const isLong = base.all > MANY && view.layout !== "calendar";
+  const isNew = writes && !inText?.adds;
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
       <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} onTurn={inText?.turn}>
         {isLong && <FindHere name={`Search in ${title}`} words={words} onWords={setWords} />}
         {inText?.adds}
+        {isNew && <NewRow place={place} isIn={inText !== undefined} />}
       </Bar>
-      <Asked view={view} isChanged={isChanged && !isKeeping} columns={columns} onView={turn} onBack={() => show(views, saved)} />
+      <Asked view={view} isChanged={isChanged && !isKeeping} isKept={mine !== undefined && views[whereIs(mine, views)] === saved} columns={columns} onView={turn} onBack={() => show(views, saved)} />
       <div className={total !== null && total < whole ? "lfind" : "unseen"}>
         <p className="soft" role="status">
           {total === null ? "" : total < whole ? `${total.toLocaleString("en-GB")} of ${many(whole, "page")}` : many(whole, "page")}
@@ -246,8 +252,8 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
             </p>
           )}
           <Unclear {...own} />
-          {inText?.foot}
           {total === 0 && view.layout !== "calendar" && <p className="soft folder-says">{looksFor ? "Nothing found." : whole ? "No page fits. Take a condition away." : "Nothing here yet."}</p>}
+          {isNew && <NewRow place={place} isBelow />}
           {none.length > 0 && (
             <p className="soft small folder-says">
               {`${many(none.length, "property is", "properties are")} empty on every page. `}

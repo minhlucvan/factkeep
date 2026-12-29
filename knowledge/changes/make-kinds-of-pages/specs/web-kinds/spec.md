@@ -46,3 +46,19 @@ A person SHALL be able to begin an empty kind and give it a name, or say it in o
 #### Scenario: A new kind in the app
 - **WHEN** a person presses New kind and writes "A customer has an address and a next visit."
 - **THEN** the page has these two things, and the field for the sentence is gone
+
+### Requirement: A list of pages can be used where it stands
+A list of the pages in a place SHALL have New above it and + New below its last row, for whoever may write there. A number outside of a table SHALL have the name of its property. After a person changed a view, it SHALL say whether everybody sees it so or only they.
+
+#### Scenario: A new page in a table
+- **GIVEN** a place that gives its pages the kind Variety
+- **WHEN** a person who may write presses New in its table and types "Open day" at once
+- **THEN** a page of that kind is made there and opens beside the table, and "Open day" is its title
+
+#### Scenario: A number on a card
+- **WHEN** a page with Germination 95 stands on a card or in a line
+- **THEN** "Germination 95" is written there, and not 95 alone
+
+#### Scenario: A view that everybody gets
+- **WHEN** a person who may write sets a filter
+- **THEN** "Everybody sees this view so." stands beside it, and for whoever may only read it says "Only you see this view."

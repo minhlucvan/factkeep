@@ -1,23 +1,26 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import type { Called, Page as PageShown } from "../../client/shapes.ts";
+import type { Called, Page as PageShown, PageSaved } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
+import { UNTITLED } from "../../design/title.tsx";
 import { Below, hasWords, opener, queryIn, partsOf, Text, withBeside } from "../folder/index.tsx";
 import { addressOf, Waiting, wayTo, type KindOfProperty } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { usePlace } from "../place.ts";
-import { calledOf, pageOf } from "../questions.ts";
-import { useAnswer, useGoing } from "../using.tsx";
+import { calledOf, pageOf, touchedBy } from "../questions.ts";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
 import { CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
+import { calling } from "./calling.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { usePolicy } from "./holding.tsx";
 import { useJudged } from "./judged.tsx";
 import { useOfWork } from "./of-work.tsx";
 import { storedAddress } from "./parts.tsx";
 import { ToWhatIsThere } from "./empty.tsx";
+import { wasBegun } from "./making.ts";
 import { useStill } from "./still.ts";
 import { WithProperties } from "./with-properties.tsx";
 
@@ -30,11 +33,14 @@ export function PageBeside({ place }: { place: string }) {
   const { page, waits, show } = useStill(came, undefined);
   useLooked(place, page && !waits && !page.trashed ? page.version : undefined, isFresh ? upto : undefined);
   const part = useRef<HTMLElement>(null);
+  /** Somebody made it a moment ago, and it has no title yet. */
+  const [isBegun, setBegun] = useState(false);
   // Whoever opened it goes on in it, and is back at the row after it. An address that opens it takes no keyboard.
   useLayoutEffect(() => {
     const [aside, back] = [part.current, opener.now];
     opener.now = undefined;
-    if (back) aside?.focus({ preventScroll: true });
+    if (wasBegun(place)) setBegun(true);
+    else if (back) aside?.focus({ preventScroll: true });
     return () => {
       if (!aside?.contains(document.activeElement)) return;
       if (back?.isConnected) back.focus({ preventScroll: true });
@@ -57,11 +63,70 @@ export function PageBeside({ place }: { place: string }) {
         </a>
         <SignButton sign="close" name="Close" onClick={close} />
       </div>
-      <h2 className="name">
-        <bdi>{title}</bdi>
-      </h2>
+      {isBegun ? (
+        <FirstTitle place={place} version={page?.version} onDone={() => part.current?.querySelector<HTMLElement>(`[aria-label="Properties"] button`)?.focus()} />
+      ) : (
+        <h2 className="name">
+          <bdi>{title}</bdi>
+        </h2>
+      )}
       {page ? <Inside page={page} waits={waits} onShow={show} /> : own && !own.page ? <InFolder place={place} title={title} /> : why === undefined ? <Waiting why={why} /> : <p role="alert">{whyOf(why)}</p>}
     </aside>
+  );
+}
+
+/** So long nobody typed a letter, before the title is saved. */
+const PAUSE = 600;
+
+/** The title of a page that was made a moment ago. It is there before the page has come, so that no letter is lost. */
+function FirstTitle({ place, version, onDone }: { place: string; version: number | undefined; onDone: () => void }) {
+  const space = useSpace();
+  const { tell } = useTelling();
+  const [words, setWords] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [title] = useState(() =>
+    calling(
+      async (title, saw) => {
+        const { doc } = await space.asStored(place, saw);
+        // Nothing but its title changes: each part of the text stays the same.
+        const left = (doc?.content ?? []).map((_, same) => ({ same }));
+        return (await space.act<PageSaved>("/api/page/save", { key: place, saw, title, left }, touchedBy(place))).version;
+      },
+      (why) => tell(whyOf(why)),
+    ),
+  );
+  useLayoutEffect(() => box.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    if (version !== undefined) title.stands(version);
+    const timer = setTimeout(title.now, PAUSE);
+    return () => clearTimeout(timer);
+  }, [title, version, words]);
+  // Whoever closes the page does not leave words behind that wait for their turn.
+  useEffect(() => () => title.now(), [title]);
+  return (
+    <>
+      <h2 className="unseen">{words || UNTITLED}</h2>
+      <textarea
+        ref={box}
+        className="name"
+        rows={1}
+        placeholder={UNTITLED}
+        aria-label="Title"
+        value={words}
+        onChange={(event) => {
+          const now = event.target.value.replace(/\n/g, " ");
+          setWords(now);
+          title.type(now);
+        }}
+        onBlur={title.now}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          title.now();
+          onDone();
+        }}
+      />
+    </>
   );
 }
 

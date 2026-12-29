@@ -215,7 +215,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     let (mut tab, _) = some_teas();
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     // The menu goes a step deeper, and the keyboard with it.
-    let edge = "[...document.querySelectorAll('.coll button')].find((it) => it.innerText === 'Properties').getBoundingClientRect().right";
+    let edge = "[...document.querySelectorAll('.coll button')].find((it) => it.innerText === 'New').getBoundingClientRect().right";
     let closed = tab.run(edge);
     let end = tab.run("document.querySelector('.vbar').getBoundingClientRect().right");
     assert_eq!(closed, end, "the buttons stand at the right");
@@ -248,6 +248,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
         assert!(shown.as_str().unwrap().contains(words), "{shown}");
     }
     assert!(!shown.as_str().unwrap().contains("Only you"), "{shown}");
+    assert!(shown.as_str().unwrap().contains("Everybody sees this view so."), "{shown}");
     assert_eq!(tab.run("document.querySelector('.coll [role=status]').innerText"), "2 of 4 pages");
 
     // It is kept for everybody at once, and the address has nothing left of it.
@@ -258,7 +259,9 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.press_button("Only where Left is more than 100");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.press_button("Sorted by Left down");
-    tab.until("!document.querySelector('.fbar') && !location.search.includes('sort')");
+    tab.until("!document.querySelector('.fbar button') && !location.search.includes('sort')");
+    let shown = tab.run("document.querySelector('.fbar').innerText");
+    assert_eq!(shown, "Everybody sees this view so.", "who takes a condition away does that for everybody");
 
     // What someone else put into an address is not kept by a press on something else.
     tab.go(

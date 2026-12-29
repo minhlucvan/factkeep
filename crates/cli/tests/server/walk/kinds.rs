@@ -66,6 +66,29 @@ fn a_person_goes_from_the_map_into_a_kind_and_makes_one() {
     assert_eq!(tab.run("window.broken"), json!([]));
 }
 
+/// Scenario: web-kinds: A new page in a table
+#[test]
+#[ignore = "it needs a browser"]
+fn a_new_page_in_a_table_is_of_its_kind_and_gets_what_is_typed_at_once() {
+    let (mut tab, _) = a_garden();
+    tab.go("/pages/seeds", &button("New"));
+    presses(&mut tab, "New");
+    tab.browser.write("Open day");
+    tab.until(
+        "document.activeElement.matches('#beside textarea') && document.activeElement.value === 'Open day'",
+    );
+    // The list has it while the page is still open beside it.
+    tab.until(
+        "[...document.querySelectorAll('.coll tbody th a')].some((it) => it.innerText.trim() === 'Open day')",
+    );
+    tab.until("document.querySelector('#beside').innerText.includes('Seed')");
+    presses(&mut tab, "Close");
+    tab.until("!document.querySelector('#beside') && document.activeElement.innerText === 'New'");
+    presses(&mut tab, "+ New");
+    tab.until("document.activeElement.matches('#beside textarea') && document.activeElement.value === ''");
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
 /// Scenario: kind-actions: A rule that nobody approved
 /// Scenario: kind-actions: A rule in plain words
 #[test]

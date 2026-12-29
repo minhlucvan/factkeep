@@ -40,7 +40,9 @@ Six kinds come with Factkeep: Task, Project, Decision, Policy, Mandate and Meeti
 
 ## Look at many pages
 
-A list has views: a table, a board, cards, a list and a calendar. The plus beside them adds one. **Filter**, **Sort** and **Properties** change what it shows. If you may write here, everybody sees the view as you leave it. If not, "Only you see this view." stands there.
+A list has views: a table, a board, cards, a list and a calendar. The plus beside them adds one. **Filter**, **Sort** and **Properties** change what it shows. If you may write here, everybody sees the view as you leave it, and "Everybody sees this view so." stands there after your change. If not, "Only you see this view." stands there.
+
+**New** above the list, or **+ New** below its last row, makes a page here of the same kind as the others. It opens beside the list, and you write its title first.
 
 Press the name of a page, and it opens beside the list. "Open as a page" makes it large.
 

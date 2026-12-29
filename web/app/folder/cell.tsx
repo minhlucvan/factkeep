@@ -19,8 +19,9 @@ const isAsIs = (value: Held | undefined): value is { as_is: string } => typeof v
 /** What the pages are called to which the values lead. */
 export const LinkedContext = createContext<Readonly<Record<string, string>>>({});
 
-/** Several values in one line. What is plain text becomes one piece, so that the letters stand as close as in the design. */
-export function Values({ all }: { all: readonly { value: Held | undefined; kind: Column["kind"] }[] }) {
+/** Several values in one line, each with its name if it says too little alone. What is plain text becomes one piece, so that the
+ * letters stand as close as in the design. */
+export function Values({ all }: { all: readonly { value: Held | undefined; kind: Column["kind"]; name?: string | undefined }[] }) {
   const called = useContext(LinkedContext);
   const pieces: ReactNode[] = [];
   const add = (one: ReactNode) => {
@@ -28,8 +29,10 @@ export function Values({ all }: { all: readonly { value: Held | undefined; kind:
     if (typeof one === "string" && typeof last === "string") pieces[pieces.length - 1] = last + one;
     else pieces.push(one);
   };
-  for (const [at, { value, kind }] of all.entries()) {
+  for (const [at, { value, kind, name }] of all.entries()) {
     if (at > 0) add(" · ");
+    // The end of a line parts no name from its value.
+    if (name) add(`${name}\u00a0`);
     add(plain(value, kind, called) ?? <Value key={at} value={value} kind={kind} />);
   }
   return pieces;

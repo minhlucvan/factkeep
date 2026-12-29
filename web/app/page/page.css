@@ -693,6 +693,18 @@ main:has(> #pan) > :is(#bar, #news) {
 #beside a.ib {
   color: inherit;
 }
+#beside textarea.name {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  resize: none;
+  outline: 0;
+  font-weight: 700;
+}
+#beside .name::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
 #beside .name {
   margin: 0 0 8px;
   font-size: 1.6875rem;
