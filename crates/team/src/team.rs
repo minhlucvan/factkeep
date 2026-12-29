@@ -198,7 +198,8 @@ impl<S: Store> Team<S> {
             let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
             let (mut ready, mut ready_total) = (Vec::new(), 0);
             if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
-                for key in index.ready(who, place, now) {
+                let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
+                for key in index.ready(who, place, now).filter(seen) {
                     ready_total += 1;
                     if ready.len() < SHOWN {
                         ready.extend(line(key));

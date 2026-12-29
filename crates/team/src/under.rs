@@ -53,6 +53,11 @@ impl<S: Store> Team<S> {
             reason: None,
         };
         self.refresh().await?;
+        // One that is closed to them is refused like one that does not exist.
+        let page = self.a_fact_for(who, &ask.page.key).map_err(|_| {
+            Error::Invalid(format!("there is no page `{}`: ask under one that you can read", ask.page.key))
+        })?;
+        self.may_be_named(who, &page, &ask.agent)?;
         let new = NewTask { inputs: vec![at(&self.index().names.link(&ask.page))], ..new };
         let under = PageQuestion {
             page: self.index().names.link(&ask.page),

@@ -60,6 +60,9 @@ use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
 use crate::map::{Map, MapAsk};
 use crate::news::line;
+use crate::offered::{
+    AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
+};
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
@@ -923,6 +926,26 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        gives: json::<OfferList>(),
+        ..Route::read(
+            "/v1/offers",
+            "offers",
+            "Lists the agents that come with the program, each with its handbook.",
+            || get(read_people::offers),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SetupAsk>),
+        gives: json::<AgentSetup>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/agent/setup",
+            "agent_setup",
+            "Says how far the setup of an agent is: its handbook, the yes to it, and the computer that is ready for it.",
+            || get(read_people::setup),
+        )
+    },
+    Route {
         gives: json::<Part<read_people::Agents>>(),
         ..Route::read(
             "/v1/agents",
@@ -1434,6 +1457,41 @@ pub(crate) const ROUTES: &[Route] = &[
             "question_close",
             "Takes a question away from under its page. It stays in the history.",
             || post(actions::questions::close),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TakeOffer>(),
+        gives: json::<Did<TookOffer>>(),
+        ..Route::action(
+            "/v1/do/offer.take",
+            "offer_take",
+            "Takes an agent that comes with the program. Its handbook then waits for a yes.",
+            || post(actions::offers::take),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<BeginAgent>(),
+        gives: json::<Did<ThisAgent>>(),
+        ..Route::action(
+            "/v1/do/agent.begin",
+            "agent_begin",
+            "Says yes to an agent that works by itself, and to the program that runs it.",
+            || post(actions::offers::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<OpenAgent>(),
+        gives: json::<Did<ThisAgent>>(),
+        ..Route::action(
+            "/v1/do/agent.window",
+            "agent_window",
+            "Says yes to an agent that works in a window, and no longer by itself.",
+            || post(actions::offers::window),
         )
     },
     Route {

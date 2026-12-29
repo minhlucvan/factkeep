@@ -51,6 +51,7 @@ mod members;
 mod moved;
 mod names;
 mod news;
+mod offered;
 mod out;
 mod page_actions;
 mod pages;
@@ -72,6 +73,8 @@ mod results;
 mod running;
 mod scopes;
 mod search;
+#[cfg(target_os = "macos")]
+mod set_up;
 mod shapes;
 mod small_edits;
 mod spaces;

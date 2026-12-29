@@ -6,7 +6,7 @@ import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import { WAYS_TO_START } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { LetIn, type Stage } from "./let-in.tsx";
+import { LetIn, type Stage } from "../let-in.tsx";
 import { filled, type StartWays } from "./start.ts";
 
 /** Where a person types the code that a computer shows, and the text that begins the work of an agent in a project. An

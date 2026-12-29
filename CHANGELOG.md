@@ -19,6 +19,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - `?` shows the keys to know also while the side list is hidden.
 - AltGr with the key for `\` writes this sign, and does not hide the side list.
 - A key that is held down opens and closes nothing again and again.
+- After the first value of a new property, the keyboard stays on that value. An empty copy of the row could take it for a moment.
 
 ## [0.2.0] - 2026-12-29
 
