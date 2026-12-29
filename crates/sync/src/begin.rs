@@ -45,6 +45,12 @@ impl Look {
         };
         Ok(count.into_iter().map(part).collect())
     }
+
+    /// Whether [`Look::parts`] gives two folders. As two parts, no page could move from one to the other.
+    pub fn has_folders_side_by_side(&self) -> bool {
+        let folders = self.files.iter().filter_map(|path| path.split_once('/'));
+        folders.map(|(folder, _)| folder).collect::<BTreeSet<_>>().len() > 1
+    }
 }
 
 fn whole() -> Result<Part, Error> {

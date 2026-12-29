@@ -18,6 +18,16 @@ Nothing of a folder SHALL be sent before a person approved the rule that names i
 - **WHEN** a person opens a rule that waits
 - **THEN** it has a title in words, and says what comes in, how much stays out and why, and what a yes means. How it is stored is behind one press
 
+#### Scenario: Folders side by side
+- **GIVEN** a folder with two folders at its top from which something could come in, such as an inbox and projects
+- **WHEN** an agent looks at it, or a page is about to move from one part of a rule to another
+- **THEN** both say that a page moves only inside its part, and that one part must hold both folders if notes shall move between them
+
+#### Scenario: Two folders become one part
+- **GIVEN** two folders that came in as two parts, at the places that the look named
+- **WHEN** a person approves a rule with one part that holds both
+- **THEN** no page is made anew, and a page can move from one to the other with its file
+
 #### Scenario: A rule gets a second version
 - **GIVEN** a rule that a person approved
 - **WHEN** a second version adds a part, moves one, and leaves something out
