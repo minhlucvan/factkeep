@@ -51,7 +51,7 @@ pub const CARE: Brought = (
 );
 
 /// An agent that comes with the program.
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Offer {
     /// What it is called, unless a person gives it another name.
     pub name: &'static str,
@@ -564,7 +564,9 @@ mod tests {
 
     #[test]
     fn the_settings_say_what_runs_an_agent_and_nobody_puts_another_in_its_place() {
-        let runs = |agent, named| harness_of(agent, named).map(|(key, _)| key);
+        fn runs(agent: &str, named: Option<&str>) -> Result<&'static str, String> {
+            harness_of(agent, named).map(|(key, _)| key)
+        }
         assert_eq!(runs("agents/scout", None), Ok("plugins/dsh"));
         for offer in &OFFERS {
             let own = offer.named(offer.name);

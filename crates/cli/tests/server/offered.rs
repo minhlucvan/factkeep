@@ -123,7 +123,7 @@ fn one_yes_approves_three_things_in_the_name_of_the_person() {
 
     begin(&space, &space.key, ADMIN, &how["version"]).is(200);
     for key in ALL {
-        let decisions = stored(&space, &format!("sys/reviews/{key}"));
+        let decisions = stored(&space, &format!("sys/reviews/{key}/decision"));
         let last = decisions.as_array().unwrap().last().unwrap();
         assert!(last["by"]["person"].is_string() && last["by"]["agent"].is_null(), "{key}: {last}");
     }
