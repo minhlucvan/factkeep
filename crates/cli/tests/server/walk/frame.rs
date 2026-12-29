@@ -987,14 +987,16 @@ fn a_page_says_which_file_it_is() {
     assert_eq!(heard, "Its file: shop/buying/Tea.md", "nobody knows whether it is in step");
     tab.browser.press(&["Escape"]);
     // Nobody knows who changed a file on a computer, so its versions name the folder and nobody as the writer.
-    let versions = "document.querySelector('#hist .v')?.textContent";
-    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
-    tab.until(&format!("/^Came from the folder shopbrought by the program of /.test({versions})"));
+    let versions = "document.querySelector('#pan .v')?.textContent";
+    tab.run("document.querySelector('#bar [aria-controls=pan]').click()");
+    tab.presses("History");
+    tab.until(&format!("/^NewestCame from the folder shopbrought by the program of /.test({versions})"));
     sized(&mut tab.browser, 375, 900);
     assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
     tab.go("/pages/buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
     assert_eq!(tab.run("document.querySelector('.kept')"), Value::Null);
-    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.run("document.querySelector('#bar [aria-controls=pan]').click()");
+    tab.presses("History");
     tab.until(&format!("/ made the page/.test({versions}) && !/folder/.test({versions})"));
     tab.ends_clean();
 }
@@ -1310,12 +1312,15 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'false' && !{KEPT}?.textContent.includes('Tea')"));
-    let clock = "document.querySelector('#bar [aria-label=Versions]')";
-    tab.run(&format!("{clock}.focus()"));
+    let panel = "document.querySelector('#bar [aria-controls=pan]')";
+    tab.run(&format!("{panel}.focus()"));
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelectorAll('#hist a').length === 1");
+    // The arrows go from one part of the panel to the next.
+    tab.run("document.querySelector('#pan [role=tab][aria-selected=true]').focus()");
+    tab.browser.press(&["End"]);
+    tab.until("document.querySelectorAll('#pan a.v').length === 1");
     tab.browser.press(&["Escape"]);
-    tab.until(&format!("!document.querySelector('#hist') && document.activeElement === {clock}"));
+    tab.until(&format!("!document.querySelector('#pan') && document.activeElement === {panel}"));
     // Today is no page yet, so its star stays as it was, and a sentence says why.
     tab.go("/today", star);
     tab.run(&format!("{star}.click()"));

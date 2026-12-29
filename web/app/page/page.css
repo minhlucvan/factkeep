@@ -492,3 +492,105 @@
     font-size: 1.75rem;
   }
 }
+
+/* The panel beside a page. */
+main:has(> #pan) {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+main:has(> #pan) > :is(#bar, #news) {
+  grid-column: 1 / -1;
+}
+#bar [aria-controls="pan"][aria-expanded="true"] {
+  background: var(--sel);
+}
+#pan {
+  grid-row: -2 / -1;
+  overflow-y: auto;
+  padding: 10px 14px 40px;
+  border-inline-start: 1px solid var(--line);
+  font-size: 0.90625rem;
+}
+#pan .tabs {
+  margin: 0 -6px 12px;
+  padding-bottom: 7px;
+}
+#pan [role="tab"] {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.84375rem;
+}
+#pan [aria-selected="true"] {
+  background: var(--hover);
+  box-shadow: none;
+}
+#pan h3 {
+  margin: 14px 0 4px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+#pan .l {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#pan .l.soft {
+  color: var(--soft);
+}
+#pan .v {
+  display: block;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#pan .v :is(b, small) {
+  display: block;
+}
+#pan .v small {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+#pan :is(.l, .v):hover,
+#pan .v[aria-current] {
+  background: var(--hover);
+}
+#pan p.soft {
+  margin-top: 8px;
+}
+#net {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#net line {
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+#net circle {
+  stroke: var(--soft);
+}
+#net text {
+  fill: var(--ink);
+  font-size: 11px;
+}
+@media (max-width: 800px) {
+  main:has(> #pan) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #pan {
+    position: absolute;
+    z-index: 19;
+    inset: 0 0 0 auto;
+    width: min(320px, 100%);
+    background: var(--bg);
+    box-shadow: -8px 0 26px #0001;
+  }
+}

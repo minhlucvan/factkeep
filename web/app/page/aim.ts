@@ -59,7 +59,14 @@ export function useAim(isReady: boolean): void {
 }
 
 const question = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#under [id]")].find(({ id }) => id === aim);
-const heading = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")].find(({ textContent }) => isSameHeading(textContent, aim));
+const headings = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")];
+const heading = (aim: string): HTMLElement | undefined => headings().find(({ textContent }) => isSameHeading(textContent, aim));
+
+/** Goes to the heading with these words, with the keyboard. `nth` tells it from those before it with the same words. */
+export function toHeading(words: string, nth: number): void {
+  const found = headings().filter(({ textContent }) => textContent.trim() === words)[nth];
+  if (found) to(found);
+}
 
 function to(found: HTMLElement): void {
   for (let part = found.parentElement; part; part = part.parentElement) {

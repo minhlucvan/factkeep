@@ -104,3 +104,5 @@ export function newAddress(path: string, query: URLSearchParams, hash: string): 
   if (path !== PAGES || !place) return undefined;
   return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
 }
+/** One version of a page. */
+export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);

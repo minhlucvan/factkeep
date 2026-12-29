@@ -148,7 +148,7 @@ fn a_person_writes_where_they_read() {
         "region \"Properties\"",
         "button \"Price of Green tea: 3.20\"",
         "button \"Favourite\"",
-        "button \"Versions\" expanded=false",
+        "button \"Show or hide the panel\" expanded=false",
         "button \"More\" hasPopup=\"menu\" expanded=false",
     ] {
         has(&heard, wanted);
@@ -489,10 +489,11 @@ fn an_older_version_and_a_page_in_the_trash_come_back() {
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong"));
     // One press on a line of the history leads there, and the way back to the page of now.
     tab.opens("teas/green");
-    tab.run("document.querySelector('#bar [aria-label=Versions]').focus()");
+    tab.run("document.querySelector('#bar [aria-controls=pan]').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelectorAll('#hist a.v').length === 2 && document.querySelector('#hist time').title !== ''");
-    tab.run("[...document.querySelectorAll('#hist a.v')].at(-1).focus()");
+    tab.presses("History");
+    tab.until("document.querySelectorAll('#pan a.v').length === 2 && document.querySelector('#pan time').title !== ''");
+    tab.run("[...document.querySelectorAll('#pan a.v')].at(-1).focus()");
     tab.browser.press(&["Enter"]);
     tab.sees("This is how the page was then.");
     tab.sees("Mild and light.");

@@ -46,6 +46,18 @@ Error: Cannot find module './of-name.tsx' imported from web/app/page/rows.test.t
      Tests  no tests
 ```
 
+### The panel, from 2.3
+
+```text
+$ pnpm exec vitest run app/page/panel
+Error: Cannot find module './panel.tsx' imported from web/app/page/panel.test.tsx
+     Tests  no tests
+
+× a page that only a property names is a link too, once and not the page itself
+× the small graph has the page in the middle and no two others on one spot
+     Tests  2 failed | 3 passed (5)
+```
+
 ## Green
 
 ### The window for a new page, from 1.1
@@ -73,6 +85,15 @@ Test Files  2 passed (2)
 ```
 
 The server does not name a writer yet. The tests and the pictures use the answer that the change `tell-who-wrote-a-value` has as its example.
+
+### The panel, from 2.3
+
+```text
+$ pnpm exec vitest run app/page/panel
+     Tests  5 passed (5)
+```
+
+The graph of the server does not know a link that stands in a property. The page adds its own, so "This page links to" is whole. "Pages that link here" lacks such pages until the server counts them.
 
 ## Not run
 

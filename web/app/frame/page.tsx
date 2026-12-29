@@ -20,6 +20,8 @@ type Own = {
   way?: readonly Step[];
   /** Stands at the end of the bar: `Star`, `Versions` and `PageMenu`, in this order. */
   tools?: ReactNode;
+  /** Stands beside the page, and over it where there is less room. */
+  side?: ReactNode;
   /** Stands in the place of the large tile, where someone may choose another one. */
   tile?: ReactNode;
   /** The picture above the page, with what changes it. */
@@ -35,7 +37,7 @@ type Own = {
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, short = title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
+export function Page({ look, title, short = title, heading, way = [], tools, side, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -77,6 +79,7 @@ export function Page({ look, title, short = title, heading, way = [], tools, til
           {children}
         </div>
       </div>
+      {side}
     </>
   );
 }

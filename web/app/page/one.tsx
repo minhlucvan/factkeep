@@ -4,7 +4,7 @@ import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Manda
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, calledIn, hasWords, LinkedContext, linkedIn, OUTSIDE, partsOf, said, Text, whereTo, type Rows } from "../folder/index.tsx";
-import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
+import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
@@ -30,6 +30,7 @@ import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage, wasBegun } from "./making.ts";
+import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { storedAddress, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
@@ -41,7 +42,6 @@ type Editor = typeof import("./editor/index.tsx");
 /** The editor is as large as all else together, so it comes only for whoever may write. */
 const useEditor = coming<Editor>(() => import("./editor/index.tsx"));
 
-const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);
 const seen = (query: URLSearchParams): number | undefined => {
   const version = Number(query.get("v"));
   return Number.isSafeInteger(version) && version > 0 ? version : undefined;
@@ -239,10 +239,11 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     forPrograms(key),
     ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
+  const panel = usePanel(key);
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
-      <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
+      <PanelButton panel={panel} />
       <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
@@ -290,7 +291,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   }, [text, writing, editor]);
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
+    <Page look={look} title={title} way={way} tools={tools} side={panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
@@ -421,6 +422,12 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
+
+/** The place that a page lies in, as the way to it names that. */
+const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | undefined => {
+  const [above, last] = [parents(key).at(-1), way.at(-1)];
+  return above === undefined || !last ? undefined : { key: above, name: last.name };
+};
 
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
 

@@ -91,3 +91,18 @@ At the end of the line of each value SHALL stand who wrote it and when, and a pr
 #### Scenario: The name of a property has what one can do with it
 - **WHEN** Ana presses the name "Stock"
 - **THEN** a small window has the name to write in, "Where it comes from" and "Take off". It says that a new name holds for all pages of the place. A name that is taken is refused with the reason, Escape leaves the name as it was, and to take off can be undone
+
+### Requirement: What there is to know about a page stands in a panel beside it
+A button in the bar SHALL open a panel beside every page, with its contents, its links and its history. The panel MUST NOT take the place of the page, except where the screen is too small for both. It stays as it was on the next page.
+
+#### Scenario: The panel shows the headings of a page
+- **WHEN** Ana opens the panel of a page with the headings "Sowing" and "Notes", and presses "Notes"
+- **THEN** the page moves to that heading, and the keyboard is there. On a phone the panel closes, because it lies over the page
+
+#### Scenario: The panel shows what is tied to a page
+- **WHEN** Ana presses "Links" on a variety whose property leads to its supplier, and which a page of last week names
+- **THEN** the panel has the supplier below "This page links to" and the week below "Pages that link here". A small graph shows both around the page, and says nothing that the lists do not say
+
+#### Scenario: The panel shows who changed a page
+- **WHEN** Ana presses "History"
+- **THEN** all versions stand there, the newest first, with who and when, and a press opens one. Escape closes the panel, and the keyboard is on its button again

@@ -1893,8 +1893,9 @@ async function today(step) {
     round()[0].querySelector("a").click();
     await until("the folder", () => page.location.pathname === "/w/sys/folders/shop");
     await load("/pages/lists/a");
-    await click("Versions");
-    await until(`the versions name the folder, and no person: ${text("#hist")}`, () => /folder.*shop/i.test(text("#hist .v")));
+    await click("Show or hide the panel");
+    await click("History");
+    await until(`the versions name the folder, and no person: ${text("#pan")}`, () => /folder.*shop/i.test(text("#pan .v")));
   });
   await step("a change that the folder carried says so, and not that an agent wrote it", async () => {
     await as("people/cy", "/v1/team/review", { key: "lists/a", saw: 1, act: "approve" });
@@ -2109,7 +2110,7 @@ async function attacks(step) {
   const openAll = async () => {
     all("details").forEach((it) => { it.open = true; });
     for (const it of all(".new-value")) it.click();
-    for (const name of ["History", "Versions"]) named(name)?.click();
+    for (const name of ["Show or hide the panel", "History", "Versions"]) named(name)?.click();
     for (const it of all("a, button, td, li").slice(0, 80)) it.dispatchEvent(new view.MouseEvent("mouseover", { bubbles: true }));
     await pause(30);
   };
