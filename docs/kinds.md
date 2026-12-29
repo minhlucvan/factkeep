@@ -8,7 +8,7 @@ A **property** is one thing that you know about a page: a price, a date, a suppl
 
 1. Press **Add a property** below the title, and choose what it holds: text, a number, a choice, a date, a person, a link to a page, or a checkbox.
 2. Give it a name.
-3. Press the value to write it.
+3. Press the value to write it. A page or a person you pick from a list: type a part of the name, and press Enter. **Choose several** takes more than one.
 
 A property of a kind belongs to all pages of that kind. "Take it off" removes it for all of them, and each page keeps the value that it had.
 
@@ -42,9 +42,9 @@ Six kinds come with Factkeep: Task, Project, Decision, Policy, Mandate and Meeti
 
 A list has views: a table, a board, cards, a list and a calendar. The plus beside them adds one. **Filter**, **Sort** and **Properties** change what it shows. If you may write here, everybody sees the view as you leave it, and "Everybody sees this view so." stands there after your change. If not, "Only you see this view." stands there.
 
-**New** above the list, or **+ New** below its last row, makes a page here of the same kind as the others. It opens beside the list, and you write its title first.
+**New** above the list, or **+ New** below its last row, makes a page here of the same kind as the others. It opens beside the list, and you write its title first. Enter goes on to the text.
 
-Press the name of a page, and it opens beside the list. "Open as a page" makes it large.
+Press the name of a page, and it opens beside the list, where you can read it and write in it. "Open as a page" makes it large.
 
 ## What a kind does by itself
 

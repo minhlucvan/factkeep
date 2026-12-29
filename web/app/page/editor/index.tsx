@@ -146,8 +146,8 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       draw();
       if (transaction.docChanged && transaction.getMeta(LAID) !== true) writing.changed();
     });
-    // The free space below the text belongs to the page around it.
-    const around = writes ? made.view.dom.closest<HTMLElement>("#scroll") : null;
+    // The free space below the text belongs to the page around it, also to one that stands beside another.
+    const around = writes ? made.view.dom.closest<HTMLElement>("#scroll, #beside") : null;
     const beside = new PressBeside(() => made.state, (tr) => made.view.dispatch(tr));
     const pressed = (event: MouseEvent) => beside.down(gapAt(made.view, event));
     const press = () => void (beside.up(getSelection()?.isCollapsed ?? true) && made.view.focus());

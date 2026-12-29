@@ -65,15 +65,19 @@ export class FirstKeys {
 /** The one keyboard of this window. */
 export const firstKeys = new FirstKeys(typeof window === "undefined" ? undefined : window);
 
+const type = (words: string) => words && document.execCommand("insertText", false, words);
+
 /** Writes what was kept: the first line into the title, and the others into the text. They go the way of real keys, so one
  * can also take them back like these. */
 export function writeKept(words: string, title: HTMLTextAreaElement, toText: () => HTMLElement | null): void {
   const [first = "", ...lines] = words.split("\n");
-  const type = (words: string) => words && document.execCommand("insertText", false, words);
   title.focus({ preventScroll: true });
   type(first);
-  if (!lines.length) return;
-  const text = toText();
+  if (lines.length) writeLines(lines, toText());
+}
+
+/** Writes lines into the text that has the cursor. */
+export function writeLines(lines: readonly string[], text: HTMLElement | null): void {
   lines.forEach((line, at) => {
     if (at) text?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
     type(line);

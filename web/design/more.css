@@ -502,6 +502,10 @@ a.nav {
   line-height: 1.35;
 }
 /* In the light the design leaves this grey to the browser. In the dark that one is too weak to be read. */
+/* Enter takes this one. */
+.menu.takes > input:focus ~ button:nth-of-type(1) {
+  background: var(--hover);
+}
 .menu input::placeholder {
   color: light-dark(#757575, var(--soft));
   opacity: 1;

@@ -6,6 +6,7 @@ import type { Space } from "../../client/space.ts";
 import { pageOf, reviewOf, runOf, stepsOf } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { PageBeside } from "./beside.tsx";
+import css from "./page.css?raw";
 
 const RUN = "sys/runs/x";
 const KEY = "reports/in-the-making/53";
@@ -72,4 +73,9 @@ test("a page without steps can be approved there, as soon as that is known", () 
   const plain: PageSteps = { page: { key: KEY, version: 1 }, is_older: false };
   expect(drawn({ ...known, [stepsOf(KEY)]: plain })).toContain("Draft, only you wrote here Approve");
   expect(drawn(known), "it can still be a work").not.toContain("Approve");
+});
+
+test("only the title is large there, and not the name of a property", () => {
+  const large = [...css.matchAll(/([^\n]*) \{[^}]*font-size: 1\.6875rem/g)].map(([, rule]) => rule);
+  expect(large).toEqual(["#beside > .name"]);
 });

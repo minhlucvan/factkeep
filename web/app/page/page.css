@@ -694,7 +694,7 @@ main:has(> #pan) > :is(#bar, #news) {
   color: var(--soft);
   opacity: 1;
 }
-#beside .name {
+#beside > .name {
   margin: 0 0 8px;
   font-size: 1.6875rem;
   line-height: 1.25;

@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { nameFrom } from "../words.ts";
-import { copyPage, makePage } from "./making.ts";
+import { copyPage, keepTyped, makePage } from "./making.ts";
 
 test("the name in the address comes from the title, and is one that the server takes", () => {
   expect(["Opening the shop", "Đường Zoë", "  A/B: 50%  ", "Straße", "茶", "—", "x".repeat(200), `${"a".repeat(59)} b`].map(nameFrom)).toEqual(["opening-the-shop", "duong-zoe", "a-b-50", "strasse", "page", "page", "x".repeat(60), "a".repeat(59)]);
@@ -61,4 +61,19 @@ test("a copy has a value as one sees it, because it takes no source with it", as
   // Nobody can tell it any more.
   Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [price([{ type: "value", attrs: { cite: 0, shown: "1.50", stored: "1.50" } }])] } }) });
   expect((await copyPage(one, "teas/zhu")).isLost).toBe(true);
+});
+
+// Scenario: web-kinds: Text in a new page beside its table
+test("what was typed for a page that is closed at once is kept, below what stands there", async () => {
+  const act = vi.fn(async (_path: string, _body: unknown, _touched: readonly string[]) => ({}));
+  const doc = { type: "doc", content: [{ type: "heading" }, { type: "paragraph" }] };
+  const one = { act, asStored: async () => ({ version: 3, title: "Untitled", doc }) } as unknown as Space;
+  const node = (text: string) => ({ node: { type: "paragraph", content: [{ type: "text", text }] } });
+  await keepTyped(one, "varieties/x", " Winter  squash", ["It keeps.", "", "Until March."]);
+  expect(act.mock.lastCall?.slice(0, 2)).toEqual(["/api/page/save", { key: "varieties/x", saw: 3, title: "Winter squash", left: [{ same: 0 }, { same: 1 }, node("It keeps."), node("Until March.")] }]);
+  await keepTyped(one, "varieties/x", "", ["Only a text"]);
+  expect(act.mock.lastCall?.[1]).toMatchObject({ title: "Untitled" });
+  // Nothing typed is nothing to keep.
+  await keepTyped(one, "varieties/x", " ", [""]);
+  expect(act).toHaveBeenCalledTimes(2);
 });

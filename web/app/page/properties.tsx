@@ -8,7 +8,7 @@ import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { nameOf, lastPart, nameInWords, whyOf } from "../words.ts";
+import { nameOf, lastPart, nameInWords, plainly, whyOf } from "../words.ts";
 import type { ItsKind } from "./kind.tsx";
 import { freeName, KINDS, whyNoName } from "./naming.ts";
 import { OfName } from "./of-name.tsx";
@@ -18,7 +18,8 @@ import { endOf, Story } from "./value.tsx";
 /** What a property holds, if nobody described it. */
 export function guessed(name: string, held: Held, isChoice: boolean): Column {
   const [first] = [held].flat();
-  const kind = isChoice
+  const isLinks = Array.isArray(held) && held.length > 0 && held.every((one) => /^\[\[[^[\]]+\]\]$/.test(one));
+  const kind = isLinks ? "page" : isChoice
     ? "choice"
     : typeof first !== "string"
       ? "words"
@@ -198,9 +199,9 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   );
 }
 
-const Was = ({ one }: { one: ChangedField }) => (
+const Was = ({ one, kind = "words" }: { one: ChangedField; kind?: Kind }) => (
   <span className="soft was">
-    was <bdi>{said(one.was, "words") || "empty"}</bdi>, changed <When at={one.at} /> by {whoDid(one)}
+    was <bdi>{said(one.was, kind) || "empty"}</bdi>, changed <When at={one.at} /> by {whoDid(one)}
   </span>
 );
 
@@ -237,7 +238,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
   };
   const links = isLink ? <Leads all={leads} /> : undefined;
   const drawn = links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
-  const was = changed && <Was one={changed} />;
+  const was = changed && <Was one={changed} kind={column.kind} />;
   const name = calledIn(column);
   return (
     <div className="prop" ref={line}>
@@ -288,7 +289,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
       </Small>
       <span className="value">
         {value === null && !writes ? <span className="soft">Empty</span> : drawn}
-        {own?.fits && <span className="soft fits">{own.fits}</span>}
+        {own?.fits && <span className="soft fits">{plainly(own.fits)}</span>}
         {own && end ? (
           <Small
             name={`Where ${name} comes from`}

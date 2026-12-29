@@ -1,33 +1,38 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import type { Called, Page as PageShown, PageSaved, PageSteps } from "../../client/shapes.ts";
+import type { Called, Page as PageShown, PageSteps } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { UNTITLED } from "../../design/title.tsx";
-import { Below, hasWords, opener, queryIn, partsOf, Text, withBeside } from "../folder/index.tsx";
+import { Below, hasWords, opener, OUTSIDE, queryIn, partsOf, Text, whereTo, withBeside } from "../folder/index.tsx";
 import { addressOf, Waiting, wayTo, type KindOfProperty } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
+import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
-import { calledOf, pageOf, stepsOf, touchedBy } from "../questions.ts";
+import { calledOf, pageOf, stepsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
 import { Way } from "../work/index.tsx";
 import { CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
-import { calling } from "./calling.ts";
+import { BEGIN } from "./aim.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
+import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, type Typed } from "./first-keys.ts";
 import { usePolicy } from "./holding.tsx";
 import { runIn, useJudged } from "./judged.tsx";
 import { useOfWork } from "./of-work.tsx";
 import { storedAddress } from "./parts.tsx";
 import { ToWhatIsThere } from "./empty.tsx";
-import { wasBegun } from "./making.ts";
+import { makePage, wasBegun } from "./making.ts";
+import { NewTitle } from "./new-title.tsx";
+import { noPage, useEditor, useWriting, type Editor } from "./own-text.ts";
+import { PartOfPage } from "./part.tsx";
+import { TabsRow } from "./tabs.tsx";
 import { useStill } from "./still.ts";
 import { WithProperties } from "./with-properties.tsx";
 
-/** A page beside the table that it is a row of: how it stands, its properties, and its text to read. One more press makes it
- * large, and there one writes in the text. */
+/** A page beside the table that it is a row of: how it stands, its properties, and its text, to write in for whoever may.
+ * One more press makes it large. */
 export function PageBeside({ place }: { place: string }) {
   const { place: at, go, link } = useGoing();
   const { one: own, isKnown } = usePlace(place);
@@ -55,6 +60,18 @@ export function PageBeside({ place }: { place: string }) {
     // A menu above it and a box to write in have an Escape of their own.
     if (event.key === "Escape" && event.currentTarget.contains(on) && !on.matches("input, textarea, [contenteditable=true]")) close();
   };
+  const space = useSpace();
+  const writes = page !== undefined && page.writes && page.version === page.newest && !page.trashed && !page.frame.locked && page.doc !== undefined;
+  // Whoever begins a page writes in it in a moment.
+  const { part: editor, why: whyNoEditor } = useEditor(writes || begun !== undefined);
+  const none = useMemo(() => noPage(place, ""), [place]);
+  const { writing, left, why: whyNoText } = useWriting(space, page ?? none, writes, editor);
+  const whyNot = whyNoEditor ?? whyNoText;
+  const toText = () => {
+    const text = part.current?.querySelector<HTMLElement>("#doc [contenteditable=true]") ?? null;
+    text?.dispatchEvent(new Event(BEGIN));
+    return text;
+  };
   const large = link(addressOf(place, own?.page ?? null));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   return (
@@ -66,77 +83,14 @@ export function PageBeside({ place }: { place: string }) {
         <SignButton sign="close" name="Close" onClick={close} />
       </div>
       {begun ? (
-        <FirstTitle place={place} typed={begun} version={page?.version} onDone={() => part.current?.querySelector<HTMLElement>(`[aria-label="Properties"] button`)?.focus()} />
+        <NewTitle place={place} typed={begun} writing={editor && writing} isStuck={whyNot !== undefined || (page !== undefined && !writes)} toText={toText} />
       ) : (
         <h2 className="name">
           <bdi>{title}</bdi>
         </h2>
       )}
-      {page ? <Inside page={page} waits={waits} onShow={show} /> : own && !own.page ? <InFolder place={place} title={title} /> : why === undefined ? <Waiting why={why} /> : <p role="alert">{whyOf(why)}</p>}
+      {page ? <Inside page={page} waits={waits} onShow={show} text={{ editor, writing, left, whyNot }} /> : own && !own.page ? <InFolder place={place} title={title} /> : why === undefined ? <Waiting why={why} /> : <p role="alert">{whyOf(why)}</p>}
     </aside>
-  );
-}
-
-/** So long nobody typed a letter, before the title is saved. */
-const PAUSE = 600;
-
-/** The title of a page that was made a moment ago. It is there before the page has come, and `typed` is what
- * was written before that, so that no letter is lost. */
-function FirstTitle({ place, typed, version, onDone }: { place: string; typed: Typed; version: number | undefined; onDone: () => void }) {
-  const space = useSpace();
-  const { tell } = useTelling();
-  const [words, setWords] = useState(() => typed.words.split("\n")[0] ?? "");
-  const box = useRef<HTMLTextAreaElement>(null);
-  const [title] = useState(() =>
-    calling(
-      async (title, saw) => {
-        const { doc } = await space.asStored(place, saw);
-        // Nothing but its title changes: each part of the text stays the same.
-        const left = (doc?.content ?? []).map((_, same) => ({ same }));
-        return (await space.act<PageSaved>("/api/page/save", { key: place, saw, title, left }, touchedBy(place))).version;
-      },
-      (why) => tell(whyOf(why)),
-    ),
-  );
-  const start = useRef(words);
-  useLayoutEffect(() => {
-    title.type(start.current);
-    // Whoever went on to something else meanwhile keeps the keyboard there.
-    if (!typed.isHere) return;
-    box.current?.focus({ preventScroll: true });
-    box.current?.setSelectionRange(start.current.length, start.current.length);
-  }, [title, typed]);
-  useEffect(() => {
-    if (version !== undefined) title.stands(version);
-    const timer = setTimeout(title.now, PAUSE);
-    return () => clearTimeout(timer);
-  }, [title, version, words]);
-  // Whoever closes the page does not leave words behind that wait for their turn.
-  useEffect(() => () => title.now(), [title]);
-  return (
-    <>
-      <h2 className="unseen">{words || UNTITLED}</h2>
-      <textarea
-        ref={box}
-        className="name"
-        rows={1}
-        placeholder={UNTITLED}
-        aria-label="Title"
-        value={words}
-        onChange={(event) => {
-          const now = event.target.value.replace(/\n/g, " ");
-          setWords(now);
-          title.type(now);
-        }}
-        onBlur={title.now}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          title.now();
-          onDone();
-        }}
-      />
-    </>
   );
 }
 
@@ -146,7 +100,10 @@ function InFolder({ place, title }: { place: string; title: string }) {
   return <Below place={place} title={title} query={query} inText={{ turn: (address) => setQuery(queryIn(address)) }} />;
 }
 
-function Inside({ page, waits, onShow }: { page: PageShown; waits: string | undefined; onShow: () => void }) {
+/** What one writes with, as soon as it is there. */
+type OwnText = { editor: Editor | undefined; writing: Writing | undefined; left: Writing | undefined; whyNot: unknown };
+
+function Inside({ page, waits, onShow, text: { editor, writing, left, whyNot } }: { page: PageShown; waits: string | undefined; onShow: () => void; text: OwnText }) {
   const { key, version } = page;
   const policy = usePolicy(key);
   const ofWork = useOfWork(key);
@@ -154,7 +111,7 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
   const does = useDoes(touched);
   const { value: steps, why: whyNoSteps } = useAnswer<PageSteps>(page.trashed ? null : stepsOf(key));
   const run = page.trashed ? undefined : runIn({ value: steps, why: whyNoSteps });
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing: undefined, isPlain: false, run, of: ofWork, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: false, run, of: ofWork, touched, does });
   const [adding, setAdding] = useState<KindOfProperty>();
   const above = parents(key);
   const { value: called } = useAnswer<Called>(calledOf(above));
@@ -174,8 +131,59 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
       {judged.above}
       <WithProperties way={way} page={page.frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
       <CommentsHere comments={comments} />
-      {hasWords(parts) && <Text parts={parts} links={page.links} values={page.values} opensAll={page.waits === true} />}
+      {left && editor && <editor.Left writing={left} />}
+      {writing && editor ? (
+        <TextToWrite editor={editor} writing={writing} page={page} onProperty={() => setAdding("text")} />
+      ) : (
+        <>
+          {whyNot !== undefined && <p role="alert">This page can only be read now. {whyOf(whyNot)}</p>}
+          {hasWords(parts) && <Text parts={parts} links={page.links} values={page.values} opensAll={page.waits === true} />}
+        </>
+      )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
+    </>
+  );
+}
+
+/** The same text as on the page itself, with its tabs. */
+function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { editor: Editor; writing: Writing; page: PageShown; onProperty: () => void }) {
+  const space = useSpace();
+  const { go } = useGoing();
+  const { say, tell } = useTelling();
+  const newPage = useNewPage();
+  const { key, links, values } = page;
+  const [tab, setTab] = useState(0);
+  const [tabs, setTabs] = useState<TabsNow>();
+  const [isNaming, setNaming] = useState(false);
+  const known = useMemo(() => ({ links, values: values ?? [] }), [links, values]);
+  const open = (link: string) => {
+    const to = Object.hasOwn(links, link) ? links[link] : undefined;
+    const way = to && whereTo(to);
+    if (way) go(way);
+    else if (OUTSIDE.test(link)) window.open(link, "_blank", "noopener,noreferrer");
+    else tell("There is no page with this name yet.");
+  };
+  return (
+    <>
+      <TabsRow names={tabs?.names ?? []} now={tab} acts={tabs} isNaming={isNaming} onNaming={setNaming} onGo={setTab} />
+      <PageText
+        writing={writing}
+        writes
+        opensAll={page.waits === true || page.approved?.own === true}
+        known={known}
+        onGo={(one) => go(addressOf(one.key, one))}
+        say={(says) => say({ says })}
+        onOpen={open}
+        onMake={(title) => makePage(space, title, key)}
+        tab={tab}
+        onTabs={(now) => {
+          setTabs(now);
+          setTab(now.now);
+        }}
+        onParts={() => undefined}
+        beyond={{ onPage: newPage ? () => newPage(key) : undefined, onProperty, onTab: () => setNaming(true), onAdded: (undo) => say({ says: "Added to the page.", undo }) }}
+        drawPart={({ part, acts }) => <PartOfPage part={part} page={key} links={links} acts={acts} />}
+      />
     </>
   );
 }

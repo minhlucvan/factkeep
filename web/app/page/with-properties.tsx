@@ -48,7 +48,7 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
   const take = async (name: string, { what, version, held }: ValueWaits, yes: boolean) => {
     const before = page.properties.list.find((one) => one.name === name)?.held ?? null;
     if (!(await does("/v1/do/value.take", { key, saw: page.version, name, what, version, yes }, [valueOf(key, name)]))) return;
-    const words = said(held, "words") || "nothing";
+    const words = said(held, columns.find((one) => one.name === name)?.kind ?? "words", called?.names) || "nothing";
     if (!yes) return say({ says: `You said no to ${words}.` });
     say({ says: `${nameInWords(name)} is ${words} now.`, undo: () => void does("/v1/do/page.set", { key, ...(place && { in: place }), name, was: held, now: before }, [valueOf(key, name)]) });
   };

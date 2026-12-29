@@ -17,7 +17,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
 import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
-import { LinkedContext } from "./cell.tsx";
+import { LinkedContext } from "../linked.ts";
 import { NewRow } from "./new-row.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
