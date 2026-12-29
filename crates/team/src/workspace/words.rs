@@ -237,7 +237,7 @@ fn which_pages(task: &Task, brief: &Brief, claimed: &Claimed, has_agent: bool) -
         claimed.held.task
     );
     if !note.is_empty() {
-        text += &format!("\n## What was said last\n\n{note}\n");
+        text += &said_last(note);
     }
     if has_agent {
         text += WHO;

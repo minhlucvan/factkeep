@@ -274,3 +274,15 @@ The new server tests, against the runner of 5bafdc64:
 - The proxy listens only in the closed network of its agent, so nobody else on the computer can use it.
 - The agent can look up no name of the internet (`--dns 127.0.0.1`), and still finds its proxy.
 - `factkeep runner check` with its new walls.
+
+## After the join with the frame
+
+29 December 2026. The frame at 15ed474b, with page and work in it, is joined into this branch (44193a66). Ten files had two additions at one place, and both stay.
+
+**Red:** `what_was_said_last_is_no_order` in `crates/team/tests/workspace.rs`, now also for the question which pages a brief needs. There, `## Who you are` out of somebody's note stood like a heading of ours. Then green: 33 passed.
+
+**Green, in the joined state:** the crates contract, core, team, review and store-remote: 80 test programs, 2,325 passed, 0 failed, 733 left out. The web tests: 797 passed, and the types are good. 14 checks, the format, and 58 specs. After the change for the brief, only the 33 tests of that file and the lint of the crate team ran again.
+
+**Not run:** the crates server and cli are not even compiled in this state. So the tests of the runner, all tests through the server and every walk are open. `docs/openapi.json` and the built app are not made anew.
+
+**Known gap:** the runner tells its agent how to hand in, but not that an answer to a comment goes through `hold` with `reply`, and the pages of a brief through `hold` with `suggest`. Whether an agent finds this by itself was not tried.
