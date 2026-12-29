@@ -403,8 +403,10 @@ export type SpaceMade = { address: string; name: string; you: string; secret: st
 
 /** The exact version of a page or a fact. */
 export type PageAt = { id?: string; key: string; version: number };
-/** What `place.move` moved. None of the pages has a new version, and `needs_yes` are those whose yes does not count there. */
-export type MovedPlace = { moved: PageAt[]; needs_yes: string[] };
+/** What `place.move` moved. None of the pages has a new version, and `needs_yes` are those whose yes does not count there.
+ * The others are left out if there are none: open tasks that still belong at the old address, mandates that work there now
+ * or do not any more, files of a folder outside that go along, and pages that somebody wrote at the old address meanwhile. */
+export type MovedPlace = { moved: PageAt[]; needs_yes: string[]; tasks?: string[]; mandates_new?: string[]; mandates_gone?: string[]; files?: string[]; stayed?: string[] };
 /** What went to the trash with `place.trash`, or came out of it with `place.restore`. */
 export type TurnedPlace = { pages: PageAt[] };
 /** What a page says of its own sign. Only a page that says something is named. */

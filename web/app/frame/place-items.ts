@@ -1,6 +1,6 @@
-import type { Page, Role } from "../../client/shapes.ts";
+import type { MovedPlace, Page, Role } from "../../client/shapes.ts";
 import type { MenuGroup, MenuItem } from "../../design/menu.tsx";
-import { ago, isAgent, nameOf } from "../words.ts";
+import { ago, isAgent, mandateName, many, nameOf } from "../words.ts";
 
 /** A page or a folder in the space, as a list or its own page knows it. */
 export type OnePlace = {
@@ -70,3 +70,18 @@ export function targetsFor(key: string, first: readonly { key: string; name: str
 
 /** The address that it gets there. A second page of one name gets a number. */
 export const addressIn = (to: string, key: string, turn: number): string => (to && `${to}/`) + key.slice(key.lastIndexOf("/") + 1) + (turn > 1 ? `-${turn}` : "");
+
+/** What a person hears after a move. Nothing breaks by it, but what agents may do with the pages can change, and then it
+ * says so. */
+export function movedSays(name: string, { needs_yes, tasks = [], mandates_new = [], mandates_gone = [], stayed = [] }: MovedPlace): string {
+  const named = (keys: readonly string[]) => (keys.length === 1 ? `The mandate ${mandateName(keys[0]!)}` : `${keys.length} mandates`);
+  const all = [
+    `${name} is moved. All links still work.`,
+    needs_yes.length > 0 && `${many(needs_yes.length, "page")} there ${needs_yes.length === 1 ? "needs" : "need"} a new yes.`,
+    mandates_new.length > 0 && `${named(mandates_new)} now ${mandates_new.length === 1 ? "works" : "work"} there too.`,
+    mandates_gone.length > 0 && `${named(mandates_gone)} no longer ${mandates_gone.length === 1 ? "covers" : "cover"} it.`,
+    tasks.length > 0 && `${many(tasks.length, "open task")} still ${tasks.length === 1 ? "names" : "name"} the old place.`,
+    stayed.length > 0 && `${many(stayed.length, "new page")} came meanwhile and stayed in the old place.`,
+  ];
+  return all.filter(Boolean).join(" ");
+}

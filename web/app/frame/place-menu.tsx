@@ -8,7 +8,7 @@ import { FAVOURITES, folderAddress, pageOf, placeIn, placesIn, touchedBy } from 
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { isMandate, mandateAddress, many, namesIn, whyOf } from "../words.ts";
 import { isApart } from "./places.tsx";
-import { addressIn, footOf, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
+import { addressIn, footOf, movedSays, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
 
 type Asked = OnePlace & {
   /** The hand, or the button that was pressed. */
@@ -44,12 +44,13 @@ const TO = "to:";
 function Shown({ asked, isOpen, onOpen }: { asked: Asked; isOpen: boolean; onOpen: (isOpen: boolean) => void }) {
   const { role } = useSpace().me;
   const { tab, beside } = useOpening();
+  const { place } = useGoing();
   const [step, setStep] = useState("");
   const { value: page } = useAnswer<PageShown>(isOpen && !asked.isFolder && !asked.isMandate ? pageOf(asked.key) : null);
   const { value: kept } = useAnswer<Favourites>(isOpen ? FAVOURITES : null);
   const { value: places } = useAnswer<Places>(isOpen ? placesIn("") : null);
   const acts = usePlaceActs(asked);
-  const what = { role, isKept: kept?.favourites.some(({ key }) => key === asked.key) ?? false, page, can: { tab: tab !== undefined, beside: beside !== undefined }, now: Date.now() };
+  const what = { role, isKept: kept?.favourites.some(({ key }) => key === asked.key) ?? false, page, can: { tab: tab !== undefined, beside: beside !== undefined && !asked.isMandate && placeIn(place.path, place.query) !== asked.key }, now: Date.now() };
   const nameOf = namesIn(places?.places ?? []);
   const first = (places?.places ?? []).filter(({ key }) => key === "handbook" || !isApart(key)).map(({ key }) => ({ key, name: nameOf(key) }));
   const targets = targetsFor(asked.key, first);
@@ -136,7 +137,7 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
         for (let turn = 1; ; turn++) {
           const goal = addressIn(to, key, turn);
           try {
-            const { needs_yes } = await put(key, goal);
+            const moved = await put(key, goal);
             follow(key, goal);
             const back = async () => {
               await put(goal, key);
@@ -144,8 +145,7 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
               const at = placeIn(location.pathname.slice(place.before.length), new URLSearchParams(location.search)) ?? "";
               if (at === goal || at.startsWith(`${goal}/`)) go(folderAddress(key + at.slice(goal.length)), "instead");
             };
-            const asks = needs_yes.length ? ` ${many(needs_yes.length, "page")} there need a new yes.` : "";
-            return say({ says: `${name} is moved. All links still work.${asks}`, undo: () => void does(back) });
+            return say({ says: movedSays(name, moved), undo: () => void does(back) });
           } catch (why) {
             if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
           }
