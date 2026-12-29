@@ -475,8 +475,8 @@ pub(crate) struct TodayRead {
     #[serde(skip_serializing_if = "Option::is_none")]
     mentions_total: Option<usize>,
     /// What would wait if this person had not put it aside, by the day on which it comes back, at most 50.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    aside: Vec<Aside>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    aside: Option<Vec<Aside>>,
     /// How many there are.
     #[serde(skip_serializing_if = "Option::is_none")]
     aside_total: Option<usize>,
@@ -545,7 +545,7 @@ pub(crate) async fn today(
             questions: None,
             mentions: Vec::new(),
             mentions_total: None,
-            aside: Vec::new(),
+            aside: None,
             aside_total: None,
             briefs: Vec::new(),
             news: None,
@@ -558,7 +558,7 @@ pub(crate) async fn today(
             read.mentions_total = Some(day.mentions_total);
             read.mentions = day.mentions.into_iter().take(SAMPLE).collect();
             read.aside_total = Some(day.aside_total);
-            read.aside = day.aside.into_iter().take(SAMPLE).collect();
+            read.aside = Some(day.aside.into_iter().take(SAMPLE).collect());
             read.briefs = day.briefs;
             members::all_heard_of(server, caller, &mut read.briefs)?;
         }

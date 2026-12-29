@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_team::shapes::{AgentLine, FolderRound, KeepAtHand, PutAside, SetMember, WasPutAside};
+use factkeep_team::shapes::{
+    AgentLine, FolderRound, KeepAtHand, PutAside, SetMember, TakeForDay, WasPutAside, WasTakenForDay,
+};
 
 use crate::Server;
 use crate::api::actions::{Did, It, act_as};
@@ -148,6 +150,18 @@ pub(crate) async fn keep_at_hand(
     .await
 }
 
+/// Takes a task of this person for a day.
+pub(crate) async fn take_for_day(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<WasTakenForDay>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: TakeForDay| day::take_for_day(&own, caller, &ask))
+        .await
+}
+
+/// Puts something that waits aside.
 pub(crate) async fn later(
     State(server): Here,
     Extension(caller): Asker,

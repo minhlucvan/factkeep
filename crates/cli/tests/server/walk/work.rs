@@ -84,15 +84,20 @@ fn the_tasks_say_what_each_thing_is() {
         "status \"\" live=\"polite\"",
         "button \"Filter\" hasPopup=\"menu\" expanded=false",
         "button \"New task\" hasPopup=\"dialog\"",
-        "link \"By person\" current=\"page\"",
+        "link \"By person\"",
         "link \"By page\"",
         "link \"Board\"",
         "link \"Read the price list\"",
-        "button \"Done: Order beans\" pressed=\"false\"",
+        "button \"Done: Order beans\"",
     ] {
         has(&heard, wanted);
     }
     assert_eq!(tab.run("document.title"), "Tasks · Factkeep");
+    let tick = "document.querySelector('[aria-label=\"Done: Order beans\"]').ariaPressed";
+    assert_eq!(tab.run(tick), "false");
+    let shown =
+        "[...document.querySelectorAll('.vbar nav a[aria-current=true]')].map((it) => it.textContent)";
+    assert_eq!(tab.run(shown), json!(["By person"]));
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
     assert_eq!(tab.run(marks), json!(["Tasks", "Tasks"]), "the row at the side, and the end of the way");
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
@@ -104,13 +109,13 @@ fn the_tasks_say_what_each_thing_is() {
     let rows: Vec<&str> = rows.as_array().unwrap().iter().map(|row| row.as_str().unwrap()).collect();
     for (begins, ends) in [
         (
-            "stock-watcher: Read the price list The price list has no date. Does it count from today? in Buying",
+            "stock-watcher: Read the price list The price list has no date. Does it count from today? Buying",
             "Waits for an answer",
         ),
         ("stock-watcher: Order beans", "To do"),
         ("writer: One line for the poster", "Waits for a yes"),
         ("writer: Count the cups", "In work"),
-        ("writer: Tell the customers", "Comes later"),
+        ("writer: Tell the customers begins after 2 other tasks", "To do"),
         ("writer: Answer a customer about opening hours", "Done"),
     ] {
         assert!(
@@ -361,7 +366,7 @@ fn pictures_of_work() {
             "document.querySelector('#main').innerText.includes('Letter about opening hours')",
             "0",
         );
-        let new = "document.querySelector('.vbar button.new').click()";
+        let new = "[...document.querySelectorAll('#main button')].find((it) => it.textContent.trim() === 'New task').click()";
         shot(&mut tab, &folder, "new-task", look, "/tasks", &format!("{ROWS} === 10"), new);
         for (name, task) in [
             ("task-asks", "list"),

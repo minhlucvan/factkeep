@@ -25,6 +25,7 @@ over_both! {
     someone_else_lets_it_write
     a_brief_is_dropped
     a_closed_place
+    no_place_yet
     it_is_no_task_to_move
     it_asks_in_the_draft
     a_new_team_says_the_same
@@ -58,7 +59,7 @@ fn three() -> Vec<BriefPage> {
 }
 
 fn asks<S: Store>(world: &World<S>, by: &Who, place: &str) -> Result<BriefShown, Error> {
-    let ask = AskBrief { text: WORDS.into(), place: key(place), agent: key("agents/writer") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key(place)), agent: key("agents/writer") };
     block_on(world.team.ask_brief(by, &ask))
 }
 
@@ -330,7 +331,7 @@ fn someone_else_lets_it_write<S: Store>(world: World<S>) {
     refused(&world, "", || asks(&world, &reader, "shop/porto"));
     let read = block_on(world.team.brief(&reader, &BriefAsk { brief: brief.brief.clone() })).unwrap();
     assert_eq!(read, brief);
-    let ask = AskBrief { text: WORDS.into(), place: key("shop/porto"), agent: key("people/tom") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key("shop/porto")), agent: key("people/tom") };
     refused(&world, "no agent", || block_on(world.team.ask_brief(&ana(), &ask)));
 }
 
@@ -371,6 +372,31 @@ fn a_closed_place<S: Store>(world: World<S>) {
         read.unwrap_err().to_string().replace(brief.as_str(), "it")
     };
     assert_eq!(read(&brief), read(&key("sys/tasks/none")));
+}
+
+/// Scenario: write-from-brief: No place yet
+fn no_place_yet<S: Store>(world: World<S>) {
+    let asks = |by: &Who, text: &str| {
+        let ask = AskBrief { text: text.into(), place: None, agent: key("agents/writer") };
+        block_on(world.team.ask_brief(by, &ask))
+    };
+    let first = asks(&ana(), "A shop in Faro, with a bar and all that it needs to open in May").unwrap();
+    assert_eq!(first.place.as_str(), "a-shop-in-faro-with-a");
+    assert!(world.get("a-shop-in-faro-with-a").is_none(), "nothing stands there before a yes");
+    // Neither where something stands, nor above it, nor where agents would work by it.
+    page(&world, "tea");
+    page(&world, "rent/south");
+    let place = |text: &str| asks(&ana(), text).unwrap().place.to_string();
+    assert_eq!(
+        [place("Tea"), place("Rent"), place("Çà et là"), place("茶")],
+        ["tea-2", "rent-2", "et-l", "work"]
+    );
+    assert_ne!(place("Agents"), "agents");
+    // The agent writes there as anywhere else.
+    let claimed = world.claim_named(&writer(), &first.brief).unwrap();
+    let plan = one("a-shop-in-faro-with-a/plan", "Plan", "");
+    assert_eq!(suggest(&world, &claimed.held, vec![plan.clone()]).unwrap().pages, [plan]);
+    refused(&world, "a person", || asks(&agent("stock"), "Tea"));
 }
 
 /// Scenario: write-from-brief: The person changes the list

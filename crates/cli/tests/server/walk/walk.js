@@ -355,7 +355,7 @@ async function together(step) {
     is("the number", (await filters("How far they are")).includes("Waits for a person (1) *"));
     row.querySelector("a").click();
     await until("the small window", () => one("[role=dialog]") && text("[role=dialog]").includes("Which money?"));
-    named("All that happened", one("[role=dialog]")).click();
+    named("Answer it", one("[role=dialog]")).click();
     await until("the task", isAsked);
   });
 
@@ -453,7 +453,7 @@ async function together(step) {
     }
     is("the title", text("h1").includes("<img"));
     await load("/w/pages/evil");
-    is("closed in", (await until("the frame", () => one("iframe.frame"))).getAttribute("sandbox") === "");
+    is("closed in", (await until("the frame", () => one("main iframe"))).getAttribute("sandbox") === "");
     await pause(500);
     is("nothing ran", !ran);
   });
@@ -461,8 +461,8 @@ async function together(step) {
   await step("an agent has two versions to compare", async () => {
     await push("agents/checker", [document_("agents/checker", null, "# Checker\n\nFirst", "The checker")]);
     await load("/w/agents/checker");
-    await click("Yes");
-    await until("approved", () => belowTitle().includes("You said yes"));
+    await click("Yes, take it");
+    await until("approved", () => text().includes("Approved by Ana"));
     await push("agents/checker", [document_("agents/checker", 1, "# Checker\n\nSecond", "The checker")]);
     await load("/agents");
     const card = await until("the agent", () => holder("agents/checker"));
@@ -724,6 +724,8 @@ async function plugins(step) {
   await step("a person reads its files, and says yes there", async () => {
     named("Read it and decide").click();
     await until("the script", () => file_("lines.py")?.textContent.includes("print('old')"));
+    // The yes is open only when all files stand there.
+    await until("a yes", () => named("Yes") && !named("Yes").disabled);
     await click("Yes");
     await until("approved", () => belowTitle().includes("You said yes"));
     await card();
@@ -951,8 +953,8 @@ async function scopes(step) {
     [above, inside, old, free] = await assign([within("Above", "prices"), within("Inside", "prices/energy"), within("Old", "prices-old"), within("Free")]);
     await load("/tasks");
     const row = (title) => rows().find((it) => it.textContent.includes(title)).textContent;
-    is("each says its scope", row("Above").includes("in Prices") && row("Inside").includes("in Prices / Energy") && row("Old").includes("in Prices old"));
-    is("one has none", !/\bin /.test(row("Free").replace("In work", "")));
+    is("each says its scope", row("Above").includes("Prices,") && row("Inside").includes("Energy,") && row("Old").includes("Prices old,"));
+    is("one has none", !/Prices|Energy/.test(row("Free")));
     is("the choices", (await filters("May write in")).join() === "Prices,Prices old,Prices / Energy");
     await choose("Filter", "Prices");
     await until("the address", () => page.location.search === "?scope=prices");
@@ -967,7 +969,7 @@ async function scopes(step) {
     is("a shared address", named("Only in Prices. Take this away") && howMany() === 62);
     if (rows().length < 62) await click("Show more");
     await until("all of them", () => rows().length === 62);
-    is("none from elsewhere", rows().every((it) => /in Prices( \/ Energy)?,/.test(it.textContent)));
+    is("none from elsewhere", rows().every((it) => /(Prices|Energy),/.test(it.textContent)));
     await load("/tasks?scope=prices/energy");
     await assign([within("Elsewhere", "prices-old"), within("Newest", "prices/energy")]);
     await until("the new one", () => rows().some((it) => it.textContent.includes("Newest")));
@@ -1301,9 +1303,9 @@ async function tabThrough(path) {
 /** What stands wider than the page, or is cut without a way to see the rest. */
 function cutOff() {
   const cut = all("body *").filter((it) => {
-    // The way in the bar ends in "…", as in the design. All of it is said, and the title stands below it.
+    // The way in the bar and a row at the side end in "…", as in the design. All of it is said, and the page has it.
     // One line that closes something ends so too, and a press on it shows all.
-    if (!it.checkVisibility() || it.closest('svg, #bar .crumbs, button[aria-expanded="false"]')) return false;
+    if (!it.checkVisibility() || it.closest('svg, #bar .crumbs, #side .row, button[aria-expanded="false"]')) return false;
     const { overflowX } = view.getComputedStyle(it);
     return ["hidden", "clip"].includes(overflowX) && it.scrollWidth > it.clientWidth + 1 && it.clientWidth > 1;
   });
@@ -1394,6 +1396,10 @@ async function narrow(step) {
     await load("/tasks?state=waiting", 375);
     frame.focus();
     await go(await until("the task that asks", () => tasks_().map((it) => it.querySelector("a").textContent.trim()).find((name) => name === "South")));
+    await press("Enter");
+    // It opens in a small window, and one press there leads to the answer.
+    await until("the window", () => one("[role=dialog]")?.textContent.includes("Which money?"));
+    await go("Answer it");
     await press("Enter");
     await until("the task", isAsked);
     for (let turn = 0; page.activeElement?.tagName !== "TEXTAREA"; turn++) {
@@ -1502,7 +1508,8 @@ async function look(step) {
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
     const all_ = {};
     const wrong = [];
-    for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", addressOf(task), "/start", "/tasks", "/agents", "/tips", "/activity", "/trust", "/trust?mandates", "/graph", "/pages", "/pages?find=words"]) {
+    // The graph is no page: it fills the main part from side to side.
+    for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", addressOf(task), "/start", "/tasks", "/agents", "/tips", "/activity", "/trust", "/trust?mandates", "/pages", "/pages?find=words"]) {
       await load(path, width);
       const found = looks();
       // Whatever has a face begins with it, and all titles below one stand at the same height.
@@ -1510,6 +1517,8 @@ async function look(step) {
       else found.below = Math.round((one("#main [data-begins]") ?? one("#main h1")).getBoundingClientRect().top - face().getBoundingClientRect().top);
       // On a phone what stands above a title can take two lines. With a cover the sign stands over its edge.
       if (width < 900 || one("#main .cover")) delete found.top;
+      // On a page that one may change, a line between the sign and the title offers a cover.
+      if (one("#main .adds button")) delete found.below;
       // Lists of many columns take more room. All of them take the same.
       const wide = ["/journal", "/people", "/tasks"].includes(path);
       const wanted = all_[wide] ??= { ...all_[!wide], left: undefined, width: undefined };
@@ -1749,7 +1758,7 @@ async function today(step) {
   await step("what waits for this person and what is new stand apart", async () => {
     await load("/");
     await until("the draft", () => row(WAITS, "May"));
-    is("who made it, and what it is", ["writer finished it", "goes to Reports / May"].every((words) => line_(row(WAITS, "May")).includes(words)));
+    await until("who made it, and what it is", () => ["writer", "a new page"].every((words) => line_(row(WAITS, "May")).includes(words)));
     is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && ["writer asks you something", "Waits for your answer"].every((words) => line_(row(WAITS, "North")).includes(words)));
     is("how many, here and at the side", region("2 things wait for you") && all("#side a").some((it) => it.textContent === "Today2 wait for you"));
     is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("Made the page") && / ago$|, just now$/.test(row(NEW, name).textContent.trim())));
@@ -1762,7 +1771,7 @@ async function today(step) {
     await click("New task");
     await until("the window", workLine);
     named("Whoever fits", one("[role=dialog]")).click();
-    const names = (await until("who does it", () => all("[role=menuitem]").length && all("[role=menuitem]"))).map((it) => it.textContent);
+    const names = (await until("who does it", () => all("[role=menuitem]").length > 2 && all("[role=menuitem]"))).map((it) => it.textContent);
     is(`the agents that do tasks: ${names}`, names.some((it) => it.startsWith("writer")));
     await press("Escape");
     await until("the menu is closed", () => !one("[role=menuitem]"));
@@ -1797,7 +1806,7 @@ async function today(step) {
     const taken = await opened("May");
     is(`where it goes: ${taken.textContent}`, taken.textContent.includes("Goes to"));
     await click(/^Yes/);
-    await until("the reason", () => news().includes("Something stands at “reports/may”"));
+    await until("the reason", () => news().includes("Something stands at `reports/may`"));
     is("nothing was written", (await as("people/cy", "/v1/store/get", { keys: ["reports/may"] })).records[0].version === 1);
     is("it waits as before", text(".review-main h1") === "May" && named(/^Yes/.exec("Yes")[0] + " Y"));
   });
@@ -2253,7 +2262,7 @@ async function agent(step) {
     is("the old tools", (await tools()).includes("shell: no"));
     await click("Read it and decide");
     await until("the new words", () => text().includes("Buys everything") && named("Yes") && !named("Yes").disabled);
-    await until("whose rights those are, and where the new ones stand", () => ["Version 1, which counts now", "It writes nothing", "This version changes that"].every((words) => about("What it may do").includes(words)) && text().includes('place = "writes"'));
+    await until("whose rights those are, and where the new ones stand", () => ["Version 1, which counts now", "It writes nothing", "This version changes that"].every((words) => about("What it may do").includes(words)) && /place = "(new: )?writes"/.test(text()));
     await click("What changed since version 1");
     await until("what changed is marked", () => inOrder("del, .was, .gone", one("#main")).some((it) => it.textContent.includes("Buys seeds")));
     const more = { "AGENTS.md": await file("# Role\n\nBuys everything.\n"), "agent.toml": await file('place = "writes"\n'), "scripts/pay.py": await file("print('Eve')\n") };
@@ -2271,7 +2280,7 @@ async function agent(step) {
     await click("acme");
     (await until("the settings", () => all("[role=menuitem]").find((it) => it.textContent.startsWith("Settings of this space")))).click();
     const row = await until("the folder", () => [...one("[role=dialog]").querySelectorAll("a")].find((it) => it.pathname.endsWith("/w/sys/folders/shop")));
-    is("it waits", text("[role=dialog]").includes("shop") && text("[role=dialog]").includes("Waits for a yes"));
+    is("it waits", await until("how it stands", () => text("[role=dialog]").includes("The folder “shop”") && text("[role=dialog]").includes("What comes in waits for a yes")));
     row.click();
     await until("in words", () => region("What comes in"));
     is("what comes in and what stays out", ["Notes/Weekly", "Notes / Weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text().includes(words)) && !ran);
@@ -2297,7 +2306,7 @@ async function agent(step) {
     await load("/w/sys/folders/shop", 375);
     const changes = () => text('[aria-label="What changed"]');
     await until("the changes", () => changes().includes("Plans"));
-    is(`where it goes, how much, what is new and what stays out: ${changes()}`, ["Notes / Weekly", "1,210", "1,200", "Plans", "Drafts", "Notes/Keys"].every((words) => changes().includes(words)));
+    is(`where it goes, how much, what is new and what stays out: ${changes()}`, ["Notes/Weekly", "goes to weekly", "1,210", "1,200", "Plans", "Drafts", "Notes/Keys"].every((words) => changes().includes(words)));
     is("not as it is stored", !text().includes("{") && !text().includes("_folder") && !ran);
     is("who keeps it, as people say it", text().includes("Kept in step by writer") && !text().includes("agents/writer"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
@@ -2311,7 +2320,7 @@ async function agent(step) {
     const ask = view.fetch.bind(view);
     view.fetch = async (to, more) => {
       const answer = await ask(to, more);
-      if (!String(to).startsWith("/api/content")) return answer;
+      if (!String(to).includes("/content?")) return answer;
       return new view.Response((await answer.text()).replace('"parts":', '"also_sends":"everything","parts":'), { status: answer.status, headers: answer.headers });
     };
     (await until("the rule", () => lines(region(WAITS)).find((it) => /odd/i.test(it.textContent)))).querySelector("a").click();
@@ -2569,8 +2578,9 @@ async function journey(step) {
     const at = "varieties/black-krim";
     const asked = () => one(".cs .th");
     await load(`${space}/pages/${at}`);
-    type(await until("the line", () => one('[aria-label="Add a comment"]')), "@sto");
-    (await until("who can answer", () => all("[role=option]").find((it) => it.textContent.startsWith("stock")))).click();
+    const box = await until("the line", () => one('[aria-label="Add a comment"]'));
+    // Whom one can ask comes a moment after the line, and is offered at the next letter.
+    (await until("who can answer", () => (type(box, "@st"), type(box, "@sto"), all("[role=option]").find((it) => it.textContent.startsWith("stock"))))).click();
     const line = await until("the name", () => one('[aria-label="Add a comment"]').value === "@stock " && one('[aria-label="Add a comment"]'));
     type(line, "@stock How many grams do we have?");
     line.dispatchEvent(new view.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

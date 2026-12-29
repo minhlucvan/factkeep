@@ -11,10 +11,11 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_app::Error;
-use factkeep_contract::{CommitId, Key, Version};
+use factkeep_contract::{CommitId, Key, Timestamp, Version};
 use factkeep_team::day_of;
 use factkeep_team::shapes::{
-    Beginning, Journal, JournalAsk, News, PutAside, SeenAsk, SeenBy, Today, WasPutAside,
+    Beginning, Journal, JournalAsk, News, PutAside, SeenAsk, SeenBy, TakeForDay, Today, WasPutAside,
+    WasTakenForDay,
 };
 use pollster::block_on;
 use rusqlite::params;
@@ -63,44 +64,77 @@ impl Keys {
             }
         }
         let mut query = connection
-            .prepare_cached("SELECT item, version, until FROM aside WHERE workspace = ?1 AND name = ?2")
+            .prepare_cached(
+                "SELECT item, version, until, minutes_ahead FROM aside WHERE workspace = ?1 AND name = ?2",
+            )
             .map_err(failed)?;
         let rows = query
-            .query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .query_map([workspace, name.as_str()], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
             .map_err(failed)?;
-        for row in rows.collect::<Result<Vec<(String, i64, String)>, _>>().map_err(failed)? {
-            let (item, version, until) = row;
+        for row in rows.collect::<Result<Vec<(String, i64, String, Option<i32>)>, _>>().map_err(failed)? {
+            let (item, version, until, offset) = row;
             if let Ok(key) = Key::parse(&item) {
                 let version = Version(version.unsigned_abs());
-                seen.aside.insert(key.clone(), PutAside { key, version, until: Some(until) });
+                seen.aside.insert(key.clone(), PutAside { key, version, until: Some(until), offset });
             }
         }
+        let mut query = connection
+            .prepare_cached("SELECT task, day FROM task_days WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query.query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?)));
+        let rows = rows.map_err(failed)?.collect::<Result<Vec<(String, String)>, _>>().map_err(failed)?;
+        let days = rows.into_iter().filter_map(|(task, day)| Some((Key::parse(&task).ok()?, day)));
+        seen.days = days.collect();
         Ok(seen)
     }
 
-    /// Keeps what someone put aside, or forgets it. What came back by itself before `today` goes too.
+    /// Keeps the day for which someone took a task, or forgets it. Those before `over` go too.
+    fn take_for_day(&self, workspace: &str, name: &Key, take: &TakeForDay, over: &str) -> Result<(), Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction().map_err(failed)?;
+        change
+            .execute(
+                "DELETE FROM task_days WHERE workspace = ?1 AND name = ?2 AND (task = ?3 OR day < ?4)",
+                params![workspace, name.as_str(), take.task.as_str(), over],
+            )
+            .map_err(failed)?;
+        if let Some(day) = &take.day {
+            change
+                .execute(
+                    "INSERT INTO task_days (workspace, name, task, day) VALUES (?1, ?2, ?3, ?4)",
+                    params![workspace, name.as_str(), take.task.as_str(), day],
+                )
+                .map_err(failed)?;
+        }
+        change.commit().map_err(failed)
+    }
+
+    /// Keeps what someone put aside, or forgets it. What came back by itself on `over` or before goes too.
     fn put_aside(
         &self,
         workspace: &str,
         name: &Key,
         item: &Key,
         put: &PutAside,
-        today: &str,
+        over: &str,
     ) -> Result<(), Error> {
         let mut connection = self.lock();
         let change = connection.transaction().map_err(failed)?;
         change
             .execute(
                 "DELETE FROM aside WHERE workspace = ?1 AND name = ?2 AND (item = ?3 OR until <= ?4)",
-                params![workspace, name.as_str(), item.as_str(), today],
+                params![workspace, name.as_str(), item.as_str(), over],
             )
             .map_err(failed)?;
         if let Some(until) = &put.until {
             let version = i64::try_from(put.version.0).unwrap_or(i64::MAX);
             change
                 .execute(
-                    "INSERT INTO aside (workspace, name, item, version, until) VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![workspace, name.as_str(), item.as_str(), version, until],
+                    "INSERT INTO aside (workspace, name, item, version, until, minutes_ahead)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![workspace, name.as_str(), item.as_str(), version, until, put.offset],
                 )
                 .map_err(failed)?;
         }
@@ -240,6 +274,30 @@ pub(crate) fn see(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<(),
     Ok(server.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?)
 }
 
+/// Yesterday in UTC. No clock is still at the day before that.
+fn yesterday(server: &Server) -> String {
+    let now = server.clock()();
+    day_of(Timestamp::from_millis(now.as_millis() - 86_400_000).unwrap_or(now))
+}
+
+/// Takes a task of this person for a day, for them alone.
+pub(crate) fn take_for_day(
+    server: &Server,
+    caller: &Caller,
+    ask: &TakeForDay,
+) -> Result<WasTakenForDay, Refused> {
+    if !caller.key.is_own() {
+        let help = "only a person takes a task for a day, with their own key or in the app";
+        return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
+    }
+    caller.must_see(&ask.task)?;
+    let (keys, space, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
+    let seen = keys.seen_by(space, name)?;
+    let was = block_on(caller.workspace.team.take_for_day(&caller.who, &seen, ask))?;
+    keys.take_for_day(space, name, &was.now, &yesterday(server))?;
+    Ok(was)
+}
+
 /// Puts something aside that waits for this person, for them alone.
 pub(crate) fn put_aside(server: &Server, caller: &Caller, ask: &PutAside) -> Result<WasPutAside, Refused> {
     // The login of a computer has the name of a person, and any agent there could hide something from them with it.
@@ -251,7 +309,7 @@ pub(crate) fn put_aside(server: &Server, caller: &Caller, ask: &PutAside) -> Res
     let (keys, space, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     let seen = keys.seen_by(space, name)?;
     let (item, was) = block_on(caller.workspace.team.put_aside(&caller.who, &seen, ask))?;
-    keys.put_aside(space, name, &item, &was.now, &day_of(server.clock()()))?;
+    keys.put_aside(space, name, &item, &was.now, &yesterday(server))?;
     Ok(was)
 }
 

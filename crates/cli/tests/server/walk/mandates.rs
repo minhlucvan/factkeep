@@ -84,7 +84,7 @@ fn a_value_says_what_a_mandate_did_with_it() {
     assert!(words.contains("approved by nobody"), "{words}");
     assert!(!words.contains("You said yes"), "{words}");
     // What was left to a person names the mandate and the reason.
-    shop.tab.go("/w/shop/prices/white", &format!("{page}.includes('It moves from 4.2 to 9')"));
+    shop.tab.go("/w/shop/prices/white", &format!("{page}.includes('it moves from 4.2 to 9')"));
     assert!(shop.words().contains("Tea prices"), "{}", shop.words());
     shop.tab.ends_clean();
 }

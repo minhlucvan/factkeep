@@ -18,6 +18,7 @@ import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
+import { MadeFile, MadePage, Picture } from "./made.tsx";
 import { MayDo } from "./may.tsx";
 import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
@@ -128,9 +129,10 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
   const { value: before, why: whyNotBefore } = useAnswer<unknown>((isRule || isTip) && since !== null ? allOf(key, since) : null);
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
-  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
+  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : review.frame || review.file ? read.has("") : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
   if ((isRule || isTip) && !isReady) return <Waiting why={why} />;
   const was = ruleIn(before);
   const tip = isTip ? tipIn(stored) : undefined;
@@ -159,6 +161,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={review} isWhole />}
       </>
     );
@@ -184,7 +187,7 @@ function Files({ review: { key, version }, since, all: { all, gone }, onRead }: 
     <>
       {all.map((file, at) => (
         <Fragment key={file.path}>
-          <OneFile file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
           {/* First the words by which it works, then what it may do. */}
           {at === 0 && isHandbook(key) && <MayDo review={{ key, version }} files={all} />}
         </Fragment>
@@ -201,7 +204,7 @@ function Files({ review: { key, version }, since, all: { all, gone }, onRead }: 
   );
 }
 
-function OneFile({ file: { path, change }, question, isFirst, onRead }: { file: FileAt; question: string; isFirst: boolean; onRead: (path: string) => void }) {
+function OneFile({ at, file: { path, change }, question, isFirst, onRead }: { at: { name: string; version: number; path: string }; file: FileAt; question: string; isFirst: boolean; onRead: (path: string) => void }) {
   const [isOpen, setOpen] = useState(isFirst);
   const { value, why } = useAnswer<TextFile>(isOpen ? question : null);
   useEffect(() => {
@@ -214,7 +217,7 @@ function OneFile({ file: { path, change }, question, isFirst, onRead }: { file: 
         <bdi>{path}</bdi>
         {change && <span className="soft">, {change === "new" ? "new" : "changed"}</span>}
       </summary>
-      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
+      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
     </details>
   );
 }

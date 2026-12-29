@@ -137,6 +137,20 @@ fn an_agent_does_its_parts_on_the_command_line() {
     let now = ana.json(&["brief", "show", key])["version"].to_string();
     assert_eq!(ana.json(&["brief", "drop", key, "--saw", &now])["is"], "dropped");
     assert!(shop.drafts().is_empty());
+    let new = ana.json(&["brief", "ask", "-", "Faro in May", "--for", "agents/writer"]);
+    assert_eq!(new["place"], "faro-in-may", "{new}");
+}
+
+/// Scenario: write-from-brief: No place yet
+#[test]
+fn a_brief_without_a_place() {
+    let shop = shop();
+    let ask = json!({"text": "Faro in May", "for": "agents/writer"});
+    let brief = act(&shop.server, &shop.ana, "brief.ask", &ask).is(200).json();
+    assert_eq!((&brief["place"], &brief["is"]), (&json!("faro-in-may"), &json!("asked")));
+    let closed = json!({"text": "Faro", "place": "none/there", "for": "agents/writer"});
+    assert_eq!(act(&shop.server, &shop.ana, "brief.ask", &closed).status, 404);
+    assert_ne!(act(&shop.server, &shop.writer, "brief.ask", &ask).status, 200, "an agent gives none");
 }
 
 /// Scenario: write-from-brief: The agent is off

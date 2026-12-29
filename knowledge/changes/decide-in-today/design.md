@@ -12,6 +12,9 @@
 7. **A program from before reads a refusal.** 0.1 leaves out a decision that it cannot read, so with a new word in the stored value it would count the yes that was taken back. So the value is a refusal as 0.1 writes it, and the status `superseded` of its fact says that it takes back what was said. The version that is approved after it stands in the evidence.
 8. **What is put aside is no fact.** It stays with the server, beside what a person has seen. So nobody else learns of it, and no backup of the facts tells of it.
 9. **A past day is worked out from the history.** Nothing new is stored for it. Titles are those of the versions of that day.
+10. **A day is one of the person's clock.** They send how many minutes it is ahead of UTC. East of UTC the day before is over there while it still goes on in UTC. It is kept with what was put aside, so that this comes back at midnight there. Rejected: to answer for the running UTC day too, because then a day would mix two of theirs.
+11. **A group has no yes of its own.** The server says which small changes are alike: the same properties, by one agent, at most three, on approved pages, with nothing resting on them. The person says yes to each that they ticked, with its own version and what was shown. Rejected: one request for all, because then one that changed meanwhile would stop or slip past the others.
+12. **The day for which a person takes a task is theirs alone.** It is kept beside what they put aside. The last day of the task stays, because others read that. Rejected: to set `until`, which tells everyone and loses the real last day.
 
 ## Addresses
 
@@ -26,6 +29,23 @@
 ```
 
 Its answer also has `shown`. Give it to `page.decide`, so that a yes counts only for what the person saw.
+
+`from` has what the new version rests on, and `holds_up` the tasks that wait for a yes: `[{"task": "sys/tasks/51d0", "title": "Send it", "for": "agents/writer"}]`. Either is left out if it is empty.
+
+`GET /v1/today/alike` gives small changes that can be looked at together. Each in `of` has the shape of `GET /v1/today/one`, with its own `shown` for `page.decide`.
+
+```json
+{"groups": [{"by": "agents/stock", "properties": ["Stock"], "of": [{"kind": "page", "key": "teas/sencha", "version": 2, "title": "Sencha", "at": "2026-12-29T09:00:00Z", "before": 1, "changes": [{"property": "Stock", "before": "42", "after": "40"}], "more": 0, "reaches_total": 0, "shown": "5f1c"}]}]}
+```
+
+`POST /v1/do/today.take`, for a task that is for whoever asks. Without `day` it is taken for no day.
+
+```json
+{"task": "sys/tasks/51d0", "day": "2026-12-29"}
+{"task": "sys/tasks/51d0", "day": "2026-12-29", "undo": {"task": "sys/tasks/51d0"}}
+```
+
+`GET /v1/my-tasks` has these in `days`, `[{"task": "sys/tasks/51d0", "day": "2026-12-29"}]`. A task that is taken for a day of this week stands in `this_week`.
 
 `POST /v1/do/today.later`. Without `until` it comes back now.
 
@@ -44,6 +64,8 @@ Its answer also has `shown`. Give it to `page.decide`, so that a yes counts only
  "decided_total": 1, "finished": [], "finished_total": 0,
  "without": [{"mandate": "mandates/tea", "title": "Prices of tea", "accepted": 2, "some": [{"key": "shop/tea", "version": 4}]}]}
 ```
+
+Both take `offset`, such as `420` for seven hours ahead of UTC. Without it, days are those of UTC.
 
 It is an address of its own, because it shares no field with `GET /v1/today`.
 

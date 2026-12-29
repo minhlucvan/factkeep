@@ -66,17 +66,32 @@ The first load was 161,191 bytes of 200,000.
 Later, yesterday, "Do it today" and "Not today" were pressed in the browser with invented answers in the shapes of work's def29175,
 with the way back of each, and on a phone.
 
+The walks through the new app, on 29 December 2026, with the server of `decide-in-today` and `give-tasks-to-people`. They were red
+first, because they still looked for the pages of before: 57 of 75 failed. What was wrong in the app and not in the walk, and is mended:
+
+- What an agent may do was not told before the yes to its handbook.
+- A page of HTML, a picture or a file that an agent made was not shown, so a yes could be given without seeing it.
+- Two versions of a value side by side did not show the older value.
+- `/trash` opened nothing on a phone.
+- Enter right after typing in the box to find opened a page of before, and not what was typed.
+- The words of a new task were lost when its window closed, and an agent without a login could not be chosen.
+- The settings named no folder in an older space, and a task did not say that it begins after another one.
+- Titles of Tasks were 38 pixels and not 34 as in the design.
+
+```text
+the 75 walks of the frame          73 ok, 2 failed; both were wrong in the walk, and passed after that
+pnpm types                         nothing to say
+pnpm test                          Test Files 134 passed (134), Tests 782 passed (782)
+cargo xtask check                  all ok
+openspec validate --strict         Change 'make-the-frame-people-can-use' is valid
+```
+
+The first load was 162,964 bytes of 200,000. Later, yesterday, a task for today and "Not today" with its way back were pressed in the
+browser against that server.
+
 ## Not run
 
-- Later, a past day and a task for today against a real server.
-
-- The Rust part of this step: one app at every address, the page for an address that leads nowhere, and values by their words.
-  It is written with its tests and was not compiled yet.
-- The walks in `walk.js`, `mandates.rs` and `frame.rs` that wait for the pages of before. Those pages are gone, so they will fail
-  until they are written anew.
-
-- `cargo xtask verify`, and the walks in the browser. They still expect the names of before.
-- A plugin in the running app: the space that was looked at has none.
-- Today, the way through what waits, my tasks and the moves of a task against a real server. They were looked at with invented
-  answers in the browser, because the server part is built in `decide-in-today` and `give-tasks-to-people`.
+- `cargo xtask verify` as a whole, and the walks of others.
+- A red run for the server tests of the addresses (see above).
 - Taking a task by the mouse from one column to another. The same move with the menu of a card was not pressed either.
+- A screen reader, and any browser but Chrome.

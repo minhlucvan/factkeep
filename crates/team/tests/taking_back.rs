@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, FactId, Key, Review, State, Store, Version,
+    Act, Artifact, At, CommitId, Dependency, FactId, Key, Review, State, Status, Store, Version,
 };
 use factkeep_team::shapes::{
-    Decided, Did, JournalAsk, Judge, Judged, NewTask, Push, Role, SeenBy, TakeBack, TookBack, Waiting,
-    WaitingAsk, Who,
+    Alike, Decided, Did, JournalAsk, Judge, Judged, NewTask, Push, PutAside, Role, SeenBy, TakeBack,
+    TookBack, Waiting, WaitingAsk, Who,
 };
 use factkeep_team::{Error, Team, is_approved};
 
@@ -19,6 +19,9 @@ over_both! {
     a_changed_page_waits
     a_new_page_waits
     something_closed_rests_on_it
+    what_waits_for_it_and_where_it_is_from
+    a_draft_for_a_closed_place
+    small_changes_come_together
     who_may_not_approve_does_not_ask
     a_yes_is_taken_back
     a_no_is_taken_back
@@ -148,6 +151,85 @@ fn something_closed_rests_on_it<S: Store>(world: World<S>) {
     let found = waiting(&world, &ana(), "shop/launch").unwrap();
     assert_eq!((found.reaches, found.reaches_total), (vec![], 0));
     assert!(matches!(waiting(&world, &ana(), "shop/plan"), Err(Error::NotFound(_))));
+}
+
+/// Scenario: decide-today: What waits for it, and where it is from
+fn what_waits_for_it_and_where_it_is_from<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let found = waiting(&world, &ana(), draft.key.as_str()).unwrap();
+    let held: Vec<_> = found.holds_up.iter().map(|one| one.task.clone()).collect();
+    assert_eq!(held, tasks[1..]);
+    changed(&world);
+    page(&world, &ana(), "shop/lease", None, "Until May");
+    let mut launch = world.get("shop/launch").unwrap().fact;
+    launch.rests_on = vec![at("shop/lease", 1)];
+    launch.status = Status::Proposed;
+    let from = |world: &World<S>| waiting(world, &ana(), "shop/launch").map(|one| one.from);
+    world.put("shop/launch", launch);
+    assert_eq!(from(&world).unwrap(), [at("shop/lease", 1)]);
+    let id = world.get("shop/lease").unwrap().id.unwrap();
+    let may = move |_: &Who, page: &FactId| *page != id;
+    let team = Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may);
+    assert_eq!(from(&World { team, ..world }).unwrap(), []);
+}
+
+/// Scenario: decide-today: A draft for a closed place
+fn a_draft_for_a_closed_place<S: Store>(world: World<S>) {
+    let (_, draft) = given(&world);
+    page(&world, &ana(), "reports", None, "All reports");
+    let id = world.get("reports").unwrap().id.unwrap();
+    let may = move |_: &Who, page: &FactId| *page != id;
+    let team = Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may);
+    let world = World { team, ..world };
+    let says = |name: &str| waiting(&world, &ana(), name).unwrap_err().to_string().replace(name, "it");
+    assert_eq!(says(draft.key.as_str()), says("shop/none"));
+}
+
+/// Scenario: decide-today: Small changes come together
+fn small_changes_come_together<S: Store>(world: World<S>) {
+    let stock = |world: &World<S>, name: &str, by: &str, rest: &str| {
+        page(world, &ana(), name, None, "---\nStock: 42\nSort: green\n---\n\nTea.\n");
+        world.judge(name, 1, Act::Approve);
+        page(world, &agent(by), name, Some(1), &format!("---\n{rest}\n"));
+    };
+    for name in ["teas/sencha", "teas/assam", "teas/oolong"] {
+        stock(&world, name, "stock", "Stock: 40\nSort: green\n---\n\nTea.");
+    }
+    stock(&world, "teas/words", "stock", "Stock: 40\nSort: green\n---\n\nOther tea.");
+    stock(&world, "teas/sort", "stock", "Stock: 42\nSort: black\n---\n\nTea.");
+    stock(&world, "teas/other", "writer", "Stock: 40\nSort: green\n---\n\nTea.");
+    changed(&world);
+    let alike = |world: &World<S>, seen: &SeenBy| block_on(world.team.alike(&ana(), seen)).unwrap().groups;
+    let of = |groups: &[Alike]| -> Vec<String> {
+        let all = groups.iter().flat_map(|group| &group.of);
+        let mut all: Vec<_> = all.map(|one| one.one.what.key.to_string()).collect();
+        all.sort();
+        all
+    };
+    let groups = alike(&world, &SeenBy::default());
+    assert_eq!(
+        (groups.len(), groups[0].by.as_str(), &groups[0].properties[..]),
+        (1, "agents/stock", &["Stock".to_owned()][..])
+    );
+    assert_eq!(of(&groups), ["teas/assam", "teas/oolong", "teas/sencha"]);
+    // One of them is put aside, and one is closed: a single change is no group, and nothing tells of the others.
+    let mut seen = SeenBy::default();
+    let ask = PutAside {
+        key: key("teas/assam"),
+        version: Version(2),
+        until: Some("2026-04-01".into()),
+        offset: None,
+    };
+    let (name, was) = block_on(world.team.put_aside(&ana(), &seen, &ask)).unwrap();
+    seen.aside.insert(name, was.now);
+    assert_eq!(of(&alike(&world, &seen)), ["teas/oolong", "teas/sencha"]);
+    let id = world.get("teas/oolong").unwrap().id.unwrap();
+    let may = move |_: &Who, page: &FactId| *page != id;
+    let team = Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may);
+    let world = World { team, ..world };
+    assert!(alike(&world, &seen).is_empty());
+    let bo = who("people/bo", Role::Work, "page");
+    assert!(matches!(block_on(world.team.alike(&bo, &seen)), Err(Error::Forbidden { .. })));
 }
 
 /// Scenario: decide-today: Someone who may not approve

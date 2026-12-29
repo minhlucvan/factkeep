@@ -97,7 +97,8 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
         <p role="alert">{whyOf(why)}</p>
       ) : (
         <>
-          {!asked && recent.length > 0 && (
+          {/* From the first letter on. Enter right after typing would else open where one was. */}
+          {!words.trim() && recent.length > 0 && (
             <>
               <h3>You were here</h3>
               <ul aria-label="You were here">

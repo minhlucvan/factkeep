@@ -183,6 +183,8 @@ export type Comment = {
 export type PlaceIn = { passage: { quote: string; before?: string; after?: string } } | { cell: { row: string; column: string; heading?: string } } | { element: string };
 
 /** `GET /api/artifact`: what a yes to one version of a page is about. `shown` names exactly this, and a yes gives it back. */
+/** `show` is `frame` for a page and `image` for a picture. Nothing else can be shown. */
+export type FileInfo = { name: string; media: string; size: number; show?: string | null };
 export type Reviewed = Comparison & {
   /** What this app does not use. */
   by: string;
@@ -220,6 +222,10 @@ export type Reviewed = Comparison & {
   comments: Comment[];
   comments_hidden: number;
   text?: string;
+  /** Whether it is a page that a closed frame can show. */
+  frame?: boolean;
+  /** The file, if it is one. */
+  file?: FileInfo;
   /** Of a fact: its value in one line, and whether that is all of it. */
   value?: string;
   value_cut?: boolean;

@@ -8,15 +8,16 @@ use factkeep_contract::{
     Artifact, At, Body, Closed, Dependency, Expected, Fact, Input, Key, Kind, Lock, Review, State, Status,
     Store, Task, Timestamp, Version, Write, views_of,
 };
-use factkeep_core::{OnlyPeople, holds};
+use factkeep_core::{OnlyPeople, day_of, holds};
 
-use crate::asking::{a_day, a_title, for_someone, too_long};
+use crate::asking::{a_day, a_title, for_someone, is_agent, too_long};
 use crate::claiming::{Holding, holder, needed};
+use crate::day::day_there;
 use crate::error::{Error, Moved};
 use crate::index::{BriefPart, Entry, Index};
 use crate::shapes::{
     AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
-    OpenedTask, Role, TaskIs, Who,
+    OpenedTask, Role, SeenBy, TakeForDay, TaskIs, WasTakenForDay, Who,
 };
 use crate::team::{ROUNDS, Team, role};
 
@@ -434,13 +435,15 @@ impl<S: Store> Team<S> {
     }
 
     /// The tasks of this person: this week, later, what they asked others for, and what is done. Needs `read`.
-    pub async fn my_tasks(&self, who: &Who, ask: &MyTasksAsk) -> Result<MyTasks, Error> {
+    pub async fn my_tasks(&self, who: &Who, seen: &SeenBy, ask: &MyTasksAsk) -> Result<MyTasks, Error> {
         self.may(who, Role::Read, "looking at your tasks")?;
         let day = match &ask.day {
             Some(day) => a_day(day)?,
             None => self.now(),
         };
         let sunday = sunday(day);
+        let today = ask.day.clone().unwrap_or_else(|| day_of(day));
+        let taken_for = |key: &Key| seen.days.get(key).filter(|day| **day >= today).cloned();
         self.refresh().await?;
         self.look_up_decisions().await?;
         let (now, index) = (self.now(), self.index());
@@ -456,6 +459,7 @@ impl<S: Store> Team<S> {
             }
             let is = index.is(entry, stage);
             let until = entry.by_hand.as_ref().and_then(|hand| hand.until.clone());
+            let until = until.into_iter().chain(taken_for(key).filter(|_| is_mine)).min();
             let place = (until.is_none(), until.clone(), entry.asked_at, key);
             match is {
                 TaskIs::Dropped => {}
@@ -475,10 +479,64 @@ impl<S: Store> Team<S> {
         };
         let ((this_week, this_week_total), (later, later_total)) = (lines(week), lines(later));
         let (asked, asked_total) = lines(asked);
+        let shown = this_week.iter().chain(&later);
+        let days = shown
+            .filter_map(|line| Some(TakeForDay { day: Some(taken_for(&line.key)?), task: line.key.clone() }));
+        let days = days.collect();
         let done_total = done.len();
         let done = done.iter().take(SHOWN).filter_map(|(_, key)| index.line(key, now));
         let done = done.map(|shown| shown.line).collect();
-        Ok(MyTasks { this_week, this_week_total, later, later_total, asked, asked_total, done, done_total })
+        Ok(MyTasks {
+            this_week,
+            this_week_total,
+            later,
+            later_total,
+            asked,
+            asked_total,
+            days,
+            done,
+            done_total,
+        })
+    }
+
+    /// Takes a task for a day, or for none. Nothing is written: whoever keeps what a person has seen keeps this too.
+    /// Needs `read`, and the person that the task is for.
+    pub async fn take_for_day(
+        &self,
+        who: &Who,
+        seen: &SeenBy,
+        ask: &TakeForDay,
+    ) -> Result<WasTakenForDay, Error> {
+        self.may(who, Role::Read, "taking a task for a day")?;
+        if is_agent(who) {
+            return Err(Error::Invalid(format!(
+                "`{}` is no person, and only a person takes a task for a day: an agent claims it",
+                who.name
+            )));
+        }
+        self.refresh().await?;
+        self.look_up_decisions().await?;
+        let (now, index) = (self.now(), self.index());
+        let entry = index.entry(&ask.task).filter(|entry| self.sees(who, &index, entry));
+        let entry = entry.ok_or_else(|| Error::NotFound(ask.task.clone()))?;
+        if let Some(day) = &ask.day {
+            a_day(day)?;
+            // Behind UTC it can still be yesterday.
+            if *day < day_there(now, Some(-720)) {
+                return Err(Error::Invalid(format!(
+                    "`{day}` is over: take the task for today or a day to come"
+                )));
+            }
+            let is = index.line(&ask.task, now).and_then(|shown| shown.line.is);
+            if entry.agent.as_ref() != Some(&who.name) || matches!(is, Some(TaskIs::Done | TaskIs::Dropped)) {
+                return Err(Error::Invalid(format!(
+                    "`{}` is no open task of yours: take one that is for you",
+                    ask.task
+                )));
+            }
+        }
+        let undo = TakeForDay { day: seen.days.get(&ask.task).cloned(), ..ask.clone() };
+        Ok(WasTakenForDay { now: ask.clone(), undo })
     }
 
     /// The task as this person read it, if they may move and change it.
