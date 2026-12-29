@@ -43,7 +43,7 @@ pub struct Agent {
     pub office: Office,
     from: From,
     start: Start,
-    /// What runs it in a container, if that is no program of this computer.
+    /// What runs it behind a wall, if it is not started as it is.
     boxed: Option<Harnessed>,
     /// Under which name its starts are counted.
     counted: String,
@@ -194,7 +194,7 @@ impl Agent {
         end
     }
 
-    /// What the agent took by itself goes back too, because its container is gone.
+    /// What the agent took by itself goes back too, because nothing of it is left.
     fn give_rest_back(&self, shift: &Shift<'_>, why: &str) {
         let why = if why.is_empty() { "the agent ended before it was done" } else { why };
         // If nobody could be told, it goes back when the server is there again.

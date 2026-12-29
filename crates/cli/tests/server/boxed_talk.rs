@@ -1,6 +1,7 @@
-//! Messages to agents with a harness, and Stop: a real server and a real runner with a stand-in for the container.
+//! Messages to agents with a harness, and Stop: a real server, a real runner and the real wall, with a stand-in for the harness.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::process::{Child, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -85,6 +86,11 @@ fn until(what: &str, seconds: u64, mut is: impl FnMut() -> bool) {
 fn is_stored(world: &World, words: &str) -> bool {
     let has = |bytes: &[u8]| bytes.windows(words.len()).any(|part| part == words.as_bytes());
     everything(&world.shop.folder.path).iter().any(|(_, bytes)| has(bytes))
+}
+
+/// How many walls stand of which nobody knows yet that nothing is left behind them.
+fn walls(world: &World) -> usize {
+    fs::read_dir(world.seat().join("walls")).map_or(0, Iterator::count)
 }
 
 fn prompts(world: &World) -> Vec<String> {
@@ -265,8 +271,7 @@ fn stop_ends_the_work_and_gives_the_task_back() {
     assert!(pressed.elapsed() < Duration::from_secs(30));
     let note = task(&world, &at)["note"].clone();
     assert!(note.as_str().unwrap().contains("The prices are wrong"), "{note}");
-    let boxes = fs::read_dir(world.at.path()).unwrap().flatten();
-    assert!(!boxes.into_iter().any(|file| file.file_name().to_string_lossy().starts_with("box-")));
+    assert_eq!(walls(&world), 0, "a wall is left");
     // The task is ready again, and nothing starts before someone says so.
     sleep(Duration::from_secs(6));
     assert_eq!(prompts(&world).len(), 1);
@@ -354,20 +359,27 @@ fn stop_holds_for_a_question_to_a_tool() {
 }
 
 /// Scenario: agent-sessions: Stop is not proven
+/// Scenario: agent-wall: One that was missed
 #[test]
 fn a_stop_is_done_only_when_nothing_is_left() {
     let world = with_page("pass");
-    // The runner was killed, its container was not, and the container program does not end it.
-    let (left, stuck) = (world.at.path().join("left-behind"), world.at.path().join("stuck"));
-    fs::write(&left, "").unwrap();
-    fs::write(&stuck, "").unwrap();
-    write(&world, &json!({"off": {}}));
-    let why = world.left();
-    assert!(why.contains("the daemon is stuck"), "{why}");
-    assert_eq!(talk(&world)["halted"]["arrived"], false, "nobody knows that it has stopped");
-    fs::remove_file(&stuck).unwrap();
+    words(&world, "Hello", false);
     world.run();
-    assert!(!left.exists() && talk(&world)["halted"]["arrived"] == true);
+    // The runner was killed, and nobody can say what is left behind the wall of its agent.
+    let left = world.seat().join("walls");
+    fs::write(left.join("wall-1"), "").unwrap();
+    fs::set_permissions(&left, fs::Permissions::from_mode(0o000)).unwrap();
+    write(&world, &json!({"off": {}}));
+    let (ran, _) = world.run();
+    assert!(ran.to_string().contains("cannot be read"), "{ran}");
+    // What was missed would find nobody at the door that it knew.
+    let new = world.seen("new");
+    let door = new["mcpServers"][0]["url"].as_str().unwrap().split('/').nth(2).unwrap().to_owned();
+    assert!(std::net::TcpStream::connect(door).is_err(), "its proxy still answers");
+    assert_eq!(talk(&world)["halted"]["arrived"], false, "nobody knows that it has stopped");
+    fs::set_permissions(&left, fs::Permissions::from_mode(0o700)).unwrap();
+    world.run();
+    assert!(walls(&world) == 0 && talk(&world)["halted"]["arrived"] == true);
 }
 
 /// Scenario: agent-sessions: Stop
@@ -403,11 +415,10 @@ fn an_agent_ends_when_its_login_ends() {
     let keys = keys["keys"].as_array().or(keys.as_array()).unwrap();
     let id = keys.iter().find(|key| key["name"] == NAME).unwrap()["id"].as_str().unwrap();
     said(&["server", "key", "end", id, "--dir", world.shop.folder.text()]);
-    let is_there = |file: fs::DirEntry| file.file_name().to_string_lossy().starts_with("box-");
-    until("the container is gone", 30, || !fs::read_dir(world.at.path()).unwrap().flatten().any(is_there));
+    until("its wall is gone", 30, || walls(&world) == 0);
 }
 
-/// Scenario: agent-container: Too much on the disk
+/// Scenario: agent-wall: Too much on the disk
 #[test]
 fn a_folder_that_grows_too_large_ends_the_work() {
     let world = with_page("open(os.path.join(WORK, 'large'), 'wb').write(bytes(3_000_000)); told()");
@@ -418,7 +429,7 @@ fn a_folder_that_grows_too_large_ends_the_work() {
     assert!(note.as_str().is_some_and(|note| note.contains("disk_mb")), "{note}");
 }
 
-/// Scenario: agent-container: The next session
+/// Scenario: agent-wall: The next session
 #[test]
 fn one_session_changes_no_setting_of_the_next() {
     let world = with_page(

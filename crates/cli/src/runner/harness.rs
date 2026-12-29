@@ -1,6 +1,6 @@
-//! An agent that a harness runs, in a container of its own.
+//! An agent that a harness runs, behind a wall of its own.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,15 +8,14 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use factkeep_contract::{Key, Version};
-use factkeep_store_remote::THIS_COMPUTER;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::Uses;
 use factkeep_team::workspace::From;
 use factkeep_team::{approved_version, folder_of, is_approved, may_reach};
 use serde_json::Value;
 
-use super::container::{self, Limits, Place, clear};
 use super::rules::{self, Rules, Start};
+use super::wall::{self, Limits, Place, clear};
 use super::walls::{self, Wall};
 use super::{proxy, shift};
 use crate::problem::Problem;
@@ -28,8 +27,11 @@ const BOXES: &str = "boxes";
 
 pub struct Harnessed {
     pub place: Place,
-    pub image: String,
     pub run: Vec<String>,
+    /// Its own settings, as the bundle has them.
+    pub env: BTreeMap<String, String>,
+    /// The approved file with the exact version of the harness, and where the same one must lie on this computer.
+    lock: (String, PathBuf),
     /// What stays of its home folder.
     keeps: Vec<String>,
     pub limits: Limits,
@@ -57,7 +59,6 @@ pub fn uses(start: &Start, folder: &Path) -> Option<Uses> {
         // A number that is no time was refused with the settings.
         minutes: (start.hours * 60.0).round() as u32,
         starts_per_day: start.per_day,
-        processors: start.processors,
         memory_mb: start.memory_mb,
         disk_mb: start.disk_mb,
         hosts: start.hosts.clone(),
@@ -68,13 +69,13 @@ pub fn uses(start: &Start, folder: &Path) -> Option<Uses> {
 fn missing(agent: &Key, file: &Path, what: &str) -> String {
     format!(
         "`[agents.\"{agent}\"]` in {} has no `{what}`. An agent with a harness needs:\n  harness = \"plugins/dsh\"\n  \
-         image = \"sha256:...\"\n  proxy = \"sha256:...\"\n  model = \"deepseek-flash\"\n  model_at = \
+         programs = [\"/the/folder/of/dsh\", \"/the/folder/of/node\"]\n  model = \"deepseek-flash\"\n  model_at = \
          \"https://api.deepseek.com/anthropic\"\n  key = \"DEEPSEEK_KEY\"\n  tokens_per_day = 5_000_000",
         file.display()
     )
 }
 
-/// What the containers of an agent are called, and the folder with everything that is kept of it.
+/// What an agent is called on this computer, and the folder with everything that is kept of it.
 pub fn box_of(name: &Key, counted: &str) -> Result<(String, PathBuf), Problem> {
     let id: String = Hash::of(counted.as_bytes()).to_string().chars().take(12).collect();
     let label = format!("{}-{id}", name.as_str().rsplit('/').next().unwrap_or_default());
@@ -118,19 +119,18 @@ impl Harnessed {
         };
         let Some(harness) = harness else { return Ok(Err(format!("`{bundle}` has no harness"))) };
 
-        let Start { image, proxy, model, model_at, key, tokens_per_day, .. } = start;
-        let (Some(image), Some(proxy_image), Some(model), Some(model_at), Some(key), Some(limit)) =
-            (image, proxy, model, model_at, key, tokens_per_day)
+        let Start { programs, model, model_at, key, tokens_per_day, .. } = start;
+        let (Some(first), Some(model), Some(model_at), Some(key), Some(limit)) =
+            (programs.first(), model, model_at, key, tokens_per_day)
         else {
             let all = [
-                ("image", image.is_none()),
-                ("proxy", proxy.is_none()),
+                ("programs", programs.is_empty()),
                 ("model", model.is_none()),
                 ("model_at", model_at.is_none()),
                 ("key", key.is_none()),
                 ("tokens_per_day", tokens_per_day.is_none()),
             ];
-            let first = all.iter().find(|(_, is_missing)| *is_missing).map_or("image", |(what, _)| what);
+            let first = all.iter().find(|(_, is_missing)| *is_missing).map_or("programs", |(what, _)| what);
             return Ok(Err(missing(name, file, first)));
         };
         let Some(model_key) = allowed.env.get(key).filter(|key| !key.is_empty()) else {
@@ -146,10 +146,19 @@ impl Harnessed {
         let Some(login) = Agents::at(&from.store)?.keys.remove(name) else {
             return Ok(Err(format!("`{name}` has no login on this computer: `factkeep login --as {name}`")));
         };
-        let Some(facts) = from_a_container(&from.store) else {
+        if !from.store.starts_with("http") {
             return Ok(Err(
                 "an agent with a harness needs a Factkeep server, and this is a store on a disk".into()
             ));
+        }
+        let Some(lock) = files.get(&harness.lock) else {
+            return Ok(Err(format!("`{bundle}` has no file `{}`, which its `lock` names", harness.lock)));
+        };
+        let name_of_lock = harness.lock.rsplit('/').next().unwrap_or_default();
+        let lock = (lock.sha256.clone(), first.join(name_of_lock));
+        let programs = match programs.iter().map(|folder| wall::programs(folder)).collect() {
+            Ok(programs) => programs,
+            Err(why) => return Ok(Err(why)),
         };
         // The proxy counts only what goes to the model through its own door.
         let host = host_of(model_at).unwrap_or_default();
@@ -160,35 +169,32 @@ impl Harnessed {
                 file.display()
             )));
         }
-        let model_near = from_a_container(model_at).unwrap_or_else(|| model_at.clone());
         let (label, folder) = box_of(name, counted)?;
         let Some(seen) = uses(start, &folder) else { return Ok(Err(missing(name, file, "tokens_per_day"))) };
         Ok(Ok(Self {
             seen,
             from: (bundle.clone(), version),
-            place: Place { agent: label, folder, proxy_image: proxy_image.clone() },
-            image: image.clone(),
+            place: Place { agent: label, folder, programs },
             run: harness.run,
+            env: harness.env,
+            lock,
             keeps: harness.keeps,
-            limits: Limits {
-                processors: start.processors,
-                memory_mb: start.memory_mb,
-                processes: start.processes,
-            },
+            limits: Limits { memory_mb: start.memory_mb, processes: start.processes },
             disk: start.disk_mb.saturating_mul(1024 * 1024),
             free: start.free_mb.saturating_mul(1024 * 1024),
             model: model.clone(),
             longest: Duration::from_secs_f64(start.hours * 3600.0),
             plan: proxy::Plan {
-                // Its name in the closed network, where only this agent is. In the open one nobody finds it.
-                listen: "proxy:8080".into(),
-                place: PathBuf::from(proxy::STATE),
+                // These three are new at each start.
+                place: PathBuf::new(),
+                secret: String::new(),
+                beside: PathBuf::new(),
                 hosts: start.hosts.clone(),
-                is_near: model_near.starts_with("http://"),
-                model: model_near,
+                is_near: model_at.starts_with("http://"),
+                model: model_at.clone(),
                 model_name: model.clone(),
                 model_key: model_key.clone(),
-                facts,
+                facts: from.store.clone(),
                 login,
                 instance: from.instance.clone(),
                 limit: *limit,
@@ -209,17 +215,15 @@ impl Harnessed {
         Uses { tokens: proxy::used_today(&self.place.state()), ..self.seen.clone() }
     }
 
-    /// Whether it can start here now: the images are there, and no wall is open. Once they held, they are not tried
+    /// Whether it can start here now: its program is the approved one, and no wall is open. Once they held, they are not tried
     /// again before the next start of the runner.
     pub fn problem(&self) -> Option<String> {
         if let Some(why) = self.is_disk_full() {
             return Some(why);
         }
         static HELD: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
-        if let Some(why) =
-            [&self.image, &self.place.proxy_image].into_iter().find_map(|image| container::has(image).err())
-        {
-            return Some(container::problem().unwrap_or(why));
+        if let Some(why) = wall::problem().or_else(|| self.is_another_version()) {
+            return Some(why);
         }
         if HELD.lock().unwrap_or_else(PoisonError::into_inner).contains(&self.place.agent) {
             return None;
@@ -228,26 +232,37 @@ impl Harnessed {
             Ok(walls) => walls,
             Err(why) => return Some(why),
         };
-        let open: Vec<&str> = walls.iter().filter(|wall| !wall.held).map(|wall| wall.wall.as_str()).collect();
-        if open.is_empty() {
+        let why = open_wall(&walls);
+        if why.is_none() {
             HELD.lock().unwrap_or_else(PoisonError::into_inner).insert(self.place.agent.clone());
-            return None;
         }
-        Some(format!(
-            "this computer does not hold an agent in its container: {}. `factkeep runner check` says more",
-            open.join(", ")
-        ))
+        why
     }
 
     /// Tries each wall.
     pub fn check(&self) -> Result<Vec<Wall>, String> {
-        if let Some(why) = container::problem() {
+        if let Some(why) = wall::problem() {
             return Err(why);
         }
-        container::has(&self.place.proxy_image)?;
         let _alone = self.alone()?;
-        clear(&self.place.agent)?;
-        walls::check(&self.place, &self.plan, &self.limits)
+        clear(&self.place.folder)?;
+        walls::check(&self.place, &self.plan)
+    }
+
+    /// Why the program on this computer is not the one that a person approved, if so.
+    fn is_another_version(&self) -> Option<String> {
+        let (approved, file) = &self.lock;
+        let bundle = &self.from.0;
+        let install = "install the harness again with that file, and name its folder first in `programs`";
+        match std::fs::read(file) {
+            Ok(here) if Hash::of(&here).to_string() == *approved => None,
+            Ok(_) => Some(format!(
+                "{} is another one than the approved file of `{bundle}`, so the harness here can be another version: \
+                 {install}",
+                file.display()
+            )),
+            Err(error) => Some(format!("{} cannot be read: {error}. {install}", file.display())),
+        }
     }
 
     /// Two runners must not work in one folder.
@@ -262,16 +277,12 @@ impl Harnessed {
 
     /// Why its folder is too large, if so. `is_done` ends the look early.
     pub fn is_too_large(&self, is_done: &AtomicBool) -> Option<String> {
-        too_large(vec![self.place.work(), self.home()], self.disk, is_done)
+        too_large(vec![self.place.work(), self.place.home(), self.place.short()], self.disk, is_done)
     }
 
-    fn home(&self) -> PathBuf {
-        self.place.folder.join("home")
-    }
-
-    /// Empties its home folder, except for what the bundle keeps. Nothing runs in its container meanwhile.
+    /// Empties its home folder, except for what the bundle keeps. Nothing runs behind its wall meanwhile.
     pub fn renew_home(&self) -> Result<(), String> {
-        renew_home(&self.home(), &self.place.folder.join("home.new"), &self.keeps)
+        renew_home(&self.place.home(), &self.place.folder.join("home.new"), &self.keeps)
     }
 
     /// Why nothing starts on this disk now, if so.
@@ -287,6 +298,17 @@ impl Harnessed {
             )
         })
     }
+}
+
+/// Why no agent may start, if one of these walls did not hold.
+fn open_wall(walls: &[Wall]) -> Option<String> {
+    let open: Vec<&str> = walls.iter().filter(|wall| !wall.held).map(|wall| wall.wall.as_str()).collect();
+    (!open.is_empty() || walls.is_empty()).then(|| {
+        format!(
+            "this computer does not hold an agent behind its wall: {}. `factkeep runner check` says more",
+            if walls.is_empty() { "nothing was tried".into() } else { open.join(", ") }
+        )
+    })
 }
 
 #[cfg(unix)]
@@ -376,22 +398,6 @@ pub fn hit_the_limit(calls: &Path, before: u64) -> bool {
         .any(|line| serde_json::from_str::<Value>(&line).is_ok_and(|line| line["no"] == "limit"))
 }
 
-/// The same address as a container on this computer calls it, or `None` if it is no address of a server.
-fn from_a_container(address: &str) -> Option<String> {
-    let (scheme, rest) =
-        address.split_once("://").filter(|(scheme, _)| matches!(*scheme, "http" | "https"))?;
-    let end = rest.find('/').unwrap_or(rest.len());
-    let (host, path) = rest.split_at(end);
-    let here = ["localhost", "127.0.0.1", "[::1]"].iter().find_map(|name| {
-        let port = host.strip_prefix(name)?;
-        (port.is_empty() || port.starts_with(':')).then_some(port)
-    });
-    Some(match here {
-        Some(port) => format!("{scheme}://{THIS_COMPUTER}{port}{path}"),
-        None => address.to_owned(),
-    })
-}
-
 /// A file with a key must be private.
 #[cfg(unix)]
 fn is_open_to_others(file: &Path) -> Option<String> {
@@ -411,17 +417,23 @@ fn is_open_to_others(_file: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Scenario: agent-wall: The network is open
     #[test]
-    fn this_computer_has_another_name_in_a_container() {
-        for (here, there) in [
-            ("http://127.0.0.1:4760", "http://host.docker.internal:4760"),
-            ("http://localhost:1/a", "http://host.docker.internal:1/a"),
-            ("https://facts.example/x", "https://facts.example/x"),
-            ("http://localhost.example", "http://localhost.example"),
-        ] {
-            assert_eq!(from_a_container(here).as_deref(), Some(there));
-        }
-        assert_eq!(from_a_container("vault:///notes"), None);
+    fn one_open_wall_is_enough_to_start_nothing() {
+        let wall = |name: &str, held| Wall { wall: name.into(), held, seen: String::new() };
+        let all =
+            |held| [wall("the files of this computer", true), wall("the internet past the proxy", held)];
+        assert_eq!(open_wall(&all(true)), None);
+        let why = open_wall(&all(false)).unwrap();
+        assert!(
+            why.contains(": the internet past the proxy.") && why.contains("factkeep runner check"),
+            "{why}"
+        );
+        assert!(open_wall(&[]).is_some(), "what was not tried does not hold");
+    }
+
+    #[test]
+    fn the_host_of_a_model_is_known() {
         assert_eq!(host_of("https://api.model.example:443/anthropic"), Some("api.model.example"));
     }
 
@@ -462,7 +474,7 @@ mod tests {
         assert!(home.join(".dsh/sessions/a/talk").exists() && home.join("one.json").exists());
     }
 
-    /// Scenario: agent-container: Too much on the disk
+    /// Scenario: agent-wall: Too much on the disk
     #[cfg(unix)]
     #[test]
     fn a_folder_that_cannot_be_read_is_not_a_small_one() {

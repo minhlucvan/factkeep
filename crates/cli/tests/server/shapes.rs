@@ -505,11 +505,11 @@ fn of_a_harness() -> Value {
     let folder = Folder::new();
     let ana = folder.key("acme", "people/ana", "manage").1;
     let server = folder.serve();
-    let plugin = "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\nimage = \"Containerfile\"\nrun = [\"box\"]\n\n[pages.agents]\ntitle = \"DeepAgent\"\nshows = \"agents\"\n";
+    let plugin = "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\nlock = \"package-lock.json\"\nrun = [\"box\"]\n\n[pages.agents]\ntitle = \"DeepAgent\"\nshows = \"agents\"\n";
     let all = [
         (
             "plugins/box",
-            json!({"plugin.toml": keep(&server, &ana, plugin), "Containerfile": keep(&server, &ana, "FROM scratch\n")}),
+            json!({"plugin.toml": keep(&server, &ana, plugin), "package-lock.json": keep(&server, &ana, "{}\n")}),
         ),
         (
             "agents/analyst",
@@ -537,7 +537,7 @@ fn of_a_harness() -> Value {
         server.post(&login, "/v1/do/message.hear", &hear).is(200);
     }
     write(&login, json!({"stop": {"why": "it used its tokens"}}));
-    let uses = json!({"tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "processors": 2, "memory_mb": 2048, "disk_mb": 10_240, "hosts": ["shop.example"]});
+    let uses = json!({"tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10_240, "hosts": ["shop.example"]});
     let work = json!({"runs": true, "at": talk()["messages"][0]["key"], "steps": [{"id": "1", "what": "ls", "is": "done"}], "uses": uses});
     server.post(&login, "/v1/do/work.tell", &work).is(200);
     json!({

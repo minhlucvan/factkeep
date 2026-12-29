@@ -104,12 +104,20 @@ fn harness_problem(harness: &Harness) -> Option<String> {
         return Some(problem);
     }
     let is_inside = |part: &str| !matches!(part, "" | "." | "..") && !part.contains(['\\', '\0']);
-    if !harness.image.split('/').all(is_inside) {
-        return Some("`image` must be the path of a file in the bundle, such as Containerfile".into());
+    if !harness.lock.split('/').all(is_inside) {
+        return Some("`lock` must be the path of a file in the bundle, such as package-lock.json".into());
+    }
+    if let Some(bad) = harness.env.keys().find(|name| !is_setting(name)) {
+        return Some(format!(
+            "`env` names `{bad}`: use a name of A-Z, 0-9 and `_` that is not one of the computer or of Factkeep"
+        ));
+    }
+    if harness.env.len() > MOST_WORDS || harness.env.values().any(|value| value.contains('\0')) {
+        return Some(format!("`env` holds at most {MOST_WORDS} settings, each of them text"));
     }
     if harness.run.first().is_none_or(String::is_empty) || !are_words(&harness.run) {
         return Some(format!(
-            "`run` must be a program of the image and its words, at most {MOST_WORDS}, such as [\"dsh\", \"--profile\", \
+            "`run` must be a program and its words, at most {MOST_WORDS}, such as [\"dsh\", \"--profile\", \
              \"acp\"]"
         ));
     }
@@ -286,7 +294,7 @@ mod tests {
     /// Scenario: bundle-pages: A page with a script
     #[test]
     fn a_page_names_a_part_and_holds_no_code() {
-        let harness = json!({"about": "Runs agents", "image": "Containerfile", "run": ["dsh"]});
+        let harness = json!({"about": "Runs agents", "lock": "package-lock.json", "run": ["dsh"]});
         let read = |page: serde_json::Value, harness: &serde_json::Value| {
             let value = json!({"name": "dsh", "version": "1", "protocol": 1, "harness": harness, "pages": {"agents": page}});
             let bundle: Bundle = serde_json::from_value(value).map_err(|error| error.to_string())?;
@@ -426,17 +434,20 @@ mod tests {
         let only = |change: fn(&mut serde_json::Value)| {
             bundle(|bundle| {
                 bundle["tools"] = json!({});
-                bundle["harness"] = json!({"about": "Runs agents", "image": "Containerfile",
+                bundle["harness"] = json!({"about": "Runs agents", "lock": "package-lock.json",
+                    "env": {"DSH_HOME": "{home}/.dsh"},
                     "run": ["dsh", "--profile", "acp"], "hosts": ["api.deepseek.com"]});
                 change(&mut bundle["harness"]);
             })
         };
         assert_eq!(only(|_| ()), None);
         type Change = fn(&mut serde_json::Value);
-        let changes: [(Change, &str); 12] = [
+        let changes: [(Change, &str); 14] = [
             (|harness| harness["about"] = json!(" "), "`about`"),
             (|harness| harness["about"] = json!("a\nb"), "`about`"),
-            (|harness| harness["image"] = json!("../Containerfile"), "`image`"),
+            (|harness| harness["lock"] = json!("../package-lock.json"), "`lock`"),
+            (|harness| harness["env"] = json!({"PATH": "/"}), "`PATH`"),
+            (|harness| harness["env"] = json!({"FACTKEEP_KEY": "a"}), "`FACTKEEP_KEY`"),
             (|harness| harness["keeps"] = json!([".dsh/../.."]), "`keeps`"),
             (|harness| harness["keeps"] = json!(["/etc"]), "`keeps`"),
             (|harness| harness["keeps"] = json!([""]), "`keeps`"),

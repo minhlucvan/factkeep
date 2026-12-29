@@ -50,17 +50,22 @@ pub enum AppPart {
     Agents,
 }
 
-/// A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and
+/// A program that runs agents. It works only behind a wall of the computer, and speaks the Agent Client Protocol over its input and
 /// output.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Harness {
     /// What it is, in one line.
     pub about: String,
-    /// The file of the bundle that the image is built from.
-    pub image: String,
-    /// The program in the image and its words.
+    /// The file of the bundle that names the exact version of the program and of all that it needs, such as
+    /// `package-lock.json`. The computer must have installed it with the same file.
+    pub lock: String,
+    /// The program and its words.
     pub run: Vec<String>,
+    /// Settings of the program. In a value, `{proxy}` stands for the only address that it can call, and `{home}` for its home
+    /// folder. No key belongs here.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env: BTreeMap<String, String>,
     /// The hosts that it cannot do without, such as that of its model. They count only if the computer allows them.
     #[serde(default)]
     pub hosts: Vec<String>,

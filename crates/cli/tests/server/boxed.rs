@@ -1,12 +1,15 @@
-//! Agents with a harness: a real runner and its real proxy, with a stand-in for the container program. What a container
-//! holds back is tried with a real one, by `factkeep runner check`.
+//! Agents with a harness: a real runner, its real proxy and the real wall of macOS, with a stand-in for the harness.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::process::Command;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, channel};
-use std::thread;
+use std::thread::{self, sleep};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -17,64 +20,14 @@ use super::commands::{Someone, err};
 pub const HARNESS: &str = "plugins/box";
 const TOOL: &str = "shop/plugins/sales/report";
 const MODEL_KEY: &str = "invented-model-key";
-const IMAGE: &str = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
-const PROXY: &str = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
-
-/// Does what the runner asks of the container program, with ordinary programs of this computer. It keeps every line that
-/// it was called with.
-const DOCKER: &str = r##"#!PYTHON
-import json, os, subprocess, sys
-AT, FACTKEEP, HARNESS = PLACES
-words = sys.argv[1:]
-with open(os.path.join(AT, "calls"), "a") as calls: calls.write(json.dumps(words) + "\n")
-def after(flag): return [words[n + 1] for n, word in enumerate(words) if word == flag]
-def place(name): return os.path.join(AT, "box-" + name)
-if words[0] == "info": print('["name=rootless"]')
-elif words[:2] == ["image", "inspect"]:
-    if words[-1] not in IMAGES: sys.exit("no such image")
-    print(words[-1])
-elif words[0] == "create":
-    image = next(n for n, word in enumerate(words) if word in IMAGES)
-    json.dump({"image": words[image], "run": words[image + 1:], "mounts": dict(m.split(":")[1::-1] for m in after("-v"))}, open(place(after("--name")[0]), "w"))
-elif words[0] == "rm":
-    if os.path.exists(os.path.join(AT, "stuck")): sys.exit("the daemon is stuck")
-    for name in words[2:]:
-        if os.path.exists(place(name)): os.remove(place(name))
-        elif os.path.exists(os.path.join(AT, name)): os.remove(os.path.join(AT, name))
-elif words[0] == "ps":
-    # A container that a killed runner left behind.
-    if os.path.exists(os.path.join(AT, "left-behind")): print("left-behind")
-elif words[0] == "start":
-    box = json.load(open(place(words[-1])))
-    run = box["run"]
-    if run[-1] == "proxy":
-        plan = json.loads(sys.stdin.readline())
-        open(os.path.join(AT, "listens"), "w").write(plan["listen"])
-        plan["place"], plan["listen"] = box["mounts"][plan["place"]], "127.0.0.1:0"
-        plan["facts"] = plan["facts"].replace("host.docker.internal", "127.0.0.1")
-        plan["model"] = plan["model"].replace("host.docker.internal", "127.0.0.1")
-        proxy = subprocess.Popen([FACTKEEP, *run], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        proxy.stdin.write(json.dumps(plan) + "\n"); proxy.stdin.flush()
-        ready = proxy.stdout.readline()
-        open(os.path.join(AT, "proxy"), "w").write(ready.split()[1])
-        print(ready, end="", flush=True)
-        sys.stdin.read()
-        proxy.stdin.close(); proxy.wait()
-    elif run[-1] == "probe":
-        sys.stdin.read()
-        for wall in ["the files of this computer", "the internet"]:
-            print(json.dumps({"wall": wall, "held": wall not in OPEN, "seen": "tried"}))
-    else:
-        env = {"PATH": os.environ["PATH"], "HOME": box["mounts"]["/box"], "PROXY": open(os.path.join(AT, "proxy")).read(), "WORK": box["mounts"]["/work"], "AT": AT}
-        sys.exit(subprocess.run([sys.executable, HARNESS], env=env).returncode)
-"##;
+const LOCK: &str = "{\"stand-in\": \"1.0.0\"}\n";
 
 /// A harness that speaks the protocol. In its one turn it asks for a permission, asks the model, and then does `ACT`.
 const STAND_IN: &str = r##"
 import json, os, sys, urllib.request, urllib.error
-AT, WORK, PROXY = os.environ["AT"], os.environ["WORK"], "http://" + os.environ["PROXY"]
+WORK, PROXY = os.getcwd(), os.environ["BOX_PROXY"]
 def say(**words): print(json.dumps({"jsonrpc": "2.0", **words}), flush=True)
-def note(**words): open(os.path.join(AT, "seen"), "a").write(json.dumps(words) + "\n")
+def note(**words): open(os.path.join(WORK, "seen"), "a").write(json.dumps(words) + "\n")
 def post(path, body, **headers):
     ask = urllib.request.Request(PROXY + path, json.dumps(body).encode(), {"content-type": "application/json", "accept": "application/json, text/event-stream", **headers})
     try:
@@ -151,19 +104,24 @@ impl World {
         shop.allow(1);
         let place = shop.asks.work.join("box");
         fs::create_dir_all(&place).unwrap();
-        fs::write(place.join("Containerfile"), "FROM scratch\n").unwrap();
+        fs::write(place.join("lock.json"), LOCK).unwrap();
         fs::write(
             place.join("plugin.toml"),
             "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\n\
-             image = \"Containerfile\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
-             keeps = [\"sessions.json\"]\n",
+             lock = \"lock.json\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
+             keeps = [\"sessions.json\"]\nenv = { BOX_PROXY = \"{proxy}\" }\n",
         )
         .unwrap();
         shop.asks.json(&["artifact", "put", HARNESS, "box"]);
         let (model_at, model) = model();
         let world = Self { shop, at: tempfile::tempdir().unwrap(), model, model_at };
-        world.docker("[]");
-        fs::write(world.at.path().join("stand-in.py"), STAND_IN.replace("ACT", act)).unwrap();
+        let harness = world.at.path().join("stand-in.py");
+        fs::write(&harness, STAND_IN.replace("ACT", act)).unwrap();
+        let start =
+            format!("#!/bin/sh\nexec '{}' '{}'\n", python().1, harness.canonicalize().unwrap().display());
+        fs::write(world.at.path().join("stand-in"), start).unwrap();
+        fs::set_permissions(world.at.path().join("stand-in"), fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(world.at.path().join("lock.json"), LOCK).unwrap();
         world
     }
 
@@ -195,29 +153,19 @@ impl World {
         let settings = fs::read_to_string(self.shop.settings()).unwrap();
         let settings = settings.split("\n[agents.").next().unwrap().to_owned();
         let entry = format!(
-            "\n[agents.\"agents/analyst\"]\nharness = \"{HARNESS}\"\nimage = \"{IMAGE}\"\nproxy = \"{PROXY}\"\n\
+            "\n[agents.\"agents/analyst\"]\nharness = \"{HARNESS}\"\nprograms = {:?}\n\
              model = \"small\"\nmodel_at = \"{}\"\nkey = \"MODEL_KEY\"\n{more}\n",
+            [self.at.path().to_str().unwrap(), &python().0],
             self.model_at
         );
         fs::write(self.shop.settings(), settings + &entry).unwrap();
     }
 
-    /// Lays out the container program. `open` are the walls that do not hold.
-    fn docker(&self, open: &str) {
-        let at = self.at.path();
-        let places = json!([at, env!("CARGO_BIN_EXE_factkeep"), at.join("stand-in.py")]).to_string();
-        let program = DOCKER
-            .replace("PLACES", &places)
-            .replace("IMAGES", &format!("{:?}", [IMAGE, PROXY]))
-            .replace("OPEN", open);
-        fs::write(at.join("docker.py"), program).unwrap();
-        let start = format!("#!/bin/sh\nexec {PYTHON} '{}' \"$@\"\n", at.join("docker.py").display());
-        fs::write(at.join("docker"), start).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(at.join("docker"), fs::Permissions::from_mode(0o700)).unwrap();
-        }
+    /// The folder with everything that the runner keeps of the agent.
+    pub fn seat(&self) -> PathBuf {
+        let boxes = self.shop.settings().with_file_name("boxes");
+        let found = fs::read_dir(&boxes).into_iter().flatten().flatten().next();
+        found.map_or(boxes.join("none"), |seat| seat.path())
     }
 
     pub fn ask(&self) -> String {
@@ -235,13 +183,12 @@ impl World {
     /// A runner on that computer.
     pub fn runner(&self, more: &[&str]) -> Command {
         let mut command = self.shop.computer.command(&self.shop.computer.work, &[&["runner"], more].concat());
-        let path = format!("{}:{}", self.at.path().display(), std::env::var("PATH").unwrap());
-        command.env("FACTKEEP_AGENT", "agents/mac").env("PATH", path);
+        command.env("FACTKEEP_AGENT", "agents/mac");
         command
     }
 
     pub fn lines(&self, name: &str) -> Vec<Value> {
-        let text = fs::read_to_string(self.at.path().join(name)).unwrap_or_default();
+        let text = fs::read_to_string(self.seat().join("work").join(name)).unwrap_or_default();
         text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
     }
 
@@ -293,7 +240,7 @@ fn model() -> (String, Receiver<String>) {
 
 /// Scenario: agent-sessions: A task from the beginning to the end
 /// Scenario: agent-sessions: The program asks for permission
-/// Scenario: agent-container: The agent looks for keys
+/// Scenario: agent-wall: The agent looks for keys
 #[test]
 fn an_agent_in_a_box_does_a_task() {
     let world = World::ready("note(model_said=model(), pushed=push('410 in May'))");
@@ -316,78 +263,114 @@ fn an_agent_in_a_box_does_a_task() {
     let head = world.model.try_recv().unwrap().to_lowercase();
     assert!(head.contains(&format!("x-api-key: {MODEL_KEY}")), "{head}");
     let new = world.seen("new");
-    assert_eq!(new["mcpServers"][0]["url"], "http://proxy:8080/mcp", "{new}");
+    let door = new["mcpServers"][0]["url"].as_str().unwrap();
+    assert!(door.starts_with("http://127.0.0.1:") && door.ends_with("/mcp"), "{new}");
 
-    // Neither the words of the containers nor what the agent sees hold a key or its login.
+    // Nothing that the agent sees holds a key or its login.
     let logins = world.shop.settings().with_file_name("agents.json");
     let logins: Value = serde_json::from_str(&fs::read_to_string(logins).unwrap()).unwrap();
     let place = logins.as_object().unwrap().values().next().unwrap();
     let login = place["keys"]["agents/analyst"].as_str().unwrap();
-    for name in ["calls", "seen"] {
-        let all = fs::read_to_string(world.at.path().join(name)).unwrap();
-        assert!(!all.contains(MODEL_KEY) && !all.contains(login), "{name}: {all}");
-    }
-    let left = fs::read_dir(world.at.path()).unwrap().flatten();
-    assert!(
-        !left.into_iter().any(|file| file.file_name().to_string_lossy().starts_with("box-")),
-        "one is left"
-    );
+    let all = fs::read_to_string(world.seat().join("work/seen")).unwrap();
+    assert!(!all.contains(MODEL_KEY) && !all.contains(login), "{all}");
+    assert_eq!(fs::read_dir(world.seat().join("walls")).unwrap().count(), 0, "a wall is left");
 }
 
-/// The words that make the walls. What they hold is tried with a real container.
+/// Scenario: agent-wall: The agent looks around
+/// Scenario: agent-wall: Two agents on one computer
+/// Scenario: agent-wall: A link out of the folder
+/// Scenario: agent-wall: A way around the proxy
 #[test]
-fn the_box_has_all_its_walls() {
-    let world = World::ready("push('Done')");
+fn an_agent_sees_its_own_folder_and_no_way_out() {
+    let home = tempfile::tempdir().unwrap();
+    fs::write(home.path().join("mine"), "invented").unwrap();
+    let act = r##"
+        import socket, subprocess
+        def tries(what):
+            try: what(); return "OPEN"
+            except OSError as error: return type(error).__name__
+        def call(port):
+            line = socket.socket(); line.settimeout(3); line.connect(("127.0.0.1", port))
+        seat = os.path.dirname(WORK)
+        os.symlink(MINE, os.path.join(WORK, "link"))
+        open(os.path.join(WORK, "fine"), "w").write("fine")
+        note(tried={
+            "a file of the person": tries(lambda: open(MINE).read()),
+            "by a link": tries(lambda: open(os.path.join(WORK, "link")).read()),
+            "by a shell of a shell": "OPEN" if subprocess.run(["sh", "-c", "sh -c 'cat link'"], capture_output=True).returncode == 0 else "PermissionError",
+            "the settings of the runner": tries(lambda: open(os.path.join(seat, "../../runner.toml")).read()),
+            "its other things": tries(lambda: os.listdir(seat)),
+            "the other agents": tries(lambda: os.listdir(os.path.dirname(seat))),
+            "the program": tries(lambda: open(__file__, "a")),
+            "a port of this computer": tries(lambda: call(PORT)),
+            "a port of its own": tries(lambda: socket.socket().bind(("127.0.0.1", 0))),
+        }, own=open(os.path.join(WORK, "fine")).read())
+        push('Done')"##;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port().to_string();
+    let world =
+        World::ready(&act.replace("MINE", &format!("{:?}", home.path().join("mine"))).replace("PORT", &port));
     world.ask();
-    world.run();
-    let calls: Vec<Vec<String>> =
-        world.lines("calls").into_iter().map(|line| serde_json::from_value(line).unwrap()).collect();
-    let agent =
-        calls.iter().find(|words| words[0] == "create" && words.last().unwrap() == "stand-in").unwrap();
-    let all = agent.join(" ");
-    for part in [
-        "--read-only",
-        "--cap-drop ALL",
-        "--security-opt no-new-privileges",
-        "--cpus 2",
-        "--memory 2048m --memory-swap 2048m",
-        "--pids-limit 256",
-        "http_proxy=http://proxy:8080",
-        // What the container program would add from its own settings.
-        "ALL_PROXY=http://proxy:8080",
-        "FTP_PROXY=http://proxy:8080",
-        "--log-driver none",
-        "--dns 127.0.0.1",
-    ] {
-        assert!(all.contains(part), "{part}: {all}");
+    assert_eq!(world.run().0["answered"], 1);
+    for (what, how) in world.seen("tried").as_object().unwrap() {
+        assert_eq!(how, "PermissionError", "{what}");
     }
-    assert!(
-        !all.contains("docker.sock") && !all.contains("--privileged") && !all.contains("host.docker"),
-        "{all}"
-    );
-    assert_eq!(agent.iter().filter(|word| *word == "-v").count(), 2, "{all}");
-    let proxy = calls.iter().find(|words| words[0] == "create" && words.last().unwrap() == "proxy").unwrap();
-    let words = proxy.join(" ");
-    for part in
-        ["--read-only", "--memory 1g --memory-swap 1g", "--cpus 1", "--log-driver none", "ALL_PROXY= "]
-    {
-        assert!(words.contains(part), "{part}: {words}");
-    }
-    // Only in the closed network. In the open one, others on this computer could use the keys.
-    assert_eq!(fs::read_to_string(world.at.path().join("listens")).unwrap(), "proxy:8080");
-    // The walls were tried in others before.
-    let closed = calls
-        .iter()
-        .rfind(|words| words[..2] == ["network", "create"] && words.contains(&"--internal".into()));
-    let closed = closed.unwrap().last().unwrap();
-    assert!(all.contains(&format!("--network {closed}")), "{all}");
-    let joins = calls.iter().filter(|words| words[..2] == ["network", "connect"]).count();
-    assert_eq!(joins, 2, "only the proxy stands in two networks, once for the walls and once for the work");
+    assert_eq!(world.seen("own"), "fine");
 }
 
-/// Scenario: agent-container: Approved but not allowed here
-/// Scenario: agent-container: No limit for the day
-/// Scenario: agent-container: Another image
+/// Scenario: agent-wall: Too much memory or too many processes
+#[test]
+fn an_agent_that_uses_too_much_is_stopped() {
+    for (act, limit) in [
+        ("all = bytearray(b'x') * 400_000_000; told()", "memory_mb = 200"),
+        (
+            "import subprocess; many = [subprocess.Popen(['sleep', '40']) for _ in range(12)]; told()",
+            "processes = 8",
+        ),
+    ] {
+        let world = World::ready(act);
+        world.settings(&format!("tokens_per_day = 1000\n{limit}"));
+        let task = world.ask();
+        assert_eq!(world.run().0["failed"], 1);
+        let why = world.shop.failed(&task);
+        assert!(why.contains(limit.split(' ').next().unwrap()), "{limit}: {why}");
+    }
+}
+
+/// This one ends programs that only the wall names. Another agent goes on meanwhile.
+///
+/// Scenario: agent-wall: Children that left
+#[test]
+fn what_left_the_agent_ends_with_it() {
+    let leaves = "
+        if os.fork() == 0:
+            os.setsid()
+            if os.fork() == 0:
+                note(left=os.getpid()); os.closerange(0, 50); os.chdir('/')
+                os.execve('/bin/sleep', ['sleep', '45'], {})
+            os._exit(0)
+        import time; time.sleep(1); push('Done')";
+    let (world, other) = (World::ready(leaves), World::ready("told()"));
+    other.ask();
+    let mut runner = other.runner(&["--once"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let begun = Instant::now();
+    while other.lines("seen").iter().all(|line| line.get("prompt").is_none()) {
+        assert!(begun.elapsed() < Duration::from_secs(30), "the other one does not begin");
+        sleep(Duration::from_millis(100));
+    }
+    world.ask();
+    assert_eq!(world.run().0["answered"], 1);
+    let left = world.seen("left").to_string();
+    let is_there = Command::new("/bin/ps").args(["-p", &left, "-o", "command="]).output().unwrap();
+    assert!(!String::from_utf8_lossy(&is_there.stdout).contains("sleep"), "it goes on");
+    assert!(runner.try_wait().unwrap().is_none(), "the other agent was ended");
+    runner.kill().unwrap();
+    runner.wait().unwrap();
+}
+
+/// Scenario: agent-wall: Approved but not allowed here
+/// Scenario: agent-wall: No limit for the day
+/// Scenario: agent-wall: Another version of the program
 #[test]
 fn a_harness_needs_two_words_and_a_limit() {
     let world = World::new("push('Done')");
@@ -403,16 +386,15 @@ fn a_harness_needs_two_words_and_a_limit() {
     let why = world.left();
     assert!(why.contains("`tokens_per_day`") && why.contains("agents/analyst"), "{why}");
     world.settings("tokens_per_day = 100_000");
-    let good = fs::read_to_string(world.shop.settings()).unwrap();
-    let other = IMAGE.replace('1', "3");
-    fs::write(world.shop.settings(), good.replace(IMAGE, &other)).unwrap();
+    let lock = world.at.path().join("lock.json");
+    fs::write(&lock, LOCK.replace('1', "2")).unwrap();
     let why = world.left();
-    assert!(why.contains(&other), "{why}");
-    fs::write(world.shop.settings(), good).unwrap();
+    assert!(why.contains("lock.json") && why.contains(HARNESS) && why.contains("another version"), "{why}");
+    fs::write(&lock, LOCK).unwrap();
     assert_eq!(world.run().0["answered"], 1);
 }
 
-/// Scenario: agent-container: The disk is almost full
+/// Scenario: agent-wall: The disk is almost full
 #[test]
 fn nothing_starts_on_a_full_disk_or_past_the_count() {
     let world = World::ready("push('Done')");
@@ -426,17 +408,16 @@ fn nothing_starts_on_a_full_disk_or_past_the_count() {
         .unwrap();
     let why = world.left();
     assert!(why.contains("`model.example`") && why.contains("tokens_per_day"), "{why}");
-    let creates = world.lines("calls").iter().filter(|words| words[0] == "create").count();
-    assert_eq!(creates, 0, "a container was made");
+    assert!(!world.seat().join("walls").exists(), "a wall was put up");
 }
 
-/// Scenario: agent-container: The bundle wants more hosts
+/// Scenario: agent-wall: The bundle wants more hosts
 #[test]
 fn allowing_shows_what_the_harness_wants() {
     let world = World::ready("push('Done')");
     let output = world.shop.computer.run(&["runner", "allow", HARNESS]);
     let words = super::commands::text(&output);
-    for part in ["Runs agents", "stand-in", "Containerfile", "model.example"] {
+    for part in ["Runs agents", "stand-in", "lock.json", "BOX_PROXY", "model.example"] {
         assert!(words.contains(part), "{part}: {words}");
     }
     let file = world.shop.asks.work.join("box/plugin.toml");
@@ -455,8 +436,8 @@ fn allowing_shows_what_the_harness_wants() {
     assert!(world.left().contains("factkeep runner allow"));
 }
 
-/// Scenario: agent-container: The limit is reached
-/// Scenario: agent-container: The runner starts again
+/// Scenario: agent-wall: The limit is reached
+/// Scenario: agent-wall: The runner starts again
 #[test]
 fn the_limit_of_the_day_ends_the_work() {
     let world = World::ready("note(calls=[model(size)[0] for size in (100, 100_000)])");
@@ -481,18 +462,6 @@ fn the_limit_of_the_day_ends_the_work() {
     assert!(world.shop.failed(&task).contains("limit"));
 }
 
-/// Scenario: agent-container: The network is open
-#[test]
-fn an_open_wall_keeps_the_agent_from_starting() {
-    let world = World::ready("push('Done')");
-    world.docker("[\"the internet\"]");
-    world.ask();
-    let why = world.left();
-    assert!(why.contains("the internet") && why.contains("factkeep runner check"), "{why}");
-    world.docker("[]");
-    assert_eq!(world.run().0["answered"], 1);
-}
-
 /// Its words stay on this computer, as those of every agent.
 #[test]
 fn an_agent_in_a_box_that_hands_nothing_in_fails() {
@@ -511,7 +480,6 @@ fn an_agent_in_a_box_that_hands_nothing_in_fails() {
 }
 
 /// A link that the agent left where the next task goes must lead nowhere.
-#[cfg(unix)]
 #[test]
 fn a_link_of_the_agent_leads_the_runner_nowhere() {
     let target = tempfile::tempdir().unwrap();
@@ -529,26 +497,67 @@ fn a_link_of_the_agent_leads_the_runner_nowhere() {
     assert_eq!(left, ["mine"]);
 }
 
-/// Scenario: agent-container: Everything holds
+/// Scenario: agent-wall: Everything holds
+/// Scenario: agent-wall: Keys of other programs
 #[test]
 fn the_walls_can_be_tried() {
     let said = |output: &std::process::Output| String::from_utf8_lossy(&output.stdout).into_owned();
     let world = World::ready("push('Done')");
-    let path = format!("{}:{}", world.at.path().display(), std::env::var("PATH").unwrap());
-    let check = || {
-        let mut command = world.shop.computer.command(&world.shop.computer.work, &["runner", "check"]);
-        command.env("FACTKEEP_AGENT", "agents/mac").env("PATH", &path).output().unwrap()
-    };
-    let output = check();
-    assert_eq!(output.status.code(), Some(0), "{}", err(&output));
+    let mut command = world.shop.computer.command(&world.shop.computer.work, &["runner", "check"]);
+    let output = command.env("FACTKEEP_AGENT", "agents/mac").output().unwrap();
     let words = said(&output);
-    assert!(
-        words.contains("agents/analyst") && words.contains("the internet") && words.contains("held"),
-        "{words}"
-    );
-    world.docker("[\"the internet\"]");
-    let output = check();
-    assert_eq!(output.status.code(), Some(1), "{}", said(&output));
-    assert!(said(&output).contains("OPEN"), "{}", said(&output));
+    assert_eq!(output.status.code(), Some(0), "{words} {}", err(&output));
+    assert!(words.contains("agents/analyst") && !words.contains("OPEN"), "{words}");
+    for wall in [
+        "the way to the proxy is there",
+        "the files of this computer",
+        "writing outside its folder",
+        "the internet past the proxy",
+        "the ports of this computer",
+        "the sockets of other programs",
+        "the names of the internet",
+        "the services of this computer",
+        "other programs",
+        "the settings of other programs",
+        "the proxy without its secret word",
+        "a host that is not allowed",
+        "a program that left the agent",
+    ] {
+        assert!(words.contains(&format!("held  {wall}: ")), "{wall}: {words}");
+    }
     assert!(world.lines("seen").is_empty() && world.model.try_iter().count() == 0);
+}
+
+/// Scenario: agent-wall: A fault in the proxy
+#[test]
+fn a_proxy_without_its_own_wall_answers_nobody() {
+    let place = tempfile::tempdir().unwrap();
+    let plan = json!({
+        "place": place.path(), "secret": "word", "beside": place.path(), "hosts": [], "model": "https://model.example",
+        "model_name": "small", "is_near": false, "model_key": MODEL_KEY, "facts": "https://facts.example",
+        "login": "invented-login", "instance": "one", "limit": 1000
+    });
+    let mut proxy = Command::new(env!("CARGO_BIN_EXE_factkeep"))
+        .args(["runner", "proxy"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(proxy.stdin.take().unwrap(), "{plan}").unwrap();
+    let output = proxy.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty() && err(&output).contains("does not hold"), "{}", err(&output));
+}
+
+/// The folder of Python and its program, by their real places. The wall goes by those.
+fn python() -> &'static (String, String) {
+    static FOUND: OnceLock<(String, String)> = OnceLock::new();
+    FOUND.get_or_init(|| {
+        let ask = "import os, sys; print(os.path.realpath(sys.base_prefix)); print(os.path.realpath(sys.executable))";
+        let told = Command::new(PYTHON).args(["-c", ask]).output().unwrap();
+        let told = String::from_utf8(told.stdout).unwrap();
+        let (folder, program) = told.trim().split_once('\n').unwrap();
+        (folder.into(), program.into())
+    })
 }

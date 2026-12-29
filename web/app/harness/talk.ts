@@ -45,12 +45,12 @@ export const tokensOf = (uses: Uses | undefined): { words: string; part: number 
 
 const size = (mb: number): string => (mb >= 1024 ? `${(mb / 1024).toLocaleString("en-GB", { maximumFractionDigits: 1 })} GB` : `${mb} MB`);
 const count = (all: number): string => (all >= 1e6 && all % 100_000 === 0 ? `${all / 1e6} million` : all.toLocaleString("en-GB"));
-export function limitsOf({ tokens_per_day, minutes, starts_per_day, processors, memory_mb, disk_mb, hosts = [] }: Uses): { name: string; value: string }[] {
+export function limitsOf({ tokens_per_day, minutes, starts_per_day, memory_mb, disk_mb, hosts = [] }: Uses): { name: string; value: string }[] {
   return [
     { name: "Tokens in a day", value: count(tokens_per_day) },
     { name: "Time for one task", value: minutes % 60 ? many(minutes, "minute") : many(minutes / 60, "hour") },
     { name: "Starts in a day", value: count(starts_per_day) },
-    { name: "Processors and memory", value: `${processors}, and ${size(memory_mb)}` },
+    { name: "Memory", value: size(memory_mb) },
     { name: "Size of its folder", value: size(disk_mb) },
     { name: "May reach on the network", value: hosts.length ? `Factkeep, its model, ${hosts.join(", ")}` : "Only Factkeep and its model" },
   ];

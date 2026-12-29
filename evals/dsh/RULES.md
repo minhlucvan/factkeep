@@ -1,5 +1,7 @@
 # Can dsh do the work, behind our walls? The rules of the trial
 
+**This trial ran in containers on 28 December 2026, and stays here as its record.** Factkeep uses no container for agents any more. Only `whole.py` goes on: it tries the harness behind the wall of macOS.
+
 Written on 28 December 2026, before any task was given to a model. The owner said yes to the trial, the downloads and the limits of the cost on that day. Later changes go to the end, with date and reason.
 
 **The question:** does an agent in `dsh` do real tasks by itself behind a wall that is ours, and nearly as well as Claude Code?

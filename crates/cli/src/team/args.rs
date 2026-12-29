@@ -278,7 +278,7 @@ Examples:
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
     },
-    /// Try the walls around each agent in a container, without starting it
+    /// Try the wall around each agent with a harness, without starting it
     Check,
     /// Turn on an agent on this computer that was turned off, or that stopped by itself
     #[command(after_help = "Example: factkeep runner on agents/builder")]
@@ -289,10 +289,13 @@ Examples:
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
-    /// Stands between an agent in a container and everything else
+    /// Stands between an agent behind its wall and everything else
     #[command(hide = true)]
     Proxy,
-    /// Tries to get out of a container
+    /// Ends what is left of an agent when its runner is gone
+    #[command(hide = true)]
+    Keeper,
+    /// Tries to get out of a wall
     #[command(hide = true)]
     Probe,
 }

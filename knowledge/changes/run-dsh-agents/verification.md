@@ -304,3 +304,62 @@ For these runs `docs/openapi.json` and the built app were made anew, and then pu
 - **The one that failed** is `holds::a_yes_covers_what_moved_below_as_it_was_shown`. It asked for a space that does not exist. Work has mended it in ddef337f or before, and that is joined now.
 
 **Not run:** server and cli after the last join (2b889f19), which brings a change in `crates/server/src/holds.rs`. There were 9 GB free, too few to build. In that state only the 14 checks, the types and the web tests ran.
+
+## The wall of macOS in place of containers
+
+Written and run on 29 December 2026 on macOS 27.0.1, after the owner dropped Docker. What the sections above say of containers was true for the version before.
+
+**The profile of the wall was tried by hand** on macOS 27.0.1, with a script and not yet by the runner: each try to get out succeeded without the wall where it could be tried there, and was refused behind it. Four tries (an Apple event, opening an app, a job for `launchctl`, a wider sandbox) were made only behind it, and refused. Seven of seven programs that an agent started were found from outside, two of them had left its group.
+
+**The wall of the proxy was tried by hand** with `Forward`, the code that calls the model. Behind it a call over TLS to `example.com` came back with 200, a certificate that is not good was refused, it listened and was called, and it wrote its folder. The home folder, a file beside its own, a shell, itself as a second program, port 80 on the internet and another port of the computer were refused. All of these were open without the wall.
+
+**Red.** The tests were written beside the code and not before it, so the code was broken on purpose in four places:
+
+| Break | What noticed |
+| --- | --- |
+| The wall of the agent lets it read every file and call every address | `an_agent_sees_its_own_folder_and_no_way_out`, `the_walls_can_be_tried`. The runner also started no agent, because macOS no longer told the agent from an ordinary program |
+| The wall of the proxy lets it read every file | `a_fault_in_the_proxy_gets_no_file_and_no_program` |
+| The proxy does not look whether it has a wall | `a_proxy_without_its_own_wall_answers_nobody` |
+| The proxy takes any word for its secret one | `a_stranger_on_this_computer_gets_nothing` |
+
+**Green.** `cargo clippy -p factkeep-server -p factkeep --all-targets -- -D warnings` said nothing. Then `cargo test --no-fail-fast -p factkeep-server -p factkeep` without the four tests below, with the real wall and a stand-in for `dsh`:
+
+```text
+13 programs, 1063 passed, 1 failed, 183 ignored
+test mcp_find::the_index_says_which_facts_fit ... FAILED
+  no such table: says
+```
+
+That one has nothing to do with agents. Alone it passed six times out of six. The three walks of `walk::harness` passed in a browser, and so did 833 tests of the app. No program of a test was left.
+
+**Not run:**
+
+- **Not proven:** that the runner ends programs that left the group of the agent, or that a killed runner left behind, and that it stops an agent with too much memory or too many programs. The tests are `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`. They wait for the word of the owner. So these scenarios are not proven: "Children that left", "Stop", "Stop reaches what a command left behind", "The runner is killed", "Too much memory or too many processes".
+- `dsh` itself behind the wall.
+- `cargo xtask verify` as a whole. Its parts for these crates ran as above.
+
+### What a program gets without opening a file
+
+A review of `034dd021` found that a program behind either wall could ask macOS for the environment of every program of the person (`KERN_PROCARGS2`). A small program of ours repeated it with an invented word in a Python that was started for it, and tried 60 other ways, with and without the wall.
+
+| Behind the wall | Before | Now |
+| --- | --- | --- |
+| Arguments and environment of another program | read | refused |
+| The list of programs, their names, paths and open files | read | refused |
+| The network connections of the computer, its addresses | read | refused |
+| Memory that programs share by a number, message queues | open | refused |
+| The serial number | read | another one comes back |
+| Clipboard, keychain, open apps, windows, settings of other apps, notifications, 23 services by name | refused | refused |
+| Whether a number belongs to a program, its priority; name, model and UUID of the computer; names of the disks | read | read |
+
+**Red:** with the old walls `runner check` said "OPEN  the settings of other programs", and `a_fault_in_the_proxy_gets_no_settings_of_other_programs` failed with "own read". **Green** with the new ones. The first narrower wall of the proxy broke it, because it could not ask about itself, and `runner check` noticed that. With the last one a call over TLS came back with 200, and a certificate that is not good was refused.
+
+Behind the wall these work now: Node with a child and a worker, Python with its pool, Git, the C compiler, `make`, `rg`, `npm`. In Node, `os.networkInterfaces()` fails.
+
+**The whole run** of cli and server, without the four tests: 1064 passed, 1 failed, 183 ignored. The failed one, `only_a_few_large_bodies_are_held_at_the_same_time`, had a flaw of its own: its last call could overtake one before it. It waits for each place now, and passed 60 times out of 60. After that the 65 tests of the program passed five times. The three walks passed.
+
+### Stop and limits, tried once by hand
+
+The owner allowed one run of a script of its own, which finds the programs behind a wall as the runner does, but is not the runner. Seven of seven programs of an agent ended in 0.01 seconds, two of them had left its group, and another agent went on. A chain of programs that renews itself ended too. One that took 500 MB with a limit of 200 MB was ended when it had 484 MB, 0.2 seconds after its start. So a fast program can go far over the limit before it is seen. Nothing of macOS holds the size of a file: the runner must measure the folder.
+
+This says that the way works. The four tests named above, which try it in the runner, were still not run.

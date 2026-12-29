@@ -7,38 +7,51 @@ What an agent that runs by itself can reach and use up, and how the computer tha
 ## ADDED Requirements
 
 ### Requirement: Two people's words come before a harness runs
-A harness SHALL come in a bundle. The runner MUST start it only if a person approved that version of the bundle and the settings of the computer name the bundle, the exact image, and a limit of tokens for each day.
+A harness SHALL come in a bundle. The runner MUST start it only if a person approved that version of the bundle and the settings of the computer name the bundle, the folders of its program, and a limit of tokens for each day.
 
 #### Scenario: Approved but not allowed here
 - **GIVEN** an approved bundle with a harness, and a runner whose settings do not name it
 - **WHEN** a task for one of its agents waits
 - **THEN** nothing starts, and the runner names the command that allows it
 
-#### Scenario: Another image
-- **GIVEN** an agent whose settings name one image
-- **WHEN** the image on the computer has another SHA-256
-- **THEN** the agent does not start, and the message names both
+#### Scenario: Another version of the program
+- **GIVEN** an approved bundle whose lock file names the exact version of the program and of all that it needs
+- **WHEN** the lock file in the folder of the program on the computer is another one
+- **THEN** the agent does not start, and the message names both files
 
 #### Scenario: No limit for the day
 - **WHEN** the settings name an agent with a harness and no `tokens_per_day`
 - **THEN** the runner refuses it and says which line is missing
 
-#### Scenario: A container program with all rights
-- **GIVEN** a Linux computer whose container program runs with the rights of root
-- **WHEN** the runner should start an agent with a harness
-- **THEN** it refuses and says how to run that program without them
+#### Scenario: A folder with too much in it
+- **WHEN** the settings name the home folder of the person, a folder around it, or one with the settings of the runner as a folder of the program
+- **THEN** the runner refuses it and says why
+
+#### Scenario: Not on a Mac
+- **WHEN** a runner on Linux or Windows should start an agent with a harness
+- **THEN** it refuses and says that this works only on a Mac for now
 
 ### Requirement: The agent sees only its own folder
-The container SHALL hold the image, read-only, and the one folder of the agent. It MUST NOT hold a file of the person, a setting of the runner, or a way to control the container program.
+The wall SHALL let the agent read and write its own folder, and only read the folders of its program, the programs of the system, and those of Homebrew. It MUST refuse every other file, also by a link, and every service of the computer, such as the keychain, the clipboard and the other apps. All that the agent starts SHALL stand behind the same wall.
 
 #### Scenario: The agent looks around
 - **GIVEN** a file in the home folder of the person who runs the runner
 - **WHEN** the agent looks for it, and for the settings of the runner, with a shell
 - **THEN** it finds neither
 
+#### Scenario: Keys of other programs
+- **GIVEN** a program of the person that was started with a key in its environment
+- **WHEN** the agent, or a fault in its proxy, asks macOS for the arguments and the environment of that program
+- **THEN** macOS refuses, and `runner check` has tried it
+
 #### Scenario: Two agents on one computer
 - **WHEN** one agent looks for the folder of another
 - **THEN** it does not find it
+
+#### Scenario: A link out of the folder
+- **GIVEN** a file beside the folder of the agent
+- **WHEN** the agent makes a link to it in its own folder, and a shell that it started reads the link
+- **THEN** it reads nothing
 
 #### Scenario: The next session
 - **GIVEN** a session that changed the settings in its home folder
@@ -46,7 +59,7 @@ The container SHALL hold the image, read-only, and the one folder of the agent. 
 - **THEN** only what the bundle keeps is still there
 
 ### Requirement: All traffic goes through the proxy
-The container SHALL reach the network only through the proxy of the runner. The proxy MUST refuse a host that the settings of the computer do not name, and every private or local address, also if an allowed name leads there.
+The agent SHALL reach the network only through the proxy of the runner, on one port of its computer. The proxy MUST answer only who knows its secret word, which is new at each start. The proxy MUST refuse a host that the settings of the computer do not name, and every private or local address, also if an allowed name leads there.
 
 #### Scenario: An allowed host and another one
 - **GIVEN** an agent whose settings allow one host
@@ -56,6 +69,15 @@ The container SHALL reach the network only through the proxy of the runner. The 
 #### Scenario: A way around the proxy
 - **WHEN** the agent calls an address on the internet directly, or a port on the computer of the runner
 - **THEN** no connection comes about
+
+#### Scenario: Another program calls the proxy
+- **WHEN** a program on the same computer calls the proxy without its secret word, or with that of another agent
+- **THEN** the proxy refuses, and nothing reaches the model or Factkeep
+
+#### Scenario: A fault in the proxy
+- **GIVEN** the proxy behind a wall of its own
+- **WHEN** something makes it look for the files of the person, start a program, or call another port than those of the allowed hosts, the model and Factkeep
+- **THEN** macOS refuses, and a proxy without that wall does not begin to answer
 
 #### Scenario: A name leads to a local address
 - **GIVEN** an allowed name that now leads to an address of the local network
@@ -73,7 +95,7 @@ The container SHALL reach the network only through the proxy of the runner. The 
 - **THEN** the connection ends, and the log of the runner names both
 
 ### Requirement: The agent never holds a key
-The key for the model and the login for Factkeep SHALL be added by the proxy. They MUST NOT be in the container, in a message, in the live work or in a log. Over the proxy an agent SHALL reach only its own space, with its own login.
+The key for the model and the login for Factkeep SHALL be added by the proxy. They MUST NOT be in what the agent can read, in a message, in the live work or in a log. Over the proxy an agent SHALL reach only its own space, with its own login.
 
 #### Scenario: The agent looks for keys
 - **WHEN** the agent reads its environment, its files and the answers that it gets
@@ -114,7 +136,7 @@ Before each call to the model the proxy SHALL set aside the most tokens that it 
 - **THEN** all that was set aside for it counts as used
 
 ### Requirement: The computer stays usable
-The container SHALL have limits for processors, memory, processes and disk. An agent that goes over one MUST be stopped without harm to the runner or to other agents. The runner MUST NOT start one if the disk has less left than its settings say.
+The runner SHALL look about once a second at the memory and the number of programs of an agent, and often at the size of its folder. An agent that goes over a limit MUST be stopped without harm to the runner or to other agents. The runner MUST NOT start one if the disk has less left than its settings say.
 
 #### Scenario: Too much memory or too many processes
 - **WHEN** an agent uses more memory than allowed, or starts processes without end
@@ -127,16 +149,39 @@ The container SHALL have limits for processors, memory, processes and disk. An a
 #### Scenario: The disk is almost full
 - **GIVEN** a computer with less space than the settings want to keep free
 - **WHEN** a task waits
-- **THEN** no container starts, and the runner says how much is missing
+- **THEN** no agent starts, and the runner says how much is missing
 
 ### Requirement: The walls can be tried
-`factkeep runner check` SHALL try each wall from inside a container without starting an agent, and say for each whether it held. A wall that did not hold MUST keep agents with a harness from starting.
+`factkeep runner check` SHALL try each wall from behind it without starting an agent, and say for each whether it held. A wall that did not hold, or that cannot be put up, MUST keep agents with a harness from starting.
 
 #### Scenario: Everything holds
 - **WHEN** a person runs the check on a computer that is set up well
 - **THEN** each wall is named with what was tried, and nothing was sent to a model
 
 #### Scenario: The network is open
-- **GIVEN** a computer whose container reaches the internet past the proxy
+- **GIVEN** a computer whose wall lets the internet through past the proxy
 - **WHEN** the check runs, and then a task waits
 - **THEN** the check names this wall, and no agent starts
+
+#### Scenario: No wall on this computer
+- **GIVEN** a Mac without the program that puts up the wall, or one that does not say which programs stand behind it
+- **WHEN** a task waits
+- **THEN** no agent starts, and the runner says what is missing
+
+### Requirement: The end takes everything along
+When a session ends, for a Stop or by itself, the runner SHALL first close the proxy, and then end all that stands behind the wall of this agent, also what left its group. Right before each signal it MUST make sure that this is still the same program behind the same wall. It MUST NOT end anything else, and a Stop counts as done only when nothing is found there any more. If the runner is killed, another program of ours SHALL do the same.
+
+#### Scenario: Children that left
+- **GIVEN** an agent that started a program with a session of its own, without its parent and with an empty environment
+- **WHEN** its session ends
+- **THEN** that program is gone too, and a program of another agent goes on
+
+#### Scenario: One that was missed
+- **GIVEN** a program of the agent that goes on although its session ended
+- **WHEN** it calls the model, Factkeep or an allowed host
+- **THEN** nobody answers, because the proxy ended first, and the page says that the agent has not stopped yet
+
+#### Scenario: The number of a program is given again
+- **GIVEN** a program of the agent that ended after it was found
+- **WHEN** the system gave its number to another program before the signal
+- **THEN** that one gets no signal

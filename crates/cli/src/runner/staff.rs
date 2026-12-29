@@ -12,9 +12,9 @@ use factkeep_team::shapes::{Messages, TellWork, Uses, WriteMessage};
 use serde_json::json;
 
 use super::agent::{Agent, counted_as};
-use super::container::clear;
 use super::harness::{box_of, uses};
 use super::rules::Rules;
+use super::wall::clear;
 use super::{Busy, Job, Left, Look, Runner, shift};
 use crate::Said;
 use crate::problem::Problem;
@@ -77,18 +77,18 @@ pub enum Rests {
 }
 
 /// Does what people ordered of an agent, and ends what a killed runner left behind of it. This comes before each start,
-/// whatever it is for. `label` is what its containers are called.
+/// whatever it is for. `label` is its name on this computer.
 pub fn rests(office: &Office, name: &Key, label: &str, folder: &Path) -> Result<Rests, Problem> {
     /// Those of whom this runner knows that nothing was left when it began.
     static ENDED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
     let Some(_alone) = alone(folder)? else { return Ok(Rests::AtWork) };
     let is_known = ENDED.lock().unwrap_or_else(PoisonError::into_inner).contains(label);
     // Also when the server is away.
-    let ended = if is_known { Ok(()) } else { clear(label) };
+    let ended = if is_known { Ok(()) } else { clear(folder) };
     if ended.is_ok() {
         ENDED.lock().unwrap_or_else(PoisonError::into_inner).insert(label.to_owned());
     }
-    match (shift::settle(office, name, folder, || clear(label)), ended) {
+    match (shift::settle(office, name, folder, || clear(folder)), ended) {
         (Err(problem), _) if problem.code == "network" => Err(problem),
         (Err(problem), _) => Ok(Rests::Not(problem.message)),
         (Ok(_), Err(why)) => Ok(Rests::Not(why)),
@@ -117,9 +117,9 @@ impl Runner<'_> {
         // Before the tasks are read, so that one which goes back is among them.
         for (name, _) in &staff {
             if !busy.values().flatten().any(|works| works == *name) {
-                let (label, folder) = box_of(name, &counted_as(me, name))?;
+                let (_, folder) = box_of(name, &counted_as(me, name))?;
                 if let Some(_held) = alone(&folder)? {
-                    match shift::give_back(self.desktop, name, &folder, || clear(&label)) {
+                    match shift::give_back(self.desktop, name, &folder, || clear(&folder)) {
                         // It stays held here, and is tried again.
                         Err(problem) if problem.code == "io" => eprintln!("{}", visible(&problem.message)),
                         done => done?,
@@ -135,7 +135,7 @@ impl Runner<'_> {
         let loud = tried.is_none();
         let mut holds_back = false;
         for (name, start_of) in staff {
-            // A message can come while its container ends, and nothing else says so.
+            // A message can come while it ends, and nothing else says so.
             if busy.values().flatten().any(|works| works == name) {
                 holds_back = true;
                 continue;

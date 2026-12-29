@@ -56,7 +56,7 @@ pub fn checked(body: &[u8], model: &str, most_written: u64) -> Result<(String, u
     Ok((asked.to_string(), written))
 }
 
-/// Only tools that the agent runs in its container. Those of the model run elsewhere.
+/// Only tools that the agent runs behind its wall. Those of the model run elsewhere.
 fn own_tools(fields: &mut Map<String, Value>) {
     let Some(tools) = fields.get_mut("tools") else { return };
     if let Some(tools) = tools.as_array_mut() {

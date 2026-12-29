@@ -9,8 +9,8 @@ use crate::team::keep;
 
 const PAGE: &str = "/plugins/dsh/agents";
 const WORDS: &str = "document.querySelector('#main').innerText";
-const HARNESS: &str = "name = \"dsh\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\nimage = \
-                       \"Containerfile\"\nrun = [\"dsh\"]\n\n[pages.agents]\ntitle = \"DeepAgent \
+const HARNESS: &str = "name = \"dsh\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\nlock = \
+                       \"package-lock.json\"\nrun = [\"dsh\"]\n\n[pages.agents]\ntitle = \"DeepAgent \
                        <script>window.ran=1</script>\"\nshows = \"agents\"\n";
 /// Nobody can wait here until a computer counts as off.
 const AWAY: &str = "const asks = window.fetch; window.fetch = async (to, how) => { const answer = await asks(to, how); \
@@ -37,7 +37,7 @@ fn judge(tab: &Tab, key: &str, saw: u64, act: &str) {
 /// A space with the harness, and agents that it runs.
 fn with_agents(agents: &[&str]) -> Tab {
     let (tab, _) = Tab::in_a_new_space("Corner shop");
-    put(&tab, "plugins/dsh", &Value::Null, &[("plugin.toml", HARNESS), ("Containerfile", "FROM scratch\n")]);
+    put(&tab, "plugins/dsh", &Value::Null, &[("plugin.toml", HARNESS), ("package-lock.json", "{}\n")]);
     judge(&tab, "plugins/dsh", 1, "approve");
     for agent in agents {
         let skill =
@@ -62,7 +62,7 @@ fn login(tab: &Tab, agent: &str, computer: &str) -> String {
 
 fn tells(tab: &Tab, login: &str, runs: bool, tokens: u64) {
     let uses = json!({"tokens": tokens, "tokens_per_day": 1_000_000, "minutes": 240, "starts_per_day": 50,
-        "processors": 2, "memory_mb": 2048, "disk_mb": 10_240, "hosts": []});
+        "memory_mb": 2048, "disk_mb": 10_240, "hosts": []});
     tab.post_as(login, "/v1/do/work.tell", &json!({"runs": runs, "steps": [], "uses": uses}));
 }
 
