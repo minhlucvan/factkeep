@@ -4,6 +4,8 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 The app looks new, and people can do most of their work in it. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how.
 
 ### Added
