@@ -18,7 +18,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::csv::{edited, to_csv};
-pub use keys::{look_for_keys, look_for_new_keys};
+pub use keys::{look_for_keys, look_for_new_keys, unseen_files};
 pub use since::{DocumentDiffers, what_differs};
 
 /// The most bytes of a card as JSON.

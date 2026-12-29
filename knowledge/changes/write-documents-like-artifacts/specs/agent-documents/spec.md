@@ -76,6 +76,10 @@ A document or an edit in which something looks like a key or a password MUST be 
 - **WHEN** a folder has a PDF and a workbook with macros
 - **THEN** both are named as files in which nobody can look for keys, and pictures are not
 
+#### Scenario: A person decides about a file that nobody can look into
+- **WHEN** a person who may approve opens such a folder
+- **THEN** one line where the person says yes names both files. Whoever may not approve is not asked to look
+
 ### Requirement: Office files leave a folder only with a yes that says so
 A folder that is kept in step SHALL hold Office files back unless its rule says that they come in, and a person approved that version. One with a key, with macros, or with a part that nobody can look into SHALL stay in the folder under every rule. A page SHALL never write an Office file.
 

@@ -818,6 +818,10 @@ pub struct Push {
     /// Pages that change in small steps.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edits: Vec<EditedPage>,
+    /// What an artifact of this push rests on, by its key. For a task it is added to what the task works from. Else it
+    /// takes the place of what the version before rested on, which stays if nothing is said.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rests_on: BTreeMap<Key, Vec<Input>>,
     /// Facts, each like a change in a batch.
     #[serde(default)]
     pub facts: Vec<Value>,

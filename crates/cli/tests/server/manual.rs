@@ -177,6 +177,13 @@ fn each_example_is_taken() {
         change["saw"] = json!(saw);
         server.tool(&ana, "write", &json!({"changes": [change]})).unwrap();
     }
+    // A page and a workbook, to read and to change in parts.
+    fs::write(person.work.join("weekly.md"), "# Week 18\n\nBasil sold 440 pots.\n").unwrap();
+    fs::create_dir(person.work.join("books")).unwrap();
+    let sales = include_bytes!("../../../office/tests/files/by-openpyxl.xlsx");
+    fs::write(person.work.join("books/may.xlsx"), sales).unwrap();
+    person.json(&["artifact", "put", "sales/weekly", "weekly.md"]);
+    person.json(&["artifact", "put", "sales/books", "books"]);
     for (number, (topic, tool, mut given)) in examples.into_iter().enumerate() {
         let who = if tool == "claim" || given.get("held").is_some() { &agent } else { &free };
         if given.get("held").is_some() {

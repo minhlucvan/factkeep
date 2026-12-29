@@ -4,17 +4,18 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
-use factkeep_app::{Decision, Place, Source, UnderMandate};
+use factkeep_app::{Decision, Place, Source, UnderMandate, is_office};
 use factkeep_contract::{
-    Act, Applied, At, BriefPage, Dependency, Input, Key, Kind, Record, Ruling, Run, State, Store, Task,
-    Timestamp, Version, Wanted,
+    Act, Applied, Artifact, At, Body, BriefPage, Dependency, DocumentPart, File, Input, Key, Kind, Record,
+    Ruling, Run, State, Store, Task, Timestamp, Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held,
-    Inbox, Line, LockedPage, Made, NameResult, NewTask, NewWords, PageSteps, PlaybookLine, PlaybooksAsk,
-    Push, Query, Reply, ReplyInThread, Role, RunsAsk, SendBack, Skip, Start, Stop, SuggestPages, Trying, Who,
+    Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow, Followable, GiveUp,
+    Given, Held, Inbox, Line, LockedPage, Made, NameResult, NewTask, NewWords, PageSteps, PlaybookLine,
+    PlaybooksAsk, Push, Pushed, Query, ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SendBack, Skip,
+    Start, Stop, SuggestPages, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -43,6 +44,8 @@ const FILE: u64 = 4 * 1024 * 1024;
 const WORDS: usize = 1_000;
 /// How many files of one document are opened to show them beside each other.
 const LOOKS: usize = 20;
+/// How many parts of a long text its answer names.
+const PARTS: usize = 40;
 /// How many runs `playbook` lists.
 const RUNS: usize = 50;
 /// The longest that `inbox` waits. Many clients give up on a tool after a minute.
@@ -165,8 +168,10 @@ fn tool(name: &'static str, role: Role) -> Tool {
         "map" => ("What is here, and which rules hold.", takes::<MapInput>()),
         "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
         "claim" => ("Take a task with all you need, or null if none is ready.", takes::<ClaimInput>()),
-        "read" => ("Read a document whole, or a file in it.", takes::<ReadInput>()),
-        "push" => ("Give back what you made, all or nothing. `done` ends the task.", takes::<PushInput>()),
+        "read" => ("Read a document, or a `file` or `part` of it.", takes::<ReadInput>()),
+        "push" => {
+            ("Hand in documents or changes, all or nothing. `done` ends your task.", takes::<PushInput>())
+        }
         "assign" => ("Ask for tasks, for others or for later: all or none.", takes::<AssignInput>()),
         "query" => (
             "Ask a tool, such as a script over team data. Without `tool` it lists them.",
@@ -234,9 +239,11 @@ struct ClaimInput {
 #[serde(deny_unknown_fields)]
 struct ReadInput {
     key: Key,
-    /// Else the newest
     version: Option<Version>,
     file: Option<String>,
+    // The answer names the parts that there are.
+    #[schemars(with = "Option<String>")]
+    part: Option<DocumentPart>,
     /// The `next_from` it gave
     #[serde(default)]
     from: usize,
@@ -245,13 +252,17 @@ struct ReadInput {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PushInput {
-    /// The `held` that `claim` or your last call gave
+    /// The whole `held` of your task, as you last got it
     // [`open_held`] says what is missing, in words that keep an agent from throwing its work away.
     #[serde(default)]
-    #[schemars(!default, with = "HeldInput")]
+    #[schemars(with = "Map<String, Value>")]
     held: Value,
     #[serde(default)]
     documents: Vec<Document>,
+    /// Changes: {"key", "saw", "edits": [{"old", "new"}, {"cell": "May!B7", "value": 4}]}
+    #[serde(default)]
+    #[schemars(with = "Vec<Map<String, Value>>")]
+    edits: Vec<EditedPage>,
     /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
     /// ["shops/may"]}. Else as in `write`
     #[serde(default)]
@@ -260,7 +271,7 @@ struct PushInput {
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if
+    /// Tips for next time: key (sales/tips/ask), title, when, do, why, ends_if
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Wanted keys that need no change, with why
@@ -270,28 +281,20 @@ struct PushInput {
     done: bool,
     // `new_words` says itself what to name here, and `manual` says the rest.
     #[serde(default)]
-    #[schemars(with = "u64")]
+    #[schemars(skip)]
     words: Option<Version>,
     /// Words for a page that only you try: see `manual`
     #[serde(default)]
     #[schemars(with = "Option<Map<String, Value>>")]
     suggest: Option<Value>,
-    /// The suggestion behind `documents`
+    // Only who suggested something needs it, and the answer to that and `manual` tell of it.
     #[serde(default)]
+    #[schemars(skip)]
     tried: Option<Key>,
-    /// What you did, and what is left
-    // Without it a push still works.
+    /// What you did, what is left
+    // `claim` asks for it, and without a task there is nowhere to keep it.
     #[serde(default)]
-    #[schemars(!default)]
     note: String,
-}
-
-#[derive(JsonSchema)]
-#[expect(dead_code, reason = "`open_held` reads it by hand, because a model copies it by hand")]
-struct HeldInput {
-    task: String,
-    claim: u64,
-    by: Option<String>,
 }
 
 /// The fields that every fact needs. Whatever else `write` takes is described there.
@@ -316,6 +319,8 @@ struct Document {
     markdown: Option<String>,
     html: Option<String>,
     json: Option<Value>,
+    /// Keys, or key@3
+    rests_on: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -526,19 +531,17 @@ pub(crate) async fn call(
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;
+                if given.held.is_null() {
+                    return Ok(hand_in(caller, given)?.to_string());
+                }
                 let (held, who) = open_held(caller, given.held.clone())?;
                 let trial = Trial::read(&given)?;
-                let push = push(given, held, writes)?;
+                let push = push(given, Some(held), writes)?;
                 few_parts(&push)?;
                 let pushed = block_on(space.team.push_told(&who, &push))?;
                 let mut shown = json!({"written": pushed.written});
                 trial.go_on(space, &who, &push, &pushed.written, &mut shown);
-                if !pushed.drafts.is_empty() {
-                    shown["drafts"] = json!(pushed.drafts);
-                }
-                if let Some(told) = LockedPage::told(&pushed.locked) {
-                    shown["locked"] = json!(told);
-                }
+                tell_of_documents(&mut shown, &pushed);
                 tell_new_words(&mut shown, pushed.new_words.as_ref());
                 if let Some(held) = pushed.held {
                     shown["held"] = held_shown(caller, &who, &held);
@@ -632,6 +635,74 @@ pub(crate) async fn call(
         caller.took().await;
     }
     Ok(answer)
+}
+
+/// Takes documents that belong to no task. It allows what `factkeep artifact put` allows with the same login, and whoever
+/// holds a task has to name it, or its work would be lost for the task.
+fn hand_in(caller: &Caller, given: PushInput) -> Result<Value, Refused> {
+    let (team, who) = (&caller.workspace.team, &caller.who);
+    let nothing = "Nothing was written";
+    if let Some(task) = block_on(team.has_to_name(who))?.first() {
+        let other = if caller.named {
+            ""
+        } else {
+            ". If another program with your key holds it, send the header `X-Factkeep-Instance` with a name of your own"
+        };
+        return Err(Refused::invalid(format!(
+            "you hold `{task}`: send its `held` whole, as `claim` or your last call gave it, like \
+             {{\"task\": \"{task}\", \"claim\": 2}}{other}. {nothing}, and your \
+             claim still stands"
+        )));
+    }
+    let of_a_task = [
+        ("done", given.done),
+        ("used", !given.used.is_empty()),
+        ("learned", !given.learned.is_empty()),
+        ("facts", !given.facts.is_empty()),
+        ("stays", !given.stays.is_empty()),
+        ("words", given.words.is_some()),
+        ("suggest", given.suggest.is_some()),
+        ("tried", given.tried.is_some()),
+    ];
+    if let Some((name, _)) = of_a_task.into_iter().find(|(_, is_there)| *is_there) {
+        let instead = if name == "facts" { ". Without a task, use `write` for facts" } else { "" };
+        return Err(Refused::invalid(format!(
+            "`{name}` belongs to a task, so it needs the `held` that `claim` gave{instead}. {nothing}"
+        )));
+    }
+    if let Some(silent) = given.documents.iter().find(|one| one.saw.is_none() && one.rests_on.is_none()) {
+        return Err(Refused::invalid(format!(
+            "say what `{}` rests on, such as \"rests_on\": [\"sales/may\"], or \"rests_on\": [] if on nothing. Then \
+             people see when it is out of date. {nothing}",
+            silent.key
+        )));
+    }
+    let has_note = !given.note.trim().is_empty();
+    let push = push(given, None, Writes::Proposals)?;
+    few_parts(&push)?;
+    let pushed = block_on(team.push_told(who, &push))?;
+    let mut shown = json!({"written": pushed.written});
+    tell_of_documents(&mut shown, &pushed);
+    if has_note {
+        shown["note"] = json!("your `note` was not kept, because it belongs to a task");
+    }
+    Ok(shown)
+}
+
+/// What the answer to a push says of its documents, beside their versions.
+fn tell_of_documents(shown: &mut Value, pushed: &Pushed) {
+    if !pushed.drafts.is_empty() {
+        shown["drafts"] = json!(pushed.drafts);
+    }
+    if let Some(told) = LockedPage::told(&pushed.locked) {
+        shown["locked"] = json!(told);
+    }
+    if !pushed.edited.is_empty() {
+        shown["edited"] = json!(pushed.edited);
+    }
+    if !pushed.unseen.is_empty() {
+        shown["unseen"] = json!(pushed.unseen);
+    }
 }
 
 /// Lists playbooks and runs, shows one, and starts, skips or stops.
@@ -1031,6 +1102,10 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
                 return shown;
             }
             looks -= 1;
+            if is_office(&part.name) {
+                shown["hint"] = json!("read its parts with `read` and `file`");
+                return shown;
+            }
             match file_text(space, part) {
                 Ok(text) => {
                     let length = text.chars().count();
@@ -1107,8 +1182,11 @@ pub(crate) fn file_text(space: &Workspace, part: &Part) -> Result<String, String
 fn read(
     space: &Workspace,
     who: &Who,
-    ReadInput { key, version, file, from }: ReadInput,
+    ReadInput { key, version, file, part, from }: ReadInput,
 ) -> Result<Value, Refused> {
+    if part.is_some() || file.as_deref().is_some_and(is_office) {
+        return in_parts(space, who, key, version, file, part);
+    }
     let record = record(space, &key, version)?;
     let Some(name) = file else {
         let (_, content) = content(&record.fact.value);
@@ -1118,6 +1196,13 @@ fn read(
             let ruling = block_on(space.team.rulings(who, one))?.pop();
             let mut shown = shown(space, &record, TEXT);
             decided(&mut shown, decision.flatten(), ruling.flatten());
+            if let (Some(_), Content::Text(..)) = (shown.get("next_from"), &content) {
+                // It is long, so the agent may want only a part. Without the parts the answer is still right.
+                let ask = ReadDocument { key, version: Some(record.version), file: None, part: None };
+                let card = block_on(space.team.read_document(who, &ask)).ok();
+                let parts = card.into_iter().flat_map(|card| card.parts).filter_map(|line| line.part);
+                shown["parts"] = parts.take(PARTS).map(|part| json!(part)).collect();
+            }
             return Ok(shown);
         }
         let mut shown = json!({"key": record.key, "version": record.version});
@@ -1139,11 +1224,42 @@ fn read(
     Ok(shown)
 }
 
+/// The card of a document or a file, or one part of it.
+fn in_parts(
+    space: &Workspace,
+    who: &Who,
+    key: Key,
+    version: Option<Version>,
+    file: Option<String>,
+    part: Option<DocumentPart>,
+) -> Result<Value, Refused> {
+    let record = record(space, &key, version)?;
+    // A document that is one file has a name too, and an agent that read it gives this name.
+    let is_the_file = matches!(
+        Artifact::read(&record.fact),
+        Some(Ok(Artifact { body: Body::File(File { name, .. }), .. })) if Some(&name) == file.as_ref()
+    );
+    let has_part = part.is_some();
+    let file = file.filter(|_| !is_the_file);
+    let ask = ReadDocument { key: record.key, version: Some(record.version), file, part };
+    let mut shown = json!(block_on(space.team.read_document(who, &ask))?);
+    shown["note"] =
+        json!(if has_part { CARE } else { "read each with `part`, in the words that stand there" });
+    Ok(shown)
+}
+
 fn push(
-    PushInput { documents, facts, used, learned, stays, done, words, note, .. }: PushInput,
-    held: Held,
+    PushInput { documents, edits, facts, used, learned, stays, done, words, note, .. }: PushInput,
+    held: Option<Held>,
     writes: Writes,
 ) -> Result<Push, Refused> {
+    let mut rests_on = BTreeMap::new();
+    for document in &documents {
+        if let Some(named) = &document.rests_on {
+            let named = named.iter().map(|text| from_input(json!(text))).collect::<Result<_, _>>()?;
+            rests_on.insert(document.key.clone(), named);
+        }
+    }
     let learned = learned.into_iter().map(tip);
     let artifacts = documents.into_iter().map(made).chain(learned).collect::<Result<_, _>>()?;
     let used = used.iter().map(|used| {
@@ -1154,10 +1270,11 @@ fn push(
     let used = used.collect::<Result<_, _>>()?;
     let facts = facts.into_iter().map(|fact| nested(fact, writes)).collect::<Result<_, _>>()?;
     Ok(Push {
-        held: Some(held),
+        held,
         used,
         artifacts,
-        edits: Vec::new(),
+        edits,
+        rests_on,
         facts,
         done,
         note,
@@ -1268,7 +1385,7 @@ fn tip(mut given: Map<String, Value>) -> Result<Made, Refused> {
     Ok(Made { key, saw, artifact: json!({"_tip": given}) })
 }
 
-fn made(Document { key, saw, title, markdown, html, json }: Document) -> Result<Made, Refused> {
+fn made(Document { key, saw, title, markdown, html, json, .. }: Document) -> Result<Made, Refused> {
     let body = match (markdown, html, json) {
         (Some(text), None, None) => json!({"markdown": text}),
         (None, Some(text), None) => json!({"html": text}),

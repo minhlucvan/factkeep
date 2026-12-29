@@ -236,6 +236,20 @@ Red with `cargo test -p factkeep-team --test editing`: `no method named push_tol
 
 All tests of `factkeep-app`, `factkeep-team`, `factkeep-server`, `factkeep-sync` and `factkeep`: 3,076 passed and 5 failed. Three of them were real: the help was 5 characters too long, an example in `docs/commands.md` could not run, and a refusal showed the wrong example. They pass since. The other two, `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`, compare `docs/openapi.json`. It is left to the session that joins the branches, so **they still fail here**.
 
+## 2.2 MCP, and the mark where a person says yes
+
+`push` without `held` takes documents and small changes, and allows what `factkeep artifact put` with the same login allows. `read` takes a `part`. No tool was added.
+
+Red with `cargo test -p factkeep --test server mcp_documents::`: 1 passed, 12 failed, with ``unknown field `rests_on` `` or `` `held` is missing``. The one that passed says that a reader has no `push`, which was so before. Each rule is asked at both doors: the role, the scope, the locks, the mandates, an agent on trial and one that is out, the wait for a yes, `sys/`, keys, and a newer version. In three things MCP is narrower: an agent that holds a task has to name it, whatever belongs to a claim is refused without one, and a new document says what it rests on.
+
+The mark was written before its test, so it has no red run. The server names the files under `unseen` in `/api/artifact`, only for whoever may approve. `web/app/page/warnings.tsx` shows one line. **No test, type check or build of the web part ran here, and nobody has looked at the line in a browser yet.**
+
+Eight breaks on purpose were each noticed: a task that is held is not asked for, what needs a claim is taken, a new document says no sources, no look for keys, sources that are not written, a mark for everybody, a PDF without a mark, a broken workbook without a mark.
+
+The descriptions of all tools take 9,648 characters, one more than before. No limit was raised. For the room, `held` lost its inner fields in the description, and `tried` and `words` stand only in the manual.
+
+All tests of `factkeep-app`, `factkeep-team`, `factkeep-mcp`, `factkeep-server` and `factkeep`: 3,006 passed, 984 ignored, and 2 failed. Those are the two that compare `docs/openapi.json`, as in 2.1. In the first run three more failed for real reasons: a page of the manual was too long, a refusal did not show the shape of `held`, and `cargo xtask check` found that a source was compared by its key though its page can have moved. They are repaired. `boxed_talk::one_session_changes_no_setting_of_the_next` failed once in that run too, and passed alone and in the next full run. Nobody looked for the reason. `cargo clippy --workspace --all-targets -D warnings`, `cargo fmt --check`, `cargo xtask check` and `openspec validate --all --strict` are clean.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

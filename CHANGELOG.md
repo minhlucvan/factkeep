@@ -8,7 +8,8 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 - Excel, Word and PowerPoint files can come in from a folder in step: hand in its rule with `factkeep folder suggest --office`, and a person says yes to it. The page of the rule says so before the yes. Each file is looked through for keys, and one with macros stays in the folder. They go one way: a change of the page never reaches the file. **Update the server and every computer that keeps the folder in step first.** An older program does nothing in a folder with such a rule, and says that it must be updated.
 
-- Read a document in parts, and change one cell or a few words of it, also in an Excel, Word or PowerPoint file and in one file of a folder: `factkeep artifact read` and `factkeep artifact edit`. Over HTTP it is `POST /v1/ask/document`, and `edits` in a push.
+- Read a document in parts, and change one cell or a few words of it, also in an Excel, Word or PowerPoint file and in one file of a folder: `factkeep artifact read` and `factkeep artifact edit`. Over HTTP it is `POST /v1/ask/document`, and `edits` in a push. Over MCP it is `part` in `read`, and `edits` in `push`.
+- Over MCP, an agent hands in a document without a task: `push` without `held`. A new document says what it rests on. It waits for a yes, as with `factkeep artifact put`.
 
 ### Changed
 

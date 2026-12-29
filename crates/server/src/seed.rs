@@ -53,6 +53,7 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         used: Vec::new(),
         artifacts,
         edits: Vec::new(),
+        rests_on: std::collections::BTreeMap::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

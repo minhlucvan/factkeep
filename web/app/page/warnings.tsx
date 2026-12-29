@@ -22,7 +22,7 @@ export function Marked({ review: { terms } }: { review: Pick<Reviewed, "terms"> 
 
 /** What is not right with what the page rests on, or with the decisions about it. */
 export function Warnings({ review }: { review: Reviewed }) {
-  const { gone, moved, unchecked, weak, ignored, problems = [], cites_hidden = 0, cannot_read, cannot_read_total } = review;
+  const { gone, moved, unchecked, weak, ignored, problems = [], cites_hidden = 0, unseen = [], cannot_read, cannot_read_total } = review;
   const links = (keys: readonly string[]) => keys.map((key, at) => <span key={key}>{at > 0 && ", "}<To to={addressOf(key, { opens: true })}><bdi>{wayName(key)}</bdi></To></span>);
   const all = [
     gone && <>This is no longer in the store. You are reading its last version.</>,
@@ -37,6 +37,7 @@ export function Warnings({ review }: { review: Reviewed }) {
     ignored > 0 && <>{many(ignored, "decision was", "decisions were")} not made by a person, or not for what is stored now, and {ignored === 1 ? "does" : "do"} not count.</>,
     ...problems.slice(0, 5).map((problem) => <bdi key={problem}>{sentence(problem)}</bdi>),
     problems.length > 5 && <>{problems.length - 5} more links to its sources are broken.</>,
+    unseen.length > 0 && <>Nobody can look for passwords in {unseen.slice(0, 3).map((file, at) => <span key={file}>{at > 0 && ", "}{file ? <bdi>{file}</bdi> : "this file"}</span>)}{unseen.length > 3 && ` and ${many(unseen.length - 3, "more file")}`}, or not in all of it. Open it yourself before you say yes.</>,
     cites_hidden > 0 && <>{many(cites_hidden, "more place")} with a source {cites_hidden === 1 ? "is" : "are"} not shown.</>,
   ].filter(Boolean);
   return all.map((one, at) => (

@@ -453,8 +453,8 @@ On a server you have these too, for the work of a team:
 | `map` | Shows what is in the space or in one place, how much of it a person approved, and which rules hold there. Look at it before you search |
 | `inbox` | Shows the tasks that you hold and those that you can claim |
 | `claim` | Takes a task and gives its goal, its inputs with their texts, and what was learned before |
-| `read` | Reads a document, or a file in it, and says what a person decided about that version |
-| `push` | Gives back documents, facts and what was learned, and ends the task with `done` |
+| `read` | Reads a document, or a file or a part of it, such as a few cells of an Excel file, and says what a person decided about that version |
+| `push` | Hands in documents, or changes a few words or cells of one, also without a task. For a task it takes facts and what was learned too, and ends it with `done` |
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, answers a question about a page, sends work back to an earlier step, or gives a task up |
 | `query` | Asks a tool that the team added, and gives its answer |

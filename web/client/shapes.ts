@@ -218,6 +218,8 @@ export type Reviewed = Comparison & {
   weak: string[];
   problems?: string[];
   cites_hidden?: number;
+  /** The files that nobody can look into for keys and passwords, not even in parts. An empty name is the page itself. */
+  unseen?: string[];
   cannot_read: { key: string; problem: string }[];
   cannot_read_total: number;
   made?: { how: "formula" | "query" | "script" | "step"; words?: string; at?: string; commit?: number; file?: string; by?: { key: string; version: number; newer: boolean } };

@@ -1,9 +1,10 @@
 //! Reading a document in parts: first its card, then what somebody asks for.
 
 use factkeep_app::{DocumentError, document_card, document_part};
-use factkeep_contract::{Artifact, At, Record, Store};
+use factkeep_contract::{Artifact, At, Key, Record, Store};
 
 use crate::Error;
+use crate::asking::is_agent;
 use crate::shapes::{DocumentRead, PartLine, ReadDocument, Role, Who};
 use crate::team::Team;
 
@@ -62,6 +63,17 @@ impl<S: Store> Team<S> {
             read.notes = card.notes;
         }
         Ok(read)
+    }
+
+    /// The tasks that an agent has to name with its work. If it does not say which copy it is, those of all copies. A
+    /// person may work beside their tasks.
+    pub async fn has_to_name(&self, who: &Who) -> Result<Vec<Key>, Error> {
+        self.may(who, Role::Read, "looking at your tasks")?;
+        if !is_agent(who) {
+            return Ok(Vec::new());
+        }
+        self.refresh().await?;
+        Ok(self.index().grips(who, self.now()).into_iter().map(|grip| grip.task).collect())
     }
 
     /// The version that is asked for. Whoever may not read the page hears the same as if it were not there.

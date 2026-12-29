@@ -603,6 +603,7 @@ impl Workspace {
             used,
             artifacts,
             edits: Vec::new(),
+            rests_on: std::collections::BTreeMap::new(),
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),

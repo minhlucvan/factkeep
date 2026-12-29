@@ -74,14 +74,35 @@ pub fn look_for_new_keys(
                 Err(why) => note(format!("nobody can look for keys in it: {why}")),
             },
             Held::Other { .. } => {
-                let ending = name.unwrap_or_default().to_ascii_lowercase();
-                if !PICTURES.iter().any(|picture| ending.ends_with(picture)) {
+                if !is_picture(name.unwrap_or_default()) {
                     note("nobody can look for keys in it".into());
                 }
             }
         }
     }
     Ok(unseen)
+}
+
+/// The files of a stored document that nobody can look into for keys, or not in all of them. The empty name is the
+/// document itself. What cannot be read now counts too, because nobody looked.
+pub fn unseen_files(artifact: &Artifact, bring: &mut Bring<'_>) -> Vec<String> {
+    let files: Vec<Option<&str>> = match &artifact.body {
+        Body::Folder(files) => files.keys().map(|name| Some(name.as_str())).collect(),
+        Body::File(_) => vec![None],
+        _ => return Vec::new(),
+    };
+    let mut is_unseen = |file: &Option<&str>| match open(artifact, *file, bring) {
+        Ok(Held::Text { .. }) => false,
+        Ok(Held::Office(bytes)) => key_lines(&bytes).map_or(true, |(_, parts)| !parts.is_empty()),
+        Ok(Held::Other { .. }) => !is_picture(file.or(name_of(artifact)).unwrap_or_default()),
+        Err(_) => true,
+    };
+    files.into_iter().filter(|file| is_unseen(file)).map(|file| file.unwrap_or_default().to_owned()).collect()
+}
+
+fn is_picture(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    PICTURES.iter().any(|picture| name.ends_with(picture))
 }
 
 /// Whether a file, or the whole document if it is none, is the same in both and has the same name.

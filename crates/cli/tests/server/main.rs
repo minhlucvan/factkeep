@@ -47,6 +47,7 @@ mod made_by_0_1;
 mod mandates;
 mod manual;
 mod map;
+mod mcp_documents;
 mod mcp_find;
 mod members;
 mod moved;

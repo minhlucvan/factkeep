@@ -11,7 +11,7 @@ What does not work in Factkeep 0.2, what can surprise you, and what nobody has t
 - **Two kinds of parted keys in an Office file are not found,** even by the part of Factkeep that reads such files. Word can store one word in pieces. A key in pieces is missed if it stands directly behind another word without a space, or if a field of Word, such as a link or a page number, stands between its pieces.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
 - **No mandate decides by a script of yours:** it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
-- **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
+- **An agent without a shell cannot put in a file,** such as a picture or an Excel file. It hands in pages, and changes files that are there.
 - **A letter made with two keys can get lost in a page that is not there yet.** If you press New page and begin at once with a letter such as é, typed as an accent and then the letter, look whether the title has it. As soon as you see the title, nothing gets lost.
 - **Tabs of the app are in one window only.** They go when you close it.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](repeated-work.md).

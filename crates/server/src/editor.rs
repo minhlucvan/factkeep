@@ -539,6 +539,7 @@ pub(crate) fn write_from(
         used: Vec::new(),
         artifacts: vec![Made { key: key.clone(), saw, artifact: artifact.to_value() }],
         edits: Vec::new(),
+        rests_on: std::collections::BTreeMap::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_app::{DocumentDiffers, DocumentNote, look_for_new_keys, what_differs};
+use factkeep_app::{DocumentDiffers, DocumentNote, look_for_new_keys, unseen_files, what_differs};
 use factkeep_contract::{Artifact, At, Bytes, Fact, Kind, Record, Status, Store, Version};
 use serde_json::Value;
 
@@ -54,6 +54,13 @@ impl<S: Store> Team<S> {
             unseen.extend(notes.into_iter().map(named));
         }
         Ok(unseen)
+    }
+
+    /// The files of a stored version that nobody can look into for keys, for whoever decides about it. See
+    /// [`unseen_files`]. It reads files of Office, so call it where a thread may wait.
+    pub fn unseen_in(&self, record: &Record) -> Vec<String> {
+        let artifact = Artifact::read(&record.fact).and_then(Result::ok);
+        artifact.map(|artifact| unseen_files(&artifact, &mut |bytes| self.bring(bytes))).unwrap_or_default()
     }
 
     /// In words, for each page of which this one may read both versions. What cannot be read is left out, because the
