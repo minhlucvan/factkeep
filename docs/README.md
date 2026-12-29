@@ -1,6 +1,15 @@
 # How to use Factkeep
 
-People and agents write on the same pages. You say yes to what counts, and what is out of date says so.
+You have a folder of notes, maybe an Obsidian vault, and want agents to look after it. Your files stay where they are. Agents write and sort beside you, you say yes to what counts, and what is out of date says so. A company does the same with its processes and its docs, with several people and agents.
+
+| You want to | Read |
+| --- | --- |
+| Bring your notes in | [Start](start.md), and [what happens to an Obsidian vault](folder.md#an-obsidian-vault) |
+| Keep them in order | [After a note moved](folder.md#after-a-note-moved), and [Find](find.md) |
+| Hire an agent | [People and agents](people.md) |
+| Run a process of your company | [Work that comes again](repeated-work.md) |
+| Keep the docs true | [What is out of date says so](out-of-date.md) |
+| Ask what your company knows | [Comments](comments.md), or [let an agent write it down](brief.md) |
 
 ## For everybody
 

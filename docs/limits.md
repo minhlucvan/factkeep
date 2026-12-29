@@ -98,7 +98,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
-- Tried with invented folders, and with a copy of one real folder of about 5,000 files.
+- Tried with invented folders, and with a copy of one real folder of about 5,000 files. **Nobody has looked at [an Obsidian vault in step](folder.md#an-obsidian-vault) in the Obsidian program yet.**
 - **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
 - **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
 - **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.

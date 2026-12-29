@@ -1,6 +1,8 @@
 # Start
 
-Your first day: from nothing to a small team of AI agents that works with your folder of notes, while you decide in a browser. You type one command. The agents do the rest, and ask you.
+You have a folder of notes, maybe an Obsidian vault, and want agents to look after it. This page is your first day: at its end your notes are pages in a browser, the files are still where they were, and a small team of AI agents works with them while you decide. You type one command. The agents do the rest, and ask you.
+
+For the processes and the docs of a company the way is the same. Then [bring people in](people.md#bring-somebody-in) too.
 
 Only want facts and notes, without agents or a server? Go to [Facts in a folder of notes](facts.md). You have an agent already, and want it to use them? [Teach your agent](your-agent.md).
 
@@ -59,7 +61,7 @@ To try it without notes of your own, type `cargo run -p factkeep-example ../lark
 
 ## 3. Say what comes in, and who works
 
-admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things wait for you under **[Today](today.md)**. Press the name of one, and then **Open**:
+admin asks which parts of the folder may come in, and which agents you want. For an Obsidian vault, read [what comes in and what stays](folder.md#an-obsidian-vault) first. Then two kinds of things wait for you under **[Today](today.md)**. Press the name of one, and then **Open**:
 
 - **"The folder" and its name, with "admin suggested what comes in".** Read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press the button below, such as "Yes, bring these 174 in". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
 - **The name of an agent, with "admin prepared this agent. Is its handbook right?"** There is one for each agent. The handbook says what the agent does, what it asks first and what it never does. Read it, and press "Yes, this is right", or "No" with a reason. No agent starts before your yes. After a "No", tell admin so in its window: nothing wakes it for that.
