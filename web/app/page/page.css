@@ -346,6 +346,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* A finger needs some room above and below the words. It moves nothing in the line. */
+:is(.state, .asks, .old) a,
+.state :is(.lk, .kept) {
+  padding-block: 4px;
+}
 :is(.state, .asks, .old) a,
 .state .lk {
   color: var(--act);

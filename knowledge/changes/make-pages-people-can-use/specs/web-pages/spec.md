@@ -65,6 +65,16 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 - **WHEN** a value changed that an approved page shows, and the page itself did not
 - **THEN** a line says "Out of date", what the page says, and what the newest is, with "Still right"
 
+#### Scenario: The writer of a page marked it as wrong
+- **GIVEN** a page whose writer marked it as wrong, superseded or disputed
+- **WHEN** Ben, who only reads, opens it or an older version with that mark
+- **THEN** a line above the text says so with that word
+
+#### Scenario: The page of a result in doubt asks
+- **GIVEN** a result that was made with a tip, and a person who refused that tip later
+- **WHEN** Ana, who may approve, opens that version, also if there is a newer one
+- **THEN** a line above the text names the tip and asks whether the result still holds
+
 #### Scenario: A person says no
 - **WHEN** Ana presses "No"
 - **THEN** a box in the same place asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
@@ -126,7 +136,7 @@ A press on a row of a table, a board, a list, cards or a calendar SHALL open its
 - **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
 
 ### Requirement: A table has the room that it needs
-A page with a table SHALL take the whole width. Each page in the table MUST have one line, and what is longer is cut. A table that is still wider moves by itself, with a soft edge where more of it is.
+A page with a table SHALL take the whole width. Each page in the table MUST have one line, and what is longer is cut. On a phone it has as many lines as it needs, and nothing is cut. A table that is still wider moves by itself, with a soft edge where more of it is.
 
 #### Scenario: A table of pages with values
 

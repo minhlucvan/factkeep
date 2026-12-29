@@ -103,6 +103,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
           This is version {version}. The newest one is <To to={address(latest)}>version {latest}</To>.
         </p>
       )}
+      {unreadable === undefined && <parts.Marked review={review} />}
       <parts.Warnings review={review} />
       <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
       {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} />}
