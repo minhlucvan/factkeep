@@ -1,8 +1,7 @@
-import { withTitles } from "../comparing/pieces.ts";
 import type { AgentAsks, Alike, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayId, mandateAddress, mandateName, many, plainTitle, sentence } from "../words.ts";
+import { dayId, mandateAddress, mandateName, many, plainTitle, sentence, withTitles } from "../words.ts";
 import { inSentences, isDraft, type Both, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 

@@ -42,6 +42,15 @@ export function placeName(key: string, written?: string | null): string {
   return first === first.toLowerCase() ? large(written) : written;
 }
 
+const WRITTEN = /(?<!!)\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g;
+/** The words with each link that is written as `[[key|words]]` told by the title of its page. If its own words say
+ * something else, the title stands behind them: a yes covers where it leads. */
+export const withTitles = (words: string, titles: Readonly<Record<string, string>>): string =>
+  words.replace(WRITTEN, (_, key: string, own?: string) => {
+    const title = Object.hasOwn(titles, key) ? titles[key]! : placeName(key);
+    return !own || own.trim() === title ? title : `${own.trim()} (${title})`;
+  });
+
 /** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
 export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
 /** A kind of pages. What lies deeper belongs to one, such as the text with which a new page begins. */

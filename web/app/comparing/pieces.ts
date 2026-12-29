@@ -1,5 +1,4 @@
 import type { Block, Mark, Part } from "../../client/shapes.ts";
-import { placeName } from "../words.ts";
 
 /** Some words that all changed or all stayed, with their own looks, and where a link that ends here leads. */
 export type Piece = { from: number; text: string; marks: Mark[]; isIn: boolean; leads: string[] };
@@ -21,15 +20,6 @@ export function piecesOf(text: string, marks: readonly Mark[], parts: readonly P
     };
   });
 }
-
-const WRITTEN = /(?<!!)\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g;
-/** The words with each link that is written as `[[key|words]]` told by the title of its page. If its own words say
- * something else, the title stands behind them: a yes covers where it leads. */
-export const withTitles = (words: string, titles: Readonly<Record<string, string>>): string =>
-  words.replace(WRITTEN, (_, key: string, own?: string) => {
-    const title = Object.hasOwn(titles, key) ? titles[key]! : placeName(key);
-    return !own || own.trim() === title ? title : `${own.trim()} (${title})`;
-  });
 
 export const leadsTo = (marks: readonly Mark[]): ReadonlySet<string> => new Set(marks.flatMap((mark) => (mark[2] === "link" ? [mark[3]] : [])));
 
