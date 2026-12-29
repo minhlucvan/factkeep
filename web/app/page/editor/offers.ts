@@ -1,9 +1,9 @@
-import { manyOf } from "../kind.tsx";
 import type { Editor } from "@tiptap/core";
 
 import type { SignName } from "../../../design/signs.tsx";
 import type { Kinds } from "../../../client/shapes.ts";
 import type { PartOf, Shows } from "../../folder/index.tsx";
+import { manyOf } from "../../words.ts";
 import { putPart, takeOff } from "./adding.ts";
 import { BLOCKS, insert, placeOf, type BlockName } from "./acts.ts";
 import { anywhere, shownIn } from "./tabs.ts";

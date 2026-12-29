@@ -149,3 +149,9 @@ export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined 
 const two = (part: number) => String(part).padStart(2, "0");
 /** The day of this person, as the server writes one. */
 export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+
+/** The name for several of a kind. */
+export function manyOf(name: string): string {
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  return /s$/i.test(name) ? name : `${name}s`;
+}

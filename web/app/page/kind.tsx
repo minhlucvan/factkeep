@@ -5,13 +5,7 @@ import { addressOf } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { folderAddress } from "../questions.ts";
 import { useGoing } from "../using.tsx";
-import { many } from "../words.ts";
-
-/** The name for several of a kind. */
-export function manyOf(name: string): string {
-  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
-  return /s$/i.test(name) ? name : `${name}s`;
-}
+import { many, manyOf } from "../words.ts";
 
 const lookOfKind = (key: string, icon: string | undefined) => lookOf(key, icon === undefined ? {} : { icon });
 
