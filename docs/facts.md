@@ -129,7 +129,7 @@ You can also open a note in an editor and change it. Then commit it with Git. Un
 
 ## Without Git
 
-`factkeep init --store sqlite://facts.db` keeps everything in one file instead. All commands are the same, as [the README](../README.md#start-with-one-agent) shows. Read [how to copy that file](limits.md#sqlite) before you do.
+`factkeep init --store sqlite://facts.db` keeps everything in one file instead. All commands are the same, as [the list of commands](commands.md) shows. Read [how to copy that file](limits.md#sqlite) before you do.
 
 ## Next
 

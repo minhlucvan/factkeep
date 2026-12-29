@@ -49,7 +49,7 @@ async function asks(o, agent) {
   await o.press({ css: '[role=menuitem],[role=menuitemradio],[role=option]', has: agent }, 200);
 }
 /** They say what they want, and give it. */
-async function says(o, words) { await o.press({ css: '[role=dialog] textarea' }, 100); await o.type(words, 22); await o.w(300); await o.still(); await o.press('Give it', 250); }
+async function says(o, words) { await o.press({ css: '[role=dialog] textarea' }, 100); await o.type(words, 22); await o.w(300); await o.still(); await o.calm('Give it'); await o.w(500); }
 /** Asks the program whether the yes on the picture really happened, and whether the page is up to date with it. */
 const counts = (o, key) => o.until('the yes to ' + key + ' counts', async () => { const { review } = await o.world.page(key); return review.standing === 'approved' && !review.moved.length; }, 5000);
 const BUYER = `# buyer
@@ -100,7 +100,7 @@ export const flows = [
         play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1700); await o.still(); } },
       { seconds: 4, words: 'What changed waits for your yes.',
         before: async o => { await o.folder(); await o.open('/today'); await o.see('5 things wait'); },
-        play: async o => { await o.w(500); await o.press({ css: 'main a', has: 'Ardent Cells' }, 300); await o.see('13.20', '.review'); await o.w(1300); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700); await counts(o, CELLS); } },
+        play: async o => { await o.w(500); await o.press({ css: 'main a', has: 'Ardent Cells' }, 300); await o.see('13.20', '.review'); await o.w(1300); await o.still(); await o.calm({ css: '.review button', has: 'Yes' }); await o.w(900); await counts(o, CELLS); } },
     ] },
 
   { id: 'process', first: 'Run a process.', who: 'You say: “Start release 15.”', last: 'Release 15,<br>signed by you.', note: NOTE, needs: ['/v1/do/run.follow'],
@@ -120,7 +120,7 @@ export const flows = [
           await step('builder', 'What is new in release 15', 'One list of all boats, dry or wet.\n', NEWS + '/release-15'); await o.w(900); await o.still();
         } },
       { seconds: 3, words: 'You read it, and sign.',
-        play: async o => { await o.see('sign it'); await o.mouse({ css: 'button', has: 'Yes, sign it' }); await o.w(900); await o.still(); await o.press({ css: 'button', has: 'Yes, sign it' }, 400); await o.w(900); await o.see('All steps are done'); } },
+        play: async o => { await o.see('sign it'); await o.mouse({ css: 'button', has: 'Yes, sign it' }); await o.w(900); await o.still(); await o.calm({ css: 'button', has: 'Yes, sign it' }); await o.see('All steps are done'); await o.w(1100); } },
     ] },
 
   { id: 'vault', isBare: true, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Bring your vault in.', who: 'You paste one line into your agent.', last: 'Your notes are pages.<br>Your files stay where they are.', note: NOTE,
@@ -155,7 +155,7 @@ export const flows = [
     before: async o => { await o.open('/today'); await o.press({ css: 'a', has: 'Members' }, 500); await o.press({ css: 'button', has: 'Invite' }, 300); },
     beats: [
       { seconds: 4, words: 'You say what it should take care of.',
-        play: async o => { await o.press({ css: 'button', has: 'Describe it' }, 300); await o.type('our suppliers', 45); await o.w(300); await o.still(); await o.press({ css: 'button', has: 'Let admin prepare it' }, 300); await o.w(700); } },
+        play: async o => { await o.press({ css: 'button', has: 'Describe it' }, 300); await o.type('our suppliers', 45); await o.w(300); await o.still(); await o.calm({ css: 'button', has: 'Let admin prepare it' }); await o.w(900); } },
       { seconds: 3, words: 'admin writes its handbook. That waits for you.',
         before: async o => { const { world } = o; world.offer('buyer', BUYER); await o.open('/today'); await o.see('1 thing waits'); },
         play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main a', has: 'Look at it' }, 300); await o.press({ css: 'button,a', is: 'Open' }, 300); await o.see('What I never do'); } },
@@ -181,7 +181,7 @@ export const flows = [
       { seconds: 3.4, words: 'You read it, and approve it.',
         before: async o => { await costs(o.world, null, '11.40', '13.20', '36.90', '38.70'); await o.open('/today'); await o.see('What a sensor costs us', 'main'); },
         play: async o => {
-          await o.press({ css: 'main a', has: 'What a sensor costs us' }, 300); await o.see('38.70', '.review'); await o.w(900); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700);
+          await o.press({ css: 'main a', has: 'What a sensor costs us' }, 300); await o.see('38.70', '.review'); await o.w(900); await o.still(); await o.calm({ css: '.review button', has: 'Yes' }); await o.w(700);
           await counts(o, COST); } },
     ] },
 
@@ -190,10 +190,8 @@ export const flows = [
     before: async o => { await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
     beats: [
       { seconds: 4, words: 'You ask on the page of the customer.',
-        play: async o => { await o.w(400); await o.press({ css: 'input[aria-label="Add a comment"]' }, 100); await o.type('@keeper what did we promise them?', 30); await o.still(); await o.key('Enter'); await o.w(400); } },
+        play: async o => { await o.w(400); await o.press({ css: 'input[aria-label="Add a comment"]' }, 100); await o.type('@keeper what did we promise them?', 30); await o.still(); await o.calm(() => o.key('Enter')); await o.w(600); } },
       { seconds: 4.4, words: 'The answer names the pages it is from.', face: true,
-        // The small message of the app would lie over the answer.
-        before: o => o.until('the small message to go', () => o.fr(`return !document.body.innerText.includes('keeper is asked.')`)),
         play: async o => {
           const { world } = o, { held } = await world.does('keeper', 'task.claim', {}), of = async key => ({ key, version: (await world.newest(key)).version });
           await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });

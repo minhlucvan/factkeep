@@ -127,7 +127,9 @@ async function near(t, k = 1.35) {
   await st('near', view.k, view.x, view.y); await w(420);
 }
 async function open(where) { await ev(top, `$('app').src=${J(`http://127.0.0.1:${DOOR}${where}`)}`); await W(250); await until('the page', () => fr(`return document.readyState==='complete'&&document.body.innerText.trim().length>40`)); await W(500); }
-const cuts = []; async function quiet(run) { const a = Date.now() / 1000, got = await run(); cuts.push([a + .1, Date.now() / 1000 - .05]); if (now) now.end += Date.now() - a * 1000; return got; }
+const cuts = []; async function quiet(run) { const a = Date.now() / 1000, got = await run(); while (cuts.at(-1)?.[0] >= a) cuts.pop(); cuts.push([a, Date.now() / 1000 - .05]); if (now) now.end += Date.now() - a * 1000; return got; }
+/** Presses `t`, or does it, and cuts the time in which the small message of the app would lie over the page. */
+async function calm(t) { if (typeof t !== 'function') { await mouse(t); await w(250); } await quiet(async () => { await (typeof t === 'function' ? t() : press(t, 0)); const there = () => fr(`return !!document.querySelector('.toast p')`); for (const most = Date.now() + 2500; !await there() && Date.now() < most;) await W(40); await until('the small message to go', async () => !await there(), 12000); }); }
 async function picture(to) { fs.writeFileSync(to, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
 
 // ---- The flow ----
@@ -140,7 +142,7 @@ async function folder(...lit) {
   } };
   all(world.company, 0); await st('side', SIDE, 'fernhill', rows);
 }
-const o = { folder, world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, until, log };
+const o = { folder, world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, calm, until, log };
 fs.mkdirSync(work + '/run/f', { recursive: true }); for (const f of [pictures, to]) fs.mkdirSync(f, { recursive: true });
 await open('/film-in');
 const missing = []; for (const where of flow.needs ?? []) if (!await world.knows(where)) missing.push(where);
@@ -180,8 +182,11 @@ const film = `${work}/${name}.mp4`, gif = `${to}/${name}.gif`, still = `${to}/${
 ff('-f', 'concat', '-safe', '0', '-i', work + '/list.txt', '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv444p', '-c:v', 'libx264', '-qp', '0', '-preset', 'veryfast', '-an', '-t', (at(end) - start).toFixed(2), film);
 // Nothing is lost before this step: each picture that differs a little from the one before makes the GIF larger.
 // As good as it can be below the limit: first fewer pictures a second, then fewer colours, because a thin line or a small dot loses its colour first.
+// The green dot of "Approved" and the tints are a few points each, and would turn grey. So the palette sees each as a blinking square; the film does not.
+const TINTS = DARK ? ['2f9e5b', 'f0b429', '264232', '4a4020', '1f4346', '263f5e', '4f2f3e', '523a22', '55302b', '7fb0f5'] : ['2f9e5b', 'b26a00', 'dcefdc', 'faefc3', 'd5eeee', 'dbe8f8', 'f8dfe9', 'fbe5d0', 'fbdfdb', '1f5fbf'];
+const squares = TINTS.map((c, i) => `drawbox=x=${i * 60}:y=0:w=60:h=60:color=0x${c}:t=fill:enable='mod(n,2)'`).join(',');
 for (const [fps, colours] of [[15, 128], [12, 128], [10, 128], [10, 112], [10, 80], [8, 48]]) {
-  ff('-i', film, '-vf', `fps=${fps},scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colours}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`, gif);
+  ff('-i', film, '-vf', `fps=${fps},scale=1200:-1:flags=lanczos,split[a][b];[a]${squares},palettegen=max_colors=${colours}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`, gif);
   log(id, `${fps} pictures a second, ${colours} colours: ${(size(gif) / 1e6).toFixed(2)} MB`); if (size(gif) <= MOST) break;
 }
 ff('-ss', (at(face) + .4 - start).toFixed(2), '-i', film, '-frames:v', '1', '-vf', 'scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=200[p];[b][p]paletteuse=dither=none', still);

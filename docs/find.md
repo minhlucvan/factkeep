@@ -2,7 +2,7 @@
 
 **Find** takes you to one page. **The graph** shows how the pages hang together, and what follows if one of them changes.
 
-![The graph of a space, with pages as dots. A red line joins Black Krim and the order for spring, which is out of date](pictures/graph.png)
+![The graph of a space, with pages as dots. A red line joins Red Kuri and the order for spring, which is out of date](pictures/graph.png)
 
 ## Find
 

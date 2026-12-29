@@ -2,7 +2,7 @@
 
 Begin the day here. **Today** shows what waits for you, your tasks, and what went on without you. A number beside it in the side list says how much waits.
 
-![The price of basil would go from 44 to 58. Below it stand Yes, No and Later, and beside it the list of what else waits](pictures/today.png)
+![The price of a kilo of Chioggia would go from 50 to 70. Below it stand Yes, No and Later, and beside it the list of what else waits](pictures/today.png)
 
 ## Go through what waits
 

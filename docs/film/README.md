@@ -18,7 +18,9 @@ node docs/film/film.mjs --program target/debug/factkeep --work target/film
 | `--practice` | A film that the program cannot play yet is no error |
 | `--web WORKTREE` | The screens built in another worktree, on this program. The files are called `-try`, because no program is like that. Never use them |
 
-A GIF is at most 2 MB, and `main` 3 MB. The program tries fewer colours and fewer pictures a second until it fits, and ends with an error if it does not. Then the film needs less movement.
+A GIF is at most 2 MB, and `main` 3 MB. The program tries fewer pictures a second and then fewer colours until it fits, and ends with an error if it does not. Then the film needs less movement.
+
+Waits are cut out of a film, also the seconds in which the small message of the app would lie over text.
 
 ## The invented company
 
