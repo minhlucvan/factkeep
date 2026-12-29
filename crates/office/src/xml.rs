@@ -108,6 +108,8 @@ pub enum Event<'a> {
     /// The end of an element: its family, its name and the bytes of the tag. They are empty after `<c/>`.
     End(Space, &'a str, Range<usize>),
     Text(Cow<'a, str>),
+    /// A comment or an instruction for a program. Only [`Reader::of_all`] gives them.
+    Aside(&'a str),
 }
 
 struct Open<'a> {
@@ -127,11 +129,14 @@ pub struct Reader<'a> {
     /// The last tag was `<c/>`, so its end comes next.
     ends: bool,
     had_root: bool,
+    /// It gives comments and instructions too.
+    tells_all: bool,
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(part: &'a str, text: &'a str) -> Result<Self, Refusal> {
-        let reader = Self {
+    /// A reader that gives everything, for a text that was decoded already. What its head says of its encoding is over.
+    pub fn of_all(part: &'a str, text: &'a str) -> Self {
+        Self {
             part,
             text,
             at: 0,
@@ -139,15 +144,13 @@ impl<'a> Reader<'a> {
             prefixes: vec![("xml", Space::Xml)],
             ends: false,
             had_root: false,
-        };
-        let head = text.strip_prefix("<?xml").and_then(|rest| rest.split_once("?>")).map(|(head, _)| head);
-        if let Some((_, encoding)) = head.and_then(|head| head.split_once("encoding")) {
-            let encoding = encoding.trim_start_matches([' ', '=', '"', '\'']).to_ascii_lowercase();
-            if !encoding.starts_with("utf-8") && !encoding.starts_with("us-ascii") {
-                return Err(reader.broken("it is not written in UTF-8"));
-            }
+            tells_all: true,
         }
-        Ok(reader)
+    }
+
+    pub fn new(part: &'a str, text: &'a str) -> Result<Self, Refusal> {
+        let reader = Self { tells_all: false, ..Self::of_all(part, text) };
+        if says_utf_8(text) { Ok(reader) } else { Err(reader.broken("it is not written in UTF-8")) }
     }
 
     pub fn broken(&self, problem: &str) -> Refusal {
@@ -176,9 +179,15 @@ impl<'a> Reader<'a> {
                 return if whole { Ok(None) } else { Err(self.broken("it ends too early")) };
             }
             if let Some(rest) = rest.strip_prefix("<!--") {
-                self.pass(rest, 4, "-->")?;
+                let aside = self.pass(rest, 4, "-->")?;
+                if self.tells_all {
+                    return Ok(Some(Event::Aside(aside)));
+                }
             } else if let Some(rest) = rest.strip_prefix("<?") {
-                self.pass(rest, 2, "?>")?;
+                let aside = self.pass(rest, 2, "?>")?;
+                if self.tells_all {
+                    return Ok(Some(Event::Aside(aside)));
+                }
             } else if let Some(rest) = rest.strip_prefix("<![CDATA[") {
                 let text = self.pass(rest, 9, "]]>")?;
                 self.check_inside(text)?;
@@ -371,6 +380,14 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Whether the head of a text names UTF-8, or nothing else.
+pub fn says_utf_8(text: &str) -> bool {
+    let head = text.strip_prefix("<?xml").and_then(|rest| rest.split_once("?>")).map(|(head, _)| head);
+    let Some((_, encoding)) = head.and_then(|head| head.split_once("encoding")) else { return true };
+    let encoding = encoding.trim_start_matches([' ', '=', '"', '\'']).to_ascii_lowercase();
+    encoding.starts_with("utf-8") || encoding.starts_with("us-ascii")
+}
+
 fn white(sign: char) -> bool {
     matches!(sign, ' ' | '\t' | '\n' | '\r')
 }
@@ -502,6 +519,7 @@ mod tests {
                     out += &format!("</{name}>");
                 }
                 Event::Text(text) => out += &text,
+                Event::Aside(_) => panic!("nobody asked for these"),
             }
         }
         Ok(out)

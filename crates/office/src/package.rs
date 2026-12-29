@@ -23,6 +23,9 @@ const MOST_PARTS: usize = 10_000;
 /// How many times smaller packing may make a part, once it is larger than 1 MB.
 const MOST_PACKED: usize = 200;
 
+/// Enough bytes to tell a picture from a text.
+const FIRST: usize = 64;
+
 const STORED: usize = 0;
 const DEFLATED: usize = 8;
 /// How hard to pack, from 0 to 10. 6 is what most programs use.
@@ -216,6 +219,36 @@ impl<'a> Package<'a> {
 
     pub fn has(&self, name: &str) -> bool {
         self.by_name.contains_key(&name.to_ascii_lowercase())
+    }
+
+    /// The names that end like a folder and have bytes all the same.
+    pub fn odd_folders(&self) -> impl Iterator<Item = &'a str> {
+        self.parts.iter().filter(|part| part.name.ends_with('/') && part.size > 0).map(|part| part.name)
+    }
+
+    /// What stands beside the parts: all names, the fields that programs add, and remarks.
+    pub fn beside(&self) -> impl Iterator<Item = &'a [u8]> {
+        let bytes = self.bytes;
+        let of_parts = self
+            .parts
+            .iter()
+            .flat_map(move |part| [part.line.start + 46..part.line.end, part.head + 30..part.packed.start]);
+        of_parts.chain([self.list_end + 22..bytes.len()]).filter_map(move |at| bytes.get(at))
+    }
+
+    /// The first bytes of a part, to see what it is. They are few, so nothing is counted.
+    pub fn first_bytes(&self, name: &str) -> Vec<u8> {
+        let part = self.by_name.get(&name.to_ascii_lowercase()).and_then(|index| self.parts.get(*index));
+        let Some(part) = part else { return Vec::new() };
+        let packed = self.bytes.get(part.packed.clone()).unwrap_or_default();
+        if part.method == STORED {
+            return packed.get(..FIRST).unwrap_or(packed).to_vec();
+        }
+        let mut out = vec![0; FIRST.min(part.size)];
+        let flags = TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+        let (_, _, written) = decompress(&mut DecompressorOxide::new(), packed, &mut out, 0, flags);
+        out.truncate(written);
+        out
     }
 
     /// The unpacked bytes of a part.

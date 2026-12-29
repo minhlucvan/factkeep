@@ -1,5 +1,6 @@
 //! Workbooks: setting cells.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use factkeep_contract::CellBlock;
 
 use crate::done::Done;
 use crate::excel::{Book, Found, Listed, Met, walk};
-use crate::look;
+use crate::look::{self, Look};
 use crate::package::Package;
 use crate::relations::{File, links};
 use crate::xml::{Event, Reader, Space, Splice, Tag, can_hold, escaped, keeps_white, spliced};
@@ -21,7 +22,7 @@ const LONGEST: usize = 32_767;
 struct Target<'a> {
     /// Which edit it is, from 0.
     edit: usize,
-    value: &'a Value,
+    value: Cow<'a, Value>,
     before: Option<Content>,
     after: Option<Content>,
     /// It has its place in the new sheet.
@@ -62,10 +63,12 @@ pub fn change<'a>(file: &'a File<'a>, old: Vec<Piece>, edits: &[Edit]) -> Result
         let why = "this workbook asks for a password before it may be changed: change it in Excel";
         return Err(Refusal::Closed(why.into()));
     }
+    let by_name: HashMap<&str, &Listed> = book.sheets.iter().map(|listed| (&*listed.name, listed)).collect();
     let mut by_sheet: HashMap<Arc<str>, BTreeMap<Cell, Target>> = HashMap::new();
     for (edit, given) in edits.iter().enumerate() {
-        let (listed, cell, value) = check(file, &book, given).map_err(|why| why.of(edit, edits.len()))?;
-        let target = Target { edit, value, before: None, after: None, done: false };
+        let (listed, cell, value) =
+            check(file, &book, &by_name, given).map_err(|why| why.of(edit, edits.len()))?;
+        let target = Target { edit, value: Cow::Borrowed(value), before: None, after: None, done: false };
         if by_sheet.entry(listed.name.clone()).or_default().insert(cell, target).is_some() {
             let place = Place::Cell { sheet: listed.name.clone(), cell };
             let why = Refusal::Invalid(format!("{place} is set twice: keep one edit for each cell"));
@@ -151,13 +154,17 @@ pub fn change<'a>(file: &'a File<'a>, old: Vec<Piece>, edits: &[Edit]) -> Result
 }
 
 /// Checks what can be told without looking into the sheet.
-fn check<'a>(file: &File, book: &'a Book, edit: &'a Edit) -> Result<(&'a Listed, Cell, &'a Value), Refusal> {
+fn check<'a>(
+    file: &File,
+    book: &'a Book,
+    by_name: &HashMap<&str, &'a Listed>,
+    edit: &'a Edit,
+) -> Result<(&'a Listed, Cell, &'a Value), Refusal> {
     let Edit::Cell { sheet, cell, value } = edit else { return Err(Refusal::WrongKind(file.kind)) };
-    let listed =
-        book.sheets.iter().find(|listed| *listed.name == **sheet).ok_or_else(|| Refusal::NoSheet {
-            sheet: sheet.clone(),
-            sheets: book.sheets.iter().map(|listed| listed.name.to_string()).collect(),
-        })?;
+    let listed = by_name.get(sheet.as_str()).copied().ok_or_else(|| Refusal::NoSheet {
+        sheet: sheet.clone(),
+        sheets: book.sheets.iter().map(|listed| listed.name.to_string()).collect(),
+    })?;
     let invalid = |why: String| Err(Refusal::Invalid(why));
     if listed.part.is_none() {
         return invalid(format!("`{sheet}` has no cells: name a sheet that has them"));
@@ -264,7 +271,7 @@ impl<'a> Setting<'a> {
             Met::Cell(found) => self.cell(&found)?,
             Met::Row(number, tag, end) => self.row(number, tag, end)?,
             Met::Rows(tag, end) => {
-                let rows = self.new_rows(u32::MAX);
+                let rows = self.new_rows(u32::MAX)?;
                 self.put_in(tag, end, rows);
             }
         }
@@ -313,7 +320,9 @@ impl<'a> Setting<'a> {
         if self.targets.range(row_from(cell)).next().is_some() {
             self.cells.push((cell, found.at.start));
         }
-        let Some(target) = self.targets.get(&cell) else { return Ok(()) };
+        if !self.targets.contains_key(&cell) {
+            return Ok(());
+        }
         let why = if found.filled_by.is_some() {
             "it is part of an array formula"
         } else if formula {
@@ -322,7 +331,9 @@ impl<'a> Setting<'a> {
             "it holds linked data or something else that is not understood here"
         } else {
             let before = self.book.content(self.part, found)?;
-            let after = self.after(target.value, found.look);
+            self.take_as_day(cell, found.look)?;
+            let Some(target) = self.targets.get(&cell) else { return Ok(()) };
+            let after = self.after(&target.value, found.look);
             if before == after {
                 let place = self.place(cell);
                 let why = Refusal::Invalid(format!("{place} holds that already: leave this edit out"));
@@ -330,14 +341,15 @@ impl<'a> Setting<'a> {
             }
             let kept = found.tag.attributes.iter().filter(|one| one.name != "t");
             let kept: String = kept.filter_map(|one| self.text.get(one.at.clone())).collect();
-            let text = self.written(&kept, target.value);
+            let text = self.written(&kept, &target.value);
             self.splices.push(Splice { at: found.at.clone(), text });
             if let Some(target) = self.targets.get_mut(&cell) {
                 (target.before, target.after, target.done) = (before, after, true);
             }
             return Ok(());
         };
-        Err(self.refuse(target.edit, cell, why))
+        let edit = self.targets.get(&cell).map(|target| target.edit).unwrap_or_default();
+        Err(self.refuse(edit, cell, why))
     }
 
     /// Takes out what a formula gave before. It could be wrong now.
@@ -355,6 +367,25 @@ impl<'a> Setting<'a> {
             self.splices.push(Splice { at: kind.at.clone(), text: String::new() });
         }
         self.results_removed += 1;
+        Ok(())
+    }
+
+    /// A day such as `2026-05-03` becomes the number of that day, if the cell shows dates. All other words stay words.
+    fn take_as_day(&mut self, cell: Cell, look: Option<usize>) -> Result<(), Refusal> {
+        let (place, since_1904) = (self.place(cell), self.book.since_1904);
+        let Look::Date { day: true, .. } = self.book.look(look) else { return Ok(()) };
+        let Some(target) = self.targets.get_mut(&cell) else { return Ok(()) };
+        let Value::Words(words) = &*target.value else { return Ok(()) };
+        let Some(day) = look::day(words) else { return Ok(()) };
+        let first = if since_1904 { "1904-01-01" } else { "1900-03-01" };
+        let Some(number) = look::counted(day, since_1904) else {
+            let why = Refusal::Invalid(format!(
+                "{place} shows a date, and Excel counts the days of this workbook reliably only from {first}, so \
+                 {words} cannot stand there: give a later day, or a cell that shows no date"
+            ));
+            return Err(why.of(target.edit, self.edits));
+        };
+        target.value = Cow::Owned(Value::Number(number));
         Ok(())
     }
 
@@ -385,22 +416,23 @@ impl<'a> Setting<'a> {
     }
 
     /// Writes a cell that was not there, in the look of its row or column.
-    fn new_cell(&mut self, cell: Cell, of_row: Option<usize>) -> String {
+    fn new_cell(&mut self, cell: Cell, of_row: Option<usize>) -> Result<String, Refusal> {
         let of_column =
             self.columns.iter().find(|(first, last, _)| (*first..=*last).contains(&cell.column()));
         let look = of_row.or(of_column.map(|(.., look)| *look)).filter(|look| *look != 0);
-        let Some(target) = self.targets.get(&cell) else { return String::new() };
-        let after = self.after(target.value, look);
+        self.take_as_day(cell, look)?;
+        let Some(target) = self.targets.get(&cell) else { return Ok(String::new()) };
+        let after = self.after(&target.value, look);
         let look = look.map(|look| format!(" s=\"{look}\"")).unwrap_or_default();
-        let text = self.written(&format!(" r=\"{cell}\"{look}"), target.value);
+        let text = self.written(&format!(" r=\"{cell}\"{look}"), &target.value);
         if let Some(target) = self.targets.get_mut(&cell) {
             (target.after, target.done) = (after, true);
         }
-        text
+        Ok(text)
     }
 
     fn row(&mut self, number: u32, tag: &Tag, end: Range<usize>) -> Result<(), Refusal> {
-        let rows = self.new_rows(number);
+        let rows = self.new_rows(number)?;
         self.last_row = number;
         if !rows.is_empty() {
             self.splices.push(Splice { at: tag.at.start..tag.at.start, text: rows });
@@ -425,7 +457,7 @@ impl<'a> Setting<'a> {
         }
         let mut last = String::new();
         for cell in missing {
-            let text = self.new_cell(cell, look);
+            let text = self.new_cell(cell, look)?;
             match cells.iter().find(|(known, _)| *known > cell) {
                 Some((_, at)) => self.splices.push(Splice { at: *at..*at, text }),
                 None => last += &text,
@@ -446,14 +478,14 @@ impl<'a> Setting<'a> {
     }
 
     /// Writes the rows before this one that were not there.
-    fn new_rows(&mut self, before: u32) -> String {
+    fn new_rows(&mut self, before: u32) -> Result<String, Refusal> {
         let mut rows: BTreeMap<u32, String> = BTreeMap::new();
         for cell in self.missing(self.last_row + 1, before - 1) {
-            let text = self.new_cell(cell, None);
+            let text = self.new_cell(cell, None)?;
             *rows.entry(cell.row()).or_default() += &text;
         }
         let p = &self.prefix;
-        rows.iter().map(|(row, cells)| format!("<{p}row r=\"{row}\">{cells}</{p}row>")).collect()
+        Ok(rows.iter().map(|(row, cells)| format!("<{p}row r=\"{row}\">{cells}</{p}row>")).collect())
     }
 
     /// Puts text at the end of an element, also if that is written as `<row/>`.

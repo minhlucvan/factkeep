@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use factkeep_office::{Kind, Refusal, Value, card, change, read};
 use files::{Parts, document, presentation, sales, set, shape, words, workbook};
 
-const LARGE: usize = 60_000;
+/// Enough cells to need the turn of a large file.
+const LARGE: usize = 180_000;
 
 fn too_large(parts: &Parts) {
     let bytes = parts.pack();
@@ -81,22 +82,22 @@ fn large(cells: usize) -> Parts {
 /// Scenario: office-files: Two large files
 #[test]
 fn large_files_are_read_one_after_the_other() {
-    let bytes = large(LARGE * 5).pack();
+    let bytes = large(LARGE).pack();
     let all: Vec<_> = thread::scope(|scope| {
         let edit = |value: f64| {
             let edits = [set("May", "A1", Value::Number(value))];
             change(&bytes, &edits).unwrap().places[0].after.clone().unwrap().to_string()
         };
-        let working: Vec<_> = (0..4).map(|value| scope.spawn(move || edit(f64::from(value)))).collect();
+        let working: Vec<_> = (0..2).map(|value| scope.spawn(move || edit(f64::from(value)))).collect();
         working.into_iter().map(|one| one.join().unwrap()).collect()
     });
-    assert_eq!(all, ["0", "1", "2", "3"]);
+    assert_eq!(all, ["0", "1"]);
 }
 
 /// Scenario: office-files: A small file beside a large one
 #[test]
 fn a_small_file_does_not_wait_for_a_large_one() {
-    let bytes = large(LARGE * 5).pack();
+    let bytes = large(LARGE).pack();
     let (done, wait) = mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(|| {
@@ -120,4 +121,92 @@ fn an_ordinary_large_file_still_works() {
     let parts = document(&format!("<w:p><w:r><w:t>40 boxes</w:t></w:r></w:p>{}", row.repeat(50_000)));
     let done = change(&parts.pack(), &[words("40 boxes", "55 boxes")]).unwrap();
     assert_eq!(done.places[0].after.as_ref().unwrap().to_string(), "55 boxes");
+}
+
+/// How long reading takes where nothing but the number of things is large.
+fn soon(what: &str, parts: &Parts) -> Result<usize, Refusal> {
+    let bytes = parts.pack();
+    let start = Instant::now();
+    let read = read(&bytes).map(|reading| reading.card.sheets.len() + reading.text.len());
+    // A build for tests is some ten times slower.
+    let most = if cfg!(debug_assertions) { 20 } else { 2 };
+    assert!(start.elapsed() < Duration::from_secs(most), "{what} took {:?}", start.elapsed());
+    read
+}
+
+/// Scenario: office-files: A small file with very many things
+#[test]
+fn many_things_take_no_long_time() {
+    const MANY: usize = 100_000;
+    let many = |one: &dyn Fn(usize) -> String| (0..MANY).map(one).collect::<String>();
+    let link = |kind: &str, target: &str| {
+        many(&|n| {
+            format!(
+                "<Relationship Id=\"m{n}\" Type=\"/{kind}\" Target=\"{}\"/>",
+                target.replace('#', &n.to_string())
+            )
+        }) + "</Relationships>"
+    };
+    let list = "xl/_rels/workbook.xml.rels";
+    let sheets = |id: &dyn Fn(usize) -> String| {
+        many(&|n| format!("<sheet name=\"s{n}\" r:id=\"{}\"/>", id(n))) + "</sheets>"
+    };
+
+    let one_link = workbook(&[]).replaced("xl/workbook.xml", "</sheets>", &sheets(&|_| "s1".into()));
+    assert_eq!(soon("sheets", &one_link), Ok(MANY));
+    // Each has a link and a part of its own, and the parts are not there.
+    let own_links = workbook(&[])
+        .replaced("xl/workbook.xml", "</sheets>", &sheets(&|n| format!("m{n}")))
+        .replaced(list, "</Relationships>", &link("worksheet", "worksheets/s#.xml"));
+    soon("sheets with links", &own_links).unwrap_err();
+    let names = many(&|n| format!("<definedName name=\"n{n}\">May!$B$7</definedName>")) + "</definedNames>";
+    soon("names", &workbook(&[]).replaced("xl/workbook.xml", "</definedNames>", &names)).unwrap();
+
+    let slide = shape("", &["<a:r><a:t>a</a:t></a:r>"]);
+    let show = many(&|n| format!("<p:sldId r:id=\"m{n}\"/>")) + "</p:sldIdLst>";
+    let slides = presentation(&[&slide]).replaced("ppt/presentation.xml", "</p:sldIdLst>", &show).replaced(
+        "ppt/_rels/presentation.xml.rels",
+        "</Relationships>",
+        &link("slide", "slides/s#.xml"),
+    );
+    soon("slides", &slides).unwrap_err();
+
+    let plan = "<w:p><w:r><w:t>a</w:t></w:r></w:p>";
+    let headers = document(plan).with("word/h.xml", files::story("hdr", plan)).replaced(
+        "word/_rels/document.xml.rels",
+        "</Relationships>",
+        &link("header", "h.xml"),
+    );
+    assert_eq!(soon("headers", &headers), Ok(2));
+    let mark = |kind: &str| format!("<w:r><w:fldChar w:fldCharType=\"{kind}\"/></w:r>");
+    let open = [mark("begin"), mark("separate"), "<w:r><w:t>a</w:t></w:r>".into()].concat();
+    let fields = format!("<w:p>{}{}</w:p>", open.repeat(MANY / 2), mark("end").repeat(MANY / 2));
+    assert_eq!(soon("fields", &document(&fields)), Ok(1));
+}
+
+/// Many slides and sheets that are really there.
+#[test]
+fn many_parts_take_no_long_time() {
+    let sheets: Vec<String> = (0..4_000).map(|n| format!("s{n}")).collect();
+    let sheets: Vec<(&str, &str)> = sheets.iter().map(|name| (name.as_str(), "<sheetData/>")).collect();
+    assert_eq!(soon("sheets", &workbook(&sheets)), Ok(4_000));
+    let slide = shape("", &["<a:r><a:t>a</a:t></a:r>"]);
+    assert_eq!(soon("slides", &presentation(&vec![slide.as_str(); 4_000])), Ok(4_000));
+}
+
+/// Scenario: office-files: Too many edits at once
+#[test]
+fn very_many_edits_are_refused() {
+    let edits: Vec<_> = (0..201).map(|n| set("May", &format!("C{}", n + 1), Value::Number(1.0))).collect();
+    let bytes = sales().pack();
+    assert!(files::refusal(change(&bytes, &edits).map(drop)).contains("at most 200"));
+    change(&bytes, &edits[..200]).unwrap();
+}
+
+#[test]
+fn a_refusal_names_only_some_sheets() {
+    let names: Vec<String> = (0..500).map(|n| format!("sheet{n}")).collect();
+    let sheets: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "<sheetData/>")).collect();
+    let refusal = files::refused(&workbook(&sheets), &[set("May", "A1", Value::Number(1.0))]);
+    assert!(refusal.ends_with("sheet18, sheet19 and 480 others"), "{refusal}");
 }

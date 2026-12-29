@@ -64,7 +64,7 @@ Both are pure Rust, with no C. `miniz_oxide` forbids `unsafe` code.
 
 ## Limits
 
-64 MB as a file, 128 MB of counted text in memory with one large file at a time (above 16 MB counted), 256 MB unpacked in all, 10,000 parts, 200 times smaller by packing for a part above 1 MB, 256 levels of XML, 128 attributes on one tag, 256 prefixes at one time. They are constants. They become a setting when a second real use needs it.
+64 MB as a file, 128 MB of counted text in memory with one large file at a time (above 16 MB counted), four small files at one time, four that wait for the large one, ten seconds of waiting, 200 edits in one change, 256 MB unpacked in all, 10,000 parts, 200 times smaller by packing for a part above 1 MB, 256 levels of XML, 128 attributes on one tag, 256 prefixes at one time. They are constants. They become a setting when a second real use needs it.
 
 ZIP64, parts with a password, other packings than DEFLATE, several disks, bytes before the first part or between parts, and overlapping parts are refused. So are document types and any encoding but UTF-8.
 

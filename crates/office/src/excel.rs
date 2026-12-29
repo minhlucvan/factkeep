@@ -1,6 +1,6 @@
 //! Workbooks: reading cells.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use factkeep_contract::CellBlock;
 
 use crate::look::{self, Look};
 use crate::package::Package;
-use crate::relations::{File, links};
+use crate::relations::{File, Link, links};
 use crate::xml::{Event, Reader, Space, Tag};
 use crate::{Card, Cell, Content, Piece, Place, Reading, Refusal, Sheet};
 
@@ -53,6 +53,12 @@ impl Book {
         };
         let mut reader = Reader::new(&file.main, &text)?;
         let mut sheets: Vec<Listed> = Vec::new();
+        // There can be very many sheets and links, so nothing here goes through all of them for each.
+        let mut by_id: HashMap<&str, &Link> = HashMap::new();
+        for link in &links {
+            by_id.entry(&link.id).or_insert(link);
+        }
+        let (mut names, mut parts) = (HashSet::new(), HashSet::new());
         let (mut since_1904, mut closed) = (false, false);
         // The mark comes behind these, in the order that Excel demands.
         let before = ["sheets", "functionGroups", "externalReferences", "definedNames"];
@@ -74,19 +80,17 @@ impl Book {
                 "fileSharing" => closed = tag.find("hashValue").or(tag.find("reservationPassword")).is_some(),
                 "sheet" => {
                     let link = tag.get_in(Space::Link, "id");
-                    let link = links.iter().find(|known| Some(&known.id) == link.as_ref());
+                    let link = link.and_then(|id| by_id.get(id.as_str()));
                     let link = link.ok_or_else(|| reader.broken("a sheet leads to no part"))?;
                     let name = tag.get("name").ok_or_else(|| reader.broken("a sheet has no name"))?;
                     let part = if link.kind == "worksheet" { Some(link.part()?) } else { None };
-                    let twice = |known: &&Listed| {
-                        part.is_some()
-                            && known.part.as_ref().map(|part| part.to_ascii_lowercase())
-                                == part.as_ref().map(|part| part.to_ascii_lowercase())
-                    };
-                    if sheets.iter().find(twice).is_some() {
+                    // Its name is kept three times, and its part too.
+                    let words = 3 * (name.len() + part.as_ref().map_or(0, String::len));
+                    file.package.room.take_one::<(Listed, Sheet, [String; 4])>(words)?;
+                    if part.as_ref().is_some_and(|part| !parts.insert(part.to_ascii_lowercase())) {
                         return Err(reader.broken("two sheets are one part"));
                     }
-                    if sheets.iter().any(|known| *known.name == *name) {
+                    if !names.insert(name.clone()) {
                         return Err(reader.broken("two sheets have the same name"));
                     }
                     sheets.push(Listed {

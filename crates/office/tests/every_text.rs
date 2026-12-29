@@ -96,9 +96,104 @@ fn a_key_in_a_hidden_corner_is_found() {
         "<drawing",
         &format!("<headerFooter><oddHeader>{KEY}</oddHeader></headerFooter><drawing"),
     ));
-    found(&sales().with("xl/drawings/vmlDrawing1.vml", format!("<div><br>{KEY}</div>")));
-    let wide: Vec<u8> = format!("\u{FEFF}<a>{KEY}</a>").encode_utf16().flat_map(u16::to_le_bytes).collect();
-    found(&sales().with("customXml/item2.xml", wide));
+}
+
+fn wide(text: &str, two: fn(u16) -> [u8; 2]) -> Vec<u8> {
+    text.encode_utf16().flat_map(two).collect()
+}
+
+/// Scenario: office-files: A key between the words
+#[test]
+fn a_key_that_no_reader_of_xml_gives_is_found() {
+    let with = |xml: String| sales().with("customXml/item2.xml", xml);
+    found(&with(format!("<a><!-- the old one: {KEY} --></a>")));
+    found(&with(format!("<!--{KEY}--><a/>")));
+    found(&with(format!("<a/><!--{KEY}-->")));
+    found(&with(format!("<a><?keep {KEY}?></a>")));
+    found(&with(format!("<a><{KEY}/></a>")));
+    found(&with(format!("<a {KEY}=\"\"/>")));
+    found(&with(format!("<a xmlns:{KEY}=\"\"/>")));
+    found(&with(format!("<a><![CDATA[{KEY}]]></a>")));
+    // A comment inside of the words does not part them.
+    let (first, second) = KEY.split_at(9);
+    found(&with(format!("<a>{first}<!-- x -->{second}</a>")));
+    found(&sales().with(&format!("customXml/{KEY}.xml"), "<a/>"));
+    found(&sales().with(&format!("{KEY}/"), ""));
+
+    let find = |bytes: &[u8]| {
+        let mut found = false;
+        every_text(bytes, &mut |text| found |= looks_like_a_key(text)).unwrap();
+        found
+    };
+    // The remark of the whole package, as `zip -z` writes it.
+    let mut bytes = sales().pack();
+    let end = bytes.len();
+    assert!(!find(&bytes));
+    bytes[end - 2] = KEY.len() as u8;
+    bytes.extend(KEY.bytes());
+    assert!(find(&bytes));
+}
+
+/// Scenario: office-files: A part in UTF-16
+#[test]
+fn a_part_in_utf_16_is_read_like_any_other() {
+    let runs = split("<r><t>", "</t></r>");
+    let head = "<?xml version=\"1.0\" encoding=\"UTF-16\" standalone=\"yes\"?>";
+    let text = format!("{head}<comments><text>{runs}</text></comments>");
+    for bytes in [
+        wide(&format!("\u{FEFF}{text}"), u16::to_le_bytes),
+        wide(&format!("\u{FEFF}{text}"), u16::to_be_bytes),
+        wide(&text, u16::to_le_bytes),
+        wide(&text, u16::to_be_bytes),
+    ] {
+        found(&sales().with("xl/comments1.xml", bytes));
+    }
+    // The mark at the beginning of UTF-8 is no fault either.
+    found(&sales().with("xl/comments1.xml", format!("\u{FEFF}<text>{runs}</text>")));
+    let mut half = wide(&format!("\u{FEFF}<a/>"), u16::to_le_bytes);
+    half.push(b'<');
+    assert_eq!(look(&sales().with("xl/comments1.xml", half)), (false, vec!["xl/comments1.xml".into()]));
+}
+
+/// Scenario: office-files: A part that is no good XML
+#[test]
+fn a_part_that_was_only_looked_over_raw_is_named() {
+    let runs = split("<r><t>", "</t></r>");
+    for (text, seen) in [
+        (format!("<div><br>{KEY}</div>"), true),
+        (format!("<text>{runs}"), false),
+        // These bytes mean something else in the encoding that they name.
+        (format!("<?xml version=\"1.0\" encoding=\"ISO-2022-JP\"?><text>{runs}</text>"), false),
+        ("just words".to_owned(), false),
+    ] {
+        let parts = sales().with("xl/drawings/vmlDrawing1.vml", text.clone());
+        assert_eq!(look(&parts), (seen, vec!["xl/drawings/vmlDrawing1.vml".into()]), "{text}");
+    }
+    // A folder has no bytes. One that has some is no folder.
+    let parts = sales().with("xl/media/", "").with("xl/odd/", "words");
+    assert_eq!(look(&parts).1, ["xl/odd/"]);
+}
+
+/// Scenario: office-files: A text with the name of a picture
+#[test]
+fn a_text_that_is_called_a_picture_is_looked_over() {
+    let runs = split("<r><t>", "</t></r>");
+    found(&sales().with("xl/media/image1.png", format!("<text>{runs}</text>")));
+    let parts = sales().with("xl/media/image1.png", format!("password: {KEY}"));
+    assert_eq!(look(&parts), (true, vec!["xl/media/image1.png".into()]));
+    let nested = sales()
+        .with("xl/media/image1.png", document(&format!("<w:p><w:r><w:t>{KEY}</w:t></w:r></w:p>")).pack());
+    found(&nested);
+    let long = "é".repeat(200);
+    let parts = sales().with("xl/printerSettings/printerSettings1.bin", format!("a{long}{KEY}"));
+    assert!(look(&parts).0);
+    // Real ones pass, also if their first bytes say little.
+    let jpeg = *b"\xFF\xD8\xFF\xE0\0\x10JFIF";
+    let parts = sales()
+        .with("xl/media/a.jpeg", jpeg)
+        .with("xl/media/b.GIF", *b"GIF89a\x01\0\x01\0")
+        .with("xl/media/c.emf", "");
+    assert_eq!(look(&parts), (false, vec![]));
 }
 
 /// Scenario: office-files: A password beside its name
@@ -127,7 +222,7 @@ fn a_part_that_cannot_be_looked_into_is_named() {
         .with("xl/embeddings/oleObject1.bin", *old)
         .with("xl/embeddings/broken.xlsx", broken)
         .with("xl/media/image1.PNG", *b"\x89PNG\xFF")
-        .with("xl/fonts/font1.odttf", *b"\xFF\xFE\xFD")
+        .with("xl/fonts/font1.odttf", *b"\xFE\x01\xFD")
         .with("xl/printerSettings/printerSettings1.bin", *b"\0\xFF\xFE");
     let unseen = look(&parts).1;
     assert_eq!(unseen, ["xl/vbaProject.bin", "xl/embeddings/oleObject1.bin", "xl/embeddings/broken.xlsx"]);

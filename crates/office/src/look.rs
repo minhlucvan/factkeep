@@ -106,6 +106,27 @@ fn date(days: i64) -> String {
     format!("{:04}-{month:02}-{day:02}", era * 400 + year + next)
 }
 
+/// The day that these words name, as [`date`] counts it. `None` if they are not exactly one real day such as
+/// `2026-05-03`.
+pub fn day(words: &str) -> Option<i64> {
+    let shape = words.bytes().map(|byte| if byte.is_ascii_digit() { b'0' } else { byte });
+    if !shape.eq(*b"0000-00-00") {
+        return None;
+    }
+    let part = |at| words.get(at).and_then(|part: &str| part.parse::<i64>().ok());
+    let (year, month, day) = (part(0..4)?, part(5..7)?, part(8..10)?);
+    let (year, month) = if month < 3 { (year - 1, month + 9) } else { (year, month - 3) };
+    let days = 365 * year + year / 4 - year / 100 + year / 400 + (153 * month + 2) / 5 + day - 1 - 693_899;
+    // A day that no calendar has, such as February 30, comes back as another one.
+    (year >= 0 && date(days) == words).then_some(days)
+}
+
+/// The number that Excel has for a day. `None` before the first day that it counts as everybody else does.
+pub fn counted(day: i64, since_1904: bool) -> Option<f64> {
+    let (first, begin) = if since_1904 { (1462, 1462) } else { (61, 0) };
+    (day >= first).then_some((day - begin) as f64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,6 +176,20 @@ mod tests {
         assert_eq!(shown(0.0, day, true), "1904-01-01");
         // The last half second of a day belongs to the next one.
         assert_eq!(shown(61.999_999, Look::built_in(22), false), "1900-03-02 00:00:00");
+    }
+
+    #[test]
+    fn every_day_reads_back_as_it_was_written() {
+        for days in 61..=2_958_465 {
+            assert_eq!(day(&date(days)), Some(days));
+        }
+        for words in
+            ["2026-02-29", "1900-02-29", "2026-00-10", "2026-01-00", "2026-04-31", "0000-02-29", "2026-05-3x"]
+        {
+            assert_eq!(day(words), None, "{words}");
+        }
+        assert_eq!((counted(60, false), counted(61, false)), (None, Some(61.0)));
+        assert_eq!((counted(1461, true), counted(1462, true)), (None, Some(0.0)));
     }
 
     #[test]

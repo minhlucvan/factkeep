@@ -82,6 +82,10 @@ A cell SHALL take a number, words or nothing, and keep its look. Only the parts 
 - **WHEN** one cell is set to words with `<`, `&` and spaces around them, and another to nothing
 - **THEN** the first reads exactly these words, and the second is empty and keeps its look
 
+#### Scenario: A day in a cell that shows dates
+- **WHEN** a cell that shows dates is set to exactly one real day, such as `2026-05-03`, also in a workbook that counts from 1904
+- **THEN** it holds this day as a date, and the answer says so. All other words stay words, also there, and a day before Excel counts reliably is refused
+
 ### Requirement: No old result stays after a change
 When a cell changes, the kept result of every formula on every sheet SHALL be taken out, and the workbook SHALL ask Excel to calculate when it opens. A workbook without formulas MUST keep its list of sheets as it is.
 
@@ -168,8 +172,16 @@ The size, the number of parts, the compression and the depth SHALL have hard lim
 - **WHEN** a file of a few kilobytes has one long text that thousands of cells share, or an endless row of empty paragraphs
 - **THEN** it is refused before the memory is used, and the refusal says that it can still be stored whole
 
+#### Scenario: A small file with very many things
+- **WHEN** a file names 100,000 sheets, slides, headers, names or open fields
+- **THEN** it is read or refused within two seconds
+
+#### Scenario: Too many edits at once
+- **WHEN** one change has more than 200 edits
+- **THEN** it is refused before the file is opened
+
 ### Requirement: One large file at a time
-A file that needs much memory SHALL wait until no other such file is read or changed. A small file MUST NOT wait for it.
+A file that needs much memory SHALL wait until no other such file is read or changed. A small file MUST NOT wait for it, and only a few small ones SHALL be worked on at one time. Nobody SHALL wait longer than some seconds.
 
 #### Scenario: A small file beside a large one
 - **WHEN** a large file is being read and somebody reads a small one
@@ -178,6 +190,14 @@ A file that needs much memory SHALL wait until no other such file is read or cha
 #### Scenario: Two large files
 - **WHEN** two large files are read at the same moment
 - **THEN** one is read after the other, and both are read right
+
+#### Scenario: Nobody waits for ever
+- **WHEN** a file waited ten seconds for its turn, or too many wait already
+- **THEN** it is refused, and the refusal says that others are being worked on and to try again
+
+#### Scenario: Many small files at once
+- **WHEN** four small files are being read and a fifth one comes
+- **THEN** it waits for its turn
 
 ### Requirement: Every word can be looked over
 A program that looks for keys SHALL get every text of a file, also of comments, charts, notes, hidden parts, words that a tracked change took out, and files inside of the file. A part that cannot be looked into MUST be named, so that the file can be held back with this reason. Words that Office split MUST come in one piece, and the cells of a row in one line.
@@ -197,3 +217,19 @@ A program that looks for keys SHALL get every text of a file, also of comments, 
 #### Scenario: A part that nobody can look into
 - **WHEN** a file holds macros or an embedded thing of another program
 - **THEN** that part is named, and pictures and fonts are not
+
+#### Scenario: A key between the words
+- **WHEN** a key stands in a comment of the XML, in an instruction, in a name, or in the remark of the package
+- **THEN** the key is found
+
+#### Scenario: A part in UTF-16
+- **WHEN** a part is written in UTF-16, with or without its mark, and a key in it is split over two runs
+- **THEN** the key is found
+
+#### Scenario: A part that is no good XML
+- **WHEN** a part holds text that cannot be read as XML
+- **THEN** the text is looked over as it stands, and the part is named, because split words could not be joined
+
+#### Scenario: A text with the name of a picture
+- **WHEN** a text is called `image1.png`
+- **THEN** it is looked over like any other text

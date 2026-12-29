@@ -1,5 +1,7 @@
 //! Which part belongs to which, and what kind of file it is.
 
+use std::collections::HashSet;
+
 use crate::package::Package;
 use crate::reading::OutsideLink;
 use crate::room::Room;
@@ -126,6 +128,7 @@ impl<'a> File<'a> {
 
     /// The parts that may hold words, without those that were read and those that only say how things look.
     pub fn not_read(&self, read: &[String]) -> Vec<String> {
+        let read: HashSet<String> = read.iter().map(|name| name.to_ascii_lowercase()).collect();
         let looks = [
             "styles",
             "settings",
@@ -144,7 +147,7 @@ impl<'a> File<'a> {
                 || name.contains("/theme/")
                 || name.contains("/printerSettings/")
                 || file.strip_suffix(".xml").is_some_and(|file| looks.contains(&file))
-                || read.iter().any(|read| read.eq_ignore_ascii_case(name))
+                || read.contains(&name.to_ascii_lowercase())
         };
         self.package.names().filter(|name| !known(name)).map(str::to_owned).collect()
     }
@@ -160,6 +163,7 @@ fn types(package: &Package) -> Result<Vec<(String, String)>, Refusal> {
         if let (true, Some(name), Some(kind)) =
             (tag.is(Space::Types, "Override"), tag.get("PartName"), tag.get("ContentType"))
         {
+            package.room.take_one::<(String, String)>(name.len() + kind.len())?;
             types.push((name.trim_start_matches('/').to_owned(), kind));
         }
     }

@@ -61,11 +61,16 @@ pub use refusal::Refusal;
 use relations::File;
 use room::{Room, Turn};
 
+/// How many edits one change takes. Each looks at everything that a sheet closes.
+const MOST_EDITS: usize = 200;
+
 /// Reads the card and the text of a file.
 ///
-/// As for all functions here, a large file waits until no other large one is worked on. Call it where a thread may wait.
+/// As for all functions here that take the bytes of a file, only one large file and a few small ones are worked on at
+/// one time in the whole program. The next one waits up to ten seconds, and is then refused with [`Refusal::Busy`]. So
+/// call them where a thread may wait.
 pub fn read(bytes: &[u8]) -> Result<Reading, Refusal> {
-    read_in(bytes, &Room::new(&Turn::default()))
+    read_in(bytes, &Room::new(&Turn::begin()?))
 }
 
 fn read_in(bytes: &[u8], room: &Room) -> Result<Reading, Refusal> {
@@ -90,8 +95,13 @@ fn read_file(file: &File) -> Result<Reading, Refusal> {
 }
 
 /// Reads the card of a file. A file that cannot be read has a card too, which gives the reason.
+///
+/// If the reason is [`Refusal::Busy`], it says nothing about the file: do not keep the card.
 pub fn card(bytes: &[u8]) -> Card {
-    let turn = Turn::default();
+    let turn = match Turn::begin() {
+        Ok(turn) => turn,
+        Err(refusal) => return Card { unreadable: Some(refusal), ..Card::default() },
+    };
     let room = Room::new(&turn);
     let file = match File::open(bytes, &room) {
         Ok(file) => file,
@@ -114,7 +124,13 @@ pub fn change(bytes: &[u8], edits: &[Edit]) -> Result<Changed, Refusal> {
     if edits.is_empty() {
         return Err(Refusal::Invalid("there is no edit: say what to change".into()));
     }
-    let turn = Turn::default();
+    if edits.len() > MOST_EDITS {
+        return Err(Refusal::Invalid(format!(
+            "there are {} edits, and one change takes at most {MOST_EDITS}: make several changes",
+            edits.len()
+        )));
+    }
+    let turn = Turn::begin()?;
     let room = Room::new(&turn);
     let file = File::open(bytes, &room)?;
     if file.signed {
@@ -136,6 +152,8 @@ pub fn change(bytes: &[u8], edits: &[Edit]) -> Result<Changed, Refusal> {
 fn read_back(bytes: &[u8], expected: &[Piece], turn: &Turn) -> Result<(), Refusal> {
     match read_in(bytes, &Room::new(turn)) {
         Ok(reading) if reading.text == expected => Ok(()),
+        // It grew over a limit, or others came first. That is no mistake of ours.
+        Err(why @ (Refusal::Busy | Refusal::TooLarge(_))) => Err(why),
         _ => Err(Refusal::ReadBack),
     }
 }
@@ -147,7 +165,7 @@ mod tests {
     #[test]
     fn a_file_that_reads_otherwise_is_never_given_back() {
         let bytes = include_bytes!("../tests/files/streamed.docx");
-        let (mut text, turn) = (read(bytes).unwrap().text, Turn::default());
+        let (mut text, turn) = (read(bytes).unwrap().text, Turn::begin().unwrap());
         assert_eq!(read_back(bytes, &text, &turn), Ok(()));
         assert_eq!(read_back(&bytes[1..], &text, &turn), Err(Refusal::ReadBack));
         text.pop();

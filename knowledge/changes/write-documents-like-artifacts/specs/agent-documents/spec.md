@@ -43,6 +43,14 @@ A read SHALL name the parts of a document first, and give a part by its address.
 - **WHEN** an agent asks for `B7` without a sheet, for lines 9 to 3, or for a cell that no sheet has
 - **THEN** it is refused, and the answer shows how each kind of part is named
 
+#### Scenario: A heading that is there twice
+- **WHEN** an agent asks for `# Prices` and two headings have these words
+- **THEN** it is refused, and the answer names the lines of each, so that the agent can ask for lines
+
+#### Scenario: Lines behind the end
+- **WHEN** an agent asks for lines 380 to 500 of a text with 400 lines, or for lines 500 to 600
+- **THEN** it gets lines 380 to 400 with their numbers, and the second is refused with the number of lines
+
 ### Requirement: An edit says one thing
 An edit SHALL either put new words for old ones or set one cell. What a cell cannot take as it is meant MUST be refused.
 

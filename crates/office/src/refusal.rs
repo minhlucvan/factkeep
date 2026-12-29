@@ -27,6 +27,11 @@ pub enum Refusal {
     /// It is over a limit.
     #[error("this file is too large to look into: {0}. It can still be stored and downloaded whole")]
     TooLarge(String),
+    /// Others are worked on right now. The file may be a good one.
+    #[error(
+        "other Office files are being worked on, and this one waited too long: try again in some seconds"
+    )]
+    Busy,
     /// It is signed.
     #[error(
         "this file is signed, and a change would break the signature: take the signature off in Office first"
@@ -38,7 +43,7 @@ pub enum Refusal {
     )]
     WrongKind(Kind),
     /// The workbook has no such sheet.
-    #[error("there is no sheet `{sheet}`: use one of {}", .sheets.join(", "))]
+    #[error("there is no sheet `{sheet}`: use one of {}", some(.sheets))]
     NoSheet {
         /// The name that was asked for.
         sheet: String,
@@ -101,6 +106,13 @@ impl Refusal {
     pub(crate) fn of(self, edit: usize, edits: usize) -> Self {
         if edits < 2 { self } else { Self::Edit { number: edit + 1, refusal: Box::new(self) } }
     }
+}
+
+/// The first of these names, and how many more there are.
+fn some(names: &[String]) -> String {
+    let named = names.get(..20).unwrap_or(names).join(", ");
+    let more = names.len().saturating_sub(20);
+    if more > 0 { format!("{named} and {more} others") } else { named }
 }
 
 fn list(places: &[Place]) -> String {

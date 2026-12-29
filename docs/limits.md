@@ -7,6 +7,7 @@ What does not work in Factkeep 0.2, what can surprise you, and what nobody has t
 - **No package.** You build the program from this repository.
 - **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **Nobody looks for keys and passwords in a picture,** also not in one inside of an Office file. Most hold only what a person sees. But the kinds EMF and WMF, which Office makes when you paste a table as a picture, can hold its words as text.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
 - **No mandate decides by a script of yours:** it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.

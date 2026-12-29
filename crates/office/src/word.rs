@@ -1,6 +1,6 @@
 //! Documents: reading paragraphs, and changing words in them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::done::Done;
 use crate::relations::{File, Link, links};
@@ -28,6 +28,7 @@ impl Document {
             None => Levels::new(),
         };
         let mut stories = vec![story(file, file.main.clone(), Area::Body, &levels)?];
+        let mut parts = HashSet::from([file.main.to_ascii_lowercase()]);
         for (kind, area) in [
             ("header", (|nth| Area::Header(nth)) as fn(u32) -> Area),
             ("footer", |nth| Area::Footer(nth)),
@@ -37,7 +38,7 @@ impl Document {
             for (link, nth) in links.iter().filter(|link| link.kind == kind).zip(1..) {
                 let part = link.part()?;
                 // Two links to one part would show, and count, its words twice.
-                if !stories.iter().any(|story| story.part.eq_ignore_ascii_case(&part)) {
+                if parts.insert(part.to_ascii_lowercase()) {
                     stories.push(story(file, part, area(nth), &levels)?);
                 }
             }
@@ -168,6 +169,8 @@ struct Walk<'a> {
     last_home: usize,
     /// The fields that are open, and whether their result has begun.
     fields: Vec<bool>,
+    /// How many of them have no result yet.
+    unfinished: usize,
 }
 
 impl<'a> Walk<'a> {
@@ -182,6 +185,7 @@ impl<'a> Walk<'a> {
             homes: Vec::new(),
             last_home: 0,
             fields: Vec::new(),
+            unfinished: 0,
         }
     }
 
@@ -237,7 +241,7 @@ fn story(file: &File, part: String, area: Area, levels: &Levels) -> Result<Story
                 walk.close();
                 continue;
             }
-            Event::Text(_) => continue,
+            Event::Text(_) | Event::Aside(_) => continue,
         };
         if tag.space == Space::Word {
             if prefix.is_empty() {
@@ -325,7 +329,7 @@ fn word_tag(
         "t" if in_run => {
             let (words, end) = reader.words()?;
             // The words of a field that it makes its result from are never shown.
-            if walk.fields.iter().all(|result| *result) {
+            if walk.unfinished == 0 {
                 let keeps = tag.get_in(Space::Xml, "space").is_some_and(|space| space == "preserve");
                 let words = if keeps { &words } else { words.trim_matches([' ', '\n', '\t', '\r']) };
                 walk.add(words, at.start..end.end, None)?;
@@ -335,9 +339,17 @@ fn word_tag(
         "fldChar" => {
             walk.add("", at, Some("a field"))?;
             match tag.get("fldCharType").as_deref() {
-                Some("begin") => walk.fields.push(false),
-                Some("separate") => walk.fields.last_mut().into_iter().for_each(|result| *result = true),
-                Some("end") => drop(walk.fields.pop()),
+                Some("begin") => {
+                    walk.fields.push(false);
+                    walk.unfinished += 1;
+                }
+                Some("separate") => {
+                    if let Some(result @ false) = walk.fields.last_mut() {
+                        *result = true;
+                        walk.unfinished -= 1;
+                    }
+                }
+                Some("end") => walk.unfinished -= usize::from(walk.fields.pop() == Some(false)),
                 _ => {}
             }
             return Ok(Some(Open::Plain));

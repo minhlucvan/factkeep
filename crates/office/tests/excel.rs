@@ -337,3 +337,55 @@ fn macros_stay_as_they_are() {
     assert!(!differing.contains(&"xl/vbaProject.bin".to_owned()));
     assert_eq!(new.get("xl/vbaProject.bin"), [0, 1, 2, 255]);
 }
+
+/// Scenario: office-files: A day in a cell that shows dates
+#[test]
+fn a_day_is_stored_as_a_date_where_the_cell_shows_dates() {
+    let sheet = "<cols><col min=\"5\" max=\"5\" style=\"2\"/></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\"><v>46145</v></c>\
+        <c r=\"B1\" s=\"4\"/><c r=\"C1\" s=\"3\"/><c r=\"D1\"/></row></sheetData>";
+    let parts = workbook(&[("May", sheet)]);
+    let day = |cell: &str, words: &str| set("May", cell, Value::Words(words.into()));
+    let edits = ["A1", "B1", "C1", "D1", "E1"].map(|cell| day(cell, "2026-05-04"));
+    let (_, new) = changed(&parts, &edits);
+    // What the cell shows says what was stored: a date, a date with its time, and words.
+    let shown =
+        ["A1: 2026-05-04", "B1: 2026-05-04 00:00:00", "C1: 2026-05-04", "D1: 2026-05-04", "E1: 2026-05-04"];
+    assert_eq!(lines(&new.pack()), shown.map(|line| format!("May!{line}")));
+    let text = new.text(SHEET);
+    assert_eq!(text.matches("<v>46146</v>").count(), 3, "{text}");
+    assert_eq!(text.matches("<t>2026-05-04</t>").count(), 2, "{text}");
+    let done = change(&parts.pack(), &[day("A1", "2026-05-04")]).unwrap();
+    assert_eq!(done.places[0].after, Some(Content::Value("2026-05-04".into())));
+
+    // The same day is another number in a workbook that counts from 1904.
+    let since_1904 =
+        parts.clone().replaced("xl/workbook.xml", "<workbookPr/>", "<workbookPr date1904=\"1\"/>");
+    let (_, new) = changed(&since_1904, &[day("A1", "2026-05-04")]);
+    assert!(new.text(SHEET).contains("<v>44684</v>"));
+    assert_eq!(lines(&new.pack())[0], "May!A1: 2026-05-04");
+
+    // Everything else stays words.
+    for words in [
+        "2026-02-30",
+        "2026-13-01",
+        "2026-5-3",
+        " 2026-05-03",
+        "2026-05-03T00:00",
+        "03/05/2026",
+        "0000-01-01",
+        "２０２６-05-03",
+    ] {
+        let (_, new) = changed(&parts, &[day("A1", words)]);
+        assert!(new.text(SHEET).contains("t=\"inlineStr\""), "{words}");
+    }
+    let (_, new) = changed(&parts, &[day("A1", "1900-03-01"), day("B1", "9999-12-31")]);
+    assert!(new.text(SHEET).contains("<v>61</v>") && new.text(SHEET).contains("<v>2958465</v>"));
+    for words in ["1900-02-28", "1899-12-31", "0001-01-01"] {
+        let refusal = refused(&parts, &[day("A1", words)]);
+        assert!(refusal.contains("only from 1900-03-01"), "{refusal}");
+        assert!(refused(&parts, &[day("E1", words)]).contains("only from 1900-03-01"));
+    }
+    assert!(refused(&since_1904, &[day("A1", "1903-12-31")]).contains("only from 1904-01-01"));
+    let (_, new) = changed(&since_1904, &[day("A1", "1904-01-01")]);
+    assert_eq!(lines(&new.pack())[0], "May!A1: 1904-01-01");
+}

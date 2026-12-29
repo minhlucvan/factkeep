@@ -215,7 +215,8 @@ impl JsonSchema for CellAt {
 pub enum CellValue {
     /// A number. A day is a number too: Excel counts days, and the look of the cell makes a date of it.
     Number(f64),
-    /// Words. They are never read as a number, a date or a formula.
+    /// Words. They are never read as a number or a formula. Exactly one day, such as `2026-05-03`, becomes a date if the
+    /// cell shows dates. All other words stay words.
     Words(String),
     /// Nothing. The cell keeps its look.
     Empty,
@@ -264,8 +265,8 @@ impl JsonSchema for CellValue {
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": ["number", "string", "null"],
-            "description": "What a cell is set to: a number, words, or `null` for nothing. Words are never read as a number, a \
-                            date or a formula.",
+            "description": "What a cell is set to: a number, words, or `null` for nothing. Words are never read as a number or a \
+                            formula. One day such as `2026-05-03` becomes a date if the cell shows dates.",
         })
     }
 }

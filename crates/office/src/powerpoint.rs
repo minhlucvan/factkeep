@@ -1,7 +1,9 @@
 //! Presentations: reading slides, and changing words on them.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::done::Done;
-use crate::relations::{File, links};
+use crate::relations::{File, Link, links};
 use crate::words::{Dialect, Paragraph, Run, Segment, Story, Wanted, change as change_words, pieces, wanted};
 use crate::xml::{Event, Reader, Space};
 use crate::{Card, Edit, Kind, Place, Reading, Refusal, Slide};
@@ -17,6 +19,11 @@ impl Show {
     pub fn open(file: &File) -> Result<Self, Refusal> {
         let text = file.package.text(&file.main)?;
         let links_of_main = links(&file.package, &file.main)?;
+        let mut by_id: HashMap<&str, &Link> = HashMap::new();
+        for link in links_of_main.iter().filter(|link| link.kind == "slide") {
+            by_id.entry(&link.id).or_insert(link);
+        }
+        let mut parts = HashSet::new();
         let mut reader = Reader::new(&file.main, &text)?;
         let mut show = Self { stories: Vec::new(), slides: Vec::new(), closed: false };
         while let Some(event) = reader.next()? {
@@ -26,10 +33,9 @@ impl Show {
                 continue;
             }
             let id = tag.get_in(Space::Link, "id");
-            let link =
-                links_of_main.iter().find(|link| Some(&link.id) == id.as_ref() && link.kind == "slide");
+            let link = id.and_then(|id| by_id.get(id.as_str()));
             let part = link.ok_or_else(|| reader.broken("a slide leads to no part"))?.part()?;
-            if show.stories.iter().any(|story| story.part.eq_ignore_ascii_case(&part)) {
+            if !parts.insert(part.to_ascii_lowercase()) {
                 return Err(reader.broken("one slide is there twice"));
             }
             let number = u32::try_from(show.slides.len() + 1).unwrap_or(u32::MAX);
@@ -110,7 +116,7 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
                 }
                 continue;
             }
-            Event::Text(_) => continue,
+            Event::Text(_) | Event::Aside(_) => continue,
         };
         let barrier = barriers.last().map(|(_, what)| *what);
         let mut add = |words: &str, at, barrier| {
