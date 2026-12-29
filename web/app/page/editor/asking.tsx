@@ -22,7 +22,7 @@ const MOST = 6;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
-/** The pages that an `@` may mean, and whether the answer is still on its way. */
+/** The pages that an `@` or two brackets may mean, and whether the answer is still on its way. */
 function usePages(words: string | undefined): { pages: { key: string; title: string; icon?: string }[]; isAsking: boolean } {
   const [asked, setAsked] = useState(words);
   useEffect(() => {
@@ -46,7 +46,7 @@ export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor;
   const [listAt, setListAt] = useState<number>();
   const now = editor.isEditable && editor.isFocused ? slash(editor.state) : undefined;
   const asked = now?.from === closed ? undefined : now;
-  const { pages, isAsking } = usePages(asked?.sign === "@" ? asked.query : undefined);
+  const { pages, isAsking } = usePages(asked && asked.sign !== "/" ? asked.query.trim() : undefined);
   const isList = asked?.sign === "/" && listAt === asked.from;
   const { value: kinds } = useAnswer<KindList>(isList ? KINDS : null);
   const lines = !asked ? [] : asked.sign === "/" ? blocks(asked) : isAsking ? [] : offers(asked);
@@ -65,10 +65,11 @@ export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor;
   function offers(asked: Asked): Offer[] {
     const put = (key: string, title: string) => putLink(linkTo(key, title), asked)(editor.state, editor.view.dispatch);
     const all: Offer[] = pages.map(({ key, title, ...page }) => ({ id: `page ${key}`, name: title, look: lookOf(key, page), act: () => put(key, title) }));
-    if (!asked.query) return all;
+    const called = asked.query.trim();
+    if (!called) return all;
     const make = async () => {
       try {
-        const { key, title } = await onMake(asked.query);
+        const { key, title } = await onMake(called);
         if (editor.isDestroyed) return;
         // The person may have written on meanwhile. Then the words stay as they are.
         if (put(key, title)) say("");
@@ -77,7 +78,7 @@ export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor;
         say(why instanceof Error ? why.message : "the page was not made");
       }
     };
-    return [...all, { id: "new", name: `New page “${asked.query}”`, sign: "plus", act: () => void make() }];
+    return [...all, { id: "new", name: `New page “${called}”`, sign: "plus", act: () => void make() }];
   }
   const choose = (line: string) => {
     const one = lines.find(({ id }) => id === line);
@@ -107,13 +108,13 @@ export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor;
       text.removeAttribute("aria-controls");
     };
   });
-  const what = asked?.sign === "@" ? "line" : "block";
+  const what = asked?.sign === "/" ? "block" : "line";
   return (
     <>
       <p className="unseen" role="status">
         {chosen ? `${lines.length === 1 ? `1 ${what}` : `${lines.length} ${what}s`}. Arrow keys choose, and Enter takes one.` : ""}
       </p>
-      {chosen && asked && <Offers id={id} name={asked.sign === "@" ? "Pages" : isList ? "A list of" : "Add here"} lines={lines} at={lines.indexOf(chosen)} spot={placeOfSlash(editor.view, asked.from)} onChoose={choose} />}
+      {chosen && asked && <Offers id={id} name={asked.sign !== "/" ? "Pages" : isList ? "A list of" : "Add here"} lines={lines} at={lines.indexOf(chosen)} spot={placeOfSlash(editor.view, asked.from)} onChoose={choose} />}
     </>
   );
 }

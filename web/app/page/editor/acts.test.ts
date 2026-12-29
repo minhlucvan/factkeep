@@ -1,8 +1,10 @@
-import type { Command, EditorState } from "@tiptap/pm/state";
+import type { Editor } from "@tiptap/core";
+import type { Command, EditorState, Transaction } from "@tiptap/pm/state";
 import { EditorState as State, Selection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 
 import { BLOCKS, cellBeside, duplicate, grow, insert, KINDS, kindOf, lineBreak, move, remove, shrink, turnInto, type Kind } from "./acts.ts";
+import { add, offersFor } from "./offers.ts";
 import { found, slash } from "./slash.ts";
 import { schema, wordsOf } from "./schema.ts";
 import { typed } from "./typed.ts";
@@ -135,6 +137,20 @@ test("the menu puts each block where the sign was typed", () => {
     expect(below.doc.childCount, id).toBeGreaterThan(1);
     expect(below.selection.$from.index(0), `${id}: the cursor is in what is new`).toBeGreaterThan(0);
   }
+});
+
+// Scenario: web-pages: A link from the menu
+test("the menu offers a link to a page first for that word, and it goes on with the pages", () => {
+  const offers = found("link", offersFor({}));
+  expect(offers[0]).toMatchObject({ id: "link", name: "A link to a page" });
+  let state = at([p("See /link")], "/link");
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from + 5)));
+  add({ get state() { return state; }, view: { dispatch: (tr: Transaction) => (state = state.apply(tr)) } } as unknown as Editor, offers[0]!, slash(state)!, { onTab: () => undefined, onAdded: () => undefined });
+  expect([wordsOf(state.doc), slash(state)]).toEqual(["See @", { sign: "@", from: 5, to: 6, query: "" }]);
+  // From the button below the text it gets a line of its own.
+  const end = state.doc.content.size;
+  add({ get state() { return state; }, view: { dispatch: (tr: Transaction) => (state = state.apply(tr)) } } as unknown as Editor, offers[0]!, { from: end, to: end }, { onTab: () => undefined, onAdded: () => undefined });
+  expect([state.doc.childCount, slash(state)?.query]).toEqual([2, ""]);
 });
 
 test("a sign asks for the menu only at the beginning of a word", () => {

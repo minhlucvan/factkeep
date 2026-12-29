@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { Selection } from "@tiptap/pm/state";
 
 import type { SignName } from "../../../design/signs.tsx";
 import type { KindList } from "../../../client/shapes.ts";
@@ -29,6 +30,7 @@ const HERE: readonly Offer[] = [
 /** All that "/" and "Add to this page" offer: what stands by itself first, and then the blocks. */
 export const offersFor = ({ onPage, onProperty }: Pick<Beyond, "onPage" | "onProperty">): readonly Offer[] => [
   ...HERE,
+  { id: "link", sign: "link", name: "A link to a page", says: "Or type @ or [[ and its name", also: "mention page" },
   ...(onPage ? [{ id: "page", sign: "plus" as const, name: "A new page inside" }] : []),
   ...(onProperty ? [{ id: "property", sign: "number" as const, name: "A property", also: "field value" }] : []),
   { id: "tab", sign: "window", name: "A tab", says: "A text of its own on this page" },
@@ -57,6 +59,14 @@ export function add(editor: Editor, one: Offer, asked: { from: number; to: numbe
       editor.state.doc.forEach((node, at) => void (node === mine && (place = at)));
       if (place !== undefined) takeOff(place)(editor.state, (tr) => view.dispatch(anywhere(tr)));
     });
+  }
+  if (act === "link") {
+    // It goes on as if the person had typed this sign themself. In a word it would mean nothing.
+    const $from = state.doc.resolve(asked.from);
+    const isInWord = $from.depth > 0 && /\S$/.test($from.parent.textBetween(0, $from.parentOffset, "\n", "\ufffc"));
+    const sign = state.schema.text(isInWord ? " @" : "@");
+    const tr = state.tr.replaceWith(asked.from, asked.to, $from.depth ? sign : state.schema.nodes["paragraph"]!.create(null, sign));
+    return void view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(asked.to)), -1)).scrollIntoView());
   }
   const other = { page: onPage, property: onProperty, tab: onTab }[act ?? ""];
   if (!other) return void insert(one.id as BlockName, asked)(state, view.dispatch);
