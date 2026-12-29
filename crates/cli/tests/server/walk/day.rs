@@ -219,6 +219,7 @@ fn picture(tab: &mut Tab, name: &str) {
 /// Scenario: web-pages: A list of work has other pages too
 /// Scenario: web-pages: An empty page opens at once
 /// Scenario: web-pages: The menu for a new page
+/// Scenario: web-pages: An empty table
 /// Scenario: web-pages: The box to find makes a page
 /// Scenario: web-pages: The list says how work stands
 /// Scenario: web-pages: An agent is at a step
@@ -282,7 +283,11 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.go(made.as_str().unwrap(), &at("Coffee list"));
 
     // The others begin with something in them.
-    for (name, wanted) in [("Decision", "What would change our mind"), ("Project", "Done means")] {
+    for (name, wanted) in [
+        ("Meeting", "What we talked about"),
+        ("Decision", "What would change our mind"),
+        ("Project", "Done means"),
+    ] {
         tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
         tab.run(&format!("{opens}.click()"));
         // The kinds come a moment after the window.
@@ -310,6 +315,25 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.run(&press("Tasks"));
     tab.until(&format!("{is_in_title} && document.querySelector('#doc')?.innerText.includes('Tasks')"));
     picture(&mut tab, "Tasks");
+
+    // An empty page takes an empty table, as the template "Collection" of before did.
+    tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({window}).includes('Just write')"));
+    tab.run(&press("Empty page"));
+    tab.until(&format!("{is_in_title} && document.querySelector('.add-here')"));
+    tab.run("document.querySelector('.add-here').click()");
+    for line in ["A list of", "All pages in here"] {
+        let find = format!(
+            "[...document.querySelectorAll('[role=menuitem], [role=option]')].find((it) => it.innerText.startsWith('{line}'))"
+        );
+        tab.until(&find);
+        tab.run(&format!("{find}.click()"));
+    }
+    tab.until(
+        "/All pages[^]*Table[^]*0 pages[^]*Nothing here yet/.test(document.querySelector('#main').innerText)",
+    );
+    picture(&mut tab, "empty-table");
 
     // In the box to find, where it stands first. Enter there goes to it, and only the next one starts it.
     tab.browser.press(&["Mod+k"]);

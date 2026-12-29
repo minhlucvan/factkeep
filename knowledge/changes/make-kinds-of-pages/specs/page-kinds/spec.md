@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Some kinds come with Factkeep
-Every space SHALL have the kinds Task, Project, Decision, Policy and Mandate without anything being written. They MUST NOT be renamed or thrown away, and what Factkeep needs of them MUST stay as it is.
+Every space SHALL have the kinds Task, Project, Decision, Meeting, Policy and Mandate without anything being written. They MUST NOT be renamed or thrown away, and what Factkeep needs of them MUST stay as it is.
 
 #### Scenario: The kinds with Factkeep
 - **WHEN** someone asks a new space for its kinds
-- **THEN** the five are there with what they have and do, and the space has no new commit
+- **THEN** the six are there with what they have and do, and the space has no new commit
 
 #### Scenario: Somebody writes over what Factkeep needs
 - **GIVEN** a file beside the kind Task that renames State and takes Who off

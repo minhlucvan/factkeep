@@ -53,7 +53,7 @@ The refusal has the code `does_not_fit` and in `values` one sentence for each, s
 | `POST /v1/do/page.begin` | `work` | A page of a kind with its text, its sign and its word |
 | `GET /v1/rows` with `in=types/variety` | `read` | The pages of this kind, wherever they stand, in the views of the kind |
 
-A page is renamed, thrown away and brought back as every page. For the five of Factkeep that is refused.
+A page is renamed, thrown away and brought back as every page. For the six of Factkeep that is refused.
 
 **A page says more,** in the app and in `GET /v1/page`:
 

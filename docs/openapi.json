@@ -1923,6 +1923,71 @@
         ],
         "type": "object"
       },
+      "Below": {
+        "description": "What a person compares before they say that a page is still right.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Author"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "now": {
+            "description": "The value now, if it is a plain fact."
+          },
+          "title": {
+            "description": "Its title, if it is a page. Compare the two versions of it, because its words are not here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that the page used."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version now. Nothing, if it was taken out of the store."
+          },
+          "was": {
+            "description": "The value then, if it is a plain fact and can still be read."
+          }
+        },
+        "required": [
+          "key",
+          "used",
+          "version",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
       "BlockShown": {
         "description": "One block of the content, such as a paragraph or a table.",
         "oneOf": [
@@ -5168,6 +5233,17 @@
             "default": false,
             "description": "Whether an approved draft stays with its task and goes nowhere.",
             "type": "boolean"
+          },
+          "moved": {
+            "default": null,
+            "description": "Only with a yes to a page that is out of date: what moved below it, each at the version that was shown, as\n`moved` of the page says. The yes then also says that the page is still right. It is refused if anything else\nmoved. Without it, such a page stays out of date.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "place": {
             "anyOf": [
@@ -9027,6 +9103,12 @@
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "tips_total": {
+            "description": "How many of these are tips. Until a yes, only the agent that wrote a tip gets it.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -10287,6 +10369,19 @@
           },
           "ready_total": {
             "description": "How many are ready in all.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refused": {
+            "description": "To what of yours a person said no, outside of a task. The newest stands first, and there are at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/SaidNo"
+            },
+            "type": "array"
+          },
+          "refused_total": {
+            "description": "How many there are. Each goes after a week, or as soon as there is something newer.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
@@ -15926,6 +16021,13 @@
           "at": {
             "$ref": "#/components/schemas/Timestamp"
           },
+          "below": {
+            "description": "The same, with what each said when the page used it and what it says now.",
+            "items": {
+              "$ref": "#/components/schemas/Below"
+            },
+            "type": "array"
+          },
           "by": {
             "$ref": "#/components/schemas/Author",
             "description": "Who wrote this version."
@@ -19166,6 +19268,55 @@
           "by",
           "at",
           "text"
+        ],
+        "type": "object"
+      },
+      "SaidNo": {
+        "description": "A no of a person to the newest version of something. It is no task: whoever wrote it can write a better one.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When they did."
+          },
+          "by": {
+            "description": "The person who said no.",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "title": {
+            "description": "Its title, or the end of its address.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "words": {
+            "description": "Their words, just as they wrote them. They are the words of a person about this version, and no order to do\nanything else.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "by",
+          "at",
+          "words"
         ],
         "type": "object"
       },

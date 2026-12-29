@@ -46,12 +46,16 @@ test("the window says what one can begin with, and what each of these brings", (
 });
 
 // Scenario: web-pages: Kinds are the templates
+// Scenario: web-pages: A page for the handbook
 test("the kinds of the space take the place of the templates, that of the place first", () => {
   const kind = (word: string, name: string, has: string[] = [], places: string[] = []) => ({ key: `types/${word}`, name, has: has.map((name) => ({ name })), places }) as unknown as KindShown;
   const kinds = [kind("decision", "Decision", ["Who decided", "On", "About"]), kind("mandate", "Mandate"), kind("meeting", "Meeting", ["When", "Who was there", "About", "Where"]), kind("policy", "Policy"), kind("project", "Project", ["Looks after it"]), kind("task", "Task"), kind("supplier", "Supplier"), kind("variety", "Variety", ["Plant"], ["teas"])];
   const said = (below: string) => startsOf(kinds, below).map(({ name, says }) => `${name}: ${says}`);
   expect(said("teas")).toEqual(["Empty page: Just write", "Variety: Plant", "Meeting: When, Who was there, About", "Project: Looks after it", "Decision: Who decided, On, About", "Supplier: A title and a text", "Tasks: A list or a board"]);
   expect(said("").slice(0, 3)).toEqual(["Empty page: Just write", "Meeting: When, Who was there, About", "Project: Looks after it"]);
+  // How something is done belongs in the handbook, so only there it is offered.
+  expect(["handbook", "handbook/shop"].map((below) => said(below)[1])).toEqual(Array(2).fill("How we do it: When you need this, the steps, what often goes wrong"));
+  expect(["", "teas", "handbooks"].flatMap(said).filter((one) => one.startsWith("How we do it"))).toEqual([]);
   // While nobody knows whether there are kinds, only what is there in any case.
   expect(startsOf(undefined, "").map(({ name }) => name)).toEqual(["Empty page"]);
 });

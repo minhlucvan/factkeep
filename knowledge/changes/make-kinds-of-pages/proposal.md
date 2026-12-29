@@ -7,7 +7,7 @@ The owner wants the business in the app as in Notion or Airtable: what each kind
 ## What Changes
 
 - **A kind is the type that was planned.** It is the page `types/variety` with its properties beside it, so it has versions, a yes, comments and rights. People read "kind".
-- **Five kinds come with Factkeep:** Task, Project, Decision, Policy and Mandate. They stand in no space until somebody changes one. What Factkeep needs of them has a lock.
+- **Six kinds come with Factkeep:** Task, Project, Decision, Meeting, Policy and Mandate. They stand in no space until somebody changes one. What Factkeep needs of them has a lock.
 - **One rule in `core` checks a value at every way in:** a choice, a number between two others, a day, the kind of the page that it leads to, and what is needed. **Only a value that is new is refused.** One that is there stays and is marked.
 - **Several places can use one kind,** and a page can say its kind itself.
 - **The other end:** a supplier lists its varieties, and nobody writes them there.

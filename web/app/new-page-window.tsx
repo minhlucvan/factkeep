@@ -55,7 +55,9 @@ export function startsOf(kinds: readonly KindShown[] | null | undefined, below: 
     says: has.slice(0, 3).map(({ name }) => name).join(", ") || "A title and a text",
     look: lookOf(key, { ...(icon != null && { icon }), ...(color != null && { color }) }),
   }));
-  return [EMPTY, ...cards, { id: "tasks", name: "Tasks", says: "A list or a board", look: { sign: "list", tone: "pink" } }];
+  // How something is done belongs in the handbook, and it has no properties, so it is no kind.
+  const how = below === HANDBOOK || below.startsWith(`${HANDBOOK}/`) ? templates.filter(({ id }) => id === "how") : [];
+  return [EMPTY, ...how, ...cards, { id: "tasks", name: "Tasks", says: "A list or a board", look: { sign: "list", tone: "pink" } }];
 }
 
 /** The window that begins a page. `first` is a brief to open it with. `onBegin` makes it and goes there, and what it throws is said here. */
