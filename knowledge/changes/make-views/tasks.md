@@ -1,6 +1,6 @@
 # Tasks
 
-**Not started. The owner has not said go.**
+The owner asked for this in release 0.3 on 29 December 2026. A task that says **Stop** still stops.
 
 ## 1. Is the shape right?
 

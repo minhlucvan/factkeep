@@ -1,6 +1,6 @@
 # Tasks
 
-**Not started. The owner has not said go.**
+The owner asked for this in release 0.3 on 29 December 2026. A task that says **Stop** still stops.
 
 - [ ] 1.1 Who trusted what, as a pure rule. Failing test first. File: new `crates/core/src/trust.rs`. Test: `cargo test -p factkeep-core trust`
 - [ ] 1.2 The policy of each version, and the address of the frame. Files: `crates/review/src/api.rs`, `crates/server/src/routes.rs`. Test: `cargo test -p factkeep --test server trusted::`

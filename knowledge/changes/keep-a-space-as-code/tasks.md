@@ -1,6 +1,6 @@
 # Tasks
 
-**Not started. The owner has not said go.**
+The owner asked for this in release 0.3 on 29 December 2026. A task that says **Stop** still stops.
 
 - [ ] 1.1 The form of `kind.toml` and `rules.toml`, there and back, with comments. Failing test first, also with random kinds. File: new `crates/core/src/space_files.rs`. Test: `cargo test -p factkeep-core space_files`
 - [ ] 1.2 What differs between two states, in plain words. Same file

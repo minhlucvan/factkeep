@@ -1,0 +1,57 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: One way for every kind of document
+An agent SHALL be able to read, put in and change a document with the same three calls over HTTP, MCP and the command line.
+
+#### Scenario: Words in a page
+- **WHEN** an agent sends old words that stand there once, and new ones
+- **THEN** there is one new version with only these words changed, and the answer names it and gives the link
+
+#### Scenario: A cell
+- **WHEN** an agent sets B7 in a workbook with a chart
+- **THEN** B7 has the new value, and every part of the file that has nothing to do with it is the same to the byte
+
+#### Scenario: One file of several
+- **WHEN** an agent changes `app.js` in a document of five files
+- **THEN** the other four are the same, and there is one new version
+
+#### Scenario: Two edits, and one does not fit
+- **WHEN** one of two edits names words that are not there
+- **THEN** nothing is written, and the answer names the edit and the nearest place
+
+### Requirement: Nobody writes over a newer version
+A change MUST name the version that was read. If there is a newer one, nothing SHALL be written, and the answer SHALL say what changed since.
+
+#### Scenario: A person was faster
+- **WHEN** a person saved version 4 while the agent works on 3
+- **THEN** the change of the agent is refused with what differs, and the words of the person stand
+
+### Requirement: Long documents are read in parts
+A read SHALL name the parts of a document first, and give a part by its address.
+
+#### Scenario: A large workbook
+- **WHEN** an agent reads a workbook with 20,000 rows
+- **THEN** it gets a card of at most 2 kB with its sheets, and then the cells it asks for
+
+### Requirement: Bytes come in once and only there
+An address for bytes MUST take one file of the named size for the named document, once, and within ten minutes.
+
+#### Scenario: Used again
+- **WHEN** the address is used a second time, too late, or for more bytes
+- **THEN** it is refused and nothing is stored
+
+### Requirement: A document says what it rests on
+A new document without a task SHALL say what it rests on, or that it rests on nothing.
+
+#### Scenario: Nothing is said
+- **WHEN** an agent puts in a report and names no source
+- **THEN** it is refused, and the answer says how to name one or none
+
+### Requirement: A person can put a file in
+A person who may write there SHALL be able to put a file in with the browser.
+
+#### Scenario: Dropped on a page
+- **WHEN** a person drops a PDF on a page
+- **THEN** it stands below this page with its name and in history under theirs, and the page links to it

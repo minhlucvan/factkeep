@@ -1,6 +1,6 @@
 # Tasks
 
-**Not started. The owner has not said go.**
+The owner asked for this in release 0.3 on 29 December 2026. A task that says **Stop** still stops.
 
 - [ ] 1.1 Join the reader of Office files, measure its memory, and set the limit. Test: `cargo test -p factkeep-office`
 - [ ] 1.2 What is shown of a file and what is not, with the reader's rights. Failing test first. Files: `crates/review/src/files.rs`. Test: `cargo test -p factkeep --test server files::`
