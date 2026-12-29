@@ -11,9 +11,11 @@ import { folderAddress, graphOf, versionAddress } from "../questions.ts";
 import { useAnswer, useGoing, useIsNarrow } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { toHeading } from "./aim.ts";
+import { CommentsTab, type Comments } from "./comments.tsx";
 
 const TABS = [
   { id: "contents", name: "Contents" },
+  { id: "comments", name: "Comments" },
   { id: "links", name: "Links" },
   { id: "history", name: "History" },
 ] as const;
@@ -22,7 +24,7 @@ type TabId = (typeof TABS)[number]["id"];
 /** Whoever goes on to the next page finds the panel as they left it. */
 const kept: { isOpen: boolean; tab: TabId } = { isOpen: false, tab: "contents" };
 
-type Panel = { isOpen: boolean; tab: TabId; onTab: (tab: TabId) => void; turn: () => void; close: () => void; button: RefObject<HTMLButtonElement | null> };
+type Panel = { isOpen: boolean; tab: TabId; onTab: (tab: TabId) => void; turn: () => void; to: (tab: TabId) => void; close: () => void; button: RefObject<HTMLButtonElement | null> };
 
 /** Whether the panel of this page is open. Where it lies over the page, it is open only for the page that it was opened on.
  * Another page that is open beside this one has its room, until somebody asks for the panel. */
@@ -33,14 +35,21 @@ export function usePanel(page: string, isTaken = false): Panel {
   const [now, setNow] = useState({ ...kept, page: "" });
   const isOpen = now.isOpen && !isTaken && (!isNarrow || now.page === page);
   const set = (next: Partial<typeof kept>) => setNow({ ...Object.assign(kept, next), page });
+  const makeRoom = () => {
+    const alone = isTaken ? withBeside(place, undefined) : undefined;
+    if (alone) go(alone, "instead");
+  };
   return {
     isOpen,
     tab: now.tab,
     onTab: (tab) => set({ tab }),
     turn: () => {
-      const alone = isTaken ? withBeside(place, undefined) : undefined;
-      if (alone) go(alone, "instead");
+      makeRoom();
       set({ isOpen: !isOpen });
+    },
+    to: (tab) => {
+      makeRoom();
+      set({ isOpen: !isOpen || now.tab !== tab, tab });
     },
     close: () => {
       set({ isOpen: false });
@@ -58,10 +67,10 @@ export const PanelButton = ({ panel }: { panel: Panel }) => (
   <SignButton ref={panel.button} sign="panel" name="Show or hide the panel" aria-controls="pan" aria-expanded={panel.isOpen} onKeyDown={onEscape(panel)} onClick={panel.turn} />
 );
 
-type Own = { panel: Panel; page: Pick<Page, "key" | "version" | "newest" | "links">; title: string; parts: readonly Doc[]; above: Above | undefined };
+type Own = { panel: Panel; page: Pick<Page, "key" | "version" | "newest" | "links">; title: string; parts: readonly Doc[]; above: Above | undefined; comments: Comments };
 
-/** What there is to know about a page, beside it: its headings, what it is tied to, and who changed it. */
-export function PagePanel({ panel, page, title, parts, above }: Own) {
+/** What there is to know about a page, beside it: its headings, what was said about it, what it is tied to, and who changed it. */
+export function PagePanel({ panel, page, title, parts, above, comments }: Own) {
   const isNarrow = useIsNarrow();
   const { tab } = panel;
   return (
@@ -77,6 +86,7 @@ export function PagePanel({ panel, page, title, parts, above }: Own) {
             }}
           />
         )}
+        {tab === "comments" && <CommentsTab comments={comments} onShown={() => isNarrow && panel.close()} />}
         {tab === "links" && <Links place={page.key} title={title} above={above} written={page.links} />}
         {tab === "history" && (
           <>

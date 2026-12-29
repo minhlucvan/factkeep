@@ -112,6 +112,22 @@ $ pnpm exec vitest run app/folder/beside
      Tests  3 passed (3)
 ```
 
+### Threads, from 3.1
+
+```text
+$ pnpm exec vitest run app/page/threads
+Error: Cannot find module './threads.ts'
+$ pnpm exec vitest run app/page/comments
+Error: Cannot find module './comments.tsx'
+
+$ pnpm exec vitest run app/page/threads app/page/comments
+     Tests  14 passed (14)
+```
+
+The server has no threads yet. The tests and the pictures use invented answers in the shapes of the change `talk-in-one-thread`. In the real app, by the keyboard alone: choose words, "Comment", write, Enter, and the thread stands at the words with the keyboard in "Reply". Escape goes back, and Alt and Enter in the marked words open it again.
+
+The tests of the old box, which took a name out of the question and refused an empty one, went away with the box. Those of the names in a comment stand in their place.
+
 ## Not run
 
 - The walks need a browser and a large build. They are changed with the words, and run at the join.

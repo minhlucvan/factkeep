@@ -24,7 +24,7 @@ const OWN = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
 const reached = new Set<unknown>();
 const entry = (): unknown => history.state?.id;
 
-/** Goes to the heading or the question that the address names, with the keyboard. If there is none, the page stays where
+/** Goes to the heading or the comment that the address names, with the keyboard. If there is none, the page stays where
  * it begins. `isReady` says that the text stands there as it stays. */
 export function useAim(isReady: boolean): void {
   const { place } = useGoing();
@@ -33,7 +33,7 @@ export function useAim(isReady: boolean): void {
     if (!aim || !isReady || reached.has(entry())) return;
     const page = document.getElementById("page") ?? document.body;
     const look = () => {
-      const found = question(aim) ?? heading(aim);
+      const found = comment(aim) ?? heading(aim);
       if (!found) return;
       stop();
       reached.add(entry());
@@ -58,7 +58,7 @@ export function useAim(isReady: boolean): void {
   }, [place, isReady]);
 }
 
-const question = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#under [id]")].find(({ id }) => id === aim);
+const comment = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[aria-label='Comments'] [id]")].find(({ id }) => id === aim);
 const headings = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")];
 const heading = (aim: string): HTMLElement | undefined => headings().find(({ textContent }) => isSameHeading(textContent, aim));
 
@@ -68,11 +68,16 @@ export function toHeading(words: string, nth: number): void {
   if (found) to(found);
 }
 
-function to(found: HTMLElement): void {
+/** Opens every closed part that this stands in. */
+export function reveal(found: HTMLElement): void {
   for (let part = found.parentElement; part; part = part.parentElement) {
     if (part instanceof HTMLDetailsElement) part.open = true;
     if (part.matches("[data-type=details]")) part.querySelector<HTMLElement>(":scope > [aria-expanded=false]")?.click();
   }
+}
+
+function to(found: HTMLElement): void {
+  reveal(found);
   const text = found.closest<HTMLElement>("[contenteditable=true]");
   if (text) {
     // In a text to write in, the cursor goes there.

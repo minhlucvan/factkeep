@@ -218,7 +218,7 @@
 .cover:focus-within .ways button {
   opacity: 1;
 }
-/* The yes stands below the text, as the questions of the design do. */
+/* Why somebody said no stands below the text. */
 #yes {
   outline: 0;
   margin-top: 46px;
@@ -243,16 +243,6 @@
 #yes textarea:focus {
   border-color: var(--act);
 }
-#yes .acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-#yes blockquote {
-  margin: 0;
-  padding-inline-start: 12px;
-  border-inline-start: 3px solid var(--line);
-}
 :is(#yes, .banner) ul {
   margin: 0;
   padding-inline-start: 20px;
@@ -264,18 +254,8 @@
   align-items: center;
   gap: 8px 14px;
 }
-/* What to do with an answer takes more words than a question. */
-#under textarea {
-  flex: 1 1 100%;
-  order: -1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  resize: vertical;
-  background: none;
-}
 /* A finger needs more than the letters of a link. */
-:is(#yes, #under, .banner, .approved) a {
+:is(#yes, .banner, .approved) a {
   color: inherit;
   padding-block: 4px;
 }
@@ -635,4 +615,212 @@ main:has(> #pan) > :is(#bar, #news) {
     width: auto;
     box-shadow: none;
   }
+}
+/* What people and agents say about the page. One line stands below both. */
+.props:has(+ .cs) {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.cs {
+  margin: 0 0 18px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14.5px;
+}
+.av {
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--orange);
+  font-weight: 600;
+  font-size: 13px;
+  flex: none;
+}
+.av.a {
+  background: var(--teal);
+}
+.av .i {
+  width: 15px;
+  height: 15px;
+}
+.cw {
+  position: relative;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 5px 0;
+}
+.cw input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  padding: 5px 2px;
+  background: none;
+}
+.cl {
+  display: flex;
+  gap: 9px;
+  padding: 5px 0;
+}
+.cl > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl p {
+  margin: 0;
+}
+.cl .said {
+  white-space: pre-wrap;
+}
+.cl .soft {
+  font-size: 13px;
+}
+.cl .soft a {
+  color: inherit;
+  padding-block: 4px;
+}
+.cl .men {
+  color: var(--act);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: auto;
+}
+.cl .ib {
+  display: inline-grid;
+  height: 20px;
+  vertical-align: middle;
+  color: var(--soft);
+}
+/* What to do with an answer takes more words than a comment. */
+.cl form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cl form:focus-within {
+  border-color: var(--act);
+}
+.cl textarea {
+  flex: 1 1 100%;
+  order: -1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: none;
+}
+.th {
+  position: relative;
+  margin-bottom: 6px;
+}
+.th + .th {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.thb {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  opacity: 0;
+}
+:is(.th:hover, .menu, .rs) .thb,
+.thb:focus-within {
+  opacity: 1;
+}
+/* A finger rests on nothing. */
+@media (hover: none) {
+  .thb {
+    opacity: 1;
+  }
+}
+.th .lk {
+  color: var(--act);
+  padding: 4px 6px;
+}
+.th .lk:hover {
+  text-decoration: underline;
+}
+.qt {
+  display: block;
+  margin: 4px 0;
+  padding-inline: 9px 34px;
+  border-inline-start: 3px solid light-dark(#e5b93c, #a8862c);
+  border-radius: 0;
+  color: var(--soft);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rs {
+  margin-top: 12px;
+}
+.rs summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.menu.note:has(.th, .cw) {
+  width: min(330px, calc(100vw - 16px));
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+.menu.note .cw input {
+  border: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 2px;
+  font-size: 14.5px;
+}
+.cb {
+  position: relative;
+}
+.cb i {
+  position: absolute;
+  inset: 1px 0 auto auto;
+  min-width: 15px;
+  border-radius: 99px;
+  background: var(--act);
+  color: var(--on);
+  font: 600 10.5px/15px Inter, sans-serif;
+  text-align: center;
+}
+.ats {
+  position: absolute;
+  z-index: 90;
+  inset: calc(100% - 2px) auto auto 34px;
+  width: 190px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: var(--sh);
+}
+.ats button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+}
+.ats button:is(:hover, [aria-selected="true"]) {
+  background: var(--hover);
+}
+.on-chosen {
+  position: fixed;
+  z-index: 60;
+  background: var(--bg);
+  box-shadow: var(--sh);
+}
+::highlight(comment) {
+  background-color: light-dark(#fdf3cf, #453c1c);
+  text-decoration: underline 2px light-dark(#e5b93c, #a8862c);
+}
+::highlight(comment-now) {
+  background-color: light-dark(#f6d970, #7a6422);
 }

@@ -25,6 +25,7 @@ import { AllHere, InTheTrash, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
+import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
@@ -37,7 +38,6 @@ import { storedAddress, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { rowsIn } from "./properties.tsx";
 import { useStill } from "./still.ts";
-import { Under } from "./under.tsx";
 import { WithProperties } from "./with-properties.tsx";
 import "./page.css";
 
@@ -198,7 +198,8 @@ function Written({ page, title, look: lookOfPage, way, query, beside, isNew = fa
     await readSteps();
   };
   const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, of: ofWork, touched, does });
-  const parts = page.doc ? partsOf(page.doc, page.title) : [];
+  const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
+  const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
   /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
   if (text === undefined && (hasWords(parts) || isAList === false)) setText("there");
@@ -221,6 +222,7 @@ function Written({ page, title, look: lookOfPage, way, query, beside, isNew = fa
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
+      <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />
       <PanelButton panel={panel} />
       <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
@@ -269,7 +271,7 @@ function Written({ page, title, look: lookOfPage, way, query, beside, isNew = fa
   }, [text, writing, editor]);
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
   return (
-    <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
+    <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} comments={comments} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
@@ -313,9 +315,10 @@ function Written({ page, title, look: lookOfPage, way, query, beside, isNew = fa
       )}
       {judged.above}
       <WithProperties way={way} page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+      {!isOld && !isNew && <CommentsHere key={`comments on ${key}`} comments={comments} />}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
+        <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined} onMake={(title) => makePage(space, title, key)} />
       ) : (
         <>
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
@@ -329,7 +332,7 @@ function Written({ page, title, look: lookOfPage, way, query, beside, isNew = fa
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
       {!trashed && !isOld && (isPlace && !isTable ? <InsideSpace place={key} /> : <Below place={key} title={title} query={query} />)}
-      {!isOld && !isNew && <Under key={key} page={page} pen={judged.pen} onComment={judged.onComment} />}
+      {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
     </Page>
   );
 }

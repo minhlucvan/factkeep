@@ -778,6 +778,28 @@ export type Under = {
   newest: number | null;
 };
 
+/** Something that was said in a thread, by a person or an agent. An answer has `doc`, its words as they are drawn. */
+export type ThreadSaid = {
+  key: string;
+  version: number;
+  by: string;
+  at: string;
+  text: string;
+  mentions?: string[];
+  is_answer?: boolean;
+  rests_on?: PageAt[];
+  work?: string[];
+  doc?: Doc;
+  links?: Page["links"];
+  kept?: number | null;
+};
+/** An agent that was asked in a thread and has not answered. */
+export type ThreadAsked = { agent: string; question: string; stage: string; heard_at?: string; quiet: boolean };
+/** What people and agents say about a page, or about words of it. The first one began it. */
+export type Thread = { thread: string; about: number; at?: PlaceIn; said: ThreadSaid[]; asked?: ThreadAsked[]; resolved?: { by: string; at: string }; may_resolve: boolean };
+/** `GET /v1/page/threads`: the open ones or those that are resolved, the one that began last first. */
+export type Threads = { threads: Thread[]; open: number; resolved: number; newest: number | null };
+
 /** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
 export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };
 

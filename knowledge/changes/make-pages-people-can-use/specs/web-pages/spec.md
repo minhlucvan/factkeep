@@ -113,3 +113,45 @@ A press on a row of a table, a board, a list, cards or a calendar SHALL open its
 #### Scenario: A row opens beside its table
 - **WHEN** Ana presses "Black Krim" in the table of the varieties
 - **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
+
+### Requirement: People and agents talk on the page
+
+A page SHALL show its open threads below its properties, and those about words at these words. Whoever has the role to work SHALL begin one, reply, and name a person or an agent in it. What a person typed SHALL stay until it was sent.
+
+#### Scenario: A thread on the page
+
+- **WHEN** a person writes a comment below the properties, and another one replies
+- **THEN** both stand there in one thread, the oldest first, with who wrote each and when
+
+#### Scenario: A thread on marked words
+
+- **WHEN** a person chooses words in the text and writes a comment on them
+- **THEN** the words are marked, and the thread opens at them, also with the keyboard
+- **AND** once these words are gone from the text, the thread stands below the properties and says what they were
+
+#### Scenario: To name somebody asks them
+
+- **WHEN** a person types "@" in a comment
+- **THEN** they choose a person or an agent from a list, and with the comment that one is asked
+- **AND** an agent that has not answered stands in the thread with what the answer waits for
+
+#### Scenario: An answer goes on
+
+- **WHEN** an agent answered in a thread
+- **THEN** the menu of the answer puts it into the page, or gives work that comes of it to someone
+
+#### Scenario: A thread is resolved
+
+- **WHEN** a person resolves a thread
+- **THEN** it leaves the page and the count, and stands in the panel among those that are resolved, where it can be opened again
+- **AND** a message offers to open it again at once
+
+#### Scenario: The panel lists the threads
+
+- **WHEN** a person presses the button for comments
+- **THEN** the panel shows all open threads, and those about words lead to these words
+
+#### Scenario: Someone who only reads
+
+- **WHEN** a person who may only read opens a page with threads
+- **THEN** they read them, and nothing offers to reply or to resolve

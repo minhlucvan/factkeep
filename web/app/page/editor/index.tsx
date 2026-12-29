@@ -43,8 +43,9 @@ export function Left({ writing }: { writing: Writing }) {
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
- * as `[[Name]]` means. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll = false, known, onGo }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void }) {
+ * as `[[Name]]` means. `onComment` begins a comment on the
+ * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, known, onGo }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
@@ -163,7 +164,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
         createPortal(
           <>
             <Asking editor={editor} first={first} onMake={onMake} say={say} />
-            <Bubble editor={editor} onAsk={onAsk} />
+            <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,

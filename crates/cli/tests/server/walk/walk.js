@@ -1436,8 +1436,6 @@ async function look(step) {
   // What a person types into or presses has a border of its own, and so does a table.
   const isBox = (it) => {
     if (!it.checkVisibility() || it.closest("svg, table, a, button, input, textarea, select, summary")) return false;
-    // The approved design draws the place to ask below a page as one box.
-    if (it.matches("#under form")) return false;
     // The approved design draws the work of a task, and each step in it, as a card.
     if (it.matches('[aria-label="The work"], [aria-label="The work"] > ol > li')) return false;
     const { borderTopWidth, borderLeftWidth, borderRightWidth, backgroundColor } = view.getComputedStyle(it);
@@ -2590,16 +2588,16 @@ async function journey(step) {
     await click(YES);
     await until("the second one", () => page.location.pathname === `${space}/pages/notes/frost` && text().includes("Cover beds 2 and 3"));
   });
-  await step("a question under a page is answered beside admin", async () => {
+  await step("a question in a comment is answered beside admin", async () => {
     const at = "varieties/black-krim";
-    const asked = () => one("#under [role=group]");
+    const asked = () => one(".cs .th");
     await load(`${space}/pages/${at}`);
-    await until("the box", () => one("#ask-here"));
-    all("#under button").find((it) => it.getAttribute("aria-label")?.startsWith("Choose who answers")).click();
-    (await until("who can answer", () => all("[role=menuitem]").find((it) => it.textContent.startsWith("stock")))).click();
-    type(await until("the box again", () => page.activeElement.id === "ask-here" && page.activeElement), "How many grams do we have?");
-    await click("Ask");
-    await until("it stands there", () => asked().textContent.includes("How many grams"));
+    type(await until("the line", () => one('[aria-label="Add a comment"]')), "@sto");
+    (await until("who can answer", () => all("[role=option]").find((it) => it.textContent.startsWith("stock")))).click();
+    const line = await until("the name", () => one('[aria-label="Add a comment"]').value === "@stock " && one('[aria-label="Add a comment"]'));
+    type(line, "@stock How many grams do we have?");
+    line.dispatchEvent(new view.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await until("it stands there", () => asked()?.textContent.includes("How many grams"));
     const { order } = await go("helps");
     is("admin does not see the question", !order.includes("grams"));
     const told_ = (await today(NEW)).find((one) => one.words.includes("Answered your question"));

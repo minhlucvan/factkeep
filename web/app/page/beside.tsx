@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { Called, Page as PageShown } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
@@ -10,6 +10,7 @@ import { usePlace } from "../place.ts";
 import { calledOf, pageOf } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
+import { CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { usePolicy } from "./holding.tsx";
@@ -75,7 +76,8 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
   const above = parents(key);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const way = above.map((one) => ({ name: called?.names[one] ?? placeName(one) }));
-  const parts = page.doc ? partsOf(page.doc, page.title) : [];
+  const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
+  const comments = useComments({ page, parts, blocks: undefined, isMarked: false });
   return (
     <>
       {judged.state}
@@ -87,6 +89,7 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
       )}
       {judged.above}
       <WithProperties way={way} page={page.frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+      <CommentsHere comments={comments} />
       {hasWords(parts) && <Text parts={parts} links={page.links} values={page.values} opensAll={page.waits === true} />}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
     </>
