@@ -130,7 +130,7 @@ builder, checker and Ana are examples: write the names of your own agents and pe
 
 ## Begin with one text
 
-For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes.
+For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes. Only `how-we-work`, the rules for every agent, does.
 
 In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
 
