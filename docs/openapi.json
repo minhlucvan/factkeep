@@ -16032,6 +16032,12 @@
             "$ref": "#/components/schemas/Author",
             "description": "Who wrote this version."
           },
+          "closed": {
+            "description": "How much more of it has moved that whoever asks may not read. Their yes cannot cover it.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "doc": {
             "description": "The text as the editor of the app holds it, a document of ProseMirror."
           },
@@ -16144,7 +16150,7 @@
             "$ref": "#/components/schemas/Properties"
           },
           "rests_on": {
-            "description": "What the page rests on.",
+            "description": "What the page rests on, as far as whoever asks may read it.",
             "items": {
               "$ref": "#/components/schemas/Key"
             },
@@ -26145,6 +26151,11 @@
           {
             "const": "page",
             "description": "An approved page that changed.",
+            "type": "string"
+          },
+          {
+            "const": "rule",
+            "description": "A page that all agents work by, and that nobody decided on: in the handbook, in the policies, or `how-we-work`.",
             "type": "string"
           },
           {
