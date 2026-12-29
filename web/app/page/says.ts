@@ -49,7 +49,7 @@ export function menuOfYes(page: Page, review: Reviewed | undefined, decides: boo
 /** Whether this person can say yes now: only to the version whose words stand on the screen, and that they read. If something
  * moved below it, the yes says of that too that the page is still right. */
 export const mayApprove = (page: Page, review: Reviewed, onScreen: number, isRead: boolean): boolean =>
-  page.may_approve === true && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && (!review.moved.length || staysAsItIs(page));
+  page.may_approve === true && !page.closed && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && (!review.moved.length || staysAsItIs(page));
 
 /** What a person had in front of them: this version, with what moved under it. */
 export type Seen = { version: number; moved: string };

@@ -788,3 +788,27 @@ fn a_page_between_has_to_be_right_first() {
     ana.yes_to_all(&ana.open("notes/all")).is(200);
     assert_eq!(ana.open("notes/all")["moved"], json!([]));
 }
+
+/// Scenario: decide-today: The yes is refused after all
+#[test]
+fn a_page_that_was_brought_up_and_got_no_yes_still_waits_for_one() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let ben = Person::new(&world.server, &world.folder.key("acme", "people/ben", "approve").1);
+    corrected(&world);
+    let page = ana.open(SHOP);
+    // So long a text is refused only with the yes, when the version for it is there already.
+    let yes = json!({"key": SHOP, "saw": 2, "act": "approve", "shown": ana.look(SHOP, 2), "moved": page["moved"], "text": "a".repeat(100_000)});
+    ana.post("/v1/do/page.decide", &yes).refused(400, "invalid");
+    assert_eq!((world.history(SHOP).len(), world.decisions()), (3, vec![json!(1)]), "nobody approved it");
+    for person in [&ana, &ben] {
+        let now = person.open(SHOP);
+        assert_eq!(
+            (&now["version"], &now["standing"], &now["waits"]),
+            (&json!(3), &json!("waiting"), &json!(true))
+        );
+        assert_eq!((&now["approved"]["version"], &now["approved"]["look"]), (&json!(1), &json!(true)));
+    }
+    ben.yes(SHOP, 3).is(200);
+    assert_eq!(ana.open(SHOP)["standing"], "approved");
+}

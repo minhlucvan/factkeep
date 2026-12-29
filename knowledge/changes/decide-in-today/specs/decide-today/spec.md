@@ -212,6 +212,18 @@ A page that is out of date SHALL get a yes only together with what changed below
 - **WHEN** a person opens it, or comes to it in Today, and the comparison with what moved is not there yet
 - **THEN** no yes can be pressed before all of it is there
 
+#### Scenario: Something below is closed to the person
+
+- **GIVEN** a page that is out of date because of something that this person may not read
+- **WHEN** they open the page, or say yes with what they were shown
+- **THEN** the page says that something changed which they may not read, without its name, title or value, and the yes is refused and writes nothing
+
+#### Scenario: The yes is refused after all
+
+- **GIVEN** a yes with all that moved, for which the page was written anew with what is below it now
+- **WHEN** the yes itself is then refused
+- **THEN** the new version waits for a yes, for this person and for others, and the approved version stays the one from before
+
 ### Requirement: Today leads to what agents learned
 
 Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it. While the line stands there, or it is not known yet whether it will, Today MUST NOT say that nothing waits.
