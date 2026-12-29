@@ -180,7 +180,7 @@ fn each_of_its_results_needs_a_yes<S: Store>(world: World<S>) {
 /// The app on the computer of a person writes its decisions as facts.
 fn a_no_past_the_team_opens_it_too<S: Store>(world: World<S>) {
     let (write, _) = given(&world);
-    let value = factkeep_contract::Review { act: Act::Refuse, at: None, by: "people/ana".into(), seal: None };
+    let value = factkeep_contract::Review::new(Act::Refuse, "people/ana");
     let mut fact = factkeep_contract::Fact::new(
         value.to_value(),
         factkeep_contract::Kind::Asserted,

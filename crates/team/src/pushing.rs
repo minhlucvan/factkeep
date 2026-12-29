@@ -439,7 +439,16 @@ impl<S: Store> Team<S> {
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, held }));
+            return Ok(Some(Pushed {
+                written,
+                drafts,
+                edited,
+                tasks,
+                existed,
+                locked,
+                new_words: None,
+                held,
+            }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -447,7 +456,16 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, locked, held }))
+        Ok(Some(Pushed {
+            written,
+            drafts,
+            edited: Vec::new(),
+            tasks: making.keys,
+            existed,
+            locked,
+            new_words: None,
+            held,
+        }))
     }
 }
 

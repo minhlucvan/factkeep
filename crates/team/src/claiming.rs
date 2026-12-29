@@ -213,6 +213,7 @@ impl<S: Store> Team<S> {
                     instructions,
                     from_outside,
                     on_trial: self.is_on_trial(who),
+                    new_words: None,
                     trying: self.trying(who).filter(|_| !runner),
                 }));
             }
@@ -286,6 +287,8 @@ impl<S: Store> Team<S> {
             instance: who.instance.clone(),
             agent: agent.version.clone(),
             until,
+            claim: None,
+            words: None,
         });
         remember(&mut task, now);
         let mut writes = vec![Write::new(key.clone(), task.fact())];
@@ -310,6 +313,7 @@ impl<S: Store> Team<S> {
             instructions,
             from_outside,
             on_trial: self.is_on_trial(who),
+            new_words: None,
             trying: self.trying(who).filter(|_| !runner),
         }))
     }
@@ -379,6 +383,7 @@ impl<S: Store> Team<S> {
                     instructions: None,
                     from_outside: None,
                     on_trial: self.is_on_trial(who),
+                    new_words: None,
                     trying: None,
                 });
             }

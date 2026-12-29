@@ -201,7 +201,16 @@ impl<S: Store> Team<S> {
                 }
             }
         }
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person, decide_at: None })
+        Ok(Inbox {
+            you: who.clone(),
+            agent,
+            holds,
+            ready,
+            ready_total,
+            person,
+            decide_at: None,
+            new_words: BTreeMap::new(),
+        })
     }
 
     /// What only a person can move on. Whoever calls this knows that a person who may approve will see it.

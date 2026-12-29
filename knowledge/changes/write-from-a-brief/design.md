@@ -1,0 +1,30 @@
+# Design
+
+## Decisions
+
+1. **A brief is a task,** with `Task.brief`. Then claims, limits, rights and the history are those of tasks, and any agent can do it. Rejected: a new kind of value with a second way to claim.
+2. **Two tasks, not one.** The first suggests and may write nothing. When the person has chosen, a second one writes, with the place as its scope, the pages as its results and a yes for each. So the agent that thinks about the list cannot already write.
+3. **The person chooses the pages, not the agent.** The second task takes the list that the person sent, each page at the place or below it.
+4. **A task for the person comes along:** to read the drafts. It comes after the writing.
+5. **What the agent does not know it asks in the draft,** as a thread that names the person.
+6. **Off is said before.** `quiet` is true if the server has not heard of the agent for more than 26 hours, or never.
+
+## Addresses
+
+`POST /v1/do/brief.ask`
+
+```json
+{"text": "We open a shop in Porto. I need all that the team must know.", "place": "shop/porto", "for": "agents/writer"}
+{"brief": "sys/tasks/51d0", "version": 1, "is": "asked", "text": "We open a shop in Porto. …", "place": "shop/porto",
+ "for": "agents/writer", "heard_at": "2026-12-27T08:00:00Z", "quiet": true, "pages": []}
+```
+
+`GET /v1/brief?brief=sys/tasks/51d0` gives the same shape at any time. `is` goes from `asked` over `thinks`, `suggested` and `writes` to `written`.
+
+`POST /v1/do/brief.suggest`, by the agent that holds it:
+
+```json
+{"held": {"task": "sys/tasks/51d0", "claim": 2}, "pages": [{"key": "shop/porto/plan", "title": "Plan", "about": "Who does what until May"}]}
+```
+
+`POST /v1/do/brief.change` with `{"brief", "saw", "text"}` asks again. `POST /v1/do/brief.write` with `{"brief", "saw", "pages"}` begins the writing. `POST /v1/do/brief.drop` with `{"brief", "saw"}` takes all of it away. Each gives the brief.

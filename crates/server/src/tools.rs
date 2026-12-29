@@ -1211,6 +1211,8 @@ fn new_task(task: TaskInput) -> Result<NewTask, Refused> {
         needs_tip: task.needs_tip.unwrap_or_default(),
         needs_yes: task.needs_yes.unwrap_or_default(),
         gives: task.gives.unwrap_or_default(),
+        page: None,
+        until: None,
         reason: task.reason,
     })
 }

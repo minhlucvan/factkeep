@@ -104,7 +104,7 @@ fn resting(value: i64, on: &[(&str, u64)]) -> Fact {
 }
 
 fn review(act: Act, of: &str, version: u64) -> Fact {
-    let review = Review { act, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(act, "people/ana");
     let rests_on = vec![Dependency::new(key(of), Version(version))];
     Fact { rests_on, text: format!("About version {version}."), ..fact(review.to_value()) }
 }

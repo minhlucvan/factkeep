@@ -357,7 +357,7 @@ const LET_ON_BY_HAND: &str = "a yes to a result whose work is not signed yet onl
                               that itself: say yes with `factkeep team approve`, or on its page";
 
 fn approved(who: &Who, about: Dependency) -> Fact {
-    let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+    let said = Review::new(Act::Approve, who.name.to_string());
     let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
     yes.rests_on = vec![about];
     yes

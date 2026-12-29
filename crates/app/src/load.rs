@@ -302,7 +302,7 @@ impl<S: Store> Facts<S> {
             said.filter_map(act).any(|act| match act {
                 Act::Refuse => true,
                 Act::Approve | Act::LetOn => named.contains(*page),
-                Act::Comment => false,
+                Act::Comment | Act::TakeBack => false,
             })
         };
         let with_words: Vec<&Key> =

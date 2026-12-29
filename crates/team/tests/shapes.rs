@@ -65,11 +65,15 @@ fn trying_something_better() {
     ]);
 }
 
+fn by_ana() -> Value {
+    json!({"by": "people/ana", "at": AT})
+}
+
 fn new_task() -> Value {
     json!({
         "name": "sum", "title": "Sum", "goal": "Add up", "for": "agents/writer", "after": ["read"],
         "inputs": [{"key": "a", "version": 1}], "scope": "prices/", "locks": ["a"], "needs_tip": true,
-        "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "reason": "r",
+        "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "reason": "r", "page": "prices/may", "until": "2026-12-31",
     })
 }
 
@@ -85,7 +89,9 @@ fn line() -> Value {
         "key": "sys/tasks/1", "version": 1, "title": "Sum", "for": "agents/writer", "scope": "prices",
         "question": {"bundle": at(), "tool": "sum"}, "step": {"run": "sys/runs/1", "step": "a"}, "asked_by": "ana",
         "state": {"waiting": "Which month?"}, "blocked_by": ["sys/tasks/2"], "decide": [at()], "not_for": ["ana"],
-        "missing": ["prices/east"], "note": "No list", "changed_at": AT,
+        "missing": ["prices/east"], "note": "No list", "changed_at": AT, "is": "waits", "page": "prices/may",
+        "own_page": "prices/may/sum", "until": "2026-12-31", "begun": by_ana(), "changed": by_ana(), "by_words": 3,
+        "made": [at()],
     })
 }
 
@@ -400,4 +406,100 @@ fn work_at() -> Value {
         "page": {"id": "F1042-K9F2A7QX3M", "key": "releases/release-14", "version": 1}, "title": "Release 14",
         "stage": "waits", "step": "step-4", "doing": "Reads all of it", "who": "people/ana", "trashed": true,
     })
+}
+
+#[test]
+fn doing_tasks_by_hand() {
+    let task = "sys/tasks/1";
+    for to in ["to_do", "in_work", "waits", "done", "dropped"] {
+        agrees::<MoveTask>(&[json!({"task": task, "saw": 1, "to": to, "note": "n"})]);
+    }
+    let all = json!({
+        "task": task, "saw": 1, "title": "t", "goal": "g", "for": "people/tom", "page": "a", "until": "2026-12-31",
+    });
+    let none = json!({"task": task, "saw": 1, "for": null, "page": null, "until": null});
+    agrees::<ChangeTask>(&[all.clone(), none.clone(), json!({"task": task, "saw": 1})]);
+    let undo = json!({"task": task, "saw": 2, "to": "to_do"});
+    agrees::<MovedTask>(&[json!({"line": line(), "undo": undo})]);
+    agrees::<ChangedTask>(&[json!({"line": line(), "undo": none, "works_by_older": "agents/writer"})]);
+    agrees::<OpenTask>(&[json!({"task": task, "saw": 1})]);
+    agrees::<OpenedTask>(&[json!({"line": line(), "page": at()})]);
+    agrees::<AddResult>(&[json!({"task": task, "saw": 1, "page": at()})]);
+    agrees::<MyTasksAsk>(&[json!({"day": "2026-12-29"})]);
+    agrees::<MyTasks>(&[json!({
+        "this_week": [line()], "this_week_total": 1, "later": [line()], "later_total": 1, "asked": [line()],
+        "asked_total": 1, "done": [line()], "done_total": 1,
+    })]);
+    agrees::<NewWords>(&[json!({"version": 3, "by": "people/ana", "title": "t", "goal": "g"})]);
+}
+
+/// To take the last day away is not the same as to say nothing about it.
+#[test]
+fn nothing_is_not_none() {
+    let read = |value: Value| serde_json::from_value::<ChangeTask>(value).unwrap();
+    let said = read(json!({"task": "sys/tasks/1", "saw": 1, "until": null}));
+    assert_eq!((&said.until, &said.page), (&Some(None), &None));
+    assert_eq!(read(json!(said)), said);
+}
+
+#[test]
+fn talking_in_threads() {
+    let (thread, place) = ("sys/reviews/a/c1", json!({"passage": {"quote": "42 shops"}}));
+    agrees::<ThreadsAsk>(&[json!({"page": "a", "resolved": true})]);
+    let said = json!({
+        "key": thread, "version": 1, "by": "people/ana", "at": AT, "text": "t", "mentions": ["agents/writer"],
+        "is_answer": true, "rests_on": [at()], "work": ["sys/tasks/2"],
+    });
+    let asked = json!({
+        "agent": "agents/writer", "question": "sys/tasks/1", "stage": "ready", "heard_at": AT, "quiet": true,
+    });
+    let one = json!({
+        "thread": thread, "about": 2, "at": place, "said": [said], "asked": [asked], "resolved": by_ana(),
+        "may_resolve": true,
+    });
+    agrees::<Threads>(&[json!({"threads": [one], "open": 1, "resolved": 1, "newest": 2})]);
+    agrees::<BeginThread>(&[json!({
+        "key": "a", "saw": 2, "text": "t", "at": place, "mentions": ["people/tom"], "shown": HASH,
+    })]);
+    agrees::<ReplyInThread>(&[json!({"thread": thread, "text": "t", "mentions": ["people/tom"]})]);
+    agrees::<TurnThread>(&[json!({"thread": thread})]);
+    agrees::<SaidInThread>(&[json!({
+        "key": "a", "version": 2, "thread": thread, "said": thread, "questions": ["sys/tasks/1"],
+    })]);
+    agrees::<Mentioned>(&[
+        json!({"thread": thread, "page": at(), "by": "people/ana", "at": AT, "text": "t"}),
+    ]);
+}
+
+#[test]
+fn deciding_with_what_changes() {
+    agrees::<WaitingAsk>(&[json!({"key": "a"})]);
+    agrees::<Waiting>(&[json!({
+        "kind": "page", "key": "a", "version": 2, "title": "t", "by": "agents/writer", "at": AT, "before": 1,
+        "changes": [{"property": "Shops", "before": "42", "after": "40"}], "more": 1, "reason": "r",
+        "reaches": [at()], "reaches_total": 1,
+    })]);
+    agrees::<TakeBack>(&[json!({"key": "a", "decision": 3})]);
+    agrees::<TookBack>(&[json!({
+        "key": "a", "version": 2, "trashed": {"key": "b", "version": 2}, "closed_tasks": ["sys/tasks/1"],
+    })]);
+}
+
+#[test]
+fn writing_from_a_brief() {
+    let (brief, pages) =
+        ("sys/tasks/1", json!([{"key": "a/plan", "title": "Plan", "about": "Who does what"}]));
+    agrees::<AskBrief>(&[json!({"text": "t", "place": "a", "for": "agents/writer"})]);
+    agrees::<SuggestPages>(&[json!({"held": held(), "pages": pages, "note": "n"})]);
+    agrees::<ChangeBrief>(&[json!({"brief": brief, "saw": 2, "text": "t"})]);
+    agrees::<WriteBrief>(&[json!({"brief": brief, "saw": 2, "pages": pages})]);
+    agrees::<DropBrief>(&[json!({"brief": brief, "saw": 2})]);
+    agrees::<BriefAsk>(&[json!({"brief": brief})]);
+    for is in ["asked", "thinks", "suggested", "writes", "written", "dropped"] {
+        agrees::<BriefShown>(&[json!({
+            "brief": brief, "version": 2, "is": is, "text": "t", "place": "a", "for": "agents/writer",
+            "heard_at": AT, "quiet": true, "pages": pages, "note": "n", "writes": "sys/tasks/2",
+            "reads": "sys/tasks/3",
+        })]);
+    }
 }

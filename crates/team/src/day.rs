@@ -118,6 +118,8 @@ impl<S: Store> Team<S> {
             mine,
             questions,
             questions_total,
+            mentions: Vec::new(),
+            mentions_total: 0,
             news,
             news_total,
             upto: upto.min(index.upto),

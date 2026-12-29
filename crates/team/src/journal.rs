@@ -484,6 +484,7 @@ impl Log {
                     Act::Approve => Some(Judged::Approved),
                     Act::LetOn => Some(Judged::LetOn),
                     Act::Refuse => Some(Judged::Refused),
+                    Act::TakeBack => Some(Judged::Waiting),
                     Act::Comment => None,
                 };
                 let words = comment.map(|comment| comment.fact.text.clone()).unwrap_or_default();

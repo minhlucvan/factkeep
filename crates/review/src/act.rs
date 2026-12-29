@@ -123,7 +123,7 @@ impl<S: Store> Desk<S> {
                 let scope = Review::scope(&said.key);
                 fact.text = format!("Refused. The open comments below `{scope}` say what is wrong.");
             }
-            let review = Review { act, at: None, by: self.by.clone(), seal: None };
+            let review = Review::new(act, self.by.clone());
             let under = if act == Act::Approve { under.as_str() } else { "" };
             self.room.trust.close(&key, next(last.or(reviewed.left)), &mut fact, review, record, under);
             let still = |Dependency { key, version, .. }| Expected { key, version: Some(version) };
@@ -238,7 +238,7 @@ impl<S: Store> Desk<S> {
                 // The seal says that the person wrote this, so none of an agent's words may be under it.
                 let mut fact = on(&of, record.version);
                 fact.text = "Settled. The app did not write this comment.".into();
-                (fact, Review { act: Act::Comment, at: None, by: self.by.clone(), seal: None })
+                (fact, Review::new(Act::Comment, self.by.clone()))
             };
             fact.status = Status::Superseded;
             self.room.trust.close(&key, next(Some(last.version)), &mut fact, review, record, "");
@@ -294,7 +294,7 @@ impl<S: Store> Desk<S> {
         let (_, left) = here(&key, before);
         let mut fact = on(&said.key, record.version);
         fact.text = said.words.trim().to_owned();
-        let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
+        let review = Review { at: said.at.clone(), ..Review::new(Act::Comment, self.by.clone()) };
         self.room.trust.close(&key, next(left), &mut fact, review, record, "");
         Ok(Write { anew: left.is_some(), ..Write::new(key, fact) })
     }

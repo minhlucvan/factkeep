@@ -749,7 +749,7 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
     assert_eq!((step.stage, step.decide), (StepIs::Undecided, vec![at(OFFER, 1)]));
     assert_eq!(office.run(&run).line.decide, [at(OFFER, 1)]);
     // A yes that an agent writes is none.
-    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Approve, "people/ana");
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     fact.rests_on = vec![at(OFFER, 1)];
     let by = Author { agent: Some("agents/writer".into()), ..Author::default() };
@@ -1125,7 +1125,7 @@ fn a_part_of_a_step_comes_back_with_what_was_refused<S: Store>(world: World<S>) 
 fn a_no_that_is_written_as_a_fact_opens_the_step_too<S: Store>(world: World<S>) {
     let office = selling(world);
     let run = office.offered();
-    let review = Review { act: Act::Refuse, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Refuse, "people/ana");
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Disputed);
     fact.rests_on = vec![at(OFFER, 1)];
     "Name the size".clone_into(&mut fact.text);

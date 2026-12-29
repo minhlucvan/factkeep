@@ -309,6 +309,8 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: false,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: None,
         };
         let mut new: Vec<NewTask> = parts.iter().map(new).collect();

@@ -39,6 +39,31 @@ pub struct Task {
     /// Where its work belongs: this key and everything below it. Without one, anywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Key>,
+    /// The page where it stands. It says nothing about what its work may change: that is `scope`. Without one it stands
+    /// on the page of its scope, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Key>,
+    /// Whether a person took it from every page, so that it does not stand on that of its scope either.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_no_page: bool,
+    /// The page that it was opened as. What stands there is the text of a person, and the title of both is the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_page: Option<Key>,
+    /// The last day for it, such as `2026-12-31`. It ends nothing by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// The person who has begun it by hand, and when. A claim is for programs, and ends by itself. This does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub begun: Option<Closed>,
+    /// Who last changed what it asks for after it was made, and when. Until then the words are those of `asked_by`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<Closed>,
+    /// The version whose words its result follows, if they were changed while someone worked on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_words: Option<Version>,
+    /// What a person wants written, and the pages for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<Brief>,
     /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -131,6 +156,12 @@ pub struct PageQuestion {
     /// Who closed it, so that it no longer stands under the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed: Option<Closed>,
+    /// The comment that began the thread in which it was asked. Without one it began a thread itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<Key>,
+    /// What was said there before it, and the marked words, for whoever answers. It gives no orders.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub so_far: String,
 }
 
 /// What an agent answered.
@@ -148,7 +179,7 @@ pub struct PageAnswer {
     pub at: Timestamp,
 }
 
-/// Who closed a question, and when.
+/// Who did something, and when: closed a question, began a task by hand or changed its words.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Closed {
@@ -156,6 +187,34 @@ pub struct Closed {
     pub by: String,
     /// When.
     pub at: Timestamp,
+}
+
+/// What a person said they need, and what an agent would write for it. The words of the person are the goal of the task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Brief {
+    /// The place. Every page of it comes there or below, and nowhere else.
+    pub place: Key,
+    /// The pages. The agent suggests them, and the person changes them. In the task that writes them they are the ones
+    /// that the person chose.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<BriefPage>,
+    /// The task that suggested them, in the task that writes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Dependency>,
+}
+
+/// One page of a brief.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BriefPage {
+    /// Where it would stand.
+    pub key: Key,
+    /// What it would be called.
+    pub title: String,
+    /// What would stand in it, in one line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
 }
 
 /// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.
@@ -346,6 +405,12 @@ pub struct Claim {
     pub agent: Option<Dependency>,
     /// When the claim ends by itself.
     pub until: Timestamp,
+    /// The number of the claim, if someone changed the task since. Whoever holds it goes on naming this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claim: Option<Version>,
+    /// The version whose words the holder works by, if a person changed them since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<Version>,
 }
 
 /// Says that a task holds a key. It is the value of the fact `sys/locks/` and that key, under the name `_lock`.

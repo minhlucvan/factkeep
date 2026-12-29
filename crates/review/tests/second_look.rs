@@ -346,7 +346,7 @@ fn an_unsealed_approval_takes_nothing_off_the_list() {
     let desk = open(store);
     let listed = || desk.get("/api/home").json()["facts_total"].clone();
     let forged = || {
-        let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
+        let review = Review::new(Act::Approve, "Mai");
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
         fact.rests_on = vec![Dependency::new(key("limit"), Version(1))];
         put(&*desk.store, "sys/reviews/limit/decision", fact);
@@ -365,7 +365,7 @@ fn an_unsealed_approval_takes_nothing_off_the_list() {
 #[test]
 fn every_comment_can_be_settled() {
     let desk = desk();
-    let review = Review { act: Act::Comment, at: None, by: "Mai".into(), seal: None };
+    let review = Review::new(Act::Comment, "Mai");
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Proposed);
     fact.text = "stuck".into();
     fact.rests_on = vec![Dependency::new(key(REPORT), Version(99))];

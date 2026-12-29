@@ -362,11 +362,8 @@ fn what_factkeep_keeps_for_itself_stays_out_of_the_way() {
 fn every_answer_knows_an_approval_from_its_date_on() {
     let world = World::new();
     world.on("03-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
-    let mut approval = Fact::new(
-        Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None }.to_value(),
-        Kind::Asserted,
-        Status::Supported,
-    );
+    let mut approval =
+        Fact::new(Review::new(Act::Approve, "people/ana").to_value(), Kind::Asserted, Status::Supported);
     approval.rests_on = vec![Dependency::new(key("team/may"), Version(1))];
     let decision = Review::decision_key(&key("team/may"));
     world.on("05-01").put(decision.as_str(), approval);
@@ -489,11 +486,7 @@ fn what_a_mandate_held_says_why() {
 fn a_decision_is_shown_with_its_version_from_its_date_on() {
     let world = World::new();
     let review = |act, version, text: &str, status| {
-        let mut fact = Fact::new(
-            Review { act, at: None, by: "people/ana".into(), seal: None }.to_value(),
-            Kind::Asserted,
-            status,
-        );
+        let mut fact = Fact::new(Review::new(act, "people/ana").to_value(), Kind::Asserted, status);
         fact.rests_on = vec![Dependency::new(key("team/may"), Version(version))];
         fact.text = text.into();
         fact
@@ -579,7 +572,7 @@ fn a_later_decision_about_an_older_version_hides_nothing() {
     let may = key("team/may");
     let (decision_key, comment) = (Review::decision_key(&may), Review::comment_key(&may, 1));
     let said = |act, version, text: &str, status| {
-        let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
+        let value = Review::new(act, "people/ana").to_value();
         let mut fact = Fact::new(value, Kind::Asserted, status);
         fact.rests_on = vec![Dependency::new(may.clone(), Version(version))];
         fact.text = text.into();

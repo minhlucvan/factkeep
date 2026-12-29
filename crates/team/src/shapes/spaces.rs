@@ -268,6 +268,13 @@ pub struct Today {
     pub questions: Vec<super::Line>,
     /// How many there are.
     pub questions_total: usize,
+    /// The open threads in which someone named this person and they have said nothing since, the oldest first, at most
+    /// 50.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mentions: Vec<super::Mentioned>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mentions_total: usize,
     /// What others changed since this person last looked, the newest first, at most 100.
     pub news: Vec<News>,
     /// How many there are.

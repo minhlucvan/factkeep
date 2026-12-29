@@ -27,7 +27,7 @@ fn markdown(title: &str, text: &str) -> Fact {
 
 /// A comment as an agent would write it straight into the store.
 fn comment(of: &str, by: &str, words: &str) -> Fact {
-    let review = Review { act: Act::Comment, at: None, by: by.into(), seal: None };
+    let review = Review::new(Act::Comment, by);
     let mut fact = artifact("x", Body::Markdown(String::new()), vec![], &[(of, 1)]);
     (fact.value, fact.text, fact.kind) = (review.to_value(), words.into(), Kind::Asserted);
     fact
@@ -661,7 +661,7 @@ fn what_the_person_does_carries_their_name() {
 fn a_name_never_counts_as_approval() {
     let desk = desk();
     let mut approval = comment(REPORT, "Mai", "");
-    approval.value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None }.to_value();
+    approval.value = Review::new(Act::Approve, "Mai").to_value();
     approval.status = Status::Supported;
     put_by(&*desk.store, "sys/reviews/reports/july/decision", approval, person("Mai"));
     put_by(&*desk.store, "sys/reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), person("Mai"));

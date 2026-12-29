@@ -40,6 +40,11 @@ impl<S: Store> Team<S> {
                     "nobody says `let_on` themself: say `approve` to `{key}`, and Factkeep knows whether it is signed yet"
                 )));
             }
+            Act::TakeBack => {
+                return Err(Error::Invalid(format!(
+                    "a decision is taken back by its own number: name the one about `{key}` that shall not count"
+                )));
+            }
             Act::Approve | Act::Refuse => {
                 let is_mandate = Mandate::is_place(&judge.key);
                 let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
@@ -99,7 +104,7 @@ impl<S: Store> Team<S> {
             };
             let act = if placed.is_let_on { &Act::LetOn } else { act };
             let say = |act, at, status, text: &str| {
-                let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
+                let value = Review { at, ..Review::new(act, who.name.to_string()) }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
                 fact.rests_on = vec![Dependency::new(key.clone(), *saw)];
                 text.clone_into(&mut fact.text);
@@ -322,7 +327,8 @@ impl<S: Store> Team<S> {
             let mut fact = first.fact.clone();
             fact.status = Status::Superseded;
             if !by_a_person(first) {
-                let empty = Review { at: None, by: who.name.to_string(), seal: None, ..said };
+                let empty =
+                    Review { mentions: Vec::new(), at: None, by: who.name.to_string(), seal: None, ..said };
                 fact = Fact::new(empty.to_value(), Kind::Asserted, Status::Superseded);
                 fact.rests_on.clone_from(&first.fact.rests_on);
                 fact.text = "Settled. No person wrote this comment. Its first version has the words.".into();

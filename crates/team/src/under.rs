@@ -48,11 +48,19 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: false,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: None,
         };
         self.refresh().await?;
         let new = NewTask { inputs: vec![at(&self.index().names.link(&ask.page))], ..new };
-        let under = PageQuestion { page: self.index().names.link(&ask.page), answer: None, closed: None };
+        let under = PageQuestion {
+            page: self.index().names.link(&ask.page),
+            answer: None,
+            closed: None,
+            thread: None,
+            so_far: String::new(),
+        };
         for _ in 0..ROUNDS {
             let making = self.make(who, std::slice::from_ref(&new), None).await?;
             let set = |task: &mut Task| task.under = Some(under.clone());
@@ -223,6 +231,8 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: ask.needs_yes,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: None,
         };
         for _ in 0..ROUNDS {

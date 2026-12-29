@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Body, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder,
-    Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
-    Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
+    Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
+    Holder, Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State,
+    StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -25,7 +25,7 @@ use crate::mandates::Given;
 use crate::members::{Handbook, agents_in, is_an_agent};
 use crate::placing::is_draft;
 use crate::querying::folder_of;
-use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
+use crate::shapes::{BoardLine, Line, Stage, StepAt, TaskIs, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
@@ -99,6 +99,22 @@ pub(crate) struct Entry {
     answered: Option<(Dependency, String, Timestamp, CommitId)>,
     /// The drafts that no person has put anywhere.
     drafts: Vec<Drafted>,
+    /// What it gave, if `outputs` does not hold it.
+    made: Vec<Dependency>,
+    /// The page where it stands, its own page, its last day, and what people did with it by hand.
+    by_hand: Option<Box<ByHand>>,
+}
+
+/// What only a task has that a person placed, dated, opened, began or changed. Most have none of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ByHand {
+    pub page: Option<Key>,
+    on_no_page: bool,
+    pub own_page: Option<Key>,
+    pub until: Option<String>,
+    pub begun: Option<Closed>,
+    changed: Option<Closed>,
+    by_words: Option<Version>,
 }
 
 /// An artifact without what it holds. Tips are none.
@@ -121,6 +137,15 @@ struct Page {
 }
 
 impl Entry {
+    /// The page where it stands: the one that a person chose, or that of its scope.
+    pub fn stands_on(&self) -> Option<&Key> {
+        match self.by_hand.as_deref() {
+            Some(ByHand { page: Some(page), .. }) => Some(page),
+            Some(ByHand { on_no_page: true, .. }) => None,
+            _ => self.scope.as_ref(),
+        }
+    }
+
     fn needs_a_yes(&self) -> Vec<Dependency> {
         needs_a_yes(self.step.as_deref(), self.needs_yes, &self.outputs)
     }
@@ -543,14 +568,27 @@ impl Index {
             }
         }
         let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
+        let by_hand = ByHand {
+            page: task.page,
+            on_no_page: task.on_no_page,
+            own_page: task.own_page,
+            until: task.until,
+            begun: task.begun,
+            changed: task.changed,
+            by_words: task.by_words,
+        };
+        let (outputs, made) =
+            if is_asked_for { (task.outputs, Vec::new()) } else { (Vec::new(), task.outputs) };
         let entry = Entry {
+            by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
+            made,
             note: if missing.is_empty() { String::new() } else { task.note },
             missing,
             noes,
             answered,
             drafts: task.drafts.into_iter().filter(|draft| draft.stands.is_none()).collect(),
             needs_yes: task.needs_yes,
-            outputs: if is_asked_for { task.outputs } else { Vec::new() },
+            outputs,
             used: task.tips.used,
             version,
             title: task.title,
@@ -712,7 +750,26 @@ impl Index {
             Turn::Person(why) => (Stage::Waiting, State::Waiting(why), Vec::new()),
             Turn::Over => (over(&entry.state), entry.state.clone(), Vec::new()),
         };
+        let decide = self.to_decide(entry);
+        let hand = entry.by_hand.as_deref();
+        let is = match stage {
+            Stage::Claimed => TaskIs::InWork,
+            Stage::Waiting => TaskIs::Waits,
+            Stage::Done if !decide.is_empty() => TaskIs::Waits,
+            Stage::Done => TaskIs::Done,
+            Stage::Dropped => TaskIs::Dropped,
+            Stage::Ready | Stage::Blocked if hand.is_some_and(|hand| hand.begun.is_some()) => TaskIs::InWork,
+            Stage::Ready | Stage::Blocked => TaskIs::ToDo,
+        };
         let line = Line {
+            is,
+            page: entry.stands_on().cloned(),
+            own_page: hand.and_then(|hand| hand.own_page.clone()),
+            until: hand.and_then(|hand| hand.until.clone()),
+            begun: hand.and_then(|hand| hand.begun.clone()),
+            changed: hand.and_then(|hand| hand.changed.clone()),
+            by_words: hand.and_then(|hand| hand.by_words),
+            made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -723,7 +780,7 @@ impl Index {
             asked_by: entry.asked_by.clone(),
             state,
             blocked_by,
-            decide: self.to_decide(entry),
+            decide,
             not_for: self.barred(entry).into_keys().collect(),
             missing: entry.missing.clone(),
             note: entry.note.clone(),
