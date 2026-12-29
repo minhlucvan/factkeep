@@ -47,6 +47,11 @@ The side list SHALL name Policies, Mandates and Members each as one entry, and e
 - **WHEN** a person opens Kinds at the side
 - **THEN** both stand below it with their own signs, and the menu of the one from Factkeep offers no other name and no trash
 
+#### Scenario: The side waits for its pages
+- **GIVEN** a server that still prepares the lists of a space
+- **WHEN** a person opens the space
+- **THEN** a quiet line at the side says that their pages are being opened, after a few seconds it says what the server says, and only a space without pages says that there are none
+
 ### Requirement: Several pages at hand
 The web app SHALL keep several pages open as tabs of its own, and SHALL show them only when there is more than one. They MUST be there after a reload of the same tab of the browser, and MUST NOT be kept anywhere else.
 

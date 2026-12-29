@@ -11,6 +11,7 @@ import { isMandate, isUnknown, mandateAddress, mandateAt, namesIn } from "../wor
 import { useOrdering, type Moves, type Over } from "./ordering.ts";
 import type { OnePlace } from "./place-items.ts";
 import { usePlaceMenu } from "./place-menu.tsx";
+import { WaitsAtSide } from "./waiting.tsx";
 
 type Listed = Answer["places"][number];
 
@@ -73,7 +74,7 @@ const towards = (place: string, here: string | null): string | null => {
 
 /** One answer of the server, and after it the next one, as long as more are wanted. */
 function Part({ place, after, before, most, depth, next, onMore, wasShown = false }: PartOwn) {
-  const { value } = useAnswer<Answer>(placesIn(place, after));
+  const { value, why } = useAnswer<Answer>(placesIn(place, after));
   // A few more take less room than the words that say so.
   const isAll = value !== undefined && before + value.places.length >= value.total && value.places.length <= most - before + 2;
   const nameOf = namesIn(value?.places ?? []);
@@ -82,7 +83,7 @@ function Part({ place, after, before, most, depth, next, onMore, wasShown = fals
   const { place: address } = useGoing();
   const wanted = towards(place, hereOf(address));
   const isWantedShown = wasShown || wanted === null || shown.some(([{ key }]) => key === wanted);
-  if (!value) return null;
+  if (!value) return before === 0 ? <WaitsAtSide why={why} what={place ? "this place" : "your pages"} /> : null;
   const { places, total } = value;
   const end = before + (isAll ? places.length : Math.min(places.length, most - before));
   const last = places.at(-1);
