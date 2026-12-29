@@ -458,9 +458,8 @@ pub enum BriefCommand {
     #[command(after_help = "\
 Example: factkeep brief ask shop/porto 'We open a shop in Porto. I need all that the team must know.' --for agents/writer")]
     Ask {
-        /// The page below which all of them come
-        #[arg(value_parser = Key::parse)]
-        place: Key,
+        /// The page below which all of them come, or - for a new place at the top
+        place: String,
         /// What you need, in your words
         text: String,
         #[arg(long = "for", value_name = "AGENT", value_parser = Key::parse)]

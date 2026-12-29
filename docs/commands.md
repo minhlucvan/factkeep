@@ -536,7 +536,7 @@ A **brief** says what you need and below which page. An agent answers with the p
 
 | Command | What it does |
 | --- | --- |
-| `factkeep brief ask` | Asks the agent that `--for` names. Nothing is written yet. Only for a person |
+| `factkeep brief ask` | Asks the agent that `--for` names. `-` as the page means a new place at the top, named by your first words. Nothing is written yet. Only for a person |
 | `factkeep brief suggest` | Hands in the list of pages from a JSON file, for the agent that holds the brief |
 | `factkeep brief show` | Shows how far it is, and its pages |
 | `factkeep brief change` | Says it in other words, and asks again. Only for whoever asked |

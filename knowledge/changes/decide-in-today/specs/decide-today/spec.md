@@ -127,6 +127,12 @@ A person SHALL read what they decided and finished on a past day, and what manda
 - **WHEN** Ana looks at that day
 - **THEN** all of it is there, and nothing that Tom decided
 
+#### Scenario: The morning far from UTC
+
+- **GIVEN** a person whose clock is seven hours ahead of UTC, at six in the morning there
+- **WHEN** they look at the day before by their clock, or put something aside until tomorrow
+- **THEN** the day is the one of their clock, and what they put aside comes back at midnight there
+
 #### Scenario: Something changed since
 
 - **GIVEN** a yes that Ana took back the next day, and a page that got another title since

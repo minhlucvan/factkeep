@@ -118,11 +118,13 @@ impl<S: Store> Team<S> {
         let questions = questions.filter(may_ask).filter_map(|key| index.asks_people(key, now));
         let mut questions: Vec<_> = questions.collect();
         let mut aside = Vec::new();
-        let today = day_of(now);
         let mut put = |key: &Key, version: Version, title: &str| {
             let kept = seen.aside.get(&kept_as(&index, key));
             let kept = kept.filter(|kept| kept.version == version);
-            let until = kept.and_then(|kept| kept.until.clone()).filter(|until| *until > today);
+            let until = kept.and_then(|kept| {
+                let today = day_there(now, kept.offset);
+                kept.until.clone().filter(|until| *until > today)
+            });
             let is_aside = until.is_some();
             aside.extend(until.map(|until| {
                 let what = Dependency::new(key.clone(), version);
@@ -171,8 +173,9 @@ impl<S: Store> Team<S> {
         ask: &PutAside,
     ) -> Result<(Key, WasPutAside), Error> {
         let day = self.whole_day(who, seen).await?;
-        let today = day_of(self.now());
-        let PutAside { key, version, until } = ask;
+        may_be_ahead(ask.offset)?;
+        let today = day_there(self.now(), ask.offset);
+        let PutAside { key, version, until, .. } = ask;
         let earlier = day.aside.iter().find(|one| one.what.key == *key && one.what.version == *version);
         if let Some(until) = until {
             let is_a_day = Timestamp::end_of_day(until, 0).is_ok_and(|end| day_of(end) == *until);
@@ -191,8 +194,13 @@ impl<S: Store> Team<S> {
                 )));
             }
         }
-        let undo = PutAside { until: earlier.map(|one| one.until.clone()), ..ask.clone() };
         let name = kept_as(&self.index(), key);
+        // The earlier day is one of the clock that it was said by.
+        let kept = earlier.and_then(|_| seen.aside.get(&name));
+        let undo = match kept {
+            Some(kept) => PutAside { until: kept.until.clone(), offset: kept.offset, ..ask.clone() },
+            None => PutAside { until: None, ..ask.clone() },
+        };
         Ok((name, WasPutAside { now: ask.clone(), undo }))
     }
 
@@ -333,6 +341,22 @@ impl SeenBy {
         let page = id.map_or_else(|| self.pages.get(page), |id| self.pages.get(&id.address()));
         let all = [Some(self.upto), page.copied()].into_iter().flatten();
         all.filter(|upto| *upto <= newest).max().unwrap_or_default()
+    }
+}
+
+/// The day of a moment by a clock that is this many minutes ahead of UTC.
+pub(crate) fn day_there(moment: Timestamp, offset: Option<i32>) -> String {
+    let there = moment.as_millis() + i64::from(offset.unwrap_or(0)) * 60_000;
+    day_of(Timestamp::from_millis(there).unwrap_or(moment))
+}
+
+/// Refuses what no clock on earth is ahead or behind.
+pub(crate) fn may_be_ahead(offset: Option<i32>) -> Result<(), Error> {
+    match offset {
+        Some(offset) if !(-840..=840).contains(&offset) => Err(Error::Invalid(format!(
+            "no clock is {offset} minutes ahead of UTC: give -840 to 840, such as 60 for one hour ahead"
+        ))),
+        _ => Ok(()),
     }
 }
 

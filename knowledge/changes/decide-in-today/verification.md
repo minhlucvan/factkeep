@@ -42,6 +42,14 @@ Two of them were red because of real faults, with nothing switched off for them:
 - `a_mandate_that_settled_something`: what a mandate settled stands among the reviews, and the count left all reviews out. So the yes to a used mandate could be taken back.
 - `a_closed_page_is_not_in_the_day`, once the line for its switch was back: a fact below a closed page was counted in the day that is over.
 
+`cargo test -p factkeep-team --no-fail-fast --test past_day`, for a clock far from UTC. The offset was left out by hand for this run.
+
+```text
+test the_morning_far_from_utc::memory ... FAILED
+test the_morning_far_from_utc::sqlite ... FAILED
+test result: FAILED. 16 passed; 2 failed; 9 ignored; 0 measured; 0 filtered out
+```
+
 **Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
 
 - `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.

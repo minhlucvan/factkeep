@@ -22,6 +22,14 @@ test the_person_comes_back_later::memory ... FAILED
 test result: FAILED. 28 passed; 2 failed; 15 ignored; 0 measured; 0 filtered out
 ```
 
+The same command, for a brief without a place. For this run the new place had to be there already, as before.
+
+```text
+test no_place_yet::memory ... FAILED
+test no_place_yet::sqlite ... FAILED
+test result: FAILED. 30 passed; 2 failed; 16 ignored; 0 measured; 0 filtered out
+```
+
 **Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
 
 - `tools::the_tools_are_short`: `hold` took more than its share with `suggest`. The limit stays as it was, and `pages` is in `docs/manual`.

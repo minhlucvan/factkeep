@@ -12,6 +12,7 @@
 7. **A program from before reads a refusal.** 0.1 leaves out a decision that it cannot read, so with a new word in the stored value it would count the yes that was taken back. So the value is a refusal as 0.1 writes it, and the status `superseded` of its fact says that it takes back what was said. The version that is approved after it stands in the evidence.
 8. **What is put aside is no fact.** It stays with the server, beside what a person has seen. So nobody else learns of it, and no backup of the facts tells of it.
 9. **A past day is worked out from the history.** Nothing new is stored for it. Titles are those of the versions of that day.
+10. **A day is one of the person's clock.** They send how many minutes it is ahead of UTC. East of UTC the day before is over there while it still goes on in UTC. It is kept with what was put aside, so that this comes back at midnight there. Rejected: to answer for the running UTC day too, because then a day would mix two of theirs.
 
 ## Addresses
 
@@ -44,6 +45,8 @@ Its answer also has `shown`. Give it to `page.decide`, so that a yes counts only
  "decided_total": 1, "finished": [], "finished_total": 0,
  "without": [{"mandate": "mandates/tea", "title": "Prices of tea", "accepted": 2, "some": [{"key": "shop/tea", "version": 4}]}]}
 ```
+
+Both take `offset`, such as `420` for seven hours ahead of UTC. Without it, days are those of UTC.
 
 It is an address of its own, because it shares no field with `GET /v1/today`.
 

@@ -8,11 +8,12 @@ use std::collections::BTreeSet;
 use factkeep_contract::{
     Brief, BriefPage, Closed, Dependency, Expected, Key, State, Store, Task, Version, Wanted, Write, is_today,
 };
-use factkeep_core::{OnlyPeople, holds};
+use factkeep_core::{OnlyPeople, has_power, holds};
 
 use crate::asking::{a_title, count, too_long};
 use crate::claiming::{Holding, needed};
 use crate::error::{Error, Moved};
+use crate::following::{MOST_ALIKE, name_for};
 use crate::index::is_below;
 use crate::placing::is_draft;
 use crate::shapes::{
@@ -24,6 +25,8 @@ use crate::under::in_a_line;
 
 /// So many pages come out of one brief.
 const MOST_PAGES: usize = 30;
+/// So many words of a brief without a place make the address of its place.
+const FIRST_WORDS: usize = 6;
 /// So many briefs one list has.
 const LISTED: usize = 20;
 
@@ -50,7 +53,10 @@ impl<S: Store> Team<S> {
             )));
         }
         self.can_do_tasks(std::iter::once(&ask.agent)).await?;
-        let place = self.a_place_for(who, &ask.place)?;
+        let place = match &ask.place {
+            Some(place) => self.a_place_for(who, place)?,
+            None => self.a_new_place(&words)?,
+        };
         let new = NewTask {
             title: in_a_line(&words),
             goal: words,
@@ -265,6 +271,27 @@ impl<S: Store> Team<S> {
             && self.sees_place(who, &index, &now)
             && index.page_and_below(&now).iter().any(reads);
         if is_there { Ok(now) } else { Err(Error::NotFound(place.clone())) }
+    }
+
+    /// An address at the top where nothing stands or stood, nor below it, made of the first words. Whoever asks names none,
+    /// so nobody can try closed ones this way.
+    fn a_new_place(&self, words: &str) -> Result<Key, Error> {
+        let first: Vec<&str> = words.split_whitespace().take(FIRST_WORDS).collect();
+        let name = name_for(&first.join(" "));
+        let index = self.index();
+        for number in 1..=MOST_ALIKE {
+            let name = if number == 1 { name.clone() } else { format!("{name}-{number}") };
+            let key = Key::parse(&name).map_err(|error| Error::Invalid(error.to_string()))?;
+            let is_free = index.newest(&key).is_none()
+                && index.went(&key).is_none()
+                && index.page_and_below(&key).is_empty();
+            if is_free && !has_power(&key) && !is_ours(&key) {
+                return Ok(key);
+            }
+        }
+        Err(Error::Invalid(format!(
+            "{MOST_ALIKE} places have a name like `{name}`: begin with other words, or choose a place"
+        )))
     }
 
     /// The same pages, tidied, if each of them can be written there.

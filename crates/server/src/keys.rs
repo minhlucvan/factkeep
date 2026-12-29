@@ -58,7 +58,7 @@ const STEPS: [&str; 11] = [
     // What someone put aside until a day. `item` is named as in `seen`.
     "CREATE TABLE aside (
         workspace TEXT NOT NULL, name TEXT NOT NULL, item TEXT NOT NULL, version INTEGER NOT NULL,
-        until TEXT NOT NULL, PRIMARY KEY (workspace, name, item)
+        until TEXT NOT NULL, minutes_ahead INTEGER, PRIMARY KEY (workspace, name, item)
     ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;

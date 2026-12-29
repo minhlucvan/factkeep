@@ -38,8 +38,8 @@ pub(crate) async fn ask(
     request: Request,
 ) -> Answered<Did<BriefShown>> {
     done(server, &caller, request, |caller, ask: &AskBrief| {
-        if !caller.may_see(&ask.place) {
-            return Err(Error::NotFound(ask.place.clone()));
+        if let Some(place) = ask.place.as_ref().filter(|place| !caller.may_see(place)) {
+            return Err(Error::NotFound(place.clone()));
         }
         block_on(caller.workspace.team.ask_brief(&caller.who, ask))
     })

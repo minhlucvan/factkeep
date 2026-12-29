@@ -481,10 +481,10 @@ fn deciding_with_what_changes() {
         "reaches": [at()], "reaches_total": 1, "shown": HASH,
     })]);
     let aside = json!({"key": "a", "version": 2, "until": "2027-01-04"});
-    agrees::<PutAside>(&[aside.clone(), at()]);
+    agrees::<PutAside>(&[aside.clone(), at(), with(aside.clone(), json!({"offset": 420}))]);
     agrees::<WasPutAside>(&[with(aside.clone(), json!({"undo": at()}))]);
     agrees::<Aside>(&[with(aside, json!({"title": "t"}))]);
-    agrees::<DayAsk>(&[json!({"day": "2026-12-28"})]);
+    agrees::<DayAsk>(&[json!({"day": "2026-12-28"}), json!({"day": "2026-12-28", "offset": -300})]);
     let entry =
         json!({"at": AT, "by": "ana", "act": "did", "title": "t", "pages": [at()], "judged": "approved"});
     agrees::<PastDay>(&[json!({
@@ -501,7 +501,10 @@ fn deciding_with_what_changes() {
 fn writing_from_a_brief() {
     let (brief, pages) =
         ("sys/tasks/1", json!([{"key": "a/plan", "title": "Plan", "about": "Who does what"}]));
-    agrees::<AskBrief>(&[json!({"text": "t", "place": "a", "for": "agents/writer"})]);
+    agrees::<AskBrief>(&[
+        json!({"text": "t", "place": "a", "for": "agents/writer"}),
+        json!({"text": "t", "for": "agents/writer"}),
+    ]);
     agrees::<SuggestPages>(&[json!({"held": held(), "pages": pages, "note": "n"})]);
     agrees::<ChangeBrief>(&[json!({"brief": brief, "saw": 2, "text": "t"})]);
     agrees::<WriteBrief>(&[json!({"brief": brief, "saw": 2, "pages": pages})]);

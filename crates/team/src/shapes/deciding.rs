@@ -68,9 +68,12 @@ pub struct PutAside {
     pub key: Key,
     /// The version that waits.
     pub version: Version,
-    /// The day on which it comes back, such as `2026-12-31`, in UTC. Without one it comes back now.
+    /// The day on which it comes back, such as `2026-12-31`. Without one it comes back now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
+    /// How many minutes the clock of this person is ahead of UTC, -840 to 840. Without it, the day is one in UTC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<i32>,
 }
 
 /// What was put aside, or came back.
@@ -99,8 +102,12 @@ pub struct Aside {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DayAsk {
-    /// The day, such as `2026-12-28`, in UTC.
+    /// The day, such as `2026-12-28`.
     pub day: String,
+    /// How many minutes the clock of this person was ahead of UTC on that day, -840 to 840. Without it, the day is one in
+    /// UTC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<i32>,
 }
 
 /// What a person did on a day, and what went without a person. Nothing that came later changes it.

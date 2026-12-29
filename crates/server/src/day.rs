@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_app::Error;
-use factkeep_contract::{CommitId, Key, Version};
+use factkeep_contract::{CommitId, Key, Timestamp, Version};
 use factkeep_team::day_of;
 use factkeep_team::shapes::{
     Beginning, Journal, JournalAsk, News, PutAside, SeenAsk, SeenBy, Today, WasPutAside,
@@ -63,44 +63,49 @@ impl Keys {
             }
         }
         let mut query = connection
-            .prepare_cached("SELECT item, version, until FROM aside WHERE workspace = ?1 AND name = ?2")
+            .prepare_cached(
+                "SELECT item, version, until, minutes_ahead FROM aside WHERE workspace = ?1 AND name = ?2",
+            )
             .map_err(failed)?;
         let rows = query
-            .query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .query_map([workspace, name.as_str()], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
             .map_err(failed)?;
-        for row in rows.collect::<Result<Vec<(String, i64, String)>, _>>().map_err(failed)? {
-            let (item, version, until) = row;
+        for row in rows.collect::<Result<Vec<(String, i64, String, Option<i32>)>, _>>().map_err(failed)? {
+            let (item, version, until, offset) = row;
             if let Ok(key) = Key::parse(&item) {
                 let version = Version(version.unsigned_abs());
-                seen.aside.insert(key.clone(), PutAside { key, version, until: Some(until) });
+                seen.aside.insert(key.clone(), PutAside { key, version, until: Some(until), offset });
             }
         }
         Ok(seen)
     }
 
-    /// Keeps what someone put aside, or forgets it. What came back by itself before `today` goes too.
+    /// Keeps what someone put aside, or forgets it. What came back by itself on `over` or before goes too.
     fn put_aside(
         &self,
         workspace: &str,
         name: &Key,
         item: &Key,
         put: &PutAside,
-        today: &str,
+        over: &str,
     ) -> Result<(), Error> {
         let mut connection = self.lock();
         let change = connection.transaction().map_err(failed)?;
         change
             .execute(
                 "DELETE FROM aside WHERE workspace = ?1 AND name = ?2 AND (item = ?3 OR until <= ?4)",
-                params![workspace, name.as_str(), item.as_str(), today],
+                params![workspace, name.as_str(), item.as_str(), over],
             )
             .map_err(failed)?;
         if let Some(until) = &put.until {
             let version = i64::try_from(put.version.0).unwrap_or(i64::MAX);
             change
                 .execute(
-                    "INSERT INTO aside (workspace, name, item, version, until) VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![workspace, name.as_str(), item.as_str(), version, until],
+                    "INSERT INTO aside (workspace, name, item, version, until, minutes_ahead)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![workspace, name.as_str(), item.as_str(), version, until, put.offset],
                 )
                 .map_err(failed)?;
         }
@@ -251,7 +256,10 @@ pub(crate) fn put_aside(server: &Server, caller: &Caller, ask: &PutAside) -> Res
     let (keys, space, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     let seen = keys.seen_by(space, name)?;
     let (item, was) = block_on(caller.workspace.team.put_aside(&caller.who, &seen, ask))?;
-    keys.put_aside(space, name, &item, &was.now, &day_of(server.clock()()))?;
+    // Yesterday in UTC is over on every clock.
+    let now = server.clock()();
+    let yesterday = Timestamp::from_millis(now.as_millis() - 86_400_000).unwrap_or(now);
+    keys.put_aside(space, name, &item, &was.now, &day_of(yesterday))?;
     Ok(was)
 }
 

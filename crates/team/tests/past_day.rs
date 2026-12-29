@@ -20,6 +20,7 @@ over_both! {
     something_that_does_not_wait
     what_moves_stays_aside
     the_day_before
+    the_morning_far_from_utc
     something_changed_since
     a_day_that_is_not_over
     a_closed_page_is_not_in_the_day
@@ -70,7 +71,7 @@ fn aside<S: Store>(
 }
 
 fn until(name: &str, version: u64, until: &str) -> PutAside {
-    PutAside { key: key(name), version: Version(version), until: Some(until.into()) }
+    PutAside { key: key(name), version: Version(version), until: Some(until.into()), offset: None }
 }
 
 /// Scenario: decide-today: Something is put aside
@@ -161,7 +162,7 @@ fn decide<S: Store>(world: &World<S>, who: &Who, name: &str, version: u64, act: 
 }
 
 fn day<S: Store>(world: &World<S>, who: &Who, day: &str) -> Result<PastDay, Error> {
-    block_on(world.team.past_day(who, &DayAsk { day: day.into() }))
+    block_on(world.team.past_day(who, &DayAsk { day: day.into(), offset: None }))
 }
 
 fn price<S: Store>(world: &World<S>, name: &str, value: u64) {
@@ -221,7 +222,41 @@ fn the_day_before<S: Store>(world: World<S>) {
     assert_eq!(day(&world, &ana(), "2026-02-01").unwrap(), empty);
     // A server that has just started tells the same.
     let again = Team::new(Arc::clone(&world.store), world.clock.clone());
-    assert_eq!(block_on(again.past_day(&ana(), &DayAsk { day: past.day.clone() })).unwrap(), past);
+    assert_eq!(
+        block_on(again.past_day(&ana(), &DayAsk { day: past.day.clone(), offset: None })).unwrap(),
+        past
+    );
+}
+
+/// Scenario: decide-today: The morning far from UTC
+fn the_morning_far_from_utc<S: Store>(world: World<S>) {
+    for name in ["shop/launch", "shop/plan"] {
+        waiting(&world, name);
+    }
+    world.judge("shop/launch", 2, Act::Approve);
+    // Six in the morning of the second, seven hours ahead of UTC, where it is still the first.
+    world.later(14 * 60);
+    world.judge("shop/plan", 2, Act::Refuse);
+    let by = |day: &str, offset: Option<i32>| {
+        block_on(world.team.past_day(&ana(), &DayAsk { day: day.into(), offset }))
+    };
+    let decided: Vec<_> = by("2026-03-01", Some(420)).unwrap().decided;
+    assert!(decided.iter().any(|one| one.pages[0] == at("shop/launch", 2)));
+    assert!(!decided.iter().any(|one| one.pages[0] == at("shop/plan", 2)), "that is of this morning");
+    for (day, offset) in [("2026-03-01", None), ("2026-03-02", Some(420)), ("2026-02-28", Some(900))] {
+        assert!(matches!(by(day, offset), Err(Error::Invalid(_))), "{day} {offset:?}");
+    }
+    // Until tomorrow by that clock, so it comes back at midnight there.
+    waiting(&world, "shop/rent");
+    let mut seen = SeenBy::default();
+    let ask = |day: &str| PutAside { offset: Some(420), ..until("shop/rent", 2, day) };
+    assert!(matches!(aside(&world, &ana(), &mut seen, &ask("2026-03-02")), Err(Error::Invalid(_))));
+    aside(&world, &ana(), &mut seen, &ask("2026-03-03")).unwrap();
+    let is_aside = |seen: &SeenBy| today(&world, &ana(), seen).aside_total == 1;
+    world.later(17 * 60 + 59);
+    assert!(is_aside(&seen), "a minute to midnight");
+    world.later(1);
+    assert!(!is_aside(&seen), "midnight there, five in the afternoon in UTC");
 }
 
 /// Scenario: decide-today: Something changed since
@@ -258,7 +293,7 @@ fn a_closed_page_is_not_in_the_day<S: Store>(world: World<S>) {
     let closed = closed.map(|name| world.get(name).unwrap().id.unwrap());
     let may = move |who: &Who, page: &FactId| who.name.as_str() != "people/ana" || !closed.contains(page);
     let team = Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may);
-    let past = block_on(team.past_day(&ana(), &DayAsk { day: "2026-03-02".into() })).unwrap();
+    let past = block_on(team.past_day(&ana(), &DayAsk { day: "2026-03-02".into(), offset: None })).unwrap();
     assert_eq!((past.decided_total, &past.decided[0].pages[0]), (1, &at("shop/plan", 2)));
     let some: Vec<&Key> = past.without[0].some.iter().map(|one| &one.key).collect();
     assert_eq!((past.without[0].accepted, some), (1, vec![&key("shop/market/black")]));
