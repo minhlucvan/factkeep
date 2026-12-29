@@ -1,6 +1,7 @@
 //! Which type a page has, what its properties are then, and what a move changes about that. All of it is worked out from
 //! what comes in: the word of the page, what the folders above it give, and what an address means now or meant then.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
@@ -81,7 +82,7 @@ impl Gives {
 /// What a space looks like at one moment, as far as types and gates go.
 pub struct Ground<'a> {
     /// What each folder gives that says so. `None` is the whole space.
-    pub folders: BTreeMap<Option<Key>, Gives>,
+    pub folders: Cow<'a, BTreeMap<Option<Key>, Gives>>,
     /// The places with an approved rule that asks for properties before a yes: folders and types.
     pub gates: BTreeSet<Option<Key>>,
     /// What the address of a type means.

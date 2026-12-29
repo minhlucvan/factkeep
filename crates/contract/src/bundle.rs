@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::reserved::TRIGGERS;
-use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Version};
+use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Timestamp, Version};
 
 /// Tools that a team added, as `plugin.toml` in a folder says. The folder lies at `shop/plugins/sales`, or at
 /// `plugins/sales` for the whole workspace.
@@ -24,6 +24,50 @@ pub struct Bundle {
     /// What asks a tool by itself, each by its name.
     #[serde(default)]
     pub triggers: BTreeMap<String, Trigger>,
+    /// A program that runs agents, if the bundle brings one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness: Option<Harness>,
+    /// The pages that it brings into the app, each by its name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pages: BTreeMap<String, BundlePage>,
+}
+
+/// A page that a bundle brings into the app. It names a part that the app has already, and holds no code.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundlePage {
+    /// What it is called at the side and on the page. It is shown as plain words.
+    pub title: String,
+    /// The part of the app that it shows.
+    pub shows: AppPart,
+}
+
+/// A part of the app that a bundle can show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppPart {
+    /// The agents that the harness of the bundle runs.
+    Agents,
+}
+
+/// A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and
+/// output.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Harness {
+    /// What it is, in one line.
+    pub about: String,
+    /// The file of the bundle that the image is built from.
+    pub image: String,
+    /// The program in the image and its words.
+    pub run: Vec<String>,
+    /// The hosts that it cannot do without, such as that of its model. They count only if the computer allows them.
+    #[serde(default)]
+    pub hosts: Vec<String>,
+    /// What stays of the home folder of an agent until it starts again, such as the folder with its sessions. All else
+    /// there is gone each time, so one bad session cannot change the settings of the next one.
+    #[serde(default)]
+    pub keeps: Vec<String>,
 }
 
 /// Asks a tool when something happens.
@@ -118,6 +162,20 @@ pub struct Mark {
     /// Its last questions since then, the newest last: those that are open, and a few that are over.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub last: Vec<Key>,
+    /// The yes to the rule of a kind, which is approved here and nowhere else. Then `approval` is the version of the
+    /// views of the kind that this person read. The trigger of a bundle has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yes: Option<RuleYes>,
+}
+
+/// Who said yes to the rule of a kind, and when. It does nothing for what happened before.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuleYes {
+    /// The person, such as `people/ana`.
+    pub by: Key,
+    /// When.
+    pub at: Timestamp,
 }
 
 impl Marks {

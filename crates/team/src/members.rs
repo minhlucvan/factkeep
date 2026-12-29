@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp,
-    Version, Write,
+    Act, Expected, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp, Version,
+    Write,
 };
-use factkeep_core::{Approval, OnlyPeople, Standing, about, approval, artifacts, standing};
+use factkeep_core::{Approval, OnlyPeople, Standing, approval, artifacts, standing, that_stand};
 use serde_json::Value;
 
 use crate::asking::is_agent;
@@ -39,6 +39,11 @@ pub(crate) struct Handbook {
 }
 
 impl Handbook {
+    /// The bundle that runs it, by the version that counts.
+    pub fn harness(&self) -> Option<&Key> {
+        self.held.as_ref()?.runs.as_ref()
+    }
+
     /// Whether a person gave it a place in which it does no tasks.
     pub fn only_sees(&self) -> bool {
         self.held.as_ref().is_some_and(|seat| seat.place == Sees::Sees)
@@ -235,13 +240,10 @@ impl<S: Store> Team<S> {
             Approval::Version(version) => Some(version),
             Approval::Never | Approval::TakenBack => None,
         };
-        let said_yes = |decision: &&Record| {
-            by_a_person(decision)
-                && Review::read(&decision.fact)
-                    .and_then(Result::ok)
-                    .is_some_and(|said| said.act == Act::Approve)
+        let last = || {
+            let said = that_stand(decisions, versions.last()?, by_a_person);
+            said.into_iter().rev().find(|(_, act, _)| *act == Act::Approve).map(|(.., version)| version)
         };
-        let last = || about(decisions.iter().rev().find(said_yes)?, versions.last()?);
         let waits = versions.last().filter(|newest| {
             matches!(standing(newest, &versions, decisions, by_a_person).standing, Standing::Waiting(_))
         });

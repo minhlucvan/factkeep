@@ -75,7 +75,7 @@ impl<S: Store> Team<S> {
     /// one of these words is a property of the pages, it says something else, and so the page stays empty.
     pub(super) async fn sign_of_work(&self, page: &Key) -> Result<String, Error> {
         let above = self.lists_above(page).await?;
-        let look = Face { icon: Some("list".into()), color: Some(Color::Blue), cover: None };
+        let look = Face { icon: Some("list".into()), color: Some(Color::Blue), ..Face::default() };
         Ok(with_face("", &look, &|word| above.iter().any(|one| one.takes(word))).unwrap_or_default())
     }
 }

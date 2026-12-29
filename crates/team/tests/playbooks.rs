@@ -78,6 +78,7 @@ over_both! {
     a_second_no_opens_the_step
     a_letter_is_apart_from_the_step
     a_run_goes_on_after_a_move
+    a_playbook_whose_yes_was_taken_back
 }
 
 const WIN: &str = r#"
@@ -749,7 +750,7 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
     assert_eq!((step.stage, step.decide), (StepIs::Undecided, vec![at(OFFER, 1)]));
     assert_eq!(office.run(&run).line.decide, [at(OFFER, 1)]);
     // A yes that an agent writes is none.
-    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Approve, "people/ana");
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     fact.rests_on = vec![at(OFFER, 1)];
     let by = Author { agent: Some("agents/writer".into()), ..Author::default() };
@@ -1125,7 +1126,7 @@ fn a_part_of_a_step_comes_back_with_what_was_refused<S: Store>(world: World<S>) 
 fn a_no_that_is_written_as_a_fact_opens_the_step_too<S: Store>(world: World<S>) {
     let office = selling(world);
     let run = office.offered();
-    let review = Review { act: Act::Refuse, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Refuse, "people/ana");
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Disputed);
     fact.rests_on = vec![at(OFFER, 1)];
     "Name the size".clone_into(&mut fact.text);
@@ -1451,4 +1452,13 @@ fn a_run_goes_on_after_a_move<S: Store>(world: World<S>) {
     office.judge("sales/blue-cafe/new-offer", 2, Act::Approve, "");
     let held = office.claim(&writer(), &run, "send").unwrap();
     assert!(held.task.inputs.iter().any(|input| input.key == key("sales/blue-cafe/new-offer")));
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+fn a_playbook_whose_yes_was_taken_back<S: Store>(world: World<S>) {
+    let office = selling(world);
+    office.world.take_back("sales/playbooks/win", 1).unwrap();
+    let last = office.world.last();
+    assert!(office.try_start(&writer(), "win", SCOPE).is_err());
+    assert_eq!(office.world.last(), last);
 }

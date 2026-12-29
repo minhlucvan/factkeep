@@ -5,6 +5,8 @@
 
 mod artifact;
 mod asking;
+mod briefing;
+mod by_hand;
 mod claiming;
 mod control;
 mod day;
@@ -13,10 +15,12 @@ mod error;
 pub mod files;
 mod folders;
 mod following;
+mod harness;
 mod index;
 mod journal;
 mod mandates;
 mod members;
+mod messaging;
 mod moving;
 mod names;
 mod placing;
@@ -25,10 +29,13 @@ mod plugins;
 mod pushing;
 mod querying;
 mod reviewing;
+mod ruling;
 pub mod shapes;
 mod standing;
 mod steps;
 mod suggesting;
+mod taking_back;
+mod talking;
 mod team;
 mod tips;
 mod today;
@@ -38,12 +45,16 @@ pub mod workspace;
 mod writing;
 
 pub use error::{Error, Moved, Report};
-pub use factkeep_core::{MOST_PER_DAY, Power, Someone, answer_problem, needs_yes, power_of};
+pub use factkeep_core::{
+    MOST_PER_DAY, Power, Someone, Used, answer_problem, day_of, host_problem, may_reach, most_tokens,
+    needs_yes, power_of,
+};
 pub use folders::is_looked_at;
-pub use mandates::{MandateFiles, Unread, mandate_from, read_mandate};
+pub use mandates::{MandateFiles, Unread, mandate_from, name_in_words, read_mandate};
 pub use members::is_quiet;
 pub use querying::{bundle_from, bundle_name, fingerprint, folder_of, read_bundle};
 pub use reviewing::{approved_version, is_approved};
+pub use suggesting::WaitingValue;
 pub use team::Team;
 pub use today::own_today;
 pub use under::answer_in_words;

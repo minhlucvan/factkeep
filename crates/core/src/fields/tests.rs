@@ -157,3 +157,29 @@ fn what_is_no_field_is_told_as_it_is_written() {
     assert_eq!(beside_fields(odd), ["- no field", "empty: # later", "list: [a, b] # two"]);
     assert_eq!(beside_fields("# No fields\n"), [""; 0]);
 }
+
+/// Scenario: kind-values: A page with old values that nobody can write
+#[test]
+fn a_field_goes_back_to_the_lines_it_had() {
+    let old = "---\nstate: Ready\nsprouts:\n  a: 1\n  b: 2 # twice\nstate: Done\n---\n\nOld.\n";
+    let is_state = |name: &str| name == "state";
+    let is_grows = |name: &str| matches!(name, "sprouts" | "grows");
+    let new = "---\nplant: bean\nstate: Broken\ngrows: 120\n---\n\nNew words.\n";
+    assert_eq!(
+        with_fields_of(new, old, is_state).unwrap(),
+        "---\nplant: bean\nstate: Ready\nstate: Done\ngrows: 120\n---\n\nNew words.\n",
+        "a field that stands there twice"
+    );
+    assert_eq!(
+        with_fields_of(new, old, is_grows).unwrap(),
+        "---\nplant: bean\nstate: Broken\nsprouts:\n  a: 1\n  b: 2 # twice\n---\n\nNew words.\n",
+        "a value of many lines, under the word that it had"
+    );
+    assert_eq!(
+        with_fields_of("New.\n", "---\nstate: Ready\n---\n", is_state).unwrap(),
+        "---\nstate: Ready\n---\n\nNew.\n"
+    );
+    assert_eq!(with_fields_of(new, "Old.\n", is_state).unwrap(), new.replace("state: Broken\n", ""));
+    let windows = with_fields_of(&new.replace('\n', "\r\n"), old, is_grows).unwrap();
+    assert!(windows.contains("sprouts:\r\n  a: 1\r\n") && !windows.replace("\r\n", "").contains('\n'));
+}

@@ -31,11 +31,21 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_message`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/messages/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
+
+**An agent in a container reads its messages from anyone who may work in the space.** Whoever may give it a task can also write to it. Its answers are read by everyone who reads the space.
+
+**Messages to an agent are not private.** Every person, agent and key that reads the space can find them, with their old versions. Do not write a password or anything secret to an agent.
+
+**Whoever holds the login of an agent can let it go on after a Stop, or turn it on again.** The container never holds that login: it lies on the computer of its runner. If you also log the same agent in elsewhere, such as in Claude Code, whoever has that login can do this too.
+
+**What such an agent does right now is held in the memory of the server,** the last 200 steps of each agent. It is gone when the server starts again. The whole log stays on the computer of the agent for 14 days.
+
+**Stop reaches a computer that is reached.** One without a network goes on until its claim ends, one hour at the most, and hands nothing in.
 
 **Each save asks whether the giver of a mandate may still approve,** once for each mandate that covers it. On a server, the answer comes from the file with the keys. Nobody has measured what that costs with many mandates.
 
@@ -99,6 +109,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files. **Nobody has looked at [an Obsidian vault in step](folder.md#an-obsidian-vault) in the Obsidian program yet.**
+- **A dry round does not foresee a value that its kind refuses.** With `--dry-run`, such a file still counts as one that would be sent. The real round does not write its page. The file stays as it is on your computer, and the round names it and says which value does not fit.
 - **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
 - **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
 - **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
@@ -167,6 +178,12 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
 - **An agent that the runner starts has more than a script.** It gets the environment of the runner, without what begins with `FACTKEEP_`, because its program needs its own settings and login. So it can read what you can read, and also the logins in your settings folder.
 - **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
+- **An agent in a container has less, and is still not safe against everything.** It shares the core of the system with the computer that it runs on. What it reads goes to its model, and whoever may write to an allowed host can send data there. It can use up its limit of the day. For work that nobody trusts, use a computer of its own.
+- **An allowed host can still be a way to another one.** The proxy looks at the name with which a connection begins, and refuses another name and a hidden one. What is said after that is encrypted. If many sites share one service, a request inside can ask that service for another site.
+- **What such an agent wrote into its folder for work stays there.** The next session reads it again, so a bad session can leave bad words behind. Its settings and programs in the home folder go at each start. To begin anew, delete the folder `work` of that agent below `boxes`.
+- **If the server cannot be reached, a Stop cannot be heard.** The agent then ends by itself after an hour.
+- **Three walls of such an agent were not tried with a real container yet:** that others on the same computer cannot use its proxy, that it can look up no name of the internet, and the whole check of the walls in its newest form. Until then only our tests with a stand-in say so.
+- **Containers were tried on a Mac only.** On Linux the runner refuses a container program with the rights of root. Without them nobody has tried it yet. On Windows no such agent starts.
 - **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
 - **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
 - **A trigger asks in the name of the runner, with its rights.** What it asks looks in the history as if the runner had asked by itself. The event of the question says which trigger it was.
@@ -194,6 +211,12 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
 - That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
 - **The days of a rule are days in UTC.** `from` and `until` on a page change at midnight UTC for everyone, on the map and with a claimed task. In Hanoi, a rule with `until: 2026-05-31` still holds until 7 in the morning of 1 June. In New York, it ends at 8 in the evening of 31 May.
+
+## Kinds of pages
+
+- **A rule of a kind never sets off another rule.** What changes through the work on a task that a rule made starts no rule, also not a different one. So two rules cannot go in a circle, and a chain of steps needs a playbook.
+- **A rule only makes a task or tells someone in Today.** It writes no value and sends nothing outside the space.
+- **A list or a table does not show a cover that is a picture of your own.** Only the page itself does.
 
 ## The graph
 

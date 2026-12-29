@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Change, Fields, Source};
+use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
     Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
     Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
@@ -21,6 +21,7 @@ use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, is_ours};
+use crate::tips::no_tip_for_another;
 use crate::{Error, Moved};
 
 /// How many facts and artifacts one push holds.
@@ -30,6 +31,11 @@ impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
+        self.push_from(who, push, None).await
+    }
+
+    /// The same, and says of each page how whoever writes it came to it. It is what they say, and proves nothing.
+    pub async fn push_from(&self, who: &Who, push: &Push, from: Option<&Recipe>) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
         let edited;
@@ -45,7 +51,7 @@ impl<S: Store> Team<S> {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(mut pushed) = self.try_push(who, push, &facts, &[]).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts, from, &[]).await? {
                 // The edited pages come after the whole ones.
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
@@ -68,7 +74,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Pushed>, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
-        self.try_push(who, push, &self.check(who, push)?, unmoved).await
+        self.try_push(who, push, &self.check(who, push)?, None, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
@@ -181,6 +187,7 @@ impl<S: Store> Team<S> {
             if Tip::read(&fact).is_some() {
                 // This is what every store refuses. Here it is refused before anything else is looked at.
                 Write::new(key.clone(), fact).check()?;
+                no_tip_for_another(who, key)?;
                 continue;
             }
             match Artifact::read(&fact) {
@@ -237,12 +244,17 @@ impl<S: Store> Team<S> {
         who: &Who,
         push: &Push,
         facts: &[Change],
+        from: Option<&Recipe>,
         unmoved: &[Expected],
     ) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
         };
+        let mut new_words = None;
+        if let Some(holding) = &mut holding {
+            self.follow_words(holding, push.words).await?;
+        }
         if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
             return Err(Error::Invalid(format!(
                 "`{}` is a question under a page, and its answer is words: give it with `reply`, and change no page",
@@ -256,6 +268,9 @@ impl<S: Store> Team<S> {
         }
         let is_on_trial = matches!(stands, Stands::Trial { .. });
         let push = &self.as_drafts(asked_for, holding.as_mut(), is_on_trial).await?;
+        if let Some(holding) = &holding {
+            Self::keeps_to_brief(holding, asked_for, push)?;
+        }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
@@ -295,7 +310,8 @@ impl<S: Store> Team<S> {
         let mut same = Vec::new();
         let mut changes = Vec::new();
         for made in &push.artifacts {
-            let change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+            let mut change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+            change.made = from.cloned();
             match known.get(&made.key).filter(|record| repeats(&change, record)) {
                 Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
                 None => changes.push(change),
@@ -315,6 +331,19 @@ impl<S: Store> Team<S> {
                 prepared => prepared?,
             };
             writes = prepared.writes;
+            // A draft is held to the kind of the place where it should stand.
+            let drafts = || push.artifacts.iter().zip(&asked_for.artifacts);
+            let place = |key: &Key| {
+                // Its agent may name it by the key of the draft, and then the task knows the place.
+                let known = holding.iter().flat_map(|holding| &holding.task.drafts);
+                let known = known.filter(|draft| draft.stands.is_none());
+                if let Some(draft) = known.into_iter().find(|draft| draft.key == *key) {
+                    return draft.place.clone();
+                }
+                let asked = drafts().find(|(made, _)| made.key == *key).map(|(_, asked)| &asked.key);
+                asked.unwrap_or(key).clone()
+            };
+            fits_their_kinds(self.store(), &writes, place).await?;
             expected = prepared.expected;
             expected.extend(self.origins(who, &writes, &expected).await?);
             written =
@@ -413,9 +442,13 @@ impl<S: Store> Team<S> {
                 // Of an agent on trial, a person reads each result. One that gives none has nothing to read.
                 task.needs_yes |= is_on_trial && !task.outputs.is_empty();
                 expected.extend(self.ends(task, &push.stays).await?);
+                if let State::Claimed(claim) = &task.state {
+                    task.by_words = claim.words;
+                }
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
             }
+            new_words = Self::new_words(&holding.task, holding.version);
             // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
             expected.extend(holding.expected());
             writes.push(Write::new(holding.key.clone(), holding.task.fact()));
@@ -439,7 +472,7 @@ impl<S: Store> Team<S> {
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, held }));
+            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, new_words, held }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -447,7 +480,16 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, locked, held }))
+        Ok(Some(Pushed {
+            written,
+            drafts,
+            edited: Vec::new(),
+            tasks: making.keys,
+            existed,
+            locked,
+            new_words,
+            held,
+        }))
     }
 }
 

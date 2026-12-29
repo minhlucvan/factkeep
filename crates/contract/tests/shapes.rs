@@ -4,8 +4,8 @@ use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
     Access, AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Dependency, Edge, Entry,
-    Face, Folder, Lock, Marks, Member, Page, Playbook, Pointer, Question, Recipe, Record, Review, Rules, Run,
-    Seat, Steps, Still, Suggestion, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
+    Face, Folder, Lock, Marks, Member, Message, Page, Playbook, Pointer, Question, Recipe, Record, Review,
+    Rules, Run, Seat, Steps, Still, Suggestion, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -325,6 +325,15 @@ fn tools_and_members() {
             "withdrawn": true, "said": {"act": "yes", "by": "people/ana", "at": AT, "text": "x",
             "wrote": {"version": 5, "before": 4}},
         }),
+    ]);
+    let message =
+        |says: Value, state: Value| json!({"says": says, "by": "people/ana", "at": AT, "state": state});
+    agrees::<Message>(&[
+        message(json!({"words": {"text": "x", "now": true}}), json!({"waits": {}})),
+        message(json!({"stop": {"why": "w"}}), json!({"given": {"at": AT}})),
+        message(json!({"go_on": {}}), json!({"done": {"at": AT, "text": "t"}})),
+        message(json!({"off": {}}), json!({"lost": {"at": AT, "why": "w"}})),
+        message(json!({"on": {}}), json!({"waits": {}})),
     ]);
     agrees::<Edge>(&[json!({"ledger": "l", "workspace": "w", "scope": "a", "commit": 3, "recorded_at": AT})]);
     agrees::<Folder>(&[json!({

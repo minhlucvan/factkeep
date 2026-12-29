@@ -1,0 +1,15 @@
+.tip-parts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 3px 0;
+}
+.tip-parts dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 500px) {
+  .tip-parts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

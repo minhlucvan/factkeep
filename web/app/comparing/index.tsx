@@ -9,6 +9,8 @@ import { CALLED, isMoved, leadsTo, piecesOf } from "./pieces.ts";
 import { TableOf } from "./table.tsx";
 import "./comparing.css";
 
+export { Gone, New } from "./marks.tsx";
+
 /** What differs between two versions, as the server found it. It compares nothing itself: a yes covers what the server
  * found, and nothing here may say something else. With `isWhole`, what stayed the same stands around it. */
 export function Compared({ told, isWhole = false }: { told: Comparison; isWhole?: boolean }) {

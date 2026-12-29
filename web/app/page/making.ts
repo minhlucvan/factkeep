@@ -5,7 +5,7 @@ import type { SignName } from "../../design/signs.tsx";
 import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
-import { belowOf, placesIn } from "../questions.ts";
+import { belowOf, KINDS as KINDS_ASKED, placesIn } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -54,6 +54,7 @@ export async function ownPage(space: Pick<Space, "act">, part: PartOf, place: st
 
 /** The page that was made here a moment ago. Whoever comes to it writes its title first. */
 let begun: string | undefined;
+export const willBegin = (key: string): void => void (begun = key);
 export function wasBegun(key: string): boolean {
   if (begun !== key) return false;
   begun = undefined;
@@ -66,7 +67,7 @@ export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, bel
   const first = `${below && `${below}/`}untitled-${letters(6)}`;
   if (isOfKind(kind)) {
     // The server gives it the text and the sign of its kind.
-    const { key } = await free(first, (key) => space.act<PageAt>("/v1/do/page.begin", { key, title: UNTITLED, kind }, []));
+    const { key } = await free(first, (key) => space.act<PageAt>("/v1/do/page.begin", { key, title: UNTITLED, kind }, [placesIn(below), belowOf(kind), KINDS_ASKED]));
     begun = key;
     return { key };
   }

@@ -14,7 +14,7 @@ import { folderAddress, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, parents, placeName, whyOf } from "../words.ts";
 import { coming } from "../on-need.ts";
-import { ownPage } from "./making.ts";
+import { beginPage, ownPage } from "./making.ts";
 
 /** What a person can do with a part where they may write. Each says whether it did something. */
 export type PartActs = {
@@ -170,6 +170,31 @@ function NewHere({ place, isLine = false }: { place: string; isLine?: boolean })
     <button type="button" className={isLine ? "part-new" : "part-add"} aria-haspopup="dialog" onClick={({ altKey }) => open(place, { isAtOnce: altKey })}>
       <Sign name="plus" />
       {isLine ? "New page" : "New"}
+    </button>
+  );
+}
+
+/** Begins a page of a kind, with the text and the sign of that kind. It stands beside the first places, and can be moved. */
+export function NewOfKind({ kind, name }: { kind: `types/${string}`; name: string }) {
+  const space = useSpace();
+  const { go } = useGoing();
+  const { tell } = useTelling();
+  const isBusy = useRef(false);
+  const begin = async () => {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    try {
+      go(folderAddress((await beginPage(space, kind, "")).key));
+    } catch (error) {
+      tell(whyOf(error));
+    }
+    isBusy.current = false;
+  };
+  if (space.me.role === "read" || kind === "types/task") return null;
+  return (
+    <button type="button" className="part-add" aria-label={`New ${name}`} onClick={() => void begin()}>
+      <Sign name="plus" />
+      New
     </button>
   );
 }

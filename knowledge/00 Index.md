@@ -60,6 +60,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
+- [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
@@ -113,21 +114,28 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
+- [[changes/decide-in-today/proposal|decide-in-today]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]
 - [[changes/find-and-explore/proposal|find-and-explore]]
 - [[changes/follow-a-page/proposal|follow-a-page]]
 - [[changes/give-agents-a-manual/proposal|give-agents-a-manual]]
 - [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
+- [[changes/give-tasks-to-people/proposal|give-tasks-to-people]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-mandates-in-folders/proposal|keep-mandates-in-folders]]
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
+- [[changes/let-a-kind-act/proposal|let-a-kind-act]]
+- [[changes/make-kinds-of-pages/proposal|make-kinds-of-pages]]
 - [[changes/make-pages-people-can-use/proposal|make-pages-people-can-use]]
 - [[changes/make-the-frame-people-can-use/proposal|make-the-frame-people-can-use]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
+- [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
+- [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
+- [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
@@ -135,6 +143,10 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
+- [[changes/take-own-covers/proposal|take-own-covers]]
+- [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
+- [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/try-something-better/proposal|try-something-better]]
+- [[changes/write-from-a-brief/proposal|write-from-a-brief]]
 
 <!-- auto:end -->

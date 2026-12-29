@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::actions::act;
 use super::client::{Folder, Server, contains, everything};
 use super::commands::{Someone, err, text};
 
@@ -404,6 +405,21 @@ fn an_approved_version_is_not_run_until_it_is_allowed() {
     assert_eq!(shop.run()["answered"], 0);
     shop.allow(2);
     assert_eq!(shop.run()["answered"], 1);
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+#[test]
+fn an_allowed_version_stops_when_its_yes_is_taken_back() {
+    let shop = Shop::ready("", BEST);
+    shop.ask();
+    assert_eq!(shop.run()["answered"], 1);
+    let back = json!({"key": BUNDLE, "decision": 1});
+    act(&shop.server, &shop.ana, "page.take_back", &back).is(200);
+    let refused = shop.asks.refused_in(&shop.asks.work, &["query", TOOL, "And now?", "--no-wait"]);
+    assert!(refused["message"].as_str().unwrap().contains("approve"), "{refused}");
+    assert_eq!(shop.run()["answered"], 0);
+    let shown = text(&shop.computer.run(&["runner", "allow", BUNDLE, "--saw", "1"]));
+    assert!(shown.contains("not approved"), "{shown}");
 }
 
 /// Scenario: plugin-bundles: Allowed but not approved

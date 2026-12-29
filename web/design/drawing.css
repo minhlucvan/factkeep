@@ -14,7 +14,7 @@
   --dot-waits: light-dark(#d98a00, #f2b13c);
   --dot-old: light-dark(#d0453a, #ef7a6f);
 }
-.dot {
+.drawn-dot {
   flex: none;
   width: 9px;
   height: 9px;

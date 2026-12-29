@@ -8,9 +8,13 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_contract::{Key, Timestamp};
 use factkeep_team::is_quiet;
-use factkeep_team::shapes::{AgentLine, AgentList, SetMember, Under, UnderAsk};
+use factkeep_team::shapes::{
+    AgentLine, AgentList, BriefShown, HarnessAgents, Messages, SetMember, Threads, ThreadsAsk, Under,
+    UnderAsk,
+};
 use pollster::block_on;
 
+use crate::asking;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
@@ -80,6 +84,26 @@ pub(crate) fn placed(server: &Server, caller: &Caller, ask: &SetMember) -> Resul
     Ok(Heard::of(server, caller)?.line(line))
 }
 
+/// The talk with an agent, with when its runner was last heard from.
+pub(crate) fn heard(server: &Server, caller: &Caller, mut talk: Messages) -> Result<Messages, Refused> {
+    Heard::of(server, caller)?.say(&talk.agent, &mut talk.heard_at, &mut talk.quiet);
+    Ok(talk)
+}
+
+/// The agents of a harness, with what their runners told.
+pub(crate) fn heard_all(
+    server: &Server,
+    caller: &Caller,
+    mut found: HarnessAgents,
+) -> Result<HarnessAgents, Refused> {
+    let (heard, now) = (Heard::of(server, caller)?, server.clock()());
+    for one in &mut found.agents {
+        heard.say(&one.agent, &mut one.heard_at, &mut false);
+        one.work = server.works.of(&caller.key.workspace, &one.agent, now);
+    }
+    Ok(found)
+}
+
 /// The questions under a page. Each says whether its agent is there, because nobody else may answer.
 async fn under(
     State(server): State<Arc<Server>>,
@@ -94,6 +118,41 @@ async fn under(
 /// The first questions under a page.
 pub(crate) fn questions(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<Under, Refused> {
     Ok(questions_after(server, caller, &ask.page, None, 100)?.0)
+}
+
+/// The same brief, with when its agent was heard from.
+pub(crate) fn heard_of(
+    server: &Server,
+    caller: &Caller,
+    mut brief: BriefShown,
+) -> Result<BriefShown, Refused> {
+    all_heard_of(server, caller, std::slice::from_mut(&mut brief))?;
+    Ok(brief)
+}
+
+/// The same for several.
+pub(crate) fn all_heard_of(
+    server: &Server,
+    caller: &Caller,
+    briefs: &mut [BriefShown],
+) -> Result<(), Refused> {
+    let heard = Heard::of(server, caller)?;
+    for brief in briefs {
+        heard.say(&brief.agent, &mut brief.heard_at, &mut brief.quiet);
+    }
+    Ok(())
+}
+
+/// The threads of a page, with when each agent was heard from that has not answered.
+pub(crate) fn threads(server: &Server, caller: &Caller, ask: &ThreadsAsk) -> Result<Threads, Refused> {
+    caller.must_see(&ask.page)?;
+    let mut threads = block_on(caller.workspace.team.threads(&caller.who, ask))?;
+    asking::show_answers(caller, &ask.page, &mut threads)?;
+    let heard = Heard::of(server, caller)?;
+    for one in threads.threads.iter_mut().flat_map(|thread| &mut thread.asked) {
+        heard.say(&one.agent, &mut one.heard_at, &mut one.quiet);
+    }
+    Ok(threads)
 }
 
 /// The questions under a page after this one, and whether there are more.

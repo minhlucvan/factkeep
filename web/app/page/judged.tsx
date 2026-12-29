@@ -2,7 +2,9 @@ import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } f
 
 import type { Called, Page as PageShown, Policy, Reviewed } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
+import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
+import { Doubt } from "../doubt.tsx";
 import { calledOf, reviewOf } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { runWith } from "../words.ts";
@@ -12,6 +14,7 @@ import type { Writing } from "./editor/index.tsx";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";
 import { State } from "./state.tsx";
+import { Marked } from "./warnings.tsx";
 import { Said } from "./yes.tsx";
 
 /** Whether this page is a result that is still with its work. The yes to it is the signature of that work, or somebody
@@ -48,9 +51,11 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const decides = may && !isDraft;
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
   const since = approved && approved.version < version ? approved.version : undefined;
-  const question = isPlain ? null : reviewOf(key, version, since);
+  // An older version says only what speaks against it.
+  const question = isPlain && version === page.newest ? null : reviewOf(key, version, isPlain ? undefined : since);
   const { value: found, why } = useAnswer<Reviewed>(question);
   // An answer about another version says nothing of this one.
+  const own = found?.version === version && !found.unreadable ? found : undefined;
   const review = !isPlain && found?.version === version ? found : undefined;
   /** What this person had in front of them when they read the page. */
   const [seen, setSeen] = useState(() => seenOf(page));
@@ -60,43 +65,54 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   /** The version that this person wants to say yes to, though nobody asks them. */
   const [wanted, setWanted] = useState<number>();
   const part = useRef<HTMLElement>(null);
-  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review)]));
+  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : [])];
-  const { approve, refuse, pen } = useDeciding(key, review, again);
+  const { act, approve, refuse, pen } = useDeciding(key, review, again);
+  // Only who decides has to compare what moved below it.
+  const told = useBelow(may && !isPlain ? toRead(page) : []);
+  /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
+  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
   const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   /** What a yes covers and the text does not show has to be seen first. */
-  const approveNow = () => (isReady && !covers.length && !review?.made ? void approve() : setWanted(version));
-  const state = <State isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
+  const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
+  const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
-    <Above
-      page={asked}
-      review={review}
-      me={me}
-      policy={policy}
-      note={pen && <PenBox pageKey={key} pen={pen} />}
-      covers={covers}
-      decides={decides}
-      isWanted={wanted === version}
-      isCurrent={isCurrent}
-      isReady={isReady}
-      isSeen={hasSeen(page, seen, me)}
-      hasRead={hasRead}
-      news={news?.version === version && news.since === read ? news : undefined}
-      onSeen={() => setSeen(seenOf(page))}
-      onYes={() => void approve().then((isDone) => isDone && setWanted(undefined))}
-      onRead={() => {
-        part.current?.scrollIntoView({ block: "center" });
-        part.current?.focus({ preventScroll: true });
-      }}
-      onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
-      onRefuse={refuse}
-    />
+    <>
+      {own && <Marked review={own} />}
+      {version > 0 && !page.trashed && <Doubt name={key} title={page.title} version={version} review={own} />}
+      <Above
+        page={asked}
+        review={review}
+        me={me}
+        policy={policy}
+        note={pen && <PenBox pageKey={key} pen={pen} />}
+        covers={covers}
+        called={called?.names}
+        decides={decides}
+        isWanted={wanted === version}
+        isCurrent={isCurrent}
+        told={told}
+        isReady={isReady}
+        isSeen={hasSeen(page, seen, me)}
+        hasRead={hasRead}
+        news={news?.version === version && news.since === read ? news : undefined}
+        onSeen={() => setSeen(seenOf(page))}
+        onYes={() => void yes().then((isDone) => isDone && setWanted(undefined))}
+        onRead={() => {
+          part.current?.scrollIntoView({ block: "center" });
+          part.current?.focus({ preventScroll: true });
+        }}
+        onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
+        onRefuse={refuse}
+      />
+    </>
   );
   const below = !isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />;
   const menu = isPlain || page.trashed ? [] : menuOfYes(page, review, decides, me);

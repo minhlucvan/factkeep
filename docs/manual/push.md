@@ -27,6 +27,7 @@ Gives back what you made for a task: documents, facts and tips, all or nothing.
 | `stays` | Results that the task must give and that need no change, each with why |
 | `suggest` | Other words for a page that tells you how to work, which only you try: `{"page": "notes/offer", "saw": 3, "edits": [{"old": "One text.", "new": "Two texts."}], "why": "…"}`, and `path` for a file in a folder |
 | `tried` | The suggestion whose words led to these `documents` |
+| `words` | The `version` in `new_words`, if a person changed the task after your claim and you followed the new words. Without it, your work counts for the words of your claim |
 | `done` | `true` ends the task, and `ready` in the answer counts those that you can claim. Without it your work is saved, and the task stays yours |
 | `note` | What you did, and what is left |
 

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
-import { PenBox, useDeciding } from "../deciding.tsx";
+import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
+import { Doubt } from "../doubt.tsx";
 import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
 import { isFolder } from "../journal/index.tsx";
 import { To, When } from "../link.tsx";
@@ -12,12 +13,17 @@ import { Nothing } from "../nothing.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { useBesideYes, type BesideYes } from "../page/index.tsx";
 import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
+import { TipWords, tipIn } from "../tip-words.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
-import { askedOf, changesOf, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
+import { MadeFile, MadePage, Picture } from "./made.tsx";
+import { MayDo } from "./may.tsx";
+import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
+
+export { filesOf, MadeFile, MadePage, withoutTitle };
 
 /** Anything that is stored and has no page of text: a handbook, the rule of a folder, a value, a draft, and each older
  * version. Here a person reads all of it, compares it, and says yes or no. */
@@ -25,7 +31,10 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
   const { go } = useGoing();
   const asked = askedOf(query);
   const question = newestOf(name, asked);
-  const { value, why } = useAnswer<Reviewed>(question);
+  const { value: newest, why } = useAnswer<Reviewed>(question);
+  const [seen, setSeen] = useState<{ question: string; review: Reviewed }>();
+  const { shown: value, isOlder } = whatIsShown(seen?.question === question ? seen.review : undefined, newest);
+  if (value && (value !== seen?.review || question !== seen.question)) setSeen({ question, review: value });
   const { part, why: whyNoPart } = useBesideYes(true);
   // What is a page of text is read there. Only the server knows, so it is asked, and a page that it cannot open stays here.
   const mayBePage = value?.kind === "document" && !name.startsWith("sys/") && asked.since === undefined && !asked.isStored;
@@ -41,7 +50,7 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
       </Page>
     );
   }
-  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} />;
+  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} onNewer={isOlder && newest ? () => setSeen({ question, review: newest }) : undefined} />;
 }
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
@@ -56,9 +65,10 @@ const wayTo = (key: string, space: string): Step[] =>
   : isMandate(key) ? [{ name: "Mandates", to: "/pages/mandates" }]
   : isDraft(key) ? [{ name: "Today", to: "/today" }]
   : key.startsWith("sys/") ? [{ name: space, to: "/pages" }]
+  : tipsBeside(key) !== undefined ? [{ name: "Tips", to: tipsBeside(key)! }]
   : parents(key).map((one) => ({ name: placeName(one), to: folderAddress(one) }));
 
-function One({ name, review, asked, question, parts }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+function One({ name, review, asked, question, parts, onNewer }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes; /** Shows the newer version, if one came while this one was read. */ onNewer: (() => void) | undefined }) {
   const { me } = useSpace();
   const { version, latest, before, standing, decision, unreadable } = review;
   const title = nameOfThing(review);
@@ -78,7 +88,7 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
       <p className="soft">
         Version {version}, <When at={review.recorded_at} />
         {decision?.version === version && decision.act !== "refuse" && standing === "approved" && <>. {decision.by === me.name ? "You" : nameOf(decision.by ?? "A person")} said yes</>}
-        {standing === "accepted" && ". Accepted under a mandate"}
+        {standing === "accepted" && ". Accepted under a mandate, and approved by nobody"}
         {older !== null && older < version && (
           <>
             {" · "}
@@ -87,13 +97,20 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
           </>
         )}
       </p>
+      {onNewer && (
+        <p className="yellow" role="alert">
+          A newer version came while you read. This is the one before it. <Button onClick={onNewer}>Show the newer one</Button>
+        </p>
+      )}
       {isOld && (
         <p className="yellow" role="note">
           This is version {version}. The newest one is <To to={address(latest)}>version {latest}</To>.
         </p>
       )}
+      {unreadable === undefined && <parts.Marked review={review} />}
       <parts.Warnings review={review} />
-      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} />}
+      <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
+      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} />}
       {!asked.isStored && (
         <p className="soft small">
           <To to={address(version, "&stored=1")}>How it is stored</To>
@@ -105,19 +122,23 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
 }
 
 /** Its content for people, and below it the yes. That comes only when all that it is about could be read. */
-function Read({ review, asked, question, parts }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes; isOlder: boolean }) {
   const { key, kind, version } = review;
   const since = asked.since ?? review.since ?? null;
   const isRule = isFolder(key) && kind === "fact";
-  const { value: stored, why } = useAnswer<unknown>(isRule ? allOf(key, version) : null);
-  const { value: before, why: whyNotBefore } = useAnswer<unknown>(isRule && since !== null ? allOf(key, since) : null);
+  const isTip = tipsBeside(key) !== undefined && kind === "fact";
+  const { value: stored, why } = useAnswer<unknown>(isRule || isTip ? allOf(key, version) : null);
+  const { value: before, why: whyNotBefore } = useAnswer<unknown>((isRule || isTip) && since !== null ? allOf(key, since) : null);
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
-  const isReady = isRule ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
-  if (isRule && !isReady) return <Waiting why={why} />;
+  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : review.frame || review.file ? read.has("") : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
+  if ((isRule || isTip) && !isReady) return <Waiting why={why} />;
   const was = ruleIn(before);
+  const tip = isTip ? tipIn(stored) : undefined;
+  const older = tipIn(before);
   const content: ReactNode =
     isRule && rule ? (
       <>
@@ -125,18 +146,31 @@ function Read({ review, asked, question, parts }: { review: Reviewed; asked: Ask
         <FolderWords rule={rule} />
         {strange.length > 0 && <p role="alert">This rule says more than this page knows: {strange.join(", ")}. Read how it is stored before you decide.</p>}
       </>
+    ) : tip && (since === null || older) ? (
+      <>
+        <h2>
+          <bdi>{tip.title}</bdi>
+        </h2>
+        {since !== null && older && older.title !== tip.title && (
+          <p className="soft">
+            It was called <bdi>{older.title}</bdi>.
+          </p>
+        )}
+        <TipWords tip={tip} {...(since !== null && older && { older })} />
+      </>
     ) : kind === "folder" && files.all.length ? (
       <Files review={review} since={since} all={files} onRead={(path) => setRead((now) => new Set([...now, path]))} />
     ) : (
       <>
-        {review.value !== undefined && <p className="thing-value"><bdi>{review.value}</bdi>{review.value_cut && "…"}</p>}
-        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={review} isWhole />}
+        {!asked.isBeside && <Value review={review} />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={withoutTitle(review)} isWhole />}
       </>
     );
   return (
     <>
       <div className="thing told">{content}</div>
-      <Decide review={review} rule={rule} isReady={isReady} question={question} parts={parts} />
+      <Decide review={review} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} />
     </>
   );
 }
@@ -148,13 +182,17 @@ const isInHeading = (review: Reviewed): boolean => {
 };
 
 /** So many files stand open. Each of the others opens with a press. */
-const OPEN = 2;
+export const OPEN = 2;
 
-function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
+export function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
   return (
     <>
       {all.map((file, at) => (
-        <OneFile key={file.path} file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+        <Fragment key={file.path}>
+          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+          {/* First the words by which it works, then what it may do. */}
+          {at === 0 && isHandbook(key) && <MayDo review={{ key, version }} files={all} />}
+        </Fragment>
       ))}
       {gone.map((path) => (
         <p key={path}>
@@ -168,7 +206,7 @@ function Files({ review: { key, version }, since, all: { all, gone }, onRead }: 
   );
 }
 
-function OneFile({ file: { path, change }, question, isFirst, onRead }: { file: FileAt; question: string; isFirst: boolean; onRead: (path: string) => void }) {
+function OneFile({ at, file: { path, change }, question, isFirst, onRead }: { at: { name: string; version: number; path: string }; file: FileAt; question: string; isFirst: boolean; onRead: (path: string) => void }) {
   const [isOpen, setOpen] = useState(isFirst);
   const { value, why } = useAnswer<TextFile>(isOpen ? question : null);
   useEffect(() => {
@@ -181,7 +219,7 @@ function OneFile({ file: { path, change }, question, isFirst, onRead }: { file: 
         <bdi>{path}</bdi>
         {change && <span className="soft">, {change === "new" ? "new" : "changed"}</span>}
       </summary>
-      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
+      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
     </details>
   );
 }
@@ -193,6 +231,15 @@ const Changed = ({ all, since }: { all: string[] | undefined; since: number }) =
   </section>
 );
 
+/** What a value says, before the words about it. */
+export const Value = ({ review }: { review: Reviewed | undefined }) =>
+  review?.value === undefined ? null : (
+    <p className="thing-value">
+      <bdi>{review.value}</bdi>
+      {review.value_cut && "…"}
+    </p>
+  );
+
 /** Both versions, each whole. What is new has its mark at the right. */
 function Beside({ review, since }: { review: Reviewed; since: number }) {
   const { value, why } = useAnswer<Reviewed>(reviewOf(review.key, since));
@@ -200,10 +247,12 @@ function Beside({ review, since }: { review: Reviewed; since: number }) {
     <div className="thing-beside">
       <section aria-label={`Version ${since}`}>
         <h2>Version {since}</h2>
+        <Value review={value} />
         {value ? <Compared told={{ blocks: (value.blocks ?? []).filter(({ change }) => change !== "gone").map(({ change: _, ...block }) => block) as NonNullable<Reviewed["blocks"]>, since: null }} isWhole /> : <Waiting why={why} />}
       </section>
       <section aria-label={`Version ${review.version}`}>
         <h2>Version {review.version}</h2>
+        <Value review={review} />
         <Compared told={review} isWhole />
       </section>
     </div>

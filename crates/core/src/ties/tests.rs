@@ -117,6 +117,8 @@ fn a_heading_takes_the_link_and_a_value_is_still_a_tie() {
     let (made, left) = priced(body, "1.80");
     assert_eq!(made, body.replace("1.50", "1.80"));
     assert_eq!(left, [""; 0], "the link to the heading is no tie");
+    let (_, left) = priced("# Price <!-- tab -->\n\n[see the prices](#price)", "1.80");
+    assert_eq!(left, [""; 0], "a heading that is a tab has the same name");
     let (_, left) = priced("[see the prices](#price) and [1.50](#price)", "1.80");
     assert_eq!(left, ["see the prices"], "without the heading it leads nowhere else");
     let grower = "# Grower\n\n[farms/Ito](#grower), [the grower](#grower)";

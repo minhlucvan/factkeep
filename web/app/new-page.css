@@ -187,6 +187,15 @@
 .would .sub {
   padding-inline-start: 30px;
 }
+.would .tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-height: 38px;
+  margin-inline: -6px;
+}
 .would .off {
   opacity: 0.5;
 }

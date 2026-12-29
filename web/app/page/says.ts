@@ -1,4 +1,5 @@
 import type { Held, Page, PlaceIn, Reviewed } from "../../client/shapes.ts";
+import { staysAsItIs } from "../below.tsx";
 
 /** How a page stands, for the one line above its text. */
 export type Stands = "look again" | "approved" | "accepted" | "own" | "refused" | "waits" | "nothing";
@@ -18,12 +19,13 @@ export function standsNow(page: Page, review: Reviewed | undefined): Stands {
 /** One thing that is not as it was approved. */
 export type Differs = { of: string | null; key: string; name?: string; was?: Held; now?: Held; rests?: true } | { name: string; was: Held; now: Held } | { text: boolean };
 
-/** Each of them once. Nobody may think that nothing changed, so `text: false` says that nobody can tell what. */
-export function sinceYes({ approved, values = [], moved = [] }: Page): Differs[] {
+/** Each of them once. Nobody may think that nothing changed, so `text: false` says that nobody can tell what.
+ * `called` has the titles of pages. */
+export function sinceYes({ approved, values = [], moved = [] }: Page, called: Readonly<Record<string, string>> = {}): Differs[] {
   const all = new Map<string, Differs>();
   const add = (one: Differs) => all.set(JSON.stringify(one), one);
-  for (const { key, title, name, was, now } of values) add({ of: title, key, ...(name !== null && { name }), ...(now !== null && { was, now }) });
-  for (const { key } of moved) if (!values.some((one) => one.key === key)) add({ of: null, key, rests: true });
+  for (const { key, title, name, was, now } of values) add({ of: title ?? called[key] ?? null, key, ...(name !== null && { name }), ...(now !== null && { was, now }) });
+  for (const { key } of moved) if (!values.some((one) => one.key === key)) add({ of: called[key] ?? null, key, rests: true });
   for (const { name, was, now } of approved?.fields ?? []) add({ name, was, now });
   if (approved?.words) add({ text: true });
   return all.size ? [...all.values()] : [{ text: false }];
@@ -44,9 +46,10 @@ export function menuOfYes(page: Page, review: Reviewed | undefined, decides: boo
   return [];
 }
 
-/** Whether this person can say yes now: only to the version whose words stand on the screen, and that they read. */
+/** Whether this person can say yes now: only to the version whose words stand on the screen, and that they read. If something
+ * moved below it, the yes says of that too that the page is still right. */
 export const mayApprove = (page: Page, review: Reviewed, onScreen: number, isRead: boolean): boolean =>
-  page.may_approve === true && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && !review.moved.length;
+  page.may_approve === true && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && (!review.moved.length || staysAsItIs(page));
 
 /** What a person had in front of them: this version, with what moved under it. */
 export type Seen = { version: number; moved: string };

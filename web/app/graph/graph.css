@@ -201,7 +201,7 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
 .graph-key button:hover {
   background: var(--hover);
 }
-.graph-key .dot {
+.graph-key .drawn-dot {
   width: 10px;
   height: 10px;
 }
@@ -223,6 +223,10 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
   overflow: auto;
   padding: 16px 18px 18px;
   outline: 0;
+}
+/* A trace is read from side to side, so most of the room stays with it. */
+.is-trace > .graph-panel {
+  width: min(330px, 34%);
 }
 .graph-panel h2 {
   margin: 3px 24px 8px 0;
@@ -434,6 +438,10 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
     left: 8px;
     width: auto;
     max-height: 52%;
+  }
+  .is-trace > .graph-panel {
+    width: auto;
+    max-height: 36%;
   }
   .graph-zoom {
     right: 8px;

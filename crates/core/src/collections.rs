@@ -356,7 +356,7 @@ fn sorted<'a, 's>(
             None => Some((0, row.title.to_lowercase())),
             Some(id) => {
                 let seen = find(id)?;
-                let first = *values(row, seen)?.first()?;
+                let first = *values(row.fields, seen)?.first()?;
                 Some((place(first, seen), first.to_owned()))
             }
         };
@@ -407,17 +407,25 @@ fn is_in<'s>(row: &PageRow<'_>, only: &Condition, find: &impl Fn(&str) -> Option
             let Some(seen) = find(&ask.property) else {
                 return Some(matches!(ask.test, Test::Missing | Test::Empty | Test::IsNot));
             };
-            answers(row, ask, seen)
+            answers(row.fields, ask, seen)
         }
     }
 }
 
-fn answers(row: &PageRow<'_>, ask: &Ask, seen: &Seen) -> Option<bool> {
-    let said = said_of(&seen.property, row.fields);
+/// Whether this holds for the fields of one page. `None` means that two fields say different things.
+pub(crate) fn holds_on(fields: &[Field], property: &Property, test: Test, value: &str) -> Option<bool> {
+    let kind = property.kind.unwrap_or(FieldKind::Words);
+    let seen = Seen { kind, values: Vec::new(), unfit: 0, property: property.clone() };
+    let ask = Ask { property: property.id.clone(), test, value: value.to_owned(), choice: None };
+    answers(fields, &ask, &seen)
+}
+
+fn answers(fields: &[Field], ask: &Ask, seen: &Seen) -> Option<bool> {
+    let said = said_of(&seen.property, fields);
     if ask.test == Test::Missing {
         return Some(said == Said::Missing);
     }
-    let values = values(row, seen)?;
+    let values = values(fields, seen)?;
     let choice = ask.choice.as_ref().and_then(|id| seen.property.choices.iter().find(|one| one.id == *id));
     let wanted = choice.map_or_else(|| shown(&seen.property, &ask.value), |choice| &choice.word);
     let any = |fits: fn(Ordering) -> bool| {
@@ -439,8 +447,8 @@ fn answers(row: &PageRow<'_>, ask: &Ask, seen: &Seen) -> Option<bool> {
 }
 
 /// What the page has there, by the words of now. `None` means that two fields say different things.
-fn values<'a>(row: &PageRow<'a>, seen: &'a Seen) -> Option<Vec<&'a str>> {
-    match said_of(&seen.property, row.fields) {
+fn values<'a>(fields: &'a [Field], seen: &'a Seen) -> Option<Vec<&'a str>> {
+    match said_of(&seen.property, fields) {
         Said::Missing | Said::Empty => Some(Vec::new()),
         Said::Held(held) => Some(words(held).into_iter().map(|word| shown(&seen.property, word)).collect()),
         Said::Both(_) => None,
@@ -450,7 +458,7 @@ fn values<'a>(row: &PageRow<'a>, seen: &'a Seen) -> Option<Vec<&'a str>> {
 /// The same with the values of both fields, if there are two.
 fn all_values<'a>(row: &PageRow<'a>, seen: &'a Seen) -> Vec<&'a str> {
     let Said::Both(fields) = said_of(&seen.property, row.fields) else {
-        return values(row, seen).unwrap_or_default();
+        return values(row.fields, seen).unwrap_or_default();
     };
     let held = fields.into_iter().map(|field| &field.held).filter(|held| !is_empty(held));
     held.flat_map(words).map(|word| shown(&seen.property, word)).collect()

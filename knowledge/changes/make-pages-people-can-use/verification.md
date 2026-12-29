@@ -201,6 +201,100 @@ $ pnpm exec vitest run
 
 The width, the lines of the table, the search as a sign and the folder beside the table were looked at in the real app. The folder beside has no test of its own yet. The words after a version is brought back whose values do not fit have never been seen, because the server of this branch does not send them.
 
+### With the server of the other parts, 29 December
+
+One build of `7913c34a`: the frame, the work for people and this change. The app was built into the program first with `cargo xtask app`. Each walk ran alone, two at a time.
+
+```text
+168 walks: 147 ok, 21 FAILED
+```
+
+All walks of folders, reading, writing, holding, news, the graph, the parts, the editor and the steps passed. The others wait for words and addresses of the frame, or are its own to look at. Two were not: `the_whole_journey` passed after one old line was changed, and `what_others_wrote_does_nothing` found a style on each line in the contents of a page. That is mended, and it now stops at `/artifacts`.
+
+What walks found in these pages, and what is mended:
+
+- A page marked as wrong, superseded or disputed did not say so (`marked.test.tsx`, red first).
+- A row of a table was cut on a phone, and links and buttons were less than 22 pixels high.
+- The part with the editor was 206 kB packed, of 160 allowed. It is 148 kB.
+
+```text
+$ cargo test -p factkeep --test server        (on 92ad57b4, whose last change to the style was not in the build)
+669 passed; 2 failed; 172 ignored
+$ cargo test --workspace, without that one
+3145 passed; 1 failed
+$ cargo clippy --workspace --all-targets -- -D warnings, cargo fmt --check, cargo xtask check, openspec validate --all
+no finding
+```
+
+`described::a_program_without_a_key_reads_it` and `openapi::it_is_the_stored_one` fail because `docs/openapi.json` was not made anew after the join. `mcp_find::the_index_says_which_facts_fit` failed once with "no such table: says" and passed three times alone.
+
+A space that 0.1.0 made opens with all of its pages, versions, its comment, the reason of a no, its trash and its task (`made_by_0_1.rs`). The test passed at once, so it was never red.
+
+### A brief without a place, and a name that comes late
+
+Red first:
+
+```text
+$ pnpm exec vitest run app/brief app/new-page
+TypeError: questionOf is not a function
+TypeError: homeOf is not a function
+AssertionError: expected [ [ 'shop' ] ] to deeply equal [ [ 'shop', …(1) ] ]
+      Tests  4 failed | 10 passed (14)
+
+walk::asked::pages_are_asked_for_without_a_place
+  the page says: "Choose at the top where the pages go. An agent writes only in a place that is there."
+walk::writing::a_name_begun_before_the_list_is_there_is_offered_when_it_comes
+  this never came: document.querySelector('.ats')?.innerText.includes('ben')
+```
+
+The second walk looked for "ben", and the list says "Ben". No list stood on the page in the red run, so it was red for the right reason too.
+
+Then, on `fbe6a4ad` with the frame `774111a0` and the work `b118f552`:
+
+```text
+$ pnpm exec vitest run
+      Tests  784 passed (784)
+170 walks: 166 ok, 4 FAILED
+```
+
+The first walk also found that a box to tick was 17 pixels wide in the list of suggested pages. Its label is pressed now too. The four that fail stand on Today, on Members and on the page of an agent, and at the old address `/artifacts`: `a_page_gets_its_yes_where_it_is_read`, `someone_new_comes_in`, `the_page_of_an_agent_begins_with_what_comes_next`, `what_others_wrote_does_nothing`.
+
+```text
+$ cargo test -p factkeep --test server
+670 passed; 4 failed; 174 ignored
+```
+
+- `shapes`: the sample of a day had no `aside`. Mended, and it passes.
+- `taking_back::a_day_that_is_over`: `today/past?offset=420` is refused with 400, `invalid type: string "420", expected i32`. A fault of the server, for the work to mend.
+- `taking_back::a_task_is_taken_for_a_day`: the test calls `task.make`, which is no action. For the work too.
+- `described::a_program_without_a_key_reads_it`: `docs/openapi.json` is made anew at the join.
+
+### A value that was refused, and what a page rests on
+
+Four faults that were seen while recording an older program. Red first:
+
+```text
+$ pnpm exec vitest run app/folder/saving client/wire app/page/above
+Error: Cannot find module './saving.ts'
+ FAIL  client/wire.test.ts > a value that does not fit says only what fits
+ FAIL  app/page/above.test.tsx > what moved under a page is called by its title
+Received: "Out of date. Black krim, which it rests on, has changed. ..."
+      Tests  2 failed | 24 passed (26)
+
+$ pnpm exec vitest run
+      Tests  795 passed (795)
+```
+
+- A property above a text said only what fits already. A value saved by the other way still brought the address of the page along. Now no refusal of a value does, and it says what to do.
+- Leaving the box sent the refused value again, so a press on "Close" brought the words back.
+- Nothing took the words away once the right value was saved.
+- What moved under a page has its title, if this person may read it.
+
+Tried with a real mouse and keys in the built app, with an invented refusal in the shape of `make-kinds-of-pages`: 960 refused, closed, a press elsewhere (nothing was sent), 96 saved (the words were gone), 500 left with a press elsewhere (refused, and the keyboard was back in the box), Escape. No walk ran on this.
+
 ## Not run
 
-- The walks need a browser and a large build. They are changed with the words, and run at the join.
+- `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.
+- Kinds with the real server. Their branch is not in this one.
+- A brief with a real agent. In the walk the test does what an agent does, over the real server.
+- The row of a brief on Today. The window can be opened from it, and the frame draws it.

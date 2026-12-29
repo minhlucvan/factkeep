@@ -173,7 +173,8 @@ fn headings(parts: &[Part], found: &mut Vec<String>) {
     for part in parts {
         match &part.kind {
             Kind::Heading(_, line) => {
-                let words = line.words.iter().map(|word| match &word.says {
+                let tab = crate::tab_of(line);
+                let words = tab.as_ref().unwrap_or(line).words.iter().map(|word| match &word.says {
                     crate::Says::Text(text) | crate::Says::Code(text) | crate::Says::AsIs(text) => {
                         text.as_str()
                     }

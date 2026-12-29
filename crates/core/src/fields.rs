@@ -3,7 +3,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use crate::editing::{Kind, parts};
+use crate::editing::front;
 
 mod properties;
 
@@ -138,6 +138,42 @@ pub fn with_field(text: &str, name: &str, held: &FieldValue) -> Result<String, U
     if before == after { Ok(new) } else { Err(Unwritten::AsIs(name.into())) }
 }
 
+/// The text with some fields exactly as another version of the page says them, however they are written there. `is_one`
+/// says which. Nothing, if that would change anything else.
+#[must_use]
+pub fn with_fields_of(text: &str, other: &str, is_one: impl Fn(&str) -> bool) -> Option<String> {
+    let eol = eol(text);
+    let old = read(other).map(|front| front.found).unwrap_or_default();
+    let old = old.iter().filter(|found| is_one(&found.field.name));
+    let old: String =
+        old.map(|found| other[found.whole.clone()].replace("\r\n", "\n").replace('\n', eol)).collect();
+    let new = if let Some(front) = read(text) {
+        let mut new = String::new();
+        let (mut at, mut left) = (0, Some(old));
+        for found in front.found.iter().filter(|found| is_one(&found.field.name)) {
+            new.push_str(&text[at..found.whole.start]);
+            new.push_str(&left.take().unwrap_or_default());
+            at = found.whole.end;
+        }
+        let end = at.max(front.end);
+        new.push_str(&text[at..end]);
+        new.push_str(&left.unwrap_or_default());
+        new.push_str(&text[end..]);
+        new
+    } else if old.is_empty() {
+        text.to_owned()
+    } else {
+        let start = if text.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
+        format!("{}---{eol}{old}---{eol}{eol}{}", &text[..start], &text[start..])
+    };
+    // Whatever was overlooked above, nothing is written that says something else. How lines end says nothing.
+    let said = |text: &str| fields(&text.replace("\r\n", "\n"));
+    let (theirs, others): (Vec<_>, Vec<_>) = said(&new).into_iter().partition(|field| is_one(&field.name));
+    let is_right = theirs.iter().eq(said(other).iter().filter(|field| is_one(&field.name)))
+        && others.iter().eq(said(text).iter().filter(|field| !is_one(&field.name)));
+    is_right.then_some(new)
+}
+
 /// How a value is written, so that a new one looks like it.
 enum Style {
     Plain,
@@ -149,6 +185,8 @@ enum Style {
 
 struct Found {
     field: Field,
+    /// Its lines, with what ends them.
+    whole: Range<usize>,
     /// Where the name and its colon end.
     colon: usize,
     value: Range<usize>,
@@ -175,12 +213,12 @@ fn eol(text: &str) -> &'static str {
 }
 
 fn read(text: &str) -> Option<Front> {
-    let part = parts(text).into_iter().next()?;
-    let Kind::Front(front) = &part.kind else { return None };
+    // Only the lines at the top are read, however long the page is.
+    let top = front(text)?;
     // Each line with its place, without what ends it.
-    let mut at = part.at.start;
+    let mut at = top.start;
     let mut lines: Vec<Range<usize>> = Vec::new();
-    for line in front.split_inclusive('\n') {
+    for line in text[top].split_inclusive('\n') {
         lines.push(at..at + line.trim_end_matches(['\n', '\r']).len());
         at += line.len();
     }
@@ -221,12 +259,13 @@ fn read(text: &str) -> Option<Front> {
         next = last;
         let name = words[..colon - 1].to_owned();
         let colon = line.start + colon;
+        let whole = line.start..lines.get(next).map_or(end, |line| line.start);
         let (value, held, style) = held(text, colon..line.end, below);
         // Behind the value stands a note, or nothing.
         if value.end < line.end && !text[value.end..line.end].trim().is_empty() {
             read.beside.push(words.to_owned());
         }
-        read.found.push(Found { field: Field { name, held }, colon, value, style });
+        read.found.push(Found { field: Field { name, held }, whole, colon, value, style });
     }
     Some(read)
 }

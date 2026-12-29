@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 
-import type { Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, nextOf, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
+import type { Alike, PastDay, Today } from "../../client/shapes.ts";
+import { whatIsShown } from "../deciding.tsx";
+import { asksOf, waitsForMe } from "../waits.ts";
+import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -22,6 +24,52 @@ test("what is unusual and what holds up others stands first, then the rest by it
 
 test("whoever may not say yes sees nothing that waits for one", () => {
   expect(allThatWaits(day, false).map(({ id }) => id)).toEqual(["sys/tasks/1"]);
+});
+
+/// Scenario: web-frame: Small changes with a tick each
+test("small changes of one kind are one thing, and only with what still waits in the version that was shown", () => {
+  const counts = [yes("sencha", "2026-12-29T05:00:00Z"), yes("assam", "2026-12-29T09:00:00Z"), yes("mao", "2026-12-29T03:00:00Z")];
+  const waits = { ...day, yes: few(...counts, yes("old", "2026-12-29T04:00:00Z")) } as unknown as Today;
+  const group = (...of: object[]) => [{ by: "agents/stock", properties: ["Stock"], of }] as unknown as Alike[];
+  const all = allThatWaits(waits, true, undefined, group(...counts));
+  // It stands where the newest of them would.
+  expect(all.map(({ is, id }) => (is === "alike" ? is : id))).toEqual(["odd", "sys/tasks/1", "alike", "old"]);
+  expect(countOf(all)).toBe(6);
+  // One that has a newer version, or that somebody decided on, is in no group, and one alone is no group.
+  const newer = group({ ...counts[0], version: 3 }, ...counts.slice(1));
+  expect(allThatWaits(waits, true, undefined, newer).filter(({ is }) => is === "yes").map(({ id }) => id)).toEqual(["odd", "sencha", "old"]);
+  expect(allThatWaits(waits, true, undefined, group(counts[0] ?? {}, { ...counts[1], key: "gone" })).some(({ is }) => is === "alike")).toBe(false);
+  // With another version the group is another one, so nobody goes on with what they did not see.
+  expect(all[2]?.id).toBe("alike sencha@2 assam@2 mao@2");
+  // They are in no other line of Today either.
+  expect(doubtsBeside([{ key: "mao", version: 2, because: { key: "prices/tips/ask", version: 1 } }], all)).toEqual([]);
+});
+
+/// Scenario: web-frame: What waits for an answer
+test("words that name this person and pages that an agent would make are in the number too", () => {
+  const more = { ...day, mentions: [{}], mentions_total: 3, briefs: [{}] } as unknown as Today;
+  expect(asksOf(more)).toBe(4);
+  expect(waitsForMe(more, true)).toBe(waitsForMe(day, true) + 4);
+  expect(asksOf({})).toBe(0);
+});
+
+/// Scenario: web-frame: A result in doubt comes back
+test("a result in doubt is told of once, and not where its yes waits anyway", () => {
+  const because = { key: "prices/tips/ask", version: 1 };
+  const doubted = [{ key: "new", version: 1, because }, { key: "new", version: 2, because }, { key: "far", version: 1, because }];
+  expect(doubtsBeside(doubted, allThatWaits(day, true)).map(({ key, version }) => `${key}@${version}`)).toEqual(["new@1", "far@1"]);
+});
+
+/// Scenario: web-frame: A value that nobody decided on
+test("values that nobody decided on are counted without those that stand above", () => {
+  const facts = ["old", "far", "rent"].map((key) => ({ key, version: 1 }));
+  const doubts = [{ key: "far", version: 1, because: { key: "prices/tips/ask", version: 1 } }];
+  expect(valuesBeside({ person: { facts, facts_total: 30 } }, doubts, allThatWaits(day, true))).toEqual({ list: [{ key: "rent", version: 1 }], total: 28, tips: 0 });
+  // What an agent learned is read among the tips, and is no value.
+  expect(valuesBeside({ person: { facts: [{ key: "prices/tips/ask", version: 1 }, { key: "rent", version: 1 }], facts_total: 2, tips_total: 1 } }, [], [])).toEqual({ list: [{ key: "rent", version: 1 }], total: 1, tips: 1 });
+  // Only the oldest are listed, and what an agent learned is new. It is told all the same, and is still no value.
+  expect(valuesBeside({ person: { facts, facts_total: 30, tips_total: 2 } }, [], [])).toEqual({ list: facts, total: 28, tips: 2 });
+  expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0, tips: 0 });
 });
 
 test("after each answer the next one that is open comes, and then it is over", () => {
@@ -52,6 +100,13 @@ test("the line of days begins today, and each knows the tasks that end on it", (
   expect(tasksOn({ this_week: [task("1", "2026-12-31")], later: [task("2"), task("3", "2027-01-04")] }, "2026-12-31").map(({ key }) => key)).toEqual(["1"]);
 });
 
+/// Scenario: web-frame: A task for today
+test("a task that this person took for a day stands on that day, and keeps its own last day", () => {
+  const task = (key: string, until?: string) => ({ key, until }) as never;
+  const mine = { this_week: [task("1", "2026-12-31")], later: [task("2")], days: [{ task: "1", day: "2026-12-29" }, { task: "2", day: "2026-12-30" }] };
+  expect(["2026-12-29", "2026-12-30", "2026-12-31"].map((day) => tasksOn(mine, day).map(({ key }) => key))).toEqual([["1"], ["2"], ["1"]]);
+});
+
 test("of what is done, only that of today stands in the day", () => {
   const done = (key: string, changed_at: string) => ({ key, changed_at }) as never;
   const now = new Date(2026, 11, 29, 9);
@@ -80,4 +135,44 @@ test("a reason that both of them say stands there once", () => {
   const [short, long] = ["It is far below last year.", "From the test of today. It is far below last year, so I ask."];
   expect([reasonOnce(long, short), reasonOnce(short, long), reasonOnce(short, undefined)]).toEqual([long, long, short]);
   expect(reasonOnce("I weighed them.", short)).toBe("I weighed them. It is far below last year.");
+});
+
+/// Scenario: web-frame: Something is put aside until a day
+test("later is tomorrow or the next Monday, each once", () => {
+  expect(laterDays(new Date(2026, 11, 29, 23))).toEqual([{ name: "Tomorrow", until: "2026-12-30" }, { name: "Next week", until: "2027-01-04" }]);
+  // On a Sunday both are the same day, and on a Monday the next one is a week away.
+  expect(laterDays(new Date(2027, 0, 3))).toEqual([{ name: "Tomorrow", until: "2027-01-04" }]);
+  expect(laterDays(new Date(2027, 0, 4))[1]).toEqual({ name: "Next week", until: "2027-01-11" });
+});
+
+/// Scenario: web-frame: The day before
+test("the day before says what this person decided and what mandates did", () => {
+  expect(dayBefore(new Date(2027, 0, 1, 8))).toMatchObject({ id: "2026-12-31", long: "Thursday 31 December" });
+  const page = (key: string) => [{ key, version: 7 }];
+  const past = {
+    day: "2026-12-28",
+    decided: [{ at: "2026-12-28T09:00:00Z", by: "people/ana", act: "did", title: "The launch", pages: page("shop/launch"), judged: "approved" }, { at: "2026-12-28T10:00:00Z", by: "people/ana", act: "did", title: "The price", pages: page("shop/price"), judged: "refused" }],
+    decided_total: 2,
+    finished: [{ at: "2026-12-28T11:00:00Z", by: "people/ana", act: "did", title: "Plan the sowing", task: "sys/tasks/2026-12-28-a/plan" }],
+    finished_total: 1,
+    without: [{ mandate: "mandates/tea", title: "Prices of tea", accepted: 1, some: [] }],
+  } as unknown as PastDay;
+  const { decided, finished, without } = pastRows(past);
+  expect(decided.map(({ name, says, to }) => [name, says, to])).toEqual([["The launch", ["You said yes"], "/pages/shop/launch"], ["The price", ["You said no"], "/pages/shop/price"]]);
+  expect(finished.map(({ name, to }) => [name, to])).toEqual([["Plan the sowing", "/t/2026-12-28-a/plan"]]);
+  expect(without.map(({ name, says }) => [name, says])).toEqual([["Prices of tea", ["1 change done without asking you"]]]);
+});
+
+/// Scenario: web-frame: All that a yes covers stands before it
+test("what the short changes do not say is shown", () => {
+  const one = { property: "Stock", before: "42", after: "40" };
+  const nothing = { left_out: [] };
+  expect(hidesMore({ changes: [one], more: 0 }, nothing)).toBe(false);
+  expect(hidesMore({ changes: [one], more: 2 }, nothing)).toBe(true);
+  expect(hidesMore({ changes: [], more: 0 }, nothing)).toBe(true);
+  // Where a link leads stands only in the source.
+  expect(hidesMore({ changes: [one], more: 0 }, { source: { lines: [{ shape: "paragraph", text: "x", marks: [] }], total: 1 } as never })).toBe(true);
+  expect(hidesMore({ changes: [one], more: 0 }, { left_out: ["<b>"] })).toBe(true);
+  const also = (name: string) => withoutSaid({ also: [{ name, was: "a", now: "b" }] });
+  expect([also("known by"), also("due")].map((it) => hidesMore({ changes: [one], more: 0 }, it))).toEqual([false, true]);
 });

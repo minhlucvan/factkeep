@@ -1,6 +1,6 @@
 import { DOTS, type Mark } from "../../design/drawing.tsx";
 import { lineOf, type SignName } from "../../design/signs.tsx";
-import { around, middle, zoomed, type Camera, type Point, type Room } from "./camera.ts";
+import { around, besideIt, middle, zoomed, type Camera, type Point, type Room } from "./camera.ts";
 import { carriesOld, dotOf, followsFrom, needsLook, type ColorsBy, type Drawn, type GraphPlace, type Thing } from "./things.ts";
 import type { Trace } from "./trace.ts";
 
@@ -110,8 +110,8 @@ export class Board {
     if (trace && chosen) {
       const points = [...[...trace.cards.keys()].map((one) => this.#spot(one)), ...trace.more.map(({ column, y }): Point => [column * COLUMN, y])];
       const { isWider, ...goal } = around(points, this.#room, [WIDE / 2 + 16, 66], this.#width > NARROW ? 0.9 : 0.7, 1.15);
-      // There is no room for all columns. The one in the middle counts.
-      if (isWider) goal.x = middle(this.#spot(chosen), this.#room, goal.scale).x;
+      // There is no room for all columns. The one in the middle counts, and then those beside it.
+      if (isWider) goal.x = besideIt({ ...goal, x: middle(this.#spot(chosen), this.#room, goal.scale).x }, points, this.#room, WIDE / 2 + 16).x;
       this.#goTo(goal, isAtOnce);
     } else this.#fitOn(scene.shown, 1.6, isAtOnce);
   }

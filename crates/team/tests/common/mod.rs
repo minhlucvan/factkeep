@@ -13,7 +13,9 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::files::Hash;
-use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, Who};
+use factkeep_team::shapes::{
+    Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, TakeBack, TookBack, Who,
+};
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
@@ -151,6 +153,8 @@ pub fn new(name: &str) -> NewTask {
         needs_tip: false,
         needs_yes: false,
         gives: Vec::new(),
+        page: None,
+        until: None,
         reason: None,
     }
 }
@@ -175,6 +179,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
+        words: None,
         dry_run: false,
     }
 }
@@ -229,6 +234,12 @@ impl<S: Store> World<S> {
             leave: false,
         };
         block_on(self.team.review(&ana(), &judge)).unwrap();
+    }
+
+    /// Ana takes back the decision with this version.
+    pub fn take_back(&self, name: &str, decision: u64) -> Result<TookBack, Error> {
+        let ask = TakeBack { id: None, key: Some(key(name)), decision: Version(decision) };
+        block_on(self.team.take_back(&ana(), &ask))
     }
 
     /// Gives this agent a folder with this place, such as `sees`, and a person approves it.

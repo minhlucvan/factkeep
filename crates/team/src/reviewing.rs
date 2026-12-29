@@ -9,7 +9,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
-    standing, verdicts,
+    standing, that_stand, verdicts,
 };
 
 use crate::asking::too_long;
@@ -38,6 +38,11 @@ impl<S: Store> Team<S> {
             Act::LetOn => {
                 return Err(Error::Invalid(format!(
                     "nobody says `let_on` themself: say `approve` to `{key}`, and Factkeep knows whether it is signed yet"
+                )));
+            }
+            Act::TakeBack => {
+                return Err(Error::Invalid(format!(
+                    "a decision is taken back by its own number: name the one about `{key}` that shall not count"
                 )));
             }
             Act::Approve | Act::Refuse => {
@@ -99,7 +104,7 @@ impl<S: Store> Team<S> {
             };
             let act = if placed.is_let_on { &Act::LetOn } else { act };
             let say = |act, at, status, text: &str| {
-                let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
+                let value = Review { at, ..Review::new(act, who.name.to_string()) }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
                 fact.rests_on = vec![Dependency::new(key.clone(), *saw)];
                 text.clone_into(&mut fact.text);
@@ -284,11 +289,16 @@ impl<S: Store> Team<S> {
 
     /// The words that came with a decision. Those of an approval are written together with it. A refusal rests on the
     /// open comments of that person, and the newest one counts.
-    async fn words(&self, about: &Record, act: Act, decision: &Record) -> Result<Option<String>, Error> {
+    pub(crate) async fn words(
+        &self,
+        about: &Record,
+        act: Act,
+        decision: &Record,
+    ) -> Result<Option<String>, Error> {
         let (comments, _) = self.readable(self.reviews(&about.key).await?).await?;
         let with = |comment: &&Record| {
             let said = Review::read(&comment.fact).and_then(Result::ok);
-            said.is_some_and(|said| said.act == Act::Comment)
+            said.is_some_and(|said| said.act == Act::Comment && said.to.is_none())
                 && self.index().names.about(&about.key, &comment.fact.rests_on) == Some(at(about))
                 && by_a_person(comment)
                 && comment.by.person == decision.by.person
@@ -319,14 +329,7 @@ impl<S: Store> Team<S> {
             if last.now() != comment {
                 return Err(StoreError::Moved { from: comment.clone(), to: last.now().clone() }.into());
             }
-            let mut fact = first.fact.clone();
-            fact.status = Status::Superseded;
-            if !by_a_person(first) {
-                let empty = Review { at: None, by: who.name.to_string(), seal: None, ..said };
-                fact = Fact::new(empty.to_value(), Kind::Asserted, Status::Superseded);
-                fact.rests_on.clone_from(&first.fact.rests_on);
-                fact.text = "Settled. No person wrote this comment. Its first version has the words.".into();
-            }
+            let fact = turned(first, said, who, false);
             let write = Write::new(comment.clone(), fact);
             let expected = Expected { key: comment.clone(), version: Some(last.version) };
             if let Some(done) = self.commit(who, vec![write], vec![expected]).await? {
@@ -361,12 +364,13 @@ impl<S: Store> Team<S> {
         let theirs = |versions: &&Vec<Record>| {
             versions.first().is_some_and(|first| {
                 let said = Review::read(&first.fact).and_then(Result::ok);
-                said.is_some_and(|said| said.act == Act::Comment)
+                // A reply is never open by itself.
+                said.is_some_and(|said| said.act == Act::Comment && said.to.is_none())
                     && first.by.person.as_deref() == Some(who.name.as_str())
                     && by_a_person(first)
                     && self.index().names.about(of, &first.fact.rests_on).map(|about| about.version)
                         == Some(saw)
-            }) && !is_settled(versions)
+            }) && settled(versions).is_none()
         };
         // The newest says best what is wrong now.
         let open = histories.iter().filter(|versions| theirs(versions));
@@ -378,7 +382,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The first number that no comment has.
-    async fn free_comment(&self, of: &Key) -> Result<Key, Error> {
+    pub(crate) async fn free_comment(&self, of: &Key) -> Result<Key, Error> {
         let taken = self.reviews(of).await?;
         let free = (1..).map(|number| Review::comment_key(of, number)).find(|key| !taken.contains(key));
         free.ok_or(Error::Busy)
@@ -463,19 +467,49 @@ pub fn approved_version(versions: &[Record], decisions: &[Record]) -> Option<Ver
     }
 }
 
+/// The last yes of a person to this version that nobody took back.
+pub(crate) fn yes_to<'a>(
+    version: Version,
+    versions: &[Record],
+    decisions: &'a [Record],
+) -> Option<&'a Record> {
+    let said = that_stand(decisions, versions.last()?, by_a_person);
+    let mut yes = said.into_iter().rev().filter(|(_, act, about)| (*act, *about) == (Act::Approve, version));
+    yes.next().map(|(decision, ..)| decision)
+}
+
 /// Whether a person approved this version and did not take it back, whatever they said about others.
 pub fn is_approved(version: Version, versions: &[Record], decisions: &[Record]) -> bool {
     let said = verdicts(versions, decisions, by_a_person);
     said.get(&version).is_some_and(|(act, _)| *act == Act::Approve)
 }
 
-/// Whether a person has settled a comment.
-fn is_settled(versions: &[Record]) -> bool {
-    versions.iter().any(|record| record.fact.status != Status::Proposed && by_a_person(record))
+/// The version with which a person settled a comment, if no person opened it again since. What an agent writes there says
+/// nothing.
+pub(crate) fn settled(versions: &[Record]) -> Option<&Record> {
+    let last = versions.iter().rev().find(|record| by_a_person(record))?;
+    (last.fact.status != Status::Proposed).then_some(last)
+}
+
+/// The next version of a comment, which settles it or opens it again. This person writes that version, so it repeats only
+/// what a person said.
+pub(crate) fn turned(first: &Record, said: Review, who: &Who, open: bool) -> Fact {
+    let mut fact = first.fact.clone();
+    if !by_a_person(first) {
+        let by = who.name.to_string();
+        // Whom it names are no words of anyone, and Today asks for them.
+        let empty = Review { at: None, by, seal: None, ..said };
+        fact = Fact::new(empty.to_value(), Kind::Asserted, Status::Proposed);
+        fact.rests_on.clone_from(&first.fact.rests_on);
+        let what = if open { "Opened again" } else { "Settled" };
+        fact.text = format!("{what}. No person wrote this comment. Its first version has the words.");
+    }
+    fact.status = if open { Status::Proposed } else { Status::Superseded };
+    fact
 }
 
 /// Refuses a place that is not in this version, because nobody could find it again.
-fn stands(record: &Record, at: &factkeep_contract::Place) -> Result<(), Error> {
+pub(crate) fn stands(record: &Record, at: &factkeep_contract::Place) -> Result<(), Error> {
     let artifact = Artifact::read(&record.fact).and_then(Result::ok);
     let found = artifact.and_then(|artifact| find(&artifact.body, &blocks(&artifact.body), at));
     found.map(|_| ()).ok_or_else(|| {

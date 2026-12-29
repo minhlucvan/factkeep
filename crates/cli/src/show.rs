@@ -83,7 +83,7 @@ fn approval(fact: &Seen) -> Option<String> {
     match act {
         Act::Approve => Some(decision("approved", by.as_deref(), why.as_deref())),
         Act::LetOn => Some(Act::let_on(by.as_deref().map(short).as_deref())),
-        Act::Refuse | Act::Comment => None,
+        Act::Refuse | Act::Comment | Act::TakeBack => None,
     }
 }
 

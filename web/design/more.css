@@ -297,19 +297,37 @@ a.nav {
     linear-gradient(to left, var(--bg) 40%, transparent) right / 40px 100% no-repeat local,
     linear-gradient(to left, light-dark(#0000001f, #fff2), transparent) right / 16px 100% no-repeat scroll;
 }
-/* One line for each page. What is longer is cut, and stands in full on the page. */
 .grid2 :is(tbody th, td) {
   max-width: 260px;
-  white-space: nowrap;
 }
-.grid2 td > :is(button, span),
-.grid2 .nm > span,
-.grid2 td .several {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* One line for each page. What is longer is cut, and stands in full on the page. */
+@media (width > 800px) {
+  .grid2 :is(tbody th, td) {
+    white-space: nowrap;
+  }
+  .grid2 td > :is(button, span),
+  .grid2 .nm > span,
+  .grid2 td .several {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid2 td .several {
+    flex-wrap: nowrap;
+  }
 }
-.grid2 td .several {
-  flex-wrap: nowrap;
+/* On a phone nothing is cut. The name that stays in sight leaves room for the rest. */
+@media (width <= 800px) {
+  .grid2 :is(tbody th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .grid2 tbody th {
+    min-width: 170px;
+    max-width: 170px;
+  }
+  .grid2 td {
+    min-width: 150px;
+  }
 }
 .named {
   display: flex;
@@ -325,10 +343,14 @@ a.nav {
 .named .deeper {
   flex: 0 1 auto;
   min-width: 40px;
-  overflow: hidden;
   font-size: 0.8125rem;
   font-weight: 400;
-  text-overflow: ellipsis;
+}
+@media (width > 800px) {
+  .named .deeper {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .yes-of {
   flex: none;
@@ -581,14 +603,22 @@ body:not(:has(#side)) {
   padding: 14px 6px 3px;
   font-size: 0.78125rem;
 }
-#side h2 .ib {
-  margin-block: -6px;
+.side-head {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.side-head h2 {
+  flex: 1;
+}
+.side-head .ib {
+  margin-block: 5px -6px;
   margin-inline-start: auto;
   padding: 3px;
   opacity: 0;
 }
-#side h2:hover .ib,
-#side h2 .ib:focus-visible {
+.side-head:hover .ib,
+.side-head .ib:focus-visible {
   opacity: 1;
 }
 #side .row .ad:hover {

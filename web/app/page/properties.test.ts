@@ -23,6 +23,12 @@ test("a page shows its own properties, and then the empty ones of its folder", (
   expect(seen(page({}), [])).toEqual([]);
 });
 
+test("a page that says its kind itself has no line for it, and another word with that name stays", () => {
+  const kind = { key: "types/variety", name: "Variety", own: true };
+  expect(seen({ ...page({ type: "variety", stock: "20" }), kind }, [])).toEqual([["stock", "20"]]);
+  expect(seen({ ...page({ type: "bush" }), kind: { ...kind, own: false } }, [])).toEqual([["type", "bush"]]);
+});
+
 test("if the server says how a page looks, all else is a property, also with such a name", () => {
   const { properties, fields } = page({ cover: "Hard, 220 pages" }, [changed("icon"), changed("color")]);
   const { rows, apart } = rowsIn({ properties, fields, look: { icon: "book" } } as Page, [column("color")]);

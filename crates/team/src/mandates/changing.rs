@@ -110,6 +110,7 @@ impl<S: Store> Team<S> {
             note: String::new(),
             stays: BTreeMap::new(),
             next: Vec::new(),
+            words: None,
             dry_run: false,
         };
         let unmoved = [Expected { key: Review::decision_key(key), version: decision }];

@@ -1,0 +1,13 @@
+name = "dsh"
+version = "0.1.0"
+protocol = 1
+
+[harness]
+about = "Runs agents with the DeepSeek Harness"
+image = "Containerfile"
+run = ["dsh", "--profile", "acp"]
+keeps = [".dsh/sessions", ".dsh/storages"]
+
+[pages.agents]
+title = "DeepAgent"
+shows = "agents"

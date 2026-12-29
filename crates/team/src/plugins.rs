@@ -7,15 +7,15 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Artifact, Event, FileRef, Key, Marks, Record, Review, State, Store, StoreError, Version,
+    Artifact, Event, FileRef, Key, Marks, Record, Review, State, Store, StoreError, Version,
 };
-use factkeep_core::{MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Standing, Stop, about, day_of, standing, stop};
+use factkeep_core::{MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Standing, Stop, day_of, standing, stop};
 
 use crate::Error;
 use crate::asking::key_of_reason;
 use crate::index::by_a_person;
 use crate::querying::{folder_of, read_bundle};
-use crate::reviewing::approved_version;
+use crate::reviewing::{approved_version, yes_to};
 use crate::shapes::{
     Asked, FileChange, Judged, PluginFile, PluginLine, PluginList, PluginVersion, Role, Seen, Stage, Stopped,
     StoppedBy, TriggerLine, Who,
@@ -136,13 +136,7 @@ impl<S: Store> Team<S> {
         let Some(bundle) = line.versions.first().and_then(|version| version.bundle.as_ref()) else {
             return Ok(Some(line));
         };
-        let is_it = |said: &&Record| {
-            let review = Review::read(&said.fact).and_then(Result::ok);
-            review.is_some_and(|review| review.act == Act::Approve)
-                && by_a_person(said)
-                && versions.last().and_then(|newest| about(said, newest)) == Some(approved)
-        };
-        let approval = decisions.iter().rev().find(is_it).map(|record| record.version);
+        let approval = yes_to(approved, &versions, &decisions).map(|record| record.version);
         let today = day_of(self.now());
         for (name, trigger) in &bundle.triggers {
             let own = whole.iter().filter(|asked| asked.event.as_ref().and_then(trigger_of) == Some(name));

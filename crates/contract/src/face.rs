@@ -3,6 +3,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::Key;
+
 /// The look that a person chose for a page. For what is missing, the app has a rule.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +18,9 @@ pub struct Face {
     /// The picture above the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover: Option<Cover>,
+    /// An image of the space above the page, in the place of a cover that comes with the app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<Key>,
 }
 
 /// The colours of the app.

@@ -3,10 +3,10 @@
 //! The team keeps the questions. Here is only what a browser cannot do by itself, because it never has the text.
 
 use axum::http::StatusCode;
-use factkeep_contract::{Dependency, Key, Version};
+use factkeep_contract::{Dependency, Key, Record, Version};
 use factkeep_review::{below, to_editor};
 use factkeep_team::Error;
-use factkeep_team::shapes::{Keep, UnderAsk};
+use factkeep_team::shapes::{Keep, Said, Threads, UnderAsk};
 use pollster::block_on;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,12 +22,6 @@ use crate::refused::Refused;
 pub(crate) fn look(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<Value, Refused> {
     let under = questions(server, caller, ask)?;
     let history = history(caller, &ask.page)?;
-    let kept = |question: &Key| {
-        let names = |source: &str| source == question.as_str();
-        let first =
-            history.iter().filter(|record| record.fact.evidence.iter().any(|from| names(&from.source)));
-        first.map(|record| record.version).min()
-    };
     let newest = history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(&ask.page))?;
     let (about, _) = page(newest)?;
     let told = |one: &factkeep_team::shapes::UnderPage| {
@@ -37,13 +31,38 @@ pub(crate) fn look(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<V
             // It goes into this page, so its links are read from there.
             told["links"] = json!(leads(caller, newest, &about, &answer.text).unwrap_or_default());
         }
-        told["kept"] = json!(kept(&one.question));
+        told["kept"] = json!(went_into(&history, &one.question));
         Ok(told)
     };
     Ok(json!({
         "questions": under.questions.iter().map(told).collect::<Result<Vec<_>, Refused>>()?,
         "total": under.total, "newest": under.newest,
     }))
+}
+
+/// Gives each answer in these threads the shape of a page, with the version of the page that it went into.
+pub(crate) fn show_answers(caller: &Caller, page: &Key, threads: &mut Threads) -> Result<(), Refused> {
+    let said = threads.threads.iter_mut().flat_map(|thread| &mut thread.said);
+    let answers: Vec<&mut Said> = said.filter(|said| said.is_answer).collect();
+    if answers.is_empty() {
+        return Ok(());
+    }
+    let history = history(caller, page)?;
+    let newest = history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(page))?;
+    let (about, _) = self::page(newest)?;
+    for answer in answers {
+        answer.doc = Some(to_editor(&answer.text));
+        // It goes into this page, so its links are read from there.
+        answer.links = Some(json!(leads(caller, newest, &about, &answer.text).unwrap_or_default()));
+        answer.kept = went_into(&history, &answer.key);
+    }
+    Ok(())
+}
+
+/// The first version of a page that an answer was put into.
+fn went_into(history: &[Record], question: &Key) -> Option<Version> {
+    let names = |record: &&Record| record.fact.evidence.iter().any(|from| from.source == question.as_str());
+    history.iter().filter(names).map(|record| record.version).min()
 }
 
 #[derive(Deserialize)]

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .news li)').length";
+const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .rows > li, .news li)').length";
 
 fn page(title: &str, icon: &str, words: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": format!("---\nicon: {icon}\n---\n\n{words}\n")}}})
@@ -52,6 +52,91 @@ fn a_day(tab: &Tab, address: &str) -> String {
     ben
 }
 
+/// Scenario: web-frame: Small changes with a tick each
+/// Scenario: web-frame: What waits for an answer
+/// Scenario: web-frame: A task for today
+/// The writer counts three teas and names Ana in a comment. Ana says yes to two of the three, and takes it back.
+#[test]
+#[ignore = "it needs a browser"]
+fn small_changes_come_with_a_tick_each() {
+    let (mut tab, address) = a_shop();
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let tea = |stock: u32| json!({"markdown": format!("---\nStock: {stock}\n---\n\nTea.\n")});
+    let push = |tab: &Tab, key: &str, saw: Value, stock: u32| {
+        let all = ["Assam", "Oolong", "Sencha"].map(|name| {
+            let artifact = json!({"_artifact": {"title": name, "body": tea(stock)}});
+            json!({"key": format!("buying/{}", name.to_lowercase()), "saw": saw, "artifact": artifact})
+        });
+        tab.post_as(key, "/v1/team/push", &json!({"artifacts": all}));
+    };
+    let ana = tab.key.clone();
+    push(&tab, &ana, Value::Null, 42);
+    for name in ["assam", "oolong", "sencha"] {
+        tab.post("/v1/team/review", &json!({"key": format!("buying/{name}"), "saw": 1, "act": "approve"}));
+    }
+    push(&tab, &writer, json!(1), 40);
+    let words = json!({"key": "buying/assam", "saw": 2, "text": "@Ana is this the new harvest?", "mentions": ["people/ana"]});
+    tab.post_as(&writer, "/v1/do/thread.begin", &words);
+    let task = json!({"name": "shelf", "title": "Clean the shelf", "goal": "Clean it.", "for": "people/ana"});
+    tab.post("/v1/team/assign", &json!({"tasks": [task]}));
+
+    // They are one row, and in the number each of them counts.
+    let row = "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.innerText.includes('3 changes of Stock'))";
+    tab.go("/today", row);
+    let says = tab.run(&format!("{row}.innerText")).as_str().unwrap().to_owned();
+    assert!(says.contains("writer, in Assam, Oolong and Sencha"), "{says}");
+    let day = tab.run("document.querySelector('#main').innerText").as_str().unwrap().to_owned();
+    // The handbook of the builder waits too.
+    assert!(day.contains("5 things wait for you"), "{day}");
+    assert!(day.contains("writer wrote to you: \u{201c}@Ana is this the new harvest?\u{201d}"), "{day}");
+
+    // Ana takes her task for this day, and puts it back.
+    let press = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('#main button')].find((it) => it.textContent.startsWith('{name}') && !it.disabled)"
+        )
+    };
+    tab.until(&press("Do it today"));
+    tab.run(&format!("{}.click()", press("Do it today")));
+    tab.until(&press("Not today"));
+    tab.run(&format!("{}.click()", press("Not today")));
+    tab.until(&press("Do it today"));
+
+    // All three stand there with what changes, and one of them is left out.
+    tab.run(&format!("{row}.querySelector('a').click()"));
+    tab.until("document.querySelectorAll('.alike li').length === 3");
+    let heard = tab.browser.heard();
+    has(&heard, "checkbox \"Oolong\"");
+    let each = tab
+        .run("[...document.querySelectorAll('.alike li')].map((it) => it.innerText.split(/\\s+/).join(' '))");
+    assert_eq!(each, json!(["Assam 42 \u{2192} 40", "Oolong 42 \u{2192} 40", "Sencha 42 \u{2192} 40"]));
+    tab.until(&press("Yes, all 3"));
+    tab.run("document.querySelector('.alike [aria-label=Oolong]').click()");
+    tab.until(&press("Yes, these 2"));
+    tab.run("document.activeElement.blur()");
+    tab.browser.press(&["y"]);
+    tab.until("document.querySelector('.toast')?.innerText.includes('you said yes')");
+    let left = |tab: &Tab| {
+        let day = tab.post_as(&ana, "/v1/team/today", &json!({}));
+        let yes = day["yes"].as_array().unwrap().iter();
+        let mut keys: Vec<String> = yes.map(|one| one["key"].as_str().unwrap().to_owned()).collect();
+        keys.retain(|key| key.starts_with("buying/"));
+        keys.sort();
+        keys
+    };
+    assert_eq!(left(&tab), ["buying/oolong"], "the yes counts for those with a tick and for no other");
+    tab.run(
+        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent === 'Undo').click()",
+    );
+    tab.until("document.querySelectorAll('.alike li').length === 3");
+    assert_eq!(left(&tab), ["buying/assam", "buying/oolong", "buying/sencha"]);
+
+    // On a phone nothing is cut off.
+    sized(&mut tab.browser, 375, 812);
+    assert_eq!(tab.run("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
+    tab.ends_clean();
+}
+
 /// Scenario: web-pages: A step of work is theirs
 /// Scenario: web-pages: Steps were read from a page
 /// Scenario: web-pages: A step of work made a draft
@@ -70,14 +155,19 @@ fn today_shows_the_work_that_waits_for_a_person() {
     // The row leads to the page, and not to where the steps are kept.
     let row = |name: &str| {
         format!(
-            "[...document.querySelectorAll('[aria-label=\"Needs your yes\"] li')].find((it) => it.querySelector('a')?.textContent === '{name}')"
+            "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.querySelector('a')?.textContent === '{name}')"
         )
     };
     let release = row("How we release");
     tab.go("/today", &format!("{release}?.querySelector('a').href"));
     let says = tab.run(&format!("{release}.innerText"));
     assert!(says.as_str().unwrap().contains("New steps were read from the text. Are they right?"), "{says}");
+    // A press shows it among all that waits, and from there a link leads to the page.
+    let one = |name: &str| format!("document.querySelector('.review-main h1')?.textContent === '{name}'");
+    let open = "document.querySelector('.review-main .review-answers a, .review-main p a')";
     tab.run(&format!("{release}.querySelector('a').click()"));
+    tab.until(&format!("{} && {open}", one("How we release")));
+    tab.run(&format!("{open}.click()"));
     tab.until("location.pathname.endsWith('/pages/handbook/release') && document.querySelector('h1')?.textContent === 'How we release'");
 
     let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
@@ -92,15 +182,17 @@ fn today_shows_the_work_that_waits_for_a_person() {
 
     let release = row("Release 14");
     tab.go("/today", &release);
-    let says = tab.run(&format!("{release}.querySelector('.x').innerText"));
+    let says = tab.run(&format!("{release}.querySelector('small').innerText"));
     assert!(says.as_str().unwrap().starts_with("Waits for you: "), "{says}");
-    assert_eq!(tab.run("document.body.innerText.includes('nothing waits for you')"), false);
+    assert_eq!(tab.run("document.body.innerText.includes('Nothing waits for you')"), false);
     // On a phone the row is as wide as the page, and nothing stands beside it.
     sized(&mut tab.browser, 375, 812);
     let is_whole = "document.documentElement.scrollWidth <= document.documentElement.clientWidth";
     assert_eq!(tab.run(is_whole), true);
     sized(&mut tab.browser, 1440, 900);
     tab.run(&format!("{release}.querySelector('a').click()"));
+    tab.until(&format!("{} && {open}", one("Release 14")));
+    tab.run(&format!("{open}.click()"));
     let at = work["page"]["key"].as_str().unwrap();
     tab.until(&format!("location.pathname.endsWith('/pages/{at}')"));
 
@@ -127,6 +219,7 @@ fn picture(tab: &mut Tab, name: &str) {
 /// Scenario: web-pages: A list of work has other pages too
 /// Scenario: web-pages: An empty page opens at once
 /// Scenario: web-pages: The menu for a new page
+/// Scenario: web-pages: An empty table
 /// Scenario: web-pages: The box to find makes a page
 /// Scenario: web-pages: The list says how work stands
 /// Scenario: web-pages: An agent is at a step
@@ -185,19 +278,20 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.write("Coffee list");
     tab.until(&at("Coffee list"));
     let made = tab.run("location.pathname");
-    tab.until("!document.querySelector('.finder') && document.querySelector('#tree').innerText.includes('Coffee list')");
+    tab.until("!document.querySelector('.finder') && document.querySelector('#side').innerText.includes('Coffee list')");
     tab.go("/pages/shop", &at("Shop"));
     tab.go(made.as_str().unwrap(), &at("Coffee list"));
 
     // The others begin with something in them.
     for (name, wanted) in [
+        ("Meeting", "What we talked about"),
         ("Decision", "What would change our mind"),
-        ("How we do it", "What often goes wrong"),
-        ("Meeting notes", "What we talked about"),
+        ("Project", "Done means"),
     ] {
         tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
         tab.run(&format!("{opens}.click()"));
-        tab.until(&format!("({window}).includes('Begin with')"));
+        // The kinds come a moment after the window.
+        tab.until(&format!("({window}).includes('begin with') && ({window}).includes('{name}')"));
         picture(&mut tab, "new-page");
         tab.run(&press(name));
         tab.until(&format!(
@@ -205,26 +299,41 @@ fn work_that_follows_a_page_starts_from_three_places() {
         ));
         picture(&mut tab, name);
     }
-    assert_eq!(
-        tab.run("document.querySelector('#main').innerText.includes('Date')"),
-        true,
-        "a meeting has its day"
-    );
     tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
     tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({window}).includes('Collection')"));
+    tab.until(&format!("({window}).includes('A list or a board')"));
     // It knows the place, and a person can choose another one. Escape closes only the menu.
     tab.run("document.querySelector('.goes .chip').click()");
     tab.until("(document.querySelector('.menu')?.innerText ?? '').includes('Spaces, on its own')");
+    tab.until("document.activeElement.closest('.menu')");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('.menu') && document.querySelector('.dialog')");
     // Nothing is offered that does nothing yet: the app cannot take a file.
     assert_eq!(tab.run(&format!("({window}).includes('A file')")), false);
-    tab.run(&press("Collection"));
-    tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
-    let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";
-    assert_eq!(tab.run(shown), json!(["Table"]));
-    picture(&mut tab, "Collection");
+    // The kinds of the space take the place of the templates of before.
+    assert_eq!(tab.run(&format!("({window}).includes('Collection')")), false);
+    tab.run(&press("Tasks"));
+    tab.until(&format!("{is_in_title} && document.querySelector('#doc')?.innerText.includes('Tasks')"));
+    picture(&mut tab, "Tasks");
+
+    // An empty page takes an empty table, as the template "Collection" of before did.
+    tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({window}).includes('Just write')"));
+    tab.run(&press("Empty page"));
+    tab.until(&format!("{is_in_title} && document.querySelector('.add-here')"));
+    tab.run("document.querySelector('.add-here').click()");
+    for line in ["A list of", "All pages in here"] {
+        let find = format!(
+            "[...document.querySelectorAll('[role=menuitem], [role=option]')].find((it) => it.innerText.startsWith('{line}'))"
+        );
+        tab.until(&find);
+        tab.run(&format!("{find}.click()"));
+    }
+    tab.until(
+        "/All pages[^]*Table[^]*0 pages[^]*Nothing here yet/.test(document.querySelector('#main').innerText)",
+    );
+    picture(&mut tab, "empty-table");
 
     // In the box to find, where it stands first. Enter there goes to it, and only the next one starts it.
     tab.browser.press(&["Mod+k"]);
@@ -271,12 +380,12 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.press(&["Enter"]);
     tab.until(&at("Release 16"));
 
-    // What is no work is still found there: two pages that Ana made while she read a work, and one of Ben.
+    // What is no work is still found there: a page that Ana made while she read a work, and one of Ben.
     let words = json!({"key": format!("{list}/house"), "title": "The house", "text": "Old and warm."});
     tab.post_as(&ben, "/v1/do/page.save", &words);
     let others = "[...document.querySelectorAll('.coll section[aria-label^=\"Other pages\"] a')].map((it) => it.innerText).sort()";
-    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 3"));
-    assert_eq!(tab.run(others), json!(["Coffee list", "Oat biscuits", "The house"]));
+    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 2"));
+    assert_eq!(tab.run(others), json!(["Oat biscuits", "The house"]));
     picture(&mut tab, "others");
 
     // The board has all four columns, and shows the same on a phone.
@@ -324,15 +433,16 @@ fn today_and_the_journal_say_what_each_thing_is() {
     let heard = tab.browser.heard();
     for wanted in [
         "main \"\"",
-        "heading \"Today\" level=1",
-        "heading \"Needs your yes\" level=2",
-        "region \"Needs your yes\"",
-        "list \"Needs your yes\"",
+        "heading \"4 things wait for you\" level=2",
+        "region \"4 things wait for you\"",
+        "list \"What waits for you\"",
+        "link \"Go through them\"",
         "link \"Spring offer\"",
         "link \"Poster\"",
-        "heading \"Questions for you\" level=2",
-        "link \"The price list has no date. Does it count from today?\"",
-        "heading \"New since you last looked\" level=2",
+        "link \"Read the price list\"",
+        "group \"Days\"",
+        "heading \"Went without you\" level=2",
+        "heading \"New since you last looked\" level=3",
         "link \"Milk\"",
         "button \"I have seen these\"",
         "status \"\" live=\"polite\"",
@@ -340,19 +450,25 @@ fn today_and_the_journal_say_what_each_thing_is() {
         has(&heard, wanted);
     }
     assert_eq!(tab.run("document.title"), "Today · Factkeep");
+    let hello = tab.run("document.querySelector('h1').textContent");
+    let hello = hello.as_str().unwrap();
+    assert!(hello.starts_with("Good ") && hello.ends_with(", Ana"), "{hello}");
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
-    assert_eq!(tab.run(marks), json!(["Today", "Today"]), "the row at the side, and the end of the way");
+    let own = "the row at the side with how much waits, and the end of the way";
+    assert_eq!(tab.run(marks), json!(["Today4 wait for you", "Today"]), "{own}");
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
     // Who asks stands beside the question, and not on a line of its own.
-    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('The price list')); return at(row.querySelector('.r')).top < at(row.querySelector('a')).bottom; })()";
+    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .rows > li')].find((it) => it.innerText.includes('Read the price list')); return at(row.querySelector('.r')).top < at(row.querySelector('a')).bottom; })()";
     assert_eq!(tab.run(beside), true);
     // The sign of a page is the one that it has at the side, and a draft has that of its page.
-    let same = "[...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('Spring offer')).querySelector('.glyph').className";
+    let same = "[...document.querySelectorAll('#main .rows > li')].find((it) => it.innerText.includes('Spring offer')).querySelector('.glyph').className";
     let colour = tab.run(same);
-    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Spring offer')");
+    tab.until(
+        "[...document.querySelectorAll('#side li .go')].some((it) => it.textContent === 'Spring offer')",
+    );
     assert_eq!(
-        tab.run("[...document.querySelectorAll('#tree a')].find((it) => it.textContent === 'Spring offer').querySelector('.glyph').className"),
+        tab.run("[...document.querySelectorAll('#side li .go')].find((it) => it.textContent === 'Spring offer').querySelector('.glyph').className"),
         colour
     );
 
@@ -366,25 +482,23 @@ fn today_and_the_journal_say_what_each_thing_is() {
         before.iter().position(|one| one == name).unwrap_or_else(|| panic!("{name} is not in {before:#?}"))
     };
     assert!(at("Spring offer") < at("Opening hours"), "{before:#?}");
-    // The work to give stands with the tasks.
-    assert!(!before.iter().any(|one| one == "New task"), "{before:#?}");
-    // What waits for a yes says its time under the pointer alone, and what is new says who and when.
+    // What waits says who changed it in its line, and what is new says it beside the time.
     let mut row = |name: &str| {
-        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main .news li')].find((it) => it.querySelector('a').textContent === '{name}'); return [Boolean(row.querySelector('a').title), row.querySelector('.r')?.textContent.split(',')[0] ?? null]; }})()"))
+        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main :is(.rows, .news) li')].find((it) => it.querySelector('a').textContent === '{name}'); return [row.querySelector('small')?.textContent.split(/[ ,]/)[0] ?? null, row.querySelector('.r').textContent.split(',')[0]]; }})()"))
     };
-    assert_eq!(row("Spring offer"), json!([true, null]));
-    assert_eq!(row("Harbour Roast"), json!([false, "Ben"]));
+    assert_eq!(row("Spring offer"), json!(["writer", "just now"]));
+    assert_eq!(row("Harbour Roast"), json!([null, "Ben"]));
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
-    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Needs your yes')"), true);
+    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('4 things wait for you')"), true);
 
     tab.go("/journal", &format!("{ROWS} > 5"));
     let heard = tab.browser.heard();
     for wanted in [
         "heading \"Journal\" level=1",
         "button \"Filter. Choose whose acts are shown\" hasPopup=\"menu\" expanded=false",
-        "list \"What everyone did, the newest first\"",
+        "list \"What everyone did, Today\"",
         "link \"stock-watcher is not sure: The price list has no date. Does it count from today?\"",
     ] {
         has(&heard, wanted);
@@ -465,12 +579,12 @@ fn both_pages_have_the_distances_of_the_design() {
         sized(&mut tab.browser, width, 900);
         tab.go("/today", &format!("{ROWS} > 5"));
         let date = tab.run(&format!(
-            "(() => {{ {at} return Math.round(at('.news > p').top) - Math.round(at('#title').bottom); }})()"
+            "(() => {{ {at} return Math.round(at('.today > p').top) - Math.round(at('#title').bottom); }})()"
         ));
-        assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
+        assert_eq!(date.as_f64(), Some(7.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));
-        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('#main .lst').top - bar.bottom]; }})()"));
-        assert_eq!(bar, json!([37, 8]), "the bar with its line, and what is below it, at {width}");
+        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('.acts-done').top - bar.bottom]; }})()"));
+        assert_eq!(bar, json!([37, 24]), "the bar with its line, and what is below it, at {width}");
     }
     tab.ends_clean();
 }

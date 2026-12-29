@@ -1,5 +1,6 @@
 import type { Role, TaskLine } from "../client/shapes.ts";
 import { Refusal } from "../client/wire.ts";
+import { UNTITLED } from "../design/title.tsx";
 
 const AGENTS = "agents/";
 const PERSONS = "people/";
@@ -43,6 +44,8 @@ export function placeName(key: string, written?: string | null): string {
 
 /** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
 export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
+/** A kind of pages. What lies deeper belongs to one, such as the text with which a new page begins. */
+export const isKind = (key: string): boolean => /^types\/[^/]+$/.test(key);
 /** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
 export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
 /** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
@@ -65,7 +68,7 @@ export const wayName = (key: string): string => [...parents(key), key].map((one)
 /** What each of these is called. Where two would look the same, each says the end of its key too. */
 export function namesIn(all: readonly { key: string; page: { title: string } | null; written: string | null }[]): (key: string) => string {
   const looks = (name: string) => name.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
-  const names = new Map(all.map(({ key, page, written }) => [key, page?.title ?? placeName(key, written)]));
+  const names = new Map(all.map(({ key, page, written }) => [key, page ? (page.title.trim() ? page.title : UNTITLED) : placeName(key, written)]));
   const seen = new Map<string, number>();
   for (const name of names.values()) seen.set(looks(name), (seen.get(looks(name)) ?? 0) + 1);
   return (key) => {
@@ -149,3 +152,9 @@ export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined 
 const two = (part: number) => String(part).padStart(2, "0");
 /** The day of this person, as the server writes one. */
 export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+
+/** The name for several of a kind. */
+export function manyOf(name: string): string {
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  return /s$/i.test(name) ? name : `${name}s`;
+}

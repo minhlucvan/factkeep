@@ -19,7 +19,13 @@ use super::journey::Journey;
 use crate::client::{Answer, Folder, Server, WAIT};
 use crate::people::sign_in;
 
-const SCRIPT: &str = include_str!("walk.js");
+/// The script is read when a walk asks for it, so that a change to it needs no new build. Cargo names the folder of the
+/// package when it runs the walks. Without Cargo it is the one where they were built.
+fn script() -> String {
+    let package = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| env!("CARGO_MANIFEST_DIR").into());
+    let path = format!("{package}/tests/server/walk/walk.js");
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
+}
 /// What a person does with an artifact. The answer comes late here, as over a slow line, so that the news of the act
 /// is always there first.
 const ACTS: [&str; 3] = ["/api/decide", "/api/comment", "/api/settle"];
@@ -223,7 +229,7 @@ impl Room {
         let own =
             path.strip_prefix("/walk").filter(|rest| !rest.starts_with(|next: char| next.is_alphabetic()));
         let answer = match own {
-            Some("/script") => page("text/javascript", SCRIPT),
+            Some("/script") => page("text/javascript", &script()),
             Some("/elsewhere") => {
                 let Elsewhere { address, asked } = &self.elsewhere;
                 page(

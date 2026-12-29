@@ -28,11 +28,11 @@ function free(name: string, taken: (key: string) => boolean): string {
   }
 }
 
-/** What keeps an agent from being asked: the server takes only a place that has a page. `places` counts those to choose from. */
-export function whyNoPlace(below: string, places: number): string | undefined {
-  if (below) return undefined;
-  return places ? "Choose at the top where the pages go. An agent writes only in a place that is there." : "Make the first page yourself. Then an agent can write below it.";
-}
+/** What a brief asks for. Without a place the server finds a free one beside the first places, and names it in its answer. */
+export const questionOf = (text: string, who: string, below: string): { text: string; for: string; place?: string } => ({ text, for: who, ...(below && { place: below }) });
+
+/** Where a brief goes, as a person chooses it: a place that the server found has no page yet, so it stands on its own. */
+export const homeOf = (place: string, places: readonly { key: string }[]): string => (place.includes("/") || places.some(({ key }) => key === place) ? place : "");
 
 /** The page that holds all the others, if there is one. */
 const topOf = ({ pages }: Pick<BriefShown, "pages">): string | undefined => (pages.length > 1 ? pages.find(({ key }) => pages.every((one) => one.key === key || one.key.startsWith(`${key}/`)))?.key : undefined);

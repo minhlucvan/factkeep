@@ -268,6 +268,23 @@ pub struct Today {
     pub questions: Vec<super::Line>,
     /// How many there are.
     pub questions_total: usize,
+    /// The open threads in which someone named this person and they have said nothing since, the oldest first, at most
+    /// 50.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mentions: Vec<super::Mentioned>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mentions_total: usize,
+    /// What would wait for this person if they had not put it aside, by the day on which it comes back, at most 50. It is
+    /// not among the others and not counted there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aside: Vec<super::Aside>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub aside_total: usize,
+    /// The briefs of this person whose pages wait for them, the newest first, at most 20.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub briefs: Vec<super::BriefShown>,
     /// What others changed since this person last looked, the newest first, at most 100.
     pub news: Vec<News>,
     /// How many there are.
@@ -404,6 +421,10 @@ pub struct SeenBy {
     pub upto: factkeep_contract::CommitId,
     /// Single pages, up to a later commit. A page is named by the address of its id, or by its key if it has none.
     pub pages: std::collections::BTreeMap<Key, factkeep_contract::CommitId>,
+    /// What they put aside, by the key that it had then.
+    pub aside: std::collections::BTreeMap<Key, super::PutAside>,
+    /// The day for which they took a task of theirs.
+    pub days: std::collections::BTreeMap<Key, String>,
 }
 
 /// Says that a person has looked. It is kept for this person alone, and is no fact.

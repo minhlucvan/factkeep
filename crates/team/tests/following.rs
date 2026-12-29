@@ -1159,7 +1159,7 @@ fn a_yes_to_a_result_does_not_pass_the_signature<S: Store>(world: World<S>) {
         }
         // The command line writes the decision itself, with the seal of that person.
         for (act, status) in [(Act::Approve, Status::Supported), (Act::Refuse, Status::Disputed)] {
-            let said = Review { act, at: None, by: person.name.to_string(), seal: None };
+            let said = Review::new(act, person.name.to_string());
             let mut fact = Fact::new(said.to_value(), Kind::Asserted, status);
             fact.rests_on = vec![gave[0].clone()];
             let writes = vec![Write::new(Review::decision_key(&gave[0].key), fact)];
@@ -1254,7 +1254,7 @@ fn nobody_writes_such_an_approval_themself<S: Store>(world: World<S>) {
     let last = office.world.last();
     let page = Dependency::new(key("release"), Version(1));
     for (act, of) in [(Act::Approve, &draft), (Act::LetOn, &draft), (Act::LetOn, &page)] {
-        let said = Review { act, at: None, by: "people/ana".into(), seal: None };
+        let said = Review::new(act, "people/ana");
         let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
         fact.rests_on = vec![of.clone()];
         let writes = vec![Write::new(Review::decision_key(&of.key), fact)];
@@ -2742,7 +2742,7 @@ fn what_happened_in_the_work_is_news<S: Store>(world: World<S>) {
     // Whoever looked at the page of the work has seen it.
     let record = office.world.get(work.page.key.as_str()).unwrap();
     let pages = [(record.id.unwrap().address(), factkeep_contract::CommitId(office.now()))].into();
-    let seen = SeenBy { upto: factkeep_contract::CommitId(finished), pages };
+    let seen = SeenBy { upto: factkeep_contract::CommitId(finished), pages, ..SeenBy::default() };
     assert_eq!(block_on(office.world.team.today(&ana(), &seen)).unwrap().news_total, 0);
 
     let sent = office.now();

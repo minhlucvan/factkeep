@@ -44,9 +44,9 @@ type Own = {
 /** The bar and one page below it. */
 export function Page({ look, title, short = title, heading, way = [], tools, side, tile, cover, adds, isWide = false, isMid = false, font, isSmall = false, isBare = false, children }: Own) {
   useEffect(() => {
-    document.title = `${title} · Factkeep`;
-  }, [title]);
-  useTabName(title, look.sign);
+    document.title = `${short} · Factkeep`;
+  }, [short]);
+  useTabName(short, look.sign);
   const { isShown, isAbove, turn, button } = useContext(SideContext);
   const { link } = useGoing();
   return (

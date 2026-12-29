@@ -212,7 +212,7 @@ impl World {
     /// Someone says something about a version of the rule.
     fn say(&self, act: Act, of: Dependency, by: Author) {
         let name = by.agent.clone().or(by.person.clone()).unwrap();
-        let said = Review { act, at: None, by: name, seal: None };
+        let said = Review::new(act, name);
         let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Proposed);
         fact.rests_on = vec![of];
         write_by(&self.space.store, Review::decision_key(&key(RULE)).as_str(), fact, by);
@@ -2263,4 +2263,67 @@ fn a_text_that_was_left_waits_for_the_word() {
     world.assert_went_back();
     assert_eq!(world.try_with(How { anew: true, ..how() }).unwrap().saved.len(), 1);
     assert_eq!(world.trash().into_values().collect::<Vec<_>>(), ["typed at that moment"]);
+}
+
+/// What a kind of page takes: a germination of at most 100, for every page that says `type: seed`.
+fn with_seeds(world: &World) {
+    let page = |body: serde_json::Value| {
+        let value = serde_json::json!({"_artifact": {"title": "Seed", "body": body}});
+        Fact::new(value, Kind::Derived, Status::Supported)
+    };
+    let has = serde_json::json!({"format": 2, "properties": [
+        {"id": "g", "name": "Germination", "field": "germination", "type": "number", "max": 100}
+    ]});
+    world.write("types/seed", page(serde_json::json!({"markdown": "A seed.\n"})));
+    world.write("types/seed/collection.views", page(serde_json::json!({"json": has})));
+}
+
+fn seed(germination: u32, words: &str) -> String {
+    format!("---\ntype: seed\ngermination: {germination}\n---\n\n{words}\n")
+}
+
+/// Scenario: kind-values: A file in a folder that is followed
+#[test]
+fn a_file_with_a_value_that_does_not_fit_waits_alone() {
+    let bad = seed(120, "Krim");
+    let world = World::new(&[
+        ("notes/krim.md", bad.as_bytes()),
+        ("notes/lake.md", seed(90, "Lake").as_bytes()),
+        ("notes/other.md", b"No seed\n"),
+    ]);
+    with_seeds(&world);
+    let round = world.round();
+    assert_eq!(round.sent, ["notes/lake.md", "notes/other.md"]);
+    assert_eq!(round.waits.len(), 1, "{round:?}");
+    assert_eq!(round.waits[0].path, "notes/krim.md");
+    assert!(round.waits[0].why.contains("Germination is at most 100"), "{}", round.waits[0].why);
+    assert_eq!(world.file("notes/krim.md"), bad);
+    assert_eq!(world.page("wiki/notes/krim"), None);
+    // As soon as it fits, it goes.
+    world.save("notes/krim.md", seed(100, "Krim"));
+    assert_eq!(world.round().sent, ["notes/krim.md"]);
+    world.assert_quiet();
+}
+
+/// Scenario: kind-values: A file in a folder that is followed
+#[test]
+fn a_join_that_does_not_fit_changes_neither_side() {
+    let words = |first: &str, last: &str| format!("{first}\n\nTwo\n\nThree\n\nFour\n\n{last}");
+    let world = World::new(&[("notes/krim.md", seed(90, &words("One", "Five")).as_bytes())]);
+    with_seeds(&world);
+    world.round();
+    let (file, page) = (seed(120, &words("One", "Five")), seed(90, &words("One", "Fifth")));
+    world.save("notes/krim.md", &file);
+    world.edit("wiki/notes/krim", &page);
+    for _ in 0..2 {
+        let round = world.round();
+        assert!(round.joined.is_empty(), "{round:?}");
+        assert_eq!(round.waits.len(), 1, "{round:?}");
+        assert!(round.waits[0].why.contains("Germination is at most 100"), "{}", round.waits[0].why);
+        assert_eq!(world.file("notes/krim.md"), file);
+        assert_eq!(world.page("wiki/notes/krim").as_ref(), Some(&page));
+    }
+    world.save("notes/krim.md", seed(95, &words("One", "Five")));
+    assert_eq!(world.round().joined, ["notes/krim.md"]);
+    assert_eq!(world.page("wiki/notes/krim"), Some(seed(95, &words("One", "Fifth"))));
 }

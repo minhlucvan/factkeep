@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
-import type { Block, Reviewed } from "../../client/shapes.ts";
-import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, type FolderRule } from "./rules.ts";
+import type { Block, Mark, Reviewed } from "../../client/shapes.ts";
+import { placeName } from "../words.ts";
+import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
 
 const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
 
@@ -16,6 +17,13 @@ test("a value without a title is called by its own words, and by its address onl
 });
 
 /** Scenario: web-frame: An older version is only read */
+test("a tip has a way back to its neighbours, and is not called by its brackets", () => {
+  expect(tipsBeside("prices/tips/ask")).toBe("/tips?scope=prices");
+  expect(tipsBeside("tips/ask")).toBe("/tips");
+  for (const other of ["prices/tips", "prices/tips/ask/more", "prices/ask"]) expect(tipsBeside(other)).toBeUndefined();
+  expect(nameOfThing({ key: "prices/tips/ask-first", title: null, text: '{"_tip":{"title":"Ask"}}', blocks: [] })).toBe(placeName("ask-first"));
+});
+
 test("only the newest version can be decided on, by whoever may, and only if all below it can be read", () => {
   expect(mayDecide(review({}), "approve")).toBe(true);
   expect(mayDecide(review({}), "work")).toBe(false);
@@ -66,4 +74,12 @@ test("a newer rule of a folder says in words what is other, and never that nothi
   ]);
   expect(changesOf(was, was)).toEqual([]);
   expect(changesOf(was, { ...was, more: 1 } as FolderRule)).toEqual(["Something changed that this page has no words for. Read how it is stored"]);
+});
+
+/// Scenario: web-frame: All that a yes covers stands before it
+test("a heading that only says the title again is left out", () => {
+  const heading = (marks: Mark[]) => ({ shape: "heading", level: 1, text: "Bean", marks }) as const;
+  const told = (marks: Mark[]) => ({ title: "Bean", blocks: [heading(marks), { shape: "paragraph", text: "Sow it.", marks: [] }] }) as unknown as Reviewed;
+  expect(withoutTitle(told([])).blocks).toHaveLength(1);
+  expect(withoutTitle(told([[0, 4, "link", "https://bean.example/"]])).blocks).toHaveLength(2);
 });

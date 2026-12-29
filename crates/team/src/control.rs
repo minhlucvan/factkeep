@@ -140,7 +140,7 @@ impl Story {
             Act::Approve => Some("a person approved it since".into()),
             Act::LetOn => Some("a person let work go on with it since".into()),
             Act::Refuse => Some("a person refused it since".into()),
-            Act::Comment => None,
+            Act::Comment | Act::TakeBack => None,
         }
     }
 }
@@ -691,7 +691,7 @@ impl Story {
     /// it, or the word of the mandate that had accepted it.
     fn beside(&self, who: &Who, again: &Record, next: Dependency) -> Option<(Key, Fact)> {
         if self.is_approved(again.version) {
-            let review = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+            let review = Review::new(Act::Approve, who.name.to_string());
             let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
             fact.text = format!("Version {} of it was approved, and it stands here again.", again.version.0);
             let key = Review::decision_key(&next.key);

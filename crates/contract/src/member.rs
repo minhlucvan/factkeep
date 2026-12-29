@@ -17,6 +17,10 @@ pub struct Seat {
     pub place: Sees,
     /// Whether it works in a window of its own. If not, it is answered beside another agent.
     pub window: bool,
+    /// The bundle whose harness runs it, such as `plugins/dsh`. Then `window` does not count. This starts nothing by
+    /// itself: the computer of a runner must allow the bundle and the agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runs: Option<Key>,
     /// What it may do with each tool on its own computer, by any name, such as `email`. It is told so, and nobody can
     /// enforce it from here.
     pub tools: BTreeMap<String, Leave>,
@@ -77,7 +81,7 @@ pub enum Stands {
 
 impl Default for Seat {
     fn default() -> Self {
-        Self { place: Sees::default(), window: true, tools: BTreeMap::new() }
+        Self { place: Sees::default(), window: true, runs: None, tools: BTreeMap::new() }
     }
 }
 
@@ -146,10 +150,16 @@ mod tests {
         let read = |value: Value| serde_json::from_value::<Seat>(value);
         assert_eq!(
             read(json!({})).unwrap(),
-            Seat { place: Sees::Writes, window: true, tools: BTreeMap::new() }
+            Seat { place: Sees::Writes, window: true, runs: None, tools: BTreeMap::new() }
         );
         let seat = read(json!({"place": "sees", "window": false, "tools": {"email": "asks"}})).unwrap();
         assert_eq!((seat.place, seat.window, seat.tools["email"]), (Sees::Sees, false, Leave::Asks));
+        // Which bundle runs it, if a person does not open a window for it.
+        let seat = read(json!({"runs": "plugins/dsh"})).unwrap();
+        assert_eq!(serde_json::to_value(&seat).unwrap()["runs"], "plugins/dsh");
+        let old = serde_json::to_value(Seat::default()).unwrap();
+        assert!(old.get("runs").is_none(), "an agent from before says nothing of it: {old}");
+        assert!(read(json!({"runs": "../dsh"})).is_err());
         for wrong in [json!({"place": "approves"}), json!({"tools": {"email": "maybe"}}), json!({"right": 1})]
         {
             assert!(read(wrong.clone()).is_err(), "{wrong}");

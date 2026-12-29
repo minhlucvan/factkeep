@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Kind, Kinds, Page as PageShown, PageAt, ValueWaits } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, Kind, KindList, Page as PageShown, PageAt, ValueWaits } from "../../client/shapes.ts";
 import { calledIn, LinkedContext, linkedIn, said, type Rows } from "../folder/index.tsx";
 import type { KindOfProperty } from "../frame/index.tsx";
 import { belowOf, calledOf, KINDS, rowsOf, valueOf } from "../questions.ts";
@@ -22,7 +22,7 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
   const { tell, say } = useTelling();
-  const { value: kinds } = useAnswer<Kinds>(page.kind ? KINDS : null);
+  const { value: kinds } = useAnswer<KindList>(page.kind ? KINDS : null);
   const kind = itsKind(page, kinds);
   /** Changes what all pages of its kind have. */
   const changeKind = (what: object, saw = kind?.saw) => does<ChangedCollection>("/v1/do/collection.change", { in: kind!.key, ...(saw !== undefined && { saw }), what }, [KINDS, ...(place ? [rowsOf({ in: place, limit: 1 }), belowOf(place)] : [])]);

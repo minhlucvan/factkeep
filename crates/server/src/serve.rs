@@ -80,6 +80,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         searches: Searches::default(),
         lines: Lines::default(),
         run: random()?[..12].to_owned(),
+        works: crate::work::Works::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
         link: link.unwrap_or_default(),

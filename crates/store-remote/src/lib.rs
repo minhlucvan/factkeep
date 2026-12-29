@@ -1,8 +1,10 @@
 //! Facts on a server, as a store like the others.
 //!
-//! [`RemoteStore`] is the store. [`Client`] asks a server anything, and is the only place that sends a key.
+//! [`RemoteStore`] is the store. [`Client`] asks a server anything. [`Forward`] passes on the
+//! calls of someone who has no key. Only these two send a key.
 
 mod client;
+mod forward;
 mod lenient;
 
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Refusal, Scan, Since};
@@ -11,6 +13,7 @@ use factkeep_contract::{
 };
 
 pub use client::Client;
+pub use forward::{Forward, May, Passed, THIS_COMPUTER};
 
 /// The facts of the workspace that a key opens.
 #[derive(Clone, Debug)]

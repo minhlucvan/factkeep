@@ -74,3 +74,7 @@ test("nobody reads that a route is missing", () => {
   expect(whyOf(none)).toBe("This server cannot do that yet.");
   expect(whyOf(new Refusal(403, { code: "forbidden", message: "ask Ana" }))).toBe("Ask Ana.");
 });
+
+test("a page without a title is Untitled wherever its name stands", () => {
+  expect(namesIn([{ key: "trials/x", page: { title: " " }, written: null }])("trials/x")).toBe("Untitled");
+});

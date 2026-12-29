@@ -14,6 +14,8 @@ type Own = {
   stands: Stands;
   /** Whether the page is a list, which needs no words of its own. */
   isList?: boolean;
+  /** Whether the line that asks stands right below and says how the page stands. */
+  isSaid?: boolean;
   me: string;
   /** Whether this person decides here. */
   decides: boolean;
@@ -27,15 +29,16 @@ type Own = {
 
 /** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
  * its own below the line. */
-export function State({ page, stands, me, decides, onApprove, work, isList = false, called = {} }: Own) {
+export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, called = {} }: Own) {
   const { by, from_file: file } = page;
   const isOld = page.version !== page.newest;
   const isUnwritten = isList && page.version === 0;
-  if (isUnwritten && !page.kind) return null;
+  const isQuiet = isUnwritten || (isSaid && !page.trashed);
+  if (isQuiet && !page.kind && !work && !file && !isAgent(by.agent ?? "")) return null;
   return (
     <div className="state">
       {page.kind && <OfKind kind={page.kind} />}
-      {!isOld && !isUnwritten && <Standing {...{ page, stands, me, decides, called }} />}
+      {!isOld && !isQuiet && <Standing {...{ page, stands, me, decides, called }} />}
       {!isOld && !page.trashed && stands === "nothing" && page.version > 0 && onApprove && (
         <button type="button" className="lk" onClick={onApprove}>
           Approve

@@ -13,6 +13,12 @@ export function askedOf(query: URLSearchParams): Asked {
 }
 
 export const isHandbook = (key: string): boolean => /^agents\/[^/]+$/.test(key);
+/** Where a tip stands among its neighbours, and nothing for what is none. */
+export function tipsBeside(key: string): string | undefined {
+  if (!/(^|\/)tips\/[^/]+$/.test(key)) return undefined;
+  const scope = key.split("/").slice(0, -2).join("/");
+  return scope ? `/tips?${new URLSearchParams({ scope })}` : "/tips";
+}
 export const isDraft = (key: string): boolean => key.startsWith("sys/drafts/");
 const LONGEST = 120;
 
@@ -24,6 +30,8 @@ export function nameOfThing({ key, title, text, blocks }: Pick<Reviewed, "key" |
   if (title) return title;
   const own = ownThing(key);
   if (own) return large(own);
+  // A tip has its title among its words, and those stand below.
+  if (tipsBeside(key) !== undefined && first.startsWith("{")) return placeName(lastPart(key));
   return first ? ([...first].length > LONGEST ? `${[...first].slice(0, LONGEST).join("")}…` : first) : placeName(lastPart(key));
 }
 
@@ -106,6 +114,18 @@ const HELD: Record<string, readonly [one: string, more: string]> = {
 const OTHER = ["stays for another reason, such as a file that cannot be read", "stay for other reasons, such as files that cannot be read"] as const;
 /** Why the program holds so many files back, for one and for more. */
 export const heldSays = ({ why, count }: { why: string; count: number }): string => sentence(`${count.toLocaleString("en-GB")} ${((Object.hasOwn(HELD, why) && HELD[why]) || OTHER)[count === 1 ? 0 : 1]}`);
+
+/** The title stands above the text already. A first heading that says only the same is left out, and one with more in it, like
+ * a link, stays. */
+export function withoutTitle<One extends Partial<Pick<Reviewed, "blocks" | "title">>>(review: One): One {
+  const { title } = review;
+  const blocks = review.blocks ?? [];
+  const at = blocks.findIndex(({ shape }) => shape === "heading");
+  const first = blocks[at];
+  // Its properties may stand above it, and nothing else.
+  const isSame = at >= 0 && at < 2 && first?.shape === "heading" && !first.change && first.marks.length === 0 && first.text === title;
+  return isSame ? { ...review, blocks: blocks.filter((_, place) => place !== at) } : review;
+}
 
 /** What a yes to it means. */
 export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, rule?: FolderRule): string {

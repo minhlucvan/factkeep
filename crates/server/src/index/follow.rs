@@ -179,6 +179,15 @@ impl Follower {
 
     /// The pages with everything up to this commit. It waits for that, for at most so long.
     pub(crate) fn wait(&self, goal: CommitId, most: Duration) -> Result<Arc<Known>, Behind> {
+        self.wait_for(goal, most, true)
+    }
+
+    /// The same for whoever goes on without them. That such a short wait was in vain says nothing about the next one.
+    pub(crate) fn soon(&self, goal: CommitId, most: Duration) -> Option<Arc<Known>> {
+        self.wait_for(goal, most, false).ok()
+    }
+
+    fn wait_for(&self, goal: CommitId, most: Duration, is_enough: bool) -> Result<Arc<Known>, Behind> {
         let until = Instant::now() + most;
         let mut state = self.shared.lock();
         let failed = state.failed;
@@ -197,7 +206,7 @@ impl Follower {
             }
             let left = until.saturating_duration_since(Instant::now());
             if why.is_some() || left.is_zero() {
-                state.is_slow |= !whole;
+                state.is_slow |= !whole && is_enough;
                 // Whoever did not wait for a new try is told what was wrong with the last one.
                 let why = why.or_else(|| state.trouble.clone());
                 return Err(Behind { upto, last: goal, why });

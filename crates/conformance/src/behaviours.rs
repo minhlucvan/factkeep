@@ -381,7 +381,7 @@ pub async fn refuses_a_key_that_is_too_long(store: impl Store, _: TestClock) {
     assert!(value(&store, &long, At::Latest).await.is_some());
     // Something of ours holds the key of something else.
     let ours = Review::decision_key(&key(&long));
-    let review = Review { act: Act::Approve, at: None, by: "ana".into(), seal: None };
+    let review = Review::new(Act::Approve, "ana");
     let fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     let expected = vec![Expected { key: ours.clone(), version: None }];
     store.commit(vec![Write::new(ours, fact)], expected, Author::default()).await.unwrap();
@@ -460,7 +460,7 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         from_file: None,
         trashed: false,
     };
-    let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
+    let review = Review::new(Act::Approve, "Mai");
     let decision = Review::decision_key(&key("reports/july"));
     let task = serde_json::json!({"_task": {"title": "Write it"}});
     let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});

@@ -42,6 +42,13 @@ test("something new waits for whoever decides, and for the yes of a person for a
   expect(plain(drawn({ stands: "refused" }))).toBe("A person said no to it");
 });
 
+test("nothing is said twice where the line that asks stands below", () => {
+  const own = { stands: "waits" as const, decides: true, isSaid: true };
+  expect(drawn(own)).toBe("");
+  expect(plain(drawn({ ...own, page: page({ by: { agent: "agents/writer" } }) }))).toBe("Written by writer");
+  expect(plain(drawn({ ...own, page: page({ trashed: true }) }))).toBe("In the trash");
+});
+
 test("whoever decides can approve in the line, and only where nobody has said anything yet", () => {
   const may = { decides: true, onApprove: () => undefined };
   expect(drawn(may)).toContain(">Approve</button>");
