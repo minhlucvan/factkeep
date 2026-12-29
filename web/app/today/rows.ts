@@ -154,6 +154,12 @@ function why(one: NeedsYes, who: string): string {
   }
 }
 
+/** Why it stands among what waits. What nobody took is no question, and there is nothing to answer. */
+export function saysOfAsk({ for: agent, nobody_took: isLeft }: AgentAsks): string {
+  if (isLeft) return agent ? `${nameOf(agent)} has not taken it for an hour` : "Nobody took it for an hour. It can still be taken";
+  return `${agent ? nameOf(agent) : "An agent"} asks you something`;
+}
+
 /** What an agent asks, in its own words. */
 export function askRow({ key, title, state, changed_at, for: agent }: AgentAsks, me: string): DayRow {
   const asks = typeof state === "object" && "waiting" in state ? state.waiting : "";

@@ -9,7 +9,7 @@ import { useNames } from "../tasks/index.tsx";
 import { useAnswer, useSpace } from "../using.tsx";
 import { calledAs, many, nameOf } from "../words.ts";
 import type { OneThing } from "./going.ts";
-import { askRow, inSentences, mineRow, pageOfSteps, yesRow } from "./rows.ts";
+import { askRow, inSentences, mineRow, pageOfSteps, saysOfAsk, yesRow } from "./rows.ts";
 
 /** One thing that waits, as a row says it: its name, who made it, what happened, and where all of it stands. `did` is what
  * happened alone, if that is no reason. */
@@ -43,7 +43,7 @@ export function useRowOf(thing: OneThing): ThingRow {
   }
   if (thing.is === "ask") {
     const { look, to } = askRow(thing.one, me.name);
-    return { name: thing.one.title, look, who: thing.one.for, says: `${thing.one.for ? nameOf(thing.one.for) : "An agent"} asks you something`, to };
+    return { name: thing.one.title, look, who: thing.one.for, says: saysOfAsk(thing.one), to };
   }
   const { name, look, says, to } = yesRow(key && listed?.page ? { ...thing.one, looks: { [key]: listed.page } } : thing.one, me.name, key);
   return { name, look, who: thing.one.by, did: thing.one.kind === "stopped" ? undefined : says[0], says: inSentences(says), to };

@@ -199,10 +199,10 @@ function One(own: Own) {
     );
   }
   if (thing.is === "alike") return <Together {...own} group={thing.one} head={head} name={row.name} open={open} who={whoDid(row.who, me.name)} />;
-  if (thing.is === "ask") return <Asked {...own} head={head} name={row.name} open={open} />;
+  if (thing.is === "ask" && !thing.one.nobody_took) return <Asked {...own} head={head} name={row.name} open={open} />;
   if (thing.is === "talk") return <Talked {...own} one={thing.one} head={head} name={row.name} open={open} />;
   if (thing.is === "brief") return <Suggested one={thing.one} head={head} says={row.says} />;
-  if (thing.is === "mine" || isElsewhere(thing.one)) {
+  if (thing.is === "mine" || thing.is === "ask" || isElsewhere(thing.one)) {
     return (
       <>
         <div className="review-text">

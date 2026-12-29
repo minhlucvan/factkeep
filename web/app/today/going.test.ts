@@ -4,7 +4,7 @@ import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../c
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
 import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
-import { inSentences, yesRow } from "./rows.ts";
+import { inSentences, saysOfAsk, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -21,6 +21,18 @@ test("what is unusual and what holds up others stands first, then the rest by it
   expect(allThatWaits(day, true).map(({ id }) => id)).toEqual(["odd", "sys/tasks/1", "new", "old"]);
   expect(allThatWaits(day, true)[0]?.tag).toBe("Look closely");
   expect(allThatWaits(day, true)[1]?.tag).toBe("Waits for your answer");
+});
+
+// Scenario: task-plans: Nobody takes it
+test("what nobody took is no question, and asks for no answer", () => {
+  const [asks] = day.questions!.list;
+  const left = { ...asks!, state: { waiting: "Nobody took it for an hour" }, nobody_took: true };
+  const [one] = allThatWaits({ ...day, questions: few(left) } as Today, false);
+  expect(one).toMatchObject({ id: "sys/tasks/1", is: "ask" });
+  expect(one?.tag).toBeUndefined();
+  expect(saysOfAsk(asks!)).toBe("reporter asks you something");
+  expect(saysOfAsk(left)).toBe("reporter has not taken it for an hour");
+  expect(saysOfAsk({ ...left, for: null })).toBe("Nobody took it for an hour. It can still be taken");
 });
 
 test("whoever may not say yes sees nothing that waits for one", () => {

@@ -466,7 +466,7 @@ export type Few<One> = { list: One[]; total: number; complete: boolean; next?: s
 export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
-export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
+export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string; nobody_took?: boolean };
 
 /** What the page calls a property, and the kind and the unit of its values, if somebody said them. */
 export type NamedByPage = { called?: string; type?: string; unit?: string };

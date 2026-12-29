@@ -32,7 +32,7 @@ export function together(rest: readonly OneThing[], groups: readonly Alike[]): O
  * the rest, the last one first. What asks for no yes comes after that. All that is counted is here. */
 export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
-  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, tag: "Waits for your answer", is: "ask", one }));
+  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, ...(!one.nobody_took && { tag: "Waits for your answer" as const }), is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
   const briefs = (day.briefs ?? []).map((one): OneThing => ({ id: one.brief, at: "", is: "brief", one }));
   const talks = (day.mentions ?? []).map((one): OneThing => ({ id: one.thread, at: one.at, is: "talk", one }));

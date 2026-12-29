@@ -7,8 +7,9 @@ export type JobIs = "asked" | "plans" | "plan_waits" | "works" | "last_look" | "
 export type PageJob = { task: string; title: string; part: "task" | "plan"; is: JobIs; approved?: { version: number; by: string; at: string } | null; may_start?: boolean };
 
 /** One step. `after` and `needs` count steps and questions from 1. `who` is a person who must do it, and never an agent.
- * `was` is the title that it had in the approved plan, and `will` is what a yes does with it. */
-export type PlanStep = { name: string; title: string; says: string; who?: string; writes: { key: string; is_new: boolean }[]; after: number[]; needs: number[]; not_by?: number[]; was?: string; will: "begin" | "stay" | "change" | "is_done" };
+ * A place is
+ * `proposed` if the plan names none: `unsure` says so in words. `was` is the title that it had in the approved plan, and `will` is what a yes does with it. */
+export type PlanStep = { name: string; title: string; says: string; who?: string; writes: { key: string; is_new: boolean; proposed?: boolean }[]; after: number[]; needs: number[]; not_by?: number[]; was?: string; will: "begin" | "stay" | "change" | "is_done" };
 /** What its writer needs to know. `holds` counts the steps that wait for the answer. */
 export type PlanQuestion = { number: number; text: string; choices?: string[]; holds: number[]; answer?: { question: string; answer: string; by: string; at: string } };
 export type AboutStep = { step: number; why: string };

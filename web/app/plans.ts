@@ -31,22 +31,15 @@ export function whyNotStart({ stops = [], may_start: may }: PlanShown): string |
 /** What stands beside each step, in their order, and `above` all of them. `all` has every note with the number of its step. */
 export type Notes = { beside: string[][]; above: string[]; all: string[] };
 
-/** What the server did not understand, and the places that it proposes, so that nobody approves them unseen. `own` is the
- * page of the job: a step without a place gets that one. */
-export function notesOf({ steps, unsure }: PlanShown, parts: readonly Doc[], own: { key: string; title: string } | undefined): Notes {
-  const items = stepItems(parts);
-  const isSame = items.length === steps.length;
-  const isProposed = ({ writes, who }: PlanShown["steps"][number], at: number) => own !== undefined && !who && writes.length === 1 && writes[0]!.key === own.key && !(isSame && writesTo(items[at]!, own.key));
-  const found = [
-    ...steps.flatMap((one, at) => (isProposed(one, at) ? [{ step: at + 1, why: `Proposed place: “${own!.title}” and below` }] : [])),
-    ...unsure,
-  ];
+/** What the server did not understand, and what that means, such as which place it proposes for a step that names none. */
+export function notesOf({ steps, unsure }: PlanShown, parts: readonly Doc[]): Notes {
+  const isSame = stepItems(parts).length === steps.length;
   const isBeside = ({ step }: AboutStep) => isSame && step > 0 && step <= steps.length;
-  const numbers = [...new Set(found.filter(isBeside).map(({ step }) => step))].sort((one, other) => one - other);
+  const numbers = [...new Set(unsure.filter(isBeside).map(({ step }) => step))].sort((one, other) => one - other);
   return {
-    beside: isSame ? steps.map((_, at) => found.filter(({ step }) => step === at + 1).map(({ why }) => sentence(large(why)))) : [],
-    above: [...found.filter((one) => !isBeside(one)).map(stepOf), ...(numbers.length ? [`There is a note at ${numbers.length === 1 ? "step" : "steps"} ${numbers.join(", ").replace(/, (\d+)$/, " and $1")}.`] : [])],
-    all: found.map(stepOf),
+    beside: isSame ? steps.map((_, at) => unsure.filter(({ step }) => step === at + 1).map(({ why }) => sentence(large(why)))) : [],
+    above: [...unsure.filter((one) => !isBeside(one)).map(stepOf), ...(numbers.length ? [`There is a note at ${numbers.length === 1 ? "step" : "steps"} ${numbers.join(", ").replace(/, (\d+)$/, " and $1")}.`] : [])],
+    all: unsure.map(stepOf),
   };
 }
 
@@ -55,10 +48,7 @@ const READ = /^(Writes|After|Needs|Not by|New agents?):/i;
 export const isReadLine = (line: string): boolean => READ.test(line);
 
 const wordsIn = ({ text = "", content = [] }: Doc): string => text + content.map(wordsIn).join("");
-const linksIn = ({ marks = [], content = [] }: Doc): string[] => [...marks.filter(({ type }) => type === "link").map(({ attrs }) => String(attrs?.["href"] ?? "")), ...content.flatMap(linksIn)];
 const linesIn = (one: Doc): Doc[] => (one.type === "paragraph" ? [one] : (one.content ?? []).flatMap(linesIn));
-/** Whether one of its lines names this place. */
-const writesTo = (item: Doc, key: string): boolean => linesIn(item).some((line) => /^Writes:/i.test(wordsIn(line)) && linksIn(line).some((href) => href.replace(/^\/(pages\/)?/, "") === key));
 
 const ASKS = /[?？؟]\s*$/;
 const asks = (item: Doc): boolean => ASKS.test(wordsIn(linesIn(item)[0] ?? { type: "" }));

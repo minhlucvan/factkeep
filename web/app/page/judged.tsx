@@ -67,7 +67,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const planned = job?.plan?.page.version === version ? job.plan : undefined;
   /** What the yes to it would do, as it stood there when the server refused one. */
   const [refused, setRefused] = useState<{ version: number; says: readonly string[] }>();
-  const notes = useMemo(() => (plan?.is === "plan_waits" && planned && page.doc ? notesOf(planned, partsOf(page.doc, page.title), job?.page && { key: job.page.key, title: job.title }) : undefined), [plan?.is, planned, page.doc, page.title, job]);
+  const notes = useMemo(() => (plan?.is === "plan_waits" && planned && page.doc ? notesOf(planned, partsOf(page.doc, page.title)) : undefined), [plan?.is, planned, page.doc, page.title]);
   /** What the yes does, and all that is unclear about it. */
   const says = planned ? [...planSays(planned, me), ...(notes?.all ?? [])] : [];
   const refusedNow = refused?.version === version ? refused.says : undefined;
