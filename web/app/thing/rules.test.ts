@@ -1,0 +1,69 @@
+import { expect, test } from "vitest";
+
+import type { Block, Reviewed } from "../../client/shapes.ts";
+import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, type FolderRule } from "./rules.ts";
+
+const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
+
+/** Scenario: web-frame: A stored value is called by its words */
+test("a value without a title is called by its own words, and by its address only without any", () => {
+  expect(nameOfThing(review({ text: "Germination of Black Krim, in percent\n\nMeasured twice." }))).toBe("Germination of Black Krim, in percent");
+  expect(nameOfThing(review({ text: " " }))).toBe("Milk");
+  expect(nameOfThing(review({ key: "agents/reporter", kind: "folder", title: "reporter" }))).toBe("The handbook of reporter");
+  expect(nameOfThing(review({ key: "sys/folders/larkmoor" }))).toBe("The folder larkmoor");
+  // An address that the program made for itself is no name.
+  expect(nameOfThing(review({ key: "sys/runs/8f3a" }))).toBe("A work");
+});
+
+/** Scenario: web-frame: An older version is only read */
+test("only the newest version can be decided on, by whoever may, and only if all below it can be read", () => {
+  expect(mayDecide(review({}), "approve")).toBe(true);
+  expect(mayDecide(review({}), "work")).toBe(false);
+  expect(mayDecide(review({ version: 1 }), "manage")).toBe(false);
+  expect(mayDecide(review({ gone: true }), "manage")).toBe(false);
+  expect(mayDecide(review({ unreadable: "it is damaged" }), "manage")).toBe(false);
+  // Two things have a yes of their own: a draft in Today, and a mandate on its page.
+  expect(mayDecide(review({ key: "sys/drafts/t1/1" }), "manage")).toBe(false);
+  expect(mayDecide(review({ key: "mandates/tea-prices" }), "manage")).toBe(false);
+});
+
+/** Scenario: web-frame: All files of a handbook */
+test("the handbook comes first, then its rights, and each file says whether it changed", () => {
+  const table = { shape: "table", text: "", marks: [], heading: null, columns: ["File", "Bytes"], rows: [["a.md", "1"], ["agent.toml", "2"], ["AGENTS.md", "3"], ["new.md", "4"]], cells: [[2, 1, "9"]], new_rows: [3], gone_rows: [["old.md", "5"]] } as unknown as Block;
+  expect(filesOf(review({ kind: "folder", blocks: [table] }))).toEqual({
+    all: [{ path: "AGENTS.md", change: "changed" }, { path: "agent.toml" }, { path: "a.md" }, { path: "new.md", change: "new" }],
+    gone: ["old.md"],
+  });
+  expect(filesOf(review({ kind: "folder" }))).toEqual({ all: [], gone: [] });
+});
+
+test("an address says which version, since which one, and how", () => {
+  const asked = (words: string) => askedOf(new URLSearchParams(words));
+  expect(asked("v=3&since=1&side=1")).toEqual({ version: 3, since: 1, isBeside: true, isStored: false });
+  expect(asked("v=x&since=-2")).toEqual({ isBeside: false, isStored: false });
+  expect(asked("v=3&stored=1")).toEqual({ version: 3, isBeside: false, isStored: true });
+});
+
+/** Scenario: web-frame: A stored value is called by its words */
+test("a value has its words for a name, wherever the server puts them", () => {
+  const blocks = [{ shape: "paragraph", n: 0, text: "Germination of Black Krim, in percent" }] as unknown as Reviewed["blocks"];
+  expect(nameOfThing({ key: "germination/black-krim", title: null, blocks } as unknown as Reviewed)).toBe("Germination of Black Krim, in percent");
+  expect(meansOf({ key: "germination/black-krim", standing: "accepted" } as Reviewed)).toContain("accepted it already");
+});
+
+/** Scenario: web-frame: What a folder brings in */
+test("a newer rule of a folder says in words what is other, and never that nothing is", () => {
+  const was: FolderRule = { parts: [{ path: "notes", to: "notes", files: 14 }, { path: "old", to: "old", files: 2 }], kept_by: "agents/admin", held: [{ why: "key", count: 1 }] };
+  const now: FolderRule = { parts: [{ path: "notes", to: "team/notes", files: 15 }, { path: "trials", to: "trials", files: 48 }], out: [{ path: "private", why: "It holds names" }], kept_by: "agents/keeper", held: [{ why: "key", count: 2 }] };
+  expect(changesOf(was, now)).toEqual([
+    "“notes” goes to team/notes, and not to notes any more",
+    "“notes” has 15 files, and had 14",
+    "“trials” comes in too, to trials: 48 files",
+    "“old” does not come in any more",
+    "“private” stays out: It holds names",
+    "Keeper keeps it in step, and not Admin any more",
+    "The program counted again what it holds back",
+  ]);
+  expect(changesOf(was, was)).toEqual([]);
+  expect(changesOf(was, { ...was, more: 1 } as FolderRule)).toEqual(["Something changed that this page has no words for. Read how it is stored"]);
+});

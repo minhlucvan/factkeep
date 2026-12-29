@@ -220,6 +220,9 @@ export type Reviewed = Comparison & {
   comments: Comment[];
   comments_hidden: number;
   text?: string;
+  /** Of a fact: its value in one line, and whether that is all of it. */
+  value?: string;
+  value_cut?: boolean;
   terms: { kind: string; status: string; valid: { from?: string; until?: string } | null; public_at: string | null; due: string | null };
   evidence: { source: string; quote?: string }[];
   sources: Record<string, { key: string; version: number; value?: string | null; missing?: boolean; problem?: string | null }>;

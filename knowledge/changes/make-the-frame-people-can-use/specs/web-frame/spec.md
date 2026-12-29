@@ -164,3 +164,46 @@ The journal, the activity and what was found MUST NOT show an address that the p
 - **GIVEN** a line "Weather.** Frost until March"
 - **WHEN** it is found
 - **THEN** it reads "Weather. Frost until March"
+
+#### Scenario: A value by its words
+- **GIVEN** a value without a title, of which its writer said "Price of Black Krim, in euros"
+- **WHEN** a mandate accepts it and a person looks at Today
+- **THEN** it stands there with those words, and not with a name made from its address
+
+### Requirement: One app at every address
+Every address of a page SHALL be drawn by the web app, also those of before. The app MUST show anything that is stored so that a person can read it, compare it and decide.
+
+#### Scenario: The plain address leads to Today
+- **GIVEN** a person who is signed in
+- **WHEN** they open the plain address, or one of the pages of before
+- **THEN** they come to the page that took its place, with what the address asked for
+
+#### Scenario: An address that leads nowhere
+- **GIVEN** a person who is signed in, and a program with a key
+- **WHEN** each opens an address that is no page
+- **THEN** the person reads that there is nothing here, with the ways to Find and to Today, and the program gets the reason in JSON
+
+#### Scenario: A stored value is called by its words
+- **GIVEN** a handbook, the rule of a folder and a value without a title
+- **WHEN** a person opens each
+- **THEN** its heading is what people call it
+
+#### Scenario: An older version is only read
+- **GIVEN** a version that is not the newest one
+- **WHEN** a person with the right to approve opens it
+- **THEN** no yes stands there, but the way to the newest version
+
+#### Scenario: All files of a handbook
+- **GIVEN** a new version of a handbook with a new, a changed and a removed file
+- **WHEN** a person opens it
+- **THEN** every file is named with what became of it, the text for the agent and its settings come first, and the yes comes after they were read
+
+#### Scenario: What a folder brings in
+- **GIVEN** a newer rule of a folder on a computer
+- **WHEN** a person opens it
+- **THEN** they read which parts come in, where they go, what stays out, and each change in a sentence
+
+#### Scenario: The page that a code leads to
+- **GIVEN** a computer that shows a code
+- **WHEN** a person opens the page that it names
+- **THEN** they can type the code there, and copy a text that names this space and holds no key

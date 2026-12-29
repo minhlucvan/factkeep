@@ -420,3 +420,36 @@ a.button.line {
     grid-template-columns: 122px minmax(0, 1fr);
   }
 }
+
+/* A page of the app that is read from top to bottom, with links in its text. */
+.told a:not(.button) {
+  color: inherit;
+  text-decoration-color: var(--soft);
+  text-underline-offset: 3px;
+}
+.told > * + *,
+.told > details > * + * {
+  margin-top: 10px;
+}
+.told > h2 {
+  margin-top: 28px;
+  font-size: 1.25rem;
+}
+.told ul {
+  padding-inline-start: 22px;
+  list-style: disc;
+}
+.told table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.told :is(th, td) {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.told thead th {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+}

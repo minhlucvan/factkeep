@@ -35,6 +35,13 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
   }, []);
+  // An address of before leads to the plugins in this window.
+  const isAsked = place.query.get("show") === "plugins";
+  useEffect(() => {
+    if (!isAsked) return;
+    setPart("plugins");
+    go(place.path, "instead");
+  }, [isAsked, go, place.path]);
   const opening = useMemo<Opening>(() => {
     const failed = (error: unknown) => tell(whyOf(error));
     return {

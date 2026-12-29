@@ -60,7 +60,7 @@ function OnePlugin({ line, onBack, onGo }: Goes & { line: PluginLine; onBack: ()
       <p>{card.says}</p>
       <Setting name="Connected" says={card.waits ? "A version waits for a yes. Read its files first." : "Only a version that a person said yes to answers"}>
         <span>{card.isOn ? "Yes" : "No"}</span>
-        <Way to="/plugins" onGo={onGo}>
+        <Way to={`/w/${line.key}`} onGo={onGo}>
           {card.waits ? "Read it and decide" : "See its files"}
         </Way>
       </Setting>

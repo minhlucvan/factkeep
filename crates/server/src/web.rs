@@ -28,42 +28,33 @@ use crate::{
     trash,
 };
 
-/// The addresses that the new app draws, out of `web/`. All others have the pages below `crates/server/page`. To give a
-/// page back to those, take its line away: both apps read this list, and nothing else has to change. One that ends with
-/// `/` is all that is below it.
-const NEW: &[&str] = &[
+/// The addresses that the app draws, out of `web/`. One that ends with `/` is all that is below it. The app reads this list
+/// too, and asks the server anew for any other address. Some are of before: the app leads on from them.
+const PAGES_OF_APP: &[&str] = &[
+    "/",
     "/activity",
     "/agents",
     "/agents/",
+    "/artifacts",
     "/graph",
     "/journal",
     "/new",
     "/pages",
     "/pages/",
     "/people",
+    "/plugins",
+    "/start",
     "/t/",
     "/tasks",
     "/tips",
     "/today",
+    "/trash",
     "/trust",
     "/trust/",
+    "/w/",
 ];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
-
-const PAGE: &str = include_str!("../page/index.html");
-const SCRIPT: &str = include_str!("../page/team.js");
-const SIGNS: &str = include_str!("../page/signs.js");
-const START: &str = include_str!("../page/start.js");
-const STEPS: &str = include_str!("../page/steps.js");
-const DAY: &str = include_str!("../page/day.js");
-const AGENTS: &str = include_str!("../page/agents.js");
-const TRASH: &str = include_str!("../page/trash.js");
-const STYLE: &str = include_str!("../page/team.css");
-const PEOPLE: &str = include_str!("../page/people.js");
-const PAGES: &str = include_str!("../page/pages.js");
-const YES: &str = include_str!("../page/yes.js");
-const PAGES_STYLE: &str = include_str!("../page/pages.css");
 
 const MARKDOWN: &str = "text/markdown; charset=utf-8";
 /// A browser shows this. Markdown it would save.
@@ -101,6 +92,10 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
                 answer(&server, caller, &request.method, path, query, packed, sent).await
             };
             let mut response = done.unwrap_or_else(IntoResponse::into_response);
+            // Whoever typed a wrong address reads that in words. A program reads why in JSON.
+            if response.status() == StatusCode::NOT_FOUND && reads && html && !is_data && !is_built {
+                response = lost();
+            }
             response.extensions_mut().insert(name);
             response
         }
@@ -138,6 +133,13 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
         let by = if is_built { "Accept-Encoding" } else { "Accept" };
         response.headers_mut().insert(VARY, HeaderValue::from_static(by));
     }
+    response
+}
+
+/// The app at an address that leads nowhere. It says so, with the ways that go on from there.
+fn lost() -> Response {
+    let mut response = send(app_page());
+    *response.status_mut() = StatusCode::NOT_FOUND;
     response
 }
 
@@ -190,11 +192,8 @@ async fn answer(
     };
     let own = Arc::clone(server);
     if !post {
-        if is_new(&path) {
-            return Ok(send(built_page("Factkeep", BUILT, &[("answers", &NEW.join(" "))])));
-        }
         if is_page(&path) {
-            return caller.run(server, move |caller| Ok(send(Answer::page(page(&own, caller)?)))).await;
+            return Ok(send(app_page()));
         }
         if let Some(part) = part(&path, packed) {
             return Ok(send(part));
@@ -211,27 +210,12 @@ fn part(path: &str, packed: bool) -> Option<Answer> {
     if let Some(name) = path.strip_prefix(BUILT) {
         return built(name, packed);
     }
-    match path {
-        "/team.js" => Some(Answer::script(SCRIPT)),
-        "/signs.js" => Some(Answer::script(SIGNS)),
-        "/start.js" => Some(Answer::script(START)),
-        "/steps.js" => Some(Answer::script(STEPS)),
-        "/day.js" => Some(Answer::script(DAY)),
-        "/agents.js" => Some(Answer::script(AGENTS)),
-        "/trash.js" => Some(Answer::script(TRASH)),
-        "/team.css" => Some(Answer::style(STYLE)),
-        "/people.js" => Some(Answer::script(PEOPLE)),
-        "/pages.js" => Some(Answer::script(PAGES)),
-        "/yes.js" => Some(Answer::script(YES)),
-        "/pages.css" => Some(Answer::style(PAGES_STYLE)),
-        _ => Answer::part(path),
-    }
+    Answer::part(path)
 }
 
-/// Whether the new app draws this page.
-fn is_new(path: &str) -> bool {
-    let has = |one: &&str| if one.ends_with('/') { path.starts_with(one) } else { path == *one };
-    is_page(path) && NEW.iter().any(has)
+/// The one page of the app. Its script reads the address and draws what that names.
+fn app_page() -> Answer {
+    built_page("Factkeep", BUILT, &[("answers", &PAGES_OF_APP.join(" "))])
 }
 
 /// The pages of the app. The script reads the address and draws what it names.
@@ -271,16 +255,6 @@ pub(crate) fn wanted(address: &str) -> Option<&str> {
     let is_plain = address.bytes().all(|byte| byte.is_ascii_graphic() && byte != b'\\');
     let leads = if address.len() > MOST_WANTED { whole } else { address };
     (is_plain && is_named && is_page(path) && leads.len() <= MOST_WANTED).then_some(leads)
-}
-
-/// The page with who is signed in. It holds nothing that an agent wrote.
-fn page(server: &Server, caller: &Caller) -> Result<String, Refused> {
-    let role = crate::keys::word(caller.who.role);
-    let title = server.folder.keys().title(&caller.key.workspace)?;
-    let page = PAGE.replace("{name}", &escaped(caller.key.name.as_str())).replace("{role}", role);
-    let page = page.replace("{answers}", &NEW.join(" "));
-    // A person chose the title, so it comes last and nothing in it is taken for a place to fill.
-    Ok(page.replace("{workspace}", &escaped(&title)))
 }
 
 pub(crate) fn escaped(text: &str) -> String {

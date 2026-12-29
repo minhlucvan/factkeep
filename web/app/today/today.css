@@ -410,3 +410,10 @@ body:has(.review) .toast p {
   border-radius: 8px;
   background: var(--hover);
 }
+/* A link beside a heading is as quiet as the others of the design. */
+.quiet-link {
+  text-decoration: none;
+}
+.quiet-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}

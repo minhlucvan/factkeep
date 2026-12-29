@@ -46,7 +46,7 @@ fn a_person_signs_in_and_out() {
 
     let cookie = format!("other=1; {}", sign_in(&server, &key));
     let home = get(&server, &cookie, "/").is(200);
-    assert!(home.text().contains("people/ana") && home.text().contains("acme"));
+    assert!(home.text().contains("/built/"), "{}", home.text());
     let policy = home.header("content-security-policy").unwrap();
     assert!(policy.contains("frame-ancestors 'none'") && !policy.contains("unsafe"), "{policy}");
     assert_eq!(get(&server, &cookie, "/v1/me").is(200).json()["name"], "people/ana");
@@ -108,9 +108,9 @@ fn signing_in_leads_to_the_page_that_was_opened() {
         assert_eq!(answer.header("location"), Some(there));
         assert!(!answer.head.contains(&key), "{}", answer.head);
         let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
-        // The pages before the new app name the person. That app asks who it is, and a stranger never gets it.
+        // The app asks who it is, and a stranger never gets it.
         let page = get(&server, &cookie, leads).is(200).text();
-        assert!(page.contains("people/ana") || page.contains("/built/"), "{leads}");
+        assert!(page.contains("/built/"), "{leads}");
     }
     let board = server.with(&agent, "GET", "/", b"").is(200).text();
     assert!(board.starts_with("# The board"), "a program gets what it got: {board}");
