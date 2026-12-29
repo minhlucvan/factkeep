@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 10] = [
+const STEPS: [&str; 11] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -55,6 +55,11 @@ const STEPS: [&str; 10] = [
     ) STRICT, WITHOUT ROWID",
     // When a key that could not approve got that right. Without it, it had its role since it was made.
     "ALTER TABLE keys ADD COLUMN raised_at INTEGER",
+    // What someone put aside until a day. `item` is named as in `seen`.
+    "CREATE TABLE aside (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, item TEXT NOT NULL, version INTEGER NOT NULL,
+        until TEXT NOT NULL, PRIMARY KEY (workspace, name, item)
+    ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
@@ -930,7 +935,7 @@ mod tests {
         let could = |name: &str| keys.approves_since("acme", &Key::parse(name).unwrap(), yes).unwrap();
         assert_eq!((could("people/ana"), could("people/ben")), (true, false));
         let format = keys.lock().pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
-        assert_eq!(format, Ok(10));
+        assert_eq!(format, Ok(11));
     }
 
     /// The server looks at a key a moment before this, and a person may end it in that moment.

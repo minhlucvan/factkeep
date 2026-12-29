@@ -4,8 +4,8 @@ use std::path::Path;
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Wanted};
 use factkeep_team::shapes::{
-    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
-    Queried, Reach, TipLine, ToolLine, ToolList,
+    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, NewWords,
+    Outbox, Queried, Reach, TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 use factkeep_team::{Power, needs_yes, power_of};
@@ -79,14 +79,27 @@ fn lines(all: &[Line]) -> String {
     all.iter().map(line).collect()
 }
 
+/// What a person changed about a task that is held.
+fn new_words(words: &NewWords) -> String {
+    let NewWords { version, by, title, goal } = words;
+    format!(
+        "{} changed the task: {}\n  {}\nIf your work follows this, say so: factkeep push --words {}\n",
+        visible(by),
+        visible(title),
+        visible(goal),
+        version.0
+    )
+}
+
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, person, decide_at, .. } = inbox;
+    let Inbox { you, holds, ready, ready_total, person, decide_at, new_words: words, .. } = inbox;
     let mut text = format!("You are {}\n", you.name);
     if let Some(person) = person {
         text += &waiting(person, decide_at.as_deref());
     }
     if !holds.is_empty() {
         text += &format!("\nYou hold {}:\n{}", tasks(holds.len()), lines(holds));
+        text.extend(words.values().map(new_words));
     }
     if ready.is_empty() {
         return text + "\n" + &nothing_ready();
@@ -110,6 +123,7 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
         facts_total,
         doubted,
         doubted_total,
+        needs_yes_total,
     } = person;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
         0 => String::new(),
@@ -150,6 +164,14 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
             };
         }
         text += &more(*total, all.len());
+    }
+    if !artifacts.is_empty() || !facts.is_empty() {
+        text += &match needs_yes_total {
+            0 => "\nNothing goes on only after your yes. These are proposals that nobody has looked at.\n"
+                .into(),
+            1 => "\n1 of all this needs your yes to go on.\n".to_owned(),
+            many => format!("\n{many} of all this need your yes to go on.\n"),
+        };
     }
     if !doubted.is_empty() {
         text += "\nLook at these again, because you or someone else refused a tip that they used:\n";
@@ -192,6 +214,7 @@ pub fn claimed(claimed: &Claimed) -> String {
     let until = if let State::Claimed(claim) = &task.state { claim.until.to_string() } else { "?".into() };
     let mut text =
         format!("You hold {}@{} until {until}\n  {}\n", held.task, held.claim.0, visible(&task.title));
+    text += &claimed.new_words.as_ref().map(new_words).unwrap_or_default();
     if let Some(scope) = &task.scope {
         text += &format!("Write only {scope} and what is below it.\n");
     }
@@ -334,11 +357,12 @@ pub fn edited(all: &[Edited], dry_run: bool) -> String {
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, drafts, locked, tasks, finished } = sent;
+    let Sent { written: all, drafts, locked, tasks, new_words: words, finished } = sent;
     let mut text = written(all) + &self::drafts(drafts) + &self::locked(locked);
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }
+    text += &words.as_ref().map(new_words).unwrap_or_default();
     text += match (finished, all.is_empty() && tasks.is_empty()) {
         (true, _) => "The task is finished.\n",
         (false, true) => "Nothing has changed.\n",

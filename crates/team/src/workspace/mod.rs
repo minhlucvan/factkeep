@@ -105,6 +105,8 @@ impl std::convert::From<Box<Refusal>> for Stopped {
 pub struct Workspace {
     disk: disk::Disk,
     list: List,
+    /// The version of the task that the work follows, if a person changed it since the claim.
+    words: Option<Version>,
 }
 
 impl Workspace {
@@ -114,7 +116,12 @@ impl Workspace {
         let list = disk.list()?.ok_or_else(|| {
             Stopped::Folder(format!("`{}` holds no task: go to the folder that `pull` made", root.display()))
         })?;
-        Ok(Self { disk, list })
+        Ok(Self { disk, list, words: None })
+    }
+
+    /// Says that the work follows this version of the task, which a person changed since the claim.
+    pub fn follow(&mut self, words: Option<Version>) {
+        self.words = words;
     }
 
     /// The folder of a task that holds this one, if there is one, and where its task came from. It asks for no

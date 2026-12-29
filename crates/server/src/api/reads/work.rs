@@ -8,10 +8,11 @@ use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{Key, Word};
 use factkeep_review::{BlockShown, words_shown};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedFact, AcceptedList, Beginning, Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line,
-    MandateAsk, MandateInWords, MandateList, MandateStory, PlaybookLine, PlaybookList, PlaybooksAsk,
-    PluginList, Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried, TryMandate,
-    Way, WayAsk,
+    AcceptedAsk, AcceptedFact, AcceptedList, Beginning, BriefAsk, BriefShown, Briefs, DayAsk, Doubt, Inbox,
+    LeftAsk, LeftFact, LeftList, Line, MandateAsk, MandateInWords, MandateList, MandateStory, MyTasks,
+    MyTasksAsk, PastDay, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList, RunStory,
+    RunsAsk, Story, Threads, ThreadsAsk, TipList, TipsAsk, ToolList, Tried, TryMandate, Waiting, WaitingAsk,
+    Wants, Way, WayAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -27,6 +28,7 @@ use crate::app::{Arrow, beside, desk};
 use crate::caller::Caller;
 use crate::listing::{PageLook, called, looks};
 use crate::map::{RuleOnMap, rules_for};
+use crate::members;
 use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::routes::{inbox_of, queried_after};
 
@@ -43,6 +45,88 @@ pub(crate) async fn inbox(
 ) -> Answered<Inbox> {
     let InboxAsk { wait } = asked(query.as_deref().unwrap_or_default())?;
     Ok(Json(inbox_of(&server, &caller, wait).await?))
+}
+
+/// The tasks of whoever asks, as a person sees them.
+pub(crate) async fn my_tasks(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<MyTasks> {
+    on(server, &caller, query, |_, caller, ask: &MyTasksAsk| {
+        Ok(block_on(caller.workspace.team.my_tasks(&caller.who, ask))?)
+    })
+    .await
+}
+
+/// What a yes to one thing would change.
+pub(crate) async fn today_one(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Waiting> {
+    on(server, &caller, query, |_, caller, ask: &WaitingAsk| {
+        caller.must_see(&ask.key)?;
+        let mut waiting = block_on(caller.workspace.team.waiting(&caller.who, ask))?;
+        waiting.reaches.retain(|one| caller.may_see(&one.key));
+        let what = &waiting.one.what;
+        waiting.shown = match block_on(desk(caller).artifact(&what.key, Some(what.version), None)) {
+            Ok(page) => Some(page.shown),
+            // What a mandate left can be a plain fact. It is decided on by its version alone.
+            Err(_) if waiting.one.kind == Wants::Stopped => None,
+            Err(refused) => return Err(refused.into()),
+        };
+        Ok(waiting)
+    })
+    .await
+}
+
+/// A day of this person that is over.
+pub(crate) async fn past_day(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<PastDay> {
+    on(server, &caller, query, |_, caller, ask: &DayAsk| {
+        Ok(block_on(caller.workspace.team.past_day(&caller.who, ask))?)
+    })
+    .await
+}
+
+/// The briefs of whoever asks whose pages are not chosen yet.
+pub(crate) async fn briefs(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Briefs> {
+    on(server, &caller, query, |server, caller, _: &Nothing| {
+        let mut briefs = block_on(caller.workspace.team.briefs(&caller.who))?;
+        members::all_heard_of(server, caller, &mut briefs.briefs)?;
+        Ok(briefs)
+    })
+    .await
+}
+
+/// How far a brief is.
+pub(crate) async fn brief(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<BriefShown> {
+    on(server, &caller, query, |server, caller, ask: &BriefAsk| {
+        let shown = block_on(caller.workspace.team.brief(&caller.who, ask))?;
+        members::heard_of(server, caller, shown)
+    })
+    .await
+}
+
+/// The threads of a page.
+pub(crate) async fn threads(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Threads> {
+    on(server, &caller, query, |server, caller, ask: &ThreadsAsk| members::threads(server, caller, ask)).await
 }
 
 /// One task, how it came to be, what follows from it, and what its picture needs.

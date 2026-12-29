@@ -161,7 +161,13 @@ mod tests {
         let upto = |pages: u64, values: u64| {
             let pages = BTreeMap::from([(id.address(), CommitId(pages))]);
             let values = BTreeMap::from([(id.address(), CommitId(values))]);
-            Seen { pages: SeenBy { upto: CommitId(2), pages }, values, newest: CommitId(5) }.of(&page).0
+            Seen {
+                pages: SeenBy { upto: CommitId(2), pages, ..SeenBy::default() },
+                values,
+                newest: CommitId(5),
+            }
+            .of(&page)
+            .0
         };
         assert_eq!([upto(3, 4), upto(4, 3)], [4, 4], "the later one counts");
         assert_eq!([upto(3, 9), upto(9, 3), upto(9, 9)], [3, 3, 2], "9 is not there any more");

@@ -11,7 +11,7 @@ use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
     Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
-    ShowPage, StillRight, TurnPage,
+    ShowPage, StillRight, TakeBack, TookBack, TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -145,6 +145,19 @@ pub(crate) async fn decide(
         })
     };
     act_as(&server, &caller, request, work).await
+}
+
+pub(crate) async fn take_back(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<TookBack>> {
+    act_as(&server, &caller, request, |caller, ask: TakeBack| {
+        let key = to_change(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let ask = TakeBack { id: None, key: Some(key), ..ask };
+        Ok(block_on(caller.workspace.team.take_back(&caller.who, &ask))?)
+    })
+    .await
 }
 
 pub(crate) async fn comment(

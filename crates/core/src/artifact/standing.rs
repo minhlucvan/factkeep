@@ -48,13 +48,11 @@ pub fn standing<'a>(
 ) -> Stand<'a> {
     let fact = newest(record, versions);
     let about = |decision: &Record| decided(decision, fact).filter(|_| trusted(decision));
-    let known = || {
-        let all = decisions.iter().enumerate().rev();
-        all.filter_map(|(place, one)| about(one).map(|(act, version)| (place, act, version)))
-    };
-    let own = known().find(|(.., version)| *version == record.version);
-    let Some((place, act, version)) = own.or_else(|| known().next()) else {
-        return Stand { standing: Standing::Waiting(None), decision: None, ignored: decisions.len() };
+    let known = places_that_stand(decisions, fact, &trusted);
+    let own = known.iter().rev().find(|(.., version)| *version == record.version);
+    let Some(&(place, act, version)) = own.or_else(|| known.last()) else {
+        let ignored = decisions.iter().filter(|one| about(one).is_none()).count();
+        return Stand { standing: Standing::Waiting(None), decision: None, ignored };
     };
     let decision = &decisions[place];
     let standing = match act {
@@ -100,6 +98,39 @@ fn decided(decision: &Record, of: &Record) -> Option<(Act, Version)> {
     (act != Act::Comment).then_some((act, version))
 }
 
+/// What people decided about a fact, the oldest first, with the version that each is about. A decision that whoever made it
+/// took back is not there, and neither is the taking back. The rule and `trusted` are those of [`standing`].
+pub fn that_stand<'a>(
+    decisions: &'a [Record],
+    newest: &Record,
+    trusted: impl Fn(&Record) -> bool,
+) -> Vec<(&'a Record, Act, Version)> {
+    let stand = places_that_stand(decisions, newest, trusted);
+    stand.into_iter().map(|(place, act, version)| (&decisions[place], act, version)).collect()
+}
+
+fn places_that_stand(
+    decisions: &[Record],
+    newest: &Record,
+    trusted: impl Fn(&Record) -> bool,
+) -> Vec<(usize, Act, Version)> {
+    let mut stand: Vec<(usize, Act, Version)> = Vec::new();
+    for (place, decision) in decisions.iter().enumerate().filter(|(_, one)| trusted(one)) {
+        let Some((act, version)) = decided(decision, newest) else { continue };
+        if act != Act::TakeBack {
+            stand.push((place, act, version));
+            continue;
+        }
+        let last = stand.iter().rposition(|(.., about)| *about == version);
+        // Nobody takes back what somebody else said.
+        let is_own = |at: &usize| decisions[stand[*at].0].by.person == decision.by.person;
+        if let Some(last) = last.filter(is_own) {
+            stand.remove(last);
+        }
+    }
+    stand
+}
+
 /// The version of a fact that a decision or a comment is about, wherever the fact stood when someone wrote it. `newest` is
 /// the newest version of the fact that is known. One above it is named too: someone knew more.
 pub fn about(review: &Record, newest: &Record) -> Option<Version> {
@@ -139,10 +170,10 @@ pub enum Approval {
 pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Record) -> bool) -> Approval {
     let Some(newest) = versions.last() else { return Approval::Never };
     let said = verdicts(versions, decisions, &trusted);
-    let ever = |decision: &Record| {
-        let is_yes = decided(decision, newest).is_some_and(|(act, _)| act == Act::Approve);
-        is_yes && trusted(decision) && counts(newest, decision.commit)
+    let was_yes = |(decision, act, _): &(&Record, Act, Version)| {
+        *act == Act::Approve && counts(newest, decision.commit)
     };
+    let ever = || that_stand(decisions, newest, &trusted).iter().any(was_yes);
     let is_trashed = |version: &Version| {
         versions.iter().any(|record| record.version == *version && Artifact::is_trashed(&record.fact))
     };
@@ -150,7 +181,7 @@ pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Rec
         // A person agreed that it goes, and what they approved before must not come back by that.
         Some((version, _)) if is_trashed(version) => Approval::TakenBack,
         Some((version, _)) => Approval::Version(*version),
-        None if decisions.iter().any(ever) => Approval::TakenBack,
+        None if ever() => Approval::TakenBack,
         None => Approval::Never,
     }
 }
@@ -188,10 +219,9 @@ pub fn verdicts(
     trusted: impl Fn(&Record) -> bool,
 ) -> BTreeMap<Version, (Act, CommitId)> {
     let Some(newest) = versions.last() else { return BTreeMap::new() };
-    let said = decisions.iter().filter(|decision| trusted(decision));
-    let mut last: BTreeMap<Version, (Act, CommitId)> = said
-        .filter_map(|decision| decided(decision, newest).map(|(act, of)| (of, (act, decision.commit))))
-        .collect();
+    let said = that_stand(decisions, newest, trusted).into_iter();
+    let mut last: BTreeMap<Version, (Act, CommitId)> =
+        said.map(|(decision, act, of)| (of, (act, decision.commit))).collect();
     let still = |version: &Version, said: (Act, CommitId)| {
         let record = versions.iter().find(|record| record.version == *version);
         record.is_some_and(|record| {
@@ -249,6 +279,42 @@ mod tests {
         assert_eq!(stand.decision, Some(&decisions[1]));
         let none = standing(&record("report", 1, &[]), &[], &decisions, |_| false);
         assert_eq!((none.standing, none.decision, none.ignored), (Standing::Waiting(None), None, 4));
+    }
+
+    /// Scenario: decide-today: A yes is taken back
+    #[test]
+    fn what_was_taken_back_was_never_said() {
+        let versions = [record("report", 7, &[]), record("report", 9, &[])];
+        let said = |version, act, about, by: &str| {
+            let mut one = decision("report", version, act, about);
+            one.by.person = Some(by.into());
+            one
+        };
+        let yes = said(1, Act::Approve, 7, "ana");
+        let all = [yes.clone(), said(2, Act::Approve, 9, "ana"), said(3, Act::TakeBack, 9, "ana")];
+        let stands = |decisions: &[Record], place: usize| {
+            standing(&versions[place], &versions, decisions, |_| true).standing
+        };
+        assert_eq!(stands(&all, 1), Standing::Waiting(Some(Version(7))));
+        assert_eq!(stands(&all, 0), Standing::Approved);
+        assert_eq!(approval(&versions, &all, |_| true), Approval::Version(Version(7)));
+        assert_eq!(verdicts(&versions, &all, |_| true).keys().collect::<Vec<_>>(), [&Version(7)]);
+        assert_eq!(stands(&all[..2], 1), Standing::Approved, "as of the day before it counts");
+
+        // Without an older one, it is as if nobody had ever approved it.
+        assert_eq!(approval(&versions, &all[1..], |_| true), Approval::Never);
+        // Only the last one goes, and what was said about that version before it counts again.
+        let no = [
+            said(1, Act::Refuse, 9, "ana"),
+            said(2, Act::Approve, 9, "ana"),
+            said(3, Act::TakeBack, 9, "ana"),
+        ];
+        assert_eq!(stands(&no, 1), Standing::Refused);
+        // Nobody takes back what another person said.
+        let other = [yes, said(2, Act::TakeBack, 7, "bo")];
+        assert_eq!(stands(&other, 0), Standing::Approved);
+        let agents = |decision: &Record| decision.version.0 < 3;
+        assert_eq!(standing(&versions[1], &versions, &all, agents).standing, Standing::Approved);
     }
 
     /// Scenario: trash: An approved page goes to the trash

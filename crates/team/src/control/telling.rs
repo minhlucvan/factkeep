@@ -265,6 +265,8 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: false,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: None,
         };
         let made = self.assign(who, &Assign { tasks: vec![task], from: None }).await?;

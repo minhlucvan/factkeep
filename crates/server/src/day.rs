@@ -7,11 +7,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
+use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_app::Error;
-use factkeep_contract::{CommitId, Key};
-use factkeep_team::shapes::{Beginning, Journal, JournalAsk, News, SeenAsk, SeenBy, Today};
+use factkeep_contract::{CommitId, Key, Version};
+use factkeep_team::day_of;
+use factkeep_team::shapes::{
+    Beginning, Journal, JournalAsk, News, PutAside, SeenAsk, SeenBy, Today, WasPutAside,
+};
 use pollster::block_on;
 use rusqlite::params;
 use serde_json::{Value, json};
@@ -58,7 +62,49 @@ impl Keys {
                 Err(_) => seen.upto = upto,
             }
         }
+        let mut query = connection
+            .prepare_cached("SELECT item, version, until FROM aside WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query
+            .query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .map_err(failed)?;
+        for row in rows.collect::<Result<Vec<(String, i64, String)>, _>>().map_err(failed)? {
+            let (item, version, until) = row;
+            if let Ok(key) = Key::parse(&item) {
+                let version = Version(version.unsigned_abs());
+                seen.aside.insert(key.clone(), PutAside { key, version, until: Some(until) });
+            }
+        }
         Ok(seen)
+    }
+
+    /// Keeps what someone put aside, or forgets it. What came back by itself before `today` goes too.
+    fn put_aside(
+        &self,
+        workspace: &str,
+        name: &Key,
+        item: &Key,
+        put: &PutAside,
+        today: &str,
+    ) -> Result<(), Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction().map_err(failed)?;
+        change
+            .execute(
+                "DELETE FROM aside WHERE workspace = ?1 AND name = ?2 AND (item = ?3 OR until <= ?4)",
+                params![workspace, name.as_str(), item.as_str(), today],
+            )
+            .map_err(failed)?;
+        if let Some(until) = &put.until {
+            let version = i64::try_from(put.version.0).unwrap_or(i64::MAX);
+            change
+                .execute(
+                    "INSERT INTO aside (workspace, name, item, version, until) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![workspace, name.as_str(), item.as_str(), version, until],
+                )
+                .map_err(failed)?;
+        }
+        change.commit().map_err(failed)
     }
 
     /// Up to where this person has seen the values of a page that changed.
@@ -192,6 +238,21 @@ pub(crate) fn see(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<(),
         ask.page = Some(kept::name(page.id.as_ref(), &page.key));
     }
     Ok(server.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?)
+}
+
+/// Puts something aside that waits for this person, for them alone.
+pub(crate) fn put_aside(server: &Server, caller: &Caller, ask: &PutAside) -> Result<WasPutAside, Refused> {
+    // The login of a computer has the name of a person, and any agent there could hide something from them with it.
+    if !caller.key.is_own() {
+        let help = "only a person puts something aside, with their own key or in the app";
+        return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
+    }
+    caller.must_see(&ask.key)?;
+    let (keys, space, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
+    let seen = keys.seen_by(space, name)?;
+    let (item, was) = block_on(caller.workspace.team.put_aside(&caller.who, &seen, ask))?;
+    keys.put_aside(space, name, &item, &was.now, &day_of(server.clock()()))?;
+    Ok(was)
 }
 
 async fn journal(

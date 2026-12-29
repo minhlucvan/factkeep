@@ -5,8 +5,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, Bundle, CommitId, Dependency, Drafted, Event, FactId, Input, Key, Place, Question, State,
-    Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    Act, Author, Bundle, Closed, CommitId, Dependency, Drafted, Event, FactId, Input, Key, Place, Question,
+    State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -15,7 +15,9 @@ use serde_json::Value;
 
 use crate::files::Hash;
 
+mod briefs;
 mod collections;
+mod deciding;
 mod following;
 mod mandates;
 mod pages;
@@ -23,9 +25,18 @@ mod playbooks;
 mod spaces;
 mod standing;
 mod suggestions;
+mod tasks;
+mod threads;
 
+pub use briefs::{
+    AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, SuggestPages, WriteBrief,
+};
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
+};
+pub use deciding::{
+    Aside, Change, DayAsk, PastDay, PutAside, TakeBack, TookBack, Waiting, WaitingAsk, WasPutAside,
+    WithoutThem,
 };
 pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
@@ -57,6 +68,15 @@ pub use standing::{Gave, Stands, StandsAs, Stood};
 pub use suggestions::{
     BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,
     Trying, WithdrawTry,
+};
+
+pub use tasks::{
+    AddResult, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
+    OpenedTask, TaskIs,
+};
+pub use threads::{
+    AskedAgent, BeginThread, Mentioned, ReplyInThread, Said, SaidInThread, Thread, Threads, ThreadsAsk,
+    TurnThread,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
@@ -143,7 +163,7 @@ pub struct Held {
 }
 
 /// A task to make.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewTask {
     /// A short name of `a-z`, `0-9` and `-`, unique in this request. It becomes part of the key.
@@ -152,9 +172,15 @@ pub struct NewTask {
     pub title: String,
     /// What to do, and what done looks like.
     pub goal: String,
-    /// The agent it is for. Without one, any agent may claim it.
+    /// The agent or the person it is for. Without one, whoever fits may take it.
     #[serde(default, rename = "for")]
     pub agent: Option<Key>,
+    /// The page where it stands. It gives no right to change that page: `scope` says what its work may change.
+    #[serde(default)]
+    pub page: Option<Key>,
+    /// The last day for it, such as `2026-12-31`.
+    #[serde(default)]
+    pub until: Option<String>,
     /// What must be done first: names in this request, or keys of other tasks.
     #[serde(default)]
     pub after: Vec<String>,
@@ -208,6 +234,33 @@ pub struct Line {
     /// Where its work belongs, if it has a scope.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Key>,
+    /// Where it stands for people. Only a server of 0.1 does not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is: Option<TaskIs>,
+    /// The page where it stands, if there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Key>,
+    /// The page that it was opened as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_page: Option<Key>,
+    /// The last day for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// The person who has begun it by hand, and when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub begun: Option<Closed>,
+    /// Who last changed what it asks for, and when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<Closed>,
+    /// The version whose words its result follows, if those are older than the words now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_words: Option<Version>,
+    /// The pages that came out of it. A draft stands here until a person puts it in its place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub made: Vec<Dependency>,
+    /// Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub of_brief: bool,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -248,6 +301,9 @@ pub struct Inbox {
     pub agent: Option<Dependency>,
     /// The tasks that this instance holds.
     pub holds: Vec<Line>,
+    /// What a person changed about those since they were claimed.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub new_words: BTreeMap<Key, NewWords>,
     /// The oldest tasks that it can claim now.
     pub ready: Vec<Line>,
     /// How many are ready in all.
@@ -275,6 +331,10 @@ pub struct ForPerson {
     pub facts: Vec<Dependency>,
     /// How many there are.
     pub facts_total: usize,
+    /// How many things wait for a yes, as Today counts them. Nothing waits for one about the others above: they are
+    /// proposals that anyone can read.
+    #[serde(default)]
+    pub needs_yes_total: usize,
     /// Results that rest on a tip that turned out to be wrong, and that nobody has looked at since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doubted: Vec<Doubt>,
@@ -445,6 +505,9 @@ pub struct Claimed {
     pub held: Held,
     /// The task, with the exact version of every input, also of those that came from the tasks before it.
     pub task: Task,
+    /// What a person changed about it since it was claimed. The words of the claim still count, until a push names these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_words: Option<NewWords>,
     /// The tips that came with it, as `task.tips.given` has them. Renewing gives none again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tips: Vec<Given>,
@@ -643,6 +706,10 @@ pub struct Push {
     /// If the task is a step of a run and ends: each artifact that it should have changed and did not, with the reason.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub stays: BTreeMap<Key, String>,
+    /// The version of the task whose words the work follows, if a person changed them after the claim. Without it, the
+    /// words of the claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<Version>,
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
@@ -671,6 +738,9 @@ pub struct Pushed {
     /// the person, or take back what was not meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// What a person changed about the task since it was claimed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_words: Option<NewWords>,
     /// The claim to name from now on, unless the task is finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
@@ -751,9 +821,19 @@ pub enum Stage {
 pub struct BoardAsk {
     /// Only tasks this far. Without it, all of them.
     pub stage: Option<Stage>,
-    /// Only tasks for this agent.
+    /// Only tasks that stand here for people.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is: Option<TaskIs>,
+    /// Only tasks for this agent or this person.
     #[serde(rename = "for")]
     pub agent: Option<Key>,
+    /// Only tasks for nobody yet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_nobody: bool,
+    /// Only tasks that stand on this page, or on one below it.
+    #[serde(deserialize_with = "place", skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Scope>")]
+    pub page: Option<Key>,
     /// Only tasks with this scope, or with one below it.
     #[serde(deserialize_with = "place")]
     #[schemars(with = "Option<Scope>")]

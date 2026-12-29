@@ -180,7 +180,7 @@ pub fn fill(store: &impl Store) {
         "notes/agency-terms",
         artifact("Terms of the agency", Body::Markdown(terms.into()), Vec::new(), &[]),
     );
-    let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: Some("0".repeat(64)) };
+    let review = Review { seal: Some("0".repeat(64)), ..Review::new(Act::Approve, "Mai") };
     let mut forged = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     forged.rests_on = under(&[("notes/agency-terms", 1)]);
     put(store, "sys/reviews/notes/agency-terms/decision", forged);

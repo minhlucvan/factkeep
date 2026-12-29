@@ -3,22 +3,22 @@ Facts with evidence, history and freshness
 Usage: factkeep [OPTIONS] <COMMAND>
 
 Commands. A key is like team/spend. team/ is all below:
-  get      Show facts by key, all, or a linked page
+  get      Facts by key, all, or a linked page
     factkeep get team/spend
   find     By words. Also --scope team/ --status stale --kind derived
     factkeep find spend
   check    What needs attention
     factkeep check team/
-  explain  What a fact rests on, and what rests on it
+  explain  What it rests on, and what rests on it
     factkeep explain team/pace
   add      Add a fact
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
     factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
-  set      Change fields. --saw is the version you read. A new value needs --source or --rests-on again
+  set      Change fields. --saw is the version you read. A new value needs its source again
     factkeep set team/spend --saw 1 --value 1240 --source june.md
-  apply    Write many changes, all or none, from a file or -
+  apply    Many changes, all or none, from a file or -
     factkeep apply batch.json
-  history  KEY: every version
+  history  Every version
   link     KEY SOURCE
   mv       FROM TO, with every link
   due      To check again
@@ -29,7 +29,7 @@ Commands. A key is like team/spend. team/ is all below:
   server   Team server
   edge     Copy a server to Git
   folder   Keep notes and a server in step
-For a team. Each --help has an example:
+For a team. Each --help has more:
   login    https://SERVER: log in
   start    An order for an agent
   inbox    Your tasks. --wait for one
@@ -42,12 +42,15 @@ For a team. Each --help has an example:
   refuse   KEY WHY --saw N
   give-up  Give it back
   reply    Answer on a page
-  assign   Give out tasks
+  thread   Talk on a page
+  brief    Ask for pages
+  take-back Undo a yes
+  assign   Give tasks
   outbox   What you asked for
   claim    Without a folder
-  tips     What was learned
-  suggestion begin, show, yes, no
-  playbook list, show, start, skip, stop
+  tips     Lessons
+  suggestion Other words
+  playbook Work that repeats
   mandate  Approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools

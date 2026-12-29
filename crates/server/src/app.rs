@@ -619,11 +619,18 @@ pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) ->
 
 /// A decision or a comment that names a page by itself. If the asker says what was shown, the checks of the page come
 /// first, as in the app. `None` if it was decided like that already.
-pub(crate) fn judged(
+pub(crate) fn judged(caller: &Caller, shown: Option<&str>, judge: Judge) -> Result<Option<Decided>, Refused> {
+    let Some(judge) = as_it_was_shown(caller, shown, judge)? else { return Ok(None) };
+    Ok(Some(block_on(caller.workspace.team.review(&caller.who, &judge))?))
+}
+
+/// The same with what must not have moved, if the page is still what was on the screen. `None` if it is decided like that
+/// already.
+pub(crate) fn as_it_was_shown(
     caller: &Caller,
     shown: Option<&str>,
     mut judge: Judge,
-) -> Result<Option<Decided>, Refused> {
+) -> Result<Option<Judge>, Refused> {
     if let Some(shown) = shown {
         let Judge { key, saw, act, text, at, place, leave, .. } = &judge;
         let (decides, says_where) = (*act != Act::Comment, place.is_some() || *leave);
@@ -639,7 +646,7 @@ pub(crate) fn judged(
             Err(answer) => return Err(of_page(&answer)),
         }
     }
-    Ok(Some(block_on(caller.workspace.team.review(&caller.who, &judge))?))
+    Ok(Some(judge))
 }
 
 /// The refusal of the page for decisions, with a word for a program.
