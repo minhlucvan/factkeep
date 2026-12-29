@@ -806,6 +806,11 @@ main:has(> #pan) > :is(#bar, #news) {
     opacity: 1;
   }
 }
+/* The sign beside the name of an answer. Its line is lower than a finger needs. */
+.th .ib {
+  min-height: 24px;
+  padding-block: 4px;
+}
 .th .lk {
   color: var(--act);
   padding: 4px 6px;
@@ -1095,4 +1100,18 @@ main:has(> #pan) > :is(#bar, #news) {
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+/* A heading in the list of contents stands as deep as it is in the text. */
+#pan .l.in-1 {
+  padding-inline-start: 20px;
+}
+#pan .l.in-2 {
+  padding-inline-start: 34px;
+}
+#pan .l.in-3 {
+  padding-inline-start: 48px;
+}
+#pan .l:is(.in-4, .in-5) {
+  padding-inline-start: 62px;
 }

@@ -566,7 +566,9 @@ async function warnings(step) {
       const value = { _artifact: { title: "Doubt", body: { markdown: "Words" } } };
       await store(`reports/${status}`, { value, kind: "observed", status });
       await load(`/w/reports/${status}`);
-      is("its status at the top", text(".terms").includes(status));
+      // It stands above the words, for whoever only reads too.
+      const line = await until("its status at the top", () => all('#main [role="note"]').find((it) => it.textContent.startsWith(`Its writer marked this as ${status}.`)));
+      is("above the text", line.compareDocumentPosition(one("#doc")) & 4);
     });
   }
 }
@@ -2486,7 +2488,7 @@ async function journey(step) {
     await lookedFor("a bit salty");
     (await until("the page", () => inOrder("a", finding()).find((it) => it.querySelector("bdi")?.textContent === "Black Krim"))).click();
     await until("its text", () => property("Stock g")?.textContent.trim() === "340");
-    await until("where it comes from", () => text().includes("Saved in the folder"));
+    await until("where it comes from", () => text().includes("Saved in the folder larkmoor"));
     is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));
   });
   await step("a change in the folder comes into the page", async () => {
