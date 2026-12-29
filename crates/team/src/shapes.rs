@@ -17,6 +17,7 @@ use crate::files::Hash;
 
 mod collections;
 mod following;
+mod kinds;
 mod mandates;
 mod pages;
 mod playbooks;
@@ -31,6 +32,12 @@ pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
+pub use kinds::{
+    ApproveRule, BeginPage, ChangeKind, ChangedKind, DoesStand, KindChange, KindDoes, KindFrom, KindList,
+    KindOfPage, KindProperty, KindSet, KindShown, KindWorks, LeadingPage, LedHere, MakeKind, PutBackSet,
+    PutSetBack, StaysKind, TakeSet, TakeValue, TookSet, Unfit, ValueAsk, ValueFrom, ValueStory, ValueThen,
+    ValueWaits,
 };
 pub use mandates::{
     AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,

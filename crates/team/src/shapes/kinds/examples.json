@@ -1,0 +1,116 @@
+{
+  "GET /v1/kinds": [
+    {
+      "kinds": [
+        {
+          "key": "types/decision", "name": "Decision", "icon": "bulb", "color": "yellow", "from": "factkeep",
+          "has": [
+            {"id": "decided_by", "name": "Who decided", "field": "decided_by", "type": "who", "needed": true},
+            {"id": "decided_on", "name": "On", "field": "decided_on", "type": "date"},
+            {"id": "decided_about", "name": "About", "field": "decided_about", "type": "page", "to": "types/project"}
+          ],
+          "does": [
+            {"id": "yes", "words": "Counts only after a yes", "on": true, "stands": "counts", "locked": true}
+          ],
+          "works": [], "pages": 4, "places": [], "begins": "types/decision/begins"
+        },
+        {
+          "key": "types/variety", "version": 3, "saw": 5, "name": "Variety", "icon": "leaf", "color": "green",
+          "from": {"made": {"person": "ana"}},
+          "has": [
+            {"id": "p-1", "name": "Plant", "field": "plant", "type": "choice",
+             "choices": [{"id": "c-1", "word": "tomato"}, {"id": "c-2", "word": "bean"}]},
+            {"id": "p-2", "name": "Germination", "field": "germination", "type": "number", "min": 0, "max": 100,
+             "needed": true, "unfit": 2},
+            {"id": "p-3", "name": "Supplier", "field": "supplier", "type": "page", "to": "types/supplier"}
+          ],
+          "does": [
+            {"id": "s-1", "words": "When Stock falls below 100 g, make a task: order again", "on": true,
+             "rule": {"when": {"becomes": {"property": "p-4", "test": "under", "value": "100"}},
+                      "then": {"task": {"words": "Order again"}}},
+             "stands": "waits", "rule_says": "When Stock falls below 100, make a task: Order again", "makes_task": true},
+            {"id": "s-2", "words": "Weigh the seeds each February", "on": false, "stands": "note"}
+          ],
+          "works": [{"key": "agents/stock", "title": "Stock"},
+                    {"key": "mandates/germination", "title": "Germination", "mandate": true}],
+          "pages": 12, "places": ["varieties"], "begins": "types/variety/begins", "at": [0, 40]
+        }
+      ],
+      "sets": [{"name": "An agency", "icon": "person", "kinds": ["Client", "Contract", "Invoice"]}],
+      "writes": true
+    }
+  ],
+  "POST /v1/do/kind.make": [
+    {},
+    {"name": "Supplier"},
+    {"say": "A customer has an address, a contact person and a next visit."},
+    {"name": "Bean", "like": "types/variety"}
+  ],
+  "POST /v1/do/kind.change": [
+    {"key": "types/variety", "saw": 5, "what": {"does": "When Stock falls below 100 g, make a task: order again"}},
+    {"key": "types/variety", "saw": 6, "what": {"switch": {"id": "s-1", "on": false}}},
+    {"key": "types/variety", "saw": 7, "what": {"take_sentence": {"id": "s-1"}}},
+    {"key": "types/variety", "saw": 8, "what": {"works": "agents/stock"}},
+    {"key": "types/variety", "saw": 9, "what": {"take_works": "agents/stock"}},
+    {"key": "types/variety", "what": {"at": [290, 40]}},
+    {"key": "types/customer", "what": {"say": "A customer has an address and a next visit."}},
+    {"key": "types/variety", "saw": 6, "what": {"rule": {"id": "s-1", "rule": {
+      "when": {"becomes": {"property": "p-4", "test": "under", "value": "100"}},
+      "then": {"task": {"words": "Order again", "for": {"is": "agents/stock"}}}}}}}
+  ],
+  "POST /v1/do/kind.approve_rule": [{"key": "types/variety", "saw": 6, "id": "s-1"}],
+  "POST /v1/do/kind.take_set": [{"name": "An agency"}],
+  "answer of kind.take_set": [{"made": ["types/client", "types/contract"], "there": ["types/invoice"]}],
+  "POST /v1/do/kind.put_back": [{"made": ["types/client", "types/contract"]}],
+  "answer of kind.put_back": [
+    {"gone": ["types/contract"], "stay": [{"key": "types/client", "why": "It has 2 pages"}]}
+  ],
+  "POST /v1/do/collection.change": [
+    {"in": "types/variety", "saw": 5, "what": {"add": {"name": "Stock", "type": "number"}}},
+    {"in": "types/variety", "saw": 6, "what": {"needed": {"property": "p-2", "is": true}}},
+    {"in": "types/variety", "saw": 7, "what": {"limits": {"property": "p-2", "min": 0, "max": 100}}},
+    {"in": "types/variety", "saw": 8, "what": {"choices": {"property": "p-1", "words": ["tomato", "bean", "squash"]}}},
+    {"in": "types/variety", "saw": 9, "what": {"leads_to": {"property": "p-3", "kind": "types/supplier"}}},
+    {"in": "types/variety", "saw": 10, "what": {"remove": {"property": "p-1"}}},
+    {"in": "types/variety", "saw": 11, "what": {"bring_back": {"property": "p-1"}}},
+    {"in": "varieties", "saw": 2, "what": {"gives": {"kind": "types/variety"}}}
+  ],
+  "POST /v1/do/page.begin": [
+    {"key": "varieties/deer-tongue", "title": "Deer Tongue", "kind": "types/variety"},
+    {"key": "plans/new-page", "kind": "types/project"}
+  ],
+  "`kind` of a page": [
+    {"key": "types/variety", "name": "Variety", "icon": "leaf", "own": false}
+  ],
+  "`led_here` of a page": [
+    {"kind": "types/variety", "name": "Varieties", "property": "Supplier",
+     "pages": [{"key": "varieties/deer-tongue", "title": "Deer Tongue", "icon": "leaf"}], "total": 1}
+  ],
+  "the refusal does_not_fit": {
+    "code": "does_not_fit", "message": "Germination goes from 0 to 100. Nothing is written",
+    "values": [{"name": "germination", "fits": "Germination goes from 0 to 100"}]
+  },
+  "GET /v1/page/value": [
+    {
+      "name": "germination", "called": "Germination",
+      "now": {"held": "88", "by": {"agent": "reporter"}, "at": "2026-02-03T09:00:00Z", "version": 4,
+              "from": {"task": {"key": "sys/tasks/2026-02-03-1f0c", "title": "Test all beans"}}},
+      "before": [{"held": "96", "by": {"person": "ana"}, "at": "2025-02-08T09:00:00Z", "version": 1}],
+      "used_in": [{"key": "plans/spring", "title": "Spring plan"}],
+      "waits": [{"held": "61", "by": {"agent": "reporter"}, "at": "2026-12-29T07:00:00Z",
+                 "from": {"said": "the test of this morning"},
+                 "what": "sys/suggestions/2026-12-29-7a", "version": 1}]
+    }
+  ],
+  "POST /v1/do/value.take": [
+    {"key": "varieties/lake", "saw": 4, "name": "germination", "what": "sys/suggestions/2026-12-29-7a", "version": 1,
+     "yes": true}
+  ],
+  "what is stored beside the page of a kind": [
+    {"format": 3,
+     "properties": [{"id": "p-2", "name": "Germination", "field": "germination", "type": "number", "min": 0, "max": 100,
+                     "needed": true}],
+     "kind": {"does": [{"id": "s-2", "words": "Weigh the seeds each February", "on": true}],
+              "works": ["agents/stock"], "at": [0, 40]}}
+  ]
+}

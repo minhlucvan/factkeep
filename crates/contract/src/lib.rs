@@ -18,6 +18,7 @@ mod key;
 mod mandate;
 mod member;
 pub mod moves;
+mod page_kind;
 mod path;
 mod playbook;
 mod property;
@@ -60,6 +61,7 @@ pub use mandate::{
     Ruling, Says, Stopped, StoppedBy, Tally, Word,
 };
 pub use member::{Leave, Member, Seat, Sees, Stands};
+pub use page_kind::{KindRule, PageKind, Sentence, Then, When, Whom, beginning_of, kind_of_beginning};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};

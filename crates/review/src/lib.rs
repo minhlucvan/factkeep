@@ -38,8 +38,9 @@ pub use factkeep_core::{
     NeedsPerson, Newest, OnlyPeople, PageRow, Part, Past, Renewed, RuleAbout, Said, Seen, Stands,
     accepted_by, answered, approval, artifacts, below, beside_fields, by_a_person, covers_in_words, days,
     face, face_columns, face_words, fields, first_sentence, fits, fixed_rules, for_whom, gone, holds_now,
-    in_one_line, in_order, is_all_their_own, is_rule_for, joined, link_as_written, links, page_key, parts,
-    put_after, renewed, repeats, said_of, seen, stale_through, verdicts, with_face, with_field, without,
+    in_one_line, in_order, is_all_their_own, is_rule_for, is_standard, joined, link_as_written, links,
+    page_key, parts, put_after, renewed, repeats, said_of, seen, stale_through, verdicts, with_face,
+    with_field, without, word_for,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;

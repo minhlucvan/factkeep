@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Pointer, Property, is_type};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, PageKind, Pointer, Property, is_type};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -170,7 +170,8 @@ impl FieldKind {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Collection {
-    /// Always [`Collection::FORMAT`]. A program refuses one that it does not know.
+    /// [`Collection::FORMAT`], or [`Collection::KINDS`] if it says what only that one knows. A program refuses one that it
+    /// does not know.
     pub format: u64,
     /// What the fields of the pages mean. A field without an entry is shown as it is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -189,6 +190,9 @@ pub struct Collection {
     /// How the page at this place is shown.
     #[serde(default, skip_serializing_if = "Frame::is_plain")]
     pub page: Frame,
+    /// What a kind says beside its properties. Only the views of a type have it.
+    #[serde(default, skip_serializing_if = "PageKind::is_empty")]
+    pub kind: PageKind,
 }
 
 /// How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.
@@ -253,6 +257,7 @@ impl Default for Collection {
             pages: Vec::new(),
             gives: None,
             page: Frame::default(),
+            kind: PageKind::default(),
         }
     }
 }
@@ -329,8 +334,10 @@ pub struct Order {
 }
 
 impl Collection {
-    /// The format that this program writes.
+    /// The format that this program writes, as long as it says all that is there.
     pub const FORMAT: u64 = 2;
+    /// The format with what makes a kind. A program from before says to update, and never drops a part of it.
+    pub const KINDS: u64 = 3;
     /// The most conditions in one view.
     pub const MOST_ASKED: usize = 50;
     /// How deep "and", "or" and "not" may stand in each other.
@@ -353,16 +360,23 @@ impl Collection {
     fn from_data(data: Value) -> Result<Self, String> {
         let read = match data.get("format") {
             None => serde_json::from_value::<Views>(data).map(Self::from),
-            Some(format) if *format == Self::FORMAT => serde_json::from_value(data),
+            Some(format) if *format == Self::FORMAT || *format == Self::KINDS => serde_json::from_value(data),
             Some(format) => {
                 return Err(format!(
-                    "it has the format {format}, and this program knows only {} and the one before: update Factkeep",
-                    Self::FORMAT
+                    "it has the format {format}, and this program knows only {} and those before: update Factkeep",
+                    Self::KINDS
                 ));
             }
         };
         let read = read.map_err(|error| error.to_string())?;
         read.problem().map_or(Ok(read), Err)
+    }
+
+    /// The oldest format that says all that is here, so that programs of before read what they can.
+    #[must_use]
+    pub fn needs(&self) -> u64 {
+        let is_new = !self.kind.is_empty() || self.properties.iter().any(|one| one.needed);
+        if is_new { Self::KINDS } else { Self::FORMAT }
     }
 
     /// Why a view cannot be asked, or nothing.

@@ -6,16 +6,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Choice, Collection, Condition, FactId, FieldKind, Key, Only, Property,
-    SavedView, Sort, Timestamp, Version, View, Views, views_of,
+    Artifact, At, Author, Body, Choice, Collection, Condition, FactId, FieldKind, GivenType, Key, Only,
+    Pointer, Property, SavedView, Sort, Timestamp, Version, View, Views, is_type, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gone, PageRow, Said, Seen, fits, put_after, said_of, seen, with_field,
+    Field, FieldValue, Gone, PageRow, Said, Seen, fits, is_standard, put_after, said_of, seen, with_field,
+    word_for,
 };
 use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Number, json};
 
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
@@ -278,6 +279,10 @@ pub(crate) fn store(
     if let Some(problem) = now.problem().or_else(|| now.clash()) {
         return Err(Refused::invalid(problem));
     }
+    now.format = now.needs();
+    if let Some(problem) = now.kind.problem() {
+        return Err(Refused::invalid(problem));
+    }
     let title = format!("The views of {}", place.map_or("the space", Key::as_str));
     let body = Body::Json(json!(now));
     let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
@@ -341,11 +346,20 @@ fn changed(
             change.set(&mut now.page);
             return Ok((now, None, None));
         }
+        if let CollectionChange::Gives { kind } = what {
+            let place = place.as_ref().filter(|place| !is_type(place));
+            place.ok_or_else(|| Refused::invalid("name in `in` a place that is no kind"))?;
+            let gives = kind.as_ref().map(|kind| known_kind(pages, kind).map(GivenType::Type)).transpose()?;
+            return Ok((Collection { gives, ..kept.now.clone() }, None, None));
+        }
         let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
         let rows: Vec<PageRow<'_>> =
             pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
         let seen_before = seen(&rows, &kept.now.properties);
         let mut after = kept.now.clone();
+        if let CollectionChange::LeadsTo { kind: Some(kind), .. } = what {
+            known_kind(pages, kind)?;
+        }
         let Some(at) = with(&mut after, what, &seen_before, &mut ids)? else {
             return Ok::<_, Refused>((after, None, None));
         };
@@ -372,6 +386,15 @@ fn changed(
         answer.collection = Some(without_order(&now));
     }
     Ok(Some(answer))
+}
+
+/// The kind at this address, as others lead to it.
+fn known_kind(pages: &BTreeMap<Key, Line>, kind: &Key) -> Result<Pointer, Refused> {
+    let id = pages.get(kind).filter(|_| is_type(kind)).map(|line| line.id.clone());
+    if id.is_none() && !is_standard(kind) {
+        return Err(Refused::not_found("there is no such kind: choose one of those on the page Kinds"));
+    }
+    Ok(Pointer { id, key: kind.clone() })
 }
 
 /// A collection as an answer has it. The order of the pages is the order of `pages`, and the ids here could name one that
@@ -422,7 +445,26 @@ fn with(
     ids: &mut Ids,
 ) -> Result<Option<usize>, Refused> {
     let at = match what {
-        CollectionChange::Put { .. } | CollectionChange::Page(_) => return Ok(None),
+        CollectionChange::Put { .. } | CollectionChange::Page(_) | CollectionChange::Gives { .. } => {
+            return Ok(None);
+        }
+        CollectionChange::Add { name, kind } => {
+            let name = said(name)?;
+            let field = new_word(&name, &all.properties, seen);
+            let name = Some(name).filter(|name| *name != field);
+            all.properties.push(Property {
+                id: ids.next(),
+                name,
+                field,
+                kind: Some(*kind),
+                ..Property::default()
+            });
+            all.properties.len() - 1
+        }
+        CollectionChange::BringBack { property } => {
+            let at = all.properties.iter().position(|one| one.id == *property);
+            at.ok_or_else(|| Refused::not_found("this collection never had such a property"))?
+        }
         CollectionChange::Views(views) => {
             with_views(all, views)?;
             return Ok(None);
@@ -433,6 +475,10 @@ fn with(
         | CollectionChange::Choice { property, .. }
         | CollectionChange::AddChoice { property, .. }
         | CollectionChange::RemoveChoice { property, .. }
+        | CollectionChange::Choices { property, .. }
+        | CollectionChange::Needed { property, .. }
+        | CollectionChange::Limits { property, .. }
+        | CollectionChange::LeadsTo { property, .. }
         | CollectionChange::Remove { property } => find(all, property, seen)?,
     };
     let property = &mut all.properties[at];
@@ -462,10 +508,56 @@ fn with(
             choice_of(property, choice)?.removed = true;
         }
         CollectionChange::Remove { .. } => property.removed = true,
-        CollectionChange::Put { .. } | CollectionChange::Page(_) | CollectionChange::Views(_) => {}
+        CollectionChange::BringBack { .. } => property.removed = false,
+        CollectionChange::Needed { is, .. } => property.needed = *is,
+        CollectionChange::Limits { min, max, .. } => {
+            let number = |one: &Option<Number>| one.as_ref().and_then(Number::as_f64);
+            if number(min).zip(number(max)).is_some_and(|(min, max)| min > max) {
+                return Err(Refused::invalid("the least is more than the most: turn them round"));
+            }
+            (property.min, property.max) = (min.clone(), max.clone());
+        }
+        CollectionChange::Choices { words, .. } => {
+            describe_choices(property, seen, ids);
+            with_choices(property, words, ids)?;
+        }
+        CollectionChange::LeadsTo { kind, .. } => {
+            property.to = kind.clone().map(|key| Pointer { id: None, key });
+        }
+        CollectionChange::Put { .. }
+        | CollectionChange::Page(_)
+        | CollectionChange::Views(_)
+        | CollectionChange::Gives { .. }
+        | CollectionChange::Add { .. } => {}
     }
     // A try says it too, and not only the save.
     all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))
+}
+
+/// Offers these words in this order. One that is there keeps its id, and one that is missing is offered no longer.
+fn with_choices(property: &mut Property, words: &[String], ids: &mut Ids) -> Result<(), Refused> {
+    let mut old = std::mem::take(&mut property.choices);
+    for word in words {
+        let word = said(word)?;
+        if property.choices.iter().any(|one| one.word == word) {
+            continue;
+        }
+        let known = old.iter().position(|one| one.word == word);
+        property.choices.push(match known {
+            Some(at) => Choice { removed: false, ..old.remove(at) },
+            None => Choice { id: ids.next(), word, ..Choice::default() },
+        });
+    }
+    property.choices.extend(old.into_iter().map(|one| Choice { removed: true, ..one }));
+    Ok(())
+}
+
+/// A word in the pages for a new property with this name, which means nothing else there.
+fn new_word(name: &str, properties: &[Property], seen: &[Seen]) -> String {
+    let is_taken = |word: &str| {
+        properties.iter().any(|one| one.has(word)) || seen.iter().any(|one| one.property.has(word))
+    };
+    word_for(name, is_taken)
 }
 
 /// Puts another word in the place of one. The one of before still counts.

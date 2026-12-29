@@ -48,6 +48,9 @@ pub struct Property {
     /// Whether no two pages should have the same value.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub only_one: bool,
+    /// Whether a page of this kind needs it. It counts only in a kind, and never keeps a page from being begun.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needed: bool,
     /// Whether a person removed it. It stays, so that its id is not used again and a view can say its name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub removed: bool,

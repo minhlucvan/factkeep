@@ -5,6 +5,7 @@ use factkeep_contract::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 
 /// Changes what the properties and views of a collection are, and no page. Needs `work`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -87,6 +88,58 @@ pub enum CollectionChange {
     Remove {
         /// The property.
         property: String,
+    },
+    /// Brings back a property that was taken out. It means what it meant before.
+    BringBack {
+        /// Its id.
+        property: String,
+    },
+    /// One more property, also if no page has it yet.
+    Add {
+        /// What people read. Its word in the pages is made from it.
+        name: String,
+        /// What its values are.
+        #[serde(rename = "type")]
+        kind: FieldKind,
+    },
+    /// Whether a page needs it. It counts only in a kind.
+    Needed {
+        /// The property.
+        property: String,
+        /// Whether it is needed from now.
+        is: bool,
+    },
+    /// Between which numbers its values stand. Without one, that side is open.
+    Limits {
+        /// The property.
+        property: String,
+        /// The least.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<Number>,
+        /// The most.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<Number>,
+    },
+    /// All its choices, in their order. A word that is there keeps its id, and one that is missing is offered no longer.
+    Choices {
+        /// The property.
+        property: String,
+        /// The words.
+        words: Vec<String>,
+    },
+    /// The kind of the pages that it leads to.
+    LeadsTo {
+        /// The property.
+        property: String,
+        /// The page of the kind, such as `types/supplier`. Without it, it leads to any page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<Key>,
+    },
+    /// The kind of the pages below this place, if they do not say one themselves. It needs a place that is no kind.
+    Gives {
+        /// The page of the kind. Without it, the place above says it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<Key>,
     },
     /// All views in their order. A new one has an empty id.
     Views(Vec<SavedView>),

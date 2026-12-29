@@ -16,6 +16,7 @@ mod mandates;
 mod nearest;
 mod numbers;
 mod order;
+mod page_kinds;
 mod passages;
 mod past;
 mod plain;
@@ -78,6 +79,9 @@ pub use mandates::{
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
+pub use page_kinds::{
+    Fixed, Standard, counting, is_standard, kind_by_place, standard, with_standard, word_for,
+};
 pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
