@@ -19,6 +19,7 @@ mod changed;
 mod client;
 mod collections;
 mod commands;
+mod computed;
 mod computers;
 mod databases;
 mod day;

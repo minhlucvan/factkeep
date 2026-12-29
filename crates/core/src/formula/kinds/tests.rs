@@ -311,3 +311,16 @@ fn a_kind_that_was_wrong_before_can_still_be_changed() {
     let batches = batches();
     assert!(anew(&named, &[kind(&batch, "Batch", &batches)]).unwrap().is_some());
 }
+
+/// Scenario: computed-values: A property gets another name
+#[test]
+fn people_read_names_where_programs_read_ids() {
+    let has = varieties(&[]);
+    assert_eq!(formula_in_words("{v-1} * {v-2} / 100", &has), "Stock * Germination / 100");
+    assert_eq!(formula_in_words("{gone} * 2", &has), "{gone} * 2", "it stays as it is");
+    let from = |more: Value| serde_json::from_value(kept(more)).unwrap();
+    let said = |more: Value| added_in_words(&from(more), "Batch", &batches());
+    assert!(said(json!({})).starts_with("the sum of Weight of each Batch that leads here in "));
+    let only = json!({"only": {"property": "b-3", "test": "is", "value": "Sent"}});
+    assert!(said(only).ends_with(", but not of all of them"));
+}

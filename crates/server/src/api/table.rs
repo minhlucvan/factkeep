@@ -1747,6 +1747,19 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveRule>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.approve_check",
+            "kind_approve_check",
+            "Says yes to a check of a kind, exactly as it was read. From then on no page of this kind is written that breaks it.",
+            || post(actions::kinds::approve_check),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Work),
         takes: json::<TakeSet>(),
         gives: json::<Did<TookSet>>(),

@@ -54,11 +54,14 @@
     {"key": "types/variety", "saw": 9, "what": {"take_works": "agents/stock"}},
     {"key": "types/variety", "what": {"at": [290, 40]}},
     {"key": "types/customer", "what": {"say": "A customer has an address and a next visit."}},
+    {"key": "types/visit", "saw": 5, "what": {"check": {"words": "A visit ends after it begins.", "holds": "Ends > Begins"}}},
+    {"key": "types/visit", "saw": 7, "what": {"take_check": {"id": "c-1"}}},
     {"key": "types/variety", "saw": 6, "what": {"rule": {"id": "s-1", "rule": {
       "when": {"becomes": {"property": "p-4", "test": "under", "value": "100"}},
       "then": {"task": {"words": "Order again", "for": {"is": "agents/stock"}}}}}}}
   ],
   "POST /v1/do/kind.approve_rule": [{"key": "types/variety", "saw": 6, "id": "s-1"}],
+  "POST /v1/do/kind.approve_check": [{"key": "types/visit", "saw": 6, "id": "c-1"}],
   "POST /v1/do/kind.take_set": [{"name": "An agency"}],
   "answer of kind.take_set": [{"made": ["types/client", "types/contract"], "there": ["types/invoice"]}],
   "POST /v1/do/kind.put_back": [{"made": ["types/client", "types/contract"]}],
@@ -73,6 +76,11 @@
     {"in": "types/variety", "saw": 9, "what": {"leads_to": {"property": "p-3", "kind": "types/supplier"}}},
     {"in": "types/variety", "saw": 10, "what": {"remove": {"property": "p-1"}}},
     {"in": "types/variety", "saw": 11, "what": {"bring_back": {"property": "p-1"}}},
+    {"in": "types/variety", "saw": 12, "what": {"add_worked_out": {"name": "Good", "how": {"formula": "Stock * Germination"}}}},
+    {"in": "types/variety", "saw": 13, "what": {"add_worked_out": {"name": "Kept", "how": {"from": {
+      "kind": {"key": "types/batch"}, "through": "p-1", "how": "sum", "field": "p-2"}}}}},
+    {"in": "types/variety", "saw": 14, "what": {"work_out": {"property": "p-5"}}},
+    {"in": "types/variety", "saw": 15, "what": {"unit": {"property": "p-4", "unit": "g"}}},
     {"in": "varieties", "saw": 2, "what": {"gives": {"kind": "types/variety"}}}
   ],
   "POST /v1/do/page.begin": [

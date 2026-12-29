@@ -876,8 +876,10 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
 
-/** Something that each page of a kind has. What is `locked` is needed by Factkeep itself. */
-export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
+/** Something that each page of a kind has. With `says`, nobody writes its value: it is worked out as `says` tells. What is `locked` is needed by Factkeep itself. */
+export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; unit?: string | null; formula?: string | null; from?: unknown; says?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
+/** What must hold between the values of one page. `says` is its formula with the names of now. */
+export type KindCheckShown = { id: string; words: string; holds: string; says: string; stands: "waits" | "counts" };
 /** Something that a kind does. `rule_says` is its rule in plain words. A `note` does nothing by itself. */
 export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean; last_task?: string | null };
 export type KindFrom = "factkeep" | { plugin: string } | { set: string } | { made: Author };
@@ -892,6 +894,7 @@ export type KindShown = {
   from: KindFrom;
   has: KindProperty[];
   does: KindDoes[];
+  checks?: KindCheckShown[];
   works: { key: string; title: string; mandate?: boolean }[];
   pages: number;
   places: string[];

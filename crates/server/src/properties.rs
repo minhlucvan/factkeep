@@ -13,7 +13,7 @@ use factkeep_review::{
     Field, FieldValue, Gone, PageRow, Said, Seen, fits, is_standard, put_after, said_of, seen, with_field,
     word_for,
 };
-use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit, WorkOut};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Number, json};
@@ -423,6 +423,11 @@ fn changed(
         let [was, is] = [was, is].map(|one| one.map(|one| counted(&rows, one)));
         Ok((after, was, is))
     })??;
+    let is_worked_out = |one: &Property| !one.removed && one.is_worked_out();
+    if kind.is_none() && after.properties.iter().any(is_worked_out) {
+        let help = "only a kind has values that are worked out: name in `in` the page of the kind, such as `types/variety`";
+        return Err(Refused::invalid(help));
+    }
     if let Some((kind, kinds)) = kind.zip(kinds) {
         let is_other = |one: &&Property| kinds.is_locked(kind, &one.id) && !after.properties.contains(one);
         if let Some(one) = kept.now.properties.iter().find(is_other) {
@@ -435,6 +440,10 @@ fn changed(
         // A formula names ids, so the properties that have none yet get theirs first.
         if after.needs() == Collection::WORKED {
             after.describe(|| ids.next());
+        }
+        // A try says it too, and not only the save.
+        if let Some(problem) = after.problem() {
+            return Err(Refused::invalid(problem));
         }
         kinds.settle(kind, &kept.now, &mut after)?;
     }
@@ -526,6 +535,15 @@ fn with(
             });
             all.properties.len() - 1
         }
+        CollectionChange::AddWorkedOut { name, how } => {
+            let name = said(name)?;
+            let field = new_word(&name, &all.properties, seen);
+            let name = Some(name).filter(|name| *name != field);
+            let mut property = Property { id: ids.next(), name, field, ..Property::default() };
+            worked_out(&mut property, Some(how));
+            all.properties.push(property);
+            all.properties.len() - 1
+        }
         CollectionChange::BringBack { property } => {
             let at = all.properties.iter().position(|one| one.id == *property);
             at.ok_or_else(|| Refused::not_found("this collection never had such a property"))?
@@ -541,6 +559,8 @@ fn with(
         | CollectionChange::AddChoice { property, .. }
         | CollectionChange::RemoveChoice { property, .. }
         | CollectionChange::Choices { property, .. }
+        | CollectionChange::WorkOut { property, .. }
+        | CollectionChange::Unit { property, .. }
         | CollectionChange::Needed { property, .. }
         | CollectionChange::Limits { property, .. }
         | CollectionChange::LeadsTo { property, .. }
@@ -558,7 +578,18 @@ fn with(
             try_it.map_err(|problem| Refused::invalid(problem.to_string()))?;
             renamed(&mut property.field, &mut property.was, field);
         }
+        CollectionChange::Type { .. } if property.is_worked_out() => {
+            let help = "what this gives says its type: change its formula, or let people write it by hand again first";
+            return Err(Refused::invalid(help));
+        }
         CollectionChange::Type { kind, .. } => property.kind = *kind,
+        CollectionChange::WorkOut { how, .. } => worked_out(property, how.as_ref()),
+        CollectionChange::Unit { unit: Some(_), .. }
+            if property.kind.is_some_and(|kind| kind != FieldKind::Number) =>
+        {
+            return Err(Refused::invalid("only a number has a unit: give it the type number first"));
+        }
+        CollectionChange::Unit { unit, .. } => property.unit = unit.as_deref().map(said).transpose()?,
         CollectionChange::Choice { choice, word, .. } => {
             describe_choices(property, seen, ids);
             let choice = choice_of(property, choice)?;
@@ -593,10 +624,24 @@ fn with(
         | CollectionChange::Page(_)
         | CollectionChange::Views(_)
         | CollectionChange::Gives { .. }
+        | CollectionChange::AddWorkedOut { .. }
         | CollectionChange::Add { .. } => {}
     }
     // A try says it too, and not only the save.
     all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))
+}
+
+/// Says where the values come from. The unit of another formula goes with it, and one that a person chose stays: 90 % must
+/// not stand there as 90 kg.
+fn worked_out(property: &mut Property, how: Option<&WorkOut>) {
+    if property.is_worked_out() && how.is_some() {
+        property.unit = None;
+    }
+    (property.formula, property.from) = match how {
+        Some(WorkOut::Formula(text)) => (Some(text.clone()), None),
+        Some(WorkOut::From(from)) => (None, Some(from.clone())),
+        None => (None, None),
+    };
 }
 
 /// Offers these words in this order. One that is there keeps its id, and one that is missing is offered no longer.

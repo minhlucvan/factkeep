@@ -8,18 +8,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use factkeep_contract::{
-    At, Author, Collection, Face, FactId, FieldKind, GivenType, Key, KindRule, Mandate, Pointer, Property,
-    Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
+    At, Author, Collection, Face, FactId, FieldKind, FromPages, GivenType, Key, KindRule, Mandate, Pointer,
+    Property, Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gives, Ground, KindOf, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf, face,
-    is_standard, kind_by_place, kind_rule_in_words, links, properties_of_folder, properties_of_page,
-    ready_sets, settled_anew, standard, type_of, unfit, with_standard,
+    Field, FieldValue, Gives, Ground, KindOf, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf,
+    added_in_words, face, formula_in_words, is_standard, kind_by_place, kind_rule_in_words, links,
+    properties_of_folder, properties_of_page, ready_sets, settled_anew, standard, type_of, unfit,
+    with_standard,
 };
 use factkeep_team::name_in_words;
 use factkeep_team::shapes::{
-    DoesStand, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks,
-    LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
+    DoesStand, KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown,
+    KindWorks, LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
 };
 use pollster::block_on;
 
@@ -332,7 +333,7 @@ impl Kinds {
     }
 
     /// A thing of a kind, as people see it.
-    fn thing(&self, one: &Property, unfit: usize) -> KindProperty {
+    fn thing(&self, one: &Property, all: &[Property], unfit: usize) -> KindProperty {
         KindProperty {
             id: one.id.clone(),
             name: one.called().to_owned(),
@@ -342,16 +343,41 @@ impl Kinds {
             min: one.min.clone(),
             max: one.max.clone(),
             to: self.leads_to(one),
+            unit: one.unit.clone(),
+            formula: one.formula.clone(),
+            from: one.from.as_ref().and_then(|from| self.added_from(from)),
+            says: self.comes_from(one, all),
             needed: one.needed,
             locked: false,
             unfit,
         }
     }
 
+    /// From which pages a value is added up, with the kind where it stands now. Nothing if the reader may not see it.
+    fn added_from(&self, from: &FromPages) -> Option<FromPages> {
+        let Means::Type(kind) = self.meant(&from.kind) else { return None };
+        if self.line(&kind.at).is_none() && self.standard_at(&kind.at).is_none() {
+            return None;
+        }
+        Some(FromPages { kind: Pointer { key: kind.at, ..from.kind.clone() }, ..from.clone() })
+    }
+
+    /// Where the values of a property come from, in words. `all` is what its kind has.
+    fn comes_from(&self, one: &Property, all: &[Property]) -> Option<String> {
+        if let Some(formula) = &one.formula {
+            return Some(formula_in_words(formula, all));
+        }
+        let Some(from) = self.added_from(one.from.as_ref()?) else {
+            return Some("added up from pages of a kind that you may not see, or that is gone".into());
+        };
+        Some(added_in_words(&from, &self.name(&from.kind.key), &self.properties(&from.kind.key)))
+    }
+
     /// The same on a page. It can come from the kind or from a folder.
     pub(crate) fn thing_of_page(&self, kind: Option<&Key>, one: &Property) -> KindProperty {
         let locked = kind.is_some_and(|kind| self.is_locked(kind, &one.id));
-        KindProperty { locked, ..self.thing(one, 0) }
+        let all = kind.map(|kind| self.properties(kind)).unwrap_or_default();
+        KindProperty { locked, ..self.thing(one, &all, 0) }
     }
 
     /// The kind that a property leads to, where it stands now.
@@ -536,6 +562,10 @@ impl Kinds {
         };
         let ruled: Vec<Key> = keys.iter().filter(ruled).copied().cloned().collect();
         let mut stands = self.stands(caller, &ruled)?;
+        let has_checks =
+            |key: &&&Key| self.collection(Some(key)).is_some_and(|one| !one.kind.checks.is_empty());
+        let checked: Vec<Key> = keys.iter().filter(has_checks).copied().cloned().collect();
+        let checked = block_on(caller.workspace.team.approved_checks(&checked))?;
         let shown = |key: &Key| {
             let pages = pages.get(key).map(|all| &all[..]).unwrap_or_default();
             let properties = self.properties(key);
@@ -546,7 +576,7 @@ impl Kinds {
                 };
                 KindProperty {
                     locked: self.is_locked(key, &one.id),
-                    ..self.thing(one, pages.iter().filter(is_unfit).count())
+                    ..self.thing(one, &properties, pages.iter().filter(is_unfit).count())
                 }
             });
             let has: Vec<KindProperty> = has.collect();
@@ -567,6 +597,19 @@ impl Kinds {
                     (None, None) => KindFrom::Made(made.get(key).cloned().unwrap_or_default()),
                 },
                 has,
+                checks: said
+                    .checks
+                    .iter()
+                    .map(|check| KindCheckShown {
+                        says: formula_in_words(&check.holds, &properties),
+                        stands: if checked.get(key).is_some_and(|ids| ids.contains(&check.id)) {
+                            DoesStand::Counts
+                        } else {
+                            DoesStand::Waits
+                        },
+                        check: check.clone(),
+                    })
+                    .collect(),
                 does: self.does(key, &said.does, &stands.remove(key).unwrap_or_default()),
                 works: said
                     .works

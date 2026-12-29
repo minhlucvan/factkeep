@@ -21,7 +21,7 @@ mod units;
 
 use exact::Unmoved;
 pub use exact::{Exact, Moment};
-pub use kinds::{KindOf, Settled, settled, settled_anew};
+pub use kinds::{KindOf, Settled, added_in_words, formula_in_words, settled, settled_anew};
 use reading::{Gives, Said, Sign, Unread, kind_of};
 use units::Unit;
 

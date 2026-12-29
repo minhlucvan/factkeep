@@ -11,12 +11,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{has_of_kind, kinds_of_pages, text_of};
 use factkeep_contract::{
-    At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes, Sentence,
-    Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views, views_of,
+    At, Collection, CommitId, Expected, Input, Key, KindCheck, Mark, Marks, Page, Property, Record, RuleYes,
+    Sentence, Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views, views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
-    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
+    Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, checks_that_count, counting, day_of,
+    fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
 };
 use serde_json::{Value, json};
 
@@ -242,6 +242,24 @@ impl<S: Store> Team<S> {
             };
             let ids = marks.0.iter().filter(|(id, mark)| counts(id, mark));
             let ids = ids.map(|(id, mark)| (id.clone(), mark.last.last().cloned()));
+            all.insert(kind.clone(), ids.collect());
+        }
+        Ok(all)
+    }
+
+    /// The checks of these kinds that count, by their ids. As every write asks them: whoever said yes to one may have left.
+    pub async fn approved_checks(&self, kinds: &[Key]) -> Result<BTreeMap<Key, BTreeSet<String>>, Error> {
+        let mut all = BTreeMap::new();
+        for kind in kinds {
+            let marks = self.yeses(kind).await?.marks;
+            let Some(kept) = self.kind(kind).await?.filter(|_| !marks.0.is_empty()) else { continue };
+            let Some((_, now)) = kept.newest() else { continue };
+            let counts = |check: &&KindCheck| {
+                let mark = marks.0.get(&Mark::of_check(&check.id)).filter(|mark| mark.yes.is_some());
+                let then = mark.and_then(|mark| kept.at(mark.approval));
+                checks_that_count(now, then).iter().any(|one| one.id == check.id)
+            };
+            let ids = now.kind.checks.iter().filter(counts).map(|one| one.id.clone());
             all.insert(kind.clone(), ids.collect());
         }
         Ok(all)

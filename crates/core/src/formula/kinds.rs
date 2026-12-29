@@ -312,5 +312,31 @@ fn in_a_circle(path: &[Node<'_>], kind: KindOf<'_>, others: &[KindOf<'_>]) -> St
     super::circle_in_words(&path.iter().map(|node| name(*node)).collect::<Vec<_>>())
 }
 
+/// A stored formula with the names of now. One that nobody can read any more stays as it is.
+#[must_use]
+pub fn formula_in_words(stored: &str, properties: &[Property]) -> String {
+    Formula::read(stored, properties)
+        .map_or_else(|_| stored.to_owned(), |formula| formula.in_words(properties))
+}
+
+/// What is added up, for people. `called` and `properties` are those of the kind whose pages lead here.
+#[must_use]
+pub fn added_in_words(from: &FromPages, called: &str, properties: &[Property]) -> String {
+    let name = |id: &str| {
+        let found = properties.iter().find(|one| one.id == id);
+        found.map_or_else(|| "something that is gone".into(), |one| short(one.called()))
+    };
+    let (kind, through) = (short(called), name(&from.through));
+    let of = from.field.as_deref().map(name).unwrap_or_default();
+    let what = match from.how {
+        AddUp::Count => format!("how many {kind} pages lead here in {through}"),
+        AddUp::Sum => format!("the sum of {of} of each {kind} that leads here in {through}"),
+        AddUp::Average => format!("the average {of} of each {kind} that leads here in {through}"),
+        AddUp::Smallest => format!("the smallest {of} of each {kind} that leads here in {through}"),
+        AddUp::Largest => format!("the largest {of} of each {kind} that leads here in {through}"),
+    };
+    if from.only.is_some() { format!("{what}, but not of all of them") } else { what }
+}
+
 #[cfg(test)]
 mod tests;

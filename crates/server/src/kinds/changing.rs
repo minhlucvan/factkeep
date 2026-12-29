@@ -1,8 +1,8 @@
 //! Making and changing kinds, taking a ready-made set, and beginning a page of a kind.
 
 use factkeep_contract::{
-    Artifact, Body, Collection, Face, Key, PageKind, Property, Sentence, TYPE_WORD, Version, beginning_of,
-    is_type, type_at, type_name, views_of,
+    Artifact, Body, Collection, Face, Key, KindCheck, PageKind, Property, Sentence, TYPE_WORD, Version,
+    beginning_of, is_type, type_at, type_name, views_of,
 };
 use factkeep_review::{
     FieldValue, SaidKind, fields, kind_in_words, kind_rule_problem, ready_sets, standard, with_face,
@@ -117,9 +117,13 @@ pub(crate) fn make(caller: &Caller, ask: &MakeKind) -> Result<ChangedKind, Refus
                 return Err(no_kind(like));
             }
             all.properties = kinds.properties(like);
+            // The pages that lead to the other kind do not lead to this one, so nothing of theirs can be added up here.
+            all.properties.iter_mut().for_each(|one| one.from = None);
             // Who works with it and how it counts belongs to the other one.
             let does = kinds.collection(Some(like)).map(|one| one.kind.does.clone()).unwrap_or_default();
             all.kind.does = does.into_iter().map(|one| Sentence { rule: None, ..one }).collect();
+            all.kind.checks =
+                kinds.collection(Some(like)).map(|one| one.kind.checks.clone()).unwrap_or_default();
             look = Face { cover: None, picture: None, ..kinds.look(like) };
         }
         if !ask.say.trim().is_empty() {
@@ -165,6 +169,9 @@ pub(crate) fn change(caller: &Caller, ask: &ChangeKind) -> Result<ChangedKind, R
         kept.may_change(if is_free { kept.saw } else { *saw })?;
         let mut after = kept.now.clone();
         with(&mut after, key, what, &kinds)?;
+        if let KindChange::Check { .. } = what {
+            settle_checks(caller, key, &kept.now, &mut after)?;
+        }
         if after == kept.now {
             break;
         }
@@ -179,8 +186,27 @@ pub(crate) fn change(caller: &Caller, ask: &ChangeKind) -> Result<ChangedKind, R
     Ok(ChangedKind { kind })
 }
 
+/// Reads the formulas of the checks, so that they name ids. All kinds are asked for it, because a check must not stand on
+/// another kind.
+fn settle_checks(
+    caller: &Caller,
+    kind: &Key,
+    before: &Collection,
+    after: &mut Collection,
+) -> Result<(), Refused> {
+    let kinds = Kinds::all(caller)?;
+    let whole = |one: &Collection| Collection {
+        properties: kinds.of_kind(Some(kind), &one.properties),
+        ..one.clone()
+    };
+    let mut settled = whole(after);
+    kinds.settle(kind, &whole(before), &mut settled)?;
+    after.kind.checks = settled.kind.checks;
+    Ok(())
+}
+
 fn with(all: &mut Collection, key: &Key, what: &KindChange, kinds: &Kinds) -> Result<(), Refused> {
-    let PageKind { does, works, at, .. } = &mut all.kind;
+    let PageKind { does, works, at, checks, .. } = &mut all.kind;
     let find = |does: &mut Vec<Sentence>, id: &str| {
         let help = "this kind has no such sentence, or Factkeep itself does it and it has no switch: look at it again";
         does.iter().position(|one| one.id == id).ok_or_else(|| Refused::not_found(help))
@@ -210,6 +236,21 @@ fn with(all: &mut Collection, key: &Key, what: &KindChange, kinds: &Kinds) -> Re
             let at = find(does, id)?;
             does.remove(at);
         }
+        KindChange::Check { id: named, words, holds } => {
+            let words = words.trim().to_owned();
+            let holds = holds.trim().to_owned();
+            match named {
+                Some(named) => {
+                    let at = find_check(checks, named)?;
+                    checks[at] = KindCheck { id: named.clone(), words, holds };
+                }
+                None => checks.push(KindCheck { id: id()?, words, holds }),
+            }
+        }
+        KindChange::TakeCheck { id } => {
+            let at = find_check(checks, id)?;
+            checks.remove(at);
+        }
         KindChange::Works(who) => {
             if kinds.line(who).is_none() {
                 let help = format!("there is no agent and no mandate `{who}`: look for its name in the list");
@@ -223,6 +264,20 @@ fn with(all: &mut Collection, key: &Key, what: &KindChange, kinds: &Kinds) -> Re
         KindChange::At(left, top) => *at = Some((*left, *top)),
     }
     Ok(())
+}
+
+fn find_check(checks: &[KindCheck], id: &str) -> Result<usize, Refused> {
+    let found = checks.iter().position(|one| one.id == id);
+    found.ok_or_else(|| Refused::not_found("this kind has no such check: look at it again"))
+}
+
+/// Says yes to a check.
+pub(crate) fn approve_check(caller: &Caller, ask: &ApproveRule) -> Result<ChangedKind, Refused> {
+    if !is_type(&ask.key) || !caller.may_see(&ask.key) {
+        return Err(no_kind(&ask.key));
+    }
+    block_on(caller.workspace.team.approve_check(&caller.who, ask))?;
+    Ok(ChangedKind { kind: Some(one(caller, &ask.key)?) })
 }
 
 /// Says yes to the rule of a sentence.
