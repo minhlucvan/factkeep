@@ -287,7 +287,7 @@ fn a_cell_changes_and_nothing_else() {
     let differing = old.differing(&Parts::unpack(&new.bytes));
     // The second sheet counts from this cell, so its kept results go.
     assert_eq!(differing, ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/workbook.xml"]);
-    let says = |words: &str| done.notes.iter().filter(|note| note.contains(words)).count();
+    let says = |words: &str| done.notes.iter().filter(|note| note.says.contains(words)).count();
     assert_eq!(says("formulas have no result"), 1, "{:?}", done.notes);
     let Body::File(File { name, bytes: Bytes::Outside { sha256, size }, .. }) = &done.artifact.body else {
         panic!("a file")
@@ -479,4 +479,91 @@ fn very_many_headings_take_no_long_time() {
     let card = Shelf::default().card(&page(&text), None);
     assert_eq!(parts(&card).len() as u64 + card["more"].as_u64().unwrap(), 100_001);
     assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}
+
+/// Scenario: agent-documents: Many files in one change
+#[test]
+fn a_change_of_many_large_files_is_refused() {
+    let file = |size| FileRef { sha256: "0".repeat(64), size };
+    let mb = 1024 * 1024;
+    let folder = |files: &[(&str, u64)]| {
+        artifact(Body::Folder(files.iter().map(|(name, size)| ((*name).into(), file(*size))).collect()))
+    };
+    let edit = |name: &str| json!({"file": name, "old": "a", "new": "b"});
+    let tried = |artifact: &Artifact, names: &[&str]| {
+        let edits: Vec<Value> = names.iter().map(|name| edit(name)).collect();
+        let edits: Vec<DocumentEdit> = serde_json::from_value(json!(edits)).unwrap();
+        let mut brought = 0;
+        let refusal = change_document(artifact, &edits, &mut |_| {
+            brought += 1;
+            Err("not here".into())
+        });
+        (refusal.unwrap_err().to_string(), brought)
+    };
+    let three = folder(&[("a.txt", 30 * mb), ("b.txt", 30 * mb), ("c.txt", 30 * mb), ("d.txt", 65 * mb)]);
+    // Nothing is brought at all.
+    let (refusal, brought) = tried(&three, &["a.txt", "b.txt", "c.txt"]);
+    assert!(refusal.contains("make several changes") && refusal.contains("3 files"), "{refusal}");
+    assert_eq!(brought, 0);
+    // Two of them have room, however many edits each has.
+    assert_eq!(tried(&three, &["a.txt", "b.txt", "a.txt", "a.txt"]), ("not here".into(), 1));
+    // More changes would not help one that is too large by itself.
+    assert!(tried(&three, &["d.txt"]).0.contains("too large (69 MB, and at most 64 MB are opened)"));
+}
+
+/// Scenario: agent-documents: Notes on two files
+#[test]
+fn a_note_names_its_file() {
+    let mut shelf = Shelf::default();
+    let book = sales().pack();
+    let two = shelf.folder(&[("a.xlsx", &book), ("b.xlsx", &book)]);
+    let set = |file: &str| json!({"file": file, "cell": "May!B7", "value": 443});
+    let done = shelf.changed(&two, &json!([set("a.xlsx"), set("b.xlsx")]));
+    let notes = json!(done.notes);
+    let of = |file: &str| {
+        let all = notes.as_array().unwrap().iter().filter(|note| note["file"] == file);
+        all.map(|note| note["says"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    assert!(of("a.xlsx").iter().any(|note| note.contains("formulas have no result")), "{notes}");
+    assert_eq!(of("a.xlsx"), of("b.xlsx"));
+    assert_eq!(of("a.xlsx").len() * 2, done.notes.len());
+    // One document alone has no file to name.
+    let file = shelf.file("a.xlsx", book);
+    let done = shelf.changed(&file, &json!([{"cell": "May!B7", "value": 443}]));
+    assert!(json!(done.notes)[0].get("file").is_none() && !done.notes.is_empty());
+}
+
+/// Scenario: agent-documents: A page in JSON
+#[test]
+fn data_can_be_read_and_not_changed_in_parts() {
+    let shelf = Shelf::default();
+    let data = artifact(Body::Json(json!({"tea": 4})));
+    assert_eq!(shelf.says(&data, "line 2"), "  \"tea\": 4\n");
+    // Also if the words are not there, because no other words would help.
+    for old in ["4", "milk"] {
+        let refusal = shelf.refused(&data, &json!([{"old": old, "new": "5"}]));
+        assert!(refusal.contains("can be read") && refusal.contains("not changed in parts"), "{refusal}");
+        assert!(!refusal.contains("download"), "{refusal}");
+    }
+}
+
+/// Excel wants rows and cells in order. In a sheet without it, a block could miss some, so nothing of it is given.
+#[test]
+fn a_sheet_out_of_order_is_refused() {
+    let mut shelf = Shelf::default();
+    let cell = |at: &str| format!("<c r=\"{at}\"><v>1</v></c>");
+    for (rows, says) in [
+        (format!("<row r=\"1\">{}{}</row>", cell("C1"), cell("A1")), "cells are not in order"),
+        (
+            format!("<row r=\"2\">{}</row><row r=\"1\">{}</row>", cell("A2"), cell("A1")),
+            "rows are not in order",
+        ),
+        (format!("<row r=\"1\">{}{}</row>", cell("A1"), cell("A1")), "cells are not in order"),
+    ] {
+        let book = workbook(&[("May", &format!("<sheetData>{rows}</sheetData>"))]).pack();
+        let file = shelf.file("odd.xlsx", book);
+        let refusal = shelf.part(&file, None, "May!A1:C9").unwrap_err().to_string();
+        assert!(refusal.contains(says), "{refusal}");
+        assert!(shelf.card(&file, None)["notes"][0].as_str().unwrap().contains(says));
+    }
 }

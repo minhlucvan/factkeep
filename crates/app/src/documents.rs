@@ -20,8 +20,8 @@ use crate::csv::{edited, to_csv};
 const MOST_CARD: usize = 2_000;
 /// The most bytes of one part in one answer.
 const MOST_TEXT: usize = 60_000;
-/// The largest file that is opened here.
-const MOST_BYTES: u64 = 64 * 1024 * 1024;
+/// The largest file that is opened here, and the most of all files that one change opens.
+const MOST_BYTES: u64 = 64_000_000;
 /// How many edits one change takes.
 const MOST_EDITS: usize = 200;
 /// How many letters of the old and the new words an answer shows.
@@ -90,7 +90,17 @@ pub struct DocumentChanged {
     /// What each edit did, in the order of the edits.
     pub changes: Vec<DocumentChange>,
     /// What a person should know, such as a chart that keeps old numbers until Excel opens the file.
-    pub notes: Vec<String>,
+    pub notes: Vec<DocumentNote>,
+}
+
+/// What a person should know after a change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DocumentNote {
+    /// The file that it is about, in a folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The words.
+    pub says: String,
 }
 
 /// The bytes of a file that is new.
@@ -148,6 +158,9 @@ pub enum DocumentError {
     /// It is a picture, a PDF or something else without words that can be read here.
     #[error("{0} cannot be read here or changed in parts: download it, and put it in again as a whole")]
     NoWords(String),
+    /// It is data, and nobody could say that it is still good data after an edit of its words.
+    #[error("{0} can be read here, but not changed in parts: put it in again as a whole")]
+    OnlyRead(&'static str),
     /// A table would be none after the edits.
     #[error(
         "this would be no table any more, such as a row with a cell too many or a quote that never ends: nothing was \
@@ -256,11 +269,31 @@ pub fn change_document(
             "there are {of} edits, and one change takes at most {MOST_EDITS}: make several changes"
         )));
     }
+    if matches!(artifact.body, Body::Json(_)) {
+        return Err(DocumentError::OnlyRead("data in JSON"));
+    }
     let wrong = |index: usize, problem: String| DocumentError::Edit { number: index + 1, of, problem };
     let mut by_file: BTreeMap<Option<&str>, Vec<usize>> = BTreeMap::new();
     for (index, edit) in edits.iter().enumerate() {
         let (DocumentEdit::Words { file, .. } | DocumentEdit::Cell { file, .. }) = edit;
         by_file.entry(file.as_deref()).or_default().push(index);
+    }
+    if let Body::Folder(files) = &artifact.body {
+        // One that is too large by itself has its own refusal, and more changes would not help it.
+        let sizes: Vec<u64> = by_file
+            .keys()
+            .filter_map(|name| Some(files.get((*name)?)?.size))
+            .filter(|size| *size <= MOST_BYTES)
+            .collect();
+        let all: u64 = sizes.iter().sum();
+        if all > MOST_BYTES {
+            return Err(DocumentError::Edits(format!(
+                "these edits are in {} files with {} together, and one change opens at most {}: make several changes",
+                sizes.len(),
+                size_in_words(all),
+                size_in_words(MOST_BYTES)
+            )));
+        }
     }
     let mut done = DocumentChanged {
         artifact: artifact.clone(),
@@ -331,8 +364,7 @@ fn put_text(
         Body::Table(table) => {
             *table = edited(edited_words, table, old).ok_or(DocumentError::NoTable)?;
         }
-        // Someone else has to say that this is good data.
-        Body::Json(_) => return Err(DocumentError::NoWords("data in JSON".into())),
+        Body::Json(_) => return Err(DocumentError::OnlyRead("data in JSON")),
         Body::File(_) | Body::Folder(_) => put_file(done, file, edited_words.text.clone().into_bytes()),
     }
     Ok(())
@@ -387,13 +419,14 @@ fn change_office(
         whole => DocumentError::Office(whole),
     })?;
     put_file(done, file, changed.bytes);
-    done.notes.extend(changed.notes);
+    let mut notes = changed.notes;
     if changed.results_removed > 0 {
-        done.notes.push(format!(
+        notes.push(format!(
             "{} formulas have no result until Excel opens the file and calculates it",
             changed.results_removed
         ));
     }
+    done.notes.extend(notes.into_iter().map(|says| DocumentNote { file: file.map(str::to_owned), says }));
     let one = |place: office::ChangedPlace| {
         let words = |content: Option<office::Content>| content.map(|content| cut(&content.to_string()));
         (place.place.to_string(), words(place.before), words(place.after))

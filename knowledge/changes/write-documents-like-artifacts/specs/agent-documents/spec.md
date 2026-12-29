@@ -21,6 +21,18 @@ An agent SHALL be able to read, put in and change a document with the same three
 - **WHEN** one of two edits names words that are not there
 - **THEN** nothing is written, and the answer names the edit and the nearest place
 
+#### Scenario: Many files in one change
+- **WHEN** the files that one change names have more than 64 MB together
+- **THEN** none of them is opened, nothing is changed, and the answer says to make several changes
+
+#### Scenario: Notes on two files
+- **WHEN** one change sets cells in two workbooks of a folder
+- **THEN** each note, such as on formulas without a result, names its file
+
+#### Scenario: A page in JSON
+- **WHEN** an agent edits the words of a page in JSON
+- **THEN** it is refused, and the answer says that the page can be read in parts, but only be put in again as a whole
+
 ### Requirement: Nobody writes over a newer version
 A change MUST name the version that was read. If there is a newer one, nothing SHALL be written, and the answer SHALL say what changed since.
 

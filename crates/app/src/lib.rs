@@ -34,8 +34,8 @@ pub use author::author_from;
 pub use change::Prepared;
 pub use csv::{from_csv, to_csv};
 pub use documents::{
-    Bring, CardPart, DocumentCard, DocumentChange, DocumentChanged, DocumentError, NewFile, PartText,
-    change_document, document_card, document_part,
+    Bring, CardPart, DocumentCard, DocumentChange, DocumentChanged, DocumentError, DocumentNote, NewFile,
+    PartText, change_document, document_card, document_part,
 };
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report, UnfitValue};
