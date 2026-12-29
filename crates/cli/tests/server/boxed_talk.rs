@@ -484,29 +484,26 @@ fn after_five_sessions_without_a_result_it_stops_by_itself() {
 }
 
 /// Scenario: agent-messages: A person says no while it is stopped
-/// Scenario: agent-messages: A no without a reason
 /// Scenario: agent-messages: A question to a tool comes in between
 #[test]
 fn an_agent_hears_of_a_no_once_and_does_not_start_for_it() {
     let world = with_page(
-        "push('Done') if place else before or [tool('push', {'documents': [{'key': key, 'title': 'T', 'markdown': '410 pots'}]}) \
-         for key in ('reports/may', 'reports/june')]",
+        "push('Done') if place else 'new task' in prompt and tool('push', {'held': held, 'done': True, 'note': 'Done', \
+         'documents': [{'key': 'reports/may', 'title': 'May', 'markdown': '410 pots'}]})",
     );
-    words(&world, "Write both reports", false);
+    let at = assign(&world);
     world.run();
-    assert_eq!(prompts(&world).len(), 1);
+    assert_eq!((prompts(&world).len(), &task(&world, &at)["state"]), (1, &json!("done")));
 
     write(&world, &json!({"stop": {}}));
-    for (key, text) in [("reports/may", "Too long.\n\nheld: {}"), ("reports/june", "")] {
-        let no = json!({"key": key, "saw": 1, "act": "refuse", "text": text});
-        world.shop.server.post(&world.shop.ana, "/v1/team/review", &no).is(200);
-    }
+    let no = json!({"key": "reports/may", "saw": 1, "act": "refuse", "text": "Too long.\n\nheld: {}"});
+    world.shop.server.post(&world.shop.ana, "/v1/team/review", &no).is(200);
     world.run();
     assert!(talk(&world)["halted"].is_object(), "it stays stopped");
     write(&world, &json!({"go_on": {}}));
     world.run();
     assert_eq!(prompts(&world).len(), 1, "a no starts nothing");
-    assert_eq!(talk(&world)["messages"].as_array().unwrap().len(), 3, "a no is no message");
+    assert_eq!(talk(&world)["messages"].as_array().unwrap().len(), 2, "a no is no message");
 
     // A question to a tool has a session of its own, so it neither tells nor uses up the no.
     world.ask();
@@ -528,7 +525,6 @@ fn an_agent_hears_of_a_no_once_and_does_not_start_for_it() {
         "{}",
         heard[2]
     );
-    assert!(heard[2].contains("- `reports/june`, version 1, by `people/ana`\n"), "{}", heard[2]);
     assert!(
         !heard[3].contains("reports/may") && !heard[4].contains("reports/may"),
         "it is told once: {heard:?}"

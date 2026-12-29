@@ -893,6 +893,16 @@ pub fn halted(talk: Option<&Messages>, folder: &Path, name: &Key) -> Option<Stri
 mod tests {
     use super::*;
 
+    /// Scenario: agent-messages: A no without a reason
+    #[test]
+    fn a_no_without_a_reason_names_only_the_page() {
+        let no = json!({"key": "reports/june", "version": 2, "title": "June", "by": "people/ana",
+            "at": "2026-02-06T10:00:00Z", "words": ""});
+        let said = refused_words(&[serde_json::from_value(no).unwrap()]);
+        assert!(said.ends_with("\n\n- `reports/june`, version 2, by `people/ana`\n"), "{said}");
+        assert!(said.contains("people refused this work of yours") && !said.contains('>'), "{said}");
+    }
+
     #[test]
     fn a_claim_is_as_long_as_the_work_and_never_longer_than_an_hour() {
         for (seconds, minutes) in [(1, 1), (60, 1), (61, 2), (3_600, 60), (14_400, 60)] {
