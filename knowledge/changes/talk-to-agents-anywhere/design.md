@@ -38,7 +38,7 @@ So all of it has a home, an author, a time and a rule for who may read it. **Wha
 
 **It would have been a real leak on the day the first page can be closed,** which is `keep-one-tree`. So this has to be in before the server sets a wall. Both places are needed: the check at the question tells the person, and the check at the inbox and the claim holds if the page is closed after the question was asked. Then the question waits, and the person is told why (0.4, not built).
 
-**Still open, for the test over every way in of `keep-one-tree` (5.4):** the `inputs` of a task are not among the places that `sees` looks at, so a job can still name the key of a closed page that way. And `queried` in `querying.rs` and the answer of a person in `claiming.rs` do not ask `sees`.
+**Many other doors do not ask yet,** first of all the plain reads of the store and `renew`. `verification.md` has the list. They belong to `keep-one-tree`, 5.3 to 5.8, and no wall may be set before.
 
 ## The box
 

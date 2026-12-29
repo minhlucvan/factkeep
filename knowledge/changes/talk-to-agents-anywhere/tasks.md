@@ -10,6 +10,7 @@ First, and by itself. It changes nothing that people see, because no page can be
 - [x] 0.2 A thread, a reply and `question_ask` refuse an agent that may not read the page, with the words for a person. `question_ask` refuses a person who may not read it, as if there were no such page
 - [x] 0.3 The inbox and the claim ask `sees`, for each task and not only for questions. Whoever names the task by its key hears the same as if there were none
 - [ ] 0.4 The person who asked sees why the question waits, if its page was closed afterwards. People see this, so it comes with the box
+- [ ] 0.5 `renew` asks `sees` too, so that a claim that is over gives nothing there either. Red first
 
 ## 1. Read what was said
 
