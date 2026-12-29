@@ -242,7 +242,12 @@ fn a_browser_has_the_right_of_each_space() {
         .chain(page.split("href=\""))
         .filter_map(|part| part.strip_prefix('/')?.split_once('"').map(|(name, _)| name))
         .collect();
-    assert!(parts.len() >= 5, "{parts:?}");
+    for (start, end) in [("built/main-", ".js"), ("built/main-", ".css"), ("icon", ".svg")] {
+        assert!(
+            parts.iter().any(|part| part.starts_with(start) && part.ends_with(end)),
+            "{start}{end}: {parts:?}"
+        );
+    }
     for part in parts {
         get(&server, &both, &format!("/{part}")).is(200);
         assert_ne!(server.ask("GET", &format!("/{part}"), &[], b"").status, 200, "a stranger gets {part}");

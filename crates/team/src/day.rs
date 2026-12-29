@@ -54,7 +54,7 @@ impl<S: Store> Team<S> {
 
     /// A value has no title, so each of these gets what its writer said of it. The index does not hold those words, and they
     /// are read for what is shown.
-    pub(crate) async fn name_values(&self, mut shown: Vec<(&Key, &mut String)>) -> Result<(), Error> {
+    pub async fn name_values(&self, mut shown: Vec<(&Key, &mut String)>) -> Result<(), Error> {
         {
             let index = self.index();
             shown.retain(|(key, _)| !key.as_str().starts_with("sys/") && index.title(key).is_none());

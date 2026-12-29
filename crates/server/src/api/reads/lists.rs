@@ -476,6 +476,13 @@ fn first<T>(
     Ok(Few { complete: next.is_none(), next, list, total })
 }
 
+/// The same list, with what its writer said of each value for its title. Only for what is given out, because each is read.
+fn titled(caller: &Caller, mut few: Few<NeedsYes>) -> Result<Few<NeedsYes>, Refused> {
+    let shown = few.list.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect();
+    block_on(caller.workspace.team.name_values(shown))?;
+    Ok(few)
+}
+
 /// The last entry of one of these lists.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -514,6 +521,8 @@ pub(crate) async fn today(
         if is_first {
             read.mandates = day.mandates;
             read.sample = day.sample.into_iter().take(SAMPLE).collect();
+            let shown = read.sample.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect();
+            block_on(team.name_values(shown))?;
         }
         if is_first || matches!(last, Some(LastOfDay::Stopped(..))) {
             let is_later = |one: &NeedsYes| match &last {
@@ -521,8 +530,10 @@ pub(crate) async fn today(
                 _ => true,
             };
             let place = |one: &NeedsYes| LastOfDay::Stopped(one.at, one.what.key.clone());
-            read.stopped =
-                Some(first(&question, day.stopped, most, is_later, place)?.named(caller, needs_yes)?);
+            read.stopped = Some(
+                titled(caller, first(&question, day.stopped, most, is_later, place)?)?
+                    .named(caller, needs_yes)?,
+            );
         }
         if is_first || matches!(last, Some(LastOfDay::Yes(..))) {
             let is_later = |one: &NeedsYes| match &last {
@@ -530,7 +541,10 @@ pub(crate) async fn today(
                 _ => true,
             };
             let place = |one: &NeedsYes| LastOfDay::Yes(one.at, one.what.key.clone());
-            read.yes = Some(first(&question, day.yes, most, is_later, place)?.named(caller, needs_yes)?);
+            read.yes = Some(
+                titled(caller, first(&question, day.yes, most, is_later, place)?)?
+                    .named(caller, needs_yes)?,
+            );
         }
         if is_first || matches!(last, Some(LastOfDay::Own(..))) {
             let is_later = |one: &NeedsYes| match &last {
@@ -538,7 +552,10 @@ pub(crate) async fn today(
                 _ => true,
             };
             let place = |one: &NeedsYes| LastOfDay::Own(one.at, one.what.key.clone());
-            read.own = Some(first(&question, day.own, most, is_later, place)?.named(caller, needs_yes)?);
+            read.own = Some(
+                titled(caller, first(&question, day.own, most, is_later, place)?)?
+                    .named(caller, needs_yes)?,
+            );
         }
         if is_first || matches!(last, Some(LastOfDay::Mine(..))) {
             let is_later = |one: &WaitsForMe| match &last {
