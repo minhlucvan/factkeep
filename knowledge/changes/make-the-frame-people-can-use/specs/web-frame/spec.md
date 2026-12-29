@@ -114,10 +114,15 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person looks at Today
 - **THEN** its row says who did it and "88 % → 61 %"
 
+#### Scenario: A row keeps its reason
+- **GIVEN** a report that an agent finished, which goes to Trials with a yes, and a price that a mandate left to a person
+- **WHEN** the person reads Today, and the details of both come a moment later
+- **THEN** the row of the report reads as before, with where it goes. The row of the price still says why it waits, and what changed is added behind that
+
 #### Scenario: A page that nobody approved was changed
 - **GIVEN** a page that a person wrote and nobody approved, and that an agent changed
 - **WHEN** the person looks at Today, and opens it there
-- **THEN** its row says "changed" and not "a new page", and the open page says that it was there before. A draft is a new page until a yes puts it somewhere
+- **THEN** its row says that it was changed and not "a new page", and the open page says that it was there before. A draft is a new page until a yes puts it somewhere
 
 #### Scenario: Going through what waits
 - **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages

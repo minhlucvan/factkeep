@@ -5,7 +5,7 @@ import { stepsWith } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { many, nameOf } from "../words.ts";
 import type { OneThing } from "./going.ts";
-import { askRow, mineRow, pageOfSteps, yesRow } from "./rows.ts";
+import { askRow, inSentences, mineRow, pageOfSteps, yesRow } from "./rows.ts";
 
 /** One thing that waits, as a row says it: its name, who made it, what happened, and where all of it stands. */
 export type ThingRow = { name: string; look: Look; who: string | null | undefined; says: string; to: string | undefined };
@@ -19,7 +19,7 @@ export function useRowOf(thing: OneThing): ThingRow {
   const { one: listed } = usePlace(key ?? null);
   if (thing.is === "mine") {
     const { name, look, says, to } = mineRow(thing.one);
-    return { name, look, who: null, says: says.join(". "), to };
+    return { name, look, who: null, says: inSentences(says), to };
   }
   if (thing.is === "alike") {
     const { by, properties, of } = thing.one;
@@ -33,5 +33,5 @@ export function useRowOf(thing: OneThing): ThingRow {
     return { name: thing.one.title, look, who: thing.one.for, says: `${thing.one.for ? nameOf(thing.one.for) : "An agent"} asks you something`, to };
   }
   const { name, look, says, to } = yesRow(key && listed?.page ? { ...thing.one, looks: { [key]: listed.page } } : thing.one, me.name, key);
-  return { name, look, who: thing.one.by, says: says.join(". "), to };
+  return { name, look, who: thing.one.by, says: inSentences(says), to };
 }
