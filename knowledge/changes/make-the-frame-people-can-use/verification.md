@@ -45,6 +45,10 @@ vitest app/questions.test.ts app/thing   Error: Cannot find module './rules.ts'
 
 Later, yesterday and a task for today: `laterDays` and `dayBefore` were no functions, 2 failed and 21 passed.
 
+No red run was made for the server tests of this step: one app at every address, the page for an address that leads nowhere, and
+values by their words (`web.rs`, `day.rs`, `control.rs`). It would have needed a second build of the server. What was seen before the
+change, in the running program: `/` showed the board of before, `/settings` showed JSON, and Today said "Black krim".
+
 For the tests of part 1 no red run was kept: they were written beside the code.
 
 ## Green
