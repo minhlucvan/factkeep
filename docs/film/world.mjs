@@ -3,6 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import fernhill from './companies/fernhill.mjs';
 import { teams } from './teams.mjs';
 
 export const W = ms => new Promise(go => setTimeout(go, ms));
@@ -16,6 +17,7 @@ export async function until(what, find, time = 30000) {
 }
 
 /** All that the script may do as an agent, beside reading. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
+const notes = { fernhill };
 const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest'].map(act => '/v1/do/' + act);
 
 export class World {
@@ -64,7 +66,7 @@ export class World {
   async make(isIn = true) {
     fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
     const { person, space, folder, parts, asks, never } = this.team, agents = { ...this.team.agents, ...(this.boxed && this.team.boxed) };
-    fs.cpSync(path.join(import.meta.dirname, 'companies', folder), this.company, { recursive: true });
+    for (const [at, text] of Object.entries(notes[folder])) { const file = path.join(this.company, at); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); }
     this.start('new', this.dir + '/team');
     const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));
     const made = await fetch(this.at + '/begin', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: this.at }, body: new URLSearchParams({ code, name: person, space }), redirect: 'manual' });

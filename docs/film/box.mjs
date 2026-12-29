@@ -8,7 +8,7 @@ const HERE = path.join(import.meta.dirname, 'box'), BUNDLE = 'plugins/dsh';
 
 /** Puts the agent `name` on a runner, and starts it. */
 export async function box(world, name) {
-  const agent = 'agents/' + name, admin = { FACTKEEP_AGENT: 'agents/admin' }, mac = { FACTKEEP_AGENT: 'agents/mac' }, place = world.dir + '/box', settings = world.dir + '/home/.config/factkeep/runner.toml';
+  const agent = 'agents/' + name, admin = { FACTKEEP_AGENT: 'agents/admin' }, mac = { FACTKEEP_AGENT: 'agents/mac' }, place = world.dir + '/box', settings = path.join(world.dir, 'home', '.config', 'factkeep', 'runner.toml');
   // The runner lets the agent read the folder of its program. So that one is apart from the home folder and all else.
   const program = place + '/stand-in', kit = place + '/dsh'; for (const at of [program, kit]) { fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(at + '/lock.json', '{}\n'); }
   fs.copyFileSync(HERE + '/stand-in', program + '/stand-in'); fs.chmodSync(program + '/stand-in', 0o700); fs.copyFileSync(HERE + '/plugin.toml', kit + '/plugin.toml');

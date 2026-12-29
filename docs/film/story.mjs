@@ -1,4 +1,4 @@
-// The films of the README, one job each, as in SCRIPT.md. All of them happen in the invented vault in companies/fernhill. What an
+// The films of the README, one job each, as in SCRIPT.md. All of them happen in the invented vault in companies/fernhill.mjs. What an
 // agent does is written here, because no model is there to find the words, and it goes to the server with the login of that agent.
 import { box } from './box.mjs';
 
@@ -89,7 +89,7 @@ export const flows = [
         play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.6, words: 'Each note is a page, and the links work.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/notes/customers/north-quay-marina'); await o.see('Ruth Ellery'); },
-        play: async o => { await o.w(800); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); await o.w(700); } },
+        play: async o => { await o.w(800); await o.mouse({ css: 'main .men', has: 'Offer for North Quay' }); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); await o.w(700); } },
       { seconds: 2, words: 'And this is how they belong together.',
         before: async o => { await o.open('/graph'); await o.see(' things, '); await o.W(1200); }, play: async o => { await o.w(1500); await o.still(); } },
       { seconds: 2.8, words: '“Sort my inbox notes and link them.”',
@@ -136,7 +136,7 @@ export const flows = [
         play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.4, words: 'Each note is a page, with its links.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
-        play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); } },
+        play: async o => { await o.w(700); await o.mouse({ css: 'main .men', has: 'Offer for North Quay' }); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); } },
     ] },
 
   { id: 'inbox', side: ['Customers', 'Inbox', 'Suppliers'], first: 'Keep it in order.', who: 'You say: “Sort my inbox notes and link them to what we have.”', last: 'Your inbox is empty.', note: NOTE,
@@ -192,6 +192,8 @@ export const flows = [
       { seconds: 4, words: 'You ask on the page of the customer.',
         play: async o => { await o.w(400); await o.press({ css: 'input[aria-label="Add a comment"]' }, 100); await o.type('@keeper what did we promise them?', 30); await o.still(); await o.key('Enter'); await o.w(400); } },
       { seconds: 4.4, words: 'The answer names the pages it is from.', face: true,
+        // The small message of the app would lie over the answer.
+        before: o => o.until('the small message to go', () => o.fr(`return !document.body.innerText.includes('keeper is asked.')`)),
         play: async o => {
           const { world } = o, { held } = await world.does('keeper', 'task.claim', {}), of = async key => ({ key, version: (await world.newest(key)).version });
           await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });

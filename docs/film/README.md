@@ -22,7 +22,7 @@ A GIF is at most 2 MB, and `main` 3 MB. The program tries fewer colours and fewe
 
 ## The invented company
 
-`companies/fernhill` is a folder of 34 notes, as a small company would have it: an inbox, customers, suppliers, prices, meetings, processes and decisions, with links between them. Fernhill makes sensors that tell the owner of a boat when water comes in. All films happen there. `teams.mjs` names its agents.
+`companies/fernhill.mjs` holds a folder of 34 notes, as a small company would have it: an inbox, customers, suppliers, prices, meetings, processes and decisions, with links between them. Fernhill makes sensors that tell the owner of a boat when water comes in. All films happen there. `teams.mjs` names its agents.
 
 ## What is played
 
