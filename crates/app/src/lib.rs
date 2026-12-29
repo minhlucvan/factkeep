@@ -7,6 +7,8 @@ mod any_store;
 mod ask;
 mod author;
 mod change;
+mod csv;
+mod documents;
 mod edge;
 mod error;
 mod kinds;
@@ -21,6 +23,7 @@ mod settings;
 mod shapes;
 mod surfaces;
 mod words;
+mod yeses;
 
 use std::sync::Arc;
 
@@ -30,6 +33,12 @@ pub use any_store::{Address, AnyStore};
 pub use ask::is_shown;
 pub use author::author_from;
 pub use change::Prepared;
+pub use csv::{from_csv, to_csv};
+pub use documents::{
+    Bring, CardPart, DocumentCard, DocumentChange, DocumentChanged, DocumentDiffers, DocumentError,
+    DocumentNote, NewFile, PartText, change_document, document_card, document_part, is_office, look_for_keys,
+    look_for_new_keys, unseen_files, what_differs,
+};
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report, UnfitValue};
 pub use factkeep_core::{in_words, near, nearest, plain};
@@ -39,13 +48,14 @@ pub use kinds::{PageUnfit, fits_their_kinds, has_of_kind, kinds_of_pages, text_o
 pub use locks::unlocked;
 pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system_clock};
 pub use scopes::{Grip, in_scope, worker};
-pub use settings::with_settings;
+pub use settings::{with_settings, without_setting};
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};
+pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
 
 /// The facts of one store, seen through one view.
 ///

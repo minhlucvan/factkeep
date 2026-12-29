@@ -165,7 +165,7 @@ function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }:
     <Table
       name={group.name === null ? title : titleOf({ rows }, group.name)}
       first="Name"
-      columns={columns.map((one): TableColumn => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isNumber: one.kind === "number" }))}
+      columns={columns.map((one): TableColumn => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isNumber: one.kind === "number", unit: one.unit }))}
       heading={(one, inside) => {
         const column = columnAt(one.id);
         return column ? heading(column, inside) : inside;

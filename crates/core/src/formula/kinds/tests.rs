@@ -289,3 +289,38 @@ fn a_check_asks_only_its_own_page() {
         assert!(why.contains("“It is right.”") && why.contains(says), "{holds}: {why}");
     }
 }
+
+/// Scenario: computed-values: Pages from before a check
+#[test]
+fn a_kind_that_was_wrong_before_can_still_be_changed() {
+    let (variety, batch) = (key("types/variety"), key("types/batch"));
+    let kept = json!({"id": "v-6", "name": "Kept", "field": "kept", "from": kept(json!({}))});
+    let was = varieties(std::slice::from_ref(&kept));
+    fn kind<'a>(key: &'a Key, called: &'a str, properties: &'a [Property]) -> KindOf<'a> {
+        KindOf { key, called, properties, checks: &[] }
+    }
+    let anew = |now: &[Property], others: &[KindOf<'_>]| {
+        settled_anew(kind(&variety, "Variety", &was), kind(&variety, "Variety", now), others)
+    };
+    // The batches are gone. Another name is still possible, and nothing is settled anew.
+    let mut named = was.clone();
+    named[0].name = Some("In stock".into());
+    assert_eq!(anew(&named, &[]), Ok(None));
+    let good = json!({"id": "v-7", "name": "Good", "field": "good", "formula": "Stock * 2"});
+    assert!(anew(&varieties(&[kept, good]), &[]).unwrap_err().contains("types/batch"));
+    let batches = batches();
+    assert!(anew(&named, &[kind(&batch, "Batch", &batches)]).unwrap().is_some());
+}
+
+/// Scenario: computed-values: A property gets another name
+#[test]
+fn people_read_names_where_programs_read_ids() {
+    let has = varieties(&[]);
+    assert_eq!(formula_in_words("{v-1} * {v-2} / 100", &has), "Stock * Germination / 100");
+    assert_eq!(formula_in_words("{gone} * 2", &has), "{gone} * 2", "it stays as it is");
+    let from = |more: Value| serde_json::from_value(kept(more)).unwrap();
+    let said = |more: Value| added_in_words(&from(more), "Batch", &batches());
+    assert!(said(json!({})).starts_with("the sum of Weight of each Batch that leads here in "));
+    let only = json!({"only": {"property": "b-3", "test": "is", "value": "Sent"}});
+    assert!(said(only).ends_with(", but not of all of them"));
+}

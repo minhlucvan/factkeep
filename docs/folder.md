@@ -71,7 +71,7 @@ Nothing was sent. A person reads it, and says yes or no, at http://127.0.0.1:460
 After the yes: factkeep folder sync shop
 ```
 
-`--part` names a folder or a file, and the key that its pages go below. `--out 'notes/raw=raw data'` leaves something out inside a part, and says why. Anything that no part names stays here, such as `private` above.
+`--part` names a folder or a file, and the key that its pages go below. `--out 'notes/raw=raw data'` leaves something out inside a part, and says why. Anything that no part names stays here, such as `private` above. Excel, Word and PowerPoint files stay here too, unless you add [`--office`](#excel-word-and-powerpoint-files).
 
 ## 4. A person says yes
 
@@ -174,6 +174,21 @@ If a person says that this is right, run `factkeep folder sync shop --anew`, on 
 
 With each round the program tells the server which pages are not the same as their file, which files have the approved text while a newer one has no yes, and which have a text that nobody approved. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
 
+### Excel, Word and PowerPoint files
+
+They come in only under a rule that says so. Hand it in with `--office` and all the parts, because each new rule is a whole one:
+
+```sh
+factkeep folder suggest shop shop --part notes=notes --part CLAUDE.md=orders --office
+```
+
+The page of the rule tells the person that these files come in too, before they say yes. A yes to the rule of before does not count for this one.
+
+- **They go one way.** A changed file is a new version of its page. A change of the page never reaches the file.
+- **Each file is looked through for keys and passwords.** One in which something looks like that stays here. So does one that nobody can look into: with macros such as `.xlsm`, with a password, from before 2007 such as `.xls`, or with a part that Factkeep does not know. Pictures inside are [not looked at](limits.md).
+- **Update every program first:** the server, and each computer that keeps this folder in step. One from before 0.3 does not know such a rule. It stops keeping the folder in step and says that it must be updated.
+- **A new rule without `--office` stops it again.** What came in stays, and the files stay as they are.
+
 ## An Obsidian vault
 
 A vault is a folder of Markdown files, so all of this page holds for it. You keep it where it is, and go on writing in Obsidian.
@@ -190,7 +205,8 @@ A vault is a folder of Markdown files, so all of this page holds for it. You kee
 | Notes | Each is a page, with [the properties](kinds.md) at its top |
 | `.obsidian`, `.trash` and all else that begins with a dot | Stays on your computer |
 | Pictures: PNG, JPEG, GIF and WebP | Come in if they lie inside a part, up to 20 MB each, each as a page of its own. A note does not show them in the app: `![[teapot.png]]` stays as these words |
-| PDF, sound, film and Office files | Stay on your computer |
+| PDF, sound and film | Stay on your computer |
+| Excel, Word and PowerPoint files | Stay on your computer, unless the rule was handed in with [`--office`](#excel-word-and-powerpoint-files) |
 | Templates | Come in like any note, because nothing marks them. Leave their folder out |
 | A canvas | Comes in as a file of text, up to 2 MB, and not as a drawing. Its page has only a link that opens the file. A change in the app is not written back |
 | A block of code that a plugin runs, such as a query | Comes in as text. The app shows the code and not its result |
@@ -222,7 +238,7 @@ Also if the rule names it:
 
 - names that begin with a dot, what Git ignores, and links
 - files for keys and logins, and any text with something that looks like a key or a password
-- what is neither text nor a picture, and files that are too large
+- what is neither text nor a picture, and files that are too large. An Office file comes in only under [a rule that says so](#excel-word-and-powerpoint-files), and never with macros
 - names that some computer cannot have, such as `a:b.md`, and two names that differ only in capitals
 
 `look`, `sync` and `status` name each of them with the reason, and never show what is in it.

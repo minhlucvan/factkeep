@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Kind,
-    Page, Record, Review, Ruling, Stands, State, Status, Store, StoreError, Version, Write, views_of,
+    Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, FactId, Key,
+    Kind, Page, Record, Review, Ruling, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -169,7 +169,7 @@ fn an_unchanged_artifact_moves_meanwhile() {
 #[test]
 fn an_edit_never_goes_over_a_newer_version() {
     let edit = |old: &str, new: &str| {
-        let edits = vec![Edit { old: old.into(), new: new.into() }];
+        let edits = vec![Edit { old: old.into(), new: new.into() }.into()];
         Push { edits: vec![EditedPage { key: key("report"), saw: Version(1), edits }], ..nothing(None) }
     };
     at_every_call(
@@ -1353,4 +1353,50 @@ fn a_person_chooses_a_place_while_the_yes_is_skipped() {
             assert!(maker.commit < yes.commit, "a choice was written that nobody follows");
         },
     );
+}
+
+/// A task about a closed page appears while an agent names its key, which it can know from the reason. Whatever of it
+/// the index knows by then, the agent hears that there is none, also one that may only answer questions.
+#[test]
+fn a_task_about_a_closed_page_appears_meanwhile() {
+    let about = || NewTask { page: Some(key("shut")), reason: Some("issue 7".into()), ..new("count") };
+    let with_page = |world: &World<MemoryStore>| {
+        world
+            .push(&common::ana(), &Push { artifacts: vec![made("shut", None, "42 shops")], ..nothing(None) })
+            .unwrap();
+        world.get("shut").unwrap().id.unwrap()
+    };
+    let task = {
+        let world = in_memory();
+        with_page(&world);
+        world.assign(vec![about()]).remove(0)
+    };
+    let mut met = 0;
+    for (name, call) in
+        ["writer", "reader"].into_iter().flat_map(|name| (0..60).map(move |call| (name, call)))
+    {
+        let world = Arc::new(in_memory());
+        let shut = with_page(&world);
+        let handbook = [("AGENTS.md", "# reader"), ("agent.toml", "place = \"sees\"\n")];
+        let handbook =
+            Made { artifact: common::folder("reader", &handbook), ..made("agents/reader", None, "") };
+        world.push(&agent("admin"), &Push { artifacts: vec![handbook], ..nothing(None) }).unwrap();
+        world.judge("agents/reader", 1, Judged::Approve);
+        let act: Act = Box::new({
+            let world = Arc::clone(&world);
+            move || drop(world.assign(vec![about()]))
+        });
+        let between =
+            Arc::new(Between { store: Arc::clone(&world.store), act: Mutex::new(Some((call, act))) });
+        let may = move |who: &Who, page: &FactId| *page != shut || who.name.as_str() == "people/ana";
+        let team = with_files(&between, &world).with_walls(may);
+        let ask = ClaimAsk { task: Some(task.clone()), ..ClaimAsk::default() };
+        let got = block_on(team.claim(&agent(name), &ask));
+        assert!(
+            matches!(&got, Err(Error::NotFound(key)) if *key == task),
+            "{name}, before call {call}: {got:?}"
+        );
+        met += usize::from(between.act.lock().unwrap().is_none());
+    }
+    assert!(met >= 4, "the other one was hardly ever in between");
 }

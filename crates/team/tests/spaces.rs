@@ -39,7 +39,8 @@ fn a_person_approves_the_rule_of_a_folder<S: Store>(world: World<S>) {
     let part = Part { path: "Notes/Weekly".into(), to: key("notes"), files: 41 };
     let out = LeftOut { path: "raw".into(), why: "raw data".into() };
     let rule =
-        Folder { parts: vec![part], out: vec![out], held: None, kept_by: key("agents/admin") }.to_value();
+        Folder { parts: vec![part], out: vec![out], held: None, office: false, kept_by: key("agents/admin") }
+            .to_value();
     let admin = agent("admin");
     let sure = write(&world, &admin, RULE, rule.clone(), Status::Supported);
     assert!(matches!(sure, Err(Error::Forbidden { .. })), "{sure:?}");
@@ -73,7 +74,8 @@ fn nobody_writes_who_is_in_the_team<S: Store>(world: World<S>) {
 /// Approves a rule that names who keeps this folder in step.
 fn keep<S: Store>(world: &World<S>, rule: &str, by: &str) {
     let part = Part { path: "Notes".into(), to: key("notes"), files: 1 };
-    let value = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key(by) }.to_value();
+    let value =
+        Folder { parts: vec![part], out: Vec::new(), held: None, office: false, kept_by: key(by) }.to_value();
     let version = world.put(rule, Fact::new(value, Kind::Derived, Status::Proposed));
     world.judge(rule, version.0, Act::Approve);
 }
@@ -116,6 +118,7 @@ fn only_the_keeper_says_which_file_a_page_is<S: Store>(world: World<S>) {
         parts: vec![Part { path: "Notes".into(), to: key("notes"), files: 1 }],
         out: Vec::new(),
         held: None,
+        office: false,
         kept_by: key("agents/writer"),
     };
     write(&world, &writer, RULE, rule.to_value(), Status::Proposed).unwrap();

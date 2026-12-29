@@ -53,6 +53,7 @@ pub struct Team<S> {
     clock: Clock,
     files: Files,
     reader: Reader,
+    opener: Reader,
     keeper: Keeper,
     carers: Carers,
     approvers: Approvers,
@@ -77,6 +78,7 @@ impl<S: Store> Team<S> {
             clock,
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
+            opener: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
             carers: Arc::new(|_| Ok(None)),
             approvers: Arc::new(|_, _| Ok(true)),
@@ -102,6 +104,12 @@ impl<S: Store> Team<S> {
     /// bundles and no playbooks.
     pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
         Self { reader: Arc::new(read), ..self }
+    }
+
+    /// The same team, which reads whole documents with this function, by their SHA-256. Without it, no file is read or
+    /// changed in parts.
+    pub fn with_opener(self, open: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
+        Self { opener: Arc::new(open), ..self }
     }
 
     /// The same team, which keeps small files with this function. Without it, no words in a folder change with a yes.
@@ -151,6 +159,11 @@ impl<S: Store> Team<S> {
         (self.reader)(sha256)
     }
 
+    /// A file of a document, which can be large.
+    pub(crate) fn whole_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        (self.opener)(sha256)
+    }
+
     pub(crate) fn keep_file(&self, bytes: &[u8]) -> Result<(), String> {
         (self.keeper)(bytes)
     }
@@ -198,7 +211,8 @@ impl<S: Store> Team<S> {
             let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
             let (mut ready, mut ready_total) = (Vec::new(), 0);
             if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
-                for key in index.ready(who, place, now) {
+                let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
+                for key in index.ready(who, place, now).filter(seen) {
                     ready_total += 1;
                     if ready.len() < SHOWN {
                         ready.extend(line(key));
@@ -269,6 +283,7 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         self.look_up_decisions().await?;
         let mut doubted = self.doubts().await?;
+        let checks = self.checks_that_ask().await?;
         let (now, index) = (self.now(), self.index());
         let mut person = ForPerson { doubted_total: doubted.len(), ..ForPerson::default() };
         doubted.truncate(SHOWN);
@@ -276,6 +291,7 @@ impl<S: Store> Team<S> {
         // A change that a mandate stopped is told apart there, and waits for a yes all the same.
         let mut needs_yes: BTreeSet<Key> = index.needs_a_person().into_keys().collect();
         needs_yes.extend(index.stopped().into_iter().map(|one| one.what.key));
+        needs_yes.extend(checks.into_keys());
         person.needs_yes_total = needs_yes.len();
         for key in index.questions(now) {
             person.questions_total += 1;

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use crate::Error;
 use crate::disk::{Disk, hash};
 use crate::error::failed;
+use crate::looked::Looked;
 
 const NAME: &str = "index.json";
 const LOCK: &str = "lock";
@@ -50,6 +51,9 @@ pub(crate) struct Index {
     /// The mark of the folder that this file was made in. A copy elsewhere is not about the files there.
     #[serde(default)]
     pub mark: String,
+    /// What was found in Office files.
+    #[serde(default, skip_serializing_if = "Looked::is_empty")]
+    pub looked: Looked,
 }
 
 /// One version or move of a fact, so that it is known again. A number alone is not enough: after a backup was brought back,

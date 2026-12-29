@@ -155,6 +155,18 @@
   min-height: 38px;
   border-bottom: 1px solid var(--line);
 }
+.kind-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+/* Where there is little room, the buttons stand below the words. */
+.kind-check > .soft {
+  flex: 1 1 300px;
+  min-width: 0;
+}
 .kr > .i {
   flex: none;
   color: var(--soft);

@@ -185,6 +185,31 @@ fn the_rule_is_no_door_to_the_rest() {
     }
 }
 
+/// Scenario: agent-documents: Office files under a rule that says so
+#[test]
+fn office_files_come_in_with_a_yes_of_their_own() {
+    let world = World::agreed(&[("notes/plan.md", "one")]);
+    let book = include_bytes!("../../../office/tests/files/by-openpyxl.xlsx");
+    fs::write(world.company.join("notes/may.xlsx"), book).unwrap();
+    let held = world.sync()["held"]["notes/may.xlsx"].as_str().unwrap().to_owned();
+    assert!(held.contains("factkeep folder suggest --office"), "{held}");
+
+    let suggest = ["folder", "suggest", "shop", "company", "--part", "notes=notes", "--office"];
+    let shown = text(&world.keeper.run(&suggest));
+    assert!(shown.contains("Excel, Word and PowerPoint files come in too"), "{shown}");
+    assert_eq!(world.page(RULE)["fact"]["value"]["_folder"]["office"], true);
+    // The yes to the rule of before is no yes to this one.
+    assert_eq!(world.sync()["sent"], json!([]));
+    world.decide("approve", 2);
+    assert_eq!(world.sync()["sent"], json!(["notes/may.xlsx"]));
+    let file = &world.page("notes/may.xlsx")["fact"]["value"]["_artifact"]["body"]["file"];
+    assert!(file["media"].as_str().unwrap().contains("spreadsheet"), "{file}");
+
+    // Without the word, a rule says nothing of them, as before.
+    world.suggest(&["notes=notes"]);
+    assert_eq!(world.page(RULE)["fact"]["value"]["_folder"]["office"], Value::Null);
+}
+
 /// Scenario: folder-sync: The rule changes
 #[test]
 fn a_new_part_waits_for_a_yes() {

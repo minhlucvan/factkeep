@@ -1,7 +1,7 @@
 //! What is changed about a collection.
 
 use factkeep_contract::{
-    Author, Collection, FactId, FieldKind, Font, Frame, Key, Record, SavedView, Timestamp, Version,
+    Author, Collection, FactId, FieldKind, Font, Frame, FromPages, Key, Record, SavedView, Timestamp, Version,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -102,6 +102,29 @@ pub enum CollectionChange {
         #[serde(rename = "type")]
         kind: FieldKind,
     },
+    /// One more property of a kind whose values are worked out, so that nobody writes them.
+    AddWorkedOut {
+        /// What people read. Its word in the pages is made from it.
+        name: String,
+        /// Where its values come from. They also say its type and its unit.
+        how: WorkOut,
+    },
+    /// Where the values of a property of a kind come from. What pages say of it by hand stays in them and does not count.
+    WorkOut {
+        /// The property.
+        property: String,
+        /// Without it, people and agents write the values by hand again.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        how: Option<WorkOut>,
+    },
+    /// The unit of its numbers, such as `kg` or `EUR/h`. No value is converted.
+    Unit {
+        /// The property.
+        property: String,
+        /// Without it, they have none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+    },
     /// Whether a page needs it. It counts only in a kind.
     Needed {
         /// The property.
@@ -143,6 +166,17 @@ pub enum CollectionChange {
     },
     /// All views in their order. A new one has an empty id.
     Views(Vec<SavedView>),
+}
+
+/// Where a value comes from that nobody writes.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum WorkOut {
+    /// A formula of other properties of the same page, such as `Stock * Germination`. It names them by what people read,
+    /// in square brackets if there are several words, or by their ids in braces.
+    Formula(String),
+    /// A count, a sum, an average, the smallest or the largest over pages that lead to this one.
+    From(FromPages),
 }
 
 /// What came of a change, or would come of it.
@@ -204,12 +238,19 @@ impl CollectionChange {
             | Self::AddChoice { property, .. }
             | Self::RemoveChoice { property, .. }
             | Self::Choices { property, .. }
+            | Self::WorkOut { property, .. }
+            | Self::Unit { property, .. }
             | Self::Needed { property, .. }
             | Self::Limits { property, .. }
             | Self::LeadsTo { property, .. }
             | Self::Remove { property }
             | Self::BringBack { property } => Some(property),
-            Self::Put { .. } | Self::Page(_) | Self::Add { .. } | Self::Gives { .. } | Self::Views(_) => None,
+            Self::Put { .. }
+            | Self::Page(_)
+            | Self::Add { .. }
+            | Self::AddWorkedOut { .. }
+            | Self::Gives { .. }
+            | Self::Views(_) => None,
         }
     }
 }

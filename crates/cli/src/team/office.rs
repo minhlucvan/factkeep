@@ -15,12 +15,12 @@ use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, Answer, Ask, AskBrief, Assign, Assigned, BeginThread, BeginTry, Board,
     BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, Changes, ClaimAsk, Claimed, DecideTry, Decided,
-    DropBrief, GiveUp, HearMessage, Held, Inbox, Judge, Line, MandateList, Messages, MessagesAsk, NameResult,
-    Outbox, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
-    ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start,
-    Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads, ThreadsAsk, TipList, TipsAsk, TookBack,
-    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, TurnThread, UndoMandate,
-    Undone, Who, WithdrawTry, Work, WriteBrief, WriteMessage,
+    DocumentRead, DropBrief, GiveUp, HearMessage, Held, Inbox, Judge, Line, MandateList, Messages,
+    MessagesAsk, NameResult, Outbox, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed,
+    Queried, Query, ReadDocument, Reply, ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk,
+    SaidInThread, Skip, Stage, Start, Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads,
+    ThreadsAsk, TipList, TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered,
+    TryMandate, TryShown, TurnThread, UndoMandate, Undone, Who, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version, folder_of};
@@ -206,10 +206,12 @@ impl Office {
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
         let small = Files::seen(&files);
+        let whole = Files::seen(&files);
         let made = files.clone();
         let team = Team::new(Arc::clone(&store), clock)
             .with_files(move |_, value| seen.check(value))
             .with_reader(move |sha256| small.small(sha256))
+            .with_opener(move |sha256| whole.whole(sha256))
             .with_keeper(move |mut bytes| {
                 let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
                 let kept = Files::open(&made).and_then(|files| files.put(&mut bytes, None, size));
@@ -263,6 +265,15 @@ impl Office {
         match &self.side {
             Side::Here { team, who, .. } => block_on(team.outbox(who)).map_err(|error| refused(&error)),
             Side::There(client) => client.ask("/v1/team/outbox", &json!({})),
+        }
+    }
+
+    pub fn read_document(&self, ask: &ReadDocument) -> Answered<DocumentRead> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.read_document(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.ask("/v1/ask/document", ask),
         }
     }
 
@@ -1010,7 +1021,9 @@ impl Desk for Office {
 
     fn push(&self, push: &Push) -> Answered<Pushed> {
         match &self.side {
-            Side::Here { team, who, .. } => block_on(team.push(who, push)).map_err(|error| refused(&error)),
+            Side::Here { team, who, .. } => {
+                block_on(team.push_told(who, push)).map_err(|error| refused(&error))
+            }
             Side::There(client) => Self::ask_there(client, "push", push),
         }
     }

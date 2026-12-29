@@ -8,7 +8,7 @@ use factkeep_review::{
     ArtifactShown, Desk, Field, FieldChange, FieldValue, Leads, field, field_changes, fields,
     link_as_written, links,
 };
-use factkeep_team::shapes::Waiting;
+use factkeep_team::shapes::{Role, Waiting};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -36,6 +36,10 @@ pub(crate) struct Compared {
     /// link names them. A page that is not there, or that whoever asks may not read, is left out.
     #[serde(skip_serializing_if = "Option::is_none")]
     titles: Option<BTreeMap<String, String>>,
+    /// The files that nobody can look into for keys and passwords, or not in all of them. An empty name is the page
+    /// itself. Only whoever may approve is told.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unseen: Vec<String>,
 }
 
 /// One property that two versions of a page do not share.
@@ -65,7 +69,14 @@ pub(crate) fn asked(caller: &Caller, desk: &Desk<Guarded>, query: &str) -> Resul
         return Ok(None);
     };
     match block_on(desk.artifact(&key, version, since)) {
-        Ok(review) => named(caller, review).map(Some),
+        Ok(review) => {
+            let mut found = named(caller, review)?;
+            if caller.who.role >= Role::Approve && found.review.unreadable.is_none() {
+                let versions = history(caller, &key)?;
+                found.unseen = caller.workspace.team.unseen_in(at(&versions, found.review.version)?);
+            }
+            Ok(Some(found))
+        }
         Err(_) => Ok(None),
     }
 }
@@ -76,10 +87,10 @@ pub(crate) fn named(caller: &Caller, mut review: ArtifactShown) -> Result<Compar
     let new = at(&versions, review.version)?;
     let old = review.since.map(|since| at(&versions, since)).transpose()?;
     let (Some(text), Some(before)) = (text_of(new), old.map_or(Some(String::new()), text_of)) else {
-        return Ok(Compared { review, properties: None, titles: None });
+        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new() });
     };
     if review.too_large.is_some() {
-        return Ok(Compared { review, properties: None, titles: None });
+        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new() });
     }
     let (changes, is_all) = field_changes(&before, &text);
     if is_all && review.fields_first {
@@ -90,7 +101,7 @@ pub(crate) fn named(caller: &Caller, mut review: ArtifactShown) -> Result<Compar
     }
     let properties = properties(caller, &review.key, (&before, &text), changes)?;
     let titles = titles(caller, new, [&before, &text]);
-    Ok(Compared { review, properties: Some(properties), titles: Some(titles) })
+    Ok(Compared { review, properties: Some(properties), titles: Some(titles), unseen: Vec::new() })
 }
 
 /// The text of a page. What is something else has none.

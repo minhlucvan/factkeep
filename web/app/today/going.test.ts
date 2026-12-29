@@ -140,10 +140,10 @@ test("a row says in short what a yes changes", () => {
   expect(changeInShort({ before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("Other words");
   // The name and the unit are those that the page shows.
   const stock = { property: "stock", called: "Grams left", type: "number", unit: "g" };
-  expect(changeInShort({ before: 1, changes: [{ ...stock, before: "310", after: "140" }], more: 0 })).toBe("310 → 140 g");
-  expect(changeInShort({ before: 1, changes: [{ ...stock, after: "140" }], more: 0 })).toBe("Grams left: 140 g");
+  expect(changeInShort({ before: 1, changes: [{ ...stock, before: "310", after: "140" }], more: 0 })).toBe("310 → 140\u00a0g");
+  expect(changeInShort({ before: 1, changes: [{ ...stock, after: "140" }], more: 0 })).toBe("Grams left: 140\u00a0g");
   expect(changeInShort({ before: 1, changes: [{ ...stock, before: "310" }], more: 0 })).toBe("Grams left goes away");
-  expect([valueRead("310", stock), valueRead("true", { type: "check" }), valueRead(undefined, stock)]).toEqual(["310 g", "Yes", undefined]);
+  expect([valueRead("310", stock), valueRead("true", { type: "check" }), valueRead(undefined, stock)]).toEqual(["310\u00a0g", "Yes", undefined]);
   expect(changeInShort({ before: 1, changes: [{ property: "price", called: "price", after: "13.20" }], more: 0 })).toBe("Price: 13.20");
   expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
 });
@@ -192,7 +192,7 @@ test("the row of a page whose steps and text wait has both reasons, as sentences
 });
 
 test("what allows something is decided where all of it stands", () => {
-  expect((["agent", "folder", "mandate", "steps"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
+  expect((["agent", "folder", "mandate", "steps", "check"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
   expect((["page", "result", "playbook", "stopped"] as const).some((kind) => isElsewhere({ kind }))).toBe(false);
 });
 

@@ -77,7 +77,7 @@ fn no_way_takes_a_value_that_does_not_fit<S: Store>(world: World<S>) {
     is_refused(push(Some(1), BAD));
     is_refused(write(&world.team, "seeds/krim", Some(1), BAD));
     // One word of the page is changed.
-    let edit = |new: &str| Edit { old: "germination: 90".into(), new: new.into() };
+    let edit = |new: &str| Edit { old: "germination: 90".into(), new: new.into() }.into();
     let edited = |new| EditedPage { key: key("seeds/krim"), saw: Version(1), edits: vec![edit(new)] };
     let small = |new| Push { edits: vec![edited(new)], ..nothing(None) };
     is_refused(world.push(&ana(), &small("germination: 120")));

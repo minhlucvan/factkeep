@@ -493,7 +493,16 @@ fn one_yes_allows_the_work_and_nothing_that_decides() {
     assert_eq!((&after["model"], &after["permissions"]["deny"]), (&json!("x"), &json!(["Read(./.env)"])));
     let rules = allowed(&ana);
     assert_eq!(rules[0], "Bash(make *)");
-    for work in ["find *", "pull *", "push *", "assign *", "artifact put *", "login --as *", "start *"] {
+    for work in [
+        "find *",
+        "pull *",
+        "push *",
+        "assign *",
+        "artifact put *",
+        "artifact read *",
+        "login --as *",
+        "start *",
+    ] {
         assert!(rules.contains(&format!("Bash(factkeep {work})")), "{work}: {rules:?}");
     }
     // A rule with a star allows all that begins like it, and any other only itself.
@@ -505,6 +514,7 @@ fn one_yes_allows_the_work_and_nothing_that_decides() {
         "logout",
         "answer x",
         "review",
+        "artifact get x --into y",
         "artifact approve x",
         "artifact refuse x",
         "init --skills --allow-commands",

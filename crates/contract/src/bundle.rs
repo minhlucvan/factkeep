@@ -200,7 +200,17 @@ pub struct Mark {
     pub yes: Option<RuleYes>,
 }
 
-/// Who said yes to the rule of a kind, and when. It does nothing for what happened before.
+impl Mark {
+    /// Before the id of a check, so that no sentence of the kind can have the same name here.
+    pub const CHECK: &str = "check:";
+
+    /// The name of the mark that holds the yes to a check of a kind.
+    pub fn of_check(id: &str) -> String {
+        format!("{}{id}", Self::CHECK)
+    }
+}
+
+/// Who said yes to the rule or to a check of a kind, and when. It does nothing for what happened before.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleYes {

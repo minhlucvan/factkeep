@@ -335,6 +335,8 @@ FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one tas
 
 The agent has six tools for facts and eight for the team. [For agents](for-agents.md#over-mcp) lists them.
 
+It can also hand in or change a document [without a task](manual/push.md#without-a-task).
+
 Several copies can work with one key at once. Each claim belongs to the copy that made it.
 
 ## Your own program

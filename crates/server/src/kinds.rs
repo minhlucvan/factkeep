@@ -4,22 +4,24 @@
 pub(crate) mod changing;
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use factkeep_contract::{
-    At, Author, Collection, Face, FactId, FieldKind, GivenType, Key, KindRule, Mandate, Pointer, Property,
-    Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
+    At, Author, Collection, Face, FactId, FieldKind, FromPages, GivenType, Key, KindCheck, KindRule, Mandate,
+    Pointer, Property, Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gives, Ground, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf, face,
-    is_standard, kind_by_place, kind_rule_in_words, links, properties_of_folder, properties_of_page,
-    ready_sets, standard, type_of, unfit, with_standard,
+    ApprovedCheck, Field, FieldValue, Gives, Ground, KindOf, KindPage, Leads, Led, Link, Means, SaidBy,
+    Standard, Type, TypeOf, Worked, added_in_words, face, formula_in_words, is_standard, kind_by_place,
+    kind_rule_in_words, links, properties_of_folder, properties_of_page, ready_sets, settled_anew, standard,
+    type_of, unfit, with_standard, worked_values,
 };
 use factkeep_team::name_in_words;
 use factkeep_team::shapes::{
-    DoesStand, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks,
-    LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
+    CheckMeanwhile, CheckRests, DoesStand, KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage,
+    KindProperty, KindSet, KindShown, KindWorks, LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
 };
 use pollster::block_on;
 
@@ -183,7 +185,16 @@ impl Kinds {
 
     /// Each page that has a kind, with it.
     fn each(&self) -> impl Iterator<Item = (&Key, &Line, Type)> {
-        let means = |key: &Key| self.means(key);
+        // Thousands of pages name the same few kinds.
+        let known: RefCell<BTreeMap<Key, Means>> = RefCell::default();
+        let means = |key: &Key| {
+            if let Some(means) = known.borrow().get(key) {
+                return means.clone();
+            }
+            let means = self.means(key);
+            known.borrow_mut().insert(key.clone(), means.clone());
+            means
+        };
         let seen = self.known.pages.iter().filter(|(_, line)| line.whole.is_none());
         let ground = Ground { folders: Cow::Borrowed(&self.folders), gates: BTreeSet::new(), means: &means };
         let of = seen.filter_map(|(key, line)| {
@@ -241,6 +252,79 @@ impl Kinds {
         }
     }
 
+    /// Gives each worked-out thing of a kind its type and its unit, and names in formulas and checks their ids. Else it says
+    /// what cannot be. Whatever writes to the store asks the same again, so this is for a try, and to spare people the ids.
+    pub(crate) fn settle(
+        &self,
+        kind: &Key,
+        before: &Collection,
+        now: &mut Collection,
+    ) -> Result<(), Refused> {
+        let there = types(&self.known.pages).chain(self.standard.iter().map(|one| &one.key));
+        let others: BTreeSet<&Key> = there.filter(|key| *key != kind).collect();
+        let checks =
+            |kind: &Key| self.collection(Some(kind)).map(|one| &one.kind.checks[..]).unwrap_or_default();
+        let others: Vec<(&Key, String, Vec<Property>)> =
+            others.into_iter().map(|key| (key, self.name(key), self.at_now(self.properties(key)))).collect();
+        let others: Vec<KindOf<'_>> = others
+            .iter()
+            .map(|(key, called, properties)| KindOf { key, called, properties, checks: checks(key) })
+            .collect();
+        let (was, is, name) =
+            (self.at_now(before.properties.clone()), self.at_now(now.properties.clone()), self.name(kind));
+        let was = KindOf { key: kind, called: &name, properties: &was, checks: &before.kind.checks };
+        let is = KindOf { key: kind, called: &name, properties: &is, checks: &now.kind.checks };
+        let Some(settled) = settled_anew(was, is, &others).map_err(Refused::invalid)? else { return Ok(()) };
+        // The addresses of other kinds stay as they were written.
+        for (property, one) in now.properties.iter_mut().zip(settled.properties) {
+            (property.kind, property.unit, property.formula) = (one.kind, one.unit, one.formula);
+        }
+        now.kind.checks = settled.checks;
+        Ok(())
+    }
+
+    /// These properties with the addresses of now, for the kinds that they name.
+    fn at_now(&self, mut properties: Vec<Property>) -> Vec<Property> {
+        for property in &mut properties {
+            let from = property.from.as_mut().map(|from| &mut from.kind);
+            for to in property.to.iter_mut().chain(from) {
+                if let Means::Type(of) = self.meant(to) {
+                    to.key = of.at;
+                }
+            }
+        }
+        properties
+    }
+
+    /// The worked-out values of each page of a kind, by the ids of its properties.
+    ///
+    /// **They are for this reader alone.** All that these kinds know is what the reader may see, so nothing else counts
+    /// in a sum, also two sums below. Nothing of it is kept for the next question. Ask only [`Self::all`].
+    pub(crate) fn worked(&self, kind: &Key) -> WorkedByPage {
+        let there: BTreeSet<&Key> =
+            types(&self.known.pages).chain(self.standard.iter().map(|one| &one.key)).collect();
+        let kinds: Vec<(&Key, Vec<Property>)> =
+            there.into_iter().map(|key| (key, self.at_now(self.properties(key)))).collect();
+        let kinds: Vec<KindOf<'_>> = kinds
+            .iter()
+            .map(|(key, properties)| KindOf { key, called: "", properties, checks: &[] })
+            .collect();
+        let pages: Vec<(&Key, &Line, Type)> = self.each().collect();
+        let pages: Vec<KindPage<'_>> = pages
+            .iter()
+            .map(|(key, line, of)| KindPage { key, kind: &of.at, fields: &line.fields })
+            .collect();
+        // To read a link costs more than to follow it, and many pages have the same.
+        let read: RefCell<BTreeMap<String, Option<Link>>> = RefCell::default();
+        let leads = |page: &Key, word: &str| {
+            if !read.borrow().contains_key(word) {
+                read.borrow_mut().insert(word.to_owned(), links(word).pop_first().map(|(_, link)| link));
+            }
+            Some(self.led(page, read.borrow().get(word)?.as_ref()?)?.0.clone())
+        };
+        worked_values(kind, &kinds, &pages, &leads)
+    }
+
     /// What people call one page of a kind.
     pub(crate) fn name(&self, kind: &Key) -> String {
         let page = self.known.pages.get(kind).map(|line| line.title.clone());
@@ -290,7 +374,7 @@ impl Kinds {
     }
 
     /// A thing of a kind, as people see it.
-    fn thing(&self, one: &Property, unfit: usize) -> KindProperty {
+    fn thing(&self, one: &Property, all: &[Property], unfit: usize) -> KindProperty {
         KindProperty {
             id: one.id.clone(),
             name: one.called().to_owned(),
@@ -300,16 +384,41 @@ impl Kinds {
             min: one.min.clone(),
             max: one.max.clone(),
             to: self.leads_to(one),
+            unit: one.unit.clone(),
+            formula: one.formula.clone(),
+            from: one.from.as_ref().and_then(|from| self.added_from(from)),
+            says: self.comes_from(one, all),
             needed: one.needed,
             locked: false,
             unfit,
         }
     }
 
+    /// From which pages a value is added up, with the kind where it stands now. Nothing if the reader may not see it.
+    fn added_from(&self, from: &FromPages) -> Option<FromPages> {
+        let Means::Type(kind) = self.meant(&from.kind) else { return None };
+        if self.line(&kind.at).is_none() && self.standard_at(&kind.at).is_none() {
+            return None;
+        }
+        Some(FromPages { kind: Pointer { key: kind.at, ..from.kind.clone() }, ..from.clone() })
+    }
+
+    /// Where the values of a property come from, in words. `all` is what its kind has.
+    fn comes_from(&self, one: &Property, all: &[Property]) -> Option<String> {
+        if let Some(formula) = &one.formula {
+            return Some(formula_in_words(formula, all));
+        }
+        let Some(from) = self.added_from(one.from.as_ref()?) else {
+            return Some("added up from pages of a kind that you may not see, or that is gone".into());
+        };
+        Some(added_in_words(&from, &self.name(&from.kind.key), &self.properties(&from.kind.key)))
+    }
+
     /// The same on a page. It can come from the kind or from a folder.
     pub(crate) fn thing_of_page(&self, kind: Option<&Key>, one: &Property) -> KindProperty {
         let locked = kind.is_some_and(|kind| self.is_locked(kind, &one.id));
-        KindProperty { locked, ..self.thing(one, 0) }
+        let all = kind.map(|kind| self.properties(kind)).unwrap_or_default();
+        KindProperty { locked, ..self.thing(one, &all, 0) }
     }
 
     /// The kind that a property leads to, where it stands now.
@@ -343,6 +452,8 @@ pub(crate) struct OfPage {
     pub(crate) kinds: Kinds,
     pub(crate) kind: Option<Has>,
     pub(crate) led_here: Vec<LedHere>,
+    /// What is worked out for the page and for this reader, by the ids of its properties.
+    pub(crate) worked: BTreeMap<String, Worked>,
 }
 
 /// The pages of one kind that lead somewhere by one property.
@@ -367,8 +478,16 @@ pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Opti
     let Some(known) = soon_known(caller) else { return Ok(None) };
     let known = known.seen(|key| caller.may_see(key));
     let leading = leading(&known, page);
-    let kinds = Kinds::of(caller, known, leading.iter().map(|(key, _)| key).chain([page]))?;
+    let kinds = Kinds::of(caller, known.clone(), leading.iter().map(|(key, _)| key).chain([page]))?;
     let kind = kinds.kind(page, own);
+    let is_worked = |one: &Property| !one.removed && one.is_worked_out();
+    let worked = match &kind {
+        Some(has) if kinds.properties(&has.kind.at).iter().any(is_worked) => {
+            let all = Kinds::of(caller, known.clone(), known.pages.keys())?;
+            all.worked(&has.kind.at).remove(page).unwrap_or_default()
+        }
+        _ => BTreeMap::new(),
+    };
     let mut all: BTreeMap<(String, Key, String), Leading> = BTreeMap::new();
     for (key, words) in leading {
         let Some((key, line)) = kinds.known.pages.get_key_value(&key) else { continue };
@@ -402,7 +521,46 @@ pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Opti
         total,
     });
     let led_here = led_here.collect();
-    Ok(Some(OfPage { kinds, kind, led_here }))
+    Ok(Some(OfPage { kinds, kind, led_here, worked }))
+}
+
+/// The worked-out values of each page, by the ids of the properties.
+type WorkedByPage = BTreeMap<Key, BTreeMap<String, Worked>>;
+
+/// The fields of these pages with what is worked out for this reader in place of what they say of it themselves. Only pages
+/// of a kind with such a property are there. Where nobody can work a value out, the reason stands there.
+pub(crate) fn with_worked<'a>(
+    caller: &Caller,
+    known: &Arc<Known>,
+    pages: impl Iterator<Item = &'a Key>,
+) -> Result<BTreeMap<Key, Vec<Field>>, Refused> {
+    let is_worked = |one: &&Property| !one.removed && one.is_worked_out();
+    // Most spaces have none, and this looks only at the kinds.
+    let kinds = Kinds::of(caller, known.clone(), [])?;
+    if !types(&kinds.known.pages).any(|kind| kinds.properties(kind).iter().any(|one| is_worked(&one))) {
+        return Ok(BTreeMap::new());
+    }
+    let kinds = Kinds::of(caller, known.clone(), known.pages.keys())?;
+    let mut worked: BTreeMap<Key, (Vec<Property>, WorkedByPage)> = BTreeMap::new();
+    let mut all = BTreeMap::new();
+    for page in pages {
+        let Some(line) = kinds.known.pages.get(page) else { continue };
+        let Some(kind) = kinds.kind(page, &line.fields).map(|has| has.kind.at) else { continue };
+        let (properties, values) = worked.entry(kind.clone()).or_insert_with(|| {
+            let has: Vec<Property> =
+                kinds.properties(&kind).into_iter().filter(|one| is_worked(&one)).collect();
+            let values = if has.is_empty() { BTreeMap::new() } else { kinds.worked(&kind) };
+            (has, values)
+        });
+        let Some(values) = values.get(page) else { continue };
+        let is_own = |field: &&Field| !properties.iter().any(|one| one.has(&field.name));
+        let mut fields: Vec<Field> = line.fields.iter().filter(is_own).cloned().collect();
+        fields.extend(properties.iter().filter_map(|one| {
+            Some(Field { name: one.field.clone(), held: values.get(&one.id)?.as_written()? })
+        }));
+        all.insert(page.clone(), fields);
+    }
+    Ok(all)
 }
 
 /// The pages that name this one in a field, and in which ones. `known` is what whoever asks may see.
@@ -427,6 +585,30 @@ pub(crate) fn leading(known: &Known, page: &Key) -> Vec<(Key, Vec<String>)> {
         }
     }
     found
+}
+
+/// A check with how it stands, given those that hold the pages of its kind.
+fn shown_check(check: &KindCheck, has: &[Property], approved: &[ApprovedCheck]) -> KindCheckShown {
+    let approved = approved.iter().find(|one| one.check().id == check.id);
+    let mut shown = KindCheckShown {
+        says: formula_in_words(&check.holds, has),
+        stands: DoesStand::Waits,
+        meanwhile: None,
+        rests: None,
+        check: check.clone(),
+    };
+    match approved {
+        Some(ApprovedCheck::Holds(held)) if held.is_newest => shown.stands = DoesStand::Counts,
+        Some(ApprovedCheck::Holds(held)) => {
+            let says = formula_in_words(&held.check.holds, &held.properties);
+            shown.meanwhile = Some(CheckMeanwhile { words: held.check.words.clone(), says });
+        }
+        Some(ApprovedCheck::Rests { check, misses }) => {
+            shown.rests = Some(CheckRests { words: check.words.clone(), misses: misses.clone() });
+        }
+        None => {}
+    }
+    shown
 }
 
 /// What people call several pages of a kind. It knows English only, and leaves every other name as it is.
@@ -494,6 +676,10 @@ impl Kinds {
         };
         let ruled: Vec<Key> = keys.iter().filter(ruled).copied().cloned().collect();
         let mut stands = self.stands(caller, &ruled)?;
+        let has_checks =
+            |key: &&&Key| self.collection(Some(key)).is_some_and(|one| !one.kind.checks.is_empty());
+        let checked: Vec<Key> = keys.iter().filter(has_checks).copied().cloned().collect();
+        let held = block_on(caller.workspace.team.checks_now(&checked))?;
         let shown = |key: &Key| {
             let pages = pages.get(key).map(|all| &all[..]).unwrap_or_default();
             let properties = self.properties(key);
@@ -504,7 +690,7 @@ impl Kinds {
                 };
                 KindProperty {
                     locked: self.is_locked(key, &one.id),
-                    ..self.thing(one, pages.iter().filter(is_unfit).count())
+                    ..self.thing(one, &properties, pages.iter().filter(is_unfit).count())
                 }
             });
             let has: Vec<KindProperty> = has.collect();
@@ -525,6 +711,11 @@ impl Kinds {
                     (None, None) => KindFrom::Made(made.get(key).cloned().unwrap_or_default()),
                 },
                 has,
+                checks: said
+                    .checks
+                    .iter()
+                    .map(|check| shown_check(check, &properties, held.get(key).map_or(&[], |all| &all[..])))
+                    .collect(),
                 does: self.does(key, &said.does, &stands.remove(key).unwrap_or_default()),
                 works: said
                     .works

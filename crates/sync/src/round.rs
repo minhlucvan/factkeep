@@ -19,6 +19,7 @@ use crate::error::failed;
 use crate::ignored::Ignored;
 use crate::index::{Follows, Joining, Kept, Known, Last, Recent, Seen, Stood, What};
 use crate::judging::is_about;
+use crate::looked::Looked;
 use crate::moving::There;
 use crate::page::{Content, Files, is_a_text, is_gone, path_of};
 use crate::rule::{Approved, approved, rule_key};
@@ -209,25 +210,33 @@ fn newest_of(newest: Option<Stood>, records: &[Record]) -> Option<Stood> {
 pub(crate) fn read_all(
     disk: &Disk,
     walk: &Walk,
+    office: bool,
+    looked: &mut Looked,
     held: &mut BTreeMap<String, String>,
 ) -> BTreeMap<String, String> {
     let mut there = BTreeMap::new();
+    let mut seen = BTreeSet::new();
     for path in &walk.files {
         let why = match disk.read(path) {
             // The rules can get stricter with a newer program, so this looks at old files too.
-            Ok(Some(bytes)) => match held_content(path, &bytes) {
-                Some(why) => why.to_string(),
-                None => {
-                    there.insert(path.clone(), hash(&bytes));
-                    continue;
+            Ok(Some(bytes)) => {
+                let sha256 = hash(&bytes);
+                seen.insert(sha256.clone());
+                match looked.held(office, path, &bytes) {
+                    Some(why) => why,
+                    None => {
+                        there.insert(path.clone(), sha256);
+                        continue;
+                    }
                 }
-            },
+            }
             // It went away or was changed at this moment.
             Ok(None) => "it changed at this moment".into(),
             Err(error) => format!("it cannot be read: {error}"),
         };
         held.insert(path.clone(), why);
     }
+    looked.keep_only(|sha256| seen.contains(sha256));
     there
 }
 
@@ -329,7 +338,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     /// Gives `false` if the space has another history than the index. Then nothing was touched.
     async fn go(&mut self, ignored: &Ignored) -> Result<bool, Error> {
         let walk = self.disk.walk(&self.rule, ignored)?;
-        let there = read_all(&self.disk, &walk, &mut self.round.held);
+        let there =
+            read_all(&self.disk, &walk, self.rule.office, &mut self.kept.index.looked, &mut self.round.held);
         self.written_before(&walk, &there);
         let Some(mut unreadable) = self.news(&there).await? else { return Ok(false) };
         if !self.how.dry {

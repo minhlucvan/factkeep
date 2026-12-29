@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Block, Mark, Reviewed } from "../../client/shapes.ts";
 import { placeName } from "../words.ts";
-import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
+import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, officeSays, strangeIn, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
 
 const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
 
@@ -74,6 +74,23 @@ test("a newer rule of a folder says in words what is other, and never that nothi
   ]);
   expect(changesOf(was, was)).toEqual([]);
   expect(changesOf(was, { ...was, more: 1 } as FolderRule)).toEqual(["Something changed that this page has no words for. Read how it is stored"]);
+});
+
+/** Scenario: agent-documents: A person reads what the yes lets in */
+test("a rule that lets Office files in says so in plain words, before the yes and as a change", () => {
+  const was: FolderRule = { parts: [{ path: "notes", to: "notes", files: 14 }], kept_by: "agents/admin", held: [] };
+  const now: FolderRule = { ...was, office: true };
+  const yes = (rule: FolderRule) => meansOf({ key: "sys/folders/larkmoor", standing: "waiting" } as Reviewed, rule);
+  expect(officeSays(now)).toContain("Excel, Word and PowerPoint files come in too");
+  // The page above says the rest. Here it takes back "in both directions" for these files, and says nothing twice.
+  expect(yes(now)).toContain("in both directions. Office files go one way. Before your yes");
+  expect(yes(now)).not.toContain("come in too");
+  expect(officeSays(was)).toBeUndefined();
+  expect(yes(was)).not.toContain("Office");
+  expect(changesOf(was, now)).toEqual(["Excel, Word and PowerPoint files come in too"]);
+  expect(changesOf(now, was)).toEqual(["Excel, Word and PowerPoint files do not come in any more"]);
+  // The page knows the word, so it does not warn of it.
+  expect(strangeIn(now)).toEqual([]);
 });
 
 /// Scenario: web-frame: All that a yes covers stands before it

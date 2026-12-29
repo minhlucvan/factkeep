@@ -28,6 +28,7 @@ rustix = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
 factkeep-example.workspace = true
+factkeep-office.workspace = true
 factkeep-store-memory.workspace = true
 pollster.workspace = true
 tempfile.workspace = true

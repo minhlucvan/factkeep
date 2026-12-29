@@ -260,7 +260,7 @@ fn today_shows_the_work_that_waits_for_a_person() {
 }
 
 /// Writes what stands there now, for whoever wants to look at it.
-fn picture(tab: &mut Tab, name: &str) {
+pub(super) fn picture(tab: &mut Tab, name: &str) {
     if let Ok(folder) = std::env::var("FACTKEEP_PICTURES") {
         shot(tab, &folder, name, "light", "", "", "0");
     }

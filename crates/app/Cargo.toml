@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 factkeep-contract.workspace = true
 factkeep-core.workspace = true
+factkeep-office.workspace = true
 factkeep-store-memory.workspace = true
 factkeep-store-remote.workspace = true
 factkeep-store-sqlite.workspace = true

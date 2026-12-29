@@ -1,6 +1,8 @@
 //! What looks like a key in a text. It finds the usual ones and no more: a password in the middle of a sentence is not
 //! noticed.
 
+use std::collections::BTreeSet;
+
 use factkeep_contract::{Recipe, StoreError, Write};
 
 /// How keys of well known services begin, and how many letters follow at least.
@@ -69,10 +71,16 @@ const KEYS: &[&str] = &[
 /// What stands in a guide where the reader puts their own.
 const STAND_INS: &[&str] = &["your", "example", "xxxx", "****", "placeholder", "changeme", "…"];
 
+/// How the block of a key begins, and what its first line says of a private one.
+const BLOCK: &str = "-----BEGIN ";
+const PRIVATE: &str = "PRIVATE KEY";
+/// The first line of a key of PuTTY.
+const PUTTY: &str = "PuTTY-User-Key-File";
+
 /// Whether something in a text looks like a key or a password.
 pub fn looks_like_a_key(text: &str) -> bool {
-    (text.contains("-----BEGIN ") && text.contains("PRIVATE KEY"))
-        || text.contains("PuTTY-User-Key-File")
+    (text.contains(BLOCK) && text.contains(PRIVATE))
+        || text.contains(PUTTY)
         || STARTS.iter().any(|(start, length)| begins(text, start, |rest| run(rest, b"-_") >= *length))
         || begins(text, "sk-", |rest| run(rest, b"") >= 20)
         || ["AKIA", "ASIA"].iter().any(|start| begins(text, start, is_of_amazon))
@@ -83,6 +91,79 @@ pub fn looks_like_a_key(text: &str) -> bool {
         || begins(text, "://", names_a_login)
         || is_of_telegram(text)
         || text.lines().any(has_a_label)
+}
+
+/// The first line of a new text with something that looks like a key and that the old text had not. A key that stays, or
+/// moves, is none of them.
+///
+/// Most keys stand in one line. A block of a private key does not: if its body is another, it is another key, although its
+/// first line is the same.
+pub fn added_key(old: &str, new: &str) -> Option<usize> {
+    if !looks_like_a_key(new) {
+        return None;
+    }
+    let before: BTreeSet<&str> = keys(old).into_iter().map(|(_, key)| key).collect();
+    keys(new).into_iter().find(|(_, key)| !before.contains(key)).map(|(line, _)| line)
+}
+
+/// The lines of a very long text that say whether a key is in it, so that nobody has to hold all of it.
+#[derive(Debug, Default)]
+pub struct KeyLines {
+    kept: String,
+    /// How many lines after the start of a block still count.
+    left: usize,
+}
+
+impl KeyLines {
+    /// Takes the next line.
+    pub fn see(&mut self, line: &str) {
+        if [BLOCK, PRIVATE, PUTTY].iter().any(|start| line.contains(start)) {
+            self.left = LINES;
+        }
+        if self.left > 0 || looks_like_a_key(line) {
+            self.left = self.left.saturating_sub(1);
+            self.kept.push_str(line);
+            self.kept.push('\n');
+        }
+    }
+
+    /// What [`looks_like_a_key`] and [`added_key`] have to look at.
+    pub fn text(&self) -> &str {
+        &self.kept
+    }
+}
+
+/// How many lines the block of a large key has at most.
+const LINES: usize = 200;
+
+/// Each line with a key, or the block that begins there, with its number.
+fn keys(text: &str) -> Vec<(usize, &str)> {
+    // [`looks_like_a_key`] finds these two also if they stand in two lines, and nothing else.
+    let has_block = text.contains(BLOCK) && text.contains(PRIVATE);
+    let mut found = Vec::new();
+    let mut at = 0;
+    for (number, line) in text.split_inclusive('\n').enumerate() {
+        let rest = &text[at..];
+        if has_block && (line.contains(BLOCK) || line.contains(PRIVATE)) || line.contains(PUTTY) {
+            found.push((number + 1, block(rest)));
+        } else if looks_like_a_key(line) {
+            found.push((number + 1, line.trim_end()));
+        }
+        at += line.len();
+    }
+    found
+}
+
+/// A block from its first line to the one that ends it. One without an end has at most [`LINES`].
+fn block(text: &str) -> &str {
+    let mut end = 0;
+    for line in text.split_inclusive('\n').take(LINES) {
+        end += line.len();
+        if line.contains("-----END ") {
+            break;
+        }
+    }
+    text[..end].trim_end()
 }
 
 /// Refuses a write whose recipe holds what looks like a key or a login. It names the field, and never repeats what stands

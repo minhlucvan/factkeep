@@ -72,3 +72,43 @@ each rule counts without a yes: a_kind_acts_after_a_yes FAILED
 ```
 
 The walk `a_rule_waits_on_its_kind_until_a_person_says_yes` is green: no switch before the yes, and "Works" after it.
+
+## A kind that gets another address, on 30 December
+
+A fault of 0.2.0: `ruling.rs` was the same there. The tests came first, alone on `5adaaacf`:
+
+```text
+a_yes_goes_along_with_its_kind::memory, ::sqlite
+panicked at crates/team/tests/kind_rules.rs:466:5: the yes is gone
+  left: 0
+ right: 1
+test result: FAILED. 38 passed; 2 failed; 20 ignored
+```
+
+With that line left out for one run, the rule stopped and nobody was told: `KindsActed { made: [], stopped: [], quiet: {} }`.
+
+After the repair 52 passed, and the first five tests about moves passed in a vault too. With `yes_along` switched off, `a_yes_goes_along_with_its_kind` and `a_kind_goes_away_and_comes_back` fail. The other tests about moves came with the repair or were green before it, so they were never seen red.
+
+A move that goes past the server, such as `factkeep mv` on a vault alone, brings no yes along. The rule goes on at the next start of the server, and what happened between the two gets no task.
+
+**Other things with a yes that move,** each with a test in `crates/team/tests/yes_after_a_move.rs`. None was red:
+
+| What | After the move |
+| --- | --- |
+| An ordinary page | The yes goes along |
+| A page of the handbook, a mandate, a playbook, a plugin, an agent with its handbook | The yes does not count at the new address, and the page waits for a person in the list of what waits. That is the rule of `yes_counts` |
+| A trigger of a plugin | It rests and says why. After the new yes it goes on with what is new. Its count for the day begins at 0 again |
+| The rule of a folder | It cannot move |
+
+On this state, before the commit: all tests of `factkeep-team` (1713 passed, 0 failed), those of the server about kinds (10 passed), clippy for `factkeep-team` and `cargo xtask check`. The tests of kinds and of moves ran over a vault too. `cargo xtask verify` did not run here.
+
+**The page says that the rules of its kind rest.** Red first, over the server:
+
+```text
+kinds::a_page_says_that_the_rules_of_its_kind_rest
+panicked at crates/cli/tests/server/kinds.rs:579:5: assertion `left == right` failed
+  left: Null
+ right: true
+```
+
+The test of the line in the app was red too, because `RulesRest` was not there. Nobody has looked at the line in a browser, because the built app is made anew later.

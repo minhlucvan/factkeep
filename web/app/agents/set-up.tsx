@@ -12,7 +12,7 @@ import { LOOKS } from "../looks.ts";
 import { AGENTS, AT_WORK, BEGINNING, BROUGHT, PLUGINS, setupOf, startOf, TODAY } from "../questions.ts";
 import { LetIn, type Stage } from "../let-in.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { nameOf, setupAddress, whyOf } from "../words.ts";
+import { many, nameOf, setupAddress, whyOf } from "../words.ts";
 import { commandOf, costOf, partsOf, PRICES_OF, stageOf, tokensInWords, type SetupStage } from "./setup.ts";
 import "./set-up.css";
 
@@ -116,6 +116,27 @@ export function InOrder({ agent, setup, stage, onLetIn }: { agent: string; setup
   );
 }
 
+/** So many files stand in the line. All of them are one press away. */
+const NAMED = 5;
+
+/** What a yes covers besides the handbook. Whoever may write could have laid a script beside it. */
+function Beside({ agent, setup: { beside, version } }: { agent: string; setup: AgentSetup }) {
+  if (!beside.length) return <p className="soft">All else in its folder came with Factkeep or has a yes already.</p>;
+  const more = beside.length - NAMED;
+  return (
+    <p>
+      This yes also covers {many(beside.length, "file")} that did not come with Factkeep:{" "}
+      {beside.slice(0, NAMED).map((name, at) => (
+        <span key={name}>
+          {at > 0 && ", "}
+          <bdi>{name}</bdi>
+        </span>
+      ))}
+      {more > 0 && ` and ${more} more`}. <To to={`/w/${agent}?v=${version}`}>{beside.length === 1 ? "Read it" : "Read them"}</To>
+    </p>
+  );
+}
+
 function Yes({ agent, setup }: { agent: string; setup: AgentSetup }) {
   const limit = setup.uses?.tokens_per_day ?? 0;
   const facts: [string, ReactNode][] = [
@@ -135,6 +156,7 @@ function Yes({ agent, setup }: { agent: string; setup: AgentSetup }) {
           </div>
         ))}
       </dl>
+      <Beside agent={agent} setup={setup} />
       <div className="acts">
         <Start agent={agent} setup={setup} />
         <To to={setupAddress(agent, "read")}>Read its handbook</To>
@@ -200,6 +222,7 @@ function Read({ agent, setup }: { agent: string; setup: AgentSetup }) {
           ),
         )}
       </div>
+      {stageOf(setup, false) === "yes" && <Beside agent={agent} setup={setup} />}
       <div className="acts">
         {stageOf(setup, false) === "yes" && <Start agent={agent} setup={setup} />}
         <To to={setupAddress(agent)}>Back</To>
@@ -217,6 +240,7 @@ function InWindow({ agent, setup }: { agent: string; setup: AgentSetup }) {
     return (
       <>
         <p>{name} works by itself on a Mac now. In a window of your own, no runner starts it any more. What it reads then goes to the maker of the program in that window, and not to DeepSeek.</p>
+        <Beside agent={agent} setup={setup} />
         <div className="acts">
           <Button kind="main" disabled={word.isSending} onClick={() => void word.send("/v1/do/agent.window")}>
             Let it work in my window

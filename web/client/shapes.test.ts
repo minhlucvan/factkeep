@@ -1315,11 +1315,11 @@ const samples = /* samples */ {
   },
   "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin" }] },
   "agent_setup": {
-    "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "computer": "laptop",
+    "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "beside": [], "computer": "laptop",
     "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
   },
   "agent_setup_before": {
-    "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "handbook": null, "computer": null, "uses": null
+    "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "handbook": null, "beside": [], "computer": null, "uses": null
   },
   "harness_agents": {
     "bundle": "plugins/box",

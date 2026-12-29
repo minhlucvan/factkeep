@@ -5,19 +5,18 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_app::fits_their_kinds;
+use factkeep_app::{fits_their_kinds, to_csv};
 use factkeep_contract::{
     Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Message,
     Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version,
     Write, Wrote,
 };
 use factkeep_core::{
-    Approval, NotNow, OnlyPeople, approval, artifacts, asks, asks_the_same, can, judged, verdicts,
+    Approval, NotNow, OnlyPeople, WordEdits, approval, artifacts, asks, asks_the_same, can, judged, once,
+    verdicts,
 };
 
-use crate::artifact::to_csv;
 use crate::asking::{is_agent, too_long};
-use crate::editing::{Edits, once, put_on};
 use crate::files::Hash;
 use crate::index::{TryAt, by_a_person, cannot_be_read, is_below};
 use crate::placing::is_draft;
@@ -392,13 +391,15 @@ impl<S: Store> Team<S> {
         let edits = whole(&one.edits);
         let same = || Err(Error::Invalid("the edits change nothing together: say what changes".into()));
         let Some(path) = path else {
+            let edits = edits.into_iter().map(Into::into).collect();
             let page = EditedPage { key: key.clone(), saw: record.version, edits };
             let old = artifact.body.clone();
-            let (new, _) = put_on(&page, artifact)?;
+            let (new, _) = self.put_on(&page, artifact)?;
             return if new.body == old { same() } else { Ok((new, None)) };
         };
         let text = self.words_of(&artifact, Some(&path))?;
-        let done = Edits::on(&text, &edits).map_err(|(number, problem)| {
+        let pairs: Vec<_> = edits.iter().map(|edit| (edit.old.as_str(), edit.new.as_str())).collect();
+        let done = WordEdits::on(&text, &pairs).map_err(|(number, problem)| {
             Error::Invalid(format!("edit {number} of {} of `{path}` in `{key}`: {problem}", edits.len()))
         })?;
         if done.text == text {
@@ -819,6 +820,7 @@ impl<S: Store> Team<S> {
             folder: None,
             trashed: false,
             why: None,
+            checks: Vec::new(),
         };
         waits.map(|one| (one.key.clone(), line(one))).collect()
     }

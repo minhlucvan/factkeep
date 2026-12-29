@@ -80,6 +80,7 @@ fn edit(
     if title.is_some() {
         return Err(Refused::invalid("`edits` change words and no title: give the new title with `text`"));
     }
+    let edits = edits.into_iter().map(Into::into).collect();
     let push = Push { edits: vec![EditedPage { key: key.clone(), saw, edits }], ..Push::default() };
     let pushed = block_on(caller.workspace.team.push(&caller.who, &push))?;
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;

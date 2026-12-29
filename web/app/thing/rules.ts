@@ -61,9 +61,14 @@ export type FolderRule = {
   out?: { path: string; why: string }[];
   /** What the program itself holds back. It is not there in the rule of an older program. */
   held?: { why: string; count: number }[];
+  /** Whether Office files come in too. Without it they stay in the folder. */
+  office?: boolean;
   kept_by: string;
 };
-const PARTS = new Set(["parts", "out", "held", "kept_by"]);
+const PARTS = new Set(["parts", "out", "held", "office", "kept_by"]);
+const OFFICE = "Excel, Word and PowerPoint files";
+/** What a yes lets in beside text and pictures. The page of such a file never changes the file. */
+export const officeSays = ({ office }: FolderRule): string | undefined => (office ? `${OFFICE} come in too. They go one way: a change here never reaches the file in the folder.` : undefined);
 
 /** What it says that this app does not know. Nobody says yes to that without a word about it. */
 export const strangeIn = (rule: FolderRule): string[] => Object.keys(rule).filter((name) => !PARTS.has(name));
@@ -95,6 +100,7 @@ export function changesOf(was: FolderRule, now: FolderRule): string[] {
     else if (old.why !== why) found.push(`${partName(path)} still stays out, for another reason: ${why}`);
   }
   for (const path of outBefore.keys()) if (!out.has(path)) found.push(`${partName(path)} was named to stay out, and is not any more`);
+  if (!was.office !== !now.office) found.push(now.office ? `${OFFICE} come in too` : `${OFFICE} do not come in any more`);
   if (was.kept_by !== now.kept_by) found.push(`${large(nameOf(now.kept_by))} keeps it in step, and not ${large(nameOf(was.kept_by))} any more`);
   if (JSON.stringify(was.held) !== JSON.stringify(now.held)) found.push("The program counted again what it holds back");
   const rest = (rule: FolderRule) => JSON.stringify(Object.entries(rule).filter(([name]) => !PARTS.has(name)).toSorted());
@@ -132,7 +138,7 @@ export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, r
   if (isHandbook(key)) return "Yes means that this agent can come in, and that it works by these words. When its folder changes, the new version needs its own yes.";
   if (isFolder(key) && rule) {
     const files = rule.parts.reduce((sum, one) => sum + one.files, 0);
-    return `Yes means that ${files === 1 ? "this file comes" : `these ${files.toLocaleString("en-GB")} files come`} in and stay in step with the folder on that computer, in both directions. Before your yes, nothing of this version moves.`;
+    return `Yes means that ${files === 1 ? "this file comes" : `these ${files.toLocaleString("en-GB")} files come`} in and stay in step with the folder on that computer, in both directions. ${rule.office ? "Office files go one way. " : ""}Before your yes, nothing of this version moves.`;
   }
   if (standing === "accepted") return "A mandate accepted it already. After your yes it stands on the word of a person.";
   return "People and agents can rely on it after your yes.";
