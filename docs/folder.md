@@ -45,6 +45,7 @@ factkeep folder look shop
   `CLAUDE.md` to wiki/claude: 1 file
   `notes` to wiki/notes: 1 file
   `private` to wiki/private: 1 file
+A page moves only inside its part. If notes shall move between two of these folders, such as from an inbox to a project, name one part that holds both: `--part '.=wiki'` is the whole folder, and `--out 'PATH=WHY'` leaves something out
 These are never written from a page, because they give orders to agents, run or set something:
   CLAUDE.md
 These stay here:
@@ -113,6 +114,8 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 **The file gets each change of its page at once,** also one that waits for a yes or that a person refused. Look at the page before you rely on a number in the file.
 
 A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
+
+**Folders between which notes shall move belong into one part,** such as an inbox and your projects. If they came in as two at the places that `folder look` named, a new rule with `--part '.=wiki'` makes them one, and no page is made anew. But what you add to the whole folder later comes in too, without another yes, unless `--out` names it.
 
 If many files are gone, a disk may be missing. If many pages change, move or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
 
