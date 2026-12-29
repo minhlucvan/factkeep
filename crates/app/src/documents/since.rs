@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::{
     Artifact, Body, Bring, Bytes, DocumentChange, DocumentNote, Held, MOST_BYTES, cut, is_none, office, open,
+    quoted,
 };
 
 /// How many changes an answer shows, and how many notes.
@@ -57,7 +58,7 @@ pub fn what_differs(old: &Artifact, new: &Artifact, bring: &mut Bring<'_>) -> Do
         _ => {}
     }
     if old.title != new.title {
-        found.note(None, format!("its title is `{}` now", cut(&new.title)));
+        found.note(None, format!("its title is {} now", quoted(&cut(&new.title))));
     }
     let mut room = MOST_BYTES;
     match (&old.body, &new.body) {
@@ -91,7 +92,7 @@ pub fn what_differs(old: &Artifact, new: &Artifact, bring: &mut Bring<'_>) -> Do
             if let (Body::File(was), Body::File(is)) = (before, after)
                 && was.name != is.name
             {
-                found.note(None, format!("its file is called `{}` now", cut(&is.name)));
+                found.note(None, format!("its file is called {} now", quoted(&cut(&is.name))));
             }
             let is_same = match (before, after) {
                 (Body::File(was), Body::File(is)) => was.bytes == is.bytes,

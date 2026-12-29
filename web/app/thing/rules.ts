@@ -138,7 +138,7 @@ export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, r
   if (isHandbook(key)) return "Yes means that this agent can come in, and that it works by these words. When its folder changes, the new version needs its own yes.";
   if (isFolder(key) && rule) {
     const files = rule.parts.reduce((sum, one) => sum + one.files, 0);
-    return `Yes means that ${files === 1 ? "this file comes" : `these ${files.toLocaleString("en-GB")} files come`} in and stay in step with the folder on that computer, in both directions. ${rule.office ? `${officeSays(rule)} ` : ""}Before your yes, nothing of this version moves.`;
+    return `Yes means that ${files === 1 ? "this file comes" : `these ${files.toLocaleString("en-GB")} files come`} in and stay in step with the folder on that computer, in both directions. ${rule.office ? "Office files go one way. " : ""}Before your yes, nothing of this version moves.`;
   }
   if (standing === "accepted") return "A mandate accepted it already. After your yes it stands on the word of a person.";
   return "People and agents can rely on it after your yes.";
