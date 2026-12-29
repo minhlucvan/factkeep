@@ -22,6 +22,6 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 
 ## 4. All of it
 
-- [ ] 4.1 The walks for each part, light and dark and on a phone. `cargo test -p factkeep --test server -- --ignored walk`
-- [ ] 4.2 A folder that 0.1 made opens as before. `cargo test -p factkeep --test server`
+- [x] 4.1 The walks for each part, light and dark and on a phone. `cargo test -p factkeep --test server -- --ignored walk`
+- [x] 4.2 A folder that 0.1 made opens as before. `cargo test -p factkeep --test server`
 - [ ] 4.3 `cargo xtask verify`
