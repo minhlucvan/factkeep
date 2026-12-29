@@ -1,0 +1,79 @@
+# Design
+
+## The folder
+
+An invented shop:
+
+```text
+moss-nursery/
+├── space.toml              name, version of the form
+├── types/
+│   ├── variety/
+│   │   ├── README.md       what it is, and how a new one begins
+│   │   ├── kind.toml       properties, relations, limits, what is worked out
+│   │   └── rules.toml      what it does, sentence and rule
+│   └── order/ …
+├── views/
+│   ├── what-to-order/
+│   │   ├── README.md
+│   │   └── view.toml
+│   └── seed-counter/ …     an app, in the next change
+├── mandates/
+│   └── small-orders/ …     as today
+├── logic/                  in the next change
+│   ├── runs-out.js
+│   └── runs-out.cases.toml
+└── pages/                  only if asked for
+```
+
+Kinds and rules are kept as data today. Here they get a form that people and agents can read. **It is a way to write the same thing, and no second truth:** reading a file and writing it again gives the same file, also the comments in it.
+
+## The way of a change
+
+```mermaid
+flowchart LR
+  get["get"] --> edit["An agent edits files"] --> check["check"] --> try["try, on a copy"] --> hand["hand in"] --> read["A person reads one change"]
+  read -- yes --> all["All of it counts at once"]
+  read -- no --> edit
+```
+
+```sh
+factkeep space get moss-nursery
+factkeep space check
+factkeep space try
+factkeep space hand-in "Orders, with a screen and a rule"
+```
+
+What a person reads in Today, and never as lines of a file:
+
+> **Orders, with a screen and a rule.** From Penna.
+> - A new kind: **Order**, with Supplier, Amount and Status
+> - A new view: **Open orders**, on top of Suppliers
+> - A new rule: when Stock falls below 100 g, make a task for Ana
+> - **Look closely:** 3 Varieties have no Supplier, so no order can be begun for them
+>
+> See it with your pages · Yes · No · Send back
+
+## Decisions
+
+- **Suggestions, not writes.** `hand-in` stores all versions in one commit as one hand-in. Nothing counts before the yes. A yes is for exactly this commit.
+- **Based on versions.** The folder knows from which versions it was got. If something was changed since then, `check` puts both together where different lines changed, and else asks the agent to look. Nothing is lost.
+- **What gives power is named one by one.** A rule, a mandate or a script that decides stands on its own line with "Look closely". A mandate is never given by the one yes: it keeps its own question, as today.
+- **`try` is a store in the memory of the program that runs it,** filled with what the agent may read. It sends nothing, starts no agent and makes no task.
+- **Taking back is a new commit** with the content of before. If pages use what would go, such as a property that is filled, the answer says so first. Their values stay in the pages.
+- **No keys in these files.** The check that finds them in a folder in step is used here too.
+- **A folder in step never writes these files by itself.** They give power, so they come only with `get`. This keeps the promise of [docs/folder.md](../../../docs/folder.md#what-is-never-written-from-a-page).
+
+## Rejected
+
+| Instead | Why not |
+| --- | --- |
+| Git holds the truth, and the server follows | A person who changes a kind in the app would need a commit in somebody's repository. Rights inside a repository are all or nothing. And a history can be rewritten there |
+| The server holds a Git repository for each space | Two histories of the same thing. The edge store writes to Git already, for who wants to read it there |
+| One large file for a space | Two agents would always be in each other's way |
+| Code that describes kinds, such as TypeScript | To know what a kind is, one would have to run it |
+
+## What would reverse it
+
+- Agents use the single doors and not the folder in more than half of the changes that touch two things. Then the folder is not worth it.
+- A person says yes to a change and is surprised afterwards by what it did, twice in the first month. Then what they read is wrong, and changes are split again.

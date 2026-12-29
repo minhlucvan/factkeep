@@ -20,6 +20,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
+- [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
 - [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
@@ -113,6 +114,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-sources/proposal|add-sources]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
+- [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
@@ -123,6 +125,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
 - [[changes/give-tasks-to-people/proposal|give-tasks-to-people]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
+- [[changes/keep-a-space-as-code/proposal|keep-a-space-as-code]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-mandates-in-folders/proposal|keep-mandates-in-folders]]
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
@@ -131,6 +134,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/make-kinds-of-pages/proposal|make-kinds-of-pages]]
 - [[changes/make-pages-people-can-use/proposal|make-pages-people-can-use]]
 - [[changes/make-the-frame-people-can-use/proposal|make-the-frame-people-can-use]]
+- [[changes/make-views/proposal|make-views]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]

@@ -1,0 +1,36 @@
+# Tasks
+
+**Not started. The owner has not said go.**
+
+## 1. Is the shape right?
+
+- [ ] 1.1 Write ten screens that companies would ask for as files, before any code: what to order, a morning screen, a sales pipeline, open invoices by month, a content calendar, the state of all policies, workload by person, a stock chart, three numbers on a page, a project page. Count how many need a script. File: `design.md`
+- [ ] 1.2 **Stop.** With fewer than six of ten, the shape is wrong. Show the owner
+
+## 2. The data
+
+- [ ] 2.1 A formula: reading, working out, units, missing values, circles. Failing test first, also with random formulas. File: new `crates/core/src/formula.rs`. Test: `cargo test -p factkeep-core formula`
+- [ ] 2.2 Worked-out properties in a kind, and refused by hand at every way in. Files: `crates/contract/src/property.rs`, `crates/core/src/page_kinds.rs`. Test: `cargo test -p factkeep --test server computed::`
+- [ ] 2.3 The index keeps a copy, and rules see a change. Files: `crates/server/src/index`, `crates/core/src/kind_rules.rs`. Test: `cargo test -p factkeep-team --test kind_rules`
+
+## 3. The view
+
+- [ ] 3.1 The shape of `view.toml`. File: new `crates/contract/src/view.rs`. Test: `cargo test -p factkeep-contract --lib`
+- [ ] 3.2 What is wrong with a view, in words and with its line. Failing test first. File: new `crates/core/src/views.rs`. Test: `cargo test -p factkeep-core views`
+- [ ] 3.3 Reading and working out with the rights of the reader. Failing tests first: another account, a hidden place, a kept answer, a past day. File: new `crates/app/src/views.rs`. Test: `cargo test -p factkeep-app --test views`
+- [ ] 3.4 **Stop.** Somebody who did not write 3.3 tries to see through a view what they may not read
+- [ ] 3.5 The doors: `view.guide`, `view.try`, `view.save`, `view.answer`, `view.approve`, `view.switch`, also over MCP. Test: `cargo test -p factkeep --test server views::`
+
+## 4. For people
+
+- [ ] 4.1 The looks. Test: `pnpm --dir web test views`
+- [ ] 4.2 A block on a page, a layout on a kind, Views under Company
+- [ ] 4.3 Say what to change, and the draft in its place
+- [ ] 4.4 Walks in the real app: a person asks, an agent makes, the person says yes, another person sees it. Test: `cargo test -p factkeep --test server walk::views`
+
+## 5. Does it work?
+
+- [ ] 5.1 Two agents of different makers each build the ten screens of 1.1. At least 8 of 10 are right within three tries. The owner allows the cost first
+- [ ] 5.2 Somebody who never saw it puts a view on a page and changes it, without help
+- [ ] 5.3 10,000 pages: a view answers within 300 ms. Test: `cargo test -p factkeep --test server views_large -- --ignored`
+- [ ] 5.4 Everything. Test: `cargo xtask verify`
