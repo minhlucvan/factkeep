@@ -2,6 +2,7 @@
 // again only when it has a new version. Run it in the folder of your work: `node .agents/skills/look/look.mjs`.
 //   --kind NAME   all findings of one kind, not only the first ones
 //   --all         also what was there at the last look
+//   --table PLACE PROPERTY…   the properties of all pages in one place, one line for each page
 // It leaves every page as a file below `space/`, so that `rg` can search them without a call.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -9,6 +10,8 @@ import { dirname, join } from "node:path";
 
 const DOOR = process.env.SPACE_MCP;
 const KNOWN = "care/known"; // The page on which people let things stay as they are.
+const CHECKS = "care/checks"; // The page with the rules of this space that a script can hold.
+const FORM = 3; // Another number when what is kept of a page changes. Then every page is read again.
 const FIRST = 6;
 const AT_ONCE = 8;
 const DAY = 86_400_000;
@@ -51,12 +54,18 @@ async function whole(key, version) {
     text += part.markdown ?? part.html ?? "";
     from = part.next_from;
   } while (from);
+  // Windows ends its lines in another way, and some programs put a mark before the first one.
+  text = text.replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
   const { title, decision } = first;
+  // A table that came in as a file.
+  const bytes = first.value?.file?.bytes?.base64;
+  if (bytes) text = Buffer.from(bytes, "base64").toString("utf8").replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
   return { key, version, title: title ?? key, text, decision, is_text: first.markdown !== undefined || first.html !== undefined };
 }
 
 const read = (file, or) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return or; } };
 const write = (file, text) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(`${file}.new`, text); renameSync(`${file}.new`, file); };
+const fileOf = (key) => join("space", /\.[a-z]{2,4}$/.test(key) ? key : `${key}.md`);
 const slug = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\.(md|html)$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const last = (key) => key.slice(key.lastIndexOf("/") + 1);
 const place = (key) => (key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "");
@@ -72,6 +81,34 @@ function parts({ text }) {
     if (one && one[2]) properties[one[1]] = plain(one[2]);
   }
   return { properties, body: top ? text.slice(top[0].length) : text };
+}
+
+/** A line such as: - in `varieties` if `status` is `for sale` then `germination` >= `70`: handbook/work/germination-test@1 */
+const RULE = /^- in `([^`]+)`(?: if `([^`]+)` (is|is not|<|<=|>|>=) `([^`]*)`)? then `([^`]+)` (is there|is not|is|<=|<|>=|>|younger than)(?: `([^`]*)`)?(?: days)?:\s*(.*)$/;
+function holds(value, way, wanted) {
+  if (way === "is there") return value !== undefined;
+  if (value === undefined) return undefined;
+  if (way === "is") return value === wanted;
+  if (way === "is not") return value !== wanted;
+  if (way === "younger than") return Date.now() - Date.parse(value) < Number(wanted) * DAY;
+  const [one, other] = [Number(value), Number(wanted)];
+  return { "<": one < other, "<=": one <= other, ">": one > other, ">=": one >= other }[way];
+}
+function broken(text, pages) {
+  const found = [];
+  for (const line of text.split("\n").filter((it) => it.startsWith("- in `"))) {
+    const rule = line.match(RULE);
+    if (!rule) { found.push({ kind: "breaks a rule", on: [CHECKS], what: `this line cannot be read: ${line.slice(0, 120)}` }); continue; }
+    const [, where, whenName, whenWay, whenValue, name, way, wanted, why] = rule;
+    const bad = pages.filter((page) => {
+      const { properties } = parts(page);
+      return page.key.startsWith(`${where}/`) && (!whenName || holds(properties[whenName], whenWay, whenValue)) && holds(properties[name], way, wanted) === false;
+    });
+    const wants = `${name} ${way}${wanted === undefined ? "" : ` ${wanted}`}`;
+    const seen = way === "is there" ? "" : ` It is ${[...new Set(bad.map((page) => parts(page).properties[name]))].slice(0, 5).join(", ")}.`;
+    if (bad.length) found.push({ kind: "breaks a rule", on: bad.map(({ key, version }) => `${key}@${version}`), what: `${bad.length} against "${whenName ? `if ${whenName} ${whenWay} ${whenValue}, ` : ""}${wants}" of ${why}.${seen}` });
+  }
+  return found;
 }
 
 const shingles = (body) => {
@@ -161,13 +198,15 @@ function findings(pages) {
   return found;
 }
 
-const MOST_FIRST = ["hidden text", "attention", "disagree", "same subject", "broken properties", "broken links", "unlike its neighbours", "empty", "old dates", "open points", "nobody links here"];
-const nameOf = ({ kind, on, what }) => `${kind}|${on.map((key) => key.replace(/@\d+$/, "")).sort().join("+")}|${kind === "nobody links here" || kind === "old dates" ? "" : what}`;
+const MOST_FIRST = ["hidden text", "attention", "breaks a rule", "disagree", "same subject", "broken properties", "broken links", "unlike its neighbours", "empty", "old dates", "open points", "nobody links here"];
+const nameOf = ({ kind, on, what }) => `${kind}|${on.map((key) => key.replace(/@\d+$/, "")).sort().join("+")}|${kind === "nobody links here" || kind === "old dates" || kind === "breaks a rule" ? "" : what}`;
 const short = (on) => (on.length > 4 ? `${on.slice(0, 4).join(", ")} and ${on.length - 4} more` : on.join(" + "));
 
 if (!DOOR) throw new Error("SPACE_MCP is not set. This runs only where a runner started the agent.");
 const began = Date.now();
-const old = read("space/.pages.json", {});
+const kept = read("space/.pages.json", {});
+const old = kept.form === FORM ? kept.pages : {};
+if (kept.form !== FORM) rmSync("space", { recursive: true, force: true });
 const rows = await listed();
 const isPage = (row) => (row.value_part ?? JSON.stringify(row.value)).startsWith('{"_artifact"');
 const now = {};
@@ -176,28 +215,52 @@ await each(rows.filter(isPage), async ({ key, version }) => {
   if (old[key]?.version === version) return void (now[key] = old[key]);
   fresh++;
   now[key] = await whole(key, version);
-  write(join("space", `${key}.md`), now[key].text);
+  write(fileOf(key), now[key].text);
 });
-for (const key of Object.keys(old)) if (!now[key]) rmSync(join("space", `${key}.md`), { force: true });
-write("space/.pages.json", JSON.stringify(now));
+for (const key of Object.keys(old)) if (!now[key]) rmSync(fileOf(key), { force: true });
+write("space/.pages.json", JSON.stringify({ form: FORM, pages: now }));
 
+if (words[0] === "--table") {
+  const [, where, ...wanted] = words;
+  console.log(["page", ...wanted].join(" | "));
+  for (const page of Object.values(now).filter(({ key }) => key.startsWith(`${where}/`)).sort((one, other) => (one.key < other.key ? -1 : 1))) {
+    const { properties } = parts(page);
+    console.log([last(page.key), ...wanted.map((name) => properties[name] ?? "-")].join(" | "));
+  }
+  process.exit(0);
+}
 const found = findings(Object.values(now).sort((one, other) => (one.key < other.key ? -1 : 1)));
 for (let after; ; ) {
   const page = await ask("check", after ? { after } : {});
-  for (const { key, version, attention } of page.facts) found.push({ kind: "attention", on: [`${key}@${version}`], what: [attention].flat().map((it) => (typeof it === "string" ? it : JSON.stringify(it))).join("; ").slice(0, 200) });
+  for (const { key, version, attention } of page.facts) if ([attention].flat().some(({ reason }) => reason !== "refused")) found.push({ kind: "attention", on: [`${key}@${version}`], what: [attention].flat().map((it) => (typeof it === "string" ? it : JSON.stringify(it))).join("; ").slice(0, 200) });
   if (!(after = page.next)) break;
 }
 
-// Only what a person said yes to lets something stay.
-let stays = "";
-try {
-  const { markdown, decision } = await ask("read", { key: KNOWN });
-  if (decision?.act === "approve" || decision?.approved) stays = markdown;
-  else if (markdown) console.log(`${KNOWN} waits for a yes, so nothing of it counts yet.`);
-} catch { /* Nobody wrote it yet. */ }
+// Only the version that a person said yes to counts, for what may stay and for the rules.
+async function approved(key) {
+  try {
+    const { markdown, decision, version } = await ask("read", { key });
+    if (decision?.act === "approve" || decision?.approved) return markdown;
+    for (let older = version - 1; older > 0; older--) {
+      const one = await ask("read", { key, version: older });
+      if (one.decision?.act === "approve" || one.decision?.approved) return one.markdown;
+    }
+    console.log(`${key} waits for a yes, so nothing of it counts yet.`);
+  } catch { /* Nobody wrote it yet. */ }
+  return "";
+}
+const [stays, rules] = [await approved(KNOWN), await approved(CHECKS)];
+found.push(...broken(rules, Object.values(now)));
 const quiet = stays.split("\n").map((line) => line.match(/^- `([^`]+)` `([^`]+)`/)).filter(Boolean).map((it) => ({ kind: it[1], key: it[2] }));
-const isKnown = ({ kind, on }) => on.every((key) => quiet.some((one) => one.kind === kind && one.key === key.replace(/@\d+$/, "")));
-const shown = found.filter((one) => !isKnown(one));
+// A place, such as `old/`, stays as it is with all that is in it. So a pair with one of its pages is no finding either.
+const isQuiet = (kind, key) => quiet.some((one) => (one.kind === kind || one.kind === "all") && (one.key.endsWith("/") ? key.startsWith(one.key) : key.replace(/@\d+$/, "") === one.key));
+const isPair = (kind) => kind === "disagree" || kind === "same subject";
+const shown = [];
+for (const one of found) {
+  const left = one.on.filter((key) => !isQuiet(one.kind, key));
+  const isLeft = isPair(one.kind) ? !one.on.some((key) => quiet.some((it) => it.key.endsWith("/") && key.startsWith(it.key))) && left.length > 0 : left.length > 0;
+  if (isLeft) shown.push(isPair(one.kind) ? one : { ...one, on: left });
+}
 
 const before = new Set(read("space/.last.json", []));
 const names = shown.map(nameOf);

@@ -1,10 +1,12 @@
 # One round through the space
 
+You have your handbook and your skills already: do not read `task/agent/`, `agents/admin` or the pages below `plugins/`. A round has 15 minutes. With about twenty calls it is done well.
+
 1. `map` without fields shows the places and the rules that hold there. Read the approved pages below `handbook/` that say who does what.
 2. Look, as the skill `look` says. Read the pages behind each finding that you want to name.
 3. Choose what matters most to the people here: first what makes them do something wrong, then what makes them search, then looks.
 4. For each repair, and at most five, give yourself a task with `assign`: `for` is `agents/admin`, `scope` is the place of the page, `inputs` are the pages with their versions, `needs_yes` is true, and the `goal` says what is wrong, on which page, and what done looks like. Look at what `existed`: never ask twice.
-5. Learn, as the skill `learn` says.
+5. Learn, as the skill `learn` says. If you had to work out by hand which pages break a rule, make it a check.
 6. Hand in one page, the answer, in this form:
 
    - **Now:** the one thing that a person must decide, or "Nothing".
