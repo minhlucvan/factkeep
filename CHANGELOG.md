@@ -24,7 +24,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Fixed
 
-- **A kind that gets another address keeps the yes to its rules.** In 0.2 such a move stopped every rule of the kind, its tasks were not made, and nobody was told. After the update these rules go on by themselves, only with what happens from then on. **If you moved a kind with 0.2, look at its pages:** whatever its rules should have caught since the move, such as a stock that fell, has no task.
+- **A kind that gets another address keeps the yes to its rules.** In 0.2 such a move stopped every rule of the kind, its tasks were not made, and nobody was told. After the update these rules go on by themselves, only with what happens from then on. **If you moved a kind with 0.2, look at its pages:** whatever its rules should have caught since the move, such as a stock that fell, has no task. If a kind is moved to a place outside of Kinds, its rules rest, and the page says so.
 - While a round asks whether many files may go, the pages of the files that are gone are not called in step any more.
 - The app no longer goes blank when someone opens many pages quickly in Safari, which refuses more than 100 changes of its history in 10 seconds.
 - `?` shows the keys to know also while the side list is hidden.

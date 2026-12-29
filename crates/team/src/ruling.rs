@@ -310,6 +310,20 @@ impl<S: Store> Team<S> {
         Ok(all)
     }
 
+    /// Whether this page was a kind with approved rules, and stands where no kind can be. Then the rules do nothing until it
+    /// comes back.
+    pub async fn rules_rest(&self, page: &Key) -> Result<bool, Error> {
+        if is_type(page) {
+            return Ok(false);
+        }
+        self.refresh().await?;
+        // Almost no page ever was a kind, and this needs no look into the store.
+        let was_a_kind = self.index().names.page(&views_of(Some(page))).is_some_and(|views| {
+            views.addresses.iter().filter_map(|left| place_of_views(&left.key)).any(|place| is_type(&place))
+        });
+        Ok(was_a_kind && self.yeses(page).await?.marks.0.values().any(|mark| mark.yes.is_some()))
+    }
+
     /// What people said yes to in the kinds that these writes move, for their new addresses. It goes into the same commit,
     /// so nothing that happens after it is missed.
     pub(crate) async fn yes_along(&self, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
