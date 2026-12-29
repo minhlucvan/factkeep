@@ -34,7 +34,7 @@ A person with the role to work SHALL be able to write to an agent from each plac
 
 ### Requirement: A question carries nothing over a wall
 
-An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a question about it, its words or its key, in its inbox or by a claim.
+An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a task that is about it, its words or its key, in its inbox or by a claim.
 
 #### Scenario: An agent that may not read the page is named
 
@@ -46,7 +46,25 @@ An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a
 
 - **GIVEN** a question to an agent about marked words of a page, which is then closed to the agent
 - **WHEN** the agent reads its inbox, claims what is ready, and claims the question by its key
-- **THEN** it gets nothing of it, the last answer is the same as for a task that does not exist, and the person sees that the question waits because the agent may not read the page
+- **THEN** it gets nothing of it, the last answer is the same as for a task that does not exist
+
+#### Scenario: A claim that is over
+
+- **GIVEN** an agent that claimed such a question before the page was closed, and whose claim has ended since
+- **WHEN** it reads its inbox and claims again
+- **THEN** it gets nothing of the question, as if it had never held it
+
+#### Scenario: A task about a closed page
+
+- **GIVEN** a task for an agent that stands on a page that is closed to it, and one that does not
+- **WHEN** the agent reads its inbox and claims
+- **THEN** it hears only of the second, also in the number of tasks that are ready
+
+#### Scenario: Someone sees why a question waits
+
+- **GIVEN** a question that waits because its page was closed to the agent
+- **WHEN** the person who asked looks at the thread
+- **THEN** it says that the agent may not read the page any more
 
 ### Requirement: The box says what the agent knows
 

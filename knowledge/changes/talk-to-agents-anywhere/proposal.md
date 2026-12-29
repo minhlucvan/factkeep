@@ -39,4 +39,4 @@ None that is archived. `page-threads` and `agent-messages` keep what they promis
 - An agent that remembers what was said on other pages, see the limits in the design
 - A chat in front. The page stays in front, as the owner approved
 
-The owner said "do design". This is a plan. Building waits for their word, and in which release it comes is not decided.
+The owner said "do design", and then "Fix the gap now", so part 0 is built. The rest is a plan. Building it waits for their word, and in which release it comes is not decided.

@@ -1,15 +1,15 @@
 # Tasks
 
-Nothing begins before the owner's word. Each part begins with its failing tests.
+Part 0 is built, on the owner's word of 29 December 2026: "Fix the gap now". Nothing else begins before their word. Each part begins with its failing tests.
 
 ## 0. An agent hears nothing of a page that is closed to it
 
 First, and by itself. It changes nothing that people see, because no page can be closed yet. It has to be in before the server sets a wall (`keep-one-tree`, part 5).
 
-- [ ] 0.1 The two tests of `verification.md`, red, in `crates/team/tests/talking.rs`
-- [ ] 0.2 `names` refuses an agent that may not read the page, with the words that it has for a person
-- [ ] 0.3 The inbox and the claim ask `sees`, for each task and not only for questions. Whoever names the task by its key hears the same as if there were none
-- [ ] 0.4 A page that is closed after the question was asked: the question waits, and the person who asked sees why
+- [x] 0.1 Four tests, red, in `crates/team/tests/talking.rs`. `cargo test -p factkeep-team --test talking`
+- [x] 0.2 A thread, a reply and `question_ask` refuse an agent that may not read the page, with the words for a person. `question_ask` refuses a person who may not read it, as if there were no such page
+- [x] 0.3 The inbox and the claim ask `sees`, for each task and not only for questions. Whoever names the task by its key hears the same as if there were none
+- [ ] 0.4 The person who asked sees why the question waits, if its page was closed afterwards. People see this, so it comes with the box
 
 ## 1. Read what was said
 

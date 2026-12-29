@@ -372,20 +372,25 @@ impl<S: Store> Team<S> {
                     )));
                 }
                 names.agents.push(name.clone());
-            } else {
-                let them = Who { name: name.clone(), role: Role::Read, ..who.clone() };
-                if self.a_page_for(&them, page).is_err() {
-                    return Err(Error::Invalid(format!(
-                        "`{name}` may not read this page, so they would never see it: name someone who may"
-                    )));
-                }
             }
+            self.may_be_named(who, page, name)?;
             names.all.push(name.clone());
         }
         if names.all.len() > MOST_NAMED {
             return Err(Error::Invalid(format!("one comment names at most {MOST_NAMED}: name fewer")));
         }
         Ok(names)
+    }
+
+    /// Refuses a person or an agent that may not read the page: they would never see it, or learn what is on it.
+    pub(crate) fn may_be_named(&self, who: &Who, page: &Key, name: &Key) -> Result<(), Error> {
+        let them = Who { name: name.clone(), role: Role::Read, ..who.clone() };
+        if self.a_page_for(&them, page).is_ok() {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "`{name}` may not read this page, so they would never see it: name someone who may"
+        )))
     }
 
     /// Whoever is named finds it in their day, so an agent names people in only so many threads a day.

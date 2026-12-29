@@ -26,14 +26,19 @@ So all of it has a home, an author, a time and a rule for who may read it. **Wha
 
 ## A gap in the rights comes first
 
-**If a page is closed to an agent, a question still carries words of it to the agent.** Two tests of 29 December 2026 show it, on both stores, see `verification.md`:
+**If a page was closed to an agent, a question still carried words of it to the agent.** It was found and mended on 29 December 2026, see `verification.md`. Before:
 
-1. `thread_begin` and `thread_reply` take the name of an agent that may not read the page. `names` in `talking.rs` checks this for people only.
-2. The inbox of the agent lists the question, and `task_claim` gives the words of the person, the key of the page and the marked words of it. A reply gives what was said before in the thread too. Neither asks whether the agent may read the page, while the list of tasks and the board do (`sees` in `by_hand.rs`).
+1. `thread_begin`, `thread_reply` and the older `question_ask` took the name of an agent that may not read the page. `names` in `talking.rs` checked this for people only, and `question_ask` did not even look at who asks.
+2. The inbox of the agent listed the question, and `task_claim` gave the words of the person, the key of the page and the marked words of it, and after a reply what was said before in the thread too. Neither asked whether the agent may read the page, while the list of tasks and the board did (`sees` in `by_hand.rs`).
+3. `sees` lets whoever works on a task know of it, and it counted a claim that was over as work.
 
-**Nobody can be hurt by it today, in 0.2 or in 0.3 so far.** The code is the same in both, but no page can be closed to anybody there: the server never sets a wall (`with_walls` is only called by tests), so everyone in a space reads all of it. That is what an agent gets to see today: every page of its space, with or without a question. 0.1 had no threads.
+**Now one rule decides:** `sees`, for the lists, the inbox and the claim, for each task and not only for questions. A claim that runs goes on, and its holder still gets what they have. What becomes of a running claim when its page is closed belongs to `keep-one-tree`.
 
-**It becomes a real leak on the day the first page can be closed,** which is `keep-one-tree`. That plan names `claiming.rs` in its step 5.6, and its test over every way in (5.4) would have to find this. So the mending is part 0 here, and has to be in before the server sets a wall. Both places are needed: the check at the question tells the person, and the check at the inbox and the claim holds if the page is closed after the question was asked. Then the question waits, and the person sees that the agent may not read the page any more.
+**Nobody was hurt by it, in 0.2 or in 0.3 so far.** The code was the same in both, but no page can be closed to anybody there: the server never sets a wall (`with_walls` is only called by tests), so everyone in a space reads all of it. That is what an agent gets to see today: every page of its space, with or without a question. 0.1 had no threads.
+
+**It would have been a real leak on the day the first page can be closed,** which is `keep-one-tree`. So this has to be in before the server sets a wall. Both places are needed: the check at the question tells the person, and the check at the inbox and the claim holds if the page is closed after the question was asked. Then the question waits, and the person is told why (0.4, not built).
+
+**Still open, for the test over every way in of `keep-one-tree` (5.4):** the `inputs` of a task are not among the places that `sees` looks at, so a job can still name the key of a closed page that way. And `queried` in `querying.rs` and the answer of a person in `claiming.rs` do not ask `sees`.
 
 ## The box
 
