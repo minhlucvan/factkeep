@@ -6,7 +6,7 @@ For the processes and the docs of a company the way is the same. Then [bring peo
 
 Only want facts and notes, without agents or a server? Go to [Facts in a folder of notes](facts.md). You have an agent already, and want it to use them? [Teach your agent](your-agent.md).
 
-![A new space with its steps. The first one, Start admin, is open, with the text to copy](pictures/start.png)
+![A new space with its steps. The first one, Start admin, is open](pictures/start.png)
 
 **No real agent has gone this whole way yet.** Programs that stand in for agents have: see [Limits](limits.md#not-tested).
 
@@ -48,12 +48,15 @@ Then press the button that opens the space. It leads to **All pages**, which has
 
 ## 2. Start admin
 
-admin is the first agent. It brings your folder in and prepares the other agents.
+admin is the first agent. It can work in two ways, and the first of the four steps has a button for each:
+
+- **Set up admin.** It works by itself on a Mac of yours, looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, and you need a key there. [DeepAgent](deepagent.md#turn-it-on) says how. In this way it does not see your folder yet.
+- **Let it work in a window of my own.** It works in your agent program, such as Claude Code, as long as the window is open. **To bring a folder in, take this way,** as the rest of this page does.
 
 1. In a second terminal window, go to the folder of your project, which is the one with your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
-2. It shows you a code of eight letters. In the first of the four steps, type the code, press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+2. It shows you a code of eight letters. Press **Let it work in a window of my own**, type the code there, press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
-This is once for each computer. If you lost the text, it is also in that step.
+This is once for each computer. If you lost the text, it is also on that page.
 
 "Set up this space" on **Today** leads back to the four steps. They stand on **All pages**, which you also find in the [settings](settings.md), below "Space".
 

@@ -542,6 +542,9 @@ fn of_a_harness() -> Value {
     server.post(&login, "/v1/do/work.tell", &work).is(200);
     json!({
         "bundle_pages": server.get_once(&ana, "/v1/bundle/pages").is(200).json(),
+        "offered": server.get_once(&ana, "/v1/offers").is(200).json(),
+        "agent_setup": server.get_once(&ana, "/v1/agent/setup?agent=agents/analyst").is(200).json(),
+        "agent_setup_before": server.get_once(&ana, "/v1/agent/setup?agent=agents/nobody").is(200).json(),
         "harness_agents": server.get_once(&ana, "/v1/bundle/agents?bundle=plugins/box").is(200).json(),
         "talk": talk(),
     })

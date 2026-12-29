@@ -410,3 +410,12 @@
     width: auto;
   }
 }
+.of-agent .ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.of-agent .ways a {
+  padding-block: 4px;
+  color: inherit;
+}

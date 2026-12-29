@@ -273,6 +273,92 @@ fn with(text: Option<&str>, me: &Me, key: &Key, sha256: Hash) -> String {
     text + &format!("\n{head}\n{line}\n")
 }
 
+/// All that the setup of an agent writes on this computer.
+pub struct SetUp<'a> {
+    pub agent: &'a Key,
+    /// What may run here, each with the hash of its files. The first one is the harness.
+    pub bundles: &'a [(Key, Hash)],
+    /// The name of the setting with the key of the model, and the key.
+    pub key: (&'a str, &'a str),
+    pub programs: &'a [PathBuf],
+    pub model: &'a str,
+    pub model_at: &'a str,
+    pub tokens_per_day: u64,
+}
+
+/// The key of the model that the settings have already, if so.
+pub fn key_here(rules: Option<&Rules>, bundle: &Key, name: &str) -> Option<String> {
+    rules?.bundles.get(bundle)?.env.get(name).filter(|key| !key.is_empty()).cloned()
+}
+
+/// Writes one line below a heading, in place of the one with that name. The heading comes if it is missing.
+fn set(text: &str, head: &str, name: &str, value: &str) -> String {
+    let line = format!("{name} = {value}");
+    let mut lines: Vec<&str> = text.lines().collect();
+    let Some(at) = lines.iter().position(|line| line.trim() == head) else {
+        return format!("{}\n\n{head}\n{line}\n", text.trim_end());
+    };
+    let own = lines[at + 1..].iter().take_while(|line| !line.trim_start().starts_with('['));
+    let is_it = |line: &&str| line.split_once('=').is_some_and(|(old, _)| old.trim() == name);
+    let old = own.enumerate().find(|(_, line)| is_it(line)).map(|(n, _)| at + 1 + n);
+    match old {
+        Some(old) => lines[old] = &line,
+        None => lines.insert(at + 1, &line),
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Writes what an agent needs here. All else in the file stays, and what it would not understand is not touched.
+pub fn set_up(file: &Path, me: &Me, new: &SetUp<'_>) -> Result<Rules, Problem> {
+    let old = text_of(file)?;
+    let quoted = |text: &str| serde_json::Value::from(text).to_string();
+    let harness = new.bundles.first().map(|(key, _)| key.to_string()).unwrap_or_default();
+    let mut text = old.clone();
+    for (key, sha256) in new.bundles {
+        text = Some(with(text.as_deref(), me, key, *sha256));
+    }
+    let head = format!("[bundles.\"{harness}\"]");
+    let env = format!("{{ {} = {} }}", new.key.0, quoted(new.key.1));
+    let mut text = set(&text.unwrap_or_default(), &head, "env", &env);
+    let programs: Vec<String> =
+        new.programs.iter().map(|folder| quoted(&folder.display().to_string())).collect();
+    let head = format!("[agents.\"{}\"]", new.agent);
+    // Each goes to the top, so the last one stands first.
+    for (name, value) in [
+        ("takes", quoted("every task for it")),
+        ("tokens_per_day", new.tokens_per_day.to_string()),
+        ("key", quoted(new.key.0)),
+        ("model_at", quoted(new.model_at)),
+        ("model", quoted(new.model)),
+        ("programs", format!("[{}]", programs.join(", "))),
+        ("harness", quoted(&harness)),
+    ] {
+        text = set(&text, &head, name, &value);
+    }
+    let before = old.as_deref().map(|old| parse(file, old)).transpose()?;
+    let written = parse(file, &text).ok().filter(|now| {
+        let is_kept = before.iter().all(|before| {
+            let bundles =
+                before.bundles.iter().filter(|(key, _)| new.bundles.iter().all(|(own, _)| own != *key));
+            let agents = before.agents.iter().filter(|(key, _)| *key != new.agent);
+            bundles.into_iter().all(|(key, old)| now.bundles.get(key) == Some(old))
+                && agents.into_iter().all(|(key, old)| now.agents.get(key) == Some(old))
+        });
+        is_kept && now.agents.get(new.agent).is_some_and(|agent| agent.programs == new.programs)
+    });
+    let Some(written) = written else {
+        return Err(Error::Invalid(format!(
+            "{} is written in a way that this command does not change: move it away, and run this again. Nothing in it \
+             was changed",
+            file.display()
+        ))
+        .into());
+    };
+    settings::write_private(file, text.as_bytes())
+        .map_err(|error| Error::Invalid(format!("{} cannot be written: {error}", file.display())))?;
+    Ok(written)
+}
+
 /// Shows a version of a bundle and what it changes. With `saw`, that version may run here from now on.
 pub fn allow(
     office: &Office,
@@ -568,6 +654,45 @@ mod tests {
         assert_eq!(show("a b c d", "a x c d y"), "-b +x +y ");
         assert_eq!(show("a b a b", "b a"), "-a -b ");
         assert_eq!(show("a", "b a c"), "+b +c ");
+    }
+
+    #[test]
+    fn a_setup_changes_its_own_lines_and_no_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("runner.toml");
+        let me = Me { name: "people/ana".into(), store: "http://a".into(), workspace: Some("acme".into()) };
+        let key = |text: &str| Key::parse(text).unwrap();
+        let (agent, one) = (key("agents/admin"), Hash::of(b"1"));
+        let bundles = [(key("plugins/dsh"), one), (key("plugins/care"), one)];
+        let programs = [folder.path().join("dsh"), folder.path().join("node")];
+        let set_up = |secret: &str, tokens_per_day| {
+            let new = SetUp {
+                agent: &agent,
+                bundles: &bundles,
+                key: ("DEEPSEEK_KEY", secret),
+                programs: &programs,
+                model: "small",
+                model_at: "https://model.example",
+                tokens_per_day,
+            };
+            super::set_up(&file, &me, &new)
+        };
+        let first = set_up("invented-1", 5).unwrap();
+        assert_eq!(key_here(Some(&first), &bundles[0].0, "DEEPSEEK_KEY").as_deref(), Some("invented-1"));
+        assert_eq!(first.agents[&agent].takes, Some(Takes::All));
+        let more = "# mine\nhosts = [\"registry.example\"]\n\n[agents.\"agents/a\"]\nstart = [\"claude\"]\n";
+        std::fs::write(&file, std::fs::read_to_string(&file).unwrap() + more).unwrap();
+        let second = set_up("invented-2", 7).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("# mine") && !text.contains("invented-1"), "{text}");
+        assert_eq!((second.agents.len(), second.agents[&agent].tokens_per_day), (2, Some(7)));
+        assert_eq!(second.agents[&agent].hosts, ["registry.example"]);
+        // Written in another way, the same thing is left to the person.
+        let odd =
+            "store = \"http://a\"\nworkspace = \"acme\"\nagents.\"agents/admin\".start = [\"claude\"]\n";
+        std::fs::write(&file, odd).unwrap();
+        assert!(set_up("invented-3", 7).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), odd);
     }
 
     #[test]

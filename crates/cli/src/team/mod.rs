@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Mandate, State, Version};
+use factkeep_server::offered;
 use factkeep_team::folder_of;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
@@ -535,6 +536,9 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
         }
+        TeamCommand::Agent { command: AgentCommand::Take { offer, name } } => {
+            taken(&desktop.office_to_write()?, &offer, name.as_deref())?
+        }
         TeamCommand::Agent { command } => talks::run(command, desktop)?,
         TeamCommand::Artifact { command: ArtifactCommand::Get { key: Source { key, version }, into } } => {
             let office = desktop.office()?.0;
@@ -704,6 +708,31 @@ fn only(made: Made) -> Push {
         words: None,
         dry_run: false,
     }
+}
+
+/// Hands in the folder of an agent that comes with this program. It waits for a yes like any other.
+fn taken(office: &Office, wanted: &str, name: Option<&str>) -> Result<Said, Problem> {
+    let offer = offered::offer(wanted).map_err(Error::Invalid)?;
+    let name = name.unwrap_or(offer.name);
+    let name = name.strip_prefix("agents/").unwrap_or(name);
+    let key = Key::parse(&format!("agents/{name}")).map_err(|error| Error::Invalid(error.to_string()))?;
+    if !office.history(&key)?.0.is_empty() {
+        let help = format!(
+            "there is an agent `{key}` already, and its handbook stays as it is: choose another name with --as NAME"
+        );
+        return Err(Problem::new("exists", help));
+    }
+    let lost = |error: std::io::Error| Problem::new("io", format!("its folder cannot be made here: {error}"));
+    let place = tempfile::tempdir().map_err(lost)?;
+    for (file, text) in offer.named(name) {
+        let file = place.path().join(file);
+        file.parent().map_or(Ok(()), std::fs::create_dir_all).map_err(lost)?;
+        std::fs::write(&file, text).map_err(lost)?;
+    }
+    let made = workspace::made(office, key.clone(), place.path(), Some(name.to_owned()), None)?;
+    let mut said = put(office, made, false)?;
+    said.text += "It waits for a yes. Nothing of it runs before.\n";
+    Ok(said)
 }
 
 fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {

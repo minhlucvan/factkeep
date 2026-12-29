@@ -43,6 +43,7 @@ mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
+mod text_parts;
 mod ties;
 mod tips;
 mod triggers;
@@ -51,6 +52,7 @@ mod types;
 mod value_story;
 mod views;
 mod walls;
+mod word_edits;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, PageChange, Problem, Shape, Spot, Stand, Standing, Style,
@@ -132,6 +134,7 @@ pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, gave_up, holds, inputs,
     turn,
 };
+pub use text_parts::{Lines as TextLines, NoSuchPart, Section, lines_of, sections, text_part};
 pub use ties::{
     Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
     ties_there, with_tied_field,
@@ -151,3 +154,4 @@ pub use views::{
     setting_problem, view_faults, view_names, with_view_names,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
+pub use word_edits::{WordEdits, nearly, once};

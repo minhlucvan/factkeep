@@ -19,9 +19,10 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 - [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
 - [ ] 2.7 `Space` to look, held or pressed
 - [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
-
 - [ ] 2.9 `H` with the window that gives work: what goes along, narrowing it with `scope`, and nobody is moved
 - [ ] 2.10 That an agent works, at the side list, and once that it is done
+- [ ] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built
+- [ ] 2.12 A lesson with examples of its own, which sends nothing
 
 ## 3. Chains
 

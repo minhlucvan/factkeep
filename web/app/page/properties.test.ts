@@ -45,6 +45,10 @@ test("a new property is there with its kind until the folder knows it", () => {
   expect(kinds(withNew([column("Left", { id: "field:Left" })], [left]), { Left: "20" })).toEqual([["Left", "number", "Left"]]);
   // The folder knows it.
   expect(kinds(withNew([column("Left", { kind: "number" })], [left]), { Left: "20" })).toEqual([["Left", "number", "p-Left"]]);
+  // The page heard of it before its folder. A second, empty row would take the keyboard and be gone.
+  const heard = page({ Left: "20" });
+  Object.assign(heard.properties.list[0]!, { has: { id: "p-Left", name: "Left", type: "number" } });
+  expect(rowsIn(heard, withNew([column("Left", { id: "field:Left" })], [left])).rows.map(({ value }) => value)).toEqual(["20"]);
 });
 
 test("a page with the older word of a property has that property, and not an empty one beside it", () => {

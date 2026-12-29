@@ -8,8 +8,10 @@ mod address;
 mod artifact;
 mod author;
 mod bundle;
+mod cell;
 mod changed;
 mod collection;
+mod document;
 mod edge;
 mod face;
 mod fact;
@@ -49,10 +51,12 @@ pub use bundle::{
     AnswerFact, AppPart, Bundle, BundlePage, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On,
     Question, RuleYes, Tool, ToolAnswer, ToolRequest, Trigger,
 };
+pub use cell::{Cell, CellAt, CellBlock, CellValue, InvalidCell, sheet_in_address};
 pub use collection::{
     Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,
     Test, View, Views, is_beside, is_views, place_of_views, views_of,
 };
+pub use document::{DocumentEdit, DocumentPart, InvalidPart, Span};
 pub use edge::Edge;
 pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};

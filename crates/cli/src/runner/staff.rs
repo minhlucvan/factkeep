@@ -169,6 +169,10 @@ impl Runner<'_> {
                 }
                 // The others go on without it.
                 Rests::Not(why) => {
+                    // Whoever sets it up sees its limits before they say yes to it.
+                    if let Some(uses) = uses(start_of, &folder) {
+                        tell_limits(&office, name, uses);
+                    }
                     leave(name, why);
                     continue;
                 }

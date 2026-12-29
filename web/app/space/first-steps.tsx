@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { areStepsHidden, hideSteps } from "../../client/kept.ts";
-import type { Agents, Beginning, StartText } from "../../client/shapes.ts";
+import type { Agents, AgentSetup, Beginning } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { Paste } from "../../design/paste.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, BEGINNING, startOf } from "../questions.ts";
+import { AGENTS, AT_WORK, BEGINNING, setupOf } from "../questions.ts";
+import { Handing } from "../handing.tsx";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { lastPart, many, nameOf } from "../words.ts";
-import { LetIn, type Stage } from "./let-in.tsx";
+import { lastPart, many, nameOf, setupAddress } from "../words.ts";
 
 const ADMIN = "agents/admin";
 /** That an agent came in is no change of a page, so nobody tells it. As long as the steps are there, they are asked again. */
@@ -44,18 +43,20 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
   const all = (known?.agents ?? []).filter((one) => one.stands !== "out" && (one.approved || one.waits));
   const admin = all.find((one) => one.agent === ADMIN);
   const agents = all.filter((one) => one.agent !== ADMIN);
+  const isAlone = Boolean(admin?.seat.runs);
   const pages = folders.reduce((sum, one) => sum + one.pages, 0);
-  const done = [!admin || Boolean(admin.heard_at) || folders.length > 0, folders.some((one) => one.approved), pages > 0, agents.length > 0 && agents.every((one) => needOf(one) === 2)];
+  const setup = useAnswer<AgentSetup>(isNew ? setupOf(ADMIN) : null).value;
+  // A Mac that is ready was heard already, and still waits for the yes.
+  const waitsForYes = setup !== undefined && setup.uses !== null && !setup.runs;
+  const done = [!admin || (Boolean(admin.heard_at) && !waitsForYes) || folders.length > 0, folders.some((one) => one.approved), pages > 0, agents.length > 0 && agents.every((one) => needOf(one) === 2)];
   const isKnown = isNew && known !== undefined;
   const isLeft = isKnown && !isHidden && !done.every(Boolean);
-  const [stage, setStage] = useState<Stage>("typing");
-  const { value: start } = useAnswer<StartText>(isLeft && !done[0] ? startOf(ADMIN) : null);
 
   useEffect(() => {
     if (!isLeft) return;
     const timer = setInterval(() => {
       if (document.hidden) return;
-      for (const question of [BEGINNING, AGENTS, AT_WORK]) answers.again(question);
+      for (const question of [BEGINNING, AGENTS, AT_WORK, setupOf(ADMIN)]) answers.again(question);
     }, LOOK_AGAIN);
     return () => clearInterval(timer);
   }, [isLeft, answers]);
@@ -78,15 +79,19 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
       id: "admin",
       name: "Start admin",
       says: done[0]
-        ? "admin is in. It works in the folder of your project."
-        : stage === "in"
-          ? "admin came with the space."
-          : "admin came with the space. Open Claude Code in the folder of your project, and paste this. There is no key in it.",
-      children: !done[0] && start && (
+        ? admin?.seat.runs
+          ? "admin works by itself on your Mac."
+          : "admin is in. It works in the folder of your project."
+        : "admin keeps this space in order. It works by itself on a Mac of yours, and suggests. You say yes or no.",
+      children: !done[0] && (
         <>
-          {/* While a computer asks, and after a yes, there is nothing to paste. */}
-          {stage !== "asked" && stage !== "in" && <Paste text={start.text} name="The text for admin" />}
-          <LetIn onStage={setStage} />
+          <p>
+            <b>The pages that it reads are sent to DeepSeek and worked on there.</b>
+          </p>
+          <Handing className="acts">
+            <Way to={setupAddress(ADMIN)} name="Set up admin" looks="main" />
+            <Way to={setupAddress(ADMIN, "window")} name="Let it work in a window of my own" />
+          </Handing>
         </>
       ),
     },
@@ -97,8 +102,10 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
         ? "You said yes to what admin suggested."
         : waits
           ? "admin looked through your folder and suggests what comes in. Nothing has moved yet."
-          : "admin looks through your folder and suggests what comes in.",
-      children: !done[1] && waits && <Way to={`/w/${waits.key}`} name="Read what comes in" looks="main" />,
+          : isAlone
+            ? "admin works by itself now, and in this way it does not see your folder. To bring one in, let it work in a window of your own. Afterwards you can let it work by itself again."
+            : "admin looks through your folder and suggests what comes in.",
+      children: !done[1] && (waits ? <Way to={`/w/${waits.key}`} name="Read what comes in" looks="main" /> : isAlone && <Way to={setupAddress(ADMIN, "window")} name="Let it work in a window of my own" />),
     },
     {
       id: "pages",
@@ -110,7 +117,7 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
       name: "Meet your agents",
       says: agents.length
         ? `There is a handbook for ${agents.length === 1 ? "one agent" : `each of ${agents.length} agents`}. ${["None needs", "One needs", "Two need", "Three need"][own] ?? `${own} need`} a window of ${own > 1 ? "their" : "its"} own.`
-        : "admin writes a handbook for each agent that it finds in your folder.",
+        : "A researcher, a writer and a builder wait here too. Take one under Invite.",
       children: agents.length > 0 && <Mates agents={agents} />,
     },
   ].map((step, at) => ({ ...step, state: state(at), children: state(at) === "later" ? null : step.children }));

@@ -36,6 +36,7 @@ mod map;
 mod mcp;
 mod members;
 mod news;
+pub mod offered;
 mod own;
 mod page;
 mod places;

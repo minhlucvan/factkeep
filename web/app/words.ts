@@ -62,6 +62,8 @@ export const isKind = (key: string): boolean => /^types\/[^/]+$/.test(key);
 export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
 /** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
 export const mandateAddress = (key: string): string => `/trust/${key.replace(/^mandates\//, "")}`;
+/** Where a person sets an agent up, or goes for one part of it. */
+export const setupAddress = (agent: string, part: "" | "read" | "window" = ""): string => `/${agent}?setup${part && `=${part}`}`;
 /** The mandate at such an address. */
 export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
 

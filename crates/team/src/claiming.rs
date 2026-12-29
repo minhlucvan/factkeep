@@ -71,7 +71,9 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             let agent = self.working_as(who).await?;
             if let Some(task) = &ask.task {
-                only_answers(who, place, &self.read_task(task).await?.1)?;
+                let (_, named) = self.read_task(task).await?;
+                self.must_see(who, task)?;
+                only_answers(who, place, &named)?;
                 match self.claim_one(who, task, time, &agent, ask.runner).await? {
                     Some(claimed) => return Ok(Some(claimed)),
                     None => continue,
@@ -80,7 +82,8 @@ impl<S: Store> Team<S> {
             let now = self.now();
             let oldest: Vec<Key> = {
                 let index = self.index();
-                let ready = index.ready(who, place, now).filter(|key| !refused.contains(*key));
+                let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
+                let ready = index.ready(who, place, now).filter(|key| !refused.contains(*key)).filter(seen);
                 ready.take(CHOICES).cloned().collect()
             };
             if oldest.is_empty() {
@@ -117,6 +120,7 @@ impl<S: Store> Team<S> {
         runner: bool,
     ) -> Result<Option<Claimed>, Error> {
         let (version, mut task) = self.read_task(key).await?;
+        self.must_see(who, key)?;
         let not_ready = |why: String| Error::NotReady { task: key.clone(), why };
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));

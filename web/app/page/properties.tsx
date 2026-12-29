@@ -70,7 +70,9 @@ export function rowsIn({ properties: { list }, fields = [], look, kind }: Page, 
     return { column, value: held, own, ...(changed && { changed }) };
   });
   // The folder says that its pages have these too.
-  const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
+  // One that this person just made has only its name. The page can hear of its id before the folder does.
+  const stands = (one: Column) => rows.some(({ column }) => column.id === one.id || (one.id === one.name && column.name === one.name));
+  const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !stands(one));
   rows.push(...missing.map((column) => ({ column, value: null })));
   // Two that would look the same are called as they are written, if both stand on this page.
   const named = apart(rows.map(({ column }) => column));

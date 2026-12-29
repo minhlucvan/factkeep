@@ -1,8 +1,8 @@
 # Tasks
 
-- [ ] 1.1 Join `crates/office`, measure its memory, set the limit, look for keys in comments and charts. Test: `cargo test -p factkeep-office`
-- [ ] 1.2 One shape for a part and for an edit of each kind. Files: `crates/contract`. Test: `cargo test -p factkeep-contract --lib`
-- [ ] 1.3 Reading a card and parts, editing, one file of several. Failing test first. File: new `crates/app/src/documents.rs`. Test: `cargo test -p factkeep-app --test documents`
+- [x] 1.1 Join `crates/office`, measure its memory, set the limit, look for keys in comments and charts. Test: `cargo test -p factkeep-office`
+- [x] 1.2 One shape for a part and for an edit of each kind. Files: `crates/contract`. Test: `cargo test -p factkeep-contract --lib`
+- [x] 1.3 Reading a card and parts, editing, one file of several. Failing test first. File: new `crates/app/src/documents.rs`. Test: `cargo test -p factkeep-app --test documents`
 - [ ] 2.1 HTTP and the command line. Test: `cargo test -p factkeep --test server documents::`
 - [ ] 2.2 MCP, below the limit of 10,000 characters, with the guide. Test: `cargo test -p factkeep --test server tools::`
 - [ ] 2.3 The address for bytes. **Stop:** somebody else tries to misuse it
