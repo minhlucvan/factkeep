@@ -23,6 +23,8 @@ import { MayDo } from "./may.tsx";
 import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
+export { filesOf, MadeFile, MadePage };
+
 /** Anything that is stored and has no page of text: a handbook, the rule of a folder, a value, a draft, and each older
  * version. Here a person reads all of it, compares it, and says yes or no. */
 export function Thing({ name, query }: { name: string; query: URLSearchParams }) {
@@ -180,9 +182,9 @@ const isInHeading = (review: Reviewed): boolean => {
 };
 
 /** So many files stand open. Each of the others opens with a press. */
-const OPEN = 2;
+export const OPEN = 2;
 
-function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
+export function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
   return (
     <>
       {all.map((file, at) => (
@@ -230,7 +232,7 @@ const Changed = ({ all, since }: { all: string[] | undefined; since: number }) =
 );
 
 /** What a value says, before the words about it. */
-const Value = ({ review }: { review: Reviewed | undefined }) =>
+export const Value = ({ review }: { review: Reviewed | undefined }) =>
   review?.value === undefined ? null : (
     <p className="thing-value">
       <bdi>{review.value}</bdi>

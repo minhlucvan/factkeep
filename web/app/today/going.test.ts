@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import type { Alike, PastDay, Today, Undecided } from "../../client/shapes.ts";
+import type { Alike, Mark, PastDay, Reviewed, Today, Undecided } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice } from "./going.ts";
+import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice, hidesMore, withoutSaid, withoutTitle } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -159,4 +159,22 @@ test("the day before says what this person decided and what mandates did", () =>
   expect(decided.map(({ name, says, to }) => [name, says, to])).toEqual([["The launch", ["You said yes"], "/pages/shop/launch"], ["The price", ["You said no"], "/pages/shop/price"]]);
   expect(finished.map(({ name, to }) => [name, to])).toEqual([["Plan the sowing", "/t/2026-12-28-a/plan"]]);
   expect(without.map(({ name, says }) => [name, says])).toEqual([["Prices of tea", ["1 change done without asking you"]]]);
+});
+
+/// Scenario: web-frame: All that a yes covers stands before it
+test("what the short changes do not say is shown, and the title only once", () => {
+  const one = { property: "Stock", before: "42", after: "40" };
+  const nothing = { left_out: [] };
+  expect(hidesMore({ changes: [one], more: 0 }, nothing)).toBe(false);
+  expect(hidesMore({ changes: [one], more: 2 }, nothing)).toBe(true);
+  expect(hidesMore({ changes: [], more: 0 }, nothing)).toBe(true);
+  // Where a link leads stands only in the source.
+  expect(hidesMore({ changes: [one], more: 0 }, { source: { lines: [{ shape: "paragraph", text: "x", marks: [] }], total: 1 } as never })).toBe(true);
+  expect(hidesMore({ changes: [one], more: 0 }, { left_out: ["<b>"] })).toBe(true);
+  const also = (name: string) => withoutSaid({ also: [{ name, was: "a", now: "b" }] });
+  expect([also("known by"), also("due")].map((it) => hidesMore({ changes: [one], more: 0 }, it))).toEqual([false, true]);
+  const heading = (marks: Mark[]) => ({ shape: "heading", level: 1, text: "Bean", marks }) as const;
+  const told = (marks: Mark[]) => ({ title: "Bean", blocks: [heading(marks), { shape: "paragraph", text: "Sow it.", marks: [] }] }) as unknown as Reviewed;
+  expect(withoutTitle(told([])).blocks).toHaveLength(1);
+  expect(withoutTitle(told([[0, 4, "link", "https://bean.example/"]])).blocks).toHaveLength(2);
 });
