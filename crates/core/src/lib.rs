@@ -49,6 +49,7 @@ mod triggers;
 mod trying;
 mod types;
 mod value_story;
+mod views;
 mod walls;
 
 pub use artifact::{
@@ -145,4 +146,8 @@ pub use types::{
     properties_of_folder, properties_of_page, type_of,
 };
 pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
+pub use views::{
+    Respelled, RowsRead, ViewFault, ViewSource, ViewStep, ViewWorld, nesting_problem, part_problem,
+    setting_problem, view_faults, view_names, with_view_names,
+};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
