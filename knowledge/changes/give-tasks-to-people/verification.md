@@ -53,6 +53,8 @@ test one_title_for_both::memory ... FAILED
 
 **The own page of a task ends it.** Red in the app, `web/app/tasks/task.test.tsx`: `expected ' It waits until Ana takes it. ' to contain 'This task is yours.'`. Green with "Done" on the page.
 
+**The same in a browser.** `a_person_ends_their_own_task_on_its_page`: "Done" is pressed with the keyboard, and the task is over. It was written after the code, so it was green at its first run.
+
 ## Not run
 
 - The tests over a vault, which are ignored by default

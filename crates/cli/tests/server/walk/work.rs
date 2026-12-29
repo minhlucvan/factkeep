@@ -312,6 +312,29 @@ fn work_is_given_in_ones_own_words() {
     tab.ends_clean();
 }
 
+/// Scenario: tasks-for-people: The own page of a task ends it
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_ends_their_own_task_on_its_page() {
+    let (mut tab, _) = Tab::in_a_new_space("Tea shop");
+    let made = tab.post(
+        "/v1/team/assign",
+        &json!({"tasks": [{"name": "bags", "title": "Order the bags", "goal": "Order the bags", "for": "people/ana"}]}),
+    );
+    let task = made["tasks"][0].as_str().unwrap().trim_start_matches("sys/tasks/").to_owned();
+    let done =
+        "[...document.querySelectorAll('#main button')].filter((it) => it.innerText === 'Done').length";
+    tab.go(&format!("/t/{task}"), &format!("{done} === 1"));
+    let says = tab.run(SAYS);
+    assert!(says.as_str().unwrap().contains("This task is yours."), "{says}");
+    tab.tab_to("Done");
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!(
+        "document.querySelector('#main').innerText.includes('All steps are done.') && {done} === 0"
+    ));
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn each_word_about_work_can_be_read() {
