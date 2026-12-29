@@ -431,6 +431,13 @@
             ],
             "description": "The version that a person said yes to."
           },
+          "beside": {
+            "description": "The other files that a yes covers and that nobody approved yet, if they did not come with the program. What runs the\nagent is not among them, because the yes itself says that.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "computer": {
             "description": "The computer that is ready for it.",
             "type": [
@@ -478,6 +485,7 @@
           "approved",
           "runs",
           "handbook",
+          "beside",
           "computer",
           "uses"
         ],
