@@ -12,9 +12,9 @@ use factkeep_contract::{
     Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gives, Ground, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf, face,
+    Field, FieldValue, Gives, Ground, KindOf, Leads, Led, Link, Means, SaidBy, Standard, Type, TypeOf, face,
     is_standard, kind_by_place, kind_rule_in_words, links, properties_of_folder, properties_of_page,
-    ready_sets, standard, type_of, unfit, with_standard,
+    ready_sets, settled_anew, standard, type_of, unfit, with_standard,
 };
 use factkeep_team::name_in_words;
 use factkeep_team::shapes::{
@@ -239,6 +239,48 @@ impl Kinds {
             Some(Gives::Type(kind)) => properties_of_folder(&self.properties(&kind.at), stored),
             _ => stored.to_vec(),
         }
+    }
+
+    /// Gives each worked-out thing of a kind its type and its unit, and names in formulas and checks their ids. Else it says
+    /// what cannot be. Whatever writes to the store asks the same again, so this is for a try, and to spare people the ids.
+    pub(crate) fn settle(
+        &self,
+        kind: &Key,
+        before: &Collection,
+        now: &mut Collection,
+    ) -> Result<(), Refused> {
+        let there = types(&self.known.pages).chain(self.standard.iter().map(|one| &one.key));
+        let others: BTreeSet<&Key> = there.filter(|key| *key != kind).collect();
+        let at_now = |mut properties: Vec<Property>| {
+            for property in &mut properties {
+                let from = property.from.as_mut().map(|from| &mut from.kind);
+                for to in property.to.iter_mut().chain(from) {
+                    if let Means::Type(of) = self.meant(to) {
+                        to.key = of.at;
+                    }
+                }
+            }
+            properties
+        };
+        let checks =
+            |kind: &Key| self.collection(Some(kind)).map(|one| &one.kind.checks[..]).unwrap_or_default();
+        let others: Vec<(&Key, String, Vec<Property>)> =
+            others.into_iter().map(|key| (key, self.name(key), at_now(self.properties(key)))).collect();
+        let others: Vec<KindOf<'_>> = others
+            .iter()
+            .map(|(key, called, properties)| KindOf { key, called, properties, checks: checks(key) })
+            .collect();
+        let (was, is, name) =
+            (at_now(before.properties.clone()), at_now(now.properties.clone()), self.name(kind));
+        let was = KindOf { key: kind, called: &name, properties: &was, checks: &before.kind.checks };
+        let is = KindOf { key: kind, called: &name, properties: &is, checks: &now.kind.checks };
+        let Some(settled) = settled_anew(was, is, &others).map_err(Refused::invalid)? else { return Ok(()) };
+        // The addresses of other kinds stay as they were written.
+        for (property, one) in now.properties.iter_mut().zip(settled.properties) {
+            (property.kind, property.unit, property.formula) = (one.kind, one.unit, one.formula);
+        }
+        now.kind.checks = settled.checks;
+        Ok(())
     }
 
     /// What people call one page of a kind.

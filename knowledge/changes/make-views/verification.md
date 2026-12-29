@@ -180,3 +180,18 @@ Two tests came after that run, for the title of another page and for the seventh
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
 - 3.3, 3.4 and all after them are not built.
+
+### Task 2.2b
+
+Red first, the new tests of `factkeep-app` on the `kinds.rs` of `release/0.3.0`:
+
+```text
+a_kind_is_stored_only_as_its_formulas_say        FAILED  (it took a formula that cannot be)
+a_check_counts_after_a_yes_and_for_what_is_new   FAILED  (it took a page that breaks a check)
+test result: FAILED. 8 passed; 2 failed
+```
+
+- `nobody_writes_a_worked_out_value` was green there already: task 2.2a holds it.
+- `a_check_has_a_yes_of_its_own` was not seen red as a whole, because the old code has no `approve_check`. Its part about a kind that moves fails if `yes_along` is switched off.
+- `a_kind_that_was_wrong_before_can_still_be_changed` in the core was written together with its code, so it was never seen red.
+- Task 2.2b2 went in alone, as a fault of 0.2: see `let-a-kind-act`.

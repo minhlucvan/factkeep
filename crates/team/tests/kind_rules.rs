@@ -34,6 +34,7 @@ over_both! {
     a_stopped_agent_gets_the_task_and_stays_stopped
     a_yes_goes_along_with_its_kind
     a_new_kind_at_an_old_address_has_no_yes
+    a_check_has_a_yes_of_its_own
     a_yes_that_an_old_move_left_behind
     a_kind_goes_away_and_another_one_takes_its_place
     a_kind_goes_away_and_comes_back
@@ -494,6 +495,55 @@ fn a_new_kind_at_an_old_address_has_no_yes<S: Store>(world: World<S>) {
     page(&world, "varieties/krim", "stock: 120");
     page(&world, "varieties/krim", "stock: 90");
     assert_eq!(acts(&world), KindsActed::default(), "nobody said yes to this kind");
+}
+
+/// Scenario: computed-values: A check that nobody approved
+/// Scenario: computed-values: The end before the beginning
+fn a_check_has_a_yes_of_its_own<S: Store>(world: World<S>) {
+    let has = json!([{"id": "s", "name": "Stock", "field": "stock", "type": "number"}]);
+    let check = |id: &str, holds: &str| json!({"id": id, "words": "Some is there.", "holds": holds});
+    let write = |who: &Who, does: Value, checks: Value| {
+        let views = json!({"format": 4, "properties": has, "kind": {"does": does, "checks": checks}});
+        let saw = world.get(VIEWS).map(|record| record.version);
+        let artifact = json!({"_artifact": {"title": "Views", "body": {"json": views}}});
+        let made = Made { key: key(VIEWS), saw, artifact };
+        world
+            .push(who, &Push { artifacts: vec![made], ..nothing(None) })
+            .map(|_| world.get(VIEWS).unwrap().version)
+    };
+    let approve = |who: &Who, id: &str, saw: Version| {
+        block_on(world.team.approve_check(who, &ApproveRule { key: key(KIND), saw, id: id.into() }))
+    };
+    let low = |name: &str| {
+        let text = "---\ntype: variety\nstock: 0\n---\n\nIt grows.\n";
+        world.push(&agent("sorter"), &Push { artifacts: vec![made(name, None, text)], ..nothing(None) })
+    };
+    world.push(&ana(), &Push { artifacts: vec![made(KIND, None, "A variety.\n")], ..nothing(None) }).unwrap();
+    write(&ana(), json!([]), json!([])).unwrap();
+    let saw = write(&agent("sorter"), json!([]), json!([check("c", "{s} > 0")])).unwrap();
+    low("varieties/one").unwrap();
+    assert_eq!(approve(&agent("sorter"), "c", saw).unwrap_err().report().code, "forbidden");
+    assert!(approve(&ana(), "gone", saw).is_err());
+    approve(&ana(), "c", saw).unwrap();
+    assert_eq!(low("varieties/two").unwrap_err().report().code, "does_not_fit");
+    // An agent does not take it away, and a rule beside it gets a yes without ending this one.
+    assert_eq!(write(&agent("sorter"), json!([]), json!([])).unwrap_err().report().code, "forbidden");
+    let saw = write(&ana(), json!([order()]), json!([check("c", "{s} > 0")])).unwrap();
+    yes(&world, "order", saw).unwrap();
+    assert_eq!(low("varieties/two").unwrap_err().report().code, "does_not_fit");
+
+    // A yes to a sentence is none to a check, whatever an agent calls the two.
+    let mut sly = order();
+    sly["id"] = json!("check:d");
+    let saw = write(&ana(), json!([order(), sly]), json!([check("d", "{s} > 1000")])).unwrap();
+    assert!(yes(&world, "check:d", saw).is_err());
+    low("varieties/two").unwrap();
+
+    // It goes along with its kind, also with a page that still says the old word.
+    let saw = write(&ana(), json!([]), json!([check("c", "{s} > 0")])).unwrap();
+    approve(&ana(), "c", saw).unwrap();
+    world.move_page(KIND, "types/sort");
+    assert_eq!(low("varieties/three").unwrap_err().report().code, "does_not_fit");
 }
 
 /// Scenario: kind-actions: A move by a version that took no yes along

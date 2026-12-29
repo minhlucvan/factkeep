@@ -289,3 +289,25 @@ fn a_check_asks_only_its_own_page() {
         assert!(why.contains("“It is right.”") && why.contains(says), "{holds}: {why}");
     }
 }
+
+/// Scenario: computed-values: Pages from before a check
+#[test]
+fn a_kind_that_was_wrong_before_can_still_be_changed() {
+    let (variety, batch) = (key("types/variety"), key("types/batch"));
+    let kept = json!({"id": "v-6", "name": "Kept", "field": "kept", "from": kept(json!({}))});
+    let was = varieties(&[kept.clone()]);
+    fn kind<'a>(key: &'a Key, called: &'a str, properties: &'a [Property]) -> KindOf<'a> {
+        KindOf { key, called, properties, checks: &[] }
+    }
+    let anew = |now: &[Property], others: &[KindOf<'_>]| {
+        settled_anew(kind(&variety, "Variety", &was), kind(&variety, "Variety", now), others)
+    };
+    // The batches are gone. Another name is still possible, and nothing is settled anew.
+    let mut named = was.clone();
+    named[0].name = Some("In stock".into());
+    assert_eq!(anew(&named, &[]), Ok(None));
+    let good = json!({"id": "v-7", "name": "Good", "field": "good", "formula": "Stock * 2"});
+    assert!(anew(&varieties(&[kept, good]), &[]).unwrap_err().contains("types/batch"));
+    let batches = batches();
+    assert!(anew(&named, &[kind(&batch, "Batch", &batches)]).unwrap().is_some());
+}

@@ -106,6 +106,30 @@ pub fn settled(kind: KindOf<'_>, others: &[KindOf<'_>]) -> Result<Settled, Strin
     Ok(Settled { properties: now, checks })
 }
 
+/// The same for a change of a kind that was wrong before, such as one that adds up pages of a kind that is gone. What is
+/// worked out stays as it was then, and `None` says that nothing was settled. So people can still change the rest.
+///
+/// # Errors
+///
+/// Says what this change makes wrong.
+pub fn settled_anew(
+    before: KindOf<'_>,
+    now: KindOf<'_>,
+    others: &[KindOf<'_>],
+) -> Result<Option<Settled>, String> {
+    let worked = |kind: &KindOf<'_>| -> Vec<Property> {
+        kind.properties.iter().filter(|one| !one.removed && one.is_worked_out()).cloned().collect()
+    };
+    match settled(now, others) {
+        Ok(settled) => Ok(Some(settled)),
+        Err(why) => {
+            let is_same = worked(&before) == worked(&now) && before.checks == now.checks;
+            let was_wrong = || settled(before, others).err().as_ref() == Some(&why);
+            if is_same && was_wrong() { Ok(None) } else { Err(why) }
+        }
+    }
+}
+
 /// A worked-out property as it is stored.
 fn worked(
     property: &Property,

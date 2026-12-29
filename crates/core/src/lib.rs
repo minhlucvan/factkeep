@@ -83,7 +83,7 @@ pub use folder::{
 };
 pub use formula::{
     Added, Exact, Formula, Got, KindOf, Lack, LeftOut, Moment, Settled, Worked, added, formula_circle,
-    same_unit, settled, share, work_out, written,
+    same_unit, settled, settled_anew, share, work_out, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};

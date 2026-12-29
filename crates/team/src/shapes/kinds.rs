@@ -250,7 +250,7 @@ pub struct ChangedKind {
     pub kind: Option<KindShown>,
 }
 
-/// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`.
+/// Says yes to the rule of a sentence, or to a check, exactly as it was read. Needs `approve`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApproveRule {
@@ -258,7 +258,7 @@ pub struct ApproveRule {
     pub key: Key,
     /// The `saw` of the kind that was read.
     pub saw: Version,
-    /// The id of the sentence.
+    /// The id of the sentence or of the check.
     pub id: String,
 }
 

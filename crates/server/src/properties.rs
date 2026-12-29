@@ -363,7 +363,7 @@ fn changed(
         },
         ..Kept::default()
     };
-    let (after, before_fit, after_fit) = look(caller, |pages| {
+    let (mut after, before_fit, after_fit) = look(caller, |pages| {
         if let CollectionChange::Put { page, after } = what {
             let pages = placed(pages, place.as_ref(), &kept.now.pages, page, after.as_ref())?;
             return Ok((Collection { pages, ..kept.now.clone() }, None, None));
@@ -432,6 +432,11 @@ fn changed(
             );
             return Err(Refused::invalid(help));
         }
+        // A formula names ids, so the properties that have none yet get theirs first.
+        if after.needs() == Collection::WORKED {
+            after.describe(|| ids.next());
+        }
+        kinds.settle(kind, &kept.now, &mut after)?;
     }
     let mut answer = ChangedCollection {
         saw: stored.saw,
