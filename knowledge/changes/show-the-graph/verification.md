@@ -201,6 +201,21 @@ all features. `cargo xtask check` refuses that, so it reads only the shared ones
 height, and a trace that is wider than the room leaves none of it empty. Looked at in Chrome at 1000, 960 and 375 pixels. The walks of the
 graph have not run on this.
 
+## What waits, as in Today
+
+Somebody who saw the app for the first time read "Nothing waits for you" in Today and "Needs a look 2" in the graph. Red before the
+change:
+
+```
+ Test Files  3 failed | 4 passed (7)
+      Tests  3 failed | 66 passed (69)
+```
+
+One of the three files could not be loaded, because `waiting.ts` was not there yet. The graph now takes from Today what waits, and
+what is out of date has a view of its own. Looked at in Chrome with the invented company of `crates/example/demo`: Today and the
+graph both said 6, later 7 and 5, also with things that are not on the map. The first try said 5 beside the 6 of Today, because an
+agent whose handbook waits is hidden at first. A test holds that now. The changed walk of the graph has not run.
+
 ## Not run
 
 - `cargo xtask verify`.

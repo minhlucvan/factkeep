@@ -139,6 +139,13 @@ AssertionError: expected '<ul></ul>' to contain 'Opening your pages…'
 Now a quiet line says so, and after five seconds it has the sentence of the server. Only a space without pages says "There are no pages
 yet." It has web tests, and was not looked at in a browser with a server that prepares its lists.
 
+## After somebody saw it for the first time
+
+"Go on where you were" named one page four times, "Why" said only what had happened, and a phone read of a list that it does not
+show. The tests of the first two were red before the change, as shown in the note of `show-the-graph`. The line on the phone is
+hidden by a style alone, and was looked at in Chrome at 375 pixels. Pages out of date come from the answer of the graph. Above 2,000
+things that names none, and then Today does not either. No walk has run on this.
+
 ## Not run
 
 - `cargo xtask verify` as a whole, and the walks of others.

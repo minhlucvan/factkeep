@@ -24,11 +24,21 @@ The app SHALL have a page "Graph", below "Today" in the list at the side, that d
 - **THEN** the page has this sign in the lists, in a trace, and on the map as soon as it is large enough there, in the colour that it would have as a dot
 
 ### Requirement: The graph shows what needs a look
-The graph SHALL have four views: everything, what needs a look, what nobody looked at yet, and what is not connected. Each says how many things it has.
+The graph SHALL have five views: everything, what waits for this person, what is out of date, what nobody looked at yet, and what is not connected. Each says how many things it has. For what waits, the graph and Today SHALL use the same words and show the same number.
 
 #### Scenario: What waits and what is out of date
-- **WHEN** a person opens the view "Needs a look"
-- **THEN** it holds what waits for a yes and what is out of date, together with all that rests on it, and its number counts only the first two
+- **WHEN** a person who may say yes opens the view "Waits for you", and then "Out of date"
+- **THEN** the first holds what waits, together with all that rests on it, and its number counts only what waits. The second holds all that is out of date, also what waits too
+
+#### Scenario: The graph and Today say the same
+- **GIVEN** a person who changed a page after their own yes, so that Today says that nothing waits, and an agent that asks them something
+- **WHEN** they look at the graph
+- **THEN** the page does not wait there and says that nobody approved this version, the number beside "Waits for you" is the one of Today, and the view says how much of it is in Today alone
+
+#### Scenario: Names and no addresses
+- **GIVEN** a page with a link to a supplier and with a person in its properties
+- **WHEN** somebody chooses it in the graph
+- **THEN** the title of the supplier and the name of the person stand there, and no address
 
 #### Scenario: Nothing leads there
 - **WHEN** no line of the kinds that are shown begins or ends at a thing

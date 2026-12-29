@@ -21,8 +21,9 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
   const { me } = useSpace();
   const decides = maySayYes(me.role);
   const { key, kind, standing, state, version, place } = one;
+  const stands = one.isApart ? "apart" : (standing ?? "none");
   const isWaiting = kind === "value" && standing === "waits";
-  const { value: page, why } = useAnswer<Page>(kind === "page" || kind === "agent" || kind === "mandate" ? pageOf(key) : null);
+  const { value: page, why } = useAnswer<Page>(kind === "page" || kind === "mandate" ? pageOf(key) : null);
   const { value: found } = useAnswer<Reviewed>(kind === "value" && version !== undefined ? reviewOf(key, version) : null);
   const { value: story } = useAnswer<TaskStory>(kind === "task" ? taskOf(key) : null);
   // An answer about another version says nothing of this one.
@@ -30,7 +31,7 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
   // What a program stored has no page to write in, only one that shows it with all that was said about it.
   const open = useGoing().link(kind === "value" ? `/w/${key}` : pageAddress(key));
   const trace = <Button onClick={onTrace}>{isTrace ? "Show on the map" : "Trace it"}</Button>;
-  const text = kind === "page" ? firstWords(page?.doc) : story?.task.goal;
+  const text = kind === "page" ? firstWords(page?.doc, page?.links) : story?.task.goal;
   const list = (name: string, way: "in" | "out", line: LineKind) => <List name={name} things={tiedTo(one, way, line)} decides={decides} onChoose={onChoose} />;
   return (
     <aside ref={part} className="graph-box graph-panel" aria-labelledby={title} tabIndex={-1}>
@@ -44,7 +45,7 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
       </h2>
       {standing && (
         <>
-          <StandingTag color={standing === "refused" ? "waits" : STATE_DOT[standing]}>{stateWords(standing, decides)}</StandingTag>{" "}
+          <StandingTag color={standing === "refused" ? "waits" : one.isApart ? "nobody" : STATE_DOT[standing]}>{stateWords(stands, decides)}</StandingTag>{" "}
           {one.out_of_date && <StandingTag color="old">{stateWords("old", decides)}</StandingTag>}
         </>
       )}
@@ -57,7 +58,7 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
         <>
           <div className="graph-acts">
             {/* The value of a no does not stand here, and whoever takes the no back has to see it. */}
-            {(kind === "page" || standing === "refused") && (
+            {(kind === "page" || standing === "refused" || standing === "waits") && (
               <a className="button line" href={open.href} onClick={open.onOpen}>
                 Open the page
               </a>
@@ -167,16 +168,16 @@ function whyNot(one: Thing, { moved, unreadable, unchecked, latest, version }: R
   return "It cannot be approved now.";
 }
 
-function Properties({ page: { properties } }: { page: Page }) {
-  const all = properties.list.filter(({ held }) => heldWords(held));
+function Properties({ page: { properties, links } }: { page: Page }) {
+  const all = properties.list.filter(({ held }) => heldWords(held, links));
   if (!all.length) return null;
   return (
     <dl>
-      {all.map(({ name, held }) => (
+      {all.map(({ name, called = name, held }) => (
         <div key={name}>
-          <dt>{name.replaceAll("_", " ")}</dt>
+          <dt><bdi>{called.replaceAll("_", " ")}</bdi></dt>
           <dd>
-            <bdi>{heldWords(held)}</bdi>
+            <bdi>{heldWords(held, links)}</bdi>
           </dd>
         </div>
       ))}

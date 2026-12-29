@@ -1,13 +1,13 @@
 import type { Graph, GraphLine, GraphThing } from "../../client/shapes.ts";
 import { PLACE_DOTS, type DotColor, type Mark } from "../../design/drawing.tsx";
 import { lookOf } from "../looks.ts";
-import { placeName } from "../words.ts";
+import { lastPart, nameOf, placeName } from "../words.ts";
 
 export type LineKind = GraphLine["kind"];
 /** `from` holds an older version than the newest if the line is behind. It rests on `to`, links to it, or was made or approved by it. */
 export type Line = { from: Thing; to: Thing; kind: LineKind; isBehind: boolean };
 /** How something looks. It can be approved and out of date, and then the second counts, because of it someone has to look. */
-export type State = "waits" | "old" | "refused" | "approved" | "nobody" | "none";
+export type State = "waits" | "apart" | "old" | "refused" | "approved" | "nobody" | "none";
 /** A place with a colour of its own, and where its things gather on the map. */
 export type GraphPlace = { key: string; name: string; dot: DotColor; x: number; y: number };
 
@@ -41,9 +41,14 @@ export const OTHERS = { x: 620, y: -250 };
 export const isWho = ({ kind }: Pick<Thing, "kind">): boolean => kind === "agent" || kind === "person" || kind === "mandate";
 export const needsLook = ({ state }: Pick<Thing, "state">): boolean => state === "waits" || state === "old";
 /** The design has no colour for a no, and a page has yellow for it. Here yellow is what waits, so a no has one of its own.
- * Pink is free as soon as the colours do not stand for places. */
-export const STATE_DOT: Record<State, DotColor> = { approved: "approved", nobody: "nobody", waits: "waits", refused: "pink", old: "old", none: "other" };
-const stateOf = ({ standing, out_of_date: isOld }: GraphThing): State => (standing === "waits" ? standing : isOld ? "old" : (standing ?? "none"));
+ * Pink and blue are free as soon as the colours do not stand for places. */
+export const STATE_DOT: Record<State, DotColor> = { approved: "approved", nobody: "nobody", waits: "waits", apart: "blue", refused: "pink", old: "old", none: "other" };
+const stateOf = ({ standing, isApart, out_of_date: isOld }: GraphThing): State => (standing === "waits" && !isApart ? standing : isOld ? "old" : isApart ? "apart" : (standing ?? "none"));
+/** Who has no page has no title, and a value has none either. For both the server gives the end of the address. */
+function titleOf({ id, kind, key, title }: GraphThing): string {
+  if (id === undefined && (kind === "person" || kind === "agent")) return nameOf(key);
+  return kind === "value" && title === lastPart(key) ? placeName(key) : title;
+}
 
 function markOf({ key, icon }: Pick<GraphThing, "key" | "icon">): Mark | undefined {
   if (icon === undefined) return undefined;
@@ -88,7 +93,7 @@ export function build({ things: sent, lines }: Pick<Graph, "things" | "lines">, 
     const name = id ?? `${one.kind} ${one.key}`;
     const was = earlier.get(name);
     const stood = was?.isPlaced ? { x: was.x, y: was.y, nowX: was.nowX, nowY: was.nowY, seen: was.seen, isPlaced: true } : { x, y, nowX: x, nowY: y, seen: 0, isPlaced: false };
-    return { ...one, id: name, state: stateOf(sent[at]!), mark: markOf(one), place, out: [], in: [], r: 0, vx: 0, vy: 0, ...stood };
+    return { ...one, title: titleOf(sent[at]!), id: name, state: stateOf(sent[at]!), mark: markOf(one), place, out: [], in: [], r: 0, vx: 0, vy: 0, ...stood };
   });
   for (const { from: start, to: end, kind, behind = false } of lines) {
     const [from, to] = [things[start], things[end]];

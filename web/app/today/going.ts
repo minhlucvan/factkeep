@@ -1,7 +1,7 @@
-import type { AgentAsks, Alike, Comparison, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
+import { dayId, mandateAddress, mandateName, many, plainTitle, sentence } from "../words.ts";
 import { inSentences, isDraft, type Both, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
@@ -148,12 +148,19 @@ export const doneToday = (done: readonly TaskLine[], now: Date): TaskLine[] => d
 
 export const greeting = (hour: number, name: string): string => `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}`;
 
-/** The reason of whoever made it, and why it waits. What both of them say stands there once. */
-export function reasonOnce(reason: string, why: string | undefined): string {
+/** The reason of whoever made it, and why it waits. What both of them say stands there once, and nothing if nobody gave one. */
+export function reasonOnce(reason: string | undefined, why: string | undefined): string | undefined {
+  if (!reason) return why && sentence(why);
   const bare = (text: string) => text.trim().replace(/[.!?]+$/, "").toLowerCase();
   if (!why || bare(reason).includes(bare(why))) return reason;
   if (bare(why).includes(bare(reason))) return why;
   return `${reason.trim()} ${why}`;
+}
+
+/** The pages that this person approved and that are out of date now. It asks nothing, and the graph says it. */
+export function oldPages({ things, lines }: Pick<Graph, "things" | "lines">, me: string): GraphThing[] {
+  const mine = new Set(lines.flatMap(({ kind, from, to }) => (kind === "approved" && things[to]?.key === me ? [from] : [])));
+  return things.filter(({ kind, out_of_date: isOld }, at) => kind === "page" && isOld && mine.has(at));
 }
 
 /** What stands at the top of Today. It says "Nothing waits for you" only when that is known, and when nothing below it asks to

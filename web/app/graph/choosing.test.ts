@@ -26,9 +26,11 @@ test("at first there are pages and values, with what they rest on and link to", 
 });
 
 /// Scenario: web-graph: What waits and what is out of date
-test("what needs a look comes with all that rests on it, and is counted alone", () => {
-  expect(names(look({}, "waits").shown)).toEqual(["prices/milk", "menu/offer", "menu/latte"]);
-  expect(countOf(shop(), FIRST, "waits")).toBe(2);
+test("what waits comes with all that rests on it, and is counted alone", () => {
+  expect(names(look({}, "waits").shown)).toEqual(["prices/milk", "menu/latte", "menu/offer"]);
+  expect(countOf(shop(), FIRST, "waits")).toBe(1);
+  expect(names(look({}, "old").shown)).toEqual(["menu/offer"]);
+  expect(countOf(shop(), FIRST, "old")).toBe(1);
 });
 
 /// Scenario: web-graph: Nothing leads there

@@ -441,7 +441,8 @@ body:has(.review) .toast p {
   .review {
     grid-template-columns: minmax(0, 1fr);
   }
-  .review > nav {
+  .review > nav,
+  .beside-list {
     display: none;
   }
   .review-main {

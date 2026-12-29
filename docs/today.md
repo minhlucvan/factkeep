@@ -33,6 +33,13 @@ You say yes to exactly the version that you read, and to what stands beside it: 
 
 You can also say yes on the page itself, in the box above its text. If something changed since the last yes, that box says so too: see [What is out of date says so](out-of-date.md).
 
+## What only tells you something
+
+Below what waits stand a few quiet lines. They ask for nothing, and the number beside **Today** does not count them.
+
+- **"2 pages that you approved are out of date"** names pages that rest on something that changed since. Open one to see what: [What is out of date says so](out-of-date.md). In a space that is too large for one [graph](find.md#the-graph) this line is missing.
+- **"You changed … which you had approved, and nobody approved the new version."** Say yes on the page if it should count.
+
 ## Your day
 
 - **Your tasks** of this week stand open. **Do it today** gives a task the day of today, and **Not today** takes the day away again. Others see that day too.

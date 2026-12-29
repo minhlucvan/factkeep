@@ -38,12 +38,12 @@ export function named(now: OpenTabs, to: string, name: string, sign?: SignName):
   const page = { to, name, ...(sign && { sign }) };
   const all = now.all.some((one) => one.to === to && one.name !== name) ? now.all.map((one) => (one.to === to ? page : one)) : now.all;
   const [first] = now.recent;
-  const recent = !to.startsWith("/pages/") || (first?.to === to && first.name === name && first.sign === sign) ? now.recent : [page, ...now.recent.filter((one) => one.to !== to)].slice(0, MOST);
+  const recent = !to.startsWith("/pages/") || (first?.to === to && first.name === name && first.sign === sign) ? now.recent : [page, ...now.recent.filter((one) => pathOf(one.to) !== pathOf(to))].slice(0, MOST);
   return all === now.all && recent === now.recent ? now : { ...now, all, recent };
 }
 
-/** Where this person was before the page that is read. */
-export const recentPages = ({ all, at, recent }: OpenTabs): readonly OpenTab[] => recent.filter(({ to }) => to !== all[at]?.to).slice(0, MOST - 1);
+/** Where this person was before the page that is read. A page is one, however it was looked at. */
+export const recentPages = ({ all, at, recent }: OpenTabs): readonly OpenTab[] => recent.filter(({ to }, own) => pathOf(to) !== pathOf(all[at]?.to ?? "") && recent.findIndex((one) => pathOf(one.to) === pathOf(to)) === own).slice(0, MOST - 1);
 
 const isList = (all: unknown): all is OpenTab[] => Array.isArray(all) && all.every((one) => typeof one?.to === "string" && /^\/(?!\/)/.test(one.to) && typeof one.name === "string" && (one.sign === undefined || isSign(one.sign)));
 /** The tabs as the history of the browser kept them over a reload. */

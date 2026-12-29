@@ -6,7 +6,7 @@ import { groupOf, STATE_DOT, type GraphPlace, type LineKind, type State, type Th
 import { BESIDE, LINES, stateWords } from "./words.ts";
 
 type Own = { things: readonly Thing[]; places: readonly GraphPlace[]; filters: Filters; decides: boolean; isOpen: boolean; onOpen: (isOpen: boolean) => void; onChange: (filters: Filters) => void };
-const STATES: State[] = ["approved", "nobody", "waits", "refused", "old", "none"];
+const STATES: State[] = ["approved", "nobody", "waits", "apart", "refused", "old", "none"];
 
 /** Which lines and things are shown, and what the colours say. */
 export function ShowBox({ things, places, filters, decides, isOpen, onOpen, onChange }: Own) {

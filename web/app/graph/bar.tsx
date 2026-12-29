@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { countOf, find, VIEWS, type Filters, type Mode, type ViewName } from "./choosing.ts";
 import { ThingRow } from "./row.tsx";
 import type { Thing } from "../drawing/index.ts";
-import { KINDS } from "./words.ts";
+import { KINDS, viewWords } from "./words.ts";
 
-type Own = { things: readonly Thing[]; filters: Filters; mode: Mode; view: ViewName; onMode: (mode: Mode) => void; onView: (view: ViewName) => void; onChoose: (one: Thing) => void };
+type Own = { things: readonly Thing[]; decides: boolean; total: number; filters: Filters; mode: Mode; view: ViewName; onMode: (mode: Mode) => void; onView: (view: ViewName) => void; onChoose: (one: Thing) => void };
 
 /** How to look, the views, and the line to look for one thing. */
-export function Bar({ things, filters, mode, view, onMode, onView, onChoose }: Own) {
+export function Bar({ things, decides, total, filters, mode, view, onMode, onView, onChoose }: Own) {
   return (
     <>
       <div className="graph-modes" role="group" aria-label="How to look">
@@ -21,7 +21,7 @@ export function Bar({ things, filters, mode, view, onMode, onView, onChoose }: O
       <div className="graph-views" role="group" aria-label="Views">
         {(Object.keys(VIEWS) as ViewName[]).map((one) => (
           <button key={one} type="button" aria-pressed={mode === "map" && view === one} onClick={() => onView(one)}>
-            {VIEWS[one]} <span className="soft">{countOf(things, filters, one)}</span>
+            {viewWords(one, decides)} <span className="soft">{countOf(things, filters, one, total)}</span>
           </button>
         ))}
       </div>

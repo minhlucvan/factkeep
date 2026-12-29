@@ -1,7 +1,7 @@
 import { followsFrom, groupOf, isTie, isWho, needsLook, type ColorsBy, type Drawn, type LineKind, type Thing } from "../drawing/index.ts";
 
 export type Mode = "map" | "trace";
-export const VIEWS = { all: "Everything", waits: "Needs a look", none: "Nobody looked yet", alone: "Not connected" } as const;
+export const VIEWS = { all: "Everything", waits: "Waits for you", old: "Out of date", none: "Nobody looked yet", alone: "Not connected" } as const;
 export type ViewName = keyof typeof VIEWS;
 export type Beside = "value" | "task" | "who";
 
@@ -42,8 +42,12 @@ export function choose(things: readonly Thing[], wanted: Filters, view: ViewName
   const only = (is: (one: Thing) => boolean) => new Set([...base].filter(is));
   let shown = base;
   if (view === "waits") {
-    shown = only(needsLook);
+    // Whoever asks what waits also means an agent whose handbook does.
+    shown = new Set(things.filter((one) => one.state === "waits" && (base.has(one) || (isWho(one) && !filters.off.has(groupOf(one, filters.by))))));
     for (const one of [...shown]) for (const next of followsFrom(one)) if (base.has(next)) shown.add(next);
+  } else if (view === "old") {
+    // All that rests on it is out of date too, so it is here by itself.
+    shown = only((one) => !!one.out_of_date);
   } else if (view === "none") {
     shown = only(({ standing }) => standing === "nobody");
   } else if (view === "alone") {
@@ -54,10 +58,11 @@ export function choose(things: readonly Thing[], wanted: Filters, view: ViewName
   return { shown, lines: between(shown) };
 }
 
-/** The number beside the name of a view. */
-export function countOf(things: readonly Thing[], filters: Filters, view: ViewName): number {
+export const waitingOf = (shown: ReadonlySet<Thing>): number => [...shown].filter(({ state }) => state === "waits").length;
+/** The number beside the name of a view. `total` is the number of Today: both show the same. */
+export function countOf(things: readonly Thing[], filters: Filters, view: ViewName, total = 0): number {
   const { shown } = choose(things, filters, view);
-  return view === "waits" ? [...shown].filter(needsLook).length : shown.size;
+  return view === "waits" ? Math.max(total, waitingOf(shown)) : shown.size;
 }
 
 /** What matches some words, the best first: a name that begins with them, then what much leads to. */
@@ -77,4 +82,4 @@ const lastOf = (one: Thing): number => (isWho(one) ? 2 : one.kind === "task" ? 1
 
 /** Where a trace begins if nobody chose anything: at what needs a person, or else at the page or value with the most lines. */
 export const beginning = (things: readonly Thing[]): Thing | undefined =>
-  things.find(({ standing }) => standing === "waits") ?? things.find(needsLook) ?? [...things].sort((one, other) => lastOf(one) - lastOf(other) || tiesOf(other) - tiesOf(one))[0];
+  things.find(({ state }) => state === "waits") ?? things.find(needsLook) ?? [...things].sort((one, other) => lastOf(one) - lastOf(other) || tiesOf(other) - tiesOf(one))[0];

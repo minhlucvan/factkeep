@@ -84,14 +84,18 @@ fn a_person_goes_through_the_graph_with_keys_only() {
 }
 
 /// Scenario: web-graph: What waits and what is out of date
+/// Scenario: web-graph: The graph and Today say the same
 /// Scenario: web-graph: What a value that waits has done already
 /// Scenario: web-graph: Yes to a value
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_says_yes_to_a_value_in_the_graph() {
     let mut tab = a_garden();
+    tab.go("/today", "document.querySelector('.today h2')?.textContent === '1 thing waits for you'");
     tab.go("/graph", ALL);
-    tab.run("[...document.querySelectorAll('.graph-views button')].find((it) => it.textContent === 'Needs a look 3').click()");
+    // Both views have what the one of before had: one that waits, and two that are out of date.
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Out of date 2')");
+    tab.run("[...document.querySelectorAll('.graph-views button')].find((it) => it.textContent === 'Waits for you 1').click()");
     tab.until("[...document.querySelectorAll('.graph-acts button')].some((it) => it.textContent === 'Yes, take 61')");
     let says = tab.run(PANEL).as_str().unwrap().to_owned();
     for wanted in ["Waits for you", "88", "These rest on the version before", "Order", "Plan"] {
@@ -105,8 +109,9 @@ fn a_person_says_yes_to_a_value_in_the_graph() {
     let things = held["things"].as_array().unwrap();
     let value = things.iter().find(|one| one["key"] == "seeds/germination").unwrap();
     assert_eq!((&value["standing"], &value["value"]), (&json!("approved"), &json!("61")));
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Waits for you 0')");
     // The yes changed nothing for what rests on it.
-    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Needs a look 2')");
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Out of date 2')");
     tab.ends_clean();
 }
 
@@ -151,6 +156,6 @@ fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
     tab.run(
         "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'Graph').click()",
     );
-    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Needs a look 2')");
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Out of date 2')");
     tab.ends_clean();
 }

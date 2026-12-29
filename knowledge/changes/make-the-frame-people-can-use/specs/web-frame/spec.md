@@ -78,6 +78,11 @@ The box to find SHALL show the last pages and what one can do before a word is t
 - **WHEN** they open the box to find
 - **THEN** it lists them, the last one first, without the page that is read now
 
+#### Scenario: Go on where one was
+- **GIVEN** a person who looked at one page as a board, as a table and with another page beside it
+- **WHEN** they come back to Today
+- **THEN** the page stands once under "Go on where you were", and leads to it as they saw it last
+
 #### Scenario: A command that begins with the words comes first
 - **GIVEN** a space with pages whose text has the word "set" somewhere
 - **WHEN** a person types "set" in the box to find
@@ -123,6 +128,16 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a page that a person wrote and nobody approved, and that an agent changed
 - **WHEN** the person looks at Today, and opens it there
 - **THEN** its row says that it was changed and not "a new page", and the open page says that it was there before. A draft is a new page until a yes puts it somewhere
+
+#### Scenario: Why something waits
+- **GIVEN** a page that somebody changed after a yes, and said nothing about it
+- **WHEN** a person comes to it
+- **THEN** below its name stands who changed it and when, and no "Why". What its writer or a mandate gave as a reason stands there as "Why"
+
+#### Scenario: Pages that went out of date
+- **GIVEN** two pages that are out of date, one approved by this person and one by somebody else
+- **WHEN** this person looks at Today
+- **THEN** one quiet line below what waits names the first, and it is not in the number of what waits
 
 #### Scenario: Going through what waits
 - **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages

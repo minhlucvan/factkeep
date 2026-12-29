@@ -13,7 +13,7 @@ import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY } from "../questions.ts"
 import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
-import { daysAgo, whyOf, wholeTime } from "../words.ts";
+import { daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
 import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
@@ -141,7 +141,7 @@ function One(own: Own) {
         </h1>
       </div>
       <p className="soft">
-        {row.who && `${whoDid(row.who, me.name)}, `}
+        {row.did && !isOnItsPage(thing) ? <bdi>{`${sentence(row.did)} `}</bdi> : row.who && `${whoDid(row.who, me.name)}, `}
         <time dateTime={thing.at} title={wholeTime(at)}>
           {daysAgo(at, Date.now())}
         </time>
@@ -534,7 +534,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
         <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
           <Changes one={value} />
         </Whole>
-        <Why one={value} says={says} />
+        <Why one={value} />
         {!value.trashed && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
@@ -613,15 +613,20 @@ function Changes({ one }: { one: WaitingOne }) {
   );
 }
 
-function Why({ one: { reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] }, says }: { one: WaitingOne; says: string }) {
+function Why({ one: { reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] } }: { one: WaitingOne }) {
+  const says = reasonOnce(reason, why);
   const { link } = useGoing();
   const called = useNames([...reaches.map(({ key }) => key), ...(place ? [place] : [])]);
   return (
     <dl className="why">
-      <dt>Why</dt>
-      <dd>
-        <Written words={reasonOnce(reason ?? says, why)} />
-      </dd>
+      {says && (
+        <>
+          <dt>Why</dt>
+          <dd>
+            <Written words={says} />
+          </dd>
+        </>
+      )}
       {place && (
         <>
           <dt>Goes to</dt>
@@ -677,7 +682,7 @@ function End({ done, left, more }: { done: readonly Done[]; left: number; more: 
       <p className="soft">
         {parts.join(", ")}
         {parts.length > 0 && ". "}
-        {done.some(({ undo }) => undo) && "You can still change your mind: press one in the list."}
+        {done.some(({ undo }) => undo) && <span className="beside-list">You can still change your mind: press one in the list.</span>}
         {more > 0 && ` ${more} more wait in Today.`}
       </p>
       <a className="button main" href={day.href} onClick={day.onOpen}>

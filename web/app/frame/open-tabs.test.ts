@@ -34,6 +34,18 @@ test("Find knows the last pages, each once and not the one that is read", () => 
   expect(recentPages(now).map(({ name }) => name)).toEqual(["E", "D", "C", "A", "B"]);
 });
 
+/// Scenario: web-frame: Go on where one was
+test("a page that was looked at in several ways is one page, as it was seen last", () => {
+  let now = visited(NONE, "/pages/varieties");
+  for (const at of ["", "?view=board", "?beside=varieties%2Fkrim", "?view=table"]) now = named(visited(now, `/pages/varieties${at}`), `/pages/varieties${at}`, "Varieties");
+  expect(recentPages(now)).toEqual([]);
+  now = named(visited(now, "/today"), "/today", "Today");
+  expect(recentPages(now)).toEqual([{ to: "/pages/varieties?view=table", name: "Varieties" }]);
+  // What an older version of the app kept is one page too.
+  const kept = { ...now, recent: [{ to: "/pages/a?view=x", name: "A" }, { to: "/pages/a", name: "A" }, { to: "/pages/b", name: "B" }] };
+  expect(recentPages(kept).map(({ to }) => to)).toEqual(["/pages/a?view=x", "/pages/b"]);
+});
+
 /// Scenario: web-frame: The tabs are there after a reload
 test("what the browser kept is read again, and anything else is as if nothing was kept", () => {
   const two = added(visited(NONE, "/a"), "/b", "B");

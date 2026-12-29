@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import type { Alike, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
+import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
 import { inSentences, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
@@ -228,4 +228,22 @@ test("Today is calm only when it is known that nothing lies there", () => {
   expect(topOf({ ...nothing, doubts: 1 }), "a doubt has its own part").toBe("quiet");
   expect(topOf({ ...nothing, isKnown: false }), "a tip can still come").toBe("unknown");
   for (const more of [{}, { tips: 1 }, { doubts: 1 }, { isKnown: false }]) expect(topOf({ ...nothing, all: 2, ...more })).toBe("waits");
+});
+
+/// Scenario: web-frame: Pages that went out of date
+test("a page that went out of date is told to whoever approved it, and to nobody else", () => {
+  const thing = (key: string, more: object = {}) => ({ key, title: key, kind: "page", place: "a", standing: "approved", out_of_date: true, ...more });
+  const things = [thing("orders/spring"), thing("orders/autumn"), thing("notes/fresh", { out_of_date: undefined }), thing("prices/milk", { kind: "value" }), thing("people/ana", { kind: "person" }), thing("people/ben", { kind: "person" })];
+  const approved = (from: number, to: number) => ({ from, to, kind: "approved" });
+  const graph = { things, lines: [approved(0, 4), approved(1, 5), approved(2, 4), approved(3, 4), { from: 1, to: 4, kind: "made" }], total: 6, complete: true, upto: 1 } as unknown as Graph;
+  expect(oldPages(graph, "people/ana").map(({ key }) => key)).toEqual(["orders/spring"]);
+  expect(oldPages(graph, "people/ben").map(({ key }) => key)).toEqual(["orders/autumn"]);
+  expect(oldPages({ ...graph, things: [], lines: [] }, "people/ana")).toEqual([]);
+});
+
+/// Scenario: web-frame: Why something waits
+test("what happened is no reason, so without one there is none", () => {
+  expect(reasonOnce(undefined, undefined)).toBeUndefined();
+  expect(reasonOnce("The scale was wet.", undefined)).toBe("The scale was wet.");
+  expect(reasonOnce(undefined, "it moved by 40 percent")).toBe("It moved by 40 percent.");
 });

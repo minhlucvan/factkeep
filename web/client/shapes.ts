@@ -396,6 +396,8 @@ export type GraphThing = {
   icon?: string;
   /** Tasks and people have none. */
   standing?: GraphStanding;
+  /** Not from the server: it waits, and Today asks this person nothing about it. */
+  isApart?: true;
   /** Something below it has a newer version, through all levels. An approved page can be out of date too. */
   out_of_date?: boolean;
   /** The newest one, of which `standing` and `waits_value` speak. */

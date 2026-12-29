@@ -1,19 +1,20 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { Graph, Places } from "../../client/shapes.ts";
+import type { Graph, Places, Today } from "../../client/shapes.ts";
 import { DrawingButton } from "../../design/drawing.tsx";
-import { Drawing, needsLook, trace, useLaid, type Board, type Laid, type Thing } from "../drawing/index.ts";
+import { Drawing, isWho, trace, useLaid, type Board, type Laid, type Thing } from "../drawing/index.ts";
 import { SideButton, useIsBehind, Waiting } from "../frame/index.tsx";
-import { graphOf, placesIn } from "../questions.ts";
+import { graphOf, placesIn, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, placeName } from "../words.ts";
 import { addressTo, whereIn } from "./address.ts";
 import { Bar } from "./bar.tsx";
-import { beginning, choose, FIRST, withThing, type Filters, type Mode, type ViewName } from "./choosing.ts";
+import { beginning, choose, FIRST, withThing, type Filters, type Mode, type ViewName, waitingOf } from "./choosing.ts";
 import { coveredBy, NARROW } from "./covering.ts";
 import { Panel } from "./panel.tsx";
 import { ShowBox } from "./show-box.tsx";
 import { maySayYes } from "./taking.ts";
+import { waitsIn, withToday } from "./waiting.ts";
 import { belowName, sumWords } from "./words.ts";
 import "./graph.css";
 
@@ -23,7 +24,13 @@ export function GraphPage({ query }: { query: URLSearchParams }) {
     document.title = "Graph · Factkeep";
   }, []);
   const place = query.get("in");
-  const { value, why } = useAnswer<Graph>(graphOf(place));
+  const { me } = useSpace();
+  const decides = maySayYes(me.role);
+  const { value: sent, why } = useAnswer<Graph>(graphOf(place));
+  const { value: day, why: whyNoDay } = useAnswer<Today>(TODAY);
+  // Until Today is known, nobody can say what waits for this person.
+  const isKnown = !decides || day !== undefined || whyNoDay !== undefined;
+  const value = useMemo(() => (isKnown && sent ? withToday(sent, day, decides) : undefined), [sent, day, decides, isKnown]);
   const { value: known } = useAnswer<Places>(placesIn(""));
   const names = useMemo(() => known?.places.map(({ key, page, written }) => ({ key, name: page?.title ?? placeName(key, written) })) ?? [], [known]);
   // Without any thing it says only how many there are. A place can come without what it is tied to elsewhere.
@@ -31,7 +38,7 @@ export function GraphPage({ query }: { query: URLSearchParams }) {
   const laid = useLaid(isTooMuch ? undefined : value, names);
   if (value && isTooMuch) return <TooMuch place={place} graph={value} names={names} />;
   if (!laid || !value) return <Empty>{<Waiting why={why} />}</Empty>;
-  return <Drawn key={place ?? ""} laid={laid} isWhole={value.complete} query={query} />;
+  return <Drawn key={place ?? ""} laid={laid} total={place === null ? waitsIn(day, decides) : 0} isWhole={value.complete} query={query} />;
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -75,7 +82,7 @@ export function TooMuch({ place, graph: { total }, names }: { place: string | nu
   );
 }
 
-function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWhole: boolean; query: URLSearchParams }) {
+function Drawn({ laid: { things, places }, total, isWhole, query }: { laid: Laid; total: number; isWhole: boolean; query: URLSearchParams }) {
   const { go } = useGoing();
   const { me } = useSpace();
   const isBehind = useIsBehind();
@@ -145,7 +152,7 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
 
   const hasBox = isWide !== undefined && isBoxOpen;
   const covers = (width: number, height: number) => coveredBy({ hasBox, hasPanel: chosen !== undefined, isTrace: mode === "trace" }, width, height);
-  const says = traced ? `${sideOf(traced, -1)} below it, ${sideOf(traced, 1)} that follow` : sumWords(chosenNow.shown.size, chosenNow.lines.length, isWhole);
+  const says = traced ? `${sideOf(traced, -1)} below it, ${sideOf(traced, 1)} that follow` : sumWords(chosenNow.shown.size, chosenNow.lines.length, isWhole, view === "waits" ? total - waitingOf(chosenNow.shown) : 0);
   const refits = [isWide, mode, view, isBoxOpen, mode === "trace" ? [chosen?.id, [...opened], Object.values(seen.lines)] : ""].join(" ");
   return (
     <>
@@ -154,11 +161,13 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
         <h1>Graph</h1>
         <Bar
           things={things}
+          decides={decides}
+          total={total}
           filters={seen}
           mode={mode}
           view={view}
           onMode={toMode}
-          onView={(next) => turn({ mode: "map", view: next, chosen: next === "waits" ? (things.find(({ standing }) => standing === "waits") ?? things.find(needsLook)) : undefined })}
+          onView={(next) => turn({ mode: "map", view: next, chosen: next === "waits" || next === "old" ? firstIn(things, next) : undefined })}
           onChoose={fromList}
         />
       </header>
@@ -171,7 +180,7 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
           trace={traced}
           by={filters.by}
           below={(one) => belowName(one, decides)}
-          hasPlaceNames={view !== "waits"}
+          hasPlaceNames={view !== "waits" && view !== "old"}
           covers={covers}
           name="The graph. Arrow keys move it, plus and minus zoom. Use the search to choose a page."
           board={board}
@@ -201,5 +210,11 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
     </>
   );
 }
+
+/** What is chosen when a view opens: something to read or decide here, before an agent. */
+const firstIn = (things: readonly Thing[], view: "waits" | "old"): Thing | undefined => {
+  const all = things.filter((one) => (view === "waits" ? one.state === view : one.out_of_date));
+  return all.find((one) => !isWho(one)) ?? all[0];
+};
 
 const sideOf = ({ cards, more }: NonNullable<ReturnType<typeof trace>>, way: 1 | -1): number => [...cards.values()].filter(({ column }) => column * way > 0).length + more.filter(({ column }) => column * way > 0).reduce((sum, { count }) => sum + count, 0);

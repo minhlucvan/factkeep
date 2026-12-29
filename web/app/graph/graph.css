@@ -43,13 +43,13 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
 .graph-views {
   display: flex;
   flex: 1 1 300px;
-  gap: 4px;
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .graph-views button {
   flex: none;
-  padding: 5px 11px;
+  padding: 5px 8px;
   border-radius: 16px;
   color: var(--soft);
   font-size: 0.875rem;
@@ -67,7 +67,7 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
 }
 .graph-find {
   position: relative;
-  flex: 0 1 230px;
+  flex: 0 1 222px;
 }
 .graph-find input {
   width: 100%;

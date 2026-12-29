@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, AllAlike, Aside, Beginning as Space, BriefShown, Doubt, Doubts, Few, MandateDay, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, Undecided, WaitingOne } from "../../client/shapes.ts";
+import type { Accepted, AllAlike, Aside, Beginning as Space, BriefShown, Doubt, Doubts, Few, Graph, MandateDay, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, Undecided, WaitingOne } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -11,11 +11,11 @@ import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
 import { useAll } from "../parts.ts";
-import { acceptedBy, ALIKE, BEGINNING, DOUBTS, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
+import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
 import { dayName, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
+import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, oldPages, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { asksOf, needed } from "../waits.ts";
@@ -66,6 +66,7 @@ export function Today({ query }: { query: URLSearchParams }) {
             ) : (
               <Waits things={things} total={total} all={all} decides={decides} day={value} />
             )}
+            {isReady && decides && <OutOfDate />}
             {isReady && again.length > 0 && <LookAgain all={again} />}
             {isReady && values.total > 0 && <NewValues {...values} />}
             {isReady && values.tips > 0 && <NewTips />}
@@ -242,30 +243,45 @@ function LookAgain({ all }: { all: readonly Doubt[] }) {
   );
 }
 
+/** The pages that this person approved and that rest on something newer now. Nothing waits for them, so they are one quiet
+ * line. If a space is too large for its graph, the server names none, and nothing stands here. */
+function OutOfDate() {
+  const { me } = useSpace();
+  const { value } = useAnswer<Graph>(graphOf());
+  const list = value ? oldPages(value, me.name) : [];
+  if (!list.length) return null;
+  return <Quiet says={list.length === 1 ? "A page that you approved is out of date" : `${list.length.toLocaleString("en-GB")} pages that you approved are out of date`} list={list.map(({ key, title }) => ({ key, name: title, to: pageAddress(key) }))} />;
+}
+
 /** So many names stand in the line itself. More open with a press. */
 const IN_LINE = 3;
 
 /** The values that nobody decided on. Nothing waits for them, so they stay one quiet line. */
 function NewValues({ list, total }: { list: readonly { key: string }[]; total: number }) {
   const called = useNames(list.map(({ key }) => key));
+  const says = `Nobody approved ${total === 1 ? "this value" : total <= IN_LINE ? "these values" : `${total.toLocaleString("en-GB")} values`} yet`;
+  return <Quiet says={says} list={list.map(({ key }) => ({ key, name: called(key), about: wayName(key), to: `/w/${key}` }))} total={total} />;
+}
+
+/** One line that asks for nothing, with the names in it or behind a press. */
+function Quiet({ says, list, total = list.length }: { says: string; list: readonly { key: string; name: string; about?: string; to: string }[]; total?: number }) {
   const { link } = useGoing();
-  const to = (key: string) => {
-    const { href, onOpen } = link(`/w/${key}`);
+  const way = ({ name, about, to }: (typeof list)[number]) => {
+    const { href, onOpen } = link(to);
     return (
-      <a href={href} title={wayName(key)} onClick={onOpen}>
-        <bdi>{called(key)}</bdi>
+      <a href={href} title={about} onClick={onOpen}>
+        <bdi>{name}</bdi>
       </a>
     );
   };
-  const says = `Nobody approved ${total === 1 ? "this value" : total <= IN_LINE ? "these values" : `${total.toLocaleString("en-GB")} values`} yet`;
   if (total <= IN_LINE)
     return (
       <p className="own-changes soft small">
         {says}:{" "}
-        {list.map(({ key }, place) => (
-          <Fragment key={key}>
+        {list.map((one, place) => (
+          <Fragment key={one.key}>
             {place > 0 && ", "}
-            {to(key)}
+            {way(one)}
           </Fragment>
         ))}
       </p>
@@ -274,8 +290,8 @@ function NewValues({ list, total }: { list: readonly { key: string }[]; total: n
     <details className="own-changes soft small">
       <summary>{says}</summary>
       <ul aria-label={says}>
-        {list.map(({ key }) => (
-          <li key={key}>{to(key)}</li>
+        {list.map((one) => (
+          <li key={one.key}>{way(one)}</li>
         ))}
       </ul>
       {total > list.length && <p>{`These are the first ${list.length}.`}</p>}
