@@ -127,7 +127,7 @@ function Contents({ parts, onGo }: { parts: readonly Doc[]; onGo: (one: Heading)
   if (!all.length) return <p className="soft">The headings of the page stand here.</p>;
   const highest = Math.min(...all.map(({ level }) => level));
   return all.map((one) => (
-    <button key={`${one.words} ${one.nth}`} type="button" className="l" style={{ paddingInlineStart: 6 + 14 * (one.level - highest) }} onClick={() => onGo(one)}>
+    <button key={`${one.words} ${one.nth}`} type="button" className={`l in-${one.level - highest}`} onClick={() => onGo(one)}>
       <bdi>{one.words}</bdi>
     </button>
   ));

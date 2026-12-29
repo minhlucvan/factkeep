@@ -1101,3 +1101,17 @@ main:has(> #pan) > :is(#bar, #news) {
     pointer-events: auto;
   }
 }
+
+/* A heading in the list of contents stands as deep as it is in the text. */
+#pan .l.in-1 {
+  padding-inline-start: 20px;
+}
+#pan .l.in-2 {
+  padding-inline-start: 34px;
+}
+#pan .l.in-3 {
+  padding-inline-start: 48px;
+}
+#pan .l:is(.in-4, .in-5) {
+  padding-inline-start: 62px;
+}
