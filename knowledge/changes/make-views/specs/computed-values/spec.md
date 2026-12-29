@@ -126,6 +126,11 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 - **WHEN** an agent adds a check
 - **THEN** it keeps nobody from writing until a person says yes
 
+#### Scenario: A yes stays with its kind
+- **GIVEN** a kind with an approved check that went to another address, by whatever program
+- **WHEN** another kind begins at the address that was left, with a check that has the same id and the same words
+- **THEN** the check of the first kind still refuses, and that of the new one waits for its own yes
+
 #### Scenario: What a formula stands on changes
 - **GIVEN** an approved rule or check that asks Left, and Left is worked out from Good
 - **WHEN** somebody changes the formula of Good

@@ -5,7 +5,9 @@ mod common;
 
 use common::{World, block_on, get, given, key};
 use factkeep_app::{Change, Error, Written};
-use factkeep_contract::{Mark, Marks, RuleYes, Version};
+use factkeep_contract::{
+    Author, Expected, Fact, Kind, Mark, Marks, RuleYes, Status, Store as _, Version, Write,
+};
 use serde_json::{Value, json};
 
 fn page(text: &str) -> Value {
@@ -218,6 +220,32 @@ fn a_check_counts_after_a_yes_and_for_what_is_new() {
     other["kind"]["checks"][0]["words"] = json!("It ends later.");
     world.set("types/visit/collection.views", 1, beside(&other));
     add(&world, "notes/three", &text("08:00", "One")).unwrap();
+}
+
+/// Scenario: computed-values: A yes stays with its kind
+#[test]
+fn a_yes_belongs_to_the_kind_that_had_it() {
+    let world = with_visits();
+    approve_the_check(&world, 1);
+    let wrong =
+        |word: &str| format!("---\ntype: {word}\nbegins: 2026-02-06 09:00\nends: 2026-02-06 08:00\n---\n");
+    assert!(add(&world, "notes/one", &wrong("visit")).is_err());
+
+    // The kind goes away without a server, and its check goes on.
+    world.go("types/visit", "types/trip");
+    assert!(add(&world, "notes/two", &wrong("trip")).is_err());
+
+    // Another kind takes the address, with the same id, the same words and the same version.
+    let anew = |name: &str, fields: Value| {
+        let fact = Fact::new(fields["value"].clone(), Kind::Derived, Status::Proposed);
+        let write = Write::new(key(name), fact).anew();
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.store().commit(vec![write], expected, Author::default())).unwrap();
+    };
+    anew("types/visit", page("Another one.\n"));
+    anew("types/visit/collection.views", beside(&visits(4)));
+    add(&world, "notes/three", &wrong("visit")).unwrap();
+    assert!(add(&world, "notes/four", &wrong("trip")).is_err(), "the other one still has its yes");
 }
 
 /// Scenario: computed-values: A formula and the unit of its property

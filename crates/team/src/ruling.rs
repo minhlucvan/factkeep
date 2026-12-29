@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{has_of_kind, kinds_of_pages, text_of};
+use factkeep_app::{Yeses, has_of_kind, has_what_it_approves, kinds_of_pages, text_of, yeses_of_kind};
 use factkeep_contract::{
     At, Collection, CommitId, Expected, Input, Key, KindCheck, Mark, Marks, Page, Property, Record, RuleYes,
     Sentence, Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views, views_of,
@@ -64,24 +64,12 @@ impl Kept {
     }
 }
 
-/// What people said yes to in one kind, wherever it stood when they did.
-#[derive(Default)]
-struct Yeses {
-    marks: Marks,
-    /// The version of the fact at the address of now, also if it is about another kind that stood there before.
-    version: Option<Version>,
-    /// Those that only stand at an address that the kind left. Nobody acted by them since.
-    left: BTreeSet<String>,
-}
-
-impl Yeses {
-    /// Lets those that were left behind go on with what comes after this commit, and with nothing before it.
-    fn go_on(&mut self, upto: CommitId, today: &str) {
-        for id in std::mem::take(&mut self.left) {
-            if let Some(mark) = self.marks.0.get_mut(&id) {
-                mark.upto = upto.max(mark.upto);
-                mark.time = Some(today.to_owned());
-            }
+/// Lets those that were left behind go on with what comes after this commit, and with nothing before it.
+fn go_on(yeses: &mut Yeses, upto: CommitId, today: &str) {
+    for id in std::mem::take(&mut yeses.left) {
+        if let Some(mark) = yeses.marks.0.get_mut(&id) {
+            mark.upto = upto.max(mark.upto);
+            mark.time = Some(today.to_owned());
         }
     }
 }
@@ -196,7 +184,7 @@ impl<S: Store> Team<S> {
             let (_, upto) = self.news(record.commit, |_| false).await?;
             let now = self.now();
             let today = day_of(now);
-            yeses.go_on(upto, &today);
+            go_on(&mut yeses, upto, &today);
             let Yeses { mut marks, version, .. } = yeses;
             let asked = marks.0.get(id).filter(|mark| mark.day == today).map_or(0, |mark| mark.asked);
             let mark = Mark {
@@ -210,7 +198,7 @@ impl<S: Store> Team<S> {
             };
             marks.0.insert(id.to_owned(), mark);
             // What is gone needs none any more. Its id is never used again.
-            marks.0.retain(|id, _| kept.newest().is_some_and(|(_, now)| stands_in(now, id)));
+            marks.0.retain(|id, _| kept.newest().is_some_and(|(_, now)| has_what_it_approves(now, id)));
             let expected = vec![
                 Expected { key: record.key.clone(), version: Some(*saw) },
                 Expected { key: at.clone(), version },
@@ -309,49 +297,8 @@ impl<S: Store> Team<S> {
     }
 
     /// What people said yes to in the kind that stands here now.
-    ///
-    /// The fact about it is named by the address of the kind, and a kind can get another one. So each version of that fact
-    /// belongs to the kind that stood there when it was written, and to no other that came later.
     async fn yeses(&self, kind: &Key) -> Result<Yeses, Error> {
-        let views = self.history(&[views_of(Some(kind))]).await?.pop().unwrap_or_default();
-        let Some((first, newest)) = views.first().zip(views.last()) else { return Ok(Yeses::default()) };
-        let (mut stood, mut since) = (Vec::new(), first.commit);
-        for left in &newest.addresses {
-            stood.extend(place_of_views(&left.key).map(|place| (Marks::key(&place), since, left.commit)));
-            since = left.commit;
-        }
-        let here = Marks::key(kind);
-        stood.push((here.clone(), since, CommitId(u64::MAX)));
-        let known = self.newest(stood.iter().map(|(at, ..)| at.clone()).collect()).await?;
-        let mut all = Yeses { version: known.get(&here).map(|one| one.version), ..Yeses::default() };
-        for (place, (at, since, until)) in stood.iter().enumerate() {
-            let Some(there) = known.get(at) else { continue };
-            // The commit that moves a kind away can bring another one here.
-            let found = if there.commit < *until {
-                Some(there.clone())
-            } else {
-                let versions = self.history(std::slice::from_ref(at)).await?.pop().unwrap_or_default();
-                versions.into_iter().rev().find(|one| one.commit < *until)
-            };
-            let marks = found.filter(|one| one.commit >= *since).and_then(|one| Marks::read(&one.fact));
-            let is_here = place + 1 == stood.len();
-            for (id, mark) in marks.unwrap_or_default().0 {
-                if is_here {
-                    all.left.remove(&id);
-                } else {
-                    all.left.insert(id.clone());
-                }
-                all.marks.0.insert(id, mark);
-            }
-        }
-        if !all.left.is_empty() {
-            let now = Collection::read(&newest.fact).and_then(Result::ok).unwrap_or_default();
-            let is_there = |id: &String| stands_in(&now, id);
-            let left = &all.left;
-            all.marks.0.retain(|id, _| !left.contains(id) || is_there(id));
-            all.left.retain(is_there);
-        }
-        Ok(all)
+        Ok(yeses_of_kind(self.store(), kind).await?)
     }
 
     /// Whether this page was a kind with approved rules, and stands where no kind can be. Then the rules do nothing until it
@@ -382,7 +329,7 @@ impl<S: Store> Team<S> {
             }
             if !yeses.left.is_empty() {
                 let (upto, today) = (self.last_commit(&yeses.marks).await?, day_of(self.now()));
-                yeses.go_on(upto, &today);
+                go_on(&mut yeses, upto, &today);
             }
             let at = Marks::key(&to);
             let there = self.newest([at.clone()].into()).await?.remove(&at).map(|one| one.version);
@@ -404,7 +351,7 @@ impl<S: Store> Team<S> {
             let by = yeses.left.iter().find_map(|id| Some(yeses.marks.0.get(id)?.yes.as_ref()?.by.clone()));
             let Some(by) = by else { return Ok(()) };
             let upto = self.last_commit(&yeses.marks).await?;
-            yeses.go_on(upto, &day_of(self.now()));
+            go_on(&mut yeses, upto, &day_of(self.now()));
             let at = Marks::key(kind);
             let expected = vec![Expected { key: at.clone(), version: yeses.version }];
             let writes = vec![Write::new(at, yeses.marks.fact())];
@@ -871,14 +818,6 @@ fn empty() -> NewTask {
         needs_yes: false,
         gives: Vec::new(),
         reason: None,
-    }
-}
-
-/// Whether the sentence or the check is still there that has this yes.
-fn stands_in(now: &Collection, id: &str) -> bool {
-    match id.strip_prefix(Mark::CHECK) {
-        Some(id) => now.kind.checks.iter().any(|one| one.id == id),
-        None => now.kind.does.iter().any(|one| one.id == *id),
     }
 }
 

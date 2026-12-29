@@ -226,6 +226,22 @@ fn a_check_counts_after_a_yes() {
     let id = &check["id"];
     let gone = json!({"take_check": {"id": id}});
     all.does(&all.agent, &gone).refused(403, "forbidden");
+    let softer = json!({"check": {"id": id, "words": says, "holds": "Harvest != Sown"}});
+    all.does(&all.agent, &softer).refused(403, "forbidden");
+    // Nor by the ways of other programs: with a push, and with a commit to the store.
+    let at = format!("{SEED}/collection.views");
+    let ask = json!({"keys": [at]});
+    let mut views = all.server.post(&all.ana, "/v1/store/get", &ask).is(200).json()["records"][0].clone();
+    let saw = views["version"].clone();
+    let checks = views.pointer_mut("/fact/value/_artifact/body/json/kind/checks");
+    *checks.expect("the check stands there") = json!([]);
+    let artifact = views["fact"]["value"].clone();
+    let push = json!({"artifacts": [{"key": at, "saw": saw, "artifact": artifact}]});
+    assert!(all.server.post(&all.agent, "/v1/team/push", &push).status >= 400);
+    let write = json!({"key": at, "fact": views["fact"]});
+    let commit = json!({"writes": [write], "expected": [{"key": at, "version": saw}], "by": {}});
+    assert!(all.server.post(&all.agent, "/v1/store/commit", &commit).status >= 400);
+    assert_eq!(all.kind(SEED)["checks"][0]["stands"], "counts");
     let other = json!({"check": {"id": id, "words": says, "holds": "Harvest >= Sown"}});
     let now = all.does(&all.ana, &other).is(200).json()["kind"].clone();
     assert_eq!(now["checks"].as_array().unwrap().len(), 1, "it is the same one");

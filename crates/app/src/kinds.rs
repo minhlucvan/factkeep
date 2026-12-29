@@ -4,9 +4,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Collection, Fact, FactId, GivenType, Key, KindCheck, Mark, Marks, Page as Keys, Pointer,
-    Property, Record, Store, StoreError, TYPE_WORD, Version, Write, is_type, place_of_views, type_at,
-    views_of,
+    Artifact, At, Collection, Fact, FactId, GivenType, Key, KindCheck, Mark, Page as Keys, Pointer, Property,
+    Record, Store, StoreError, TYPE_WORD, Version, Write, is_type, place_of_views, type_at, views_of,
 };
 use factkeep_core::{
     Field, FieldValue, Gives, Ground, KindOf, Led, Means, Settled, Type, Unfitting, checks_that_count,
@@ -14,7 +13,7 @@ use factkeep_core::{
     with_standard,
 };
 
-use crate::{Error, UnfitValue};
+use crate::{Error, UnfitValue, yeses_of_kind};
 
 /// Where kinds stand.
 const TYPES: &str = "types";
@@ -201,13 +200,17 @@ impl Says {
 struct Kinds<'a, S> {
     store: &'a S,
     writes: BTreeMap<&'a Key, &'a Fact>,
+    /// What this commit brings to an address where something else stood: from where, or nothing if it is new.
+    comes: BTreeMap<&'a Key, Option<&'a Key>>,
     known: BTreeMap<Key, Option<Record>>,
 }
 
 impl<'a, S: Store> Kinds<'a, S> {
     fn new(store: &'a S, writes: &'a [Write]) -> Self {
+        let comes = writes.iter().filter(|write| write.anew || write.from.is_some());
+        let comes = comes.map(|write| (&write.key, write.from.as_ref())).collect();
         let writes = writes.iter().map(|write| (&write.key, &write.fact)).collect();
-        Self { store, writes, known: BTreeMap::new() }
+        Self { store, writes, comes, known: BTreeMap::new() }
     }
 
     /// Reads these at once. What nobody can read is as if it were not there, so it keeps nobody from writing.
@@ -287,14 +290,25 @@ impl<'a, S: Store> Kinds<'a, S> {
         let has_some =
             |kind: &Key| self.collection(Some(kind)).is_some_and(|one| !one.kind.checks.is_empty());
         let kinds: Vec<Key> = kinds.into_iter().filter(has_some).collect();
-        self.read(kinds.iter().map(Marks::key).collect()).await?;
         let mut all = BTreeMap::new();
         for kind in kinds {
-            let marks = self.stored(&Marks::key(&kind)).and_then(|record| Marks::read(&record.fact));
-            let Some((marks, mut now)) = marks.zip(self.collection(Some(&kind))) else { continue };
+            let Some(mut now) = self.collection(Some(&kind)) else { continue };
             now.properties = has_of_kind(&kind, now.properties);
-            let versions = match self.store.history(&[views_of(Some(&kind))], At::Latest).await {
+            // Until this commit is there, the kind stands where it comes from. A new one never had a yes.
+            let stood = match self.comes.get(&views_of(Some(&kind))) {
+                None => Some(kind.clone()),
+                Some(from) => from.and_then(place_of_views),
+            };
+            let Some(stood) = stood else { continue };
+            let marks = match yeses_of_kind(self.store, &stood).await {
                 // As in `read`: what nobody can read keeps nobody from writing.
+                Err(StoreError::Unreadable(_)) => continue,
+                yeses => yeses?.marks,
+            };
+            if marks.0.is_empty() {
+                continue;
+            }
+            let versions = match self.store.history(&[views_of(Some(&stood))], At::Latest).await {
                 Err(StoreError::Unreadable(_)) => continue,
                 versions => versions?.pop().unwrap_or_default(),
             };

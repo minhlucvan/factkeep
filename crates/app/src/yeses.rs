@@ -1,0 +1,86 @@
+//! What people said yes to in a kind, wherever it stood when they did.
+//!
+//! The fact about it is named by the address of the kind, and a kind can get another one. So each version of that fact
+//! belongs to the kind that stood there when it was written, and to no other that came later. Everybody who asks whether a
+//! rule or a check has a yes asks here.
+
+use std::collections::BTreeSet;
+
+use factkeep_contract::{
+    At, Collection, CommitId, Key, Mark, Marks, Record, Store, StoreError, Version, place_of_views, views_of,
+};
+
+/// What people said yes to in one kind.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Yeses {
+    /// Each yes, by the id of its sentence or its check.
+    pub marks: Marks,
+    /// The version of the fact at the address of now, also if it is about another kind that stood there before.
+    pub version: Option<Version>,
+    /// Those that only stand at an address that the kind left. Nobody acted by them since.
+    pub left: BTreeSet<String>,
+}
+
+/// Whether the sentence or the check is still there that has this yes.
+#[must_use]
+pub fn has_what_it_approves(now: &Collection, id: &str) -> bool {
+    match id.strip_prefix(Mark::CHECK) {
+        Some(id) => now.kind.checks.iter().any(|one| one.id == id),
+        None => now.kind.does.iter().any(|one| one.id == id),
+    }
+}
+
+/// What people said yes to in the kind that stands at this address in the store.
+///
+/// # Errors
+///
+/// If the store cannot be read.
+pub async fn yeses_of_kind<S: Store>(store: &S, kind: &Key) -> Result<Yeses, StoreError> {
+    let views = views_of(Some(kind));
+    let versions = store.history(std::slice::from_ref(&views), At::Latest).await?.pop().unwrap_or_default();
+    // A store leads on from an address that was left, and nothing stands there any more.
+    let ends = versions.first().zip(versions.last()).filter(|(_, newest)| *newest.now() == views);
+    let Some((first, newest)) = ends else { return Ok(Yeses::default()) };
+    let (mut stood, mut since) = (Vec::new(), first.commit);
+    for left in &newest.addresses {
+        stood.extend(place_of_views(&left.key).map(|place| (Marks::key(&place), since, left.commit)));
+        since = left.commit;
+    }
+    let here = Marks::key(kind);
+    stood.push((here.clone(), since, CommitId(u64::MAX)));
+    let keys: Vec<Key> =
+        stood.iter().map(|(at, ..)| at.clone()).collect::<BTreeSet<_>>().into_iter().collect();
+    let found = store.get_many(&keys, At::Latest).await?;
+    let known: Vec<Record> =
+        keys.iter().zip(found).filter_map(|(key, one)| one.filter(|one| one.key == *key)).collect();
+    let find = |at: &Key| known.iter().find(|one| one.key == *at);
+    let mut all = Yeses { version: find(&here).map(|one| one.version), ..Yeses::default() };
+    for (place, (at, since, until)) in stood.iter().enumerate() {
+        let Some(there) = find(at) else { continue };
+        // The commit that moves a kind away can bring another one here.
+        let found = if there.commit < *until {
+            Some(there.clone())
+        } else {
+            let versions =
+                store.history(std::slice::from_ref(at), At::Latest).await?.pop().unwrap_or_default();
+            versions.into_iter().rev().find(|one| one.commit < *until)
+        };
+        let marks = found.filter(|one| one.commit >= *since).and_then(|one| Marks::read(&one.fact));
+        let is_here = place + 1 == stood.len();
+        for (id, mark) in marks.unwrap_or_default().0 {
+            if is_here {
+                all.left.remove(&id);
+            } else {
+                all.left.insert(id.clone());
+            }
+            all.marks.0.insert(id, mark);
+        }
+    }
+    if !all.left.is_empty() {
+        let now = Collection::read(&newest.fact).and_then(Result::ok).unwrap_or_default();
+        let left = &all.left;
+        all.marks.0.retain(|id, _| !left.contains(id) || has_what_it_approves(&now, id));
+        all.left.retain(|id| has_what_it_approves(&now, id));
+    }
+    Ok(all)
+}
