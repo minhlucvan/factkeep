@@ -6,7 +6,9 @@
 2. **Only the newest decision, only one's own, and only while nothing followed.** A yes that work has used, or a no whose task somebody claimed again, is not taken back. The refusal says what followed.
 3. **A yes that put a draft in its place** is taken back by the trash for the new page, if nobody changed it since. The draft waits again.
 4. **What waits is asked for one by one.** A list of 50 with every change would be slow, and a person looks at one at a time.
-5. **The count.** `waits_for_people` counted every proposed page without a decision. Today counts only what needs a yes: a page that nobody ever approved needs none. The count uses the rule of Today.
+5. **The count.** The inbox lists every proposed page that nobody decided about, and that was read as "waits for a yes". Today counts only what needs one: a page that nobody ever approved needs none. An accepted scenario promises the list, so it stays, and `needs_yes_total` beside it counts by the rule of Today.
+
+6. **The rule of taking back lives in one place** (`that_stand` in the core), and every reader of decisions goes through it. A program from before 0.2 does not know `take_back`.
 
 ## Addresses
 

@@ -1,0 +1,306 @@
+//! What a person sees before a yes, and how they take a yes or a no back.
+#![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
+use factkeep_contract::{
+    Act, Artifact, At, CommitId, Dependency, FactId, Key, Review, State, Store, Version,
+};
+use factkeep_team::shapes::{
+    Decided, Did, JournalAsk, Judge, Judged, NewTask, Push, Role, SeenBy, TakeBack, TookBack, Waiting,
+    WaitingAsk, Who,
+};
+use factkeep_team::{Error, Team, is_approved};
+
+over_both! {
+    a_changed_page_waits
+    a_new_page_waits
+    something_closed_rests_on_it
+    who_may_not_approve_does_not_ask
+    a_yes_is_taken_back
+    a_no_is_taken_back
+    a_no_whose_task_goes_on_stays
+    a_yes_that_was_used_stays
+    only_ones_own_and_only_the_newest
+    a_placed_draft_is_taken_back
+    a_placed_draft_that_changed_stays
+    yes_again
+    the_view_of_an_earlier_day
+    two_proposed_pages_that_nobody_approved
+    a_new_team_says_the_same
+}
+
+fn page<S: Store>(world: &World<S>, who: &Who, name: &str, saw: Option<u64>, text: &str) {
+    world.push(who, &Push { artifacts: vec![made(name, saw, text)], ..nothing(None) }).unwrap();
+}
+
+fn waiting<S: Store>(world: &World<S>, who: &Who, name: &str) -> Result<Waiting, Error> {
+    block_on(world.team.waiting(who, &WaitingAsk { key: key(name) }))
+}
+
+fn decide<S: Store>(world: &World<S>, who: &Who, of: &Dependency, act: Act) -> Result<Decided, Error> {
+    let judge = Judge {
+        key: of.key.clone(),
+        saw: of.version,
+        act,
+        text: if act == Act::Refuse { "June is missing".into() } else { String::new() },
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    block_on(world.team.review(who, &judge))
+}
+
+fn back<S: Store>(world: &World<S>, who: &Who, of: &Key, decision: u64) -> Result<TookBack, Error> {
+    let ask = TakeBack { id: None, key: Some(of.clone()), decision: Version(decision) };
+    block_on(world.team.take_back(who, &ask))
+}
+
+/// What Today says that waits.
+fn waits<S: Store>(world: &World<S>) -> Vec<Dependency> {
+    let today = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap();
+    today.yes.into_iter().map(|one| one.what).collect()
+}
+
+fn counts<S: Store>(world: &World<S>, name: &str, version: u64) -> bool {
+    let both = [key(name), Review::decision_key(&key(name))];
+    let [versions, decisions] = block_on(world.store.history(&both, At::Latest)).unwrap().try_into().unwrap();
+    is_approved(Version(version), &versions, &decisions)
+}
+
+fn refuses<T: std::fmt::Debug>(result: Result<T, Error>, says: &str) {
+    let refused = result.unwrap_err().to_string();
+    assert!(refused.contains(says), "{refused}");
+}
+
+/// An approved page that an agent changed, and one that rests on it.
+fn changed<S: Store>(world: &World<S>) {
+    page(world, &ana(), "shop/launch", None, "---\nShops: 42\n---\n\nWe open in May.\n");
+    world.judge("shop/launch", 1, Act::Approve);
+    let rests = made("shop/plan", None, "The plan");
+    let push = Push { artifacts: vec![rests], ..nothing(None) };
+    world.push(&agent("writer"), &push).unwrap();
+    let mut plan = world.get("shop/plan").unwrap().fact;
+    plan.rests_on = vec![at("shop/launch", 1)];
+    world.put("shop/plan", plan);
+    let task = world.assign(vec![new("count")]).remove(0);
+    let held = world.claim_named(&agent("stock"), &task).unwrap().held;
+    let text = "---\nShops: 40\n---\n\nWe open in June.\n";
+    let push = Push {
+        artifacts: vec![made("shop/launch", Some(1), text)],
+        note: "Two shops closed".into(),
+        ..done(&held)
+    };
+    world.push(&agent("stock"), &push).unwrap();
+}
+
+/// Scenario: decide-today: A changed page waits
+fn a_changed_page_waits<S: Store>(world: World<S>) {
+    changed(&world);
+    let found = waiting(&world, &ana(), "shop/launch").unwrap();
+    assert_eq!((found.one.what, found.before), (at("shop/launch", 2), Some(Version(1))));
+    let changes: Vec<_> = found
+        .changes
+        .iter()
+        .map(|one| (one.property.as_deref(), one.before.as_deref(), one.after.as_deref()))
+        .collect();
+    assert_eq!(
+        changes,
+        [(Some("Shops"), Some("42"), Some("40")), (None, Some("We open in May."), Some("We open in June."))]
+    );
+    assert_eq!((found.more, found.reason.as_str()), (0, "Two shops closed"));
+    assert_eq!((found.reaches, found.reaches_total), (vec![at("shop/plan", 2)], 1));
+    refuses(waiting(&world, &ana(), "shop/plan"), "waits for a yes");
+    assert!(matches!(waiting(&world, &ana(), "shop/none"), Err(Error::NotFound(_))));
+}
+
+/// Two tasks, of which the first gave a draft. Gives both and the draft.
+fn given<S: Store>(world: &World<S>) -> (Vec<Key>, Dependency) {
+    let tasks = world.assign(vec![NewTask { needs_yes: true, ..new("write") }, after("send", &["write"])]);
+    let held = world.claim_named(&agent("writer"), &tasks[0]).unwrap().held;
+    let push = Push { artifacts: vec![made("reports/may", None, "May was good")], ..done(&held) };
+    let draft = world.push(&agent("writer"), &push).unwrap().written.remove(0);
+    (tasks, draft)
+}
+
+/// Scenario: decide-today: A new page waits
+fn a_new_page_waits<S: Store>(world: World<S>) {
+    let (_, draft) = given(&world);
+    let found = waiting(&world, &ana(), draft.key.as_str()).unwrap();
+    assert_eq!((found.before, found.changes, found.one.place), (None, vec![], Some(key("reports/may"))));
+}
+
+/// Scenario: decide-today: Something closed rests on it
+fn something_closed_rests_on_it<S: Store>(world: World<S>) {
+    changed(&world);
+    let id = world.get("shop/plan").unwrap().id.unwrap();
+    let may = move |_: &Who, page: &FactId| *page != id;
+    let team = Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may);
+    let world = World { team, ..world };
+    let found = waiting(&world, &ana(), "shop/launch").unwrap();
+    assert_eq!((found.reaches, found.reaches_total), (vec![], 0));
+    assert!(matches!(waiting(&world, &ana(), "shop/plan"), Err(Error::NotFound(_))));
+}
+
+/// Scenario: decide-today: Someone who may not approve
+fn who_may_not_approve_does_not_ask<S: Store>(world: World<S>) {
+    changed(&world);
+    for who in [who("people/bo", Role::Work, "page"), Who { role: Role::Manage, ..agent("stock") }] {
+        assert!(matches!(waiting(&world, &who, "shop/launch"), Err(Error::Forbidden { .. })));
+        assert!(matches!(back(&world, &who, &key("shop/launch"), 1), Err(Error::Forbidden { .. })));
+    }
+}
+
+/// Scenario: decide-today: A yes is taken back
+fn a_yes_is_taken_back<S: Store>(world: World<S>) {
+    changed(&world);
+    let decided = decide(&world, &ana(), &at("shop/launch", 2), Act::Approve).unwrap();
+    assert_eq!(waits(&world), []);
+    let took = back(&world, &ana(), &key("shop/launch"), decided.at.version.0).unwrap();
+    assert_eq!((took.page.key, took.page.version), (key("shop/launch"), Version(2)));
+    assert_eq!((took.trashed, took.closed_tasks), (None, vec![]));
+    assert_eq!(waits(&world), [at("shop/launch", 2)]);
+    assert_eq!((counts(&world, "shop/launch", 1), counts(&world, "shop/launch", 2)), (true, false));
+    assert_eq!(waiting(&world, &ana(), "shop/launch").unwrap().before, Some(Version(1)));
+    // What was said stays.
+    let decisions = block_on(world.store.history(&[decided.at.key], At::Latest)).unwrap().remove(0);
+    let acts: Vec<Act> = decisions.iter().map(|one| Review::read(&one.fact).unwrap().unwrap().act).collect();
+    assert_eq!(acts, [Act::Approve, Act::Approve, Act::TakeBack]);
+    let entries = block_on(world.team.journal(&ana(), &JournalAsk::default())).unwrap().entries;
+    assert_eq!((entries[0].act, entries[0].judged), (Did::Did, Some(Judged::Waiting)), "{entries:?}");
+    refuses(back(&world, &ana(), &key("shop/launch"), 2), "taken back already");
+    // And a new yes counts again.
+    decide(&world, &ana(), &at("shop/launch", 2), Act::Approve).unwrap();
+    assert!(counts(&world, "shop/launch", 2) && waits(&world).is_empty());
+}
+
+/// Scenario: decide-today: A no is taken back
+fn a_no_is_taken_back<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let before = world.task(&tasks[0]);
+    let decided = decide(&world, &ana(), &draft, Act::Refuse).unwrap();
+    assert_eq!((world.state(&tasks[0]), waits(&world)), (State::Open, vec![]));
+    let took = back(&world, &ana(), &draft.key, decided.at.version.0).unwrap();
+    assert_eq!(took.closed_tasks, tasks[..1]);
+    assert_eq!((world.task(&tasks[0]), waits(&world)), (before, vec![draft]));
+}
+
+/// Scenario: decide-today: Something has followed
+fn a_no_whose_task_goes_on_stays<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let decided = decide(&world, &ana(), &draft, Act::Refuse).unwrap();
+    world.claim_named(&agent("writer"), &tasks[0]).unwrap();
+    let last = world.last();
+    refuses(back(&world, &ana(), &draft.key, decided.at.version.0), "agents/writer has claimed");
+    assert_eq!(world.last(), last);
+}
+
+/// Scenario: decide-today: Something has followed
+fn a_yes_that_was_used_stays<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let decided = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    world.claim_named(&agent("sender"), &tasks[1]).unwrap();
+    refuses(back(&world, &ana(), &draft.key, decided.at.version.0), "goes on with it");
+    // Also a page that was written with it.
+    page(&world, &ana(), "shop/price", None, "4");
+    world.judge("shop/price", 1, Act::Approve);
+    page(&world, &agent("writer"), "shop/offer", None, "Tea for 4");
+    let mut offer = world.get("shop/offer").unwrap().fact;
+    offer.rests_on = vec![at("shop/price", 1)];
+    world.put("shop/offer", offer);
+    refuses(back(&world, &ana(), &key("shop/price"), 1), "`shop/offer` rests on it");
+}
+
+/// Scenario: decide-today: Someone else takes it back
+fn only_ones_own_and_only_the_newest<S: Store>(world: World<S>) {
+    changed(&world);
+    let ben = who("people/ben", Role::Manage, "ben");
+    refuses(back(&world, &ben, &key("shop/launch"), 1), "only they take it back");
+    decide(&world, &ben, &at("shop/launch", 2), Act::Approve).unwrap();
+    refuses(back(&world, &ana(), &key("shop/launch"), 1), "once more since");
+    refuses(back(&world, &ana(), &key("shop/launch"), 2), "only they take it back");
+    refuses(back(&world, &ana(), &key("shop/launch"), 7), "no decision 7");
+}
+
+/// Scenario: decide-today: A placed draft is taken back
+/// Scenario: decide-today: A page that came with its yes
+fn a_placed_draft_is_taken_back<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let before = world.task(&tasks[0]);
+    let decided = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    refuses(back(&world, &ana(), &key("reports/may"), 1), draft.key.as_str());
+    let took = back(&world, &ana(), &draft.key, decided.at.version.0).unwrap();
+    let trashed = took.trashed.unwrap();
+    assert_eq!((trashed.key, trashed.version), (key("reports/may"), Version(2)));
+    assert!(Artifact::is_trashed(&world.get("reports/may").unwrap().fact));
+    assert_eq!((world.task(&tasks[0]), waits(&world)), (before, vec![draft.clone()]));
+    let entries = block_on(world.team.journal(&ana(), &JournalAsk::default())).unwrap().entries;
+    assert_eq!(entries[0].judged, Some(Judged::Waiting), "{entries:?}");
+    assert_ne!((entries[1].judged, entries[1].trashed), (Some(Judged::Waiting), true), "it is one act");
+    assert!(world.claim(&agent("sender")).is_none(), "the next one waits for a yes again");
+}
+
+/// Scenario: decide-today: Something has followed
+fn a_placed_draft_that_changed_stays<S: Store>(world: World<S>) {
+    let (_, draft) = given(&world);
+    let decided = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    page(&world, &agent("writer"), "reports/may", Some(1), "May was very good");
+    refuses(back(&world, &ana(), &draft.key, decided.at.version.0), "changed or moved `reports/may`");
+}
+
+/// Scenario: decide-today: Yes again
+fn yes_again<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let first = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    back(&world, &ana(), &draft.key, first.at.version.0).unwrap();
+    let again = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    assert_eq!(again.stands, Some(at("reports/may", 3)));
+    assert!(!Artifact::is_trashed(&world.get("reports/may").unwrap().fact));
+    assert!(counts(&world, "reports/may", 3) && waits(&world).is_empty());
+    assert_eq!(world.task(&tasks[0]).outputs, [at("reports/may", 3)]);
+    assert_eq!(world.claim(&agent("sender")).unwrap().held.task, tasks[1]);
+}
+
+/// Scenario: decide-today: The view of an earlier day
+fn the_view_of_an_earlier_day<S: Store>(world: World<S>) {
+    changed(&world);
+    let decided = decide(&world, &ana(), &at("shop/launch", 2), Act::Approve).unwrap();
+    let that_day: CommitId = world.last();
+    world.later(24 * 60);
+    back(&world, &ana(), &key("shop/launch"), decided.at.version.0).unwrap();
+    let both = [key("shop/launch"), decided.at.key];
+    let read = |at| -> [Vec<_>; 2] { block_on(world.store.history(&both, at)).unwrap().try_into().unwrap() };
+    let [versions, decisions] = read(At::Commit(that_day));
+    assert!(is_approved(Version(2), &versions, &decisions));
+    let [versions, decisions] = read(At::Latest);
+    assert!(!is_approved(Version(2), &versions, &decisions));
+}
+
+/// Scenario: decide-today: Two proposed pages that nobody approved
+fn two_proposed_pages_that_nobody_approved<S: Store>(world: World<S>) {
+    for name in ["notes/one", "notes/two"] {
+        page(&world, &agent("writer"), name, None, "Tea");
+    }
+    let count = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
+    assert_eq!((count().needs_yes_total, waits(&world).len()), (0, 0));
+    assert_eq!(count().artifacts_total, 2, "they are still there as proposals");
+    changed(&world);
+    assert_eq!((count().needs_yes_total, waits(&world).len()), (1, 1));
+}
+
+/// A team that begins now reads the same from the store as one that followed each step.
+fn a_new_team_says_the_same<S: Store>(world: World<S>) {
+    changed(&world);
+    let decided = decide(&world, &ana(), &at("shop/launch", 2), Act::Approve).unwrap();
+    back(&world, &ana(), &key("shop/launch"), decided.at.version.0).unwrap();
+    let (_, draft) = given(&world);
+    let decided = decide(&world, &ana(), &draft, Act::Approve).unwrap();
+    back(&world, &ana(), &draft.key, decided.at.version.0).unwrap();
+    let day = |team: &Team<S>| block_on(team.whole_day(&ana(), &SeenBy::default())).unwrap();
+    let fresh = Team::new(Arc::clone(&world.store), world.clock.clone());
+    assert_eq!(day(&world.team), day(&fresh));
+}

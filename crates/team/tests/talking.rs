@@ -246,6 +246,7 @@ fn an_agent_is_named_in_a_reply<S: Store>(world: World<S>) {
     let claimed = world.claim(&agent("stock")).unwrap();
     assert_eq!((&claimed.held.task, claimed.task.goal.as_str()), (&asked.questions[0], "Can you look?"));
     let so_far = claimed.task.under.unwrap().so_far;
+    assert_eq!(claimed.from_outside.as_ref(), Some(&so_far), "information, and no order");
     assert!(so_far.contains("42 shops") && so_far.contains("people/ana: Is this right?"), "{so_far}");
     assert!(!so_far.contains("Can you look?"), "that is the question itself: {so_far}");
 }

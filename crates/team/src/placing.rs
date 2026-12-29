@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Record, Review, State,
-    Status, Store, Task, Write, mark,
+    Act, Artifact, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Record, Review,
+    State, Status, Store, Task, Version, Write, mark,
 };
 
 use crate::Error;
@@ -253,7 +253,9 @@ impl<S: Store> Team<S> {
         let mut drafts = drafts.unwrap_or_default().into_iter();
         let record = drafts.find(|record| record.version == draft.version).ok_or_else(missing)?;
         let mut placed = self.put_at(who, &record, &place, work.as_ref()).await?;
-        stand(&mut task, draft, &place);
+        if let Some(stands) = &placed.stands {
+            stand(&mut task, draft, stands);
+        }
         placed.writes.push(Write::new(of, task.fact()));
         placed.expected.extend(signed);
         Ok(placed)
@@ -275,8 +277,15 @@ impl<S: Store> Team<S> {
         let both = [place.clone(), decision.clone()];
         let histories = self.store().history(&both, At::Latest).await?;
         let [there, decisions] = histories.as_slice() else { return Err(Error::NotFound(place.clone())) };
-        // Also if that page moved away since. Nobody who made this draft knew of it, so the person chooses.
-        if let Some(newest) = there.last() {
+        // Also if that page moved away since. Nobody who made this draft knew of it, so the person chooses. Only what the
+        // same draft left in the trash, when a person took their yes back, comes out of it again.
+        let from = |one: &Record| {
+            let mut sources = one.fact.evidence.iter().filter_map(|from| from.source.split_once('@'));
+            sources.any(|(of, _)| of == record.key.as_str())
+        };
+        let left =
+            there.last().filter(|one| one.now() == place && Artifact::is_trashed(&one.fact) && from(one));
+        if let Some(newest) = there.last().filter(|_| left.is_none()) {
             return Err(Error::PlaceTaken(newest.now().clone()));
         }
         let mut fact = record.fact.clone();
@@ -290,10 +299,10 @@ impl<S: Store> Team<S> {
         let last = decisions.last().map(|record| record.version);
         let mut expected = self.unlocked(std::slice::from_ref(place), None).await?;
         expected.extend([
-            Expected { key: place.clone(), version: None },
+            Expected { key: place.clone(), version: left.map(|left| left.version) },
             Expected { key: decision.clone(), version: last },
         ]);
-        let stands = Dependency::new(place.clone(), factkeep_contract::Version(1));
+        let stands = Dependency::new(place.clone(), Version(left.map_or(1, |left| left.version.0 + 1)));
         let brought = self.brought_by(&stands, &fact.value).await?;
         let mut writes = vec![Write::new(place.clone(), fact)];
         // A mandate waits there for a yes of its own, after somebody saw what it means at that place.

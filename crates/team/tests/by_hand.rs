@@ -8,10 +8,11 @@ use std::sync::Arc;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Artifact, Body, Dependency, FactId, Key, State, Store, Version, Write};
 use factkeep_team::shapes::{
-    AddResult, BoardAsk, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasksAsk, NewTask, OpenTask,
-    OpenedTask, Push, Role, TaskIs, Who,
+    AddResult, AskPage, BoardAsk, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasksAsk, NewTask,
+    OpenTask, OpenedTask, Push, Role, TaskIs, Who,
 };
 use factkeep_team::{Error, Team};
+use serde_json::json;
 
 over_both! {
     a_person_begins_and_finishes
@@ -39,6 +40,7 @@ over_both! {
     a_task_on_a_closed_page
     what_came_out_of_a_task
     a_space_from_before
+    a_step_and_a_question_end_as_before
 }
 
 fn tom() -> Who {
@@ -615,4 +617,20 @@ fn a_space_from_before<S: Store>(world: World<S>) {
         assert_eq!(world.task(&key).fact().value, value, "it is written as it was");
     }
     assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// Scenario: tasks-for-people: A person moves a step or a question
+fn a_step_and_a_question_end_as_before<S: Store>(world: World<S>) {
+    page(&world, "shop/launch");
+    let ask =
+        AskPage { page: at("shop/launch", 1), agent: key("agents/stock"), question: "Is this right?".into() };
+    let question = block_on(world.team.ask_page(&tom(), &ask)).unwrap().question;
+    refused(&world, "ends with its answer", || go(&world, &tom(), &question, TaskIs::Done));
+
+    let step = world.assign(vec![new("write")]).remove(0);
+    let mut task = world.task(&step);
+    let of = json!({"run": "sys/runs/r1", "name": "write", "gives": []});
+    task.step = Some(serde_json::from_value(of).unwrap());
+    world.put(step.as_str(), task.fact());
+    refused(&world, "is a step of a run", || go(&world, &tom(), &step, TaskIs::Done));
 }

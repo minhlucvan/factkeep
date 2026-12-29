@@ -23,7 +23,7 @@ pub(crate) const ROUNDS: usize = 100;
 /// How many changes the index takes in at once.
 const PART: usize = 5_000;
 /// How many lines an inbox or an outbox shows.
-const SHOWN: usize = 20;
+pub(crate) const SHOWN: usize = 20;
 const ASKED_SHOWN: usize = 100;
 const MOST_CHANGES: usize = 1_000;
 const MOST_LINES: usize = 200;
@@ -241,6 +241,10 @@ impl<S: Store> Team<S> {
         let mut person = ForPerson { doubted_total: doubted.len(), ..ForPerson::default() };
         doubted.truncate(SHOWN);
         person.doubted = doubted;
+        // A change that a mandate stopped is told apart there, and waits for a yes all the same.
+        let mut needs_yes: BTreeSet<Key> = index.needs_a_person().into_keys().collect();
+        needs_yes.extend(index.stopped().into_iter().map(|one| one.what.key));
+        person.needs_yes_total = needs_yes.len();
         for key in index.questions(now) {
             person.questions_total += 1;
             if person.questions.len() < SHOWN {

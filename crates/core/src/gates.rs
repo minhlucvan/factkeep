@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, Artifact, CommitId, Key, Property, Record, Review, Rules, Status, Version};
+use factkeep_contract::{Act, Artifact, CommitId, Key, Property, Record, Rules, Status, Version};
 
 use crate::fields::{Field, Said, said_of};
-use crate::{about, shape_problem};
+use crate::{shape_problem, that_stand};
 
 /// Why this cannot be the rule at `place`, or nothing.
 #[must_use]
@@ -36,14 +36,9 @@ fn approved<'a>(
     trusted: impl Fn(&Record) -> bool,
 ) -> Option<(&'a Record, CommitId)> {
     let newest = versions.last()?;
-    let mut said: BTreeMap<Version, (Act, CommitId)> = BTreeMap::new();
-    for decision in decisions.iter().filter(|decision| trusted(decision)) {
-        let act = Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act);
-        if let (Some(act), Some(version)) = (act.filter(|act| *act != Act::Comment), about(decision, newest))
-        {
-            said.insert(version, (act, decision.commit));
-        }
-    }
+    let said = that_stand(decisions, newest, trusted).into_iter();
+    let said: BTreeMap<Version, (Act, CommitId)> =
+        said.map(|(decision, act, version)| (version, (act, decision.commit))).collect();
     said.into_iter().rev().filter(|(_, (act, _))| *act == Act::Approve).find_map(|(version, (_, since))| {
         let record = versions.iter().find(|record| record.version == version)?;
         // Somebody found out later that it was wrong, as for every other fact.

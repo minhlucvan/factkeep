@@ -6,18 +6,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Ran, Recipe,
-    Record, Review, State, Status, Store, StoreError, Task, Tool, Version, Write,
+    Artifact, Body, Bundle, Dependency, Event, Expected, FileRef, Input, Key, Question, Ran, Recipe, Record,
+    Review, State, Status, Store, StoreError, Task, Tool, Version, Write,
 };
-use factkeep_core::{about, bundle_problem};
+use factkeep_core::bundle_problem;
 use serde_json::{Value, json};
 
 use crate::Error;
 use crate::asking::{Making, Origin, event_reason, too_long};
 use crate::claiming::the_end;
 use crate::files::Hash;
-use crate::index::by_a_person;
-use crate::reviewing::{approved_version, is_approved};
+use crate::reviewing::{approved_version, is_approved, yes_to};
 use crate::shapes::{Answered, AnsweredFact, NewTask, Queried, Query, Role, Stage, ToolLine, ToolList, Who};
 use crate::team::{ROUNDS, Team};
 
@@ -195,13 +194,7 @@ impl<S: Store> Team<S> {
                 .map_err(|problem| Error::Invalid(format!("`{key}` version {}: {problem}", at.version.0)))?;
         let unmoved = Expected { key: decision, version: decisions.last().map(|record| record.version) };
         let files = folder_of(&record.fact.value).unwrap_or_default();
-        let approves = |said: &&Record| {
-            let review = Review::read(&said.fact).and_then(Result::ok);
-            review.is_some_and(|review| review.act == Act::Approve)
-                && by_a_person(said)
-                && versions.last().and_then(|newest| about(said, newest)) == Some(at.version)
-        };
-        let approval = decisions.iter().rev().find(approves).cloned();
+        let approval = yes_to(at.version, &versions, &decisions).cloned();
         Ok(Approved { at, bundle, files, approval, instructions, unmoved })
     }
 

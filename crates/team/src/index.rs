@@ -14,8 +14,8 @@ use factkeep_contract::{
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
-    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, about, came_to_power, holds, needs_a_yes, outcome, pages,
-    turn, verdicts, waits_for_a_yes,
+    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, came_to_power, holds, needs_a_yes, outcome, pages,
+    that_stand, turn, verdicts, waits_for_a_yes,
 };
 
 use crate::asking::is_agent;
@@ -328,11 +328,8 @@ impl Known {
         let books = Arc::new(versions.iter().filter_map(book).collect());
         let written = versions.iter().map(|record| (record.version, record.recorded_at)).collect();
         let newest = versions.last();
-        let about = |decision: &Record| {
-            let counts = by_a_person(decision) && decides(decision);
-            Some((about(decision, newest?).filter(|_| counts)?, decision.recorded_at))
-        };
-        let decided = decisions.iter().filter_map(about).collect();
+        let decided = newest.map(|newest| that_stand(decisions, newest, by_a_person)).unwrap_or_default();
+        let decided = decided.iter().map(|(decision, _, version)| (*version, decision.recorded_at)).collect();
         Self { said: verdicts(versions, decisions, by_a_person), books, written, decided }
     }
 }
@@ -670,8 +667,12 @@ impl Index {
         let about =
             self.names.about(&of, &record.fact.rests_on).filter(|_| counts).map(|about| about.version);
         let said = Review::read(&record.fact).and_then(Result::ok);
-        let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
-        let by = record.by.person.clone();
+        // What stands after a decision was taken back is what that says. Nobody said it with this one.
+        let taken = said.as_ref().filter(|said| said.act == Act::TakeBack);
+        let about = taken.map_or(about, |said| said.left.filter(|_| counts));
+        let approves =
+            counts && said.as_ref().is_some_and(|said| said.act == Act::Approve || said.left.is_some());
+        let by = record.by.person.clone().filter(|_| taken.is_none());
         let (version, commit) = (record.version, record.commit);
         self.decided.insert(of, Decision { version, commit, about, approves, by });
     }

@@ -322,6 +322,10 @@ pub struct ForPerson {
     pub facts: Vec<Dependency>,
     /// How many there are.
     pub facts_total: usize,
+    /// How many things wait for a yes, as Today counts them. Nothing waits for one about the others above: they are
+    /// proposals that anyone can read.
+    #[serde(default)]
+    pub needs_yes_total: usize,
     /// Results that rest on a tip that turned out to be wrong, and that nobody has looked at since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doubted: Vec<Doubt>,

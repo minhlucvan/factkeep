@@ -43,6 +43,18 @@ Whoever said yes or no SHALL take back the newest decision while nothing has fol
 - **WHEN** the person takes it back
 - **THEN** the page waits again and the task is done again
 
+#### Scenario: A page that came with its yes
+
+- **GIVEN** a page that a yes to a draft made
+- **WHEN** the person takes back the decision about the page itself
+- **THEN** it is refused, and names the draft whose decision they can take back
+
+#### Scenario: Yes again
+
+- **GIVEN** a yes that put a draft in its place and that was taken back
+- **WHEN** the person says yes to the draft again
+- **THEN** the same page comes out of the trash, approved
+
 #### Scenario: Something has followed
 
 - **GIVEN** a no whose task an agent has claimed again
@@ -73,5 +85,5 @@ Every count of what waits for a yes SHALL follow the rule of Today.
 #### Scenario: Two proposed pages that nobody approved
 
 - **GIVEN** two pages that agents proposed, that nobody ever approved and that no task needs a yes for
-- **WHEN** the board and Today are read
-- **THEN** both say that nothing waits for a yes
+- **WHEN** the inbox and Today are read
+- **THEN** both count that nothing waits for a yes, and the inbox still lists the two as proposals

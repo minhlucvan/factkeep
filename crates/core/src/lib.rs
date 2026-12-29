@@ -43,9 +43,9 @@ mod types;
 mod walls;
 
 pub use artifact::{
-    Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, about, approval,
-    artifacts, blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts,
-    weight,
+    Approval, Block, Chart, Found, Grid, Mark, PageChange, Problem, Shape, Spot, Stand, Standing, Style,
+    about, approval, artifacts, blocks, by_a_person, find, is_all_their_own, left_out, number, page_changes,
+    problems, standing, that_stand, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use collections::{

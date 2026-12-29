@@ -345,6 +345,17 @@ impl Commit {
         if self.changed.len() < placed {
             self.said.retain(|about, _| !(is_draft(&about.key) && approved.contains(about)));
         }
+        // Taking back a yes that put a draft at its place moves the page to the trash. That is one act too.
+        let back: BTreeSet<Dependency> = self
+            .said
+            .iter()
+            .filter(|(_, (act, _))| *act == Some(Act::TakeBack))
+            .map(|(about, _)| about.clone())
+            .collect();
+        if back.iter().any(|about| is_draft(&about.key)) {
+            self.trashed.retain(|change| !back.iter().any(|about| about.key == change.at.key));
+            self.said.retain(|about, _| is_draft(&about.key) || !back.contains(about));
+        }
         let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));
         let trashed = (!self.trashed.is_empty()).then_some(What::Trashed(self.trashed));
         let said = self.said.into_iter().filter_map(|(about, (act, words))| {

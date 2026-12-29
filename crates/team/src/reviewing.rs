@@ -9,7 +9,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
-    standing, verdicts,
+    standing, that_stand, verdicts,
 };
 
 use crate::asking::too_long;
@@ -460,6 +460,17 @@ pub fn approved_version(versions: &[Record], decisions: &[Record]) -> Option<Ver
         Approval::Version(version) => Some(version),
         Approval::Never | Approval::TakenBack => None,
     }
+}
+
+/// The last yes of a person to this version that nobody took back.
+pub(crate) fn yes_to<'a>(
+    version: Version,
+    versions: &[Record],
+    decisions: &'a [Record],
+) -> Option<&'a Record> {
+    let said = that_stand(decisions, versions.last()?, by_a_person);
+    let mut yes = said.into_iter().rev().filter(|(_, act, about)| (*act, *about) == (Act::Approve, version));
+    yes.next().map(|(decision, ..)| decision)
 }
 
 /// Whether a person approved this version and did not take it back, whatever they said about others.
