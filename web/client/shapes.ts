@@ -142,6 +142,8 @@ export type Page = {
   /** Whether it needs the yes of a person. */
   waits?: boolean;
   may_approve?: boolean;
+  /** It was a kind with approved rules, and stands where no kind can be. So they do nothing. */
+  rules_rest?: true;
   approved?: ApprovedPage;
   /** The mandate that accepted the newest version, if no person decided on it. */
   accepted?: Ruled;

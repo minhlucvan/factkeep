@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { GoingContext, type Going } from "../using.tsx";
 import { comparisonsOf } from "../below.tsx";
-import { Above } from "./above.tsx";
+import { Above, RulesRest } from "./above.tsx";
 import { mayApprove } from "./says.ts";
 
 const going = { link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going;
@@ -29,6 +29,12 @@ test("the yes is there for what this person has read, and off for anything else"
   for (const off of [{ isSeen: false }, { isCurrent: false }, { review: undefined }]) expect(button(drawn(off), "Yes, take it"), JSON.stringify(off)).toContain("disabled");
   expect(drawn({ isSeen: false })).toContain(">I read it</button>");
   expect(drawn()).not.toContain(">I read it</button>");
+});
+
+test("a kind that left its place says that its rules rest", () => {
+  const html = plain(renderToStaticMarkup(<RulesRest page={page({ rules_rest: true })} />));
+  expect(html).toBe("The rules of this kind rest, because it does not stand below Kinds. Move it back there, and they go on.");
+  expect(renderToStaticMarkup(<RulesRest page={page()} />)).toBe("");
 });
 
 test("what the text does not show has to be opened first", () => {

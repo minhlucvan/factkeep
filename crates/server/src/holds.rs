@@ -217,6 +217,9 @@ pub(crate) struct Holds {
     /// Up to where whoever reads this has seen the page.
     upto: CommitId,
     may_approve: bool,
+    /// It was a kind with approved rules, and stands where no kind can be. So they do nothing.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    rules_rest: bool,
     /// The approval that counts.
     #[serde(skip_serializing_if = "Option::is_none")]
     approved: Option<ApprovedPage>,
@@ -443,6 +446,7 @@ pub(crate) fn add(
         waits: look || needs,
         upto: newest.commit,
         may_approve: caller.who.role >= Role::Approve,
+        rules_rest: block_on(caller.workspace.team.rules_rest(&newest.key))?,
         approved: approved.transpose()?,
     }))
 }

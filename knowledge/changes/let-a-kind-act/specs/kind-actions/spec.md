@@ -140,4 +140,4 @@ A yes to a rule SHALL go along when a person gives its kind another address. A n
 
 #### Scenario: A kind goes where no kind can be
 - **WHEN** a person moves a kind with an approved rule to `notes/variety`
-- **THEN** the rule does nothing, whoever runs the server reads why, and it goes on when the page comes back
+- **THEN** the rule does nothing, the page says that its rules rest and why, and they go on when it comes back

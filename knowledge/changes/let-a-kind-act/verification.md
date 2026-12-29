@@ -101,3 +101,14 @@ A move that goes past the server, such as `factkeep mv` on a vault alone, brings
 | The rule of a folder | It cannot move |
 
 On this state, before the commit: all tests of `factkeep-team` (1713 passed, 0 failed), those of the server about kinds (10 passed), clippy for `factkeep-team` and `cargo xtask check`. The tests of kinds and of moves ran over a vault too. `cargo xtask verify` did not run here.
+
+**The page says that the rules of its kind rest.** Red first, over the server:
+
+```text
+kinds::a_page_says_that_the_rules_of_its_kind_rest
+panicked at crates/cli/tests/server/kinds.rs:579:5: assertion `left == right` failed
+  left: Null
+ right: true
+```
+
+The test of the line in the app was red too, because `RulesRest` was not there. Nobody has looked at the line in a browser, because the built app is made anew later.
