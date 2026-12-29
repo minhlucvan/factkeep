@@ -213,6 +213,55 @@ fn picture(tab: &mut Tab, name: &str) {
     }
 }
 
+/// Nobody waits for a new page: they press and go on typing. The line below a heading takes the words, and stays a line.
+/// Scenario: web-pages: Typing at once in a new page
+/// Scenario: web-pages: A line under each heading
+/// Scenario: web-pages: A press beside the text
+#[test]
+#[ignore = "it needs a browser"]
+fn what_one_types_at_once_is_the_title_and_then_the_text() {
+    let (mut tab, _) = a_shop();
+    let opens =
+        "[...document.querySelectorAll('#side .nav')].find((it) => it.innerText.trim() === 'New page')";
+    let kind =
+        "[...document.querySelectorAll('.dialog button')].find((it) => it.innerText.startsWith('Meeting'))";
+    let lines = "[...document.querySelectorAll('#doc [contenteditable=true] > *')].filter((it) => !it.hidden).map((it) => it.textContent.trim()).join('|')";
+    tab.go("/pages/shop", opens);
+    tab.run(&format!("{opens}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until(kind);
+    tab.run(&format!("{kind}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("Open day");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("We met");
+    tab.until("document.querySelector('#title')?.value === 'Open day'");
+    tab.until(&format!("{lines} === 'What we talked about|We met|What we decided|'"));
+    assert_eq!(tab.run("document.querySelector('.dialog')"), Value::Null, "the space opened no window");
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+
+    // A press just above the next heading, and one far below the text.
+    let press = |tab: &mut Tab, at: &str| {
+        let at = tab.run(&format!("(() => {{ const all = [...document.querySelectorAll('#doc h2')]; const [first, last] = [all[0].getBoundingClientRect(), all.at(-1).getBoundingClientRect()]; return {at}; }})()"));
+        for kind in ["mousePressed", "mouseReleased"] {
+            let one = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
+            tab.browser.call("Input.dispatchMouseEvent", &one);
+        }
+        tab.browser.press(&[]);
+    };
+    press(&mut tab, "[last.left + 200, last.top - 3]");
+    tab.browser.write(" all");
+    tab.until(&format!("{lines} === 'What we talked about|We met all|What we decided|'"));
+    press(
+        &mut tab,
+        "[last.left + 200, document.querySelector('#scroll').getBoundingClientRect().bottom - 20]",
+    );
+    tab.browser.write("Yes");
+    tab.until(&format!("{lines} === 'What we talked about|We met all|What we decided|Yes'"));
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    tab.ends_clean();
+}
+
 /// Scenario: web-pages: Work starts from its page
 /// Scenario: web-pages: Work starts from the box to find
 /// Scenario: web-pages: Work starts in the list of its kind

@@ -429,9 +429,9 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     tab.opens("teas/green");
     tab.sees("Approved by Ana");
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong").replace("3.20", "9.90"));
-    tab.sees("approved it before that");
+    tab.sees("after you approved it");
     has(&tab.browser.heard(), "note \"Look again\"");
-    tab.presses("See the text");
+    tab.presses("See what changed");
     tab.until("document.querySelector('.asks .diff').innerText.includes('Strong')");
     let same = "document.querySelector('.asks .diff').innerText.includes('Keep it dry')";
     assert_eq!(tab.run(same), false, "only what changed stands there");
@@ -662,9 +662,9 @@ fn without_the_editor_the_page_is_read_and_gets_its_yes() {
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#main [role=alert]') !== null");
     tab.sees("This page can only be read now.");
     tab.sees("Strong and light.");
-    tab.sees("approved it before that");
+    tab.sees("after you approved it");
     assert_eq!(tab.run(TEXT), Value::Null);
-    tab.presses("See the text");
+    tab.presses("See what changed");
     tab.sees("Mild");
     tab.presses("Yes, take it");
     tab.sees("Approved by Ana");
@@ -717,7 +717,7 @@ fn pictures_of_a_page() {
     all(
         &mut tab,
         "page-look-again",
-        "[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'See the text')?.click()",
+        "[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'See what changed')?.click()",
     );
 }
 

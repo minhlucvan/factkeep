@@ -661,7 +661,7 @@ async function texts(step) {
     await push("agents/writer", [document_("reports/good", null, "Good", "A good one"), document_("reports/bad", null, "Bad", "A bad one"), document_("reports/again", null, "First", "One more")]);
     for (const [key, act] of [["reports/good", "approve"], ["reports/bad", "refuse"], ["reports/again", "approve"]]) await as("people/cy", "/v1/team/review", { key, saw: 1, act, text: "So" });
     await push("agents/writer", [document_("reports/again", 1, "Second", "One more")]);
-    for (const [key, body, state, says] of [["good", "Good", "Approved", "Approved by Cy"], ["bad", "Bad", "Refused", "said no"], ["again", "Second", "Waiting for a person's decision", "Cy approved it before that"]]) {
+    for (const [key, body, state, says] of [["good", "Good", "Approved", "Approved by Cy"], ["bad", "Bad", "Refused", "said no"], ["again", "Second", "Waiting for a person's decision", "after Cy approved it"]]) {
       await load(`/pages/reports/${key}`);
       const words = await read();
       is(`${key} in the text`, line(words, "state:", state) && line(words, body));
@@ -2176,7 +2176,7 @@ async function attacks(step) {
     const asked = () => one('[aria-label="Look again"]');
     await until("it is asked for", () => asked()?.textContent.includes("<img src=") && asked().querySelector("bdi"));
     // The yes covers more than the text shows, so all of that has to be open first.
-    await click(/^Look at \d+ changes$/);
+    await click("See what changed");
     await openAll();
     is(`nothing can act in what it covers: ${couldAct()[0]}`, !couldAct().length && !ran);
     await click("Yes, take it");
