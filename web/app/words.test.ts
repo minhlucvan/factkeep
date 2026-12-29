@@ -68,6 +68,8 @@ test("a task or a draft says to which work it belongs", () => {
 /// Scenario: web-frame: The server does not know a part yet
 test("nobody reads that a route is missing", () => {
   const none = new Refusal(404, { code: "not_found", message: "there is no such route: see docs/server.md" });
+  const older = new Refusal(404, { code: "unknown_name", message: "there is no action `place.move`, and nothing here has a name like it" });
+  expect([older.isUnknown, whyOf(older)]).toEqual([true, "This server cannot do that yet."]);
   expect([none.isUnknown, new Refusal(404, { code: "not_found", message: "there is no page `a`" }).isUnknown]).toEqual([true, false]);
   expect(whyOf(none)).toBe("This server cannot do that yet.");
   expect(whyOf(new Refusal(403, { code: "forbidden", message: "ask Ana" }))).toBe("Ask Ana.");

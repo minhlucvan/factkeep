@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::actions::act;
 use crate::client::{Answer, Folder, Server, commit, everything, factkeep, said};
 use crate::commands::{Someone, err, text};
 
@@ -139,6 +140,24 @@ fn a_folder_comes_into_a_space() {
     let kept = everything(&world.folder.path);
     let has_mark = |bytes: &Vec<u8>| crate::client::contains(bytes, "MARK");
     assert!(!kept.iter().any(|(_, bytes)| has_mark(bytes)));
+}
+
+/// Scenario: page-places: Pages that are files outside
+#[test]
+fn a_place_moves_only_where_its_files_can_follow() {
+    let world = World::agreed(&[("notes/a.md", "one"), ("notes/teas/b.md", "two")]);
+    world.sync();
+    let refused = act(&world.server, &world.ana, "place.move", &json!({"key": "notes", "to": "shop/notes"}));
+    refused.refused(400, "invalid");
+    assert!(refused.text().contains("its part of the folder"), "{}", refused.text());
+    assert_eq!(world.text_of("notes/a"), "one");
+
+    let there = json!({"key": "notes/teas", "to": "notes/old/teas"});
+    let went = act(&world.server, &world.ana, "place.move", &there).is(200).json();
+    assert_eq!(went["files"], json!(["notes/teas/b.md"]), "{went}");
+    world.sync();
+    assert_eq!(world.file("notes/old/teas/b.md"), "two");
+    assert_eq!(world.text_of("notes/old/teas/b"), "two");
 }
 
 /// Only the rule of a folder can be written below `sys`, and only as a suggestion.

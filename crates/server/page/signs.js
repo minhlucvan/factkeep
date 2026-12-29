@@ -88,7 +88,7 @@ const PLACE_LOOKS = {
   space: { icon: "people", tone: "teal" }, today: { icon: "sun", tone: "yellow" }, journal: { icon: "pen", tone: "grey" }, people: { icon: "people", tone: "blue" },
   task: { icon: "list", tone: "grey" }, board: { icon: "board", tone: "blue" }, start: { icon: "flag", tone: "green" }, artifacts: { icon: "doc", tone: "grey" },
   agents: { icon: "agent", tone: "teal" }, tips: { icon: "bulb", tone: "yellow" }, plugins: { icon: "box", tone: "orange" }, activity: { icon: "clock", tone: "grey" },
-  graph: { icon: "graph", tone: "teal" }, trash: { icon: "trash", tone: "grey" }, trust: { icon: "tick", tone: "green" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
+  graph: { icon: "graph", tone: "teal" }, trash: { icon: "trash", tone: "grey" }, trust: { icon: "tick", tone: "green" }, mandates: { icon: "tick", tone: "yellow" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
 };
 
 const tile = (looks, { sign, icon: drawn_, tone }) => h("span", { class: `${looks} tone-${tone}`, "aria-hidden": "true" }, sign ? h("span", { class: "sign" }, sign) : icon(drawn_));

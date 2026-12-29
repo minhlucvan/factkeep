@@ -22,7 +22,7 @@ export class Refusal extends Error {
 
   /** Whether this server is older than the app and does not know what was asked. What needs it is then not there. */
   get isUnknown(): boolean {
-    return this.status === 404 && this.message.startsWith("there is no such route");
+    return this.status === 404 && /^there is no (such route|action )/.test(this.message);
   }
 }
 

@@ -631,7 +631,7 @@ fn each_way_to_a_mandate_leads_to_its_page() {
         shop.tab.run(&format!("{link}.click()"));
         shop.tab.until(IS_TOLD);
     }
-    // The list at the side has those that a space has for itself. Those for everybody stand under "Policies and mandates".
+    // The list at the side has those that a space has for itself. Those for everybody stand under "Mandates".
     shop.write(
         "shop/mandates/green",
         None,
