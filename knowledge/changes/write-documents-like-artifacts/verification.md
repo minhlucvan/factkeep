@@ -213,7 +213,16 @@ All tests of `factkeep-contract`, `factkeep-core`, `factkeep-app` and `factkeep-
 - `vitest`: 911 of 911 passed, with the new test
 - `tsc --noEmit` and the build: both ended with 0
 
-Nobody has looked at it in the running app yet, and `factkeep folder suggest --office` is not there.
+`factkeep folder suggest --office` came after it. Red first, with `cargo test -p factkeep --test server folders::office`:
+
+```text
+crates/cli/tests/server/folders.rs:195:5:
+it is an Office file, and the rule does not say that these come in: a person has to approve a rule that does
+```
+
+Green with the tests of `factkeep-core`, `factkeep-sync` and `factkeep`: 1,603 passed, none failed.
+
+**In a browser,** the walk `a_rule_says_that_office_files_come_in` opens the page at 1130 and 375 pixels, light and dark. The line stands above the yes, nothing is wider than the screen, and it can be read well. This walk ran with the web part that the lead had built from `ce1c53fa`, put in place for the look only. It fails with the built app of this commit, which does not have the line yet, and passes once the app is built anew.
 
 ## Everything, together with release/0.3.0
 

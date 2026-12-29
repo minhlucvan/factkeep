@@ -426,7 +426,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | Command | What it does |
 | --- | --- |
 | `factkeep folder look FOLDER` | Counts what could come in, and names what never does. It sends nothing |
-| `factkeep folder suggest NAME FOLDER --part PATH=KEY` | Hands in the rule at `sys/folders/NAME`. A person must approve it. `--part` can be repeated, and `--out PATH=WHY` leaves something out |
+| `factkeep folder suggest NAME FOLDER --part PATH=KEY` | Hands in the rule at `sys/folders/NAME`. A person must approve it. `--part` can be repeated, and `--out PATH=WHY` leaves something out. With `--office`, [Excel, Word and PowerPoint files](folder.md#excel-word-and-powerpoint-files) come in too |
 | `factkeep folder sync NAME` | Does one round. The first time on a computer, write the folder after the name |
 | `factkeep folder status NAME` | Says what a round would do, and changes nothing |
 

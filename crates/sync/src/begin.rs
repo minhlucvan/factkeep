@@ -103,12 +103,14 @@ fn counted(held: &BTreeMap<String, String>) -> Vec<HeldBack> {
     count.into_iter().map(|(why, count)| HeldBack { why, count }).collect()
 }
 
-/// Hands in a rule. Whoever hands it in keeps the folder in step. Nothing comes in before a person approved the version that this gives.
+/// Hands in a rule, which lets Office files in only with `office`. Whoever hands it in keeps the folder in step. Nothing
+/// comes in before a person approved the version that this gives.
 pub async fn suggest<S: Store>(
     store: &S,
     place: &Place<'_>,
     parts: Vec<(String, Key)>,
     out: Vec<LeftOut>,
+    office: bool,
     by: Author,
 ) -> Result<(Version, Folder, Look), Error> {
     let key = rule_key(place.name)?;
@@ -120,8 +122,7 @@ pub async fn suggest<S: Store>(
                 .into(),
         )
     })?;
-    let mut rule =
-        Folder { parts: parts.into_iter().map(part).collect(), out, held: None, office: false, kept_by };
+    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out, held: None, office, kept_by };
     if let Some(problem) = folder_problem(&rule) {
         return Err(Error::Wrong(problem));
     }

@@ -96,8 +96,8 @@ impl fmt::Display for Held {
                 "something in it looks like a key or a password: take that out, or leave it here"
             }
             Self::Office => {
-                "it is an Office file, and the rule does not say that these come in: a person has to approve a rule \
-                 that does"
+                "it is an Office file, and the rule does not say that these come in: hand in one that does with \
+                 `factkeep folder suggest --office`, and a person has to approve it"
             }
             Self::Unseen(why) => {
                 return write!(f, "it stays here, because {why}. Save it without that, as .xlsx, .docx or .pptx");
