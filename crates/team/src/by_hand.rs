@@ -607,10 +607,11 @@ impl<S: Store> Team<S> {
         holds_it || entry.places().all(|place| self.sees_place(who, index, place))
     }
 
-    /// Refuses a task that this caller may not know of, in the same words as one that does not exist.
+    /// Refuses a task that this caller may not know of, in the same words as one that does not exist. One that the index
+    /// does not know came after the last look: nobody can say yet what it is about.
     pub(crate) fn must_see(&self, who: &Who, task: &Key) -> Result<(), Error> {
         let index = self.index();
-        let may = index.entry(task).is_none_or(|entry| self.sees(who, &index, entry));
+        let may = index.entry(task).is_some_and(|entry| self.sees(who, &index, entry));
         if may { Ok(()) } else { Err(Error::NotFound(task.clone())) }
     }
 

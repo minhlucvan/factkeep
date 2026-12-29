@@ -27,11 +27,20 @@ Some(("Is this right?", [Input { key: Key("shop/launch"), version: Some(Version(
 
 ## Green
 
-- `cargo test -p factkeep-team`: 1,655 passed, 0 failed, on the memory store and SQLite
+- `cargo test -p factkeep-team`: 1,656 passed, 0 failed, on the memory store and SQLite
 - The four new tests on the vault store: 4 passed
 - `cargo clippy -p factkeep-team --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo xtask check`
 
 On the way `only_a_person_asks` failed, because a page that does not exist was refused with another kind of error than before. The code was changed, and not the test.
+
+**A task that comes in between.** Another program can write a task after `read_task` refreshed the index (its first line, in `team.rs`) and before it reads the store. The index does not know that task then. `claim` by key reads twice, so the second look held it back, and an agent that writes heard nothing. One that may only answer questions got `only_sees` between the two, and so learned that the task exists. The test `a_task_about_a_closed_page_appears_meanwhile` lets the task come before each call to the store in turn. With the old line:
+
+```text
+reader, before call 5: Err(OnlySees { agent: Key("agents/reader"), what: "work on a task that is no question" })
+test result: FAILED. 0 passed; 1 failed
+```
+
+Now `must_see` refuses what the index does not know, and the test passes.
 
 **Breaks on purpose.** Each made at least one of the four tests fail: a claim that is over counts again, the inbox without the filter, a claim without the check, and an agent that is not checked in a thread or under a page.
 
