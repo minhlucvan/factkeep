@@ -42,6 +42,7 @@ mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
+mod text_parts;
 mod ties;
 mod tips;
 mod triggers;
@@ -125,6 +126,7 @@ pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, gave_up, holds, inputs,
     turn,
 };
+pub use text_parts::{Lines as TextLines, NoSuchPart, Section, lines_of, sections, text_part};
 pub use ties::{
     Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
     ties_there, with_tied_field,

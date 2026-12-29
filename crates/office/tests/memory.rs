@@ -2,7 +2,7 @@
 
 mod files;
 
-use std::sync::mpsc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -12,10 +12,17 @@ use files::{Parts, document, presentation, sales, set, shape, words, workbook};
 /// Enough cells to need the turn of a large file.
 const LARGE: usize = 180_000;
 
+/// The tests of this program share one turn for large files, and would send each other away on a slow computer.
+static ALONE: Mutex<()> = Mutex::new(());
+
+fn alone() -> MutexGuard<'static, ()> {
+    ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 fn too_large(parts: &Parts) {
     let bytes = parts.pack();
     let start = Instant::now();
-    let refusal = read(&bytes).map(drop).unwrap_err();
+    let refusal = read(&bytes).map(drop).expect_err("it must be refused");
     assert!(matches!(refusal, Refusal::TooLarge(_)), "{refusal}");
     assert!(refusal.to_string().contains("stored and downloaded whole"), "{refusal}");
     let card = card(&bytes);
@@ -38,6 +45,7 @@ fn shared(words: usize, cells: usize) -> Parts {
 /// Scenario: office-files: A small file that needs much memory
 #[test]
 fn words_that_many_cells_share_count_for_each_cell() {
+    let _alone = alone();
     // 220 kB that would become 5 GB.
     too_large(&shared(100_000, 50_000));
     assert_eq!(read(&shared(1_000, 5_000).pack()).unwrap().text.len(), 5_000);
@@ -46,6 +54,7 @@ fn words_that_many_cells_share_count_for_each_cell() {
 /// Scenario: office-files: A small file that needs much memory
 #[test]
 fn many_small_things_are_refused_in_every_kind_of_file() {
+    let _alone = alone();
     const MANY: usize = 2_000_000;
     too_large(&workbook(&[("May", "")]).replaced(
         "xl/sharedStrings.xml",
@@ -61,6 +70,7 @@ fn many_small_things_are_refused_in_every_kind_of_file() {
 /// Scenario: office-files: A small file that needs much memory
 #[test]
 fn a_sheet_that_is_there_twice_is_refused() {
+    let _alone = alone();
     let twice = workbook(&[("May", "<sheetData/>"), ("June", "<sheetData/>")]).replaced(
         "xl/_rels/workbook.xml.rels",
         "worksheets/sheet2.xml",
@@ -82,6 +92,7 @@ fn large(cells: usize) -> Parts {
 /// Scenario: office-files: Two large files
 #[test]
 fn large_files_are_read_one_after_the_other() {
+    let _alone = alone();
     let bytes = large(LARGE).pack();
     let all: Vec<_> = thread::scope(|scope| {
         let edit = |value: f64| {
@@ -97,17 +108,16 @@ fn large_files_are_read_one_after_the_other() {
 /// Scenario: office-files: A small file beside a large one
 #[test]
 fn a_small_file_does_not_wait_for_a_large_one() {
+    let _alone = alone();
     let bytes = large(LARGE).pack();
-    let (done, wait) = mpsc::channel();
     thread::scope(|scope| {
-        scope.spawn(|| {
+        let large = scope.spawn(|| {
             for _ in 0..5 {
                 read(&bytes).unwrap();
             }
-            done.send(()).unwrap();
         });
         let mut small = 0;
-        while wait.try_recv().is_err() {
+        while !large.is_finished() {
             assert_eq!(card(&sales().pack()).kind, Some(Kind::Excel));
             small += 1;
         }
@@ -117,6 +127,7 @@ fn a_small_file_does_not_wait_for_a_large_one() {
 
 #[test]
 fn an_ordinary_large_file_still_works() {
+    let _alone = alone();
     let row = "<w:p><w:r><w:t>Order tea and milk for the week, and call the shop.</w:t></w:r></w:p>";
     let parts = document(&format!("<w:p><w:r><w:t>40 boxes</w:t></w:r></w:p>{}", row.repeat(50_000)));
     let done = change(&parts.pack(), &[words("40 boxes", "55 boxes")]).unwrap();
@@ -128,8 +139,9 @@ fn soon(what: &str, parts: &Parts) -> Result<usize, Refusal> {
     let bytes = parts.pack();
     let start = Instant::now();
     let read = read(&bytes).map(|reading| reading.card.sheets.len() + reading.text.len());
+    println!("{what}: {:?}", start.elapsed());
     // A build for tests is some ten times slower.
-    let most = if cfg!(debug_assertions) { 20 } else { 2 };
+    let most = if cfg!(debug_assertions) { 8 } else { 2 };
     assert!(start.elapsed() < Duration::from_secs(most), "{what} took {:?}", start.elapsed());
     read
 }
@@ -137,6 +149,7 @@ fn soon(what: &str, parts: &Parts) -> Result<usize, Refusal> {
 /// Scenario: office-files: A small file with very many things
 #[test]
 fn many_things_take_no_long_time() {
+    let _alone = alone();
     const MANY: usize = 100_000;
     let many = |one: &dyn Fn(usize) -> String| (0..MANY).map(one).collect::<String>();
     let link = |kind: &str, target: &str| {
@@ -179,14 +192,16 @@ fn many_things_take_no_long_time() {
     );
     assert_eq!(soon("headers", &headers), Ok(2));
     let mark = |kind: &str| format!("<w:r><w:fldChar w:fldCharType=\"{kind}\"/></w:r>");
-    let open = [mark("begin"), mark("separate"), "<w:r><w:t>a</w:t></w:r>".into()].concat();
-    let fields = format!("<w:p>{}{}</w:p>", open.repeat(MANY / 2), mark("end").repeat(MANY / 2));
+    let open = [mark("begin"), mark("separate")].concat().repeat(MANY / 4);
+    let words = "<w:r><w:t>a</w:t></w:r>".repeat(3 * MANY);
+    let fields = format!("<w:p>{open}{words}{}</w:p>", mark("end").repeat(MANY / 4));
     assert_eq!(soon("fields", &document(&fields)), Ok(1));
 }
 
 /// Many slides and sheets that are really there.
 #[test]
 fn many_parts_take_no_long_time() {
+    let _alone = alone();
     let sheets: Vec<String> = (0..4_000).map(|n| format!("s{n}")).collect();
     let sheets: Vec<(&str, &str)> = sheets.iter().map(|name| (name.as_str(), "<sheetData/>")).collect();
     assert_eq!(soon("sheets", &workbook(&sheets)), Ok(4_000));
@@ -197,6 +212,7 @@ fn many_parts_take_no_long_time() {
 /// Scenario: office-files: Too many edits at once
 #[test]
 fn very_many_edits_are_refused() {
+    let _alone = alone();
     let edits: Vec<_> = (0..201).map(|n| set("May", &format!("C{}", n + 1), Value::Number(1.0))).collect();
     let bytes = sales().pack();
     assert!(files::refusal(change(&bytes, &edits).map(drop)).contains("at most 200"));
@@ -205,6 +221,7 @@ fn very_many_edits_are_refused() {
 
 #[test]
 fn a_refusal_names_only_some_sheets() {
+    let _alone = alone();
     let names: Vec<String> = (0..500).map(|n| format!("sheet{n}")).collect();
     let sheets: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "<sheetData/>")).collect();
     let refusal = files::refused(&workbook(&sheets), &[set("May", "A1", Value::Number(1.0))]);

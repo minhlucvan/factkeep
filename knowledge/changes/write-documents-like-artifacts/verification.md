@@ -57,34 +57,86 @@ test a_file_without_a_key_has_none ... ok
 test a_part_that_cannot_be_looked_into_is_named ... FAILED
 ```
 
+## 1.1 again, after the review of `ad9730dd`
+
+29 December 2026. The review found words that `every_text` missed in silence, and time that grew with the square.
+
+**Red.** The new tests with `crates/office/src` of `ad9730dd`. 8 failed:
+
+```text
+test a_part_in_utf_16_is_read_like_any_other ... FAILED
+test a_key_that_no_reader_of_xml_gives_is_found ... FAILED
+test a_part_that_was_only_looked_over_raw_is_named ... FAILED
+test a_text_that_is_called_a_picture_is_looked_over ... FAILED
+test a_day_is_stored_as_a_date_where_the_cell_shows_dates ... FAILED
+test a_refusal_names_only_some_sheets ... FAILED
+test very_many_edits_are_refused ... FAILED
+test many_things_take_no_long_time ... FAILED
+sheets took 41.525801625s
+```
+
+The last one stopped at the sheets, so the old time of the other five kinds is not known.
+
+**Time now,** in a release build, for 100,000 of each in one small file:
+
+| What | Time |
+| --- | --- |
+| Sheets of one link | 43 ms |
+| Sheets with a link each, whose parts are missing: refused | 232 ms |
+| Defined names | 28 ms |
+| Slides whose parts are missing: refused | 74 ms |
+| Headers of one part | 126 ms |
+| 25,000 open fields in Word with 300,000 words in them | 88 ms |
+
+4,000 sheets or slides that are really there take 14 ms and 20 ms.
+
+**Memory now.** Each number is the peak of a program that reads the file from the disk. `Look` is `every_text`. No other session compiled Rust just before and after the main run, but one `rustc` ran at its start, and the load of the computer was about 10. So the times may be somewhat too long. The memory does not depend on that.
+
+| File | Read | Change | Look |
+| --- | --- | --- | --- |
+| Workbook, 82,000 cells | 16 MB, 0.05 s | 30 MB, 0.25 s | 16 MB, 0.10 s |
+| Workbook, 635,000 cells | 105 MB, 0.56 s | 235 MB, 2.0 s | 104 MB, 0.75 s |
+| Word, 146,000 paragraphs | 136 MB, 0.23 s | 147 MB, 0.85 s | 136 MB, 0.42 s |
+| The most tabs that fit | 113 MB | **302 MB, the most of all** | 114 MB |
+| The most cells that fit | 110 MB | 296 MB | 111 MB |
+| Workbook with a part of 28 MB in UTF-16 | 22 MB | 36 MB | 107 MB |
+| Workbook with 40 MB of XML | Refused | Refused | Refused |
+| Cells that share one long text | Refused in 0.01 s | Refused | Refused |
+
+**How many at once.** Four small files, four that wait for the large one, and the large one. By these numbers that is at most about 700 MB: 300 for the large one, and 45 for each of the others. This sum was not measured.
+
 ## 1.2 One shape for a part and an edit
 
 `DocumentPart`, `DocumentEdit`, `CellAt` and `CellValue` in `crates/contract`. The first run did not compile, because the shapes were missing. No other red run exists for them. The breaks below stand in for it.
 
+## 1.3 Parts of a text
+
+`crates/core/src/text_parts.rs`: lines, and what stands under a heading. The tests were written with the code, and there was no red run. The breaks stand in for it. The rest of 1.3 is not begun.
+
 ## Green
 
-The last run of both crates, in a debug build: 135 tests of `factkeep-contract` and 92 of `factkeep-office` passed, none failed. One test of the second is marked `ignore`, because it only measures.
+`cargo test` for `factkeep-office`, `factkeep-contract` and `factkeep-core`: 104, 135 and 445 tests passed, and none failed. Two are marked `ignore`: one only measures. `cargo clippy` for these three and `factkeep-conformance`, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all 14 checks say `ok`.
 
 ## Breaks on purpose
 
-30 were prepared, and **only 3 ran**, because the disk was needed for others. Each of the 3 was noticed by `many_small_things_are_refused_in_every_kind_of_file`:
+57, each alone, for the memory, the waiting, the time, the dates, `every_text`, the shapes and the parts of a text. In the end a test noticed every one. In the first run it was not so:
 
-- paragraphs in Word are not counted
-- pieces of words in Word are not counted
-- paragraphs on slides are not counted
+- **The time of open fields was not noticed.** The test allowed too much time and had too few words. It now takes 1 second in a build for tests, and 14 with the break. The limit is 8.
+- **Three runs did not end.** One test ran for ever if the large read beside it failed, and one waited an hour. Both now end and fail.
+- **That small files wait too** was noticed only by luck. A test now says how much is small.
 
-**Still to run,** each as one build of one crate: 5 more for the memory and the waiting, 12 for `every_text`, and 10 for the shapes. Until then nobody knows that a test notices them.
+One more break was left out: looking for the parts that were not read one by one. No test can notice it, because a file has at most 10,000 parts.
 
 ## Not run
 
-- `cargo xtask check`, `cargo clippy` and `cargo xtask verify`: the computer is kept for another session. So nobody has checked the import rules, the lints and the markers of the scenarios yet.
-- Any crate but `factkeep-contract` and `factkeep-office`. `factkeep-conformance` and `factkeep-core` were built for their tests.
+- `cargo xtask verify`, and any crate that is not named above.
 - A server with many people at once, and another computer.
 - Files from real Excel, Word and PowerPoint. None is here.
 
 ## Not covered
 
 - Nothing calls `every_text` yet. The folder still holds every Office file back, as before, until 1.3 uses it.
-- Macros and embedded things of other programs are named and not looked into. Pictures, fonts and the settings of printers are passed over in silence, as a picture in a folder is.
+- Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.
+- A key that stands in two parts of a file, or half in a comment and half in the words, is missed.
 - A password in the cell below its heading is not noticed, as in a Markdown table.
-- A date as words, such as `2026-05-03`, would stand in a date cell as words. 1.3 must take it as a day or refuse it.
+- A time, or a day with a time, stays words in every cell.

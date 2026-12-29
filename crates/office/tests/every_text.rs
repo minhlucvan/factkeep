@@ -13,15 +13,21 @@ const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 /// Whether a key is found, and which parts were not looked into.
 fn look(parts: &Parts) -> (bool, Vec<String>) {
     let mut found = false;
-    let unseen = every_text(&parts.pack(), &mut |text| found |= looks_like_a_key(text)).unwrap();
+    let unseen = every_text(&parts.pack(), &mut |text| found |= looks_like_a_key(text)).expect("a file");
     // It is in no text that a reader of the file gets, or this test would show nothing.
-    assert!(!read(&parts.pack()).unwrap().text.iter().any(|piece| piece.content.to_string().contains(KEY)));
+    assert!(
+        !read(&parts.pack())
+            .expect("a file")
+            .text
+            .iter()
+            .any(|piece| piece.content.to_string().contains(KEY))
+    );
     (found, unseen)
 }
 
 fn lines(parts: &Parts) -> Vec<String> {
     let mut lines = Vec::new();
-    every_text(&parts.pack(), &mut |text| lines.push(text.to_owned())).unwrap();
+    every_text(&parts.pack(), &mut |text| lines.push(text.to_owned())).expect("a file");
     lines
 }
 
@@ -150,7 +156,7 @@ fn a_part_in_utf_16_is_read_like_any_other() {
     }
     // The mark at the beginning of UTF-8 is no fault either.
     found(&sales().with("xl/comments1.xml", format!("\u{FEFF}<text>{runs}</text>")));
-    let mut half = wide(&format!("\u{FEFF}<a/>"), u16::to_le_bytes);
+    let mut half = wide("\u{FEFF}<a/>", u16::to_le_bytes);
     half.push(b'<');
     assert_eq!(look(&sales().with("xl/comments1.xml", half)), (false, vec!["xl/comments1.xml".into()]));
 }

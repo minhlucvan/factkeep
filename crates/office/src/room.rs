@@ -193,7 +193,8 @@ mod tests {
         grow(&first).unwrap();
         // A second pass of the same call goes on with its turn.
         Room::new(&first).take(MOST).unwrap();
-        Room::new(&second).take(SMALL).unwrap();
+        // This much is small, whatever the limits are called.
+        Room::new(&second).take(16 * MB).unwrap();
         assert_eq!(grow(&second), Err(Refusal::Busy));
         assert_eq!(grow(&second), Err(Refusal::Busy));
         drop(first);
@@ -222,14 +223,14 @@ mod tests {
     /// Scenario: office-files: Nobody waits for ever
     #[test]
     fn only_some_wait_for_the_large_one() {
-        // Whoever waited here would wait an hour.
-        let desk = Desk::new(Duration::from_secs(3600));
+        let desk = desk();
         let large = at(&desk);
         grow(&large).unwrap();
         desk.now().waiting = WAITING;
-        assert_eq!(grow(&at(&desk)), Err(Refusal::Busy));
-        let now = desk.now();
-        assert_eq!((now.small, now.waiting), (0, WAITING));
+        let next = at(&desk);
+        assert_eq!(grow(&next), Err(Refusal::Busy));
+        // Whoever had waited would have given up the small place.
+        assert_eq!(desk.now().small, 1);
     }
 
     #[test]

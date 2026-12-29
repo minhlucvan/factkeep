@@ -233,7 +233,7 @@ impl<'a> Package<'a> {
             .parts
             .iter()
             .flat_map(move |part| [part.line.start + 46..part.line.end, part.head + 30..part.packed.start]);
-        of_parts.chain([self.list_end + 22..bytes.len()]).filter_map(move |at| bytes.get(at))
+        of_parts.chain(std::iter::once(self.list_end + 22..bytes.len())).filter_map(move |at| bytes.get(at))
     }
 
     /// The first bytes of a part, to see what it is. They are few, so nothing is counted.
