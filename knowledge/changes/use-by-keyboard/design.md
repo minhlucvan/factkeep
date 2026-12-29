@@ -6,7 +6,8 @@
 | --- | --- |
 | **It is quicker than the eye** | What a key does on the screen is there in the next picture. A page has 100 ms, as in `open-in-a-window` |
 | **It never leaves one alone** | After the first key of a chain, the hint comes after 300 ms. Who knows the chain never sees it |
-| **It never hurries** | An open hint waits until a key or `Esc`. Without the hint a chain would need a limit in time, and beginners lose there |
+| **It never hurries** | An open hint waits until a key. Without the hint a chain would need a limit in time, and beginners lose there |
+| **It forgets when one turns away** | `Esc`, a click, writing, another page or another window end an open chain, and nothing is done. Otherwise the next letter would do something that nobody expects |
 | **It never punishes** | A key that leads nowhere does nothing, and the hint stays and says so. `Z` takes back what can be taken back |
 | **It teaches while one works** | `⌘K`, menus and buttons show the key. Who uses a menu three times for one thing sees its key once, below, and never again |
 | **It is one language** | First what to do, then with what. Who knows `A` `P` for a page guesses `A` `T` for a task |
@@ -32,7 +33,7 @@ The first letter means one thing wherever it works. `Y`, `N`, `B`, `L` and `Z` a
 | `S` then `L` `H` `C` | shows the side list, the history, the comments | 3 |
 | `.` | the same again, on the entry where the keyboard is | 4 |
 | `Q` then `R` | begins to record, and ends it | 4 |
-| `Q` then `Q` or a letter | plays the last macro, or the one with this letter | 4 |
+| `Q` then `Q` or a letter | plays the last macro, or the one with this letter. `R` and `Q` are taken, so no macro has them | 4 |
 
 What works today goes on working: `⌘\`, `⌘,`, all keys in a text, and `Alt` with arrows.
 
@@ -48,14 +49,14 @@ What works today goes on working: `⌘\`, `⌘,`, all keys in a text, and `Alt` 
 | `keys` | such as `g t` or `mod+k`. `mod` is `⌘` on a Mac and `Ctrl` elsewhere, also in what people read |
 | `where` | everywhere, in a list, on a page, on something that waits for a yes |
 | `from` | the least role, as today |
-| `careful` | a macro stops before it, and `.` never repeats it |
+| `careful` | a macro stops before it, `.` never repeats it, and a held key counts once |
 | `call` | the name of the route in `ROUTES` that does the same, if there is one. The tool and the command of the terminal follow from it, where they exist |
 
 What a command does is not in the list. The part of the app that is on the screen says that it can do it, and takes that back when it goes. So a key never does something to a page that is not there.
 
 One listener on the document takes the keys. The eight that exist move into it, or say why not: `frame.tsx`, `opening.tsx`, `me.tsx`, `review.tsx`, `graph/bar.tsx`, `graph/index.tsx`, `marks.ts`, `first-keys.ts`. A check refuses a new one without a reason.
 
-**Checks hold the list right:** no two commands share a key at one place, no chain begins with a key that does something alone there, each `call` is a route, and each act that needs a person's yes is `careful`.
+**Checks hold the list right:** no two commands share a key at one place, no chain begins with a key that does something alone there, no macro has the letter `R` or `Q`, each `call` is a route, and each act that needs a person's yes is `careful`.
 
 ## When a key does nothing
 

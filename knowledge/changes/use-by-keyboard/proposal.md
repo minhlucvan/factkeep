@@ -52,13 +52,13 @@ None. What `web-frame`, `web-look` and `team-app` promise about keys stays as it
 ## The owner decides
 
 1. **Are single letters on from the start?** We propose yes, as in Gmail and Linear. They are what makes it fast, and the settings turn them off for people who dictate or whose screen reader needs the letters.
-2. **What does `Y` do in Today?** The next table has both ways. We do not choose here.
+2. **What does `Y` do in Today?** The next table has both ways. We do not choose here. In both, a held key counts once.
 3. **Is it in 0.3 or after it?** Steps 1 to 3 are useful without macros, so macros can come later in each case.
 
 | `Y` | For it | Against it |
 | --- | --- | --- |
 | **Decides at once,** as now. The button says so, and `Z` takes it back | Fast through many small changes. People have it since 0.2 | With many more letters around, one is pressed by mistake more easily, and a yes is what others rely on |
-| **Goes to the button, and `Enter` decides** | No yes by one slip, also when a key is held | Twice the presses at the place where people decide most. It changes what people know |
+| **Goes to the button, and `Enter` decides** | No yes by one slip | Twice the presses at the place where people decide most. It changes what people know |
 
 ## Not in this change
 

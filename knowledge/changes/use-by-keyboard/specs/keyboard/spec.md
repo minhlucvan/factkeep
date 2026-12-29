@@ -28,7 +28,7 @@ A person SHALL be able to do each thing that the page in front can do with the b
 
 ### Requirement: Going, moving and doing
 
-A person SHALL be able to go to each main place, move through each list and do the main thing of a page with at most three presses, and always see where the keyboard is.
+A person SHALL be able to go to each main place, and to begin each main thing of a page, with at most three presses. In each list, one press SHALL move to the next entry or the one before. A person SHALL always see where the keyboard is.
 
 #### Scenario: From Today to a task and back
 
@@ -43,7 +43,7 @@ A person SHALL be able to go to each main place, move through each list and do t
 
 ### Requirement: A chain says what can come next
 
-After the first key of a chain, a hint SHALL show each key that can come next and what it does, unless the next key comes first. The hint MUST stay until a key or `Esc`.
+After the first key of a chain, a hint SHALL show each key that can come next and what it does, unless the next key comes first. The hint MUST stay until a key, or until the chain ends. A chain MUST end without doing anything when the person presses `Esc`, clicks, begins to write, or leaves the page or the window.
 
 #### Scenario: Someone forgot the second key
 
@@ -54,6 +54,12 @@ After the first key of a chain, a hint SHALL show each key that can come next an
 
 - **WHEN** a person presses `G` and then a key that is not in the hint
 - **THEN** nothing is done, and the hint stays
+
+#### Scenario: Someone turns to something else
+
+- **GIVEN** a person who pressed `G` and sees the hint
+- **WHEN** they click into a text, or go to another window and come back, and then press `T`
+- **THEN** the hint is gone, Today does not open, and in the text there is a "t"
 
 ### Requirement: Keys that stay out of the way
 
@@ -69,6 +75,16 @@ A single letter MUST do nothing while someone writes, puts a letter together, or
 - **GIVEN** a person who turned single letters off
 - **WHEN** they press `G` and `T`
 - **THEN** nothing is done, and the box to find still goes to Today
+
+### Requirement: A held key counts once
+
+A key that is held down SHALL count as one press for each command that gives a yes or a no, gives or ends a task, shares, invites, gives a right, connects something or deletes. The next one MUST need a new press.
+
+#### Scenario: The key for the yes is held down
+
+- **GIVEN** a person at Today with three things that wait
+- **WHEN** they hold down the key that gives a yes
+- **THEN** at most the first one is decided, and the other two wait until the key is let go and pressed again
 
 ### Requirement: The same again
 
@@ -89,6 +105,11 @@ A macro SHALL do the commands that one person recorded, with the rights of that 
 - **GIVEN** a macro that was recorded while a person set a property, said yes and went on
 - **WHEN** they play it on another page
 - **THEN** the property is set, nothing is approved, and the app says that the yes is theirs to give
+
+#### Scenario: A letter that is taken
+
+- **WHEN** a person wants to keep a macro under `R` or `Q`
+- **THEN** the app says that these two record and play the last one, and asks for another letter
 
 #### Scenario: Another place
 

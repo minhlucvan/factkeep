@@ -14,12 +14,12 @@
 - [ ] 2.1 `⌘K` with all that the page in front can do, each with its key
 - [ ] 2.2 Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
-- [ ] 2.4 `Y`, as the owner decides
+- [ ] 2.4 `Y`, as the owner decides, and a held key that counts once for all that is `careful`
 - [ ] 2.5 The sheet behind `?` from the list, and the setting that turns letters off
 
 ## 3. Chains
 
-- [ ] 3.1 `G`, `A`, `M` and `S`, with the hint
+- [ ] 3.1 `G`, `A`, `M` and `S`, with the hint, and all that ends an open chain
 - [ ] 3.2 The key that shows at the edge, and the one word about a key after the third use of a menu
 
 ## 4. Agents and the film
@@ -32,4 +32,4 @@
 ## 5. Repeat
 
 - [ ] 5.1 `.` for the same again
-- [ ] 5.2 Macros: record, read, play, and stop before what is `careful`
+- [ ] 5.2 Macros: record, read, play, and stop before what is `careful`. `R` and `Q` are no names for one
