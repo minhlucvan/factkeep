@@ -597,10 +597,22 @@ impl<S: Store> Team<S> {
         if may { Ok(now) } else { Err(Error::NotFound(page.clone())) }
     }
 
-    /// Whether this caller may know of a task: they may read every page that it is about, or work on it already.
+    /// Whether this caller may know of a task: they may read every page that it is about, or work on it now. A claim that
+    /// is over opens nothing.
     pub(crate) fn sees(&self, who: &Who, index: &Index, entry: &Entry) -> bool {
-        let holds_it = matches!(entry.state(), State::Claimed(claim) if claim.by == who.name.as_str());
+        let holds_it = matches!(
+            entry.state(),
+            State::Claimed(claim) if claim.by == who.name.as_str() && claim.until > self.now()
+        );
         holds_it || entry.places().all(|place| self.sees_place(who, index, place))
+    }
+
+    /// Refuses a task that this caller may not know of, in the same words as one that does not exist. One that the index
+    /// does not know came after the last look: nobody can say yet what it is about.
+    pub(crate) fn must_see(&self, who: &Who, task: &Key) -> Result<(), Error> {
+        let index = self.index();
+        let may = index.entry(task).is_some_and(|entry| self.sees(who, &index, entry));
+        if may { Ok(()) } else { Err(Error::NotFound(task.clone())) }
     }
 
     /// Whether this caller may know of a place. Where nothing stands, the nearest page above says so.

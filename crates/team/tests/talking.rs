@@ -5,11 +5,11 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{World, agent, ana, at, block_on, key, made, nothing, who};
+use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
 use factkeep_contract::{Act, FactId, Key, Place, State, Store, Version};
 use factkeep_team::shapes::{
-    AskPage, BeginThread, CloseQuestion, Judge, MakeWork, Mentioned, Push, Reply, ReplyInThread, Role,
-    SaidInThread, SeenBy, Thread, Threads, ThreadsAsk, TurnThread, Who,
+    AskPage, BeginThread, CloseQuestion, Judge, MakeWork, Mentioned, NewTask, Push, Reply, ReplyInThread,
+    Role, SaidInThread, SeenBy, Thread, Threads, ThreadsAsk, TurnThread, Who,
 };
 use factkeep_team::{Error, Team};
 
@@ -23,6 +23,10 @@ over_both! {
     an_agent_names_an_agent
     a_person_is_named
     a_person_who_may_not_read_the_page
+    an_agent_that_may_not_read_the_page
+    a_page_that_is_closed_after_the_question
+    a_claim_that_is_over_opens_nothing
+    a_task_on_a_closed_page
     resolved_and_opened_again
     what_an_agent_began_is_opened_again
     a_reply_opens_a_thread
@@ -298,6 +302,81 @@ fn a_person_who_may_not_read_the_page<S: Store>(world: World<S>) {
     let refused = begin(&world, &ana(), &begins("Right?", &["people/tom"])).unwrap_err().to_string();
     assert!(refused.contains("`people/tom` may not read this page"), "{refused}");
     assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// Scenario: agent-conversations: An agent that may not read the page is named
+fn an_agent_that_may_not_read_the_page<S: Store>(world: World<S>) {
+    with_page(&world);
+    let thread = begin(&world, &ana(), &begins("Right?", &[])).unwrap().thread;
+    let world = with_walls(world);
+    let before = world.last();
+    let ask = AskPage { page: at(PAGE, 1), agent: key("agents/stock"), question: "Right?".into() };
+    for refused in [
+        begin(&world, &ana(), &begins("Right?", &["agents/stock"])).unwrap_err(),
+        reply(&world, &ana(), &thread, "Right?", &["agents/stock"]).unwrap_err(),
+        block_on(world.team.ask_page(&ana(), &ask)).unwrap_err(),
+    ] {
+        assert!(refused.to_string().contains("`agents/stock` may not read this page"), "{refused}");
+    }
+    let refused = |page: &str| {
+        let ask = AskPage { page: at(page, 1), ..ask.clone() };
+        block_on(world.team.ask_page(&mai(), &ask)).unwrap_err().to_string().replace(page, "it")
+    };
+    assert_eq!(refused(PAGE), refused("shop/none"), "nobody asks about a page that is closed to them");
+    assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// What an agent gets of a task that it may not know of: the same as of one that does not exist.
+fn hears_nothing<S: Store>(world: &World<S>, task: &Key) {
+    let me = agent("stock");
+    let inbox = block_on(world.team.inbox(&me)).unwrap();
+    assert_eq!((inbox.holds.len(), inbox.ready.len(), inbox.ready_total), (0, 0, 0));
+    assert!(world.claim(&me).is_none(), "it is not offered");
+    let named =
+        |task: &Key| world.claim_named(&me, task).unwrap_err().to_string().replace(task.as_str(), "it");
+    assert_eq!(named(task), named(&key("sys/tasks/none")));
+}
+
+/// Scenario: agent-conversations: The page is closed after the question
+fn a_page_that_is_closed_after_the_question<S: Store>(world: World<S>) {
+    with_page(&world);
+    let place = Place::Passage { quote: "42 shops".into(), before: String::new(), after: String::new() };
+    let ask = BeginThread { at: Some(place), ..begins("Is this right?", &["agents/stock"]) };
+    let question = begin(&world, &ana(), &ask).unwrap().questions.remove(0);
+    let open = Team::new(Arc::clone(&world.store), world.clock.clone());
+    let world = with_walls(world);
+    hears_nothing(&world, &question);
+    assert_eq!(threads(&world, &ana(), false).threads[0].asked.len(), 1, "it still waits");
+    // Where the page is open again, the question is there as before.
+    let world = World { team: open, ..world };
+    assert_eq!(world.claim(&agent("stock")).unwrap().held.task, question);
+}
+
+/// Scenario: agent-conversations: A claim that is over
+fn a_claim_that_is_over_opens_nothing<S: Store>(world: World<S>) {
+    with_page(&world);
+    let question = begin(&world, &ana(), &begins("Right?", &["agents/stock"])).unwrap().questions.remove(0);
+    let me = agent("stock");
+    world.claim(&me).unwrap();
+    let world = with_walls(world);
+    assert_eq!(world.claim_named(&me, &question).unwrap().held.task, question, "it works on it already");
+    world.later(300);
+    hears_nothing(&world, &question);
+}
+
+/// Scenario: agent-conversations: A task about a closed page
+fn a_task_on_a_closed_page<S: Store>(world: World<S>) {
+    with_page(&world);
+    let task = NewTask { page: Some(key(PAGE)), agent: Some(key("agents/stock")), ..new("count") };
+    let task = world.assign(vec![task]).remove(0);
+    let open = world.assign(vec![new("other")]).remove(0);
+    let world = with_walls(world);
+    let me = agent("stock");
+    let inbox = block_on(world.team.inbox(&me)).unwrap();
+    assert_eq!(inbox.ready.iter().map(|line| &line.key).collect::<Vec<_>>(), [&open]);
+    assert_eq!(inbox.ready_total, 1);
+    assert_eq!(world.claim(&me).unwrap().held.task, open);
+    assert!(matches!(world.claim_named(&me, &task), Err(Error::NotFound(_))));
 }
 
 /// Scenario: page-threads: A thread is resolved and opened again

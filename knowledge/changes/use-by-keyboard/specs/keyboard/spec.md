@@ -145,6 +145,43 @@ The app SHALL say what a command did, at a place that covers no text, with a but
 - **WHEN** they press the button to take it back
 - **THEN** the entry waits again, as with `Z`
 
+### Requirement: Nothing jumps under the hand
+
+What the app shows by itself MUST NOT move a button that a person is about to press. One click or press, also a double one, SHALL decide at most one thing.
+
+#### Scenario: The panel changes
+
+- **GIVEN** an entry in Today with the panel of keys open
+- **WHEN** what the panel shows changes, or an answer comes at the top
+- **THEN** each button of the entry stays where it was
+
+#### Scenario: A double click on Yes
+
+- **GIVEN** two entries that wait
+- **WHEN** a person clicks twice on Yes, as fast as a double click
+- **THEN** the first has a yes, and the second still waits
+
+#### Scenario: A click beside the button, and then words
+
+- **GIVEN** a person who wants to send an entry back and clicks beside the button
+- **WHEN** they type the reason
+- **THEN** nothing is decided, and the app says that nobody took the words
+
+### Requirement: A lesson touches nothing real
+
+A lesson SHALL work on examples of its own, and MUST NOT send anything. A step SHALL be done only by the command that it teaches.
+
+#### Scenario: Someone learns to say yes
+
+- **GIVEN** three entries that really wait
+- **WHEN** a person does the lesson about deciding and presses `Y`
+- **THEN** the example is decided, and the three still wait
+
+#### Scenario: A wrong key
+
+- **WHEN** a step teaches `N` and the person presses `Y`
+- **THEN** the step stays, and says which key it waits for
+
 ### Requirement: Typing without a cursor decides nothing
 
 When a letter without a use at this place comes, all letters MUST do nothing until none came for a moment. A yes, a no or a "later" that came right before such a letter MUST NOT reach the server, and the app SHALL say that nothing was decided. One that was meant MUST reach it, also when the person leaves the page at once. The app MUST NOT say that something was approved before the server took it.
