@@ -1,6 +1,6 @@
 // Plays the flows of story.mjs in the real program. For each it makes a GIF and a still beside it, or with --stills only
 // pictures: 0 the first line, then each beat, and 9 the last line. Each flow has a new company, so none needs another.
-//   node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow sam,mail] [--dark] [--practice]
+//   node film.mjs --program FILE --work FOLDER [--web WORKTREE] [--flow main,process] [--dark] [--practice]
 //                 [--stills] [--to FOLDER]
 // SCRIPT.md has the stories. README.md says how to run it.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
@@ -11,8 +11,8 @@ import { World, W, until } from './world.mjs';
 import { flows } from './story.mjs';
 
 const arg = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? undefined : process.argv[i + 1]; }, is = n => process.argv.includes('--' + n);
-const work = arg('work'), program = arg('program'), example = arg('example'), web = arg('web'), STILLS = is('stills'), DARK = is('dark'), MOST = 2e6;
-if (!work || !program || !example) { console.error('use: node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow sam,mail] [--dark] [--practice] [--stills] [--to FOLDER]'); process.exit(2); }
+const work = arg('work'), program = arg('program'), web = arg('web'), STILLS = is('stills'), DARK = is('dark');
+if (!work || !program) { console.error('use: node film.mjs --program FILE --work FOLDER [--web WORKTREE] [--flow main,process] [--dark] [--practice] [--stills] [--to FOLDER]'); process.exit(2); }
 const asked = arg('flow')?.split(',') ?? flows.map(({ id }) => id), unknown = asked.filter(id => !flows.some(f => f.id === id));
 if (unknown.length) { console.error(`no flow is called ${unknown.join(', ')}. There are ${flows.map(({ id }) => id).join(', ')}.`); process.exit(2); }
 if (asked.length > 1) {
@@ -22,16 +22,17 @@ if (asked.length > 1) {
 }
 const flow = flows.find(({ id }) => id === asked[0]), { id } = flow;
 const [SERVER, STAGE, DOOR, CDP] = [4721, 4722, 4723, 4724], WIDE = 1280, HIGH = 720;
-const lay = { x: 24, y: 20, w: 1232, h: 604, scale: flow.scale ?? 1.35, cap: 96, size: 40 };
+const MOST = flow.most ?? 2e6, SIDE = { x: 24, y: 20, w: 268, h: 604 };
+const lay = flow.side ? { x: 308, y: 20, w: 948, h: 604, scale: 1.08, cap: 96, size: 40 } : { x: 24, y: 20, w: 1232, h: 604, scale: flow.scale ?? 1.35, cap: 96, size: 40 };
 const began = Date.now(), log = (...a) => console.log(((Date.now() - began) / 1000).toFixed(1).padStart(6), ...a);
 const pace = STILLS ? .15 : 1, w = ms => W(ms * pace), J = JSON.stringify;
 fs.mkdirSync(work, { recursive: true });
 
 // ---- The company ----
-const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), example: path.resolve(example), port: SERVER, team: flow.team });
+const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), port: SERVER, team: flow.team });
 let stage, door, chrome; const stop = () => { world.stop(); chrome?.kill(); stage?.close(); door?.close(); };
 process.on('exit', stop); process.on('SIGINT', () => process.exit(130));
-world.boxed = flow.boxed; await world.make(); if (flow.me) await world.join(flow.me); log(id, 'the company is there');
+world.boxed = flow.boxed; await world.make(!flow.isBare); if (flow.me) await world.join(flow.me); log(id, 'the company is there');
 
 // ---- The door: the server forbids to be framed, so this passes everything on and takes out that one rule, for the picture. With
 // --web it also gives the screens of a worktree in the place of those in the program.
@@ -129,13 +130,21 @@ async function picture(to) { fs.writeFileSync(to, Buffer.from((await send('Page.
 
 // ---- The flow ----
 let now = null, face = null; const left = [], pictures = path.join(work, 'stills'), to = arg('to') ?? work, name = id + (DARK ? '-dark' : '') + (web ? '-try' : '');
-const o = { world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, until, log };
+/** Shows the folder as it is on the disk now. `lit` are names that just changed. Only the folders in `flow.side` are open. */
+async function folder(...lit) {
+  const rows = [], all = (dir, depth) => { for (const d of fs.readdirSync(dir, { withFileTypes: true }).filter(d => !d.name.startsWith('.')).sort((a, b) => b.isDirectory() - a.isDirectory() || a.name.localeCompare(b.name))) {
+    const at = path.join(dir, d.name), name = d.name.replace(/\.md$/, ''), isOpen = flow.side.includes(name);
+    rows.push({ depth, name, dir: d.isDirectory(), lit: lit.includes(name), more: d.isDirectory() && !isOpen ? String(fs.readdirSync(at).length) : '' }); if (d.isDirectory() && isOpen) all(at, depth + 1);
+  } };
+  all(world.company, 0); await st('side', SIDE, 'fernhill', rows);
+}
+const o = { folder, world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, until, log };
 fs.mkdirSync(work + '/run/f', { recursive: true }); for (const f of [pictures, to]) fs.mkdirSync(f, { recursive: true });
 await open('/film-in');
 const missing = []; for (const where of flow.needs ?? []) if (!await world.knows(where)) missing.push(where);
 if (missing.length) { console.error(`${id} needs ${missing.join(', ')}, and this program does not have it.`); process.exit(is('practice') ? 0 : 1); }
 
-const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${flow.note}</small>` : `<h1>${flow.first}</h1><p class="who">${flow.who}</p>`;
+const cardOf = last => last ? `<h1>${flow.last}</h1><p>${flow.end ?? 'Factkeep'}</p><small>${flow.note}</small>` : `<h1>${flow.first}</h1><p class="who">${flow.who}</p>`;
 async function cardStill(last) { await st('card', cardOf(last), true, true); await st('says', true); await W(500); await picture(`${pictures}/${id}-${last ? 9 : 0}.png`); await st('card', null, false, true); }
 let failed = false;
 try {
@@ -144,7 +153,7 @@ try {
   else {
     await st('card', cardOf(false), true, true); await st('cap', flow.beats[0].words); await W(500);
     await send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
-    await W(200); await st('says', true); await W(2600); await st('says', false); await W(200); await st('card', null, false); await W(200);
+    await W(200); await st('says', true); await W(1900); await st('says', false); await W(200); await st('card', null, false); await W(200);
   }
   for (const [n, beat] of flow.beats.entries()) {
     const file = `${pictures}/${id}-${n + 1}.png`; log(id, n + 1, beat.words);
@@ -159,7 +168,7 @@ try {
 } catch (e) { failed = true; left.push([id, left.length + 1, 'failed', e.message.split('\n')[0]]); log('FAILED', id, e.message.slice(0, 500)); await picture(`${pictures}/${id}-failed.png`).catch(() => { }); }
 if (wrong.length) log('errors in the page:', [...new Set(wrong)].slice(0, 5));
 if (STILLS || failed) { fs.writeFileSync(`${pictures}/${id}.json`, J(left)); process.exit(failed ? 1 : 0); }
-await st('card', cardOf(true), true); await W(200); await st('says', true); await W(2400); await st('says', false); await W(300);
+await st('card', cardOf(true), true); await W(200); await st('says', true); await W(1700); await st('says', false); await W(300);
 const end = Date.now() / 1000; await send('Page.stopScreencast');
 
 const lost = t => cuts.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0), at = t => t - lost(t), start = at(frames[0][1]);
@@ -175,5 +184,5 @@ for (const [fps, colours] of [[15, 128], [12, 128], [12, 80], [10, 64], [8, 48]]
 }
 ff('-ss', (at(face) + .4 - start).toFixed(2), '-i', film, '-frames:v', '1', '-vf', 'scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=200[p];[b][p]paletteuse=dither=none', still);
 log(id, 'made', (at(end) - start).toFixed(1) + ' s', `still ${(size(still) / 1e3).toFixed(0)} KB`);
-if (size(gif) > MOST) { console.error(`${gif} is larger than 2 MB. Make the story calmer: less movement, fewer near views.`); process.exit(1); }
+if (size(gif) > MOST) { console.error(`${gif} is larger than ${MOST / 1e6} MB. Make the story calmer: less movement, fewer near views.`); process.exit(1); }
 process.exit(0);

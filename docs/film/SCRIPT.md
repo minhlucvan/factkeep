@@ -1,18 +1,16 @@
-# Six stories
+# The films
 
-Each is about a person with a job, a bad moment, and an end that matters to them. Take the app away, and there is still a story to tell a friend. So no story has the name of a part of the app, and no line names a part or praises it.
+One film for each job in the README. Each has the job as its title, the sentence that a person says, the work on the screen, and the result. No drama, and no list of features. All happen in the notes of Fernhill, so a visitor knows the company after the first one.
 
-A story lasts about 20 seconds and stands alone. It begins and ends as the empty ground, so it goes round without a jump. The last picture says that the people are invented and what a script plays.
+`main` lasts 25 to 30 seconds, light and dark. The others last 10 to 16 seconds, light only.
 
-| Story | First | What happens, and the words below it | Last |
+| Film | What a person says | What is seen | State |
 | --- | --- | --- | --- |
-| sam | "Nobody can install it." Sam builds software with five coding agents. Each new one makes the same mistake. | "It is the fourth time." · "Today's agent writes down why. Sam agrees." · "Next morning, a new agent starts." Its first words from the program have what Sam agreed to · "It gets it right the first time." | Nobody explains it a fifth time. |
-| mail | "We close on Friday." A mail to Ana, 9:04 in the morning. She sells seeds, and buys some of them there. | "What comes from there? Seven seeds." · "An agent looks for others. Tom will call." · "In the evening, seven answers wait." | Friday can come. |
-| order | The order goes out at noon. | "340 g are left. No need to buy." · "Wait. Somebody weighed it: 90 g." · "She corrects the order." And says yes to it | It nearly went out wrong. |
-| mia | "Don't you sell Harbour Red any more?" A customer asks for a tomato. It is Mia's first day in the shop. | "The page does not say why." · "She will call back. First she asks." · "The answer, and the tests it is from." | Mia calls back, and knows. |
-| monday | Monday. One number looks wrong. Ana was away for the weekend. Her agents went on working. | "93 on Friday. Now only 61?" · "She sends it back with one sentence." · "It had read the wrong line. 92." She says yes | Now the number is right. |
-| lunch | "No, not that one!" At lunch, Ana looks at what her agent is doing. | "It counts tomatoes. She meant the peas." · "She stops it." · "She says what she meant." · "It goes on, with the peas." | Caught at lunch, not on Friday. |
-
-The mail and the calls are outside the program. Only the words tell of them.
-
-The README begins with **sam** and **mail**. **lunch** stands in its part about DeepAgent, and the others in the guide.
+| main | "Sort my inbox notes and link them." | The folder beside the app. An agent looks at it, the person says what comes in, notes are pages with links, the inbox is filed and the files move, a new price waits for a yes | Written |
+| process | "Start release 15." | The page "How we release", three steps by agents, the person signs | Written |
+| vault | Pastes one line into the agent | What would come in, the yes, the pages | Open |
+| inbox | "Sort my inbox notes and link them to what we have." | Five notes find their place, in the app and in the folder | Open |
+| hire | "I need someone who looks after our suppliers." | Members, Invite, "Describe it", the handbook, the yes | Open |
+| true-docs | Nothing: a price changes | The offer that an agent made from it is out of date. The person asks for the new text and approves it | Open |
+| ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Open |
+| deepagent-work | One sentence while it works | Its steps, Stop, and how it goes on | Open |

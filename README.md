@@ -1,28 +1,17 @@
 # Factkeep
 
-Sam builds software with five coding agents, and each new one makes the same mistake. Four times, a version went out that nobody could install. Then one agent wrote down why, Sam said yes to it, and the next agent began by reading it.
+**Your folder of notes, looked after by agents.**
+
+Point Factkeep at a folder or an Obsidian vault. Agents file, link and update it, and run your company's processes from it. Your files stay yours, and what counts is what you approved.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/sam-dark.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/sam.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/sam-dark.gif">
-  <img src="docs/pictures/sam.gif" alt="Sam builds software with five coding agents, and each new one makes the same mistake. Today one of them writes down why. Sam reads it and says yes. The next morning a new agent starts, gets it with its first words, and does it right.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/main-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/main.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/main-dark.gif">
+  <img src="docs/pictures/main.gif" alt="A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.">
 </picture>
 
-*Sam, and Ana further down, are invented. The program in the pictures is real, and a script plays the agents.*
-
-Factkeep is where people and agents write on the same pages. Each new agent starts with the handbook that you said yes to. Each version stays, with who wrote it and what it rests on.
-
-**9:04, a mail to Ana: "We close on Friday."** She sells seeds, and buys some of them there.
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/mail-dark.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/mail.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/mail-dark.gif">
-  <img src="docs/pictures/mail.gif" alt="A supplier writes to Ana that it closes on Friday. Seven of her seeds come from there. She gives an agent the search for new sources, and Tom the calls. In the evening seven answers wait for her, and she says yes to each.">
-</picture>
-
-More from their week: [an order that nearly went out wrong](docs/out-of-date.md), [a customer on the phone](docs/comments.md), and [a number on Monday that looks wrong](docs/today.md).
+*Fernhill, the company in all pictures, is invented. The program is real, and a script plays the agents.*
 
 **Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
@@ -34,49 +23,105 @@ You need [Rust](https://rustup.rs) and a C compiler. In a copy of this repositor
 cargo install --path crates/cli --locked
 ```
 
-Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: your folder of notes comes in, your agents get to work, and you decide in the browser.
+Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: you paste one line into your agent, it suggests what comes in from your folder, and you say yes in the browser.
 
-One agent, and no server? Begin with [facts in a folder of notes](docs/facts.md), then [teach your agent](docs/your-agent.md).
+## What people use it for
 
-<!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
-## DeepAgent: an agent that works on its own
+### Bring your vault in
 
-It runs on a computer that you choose. You write to it, see what it does, and press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
+**You:** paste one line from the app into your agent.
+
+**You get:** a list of what would come in. You say yes, and your files stay where they are.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/lunch.png">
-  <img src="docs/pictures/lunch.gif" alt="At lunch Ana sees that an agent counts the tomatoes, and she meant the peas. She stops it, writes what she meant, and it goes on with the peas.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/vault.png">
+  <img src="docs/pictures/vault.gif" loading="lazy" alt="An agent lists what is in a folder of 34 notes and suggests what comes in. A person says yes, and each note is a page.">
 </picture>
 
-Here a script plays the agent, its container and its model. The program that stops it is the real one.
+### Keep it in order
+
+**You say:** "Sort my inbox notes and link them to what we have."
+
+**You get:** each note in its place, with links, in the app and in your folder.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/inbox.png">
+  <img src="docs/pictures/inbox.gif" loading="lazy" alt="Five loose notes lie in the inbox. An agent moves each to its place and links it, and the files in the folder move too.">
+</picture>
+
+### Hire an agent
+
+**You say:** "I need someone who looks after our suppliers."
+
+**You get:** a handbook for that agent. You read and approve it, and then you start the agent.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/hire.png">
+  <img src="docs/pictures/hire.gif" loading="lazy" alt="A person describes an agent for the suppliers. The agent admin writes its handbook, and the handbook waits for a yes.">
+</picture>
+
+### Run a process
+
+**You say:** "Start release 15."
+
+**You get:** agents that follow your page "How we release" step by step. You sign at the end.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/process.png">
+  <img src="docs/pictures/process.gif" loading="lazy" alt="The page How we release says who does what. A person starts release 15. Agents do one step after the other, and the person signs.">
+</picture>
+
+### Keep the docs true
+
+**You say:** nothing. A price changes.
+
+**You get:** each page that an agent made from that price says that it is out of date. Ask an agent for the new text, and approve it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/true-docs.png">
+  <img src="docs/pictures/true-docs.gif" loading="lazy" alt="A price changes. The offer that an agent wrote from it says that it is out of date. An agent writes the new text, and a person approves it.">
+</picture>
+
+### Ask your company
+
+**You say:** "What did we promise this customer?"
+
+**You get:** an answer, with the pages it comes from.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/ask.png">
+  <img src="docs/pictures/ask.gif" loading="lazy" alt="On the page of a customer a person asks what was promised. An agent answers, and names the notes of the meeting.">
+</picture>
+
+<!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
+## DeepAgent: an agent without an open window
+
+It runs on a computer that you choose. You see each step, and you can press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent-work.png">
+  <img src="docs/pictures/deepagent-work.gif" loading="lazy" alt="DeepAgent works on a task. A person watches its steps, stops it, writes one sentence, and it goes on.">
+</picture>
+
+Here a script plays the agent and its model. The program that stops it is the real one.
 
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->
 
 ## When a plain folder is better
 
-If one agent does small tasks and you read all it makes, use a folder of Markdown files. In [a test with one agent](evals/counted/2026-12-25/README.md), that was as good.
+If one agent does small tasks and you read all it makes, a folder of Markdown files is enough. In [a test with one agent](evals/counted/2026-12-25/README.md), that was as good.
 
-**For teams of agents we measured twice, and lost to a shared Git folder twice:**
-
-| | Shared Git folder | Factkeep server |
-| --- | --- | --- |
-| [First test](evals/swarm/RESULTS.md): right answers, of 400 | **399** | 389 |
-| Cost of the models | 3.13 USD | **1.64 USD** |
-| [Second, harder test](evals/swarm/RESULTS-2.md): points, of 100 | **97.8** | 85.6 |
-| Wrong, lost or doubled answers | 10 | **1** |
-| Missing answers | **2** | 78 |
-| Cost of the models | 3.61 USD | **2.60 USD** |
-
-In the second test, lists also changed while the agents worked. That is what Factkeep is made for, and the folder was ahead there too. The reports name the reasons, and the faults of the tests.
-
-The server lost no work in 24,279 tasks while programs were killed on purpose. In 1,632 attacks from one space on another, nothing was shown or changed. [Both ran on 28 December 2026](evals/retest/README.md), with scripts in the place of agents.
+**For teams of agents we measured twice, and lost to a shared Git folder twice:** 389 right answers against 399 of 400 in [the first test](evals/swarm/RESULTS.md), and 85.6 points against 97.8 of 100 in [the second](evals/swarm/RESULTS-2.md). The models cost less with Factkeep both times. The reports name the reasons.
 
 ## What it does not do
 
 - **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
+- **It has no calendar.** Nothing starts each Monday by itself.
+- **It cannot tell that every page is out of date.** It knows this for pages that an agent made in a task with named sources, not for notes that only link to each other.
 - **It does not correct a page that is out of date,** and does not compare a quote with its source. It tells you, and you decide.
 - **You cannot upload a file in the browser.** Excel, Word, PowerPoint and PDF files are only stored and downloaded.
+- **Nobody has tried it with Obsidian open.** Its folder is the plain folder that we tried.
 - **Nobody has used it on Linux or Windows,** in Safari, with a screen reader, or behind a real proxy with TLS.
 - **No real agent has gone the whole way through [Start](docs/start.md) yet.** Programs that stand in for agents have.
 

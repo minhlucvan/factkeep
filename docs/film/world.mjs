@@ -19,11 +19,11 @@ export async function until(what, find, time = 30000) {
 const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest'].map(act => '/v1/do/' + act);
 
 export class World {
-  constructor({ dir, program, example, port, team = 'larkmoor' }) {
+  constructor({ dir, program, port, team = 'fernhill' }) {
     this.team = teams[team]; if (!this.team) throw Error(`there is no team ${team}. There are ${Object.keys(teams).join(', ')}.`);
     /** The person whose screen the film shows. */
     this.me = this.team.person.toLowerCase();
-    Object.assign(this, { dir, program, example, port, keys: {}, people: [this.me], at: `http://127.0.0.1:${port}`, company: dir + (team === 'larkmoor' ? '/larkmoor-seeds' : '/' + team) });
+    Object.assign(this, { dir, program, port, keys: {}, people: [this.me], at: `http://127.0.0.1:${port}`, company: dir + '/' + team });
   }
 
   env(more = {}) { return { PATH: '/usr/bin:/bin', HOME: this.dir + '/home', TMPDIR: this.dir + '/tmp', LANG: 'en_US.UTF-8', ...more }; }
@@ -54,14 +54,16 @@ export class World {
   write(file, text) { const to = path.join(this.company, file); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
   run(args, input, more) { return execFileSync(this.program, args, { cwd: this.company, env: this.env(more), input, encoding: 'utf8' }); }
 
+  /** One command, as an agent types it in its own window. */
+  as(name, ...args) { return this.run(args, undefined, { FACTKEEP_KEY: this.keys[name], FACTKEEP_STORE: this.at }); }
+
   /** One more person of the team, who may work and not approve. */
   async join(name) { this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does(this.me, 'key.add', { name: 'people/' + name, role: 'work' })))[0]; this.people.push(name); }
 
-  /** A new space with one person in it, their folder, and their agents. */
-  async make() {
+  /** A new space with one person in it, their agents, and their folder, if `isIn`. */
+  async make(isIn = true) {
     fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    const { person, space, folder, parts, agents, asks, never, suggest } = this.team;
-    if (this.team.example) execFileSync(this.example, [this.company]);
+    const { person, space, folder, parts, agents, asks, never } = this.team;
     fs.cpSync(path.join(import.meta.dirname, 'companies', folder), this.company, { recursive: true });
     this.start('new', this.dir + '/team');
     const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));
@@ -76,12 +78,15 @@ export class World {
       this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, admin);
       await this.yes('agents/' + name);
       // An agent on a runner logs in there by itself, and a name has only one login of an agent.
-      if (name === this.boxed || this.team.windows) continue;
+      if (name === this.boxed) continue;
       this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does(this.me, 'key.add', { name: 'agents/' + name, role: 'work' })))[0];
     }
-    this.run(['folder', 'suggest', suggest, '.', ...Object.entries(parts).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, admin);
-    await this.yes('sys/folders/' + suggest);
-    this.run(['folder', 'sync', suggest, '.'], undefined, admin);
     fs.writeFileSync(this.dir + '/keys.json', JSON.stringify(this.keys), { mode: 0o600 });
+    if (!isIn) return;
+    this.suggest(); await this.yes('sys/folders/' + folder); this.sync();
   }
+  /** The first agent says what may come in from the folder. */
+  suggest() { const { folder, parts } = this.team; return this.run(['folder', 'suggest', folder, '.', ...Object.entries(parts).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, { FACTKEEP_AGENT: 'agents/admin' }); }
+  /** One round between the folder and the space, as the first agent does it. */
+  sync() { return this.run(['folder', 'sync', this.team.folder, '.'], undefined, { FACTKEEP_AGENT: 'agents/admin' }); }
 }
