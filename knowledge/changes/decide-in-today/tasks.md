@@ -11,3 +11,4 @@
 - [x] 1.9 A yes covers what moved below, as it was shown. Files: `crates/core/src/renewed.rs`, `crates/server/src/holds.rs`, `web/app/below.tsx`. `cargo test -p factkeep --test server holds`
 - [x] 1.10 Today leads to a new tip. Files: `crates/team/src/team.rs`, `web/app/today/going.ts`. `cargo test -p factkeep-team --test taking_back`
 - [x] 1.11 A no outside a task stands in the inbox of the agent. Files: `crates/team/src/{index,team}.rs`. `cargo test -p factkeep-team --test taking_back`
+- [x] 1.12 "Nothing waits for you" does not stand above a tip. Files: `web/app/today/{going,today}.ts*`. `web/node_modules/.bin/vitest run --root web app/today/going.test.ts`

@@ -214,13 +214,19 @@ A page that is out of date SHALL get a yes only together with what changed below
 
 ### Requirement: Today leads to what agents learned
 
-Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it.
+Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it. While the line stands there, or it is not known yet whether it will, Today MUST NOT say that nothing waits.
 
 #### Scenario: An agent wrote down a tip
 
 - **GIVEN** a tip of an agent that nobody approved or refused
 - **WHEN** a person who may approve opens Today
 - **THEN** the line stands there and leads to the tips, also if many older proposals lie there, and it is gone after a yes or a no
+
+#### Scenario: Only a tip lies there
+
+- **GIVEN** a tip that nobody decided on, and nothing that waits
+- **WHEN** a person who may approve opens Today
+- **THEN** the line of the tip stands there without "Nothing waits for you", and what they put aside still stands there too
 
 ### Requirement: A no reaches the agent that wrote it
 

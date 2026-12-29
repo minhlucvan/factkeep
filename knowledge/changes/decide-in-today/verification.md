@@ -153,6 +153,8 @@ Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed
 - With `docs/openapi.json` written for one run, `it_is_the_stored_one` and `described::a_program_without_a_key_reads_it` were green, and the file was put back. Clippy is clean on the whole workspace.
 - By hand in the real program: a page with two changes below it showed both, old and new. The price changed again while it was open, and the yes went off until the person had read it. After the yes, the sign was gone. A tip beside 26 older values was named in Today.
 
+**No calm sentence above a tip (1.12).** Red: `TypeError: topOf is not a function`, 1 failed, 18 passed. Green: 832 passed, and the types are clean. In the real program, a space with only a tip showed its line without "Nothing waits for you".
+
 ## Not run
 
 - The vault tests, which are ignored without their flag
