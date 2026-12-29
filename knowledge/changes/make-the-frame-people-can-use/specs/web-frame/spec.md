@@ -96,6 +96,11 @@ The web app SHALL have one window to invite a person or an agent, and SHALL show
 - **WHEN** a person looks at the plugins
 - **THEN** its card says what it does and that it is connected, and its page says that a version waits
 
+#### Scenario: A plugin that stopped by itself
+- **GIVEN** a plugin that asks by itself, and whose last five questions failed
+- **WHEN** a person who may approve opens it in the settings
+- **THEN** it says why it stopped and how its last questions ended, and one press starts it again
+
 ### Requirement: One thing after the other
 Today SHALL lead a person through all that waits for them, one thing after the other, and SHALL show what a yes changes before it can be said. A yes MUST name the version that is shown.
 

@@ -5,11 +5,11 @@ import { useGoing } from "../using.tsx";
 export type Goes = { onGo: () => void };
 
 /** Leads to a page, and closes the window. */
-export function Way({ to, onGo, children }: Goes & { to: string; children: ReactNode }) {
+export function Way({ to, onGo, isInText = false, children }: Goes & { to: string; isInText?: boolean; children: ReactNode }) {
   const { href, onOpen } = useGoing().link(to);
   return (
     <a
-      className="button line"
+      className={isInText ? undefined : "button line"}
       href={href}
       onClick={(event) => {
         onOpen(event);
