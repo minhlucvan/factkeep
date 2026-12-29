@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 
-import type { Alike, PastDay, Today } from "../../client/shapes.ts";
+import type { Alike, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
+import { inSentences, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -119,21 +120,53 @@ test("one is greeted by the hour", () => {
 
 /// Scenario: web-frame: Before and after stand in the row
 test("a row says in short what a yes changes", () => {
-  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
-  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
-  expect(changeInShort({ version: 2, before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("other words");
-  expect(changeInShort({ version: 2, before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
+  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
+  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
+  expect(changeInShort({ before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("Other words");
+  expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
 });
 
 // Scenario: web-frame: A page that nobody approved was changed
 test("only what was not there before is a new page", () => {
-  expect(changeInShort({ version: 1, more: 0 })).toBe("a new page");
-  expect(changeInShort({ version: 2, more: 0 })).toBe("changed");
-  // A draft that went back and came again is no page yet.
-  expect(changeInShort({ version: 3, place: "reports/may", more: 0 })).toBe("a new page");
-  expect(allIsNew({ version: 1 })).toBe("All of it is new. Nothing stood there before.");
-  expect(allIsNew({ version: 3, place: "reports/may" })).toBe("All of it is new. Nothing stood there before.");
-  expect(allIsNew({ version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
+  const key = "teas/zhu";
+  expect(allIsNew({ key, version: 1 })).toBe("All of it is new. Nothing stood there before.");
+  expect(allIsNew({ key, version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
+  // A draft that went back and came again is no page yet, also if it has no place to go to.
+  for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new. Nothing stood there before.");
+});
+
+const ONE: NeedsYes = { kind: "page", key: "teas/zhu", version: 2, title: "Zhu", by: "agents/writer", at: "2026-12-29T09:00:00Z" };
+const DRAFT = { kind: "result", key: "sys/drafts/a/1", version: 1, place: "trials/2026/week-48" } as const;
+const rowOf = (own: Partial<NeedsYes>, more?: Partial<WaitingOne>) => {
+  const thing = { ...ONE, ...own };
+  return inRow(inSentences(yesRow(thing, "people/ana").says), more && { ...thing, more: 0, reaches_total: 0, ...more });
+};
+const CHANGED = { before: 1, changes: [{ property: "Stock", before: "340", after: "310" }] };
+
+// Scenario: web-frame: A row keeps its reason
+test.each<[string, Partial<NeedsYes>, string]>([
+  ["a draft", DRAFT, "writer finished it. It goes to Trials / 2026 / Week 48"],
+  ["a draft that stays with its work", { ...DRAFT, version: 2, place: null }, "writer finished it"],
+  ["a result that is a new page", { kind: "result", version: 1 }, "writer finished it, a new page"],
+  ["a result in a page that was there", { kind: "result" }, "writer finished it, and changed the page"],
+  ["what a mandate stopped", { kind: "stopped", why: "it moved by 40 percent, and 20 percent is the limit" }, "writer changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"],
+  ["a rule", { kind: "rule", version: 1 }, "writer wrote this for all agents. Is it right?"],
+  ["a playbook", { kind: "playbook", version: 1 }, "writer wrote this playbook"],
+  ["a page", {}, "writer changed it after a yes"],
+  ["a page of a folder", { folder: "sys/folders/shop" }, "It changed in the folder shop, after a yes"],
+])("the row of %s keeps its reason when the details come, and a change is only added", (_, own, says) => {
+  expect(rowOf(own)).toBe(says);
+  // Without an approved version there is nothing to add.
+  expect(rowOf(own, {})).toBe(says);
+  expect(rowOf(own, CHANGED)).toBe(`${says}${says.endsWith("?") ? "" : "."} 340 → 310`);
+});
+
+test("the row of a page from the trash says that, and nothing of its words", () => {
+  for (const own of [{ trashed: true }, { trashed: true, folder: "sys/folders/shop" }]) expect(rowOf(own, CHANGED)).toBe(rowOf(own));
+});
+
+test("the row of a page whose steps and text wait has both reasons, as sentences", () => {
+  expect(rowOf({ kind: "steps", key: "sys/steps/f1-a", text: ONE } as Partial<NeedsYes>)).toBe("New steps were read from the text. Are they right? writer changed it after a yes");
 });
 
 test("what allows something is decided where all of it stands", () => {
