@@ -257,3 +257,10 @@ test("a page that rests on the version before is out of date already, and no yes
   expect(oldAlready(1)).toBe("It is out of date already, because it rests on an older version.");
   expect(oldAlready(3)).toBe("They are out of date already, because they rest on an older version.");
 });
+
+/// Scenario: web-frame: A link in what changes
+test("a link in what changes is told by the name of its page, and says so if its own words are others", () => {
+  const link = (after: string) => changeInShort({ before: 1, changes: [{ property: "Supplier", before: "[[Hillfoot]]", after }], more: 0 });
+  expect(link("[[suppliers/ardent-cells]]")).toBe("Hillfoot → Ardent cells");
+  expect(link("[[suppliers/ardent-cells|Hillfoot]]")).toBe("Hillfoot → Hillfoot (Ardent cells)");
+});

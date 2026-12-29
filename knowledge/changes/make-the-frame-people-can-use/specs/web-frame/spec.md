@@ -204,6 +204,13 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** they choose to do it today
 - **THEN** it stands in their day, a press on "Not today" puts it back among what comes up, and the last day of the task stays as it was for everyone
 
+#### Scenario: A link in what changes
+
+- **GIVEN** a change that waits, and what stood there or would stand there is a link to a page
+- **WHEN** a person reads the change in Today
+- **THEN** the link has the name of its page, without brackets
+- **AND** if the link has words of its own that name something else, the name of its page stands behind them
+
 #### Scenario: Small changes with a tick each
 - **GIVEN** three pages in which one agent changed only the same property
 - **WHEN** a person goes through what waits

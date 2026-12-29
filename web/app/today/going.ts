@@ -1,3 +1,4 @@
+import { withTitles } from "../comparing/pieces.ts";
 import type { AgentAsks, Alike, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -78,12 +79,17 @@ const isNewPage = ({ key, version }: PageAt): boolean => version === 1 || isDraf
 export const allIsNew = (one: PageAt): string =>
   isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
 
+/** A value with each link told by the name of its page, and not as the file has it. A yes covers where a link leads, so other
+ * words of its own do not hide that. */
+export const linksRead = (value: string | undefined): string | undefined => (value === undefined ? undefined : withTitles(value, {}));
+
 /** The first thing that is not as it was approved, short enough for one line. Nothing if no version was. */
 export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {
   const [first] = changes;
   if (before === undefined || !first) return undefined;
   const rest = changes.length - 1 + more;
-  const said = first.property === undefined ? "Other words" : first.before === undefined ? `${first.property}: ${first.after ?? ""}` : first.after === undefined ? `${first.property} goes away` : `${first.before} → ${first.after}`;
+  const [was, after] = [linksRead(first.before), linksRead(first.after)];
+  const said = first.property === undefined ? "Other words" : was === undefined ? `${first.property}: ${after ?? ""}` : after === undefined ? `${first.property} goes away` : `${was} → ${after}`;
   const short = [...said].length > 60 ? `${first.property ?? "The text"} is another` : said;
   return rest ? `${short}, and ${rest} more` : short;
 }

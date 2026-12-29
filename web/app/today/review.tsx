@@ -14,7 +14,7 @@ import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
+import { allIsNew, countOf, DID, isElsewhere, laterDays, linksRead, nextOf, oldAlready, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -600,11 +600,11 @@ function Changes({ one }: { one: WaitingOne }) {
           )}
           <div>
             <small>Now</small>
-            <bdi className={property && "value"}>{was ?? <span className="soft">Nothing</span>}</bdi>
+            <bdi className={property && "value"}>{linksRead(was) ?? <span className="soft">Nothing</span>}</bdi>
           </div>
           <div>
             <small>New</small>
-            <bdi className={property && "value"}>{after ?? <span className="soft">It goes away</span>}</bdi>
+            <bdi className={property && "value"}>{linksRead(after) ?? <span className="soft">It goes away</span>}</bdi>
           </div>
         </div>
       ))}
