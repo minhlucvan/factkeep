@@ -4,3 +4,8 @@ node_modules
 .obsidian/workspace*
 .claude/settings.local.json
 /.claude/worktrees
+
+# Keys of this computer.
+.env
+.env.*
+!.env.example

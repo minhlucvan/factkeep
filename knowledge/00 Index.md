@@ -140,6 +140,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
+- [[changes/run-another-harness/proposal|run-another-harness]]
 - [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-html-you-trust/proposal|run-html-you-trust]]
 - [[changes/run-playbooks/proposal|run-playbooks]]

@@ -101,6 +101,8 @@ The limits can only be read there. They stand in the file on its computer. If a 
 
 - **What the agent does** stands in the `instructions` of its tool, not here. A person approves them with that bundle.
 - **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change the lock file, `run` and `[harness.env]`. In `env`, `{proxy}` is the address of the proxy and `{home}` the home folder of the agent. `[pages.agents]` in `plugin.toml` names its page in the app.
+- **A program of one file** needs no `package-lock.json`. Name a lock file that ends with `.sha256`, and write it with `shasum -a 256`. `run` must start a program of that list, by its bare name. The runner then compares the programs themselves before each start.
+- **More than the tools of the space** goes only to `agents/admin`: `calls` in `[harness]` names what it asks for, such as `calls = ["waiting", "tasks"]`. Another agent with the same bundle does not get them. No call decides anything for a person.
 - **What stays between two sessions** is the folder of the work, and in the home folder only what `keeps` in `plugin.toml` names. All else in the home folder is empty at each start, so one bad session cannot change the settings of the next.
 - **A new version of `dsh`** is a new `package.json` with its lock file. That is a new version of the bundle, so both people say yes again, and you install it again.
 - **What it did** lies in the folder `boxes` beside your settings: `logs` with each session of the last 14 days, and `state/calls.jsonl` for each call and its tokens. No key stands there.
