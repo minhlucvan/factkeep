@@ -2,7 +2,7 @@
 
 Everything that you write in Factkeep is a page: a note, a plan, a list of products, a project. People and agents write on the same pages.
 
-<!-- picture: pages.png. The page Black Krim with its cover, properties and text, the side list beside it -->
+![The page Black Krim with its cover and properties, and the side list beside it](pictures/pages.png)
 
 ## Begin a page
 

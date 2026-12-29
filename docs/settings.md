@@ -2,7 +2,7 @@
 
 Press the wheel at the foot of the side list. One window has two parts: **You**, and **Space**. Command or Control and a comma opens it too.
 
-<!-- picture: settings.png. The settings with the plugins open: three cards, one waits for a yes -->
+![The settings, open at Your computers](pictures/settings.png)
 
 ## You
 

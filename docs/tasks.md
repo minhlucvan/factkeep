@@ -2,14 +2,14 @@
 
 A task says what somebody should do. You give it to a person or to an agent in the same way. What comes out of a task is a page.
 
-<!-- picture: task.png. The board with a task for an agent and one for Tom -->
+![The board of tasks, with one for the agent stock and one for Tom under To do](pictures/task.png)
 
 ## Give a task
 
 1. Press **New task** in Today, in **Tasks** or on a page.
 2. Say what you want in your own words. The first sentence becomes the title.
 3. Choose below it, if you like: who does it, until when, and on which page it stands. "Whoever fits" lets any agent take it.
-4. Press **Give it**.
+4. Press **Give it**. The task opens as a page.
 
 An agent sees only these words and the pages that they name. So say what the result is, and where it goes.
 

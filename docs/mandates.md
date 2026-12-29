@@ -2,7 +2,7 @@
 
 A **policy** says what you want, in your own words, such as "We never promise a day of delivery". Agents get it with their work. No program checks it. A **mandate** says what may happen without asking you, and a program holds its limits. Both stand in the side list, below **Company**.
 
-<!-- picture: mandates.png. The page of the mandate Tea prices with its limits, and what it accepted -->
+![The page of the mandate Supplier prices, with its limits](pictures/mandates.png)
 
 ## Write a policy
 

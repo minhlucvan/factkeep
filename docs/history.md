@@ -2,7 +2,7 @@
 
 Nothing that was written goes away. Each change of a page adds a version, and a page in the trash can come back.
 
-<!-- picture: history.png. The panel of Black Krim with its versions, one of them by an agent -->
+![The panel History of Black Krim with three versions, one of them by an agent](pictures/history.png)
 
 ## Look at an older version
 

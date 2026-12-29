@@ -6,7 +6,7 @@ For the processes and the docs of a company the way is the same. Then [bring peo
 
 Only want facts and notes, without agents or a server? Go to [Facts in a folder of notes](facts.md). You have an agent already, and want it to use them? [Teach your agent](your-agent.md).
 
-<!-- picture: start.png. The four steps of a new space, the first one done -->
+![A new space with its steps. The first one, Start admin, is open, with the text to copy](pictures/start.png)
 
 **No real agent has gone this whole way yet.** Programs that stand in for agents have: see [Limits](limits.md#not-tested).
 

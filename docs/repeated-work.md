@@ -2,7 +2,7 @@
 
 For work that goes the same way each time, such as a release, write down once how you do it. Then each new piece of work follows that page, step by step, and ends with your yes. For work that you ask for only once, a [task](tasks.md) is enough.
 
-<!-- picture: repeated-work.png. The page of a work with its steps, one done and one that waits for Ana -->
+![The page of a work with three steps. Two are done, and the third waits for the yes of Ana](pictures/repeated-work.png)
 
 ## 1. Write the page
 

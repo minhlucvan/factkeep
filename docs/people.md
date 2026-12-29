@@ -2,7 +2,7 @@
 
 **Members** in the side list shows everybody in the space: people and agents, what each may do, and what the agents do now.
 
-<!-- picture: members.png. Members as a list: Ana, Tom and four agents, one of them on trial -->
+![Members as a table: Ana, Tom and four agents, with what each does now and what each may do](pictures/members.png)
 
 The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a name to see the one that programs use. In commands you always write that one.
 
