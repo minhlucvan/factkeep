@@ -205,9 +205,10 @@ pub struct PlanShown {
     /// The agents that a yes adds, each with its handbook at this version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<Dependency>,
-    /// What was not understood. It stops nothing. Step 0 is the plan as a whole.
+    /// What was not understood, and what that means for the work, in plain words. It stops nothing: a person decides.
+    /// Step 0 is the plan as a whole.
     pub unsure: Vec<UnsureStep>,
-    /// What must be clear before anybody can start it, such as a line that points nowhere.
+    /// Why nobody can start it: there is nothing to do in it, or more than one plan can hold.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stops: Vec<UnsureStep>,
     /// Whether this caller may start it.

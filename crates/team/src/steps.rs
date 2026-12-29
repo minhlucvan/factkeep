@@ -207,7 +207,8 @@ impl<S: Store> Team<S> {
                     "`stays` names `{key}`, and this task is no step of a run, so it promised nothing: leave that out"
                 ));
             }
-            if task.needs_yes && task.outputs.is_empty() {
+            // A step of a plan can end with words alone. Nobody has to make a page so that there is one.
+            if task.needs_yes && task.outputs.is_empty() && task.planned.is_none() {
                 return wrong(
                     "this task needs the yes of a person, and it gave nothing that a person could approve: push a \
                      result, or give the task back and say why there is none"

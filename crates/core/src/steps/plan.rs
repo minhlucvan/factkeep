@@ -1,20 +1,27 @@
 //! The plan of a job, read from the words of its page.
 //!
-//! It is read as the steps of a kind of work are, with lines below a step that say where it writes and what comes first. The
-//! rule is fixed and fills nothing in. What points nowhere stops the plan, so that nobody starts what they did not see.
+//! People write a plan in their own way and language. Steps are a list with numbers, and questions are a list in which each
+//! item ends with a question mark. Lines below a step that say where it writes and what comes first are a help, and nobody
+//! has to write them. What cannot be read is said in plain words, with what that means, and a person decides.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::Key;
 
 use super::sentences::Sentence;
-use super::{LONGEST, MOST, Someone, named, title};
+use super::{Someone, named, title};
 use crate::editing::{Item, Kind, Line, Part, parts};
 use crate::plain::as_people_say;
 use crate::tasks::circle;
 
 /// The longest title that is written as one, in characters.
 const LONGEST_TITLE: usize = 120;
+/// So many steps, and so many questions, can one plan have. A job can ask for no more tasks than about twice that.
+const MOST: usize = 100;
+/// The most characters of one step. The goal of a task has no more.
+const LONGEST: usize = 20_000;
+/// The longest name of a line below a step that somebody made up, in characters.
+const LONGEST_NAME: usize = 30;
 
 /// What was read from a plan.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -29,7 +36,7 @@ pub struct PlanRead {
     pub done_when: Vec<String>,
     /// What a person should look at. It stops nothing.
     pub unsure: Vec<PlanDoubt>,
-    /// What must be clear before anybody starts it.
+    /// Why nobody can start it.
     pub stops: Vec<PlanDoubt>,
 }
 
@@ -110,17 +117,28 @@ fn line_of(sentence: &Sentence) -> Option<(Says, Sentence)> {
     Some((*says, sentence.part(name.len() + 1..sentence.says.len())))
 }
 
+/// The short name before a colon behind which only links stand, such as `Schreibt` in `Schreibt: [Urlaub](/people/leave)`.
+/// It can also say what is read, so it gives no right.
+fn only_links(sentence: &Sentence) -> Option<&str> {
+    let (name, _) = sentence.says.split_once(':')?;
+    let rest = sentence.part(name.len() + 1..sentence.says.len());
+    let is_alone = !rest.links.is_empty() && !rest.outside().chars().any(char::is_alphanumeric);
+    (is_alone && !name.is_empty() && name.chars().count() <= LONGEST_NAME).then(|| name.trim())
+}
+
 /// A step as it is written, before its lines are led to other steps.
 struct Written {
     number: u64,
     sentence: Sentence,
     title: String,
     lines: Vec<(Says, Sentence)>,
+    /// What to say about lines with pages behind a name that nobody here knows.
+    others: Vec<String>,
 }
 
 impl Written {
     fn of(number: u64, item: &Item) -> Self {
-        let (mut own, mut lines) = (Vec::new(), Vec::new());
+        let (mut own, mut lines, mut others) = (Vec::new(), Vec::new(), Vec::new());
         for part in &item.parts {
             let Kind::List(first, items) = &part.kind else {
                 own.push(part.clone());
@@ -128,10 +146,18 @@ impl Written {
             };
             let mut left = Vec::new();
             for item in items {
-                match line_of(&Sentence::of_item(item)) {
-                    Some(line) => lines.push(line),
-                    None => left.push(item.clone()),
+                let sentence = Sentence::of_item(item);
+                if let Some(line) = line_of(&sentence) {
+                    lines.push(line);
+                    continue;
                 }
+                others.extend(only_links(&sentence).map(|name| {
+                    format!(
+                        "I do not know what the pages behind “{name}:” are for. If the step writes there, begin the line \
+                         with `Writes:`"
+                    )
+                }));
+                left.push(item.clone());
             }
             if !left.is_empty() {
                 own.push(Part { at: part.at.clone(), kind: Kind::List(*first, left) });
@@ -144,7 +170,7 @@ impl Written {
         let sentence = Sentence::of_item(&Item { at: item.at.clone(), done: item.done, parts: own });
         let is_title = !bold.is_empty() && bold.chars().count() <= LONGEST_TITLE;
         let title = if is_title { bold } else { title(&sentence.says, None) };
-        Self { number, sentence, title, lines }
+        Self { number, sentence, title, lines, others }
     }
 }
 
@@ -155,28 +181,66 @@ fn bold_words(line: &Line) -> String {
     bold.trim_end_matches(['.', ':', ',']).trim_end().to_owned()
 }
 
-/// Reads a plan, or says what to change in its text so that it has steps.
+/// Whether all of these end as a question does. That needs no words of any language.
+fn are_questions(items: &[Item]) -> bool {
+    items.iter().all(|item| question(item).text.ends_with(['?', '？', '؟']))
+}
+
+/// A plan without a list of steps, as one step. Quotations are the words of someone else, and code is no work.
+fn as_one(all: Vec<Part>) -> Option<Written> {
+    let item = |parts| Item { at: 0..0, done: None, parts };
+    let without: Vec<Part> =
+        all.iter().filter(|part| !matches!(part.kind, Kind::Heading(..))).cloned().collect();
+    let title = Written::of(1, &item(without)).title;
+    let one = Written::of(1, &item(all));
+    let title = if title.is_empty() { one.title.clone() } else { title };
+    (!one.sentence.says.is_empty()).then_some(Written { title, ..one })
+}
+
+/// Reads a plan. An error says that there is nothing to do in it, or more than one plan can hold.
 ///
 /// `people` are those who can do a step, and `links` says where a link leads that does not begin with `/`.
 pub fn read_plan(text: &str, people: &[Someone], links: &BTreeMap<String, Key>) -> Result<PlanRead, String> {
     let mut read = PlanRead::default();
     let (mut written, mut asked) = (Vec::new(), Vec::new());
+    // What is neither a step nor anything else that is known, and the lists of questions.
+    let (mut others, mut lists) = (Vec::new(), Vec::new());
     let mut under = Under::Steps;
     for part in parts(text) {
         match (&part.kind, under) {
-            (Kind::Heading(_, line), _) => under = Under::heading(&Sentence::of(line).says),
-            (Kind::Paragraph(line), _) => new_agents(&Sentence::of(line), links, &mut read),
+            (Kind::Heading(_, line), _) => {
+                under = Under::heading(&Sentence::of(line).says);
+                if under == Under::Steps {
+                    others.push(part);
+                }
+            }
+            (Kind::Paragraph(line), _) => {
+                let says = Sentence::of(line);
+                if new_agents(&says, links, &mut read) {
+                    continue;
+                }
+                if under == Under::Done {
+                    read.done_when.push(says.says);
+                } else {
+                    others.push(part);
+                }
+            }
             (Kind::List(_, items), Under::Done) => {
                 read.done_when.extend(items.iter().map(|item| Sentence::of_item(item).says));
             }
-            (Kind::List(first, items), Under::Questions) => {
+            (Kind::List(first, items), _) if under == Under::Questions || are_questions(items) => {
                 asked.extend((first.unwrap_or(1)..).zip(items.iter().map(question)));
+                lists.push(part);
             }
-            (Kind::List(Some(first), items), Under::Steps) => {
+            (Kind::List(Some(first), items), _) => {
                 written.extend((*first..).zip(items).map(|(number, item)| Written::of(number, item)));
             }
-            (Kind::List(None, items), Under::Steps) => {
-                items.iter().for_each(|item| new_agents(&Sentence::of_item(item), links, &mut read));
+            (Kind::List(None, items), _) => {
+                let left = |item: &&Item| !new_agents(&Sentence::of_item(item), links, &mut read);
+                let left: Vec<Item> = items.iter().filter(left).cloned().collect();
+                if !left.is_empty() {
+                    others.push(Part { at: part.at.clone(), kind: Kind::List(None, left) });
+                }
             }
             _ => {}
         }
@@ -185,7 +249,18 @@ pub fn read_plan(text: &str, people: &[Someone], links: &BTreeMap<String, Key>) 
     asked.retain(|(_, one)| !one.text.is_empty());
     written.retain(|step| !step.sentence.says.is_empty() || !step.lines.is_empty());
     if written.is_empty() {
-        return Err("there is no step in this plan yet: write them as a list with numbers".into());
+        let mut one = as_one(others);
+        if one.is_none() {
+            // Somebody wrote all that is to do as questions.
+            one = as_one(lists);
+            asked.clear();
+        }
+        let Some(one) = one else {
+            return Err("there are no words in it that say what to do: write some".into());
+        };
+        written.push(one);
+        let why = "there is no list with numbers, so all of it is one task. With a list, each item becomes a task of its own";
+        read.unsure.push(PlanDoubt { step: None, why: why.into() });
     }
     if written.len() > MOST || asked.len() > MOST {
         return Err(format!(
@@ -203,12 +278,11 @@ pub fn read_plan(text: &str, people: &[Someone], links: &BTreeMap<String, Key>) 
         asked.iter().map(|(number, one)| (*number, plain_words(&one.text))).collect();
     read.questions = asked.into_iter().map(|(_, one)| one).collect();
     for (place, one) in written.into_iter().enumerate() {
-        let (mut unsure, mut stops) = (Vec::new(), Vec::new());
-        let step = one.read(place, people, links, (&titles, &questions), &mut unsure, &mut stops);
+        let mut unsure = Vec::new();
+        let step = one.read(place, people, links, (&titles, &questions), &mut unsure);
         read.steps.push(step);
         let about = |why| PlanDoubt { step: Some(place), why };
         read.unsure.extend(unsure.into_iter().map(about));
-        read.stops.extend(stops.into_iter().map(about));
     }
     no_circle(&mut read);
     Ok(read)
@@ -222,17 +296,19 @@ impl Written {
         links: &BTreeMap<String, Key>,
         (titles, questions): (&[(u64, String)], &[(u64, String)]),
         unsure: &mut Vec<String>,
-        stops: &mut Vec<String>,
     ) -> PlannedStep {
-        let Self { sentence, title, lines, .. } = self;
+        let Self { sentence, title, lines, others, .. } = self;
         let mut step = PlannedStep { title, says: sentence.says.clone(), ..PlannedStep::default() };
         if step.says.is_empty() {
-            stops.push("it has no words: say what is done".into());
+            step.title = format!("Step {}", place + 1);
+            step.says.clone_from(&step.title);
+            unsure.push("it has no words, so whoever does it knows only the job".into());
         }
-        // Else a limit that a person reads there would be none.
+        // A person can read a limit there, and it would be none.
         for (name, _) in LINES.iter().filter(|(name, _)| step.says.contains(&format!("{name}:"))) {
-            stops.push(format!(
-                "`{name}:` stands within its words: put it on a line of its own below, with a dash"
+            unsure.push(format!(
+                "`{name}:` stands within its words and counts only as words: put it on a line of its own below, with a \
+                 dash"
             ));
         }
         if sentence.lacks {
@@ -243,7 +319,10 @@ impl Written {
             [who] => step.who = Some(who.clone()),
             some => {
                 let names: Vec<_> = some.iter().map(|who| format!("`{who}`")).collect();
-                stops.push(format!("it can be for {}: write the whole name", names.join(" or ")));
+                unsure.push(format!(
+                    "it can be for {}, so it is for nobody: write the whole name",
+                    names.join(" or ")
+                ));
             }
         }
         for (says, line) in &lines {
@@ -251,11 +330,11 @@ impl Written {
                 Says::Writes => {
                     let (found, wrong) = addresses(line, links);
                     step.writes.extend(found);
-                    stops.extend(wrong);
+                    unsure.extend(wrong);
                 }
                 Says::After | Says::NotBy => match points_to(&line.says, titles, "step") {
                     Ok(found) if found.contains(&place) => {
-                        stops.push("it comes after itself: name another step".into());
+                        unsure.push("it comes after itself, so that counts for nothing".into());
                     }
                     Ok(found) => {
                         if *says == Says::NotBy {
@@ -263,13 +342,19 @@ impl Written {
                         }
                         step.after.extend(found);
                     }
-                    Err(why) => stops.push(why),
+                    Err(why) if *says == Says::NotBy => {
+                        unsure.push(format!("{why}, so whoever did other steps can do this one too"));
+                    }
+                    Err(why) => unsure.push(format!("{why}, so it does not wait for that")),
                 },
                 Says::Needs => match points_to(&line.says, questions, "question") {
                     Ok(found) => step.needs.extend(found),
-                    Err(why) => stops.push(why),
+                    Err(why) => unsure.push(format!("{why}, so it does not wait for an answer")),
                 },
             }
+        }
+        if step.writes.is_empty() {
+            unsure.extend(others);
         }
         step.writes.sort();
         step.writes.dedup();
@@ -308,23 +393,32 @@ fn does(says: &Sentence, people: &[Someone], links: &BTreeMap<String, Key>) -> V
     says.split().iter().find_map(begins).unwrap_or_default()
 }
 
-/// Notes the agents of a line such as `New agent: [archivist](/agents/archivist)`.
-fn new_agents(line: &Sentence, links: &BTreeMap<String, Key>, read: &mut PlanRead) {
-    let Some((name, _)) = line.says.split_once(':') else { return };
+/// Notes the agents of a line such as `New agent: [archivist](/agents/archivist)`. Gives whether it was one.
+fn new_agents(line: &Sentence, links: &BTreeMap<String, Key>, read: &mut PlanRead) -> bool {
+    let Some((name, _)) = line.says.split_once(':') else { return false };
     if !["new agent", "new agents"].contains(&name.trim().to_lowercase().as_str()) {
-        return;
+        let is_agent = |to: &str| address(to, links).is_some_and(|key| key.as_str().starts_with("agents/"));
+        if only_links(line).is_some() && line.links.iter().all(|(_, to)| is_agent(to)) {
+            let why = format!(
+                "a yes lets in no agent behind “{}:”. If they are new, begin the line with `New agent:`",
+                name.trim()
+            );
+            read.unsure.push(PlanDoubt { step: None, why });
+        }
+        return false;
     }
     let (found, wrong) = addresses(&line.part(name.len() + 1..line.says.len()), links);
-    let mut stops = wrong;
+    let mut unsure = wrong;
     for key in found {
         let is_agent = key.as_str().strip_prefix("agents/").is_some_and(|name| !name.contains('/'));
         if !is_agent {
-            stops.push(format!("`{key}` is no agent: link to its page, such as `/agents/archivist`"));
+            unsure.push(format!("`{key}` is no agent: link to its page, such as `/agents/archivist`"));
         } else if !read.agents.contains(&key) {
             read.agents.push(key);
         }
     }
-    read.stops.extend(stops.into_iter().map(|why| PlanDoubt { step: None, why }));
+    read.unsure.extend(unsure.into_iter().map(|why| PlanDoubt { step: None, why }));
+    true
 }
 
 /// The addresses in a line: those of its links, or else words that begin with `/`. And what is none.
@@ -398,16 +492,25 @@ pub fn same_plan_words(one: &str, other: &str) -> bool {
     plain_words(one) == plain_words(other)
 }
 
+/// Steps that wait for each other would wait for ever. So none of them waits for one that stands further down.
 fn no_circle(read: &mut PlanRead) {
     let names: Vec<String> = (0..read.steps.len()).map(|place| place.to_string()).collect();
-    let after = |step: &PlannedStep| step.after.iter().map(|place| names[*place].as_str()).collect();
-    let all: BTreeMap<&str, Vec<&str>> =
-        names.iter().map(String::as_str).zip(read.steps.iter().map(after)).collect();
-    let Some(found) = circle(&all) else { return };
-    let places: Vec<usize> = found.iter().filter_map(|name| name.parse().ok()).collect();
-    let titles: Vec<_> = places.iter().map(|place| as_people_say(&read.steps[*place].title)).collect();
-    let why = format!("these steps wait for each other: {}", titles.join(", "));
-    read.stops.push(PlanDoubt { step: places.first().copied(), why });
+    loop {
+        let after = |step: &PlannedStep| step.after.iter().map(|place| names[*place].as_str()).collect();
+        let all: BTreeMap<&str, Vec<&str>> =
+            names.iter().map(String::as_str).zip(read.steps.iter().map(after)).collect();
+        let Some(found) = circle(&all) else { return };
+        let places: Vec<usize> = found.iter().filter_map(|name| name.parse().ok()).collect();
+        let titles: Vec<_> = places.iter().map(|place| as_people_say(&read.steps[*place].title)).collect();
+        for place in &places {
+            read.steps[*place].after.retain(|first| first < place || !places.contains(first));
+        }
+        let why = format!(
+            "these steps wait for each other: {}. So none of them waits for one further down",
+            titles.join(", ")
+        );
+        read.unsure.push(PlanDoubt { step: places.first().copied(), why });
+    }
 }
 
 /// A step that has a task already.
@@ -485,28 +588,58 @@ mod tests {
     }
 
     #[test]
-    fn what_points_nowhere_stops_it() {
-        let stops = |line: &str| {
-            let plan = read(&format!("1. **One.** A.\n   - {line}\n2. **Two.** B.\n3. **Two.** C.\n"));
-            assert_eq!(plan.stops.len(), 1, "{line}: {plan:?}");
-            assert_eq!(plan.stops[0].step, Some(0), "{line}");
-        };
+    fn what_points_nowhere_is_said_and_stops_nothing() {
         for line in [
             "After: 9",
             "After: Three",
             "After: Two",
             "After: One",
             "Needs: What?",
+            "Not by: Nobody",
             "Writes: [It](elsewhere)",
             "Writes: [It](/sys/tasks)",
             "Writes: the usual page",
         ] {
-            stops(line);
+            let plan = read(&format!("1. **One.** A.\n   - {line}\n2. **Two.** B.\n3. **Two.** C.\n"));
+            assert_eq!((plan.unsure.len(), plan.stops.len()), (1, 0), "{line}: {plan:?}");
+            assert_eq!(plan.unsure[0].step, Some(0), "{line}");
+            let first = &plan.steps[0];
+            assert!(first.after.is_empty() && first.needs.is_empty() && first.writes.is_empty(), "{first:?}");
         }
         let within = read("1. **One.** A. Writes: /people/pay\n");
-        assert!(whys(&within.stops)[0].1.contains("line of its own"), "{within:?}");
+        assert!(whys(&within.unsure)[0].1.contains("line of its own"), "{within:?}");
+        assert!(within.steps[0].writes.is_empty(), "words within a sentence give no right");
         let circle = read("1. **One.** A.\n   - After: Two\n2. **Two.** B.\n   - After: One\n");
-        assert!(whys(&circle.stops)[0].1.contains("wait for each other"), "{circle:?}");
+        assert!(whys(&circle.unsure)[0].1.contains("wait for each other"), "{circle:?}");
+        assert_eq!((circle.steps[0].after.len(), &circle.steps[1].after), (0, &vec![0]));
+    }
+
+    #[test]
+    fn a_plan_in_plain_sentences_is_one_step() {
+        let plan =
+            read("# My way\n\nI read the nine files. Then I write one page.\n\n- short\n- in German\n");
+        assert_eq!((plan.steps.len(), plan.stops.len(), plan.unsure.len()), (1, 0, 1), "{plan:?}");
+        assert_eq!(plan.steps[0].title, "I read the nine files");
+        assert_eq!(
+            plan.steps[0].says,
+            "My way I read the nine files. Then I write one page. short in German"
+        );
+    }
+
+    #[test]
+    fn a_plan_in_another_language() {
+        let plan = read(
+            "## Schritte\n\n1. **Die Seite schreiben.** Aus den Dateien.\n   - Schreibt: [Urlaub](/people/urlaub)\n   - Needs: \
+             Wie viele Tage?\n\n## Was wir wissen müssen\n\n- Wie viele Tage?\n  - 25\n  - 28\n\nNeu: \
+             [archivar](/agents/archivar)\n",
+        );
+        assert_eq!((plan.steps.len(), plan.questions.len()), (1, 1), "{plan:?}");
+        assert_eq!((plan.questions[0].choices.len(), &plan.steps[0].needs), (2, &vec![0]));
+        // Whether it writes there or reads there, only a person knows.
+        assert!(plan.steps[0].writes.is_empty() && plan.agents.is_empty());
+        let said = whys(&plan.unsure);
+        assert!(said.iter().any(|(at, why)| *at == Some(0) && why.contains("Schreibt")), "{said:?}");
+        assert!(said.iter().any(|(at, why)| at.is_none() && why.contains("Neu")), "{said:?}");
     }
 
     #[test]

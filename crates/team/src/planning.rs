@@ -372,10 +372,7 @@ impl<S: Store> Team<S> {
             }
             if let Some(stop) = now.read.stops.first() {
                 let step = stop.step.map(|at| format!("step {}: ", at + 1)).unwrap_or_default();
-                return Err(Error::Invalid(format!(
-                    "the plan cannot start yet, {step}{}. Change it on its page, or ask for another plan",
-                    stop.why
-                )));
+                return Err(Error::Invalid(format!("there is nothing to start, {step}{}", stop.why)));
             }
             if let Some(new) = now.agents.iter().find(|new| !ask.agents.contains(new)) {
                 return Err(Error::Invalid(format!(
@@ -688,6 +685,9 @@ impl<S: Store> Team<S> {
             (None, None) => return Ok(()),
         };
         let is_inside = |key: &Key| places.iter().any(|place| key.is_within(place));
+        // The page of the job is a place too, and the plan stands below it. A new version of that is handed in as one.
+        let plan = task.planned.as_ref().map(|planned| &planned.plan.key);
+        let is_inside = |key: &Key| is_inside(key) && plan != Some(key);
         // A draft can be named by its own key. Its place was looked at when it came.
         let is_own = |key: &Key| is_draft(key) && task.drafts.iter().any(|draft| draft.key == *key);
         let pages = asked.artifacts.iter().zip(&push.artifacts);
@@ -840,12 +840,29 @@ impl<S: Store> Team<S> {
         let versions = self.history(std::slice::from_ref(key)).await?.concat();
         let Some(page) = versions.last().cloned() else { return Ok(None) };
         let before = versions.iter().rev().nth(1).map(|record| record.version);
+        // Whoever wrote the plan did not have to say where a step writes. Then it is the place of the job, and a person
+        // sees that before they say yes. A person who does a step needs no place.
+        let own = job.task.own_page.as_ref();
+        let has_no_place = |step: &factkeep_core::PlannedStep| step.writes.is_empty() && step.who.is_none();
         let read = |record: &Record| -> Result<PlanRead, String> {
             let text = words(record).map_err(|error| error.to_string())?;
             let mut read = read_plan(&text, &around.people, &around.links)?;
             let index = self.index();
             for place in read.steps.iter_mut().flat_map(|step| &mut step.writes) {
                 *place = index.place_now(place);
+            }
+            let without = read.steps.iter_mut().enumerate().filter(|(_, step)| has_no_place(step));
+            for ((at, step), own) in without.zip(std::iter::repeat(own)) {
+                let Some(own) = own else { break };
+                step.writes.push(own.clone());
+                let why =
+                    "it does not say where it writes, so it may write at the page of this job and below"
+                        .into();
+                read.unsure.push(PlanDoubt { step: Some(at), why });
+            }
+            if read.done_when.is_empty() && job.task.done_when.is_empty() {
+                let why = "I found nothing that says when the job is done".into();
+                read.unsure.push(PlanDoubt { step: None, why });
             }
             Ok(read)
         };
@@ -885,7 +902,7 @@ impl<S: Store> Team<S> {
         });
         let will = will.collect();
         let (agents, doubts) = self.new_agents(&now.agents).await?;
-        now.stops.extend(doubts);
+        now.unsure.extend(doubts);
         for (at, step) in now.steps.iter().enumerate().filter(|(_, step)| step.writes.len() > 1) {
             let place = above(&step.writes);
             if place.as_ref().is_none_or(|place| !step.writes.contains(place)) {
@@ -898,14 +915,14 @@ impl<S: Store> Team<S> {
         Ok(Some(PlanNow { page, before, read: now, names, same, will, olds, agents, seal }))
     }
 
-    /// Those of these agents that a yes lets in, each with its newest handbook, and what stops that.
+    /// Those of these agents that a yes lets in, each with its newest handbook, and why others stay out.
     async fn new_agents(&self, names: &[Key]) -> Result<(Vec<Dependency>, Vec<PlanDoubt>), Error> {
-        let (mut new, mut stops) = (Vec::new(), Vec::new());
+        let (mut new, mut out) = (Vec::new(), Vec::new());
         for name in names {
             let book = match self.handbook(name).await {
                 Ok(book) => book,
                 Err(Error::Invalid(why)) => {
-                    stops.push(PlanDoubt { step: None, why });
+                    out.push(PlanDoubt { step: None, why: format!("`{name}` stays out: {why}") });
                     continue;
                 }
                 Err(error) => return Err(error),
@@ -913,13 +930,15 @@ impl<S: Store> Team<S> {
             match book.waits() {
                 _ if book.is_approved() => {}
                 Some(version) => new.push(Dependency::new(name.clone(), version)),
-                None => stops.push(PlanDoubt {
+                None => out.push(PlanDoubt {
                     step: None,
-                    why: format!("it adds `{name}`, and no handbook waits there for a yes: write one first"),
+                    why: format!(
+                        "`{name}` stays out, because no handbook waits there for a yes: write one first"
+                    ),
                 }),
             }
         }
-        Ok((new, stops))
+        Ok((new, out))
     }
 }
 

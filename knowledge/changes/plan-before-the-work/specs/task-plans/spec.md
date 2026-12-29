@@ -19,6 +19,12 @@ An agent SHALL be able to write a plan as a page below the page of its task. Peo
 - **WHEN** Ana changes the name of a page in the plan herself
 - **THEN** the plan has a new version by Ana, and a yes to the version before no longer starts anything
 
+#### Scenario: A plan in their own words
+- **GIVEN** a plan in plain sentences, without a list and without a place
+- **WHEN** Ana looks at it
+- **THEN** it can start, and it says in plain words what was not found and that the place of the job counts
+- **AND** nobody writes at a place that she did not see before her yes
+
 ### Requirement: A yes starts exactly that plan
 Only a person who may approve SHALL start a plan. The yes MUST name the version that was on the screen, and the tasks MUST follow that version.
 

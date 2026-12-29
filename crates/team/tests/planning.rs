@@ -29,6 +29,7 @@ over_both! {
     ana_looks_at_noon
     a_plan_that_came_from_a_page
     a_line_that_points_nowhere
+    a_plan_in_plain_sentences
     a_step_gets_another_title
     a_step_in_work_would_go
     several_wishes_come_together
@@ -440,12 +441,35 @@ fn a_plan_that_came_from_a_page<S: Store>(world: World<S>) {
 fn a_line_that_points_nowhere<S: Store>(world: World<S>) {
     for line in ["After: 9", "After: Paint the house", "Needs: What is it called?", "Not by: Nobody"] {
         let waits = planned(&world, &PLAN.replacen("\n2. ", &format!("\n   - {line}\n2. "), 1));
-        let stops = &waits.plan.as_ref().unwrap().stops;
-        assert_eq!(stops.iter().map(|one| one.step).collect::<Vec<_>>(), [1], "{line}: {stops:?}");
-        refused(&world, || start(&world, &ana(), &yes_to(&waits)));
+        let plan = waits.plan.as_ref().unwrap();
+        assert_eq!(plan.unsure.iter().map(|one| one.step).collect::<Vec<_>>(), [1], "{line}: {plan:?}");
+        assert_eq!(plan.stops, [], "Ana reads it, and decides");
+        let shown = start(&world, &ana(), &yes_to(&waits)).unwrap();
+        assert_eq!(shown.tasks[0].line.is, Some(TaskIs::ToDo), "it waits for nothing that is not there");
+        let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Next.".into(), drop: true };
+        block_on(world.team.answer(&ana(), &drop)).unwrap();
     }
     let twice = PLAN.replace("sick days.**", "holidays.**") + "   - After: Write the page about holidays\n";
-    assert_eq!(planned(&world, &twice).plan.unwrap().stops[0].step, 3, "two steps have that title");
+    assert_eq!(planned(&world, &twice).plan.unwrap().unsure[0].step, 3, "two steps have that title");
+}
+
+/// Scenario: task-plans: A plan in their own words
+fn a_plan_in_plain_sentences<S: Store>(world: World<S>) {
+    let waits = planned(&world, "I read the nine files. Then I write one page of them.");
+    let (own, plan) = (waits.page.as_ref().unwrap().key.clone(), waits.plan.as_ref().unwrap());
+    assert_eq!((plan.steps.len(), plan.stops.len(), plan.may_start), (1, 0, true));
+    assert_eq!(plan.steps[0].writes[0].key, own, "Ana sees the place before her yes");
+    assert!(plan.unsure.iter().any(|one| one.step == 1 && one.why.contains("page of this job")), "{plan:?}");
+    let page = plan.page.clone();
+
+    let shown = start(&world, &ana(), &yes_to(&waits)).unwrap();
+    let held = world.claim_named(&agent("writer"), &shown.tasks[0].line.key).unwrap().held;
+    let push = |place: &str, saw| Push { artifacts: vec![made(place, saw, "Words")], ..nothing(Some(&held)) };
+    refused(&world, || world.push(&agent("writer"), &push("people/pay", None)));
+    refused(&world, || world.push(&agent("writer"), &push(page.key.as_str(), Some(1))));
+    // It found nothing to write, says so, and needs no page for that.
+    world.push(&agent("writer"), &done(&held)).unwrap();
+    assert_eq!(world.state(&shown.tasks[0].line.key), State::Done);
 }
 
 fn a_step_gets_another_title<S: Store>(world: World<S>) {
