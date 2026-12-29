@@ -9,8 +9,8 @@ use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
-    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
-    Stage, Under, WaitsForMe,
+    Aside, BoardAsk, BoardLine, BriefShown, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay,
+    Mentioned, NeedsYes, News, Sampled, Stage, TaskIs, Under, WaitsForMe,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -152,9 +152,15 @@ pub(crate) async fn ask_rows(
 pub(crate) struct TasksAsk {
     /// Only tasks this far. Without it, all of them.
     stage: Option<Stage>,
-    /// Only tasks for this agent.
+    /// Only tasks that stand here for people.
+    is: Option<TaskIs>,
+    /// Only tasks for this agent or this person.
     #[serde(rename = "for")]
     agent: Option<Key>,
+    /// Only tasks for nobody yet.
+    for_nobody: bool,
+    /// Only tasks that stand on this page, or on one below it. It may end with `/`.
+    page: Option<String>,
     /// Only tasks with this scope, or with one below it. It may end with `/`.
     scope: Option<String>,
     /// Only tasks that this name asked for.
@@ -199,11 +205,17 @@ pub(crate) async fn tasks(
 ) -> Answered<Part<Tasks>> {
     on(server, &caller, query, |_, caller, ask: &TasksAsk| {
         let question = Question::new("tasks", ask)?;
-        let scope = ask.scope.as_deref().map(|scope| Key::parse(scope.strip_suffix('/').unwrap_or(scope)));
+        let place = |place: &Option<String>| {
+            let key = place.as_deref().map(|place| Key::parse(place.strip_suffix('/').unwrap_or(place)));
+            key.transpose().map_err(|error| Refused::invalid(error.to_string()))
+        };
         let board = BoardAsk {
             stage: ask.stage,
             agent: ask.agent.clone(),
-            scope: scope.transpose().map_err(|error| Refused::invalid(error.to_string()))?,
+            scope: place(&ask.scope)?,
+            page: place(&ask.page)?,
+            is: ask.is,
+            for_nobody: ask.for_nobody,
             asked_by: ask.asked_by.clone(),
             questions: ask.questions,
             needs_yes: ask.needs_yes,
@@ -456,6 +468,21 @@ pub(crate) struct TodayRead {
     /// What agents ask, the oldest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     questions: Option<Few<Line>>,
+    /// Where someone named this person in a thread and they have said nothing since, the newest first, at most 50.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    mentions: Vec<Mentioned>,
+    /// How many there are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mentions_total: Option<usize>,
+    /// What would wait if this person had not put it aside, by the day on which it comes back, at most 50.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    aside: Vec<Aside>,
+    /// How many there are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    aside_total: Option<usize>,
+    /// The briefs of this person whose pages wait for them, the newest first, at most 20.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    briefs: Vec<BriefShown>,
     /// What others changed since this person last looked, the newest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     news: Option<Few<Named<News>>>,
@@ -509,11 +536,22 @@ pub(crate) async fn today(
             own: None,
             mine: None,
             questions: None,
+            mentions: Vec::new(),
+            mentions_total: None,
+            aside: Vec::new(),
+            aside_total: None,
+            briefs: Vec::new(),
             news: None,
         };
         if is_first {
             read.mandates = day.mandates;
             read.sample = day.sample.into_iter().take(SAMPLE).collect();
+            read.mentions_total = Some(day.mentions_total);
+            read.mentions = day.mentions.into_iter().take(SAMPLE).collect();
+            read.aside_total = Some(day.aside_total);
+            read.aside = day.aside.into_iter().take(SAMPLE).collect();
+            read.briefs = day.briefs;
+            members::all_heard_of(server, caller, &mut read.briefs)?;
         }
         if is_first || matches!(last, Some(LastOfDay::Stopped(..))) {
             let is_later = |one: &NeedsYes| match &last {

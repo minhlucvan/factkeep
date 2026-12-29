@@ -404,7 +404,7 @@ export type Few<One> = { list: One[]; total: number; complete: boolean; next?: s
 export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "steps" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
-export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
+export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
 
 /** What changed in one page: at most three values, how many more, and whether the title or the text is another. */
 export type ChangedPage = { values: { name: string; was: Held; now: Held }[]; more: number; text: boolean };
@@ -598,7 +598,7 @@ export type WorkAct = {
 export type WaitsForMe = WorkAt & { run: string; is_yes?: boolean; why?: string; at: string };
 
 /** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
-export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; mentions_total?: number; aside_total?: number; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
@@ -611,8 +611,11 @@ export type Claimed = { by: string; instance: string; until: string; agent?: Pag
 export type TaskState = "open" | { claimed: Claimed } | { waiting: string } | "done" | { dropped: string };
 export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "dropped";
 
+/** Where a task stands for people. A board has one column for each of the first four. */
+export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
+
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
-export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown };
+export type TaskLine = PageAt & { title: string; is: TaskIs; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[]; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown };
 
 /** `/v1/tasks`: a part of them, the newest first. Only the first part has the names, with how many tasks each has. */
 export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
