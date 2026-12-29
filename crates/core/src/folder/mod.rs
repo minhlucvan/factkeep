@@ -6,7 +6,7 @@ mod join;
 mod keys;
 mod names;
 
-pub use join::joined_lines;
+pub use join::{joined_lines, other_lines};
 pub use keys::{looks_like_a_key, no_key_in_a_recipe};
 pub(crate) use names::fold;
 pub use names::{

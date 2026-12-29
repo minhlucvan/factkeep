@@ -167,6 +167,22 @@ The limit was 64 MiB, and a refusal called it 68 MB. It is 64,000,000 bytes now.
 
 Four more breaks on purpose, and all are noticed. One of the 32 before went, with the refusal that it broke. The numbers below are from before this. After it, all tests of `factkeep-app` ran again, and `clippy` for it and for `factkeep-team`. The tests of the other crates did not.
 
+## 1.4 Keys, and what differs
+
+`change_document` refuses an edit that brings in what looks like a key, in a text, a table and an Office file. So no door can forget it. This holds for `artifact edit` too, which did not look for keys before. `look_for_keys` does the same for a whole document that is put in, and names what nobody can look into. `what_differs` says what changed between two versions. `joined_lines` in `crates/core` and it now find other lines with one function, `other_lines`.
+
+**Red.** Seven tests in `crates/app/tests/document_checks.rs`, with functions that do nothing:
+
+```text
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+**Green.** All nine tests of today pass. One of the seven failed at first because of its own fixture. Two came with the breaks, and one of those found a fault: a file that only had a new name was also called changed in its look.
+
+**Breaks on purpose.** 34. Seven were not noticed at first, each has a case now, and all are noticed.
+
+All tests of `factkeep-core` and `factkeep-app` ran: 684 passed, 0 failed, 5 ignored. `cargo clippy` for both: nothing found. **Not run:** the tests of `factkeep-team` and all above it, although `artifact edit` refuses more now.
+
 ## Green
 
 After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.
@@ -189,8 +205,8 @@ One more break was left out: looking for the parts that were not read one by one
 
 ## Not covered
 
-- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to look for keys in a new file before they keep it.
-- A refused change does not say yet what a person changed since. That comes with the doors too.
+- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to call `look_for_keys` before they keep a new document.
+- No refusal of a push calls `what_differs` yet. That is task 2.0.
 - Headers, footers and notes of a Word file have no address of their own. They come behind the last paragraph.
 - A long document is opened anew for each part.
 - Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.

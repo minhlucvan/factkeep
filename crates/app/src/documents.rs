@@ -1,8 +1,11 @@
 //! Reading a document in parts, and changing one part of it. It is the same for every kind of document, so that every
 //! door gives the same answers.
 //!
-//! Nothing here stores anything. A change gives the new artifact and the new files, and whoever asked for it looks for
-//! keys in them, keeps the files, and writes the artifact over the version that was read, and over no other one.
+//! Nothing here stores anything. A change gives the new artifact and the new files, in which it found no new key. Whoever
+//! asked for it keeps the files, and writes the artifact over the version that was read, and over no other one.
+
+mod keys;
+mod since;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -15,6 +18,8 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::csv::{edited, to_csv};
+pub use keys::look_for_keys;
+pub use since::{DocumentDiffers, what_differs};
 
 /// The most bytes of a card as JSON.
 const MOST_CARD: usize = 2_000;
@@ -161,6 +166,15 @@ pub enum DocumentError {
     /// It is data, and nobody could say that it is still good data after an edit of its words.
     #[error("{0} can be read here, but not changed in parts: put it in again as a whole")]
     OnlyRead(&'static str),
+    /// Something in it looks like a key or a password. This is where, and never what.
+    #[error(
+        "{0} holds something that looks like a key or a password. Nothing was written: take that out, and say only \
+         where it is kept"
+    )]
+    Key(String),
+    /// A file has a name that only a file with keys or logins has.
+    #[error("`{0}` has the name of a file for keys or logins. Nothing was written: leave that file out")]
+    KeyFile(String),
     /// A table would be none after the edits.
     #[error(
         "this would be no table any more, such as a row with a cell too many or a quote that never ends: nothing was \
@@ -314,6 +328,9 @@ pub fn change_document(
                 let pairs: Vec<(&str, &str)> = pairs.collect::<Result<_, _>>()?;
                 let edited =
                     WordEdits::on(&text, &pairs).map_err(|(number, problem)| named(number - 1, problem))?;
+                if let Some(line) = keys::added_key(&text, &edited.text) {
+                    return Err(keys::refusal(file.or(name_of(artifact)), line));
+                }
                 put_text(&mut done, file, &text, &edited)?;
                 let one = |((old, new), line): (&(&str, &str), usize)| {
                     (format!("line {line}"), Some(cut(old)), Some(cut(new)))
@@ -336,6 +353,14 @@ pub fn change_document(
     }
     done.changes = changes.into_values().collect();
     Ok(done)
+}
+
+/// The name of a document that is one file.
+fn name_of(artifact: &Artifact) -> Option<&str> {
+    match &artifact.body {
+        Body::File(file) => Some(&file.name),
+        _ => None,
+    }
 }
 
 /// Where an edit was made, and what stood and stands there.
@@ -418,6 +443,7 @@ fn change_office(
         }
         whole => DocumentError::Office(whole),
     })?;
+    keys::no_key_added(file.or(name_of(&done.artifact)), bytes, &changed.bytes)?;
     put_file(done, file, changed.bytes);
     let mut notes = changed.notes;
     if changed.results_removed > 0 {

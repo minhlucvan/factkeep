@@ -40,6 +40,41 @@ A change MUST name the version that was read. If there is a newer one, nothing S
 - **WHEN** a person saved version 4 while the agent works on 3
 - **THEN** the change of the agent is refused with what differs, and the words of the person stand
 
+#### Scenario: What a person changed on a page
+- **WHEN** a person wrote another price, took a line out and gave the page a new title
+- **THEN** the answer names each line with the old and the new words, and the new title
+
+#### Scenario: What a person changed in an Office file
+- **WHEN** a person changed a cell, and a formula has another result because of it
+- **THEN** the answer names the cell first and the formula last. In a Word file, a new first paragraph does not make all others look changed
+
+#### Scenario: What a person changed in a folder
+- **WHEN** a person changed one file, added one and took one away
+- **THEN** the answer names the lines in the first one, and says which file is new and which is gone. A file that cannot be compared is named too
+
+#### Scenario: Only something beside the words changed
+- **WHEN** a person gave a workbook another look or another name
+- **THEN** the answer says so, and that its words are the same if only the look is another
+
+#### Scenario: Very much was changed
+- **WHEN** 100 lines are others
+- **THEN** the answer shows 20 changes, says how many more there are, and cuts long lines
+
+### Requirement: No key comes in with a document
+A document or an edit in which something looks like a key or a password MUST be refused, whichever way it comes in. The refusal SHALL say where that is, and never what stands there.
+
+#### Scenario: A key in a new document
+- **WHEN** an agent puts in a folder with a key in line 3 of `js/app.js`, or a workbook with one in a comment
+- **THEN** it is refused with the file, and with the line if it is a text
+
+#### Scenario: A key in an edit
+- **WHEN** an edit writes a key into a page, a file of a folder, a cell or a paragraph
+- **THEN** it is refused. A key that was there before does not stop an edit of other words
+
+#### Scenario: A file that nobody can look into
+- **WHEN** a folder has a PDF and a workbook with macros
+- **THEN** both are named as files in which nobody can look for keys, and pictures are not
+
 ### Requirement: Long documents are read in parts
 A read SHALL name the parts of a document first, and give a part by its address.
 
