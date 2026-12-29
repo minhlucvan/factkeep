@@ -44,6 +44,7 @@ pub use mandates::{MandateFiles, Unread, mandate_from, read_mandate};
 pub use members::is_quiet;
 pub use querying::{bundle_from, bundle_name, fingerprint, folder_of, read_bundle};
 pub use reviewing::{approved_version, is_approved};
+pub use suggesting::WaitingValue;
 pub use team::Team;
 pub use today::own_today;
 pub use under::answer_in_words;

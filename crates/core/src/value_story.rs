@@ -2,7 +2,7 @@
 
 use factkeep_contract::Property;
 
-use crate::fields::{Field, FieldValue, Said, is_empty, said_of};
+use crate::fields::{Field, FieldValue, Said, beside_fields, fields, is_empty, said_of};
 
 /// From when on a page had a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,12 +50,36 @@ fn held_now(property: &Property, own: &[Field]) -> FieldValue {
     }
 }
 
+/// The value that this one edit would write, if it changes nothing but this property. `text` is the whole page.
+#[must_use]
+pub fn value_alone(property: &Property, text: &str, old: &str, new: &str) -> Option<FieldValue> {
+    let mut found = text.match_indices(old);
+    let (at, _) = found.next().filter(|_| !old.is_empty())?;
+    if found.next().is_some() {
+        return None;
+    }
+    let after = format!("{}{new}{}", &text[..at], &text[at + old.len()..]);
+    let others = |text: &str| -> Vec<Field> {
+        fields(text).into_iter().filter(|field| !property.has(&field.name)).collect()
+    };
+    let is_alone = below(text) == below(&after)
+        && others(text) == others(&after)
+        && beside_fields(text) == beside_fields(&after);
+    let [was, now] = [text, &after].map(|text| held_now(property, &fields(text)));
+    (is_alone && was != now).then_some(now)
+}
+
+/// What stands below the lines at the top of a page.
+fn below(text: &str) -> &str {
+    let rest = text.strip_prefix("---\n").and_then(|rest| rest.split_once("\n---"));
+    rest.map_or(text, |(_, below)| below)
+}
+
 #[cfg(test)]
 mod tests {
     use factkeep_contract::Choice;
 
     use super::*;
-    use crate::fields;
 
     fn story(property: &Property, versions: &[&str]) -> Vec<(usize, String)> {
         let versions: Vec<_> =
@@ -99,5 +123,23 @@ mod tests {
         };
         let state = Property { field: "state".into(), choices: vec![choice], ..Property::default() };
         assert_eq!(story(&state, &["state: ready", "state: for sale"]), own(&[(0, "for sale")]));
+    }
+
+    /// Scenario: value-stories: A person takes it
+    #[test]
+    fn an_edit_of_one_value_changes_nothing_else() {
+        let grows = Property { field: "grows".into(), ..Property::default() };
+        let text = "---\ngrows: 90\nplant: bean\n---\n\nIt grows: 90 of 100.\n";
+        let one = |old: &str, new: &str| value_alone(&grows, text, old, new);
+        assert_eq!(one("\ngrows: 90\n", "\ngrows: 61\n"), Some(FieldValue::One("61".into())));
+        assert_eq!(one("plant: bean\n---", "plant: bean\n---\n"), None, "it says the same value");
+        assert_eq!(one("grows: 90", "grows: 61"), None, "nobody can say which one is meant");
+        assert_eq!(one("\ngrows: 90\nplant: bean", "\ngrows: 61\nplant: pea"), None);
+        assert_eq!(one("of 100", "of 200"), None);
+        assert_eq!(one("\ngrows: 90\nplant: bean\n---\n\nIt", "\ngrows: 61\nplant: bean\n---\n\nThis"), None);
+        assert_eq!(one("", "x"), None);
+        let new = Property { field: "tested".into(), ..Property::default() };
+        let adds = value_alone(&new, text, "plant: bean", "plant: bean\ntested: 3 February");
+        assert_eq!(adds, Some(FieldValue::One("3 February".into())));
     }
 }

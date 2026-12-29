@@ -35,8 +35,9 @@ the_page_of_a_part_is_no_row: left: [â€¦ "beans/plan", "beans/tasks"], right: [â
 ## Green
 
 - `cargo test -p factkeep-core --lib`: 361 passed
+- `cargo test -p factkeep --test server`: 650 passed
 - `cargo test -p factkeep-review --test editor --test pages_stay --test quoted`: 10, 4 and 4 passed
 
 ## Not run
 
-- `cargo xtask verify` (1.4)
+- The walks with a browser and `cargo xtask verify` (1.4)

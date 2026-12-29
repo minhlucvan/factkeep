@@ -111,7 +111,9 @@ impl Derived {
             let mut from = small.left_names();
             from.push(small.names(&record.key));
             let wanted = |link: &Link| from.iter().flat_map(|from| link.wanted(from)).collect();
-            let links = links(text).into_iter();
+            // Each value is read alone, as the page shows it, so none can change what another one says.
+            let links =
+                links(text).into_iter().chain(small.fields.iter().flat_map(|field| in_value(&field.held)));
             // One without a path leads to a heading of the same page.
             let away = links.filter(|(_, link)| !link.place().1.is_empty());
             derived.links = away.map(|(written, link)| (written, wanted(&link))).collect();
@@ -120,6 +122,16 @@ impl Derived {
         derived.small = Some(small);
         derived
     }
+}
+
+/// The links in a value.
+fn in_value(held: &FieldValue) -> BTreeMap<String, Link> {
+    let words = match held {
+        FieldValue::One(word) => std::slice::from_ref(word),
+        FieldValue::Many(words) => words,
+        FieldValue::Nothing | FieldValue::AsIs(_) => &[],
+    };
+    words.iter().filter(|word| word.contains("[[")).flat_map(|word| links(word)).collect()
 }
 
 /// What the first part with `whole` in this text shows.

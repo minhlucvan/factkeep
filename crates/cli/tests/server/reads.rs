@@ -307,7 +307,9 @@ fn a_page_is_read_and_a_yes_changes_its_mark() {
         (&json!("notes/shop"), &json!(1), &json!(1))
     );
     assert_eq!(shown["text"]["markdown"], text);
-    assert_eq!(shown["text"]["properties"]["list"][0], json!({"name": "status", "held": "open"}));
+    let status = &shown["text"]["properties"]["list"][0];
+    assert_eq!((&status["name"], &status["held"]), (&json!("status"), &json!("open")));
+    assert_eq!(status["by"]["agent"], "agents/writer");
     assert_eq!(
         (&shown["review"]["standing"], &shown["review"]["kind"]),
         (&json!("waiting"), &json!("document"))

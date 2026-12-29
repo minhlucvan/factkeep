@@ -34,15 +34,15 @@ pub use built::{built, built_page};
 pub use desk::{Desk, ReadMandate, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
-    Approval, Clash, Field, FieldValue, FixedRule, Gives, Gone, Ground, Group, HOW_WE_WORK, Holds, Kind,
-    Leads, Led, Link, Means, Names, NeedsPerson, Newest, OnlyPeople, PagePart, PageRow, Part, Past,
+    Approval, Began, Clash, Field, FieldValue, FixedRule, Gives, Gone, Ground, Group, HOW_WE_WORK, Holds,
+    Kind, Leads, Led, Link, Means, Names, NeedsPerson, Newest, OnlyPeople, PagePart, PageRow, Part, Past,
     ReadyKind, ReadySet, Renewed, RuleAbout, Said, SaidBy, SaidKind, Seen, Standard, Stands, Type, TypeOf,
     Unfitting, Unwritten, accepted_by, answered, approval, artifacts, below, beside_fields, by_a_person,
     covers_in_words, days, face, face_columns, face_words, fields, first_sentence, fits, fixed_rules,
     for_whom, gone, holds_now, in_one_line, in_order, is_all_their_own, is_missing, is_rule_for, is_standard,
     joined, kind_by_place, kind_in_words, link_as_written, links, page_key, parts, properties_of_folder,
     properties_of_page, put_after, ready_sets, renewed, repeats, said_of, seen, stale_through, standard,
-    type_of, unfit, verdicts, with_face, with_field, with_standard, without, word_for,
+    type_of, unfit, value_story, verdicts, with_face, with_field, with_standard, without, word_for,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;

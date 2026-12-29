@@ -66,6 +66,10 @@ A page SHALL list the pages of each kind that lead to it by a property. A page t
 - **WHEN** someone opens the supplier
 - **THEN** both varieties are listed under "Varieties", and the page of the supplier has no new version
 
+#### Scenario: A link in a property
+- **WHEN** a value of a page is a link, or a list of links
+- **THEN** each is a link of the page like one in its text, also in the graph and in the list of pages that lead somewhere
+
 #### Scenario: Someone who may not see it
 - **WHEN** someone without a login, and someone from another space, ask for the kinds, for a page or for a list of a kind
 - **THEN** each is refused in the same words as for a space that is not there, and no title and no number is told

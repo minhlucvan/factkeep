@@ -4,13 +4,16 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, is_today, views_of,
+    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Property as Described, Record, Timestamp,
+    Version, is_today, views_of,
 };
 use factkeep_review::{
     Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit};
+use factkeep_team::shapes::{
+    KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit, ValueWaits,
+};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -22,11 +25,13 @@ use crate::collection::{PropertyValue, on_page};
 use crate::faces::Collections;
 use crate::holds::{self, Holds};
 use crate::in_step::{self, PageRound};
-use crate::kinds;
+use crate::kinds::{self, OfPage};
 use crate::listing::{LeadsTo, is_listed, leads};
+use crate::properties::{above, meant};
 use crate::refused::Refused;
 use crate::routes::may_write;
 use crate::today::{begun, may_change, not_begun, own_today};
+use crate::values::{Texts, waiting};
 
 /// How often to join anew if someone else saves in the same moment.
 pub(crate) const TRIES: usize = 20;
@@ -51,7 +56,7 @@ pub(crate) fn opened(
     let history = history(caller, key)?;
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
-    let mut shown = shown(caller, record, newest)?;
+    let mut shown = shown(caller, record, newest, &history)?;
     // An older version says where it was written.
     if let Some(newest) = history.last() {
         shown.key.clone_from(&newest.key);
@@ -190,6 +195,15 @@ pub(crate) struct Property {
     /// Whether the kind of the page has it and the page does not.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) missing: bool,
+    /// Who wrote this value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) by: Option<Author>,
+    /// When.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) at: Option<Timestamp>,
+    /// The newest value that waits there for a yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) waits: Option<ValueWaits>,
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -331,7 +345,7 @@ pub(crate) struct Save {
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
     let Saved { record, newest, written, joined, not_taken } =
         saved(caller, key, *saw, title.as_deref(), &Now::Parts(left))?;
-    let mut answer = answer(shown(caller, &record, newest)?, written, joined);
+    let mut answer = answer(shown(caller, &record, newest, &history(caller, key)?)?, written, joined);
     if !not_taken.is_empty() {
         answer["not_taken"] = json!(not_taken);
     }
@@ -557,7 +571,43 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
     }
 }
 
-fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
+/// Says of each value who wrote it, and of the newest page what waits there.
+fn tell_who(
+    caller: &Caller,
+    record: &Record,
+    newest: Version,
+    history: &[Record],
+    of: Option<&OfPage>,
+    list: &mut [Property],
+) -> Result<(), Refused> {
+    if list.is_empty() {
+        return Ok(());
+    }
+    let page = record.now();
+    let kind = of.and_then(|of| of.kind.as_ref()).map(|has| &has.kind.at);
+    let meant_here = match of {
+        Some(of) => of.kinds.of_page(page, kind),
+        None => above(caller, page)?,
+    };
+    let means = |name: &str| meant(&meant_here, name).cloned().unwrap_or_else(|| Described::by_word(name));
+    let until = history.iter().position(|one| one.version == record.version).map_or(0, |at| at + 1);
+    let versions = Texts::of(&history[..until]);
+    for one in list.iter_mut() {
+        let wrote = versions.wrote(&means(&one.name));
+        one.by = wrote.map(|record| record.by.clone());
+        one.at = wrote.map(|record| record.recorded_at);
+    }
+    if record.version == newest {
+        let all: Vec<Described> = list.iter().map(|one| means(&one.name)).collect();
+        let mut waiting = waiting(caller, page, &all)?;
+        for (one, means) in list.iter_mut().zip(&all) {
+            one.waits = waiting.remove(&means.field).and_then(|all| all.into_iter().next());
+        }
+    }
+    Ok(())
+}
+
+fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
     let mut links = leads(caller, record, &artifact, &text);
     let properties = fields(&text);
@@ -580,7 +630,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
     let of = kinds::of_page(caller, record.now(), &properties)?;
     let mut list = on_page(caller, record.now(), &properties, of.as_ref())?;
     list.retain(|one| !words.contains(&*one.name));
-    let views = history(caller, &views_of(Some(record.now())))?;
+    tell_who(caller, record, newest, history, of.as_ref(), &mut list)?;
+    let views = self::history(caller, &views_of(Some(record.now())))?;
     Ok(Shown {
         frame: views.last().map(|views| Frame::of(&views.fact)).unwrap_or_default(),
         locked: LockedPage::read(record.now(), &views),

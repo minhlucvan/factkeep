@@ -506,7 +506,13 @@ fn the_properties_of_a_page_are_a_list() {
         {"name": "stock_g", "held": "340"}, {"name": "tags", "held": ["red", "early"], "choice": true},
         {"name": "supplier", "held": "[[Stonecrop Nursery]]"}, {"name": "size", "held": {"as_is": "a: 1"}}
     ]);
-    assert_eq!(seen["properties"], json!({"list": list, "beside": ["stock_g: 340 # counted"]}));
+    let mut properties = seen["properties"].clone();
+    for one in properties["list"].as_array_mut().unwrap() {
+        let wrote = one["by"].take();
+        assert_eq!((&wrote["person"], one["at"].take().is_string()), (&json!("people/ana"), true));
+        one.as_object_mut().unwrap().retain(|_, held| !held.is_null());
+    }
+    assert_eq!(properties, json!({"list": list, "beside": ["stock_g: 340 # counted"]}));
     assert_eq!(seen["links"]["[[Stonecrop Nursery]]"]["to"], "suppliers/stonecrop");
     let none = ana.open("key=teas/plain").is(200).json();
     assert_eq!(none["properties"], json!({"list": [], "beside": []}));

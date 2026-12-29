@@ -8,15 +8,16 @@ use std::sync::{Arc, Mutex};
 
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Expected, Fact, FactId, Key, Kind, Stands, Status, Store, Suggestion,
-    Tried, TryAct, TryState, Version, Write,
+    Act, Artifact, Body, Dependency, Expected, Fact, FactId, FieldKind, Key, Kind, Property, Stands, Status,
+    Store, Suggestion, Tried, TryAct, TryState, Version, Write,
 };
+use factkeep_core::FieldValue;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     BeginTry, Claimed, DecideTry, JournalAsk, JournalEntry, Judge, Made, NameResult, NewTask, Push, Role,
-    SeenBy, SetMember, Today, Tries, TriesAsk, TryDid, TryShown, Wants, Who, WithdrawTry,
+    SeenBy, SetMember, TakeValue, Today, Tries, TriesAsk, TryDid, TryShown, Wants, Who, WithdrawTry,
 };
-use factkeep_team::{Error, Team};
+use factkeep_team::{Error, Team, WaitingValue};
 use serde_json::json;
 
 over_both! {
@@ -53,6 +54,9 @@ over_both! {
     the_walls_hold_everywhere
     one_that_nobody_can_read_is_named
     a_result_that_someone_may_not_read
+    a_person_takes_one_value
+    a_no_to_one_value_leaves_the_page
+    a_value_that_nobody_may_take
 }
 
 const PAGE: &str = "skills/offer";
@@ -1134,4 +1138,86 @@ fn a_result_that_someone_may_not_read<S: Store>(world: World<S>) {
     closed.lock().unwrap().clear();
     names().unwrap();
     decide(&world, &ben, &DecideTry { unmoved: whole.judged.clone(), ..yes }).unwrap();
+}
+
+const SEED: &str = "---\ngermination: 90\nplant: bean\n---\n\nSow it in May.\n";
+
+fn germination() -> Property {
+    Property { field: "germination".into(), kind: Some(FieldKind::Number), ..Property::default() }
+}
+
+/// An approved page, and an agent that proposes another value there, and another word.
+fn with_value<S: Store>(world: &World<S>, both: bool) -> Key {
+    put(world, &ana(), "seeds/lake", None, SEED);
+    world.judge("seeds/lake", 1, Act::Approve);
+    let mut asked = ask("seeds/lake", 1, "germination: 90", "germination: 61");
+    if both {
+        asked.edits.push(Tried { old: "in May".into(), new: "in April".into() });
+    }
+    try_begin(world, &agent("writer"), &asked).unwrap().key
+}
+
+fn waiting<S: Store>(world: &World<S>, who: &Who) -> Vec<WaitingValue> {
+    block_on(world.team.waiting_values(who, &key("seeds/lake"), &[germination()])).unwrap()
+}
+
+fn take<S: Store>(world: &World<S>, who: &Who, ask: &TakeValue) -> Result<Dependency, Error> {
+    block_on(world.team.take_value(who, ask, &germination()))
+}
+
+fn taking(on: &Key, yes: bool) -> TakeValue {
+    let (id, name) = (None, "germination".into());
+    TakeValue {
+        id,
+        key: key("seeds/lake"),
+        saw: Version(1),
+        name,
+        what: on.clone(),
+        version: Version(1),
+        yes,
+    }
+}
+
+/// Scenario: value-stories: A person takes it
+fn a_person_takes_one_value<S: Store>(world: World<S>) {
+    let on = with_value(&world, true);
+    let waits = waiting(&world, &ana()).remove(0);
+    assert_eq!((waits.held, waits.by), (FieldValue::One("61".into()), key("agents/writer")));
+    assert_eq!(waits.what, Dependency::new(on.clone(), Version(1)));
+    assert_eq!(take(&world, &ana(), &taking(&on, true)).unwrap(), at("seeds/lake", 2));
+    let text = text_of(&world.get("seeds/lake").unwrap().fact);
+    assert_eq!(text, SEED.replace("90", "61"), "nothing else changed");
+    assert!(is_approved(&world, "seeds/lake", 2));
+    let left = shown(&world, &ana(), &on);
+    assert_eq!((left.state, left.edits.len(), left.edits[0].stands), (TryState::Open, 1, true));
+    assert!(waiting(&world, &ana()).is_empty());
+}
+
+/// Scenario: value-stories: A person takes it
+fn a_no_to_one_value_leaves_the_page<S: Store>(world: World<S>) {
+    let on = with_value(&world, false);
+    assert_eq!(take(&world, &ana(), &taking(&on, false)).unwrap(), at("seeds/lake", 1));
+    assert_eq!(shown(&world, &ana(), &on).state, TryState::No);
+    assert_eq!(world.get("seeds/lake").unwrap().version, Version(1));
+    assert!(waiting(&world, &ana()).is_empty());
+}
+
+/// Scenario: value-stories: It is not what the person saw
+/// Scenario: value-stories: Someone who may not
+fn a_value_that_nobody_may_take<S: Store>(world: World<S>) {
+    let on = with_value(&world, false);
+    refused(&world, || take(&world, &agent("writer"), &taking(&on, true)), "forbidden", &["person"]);
+    let reader = Who { role: Role::Read, ..ana() };
+    refused(&world, || take(&world, &reader, &taking(&on, true)), "forbidden", &[]);
+    assert_eq!(waiting(&world, &reader).len(), 1, "whoever reads the page reads what waits there");
+    let elsewhere = TakeValue { key: key("seeds/krim"), ..taking(&on, true) };
+    refused(&world, || take(&world, &ana(), &elsewhere), "not_found", &[]);
+    let later = TakeValue { version: Version(2), ..taking(&on, true) };
+    refused(&world, || take(&world, &ana(), &later), "conflict", &[]);
+    put(&world, &ana(), "seeds/lake", Some(1), &SEED.replace("May", "June"));
+    refused(&world, || take(&world, &ana(), &taking(&on, true)), "conflict", &[]);
+    let now = TakeValue { saw: Version(2), ..taking(&on, true) };
+    assert_eq!(take(&world, &ana(), &now).unwrap(), at("seeds/lake", 3));
+    let again = TakeValue { saw: Version(3), version: Version(2), ..taking(&on, true) };
+    refused(&world, || take(&world, &ana(), &again), "invalid", &["germination"]);
 }

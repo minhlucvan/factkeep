@@ -832,6 +832,9 @@ pub(crate) fn on_page(
             has: None,
             fits: None,
             missing: false,
+            by: None,
+            at: None,
+            waits: None,
         };
         let Some(property) = meant(&properties, &field.name) else { return told_field };
         told_field.held = told(&by_now(property, &field.held));
@@ -859,6 +862,9 @@ pub(crate) fn on_page(
         has: Some(of.kinds.thing_of_page(Some(kind), property)),
         fits: None,
         missing: true,
+        by: None,
+        at: None,
+        waits: None,
     }));
     Ok(all)
 }
@@ -1014,7 +1020,7 @@ pub(crate) fn put_field(
 }
 
 /// What the words of a page mean, as a place shows it or as the page itself does.
-fn meant_there(caller: &Caller, key: &Key, place: Option<&Key>) -> Result<Vec<Property>, Refused> {
+pub(crate) fn meant_there(caller: &Caller, key: &Key, place: Option<&Key>) -> Result<Vec<Property>, Refused> {
     let stored = place.map(|place| kept(caller, Some(place))).transpose()?.map(|kept| kept.now);
     // Without the lists nobody can say its kind, and the value is written all the same.
     if if_known(caller).is_none() {

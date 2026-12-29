@@ -128,5 +128,5 @@ pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
-pub use value_story::{Began, value_story};
+pub use value_story::{Began, value_alone, value_story};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

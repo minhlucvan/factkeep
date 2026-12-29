@@ -116,7 +116,7 @@ export type Page = {
   /** How it is shown to everybody. It is that of now, also for an old version. */
   frame: Frame;
   locked?: LockedPage;
-  properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
+  properties: { list: OneProperty[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -143,6 +143,17 @@ export type Page = {
   /** Up to where this person has seen the page. */
   upto?: Commit;
 };
+
+/** One property of a page. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
+export type OneProperty = { name: string; held: Held; choice?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** From what a value comes. Without it somebody wrote it on the page. */
+export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
+/** A value as it stood from one version on. */
+export type ValueThen = { held: Held; by: Author; at: string; version: number; from?: ValueFrom };
+/** A value that waits for a yes. `what` is the draft or the suggestion, for `/v1/do/value.take`. */
+export type ValueWaits = ValueThen & { what: string };
+/** `GET /v1/page/value`: `before` has the newest first, and `more` says that there is more of it. */
+export type ValueStory = { name: string; called: string; now: ValueThen; before: ValueThen[]; more?: true; used_in?: { key: string; title: string }[]; waits?: ValueWaits[] };
 
 /** A comment on a page. `then` is what stood at its place, and `lost` says that it does not stand there any more. */
 export type Comment = {

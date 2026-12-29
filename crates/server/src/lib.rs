@@ -50,6 +50,7 @@ mod today;
 mod tools;
 mod trash;
 mod trust;
+mod values;
 mod web;
 mod workspace;
 

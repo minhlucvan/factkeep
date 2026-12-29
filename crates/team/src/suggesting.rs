@@ -27,6 +27,10 @@ use crate::shapes::{
 use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::{Error, Moved};
 
+mod values;
+
+pub use values::WaitingValue;
+
 /// How many ideas an agent tries at once, on all pages.
 const MOST_OPEN: usize = 10;
 /// How many of its ideas an agent gets with a task.

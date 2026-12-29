@@ -228,6 +228,15 @@ fn example() -> Vec<Record> {
     all
 }
 
+/// Scenario: page-kinds: A link in a property
+#[test]
+fn a_link_in_a_property_is_a_link_of_the_page() {
+    let text = "---\nabout: \"[[Ash]]\"\nalso: [\"[[Elm]]\", plain]\n---\n\nSee [[Fig]].\n";
+    let links = Derived::of(&record("notes/may", &page("May", text))).links;
+    let written: Vec<&str> = links.keys().map(|link| &**link).collect();
+    assert_eq!(written, ["[[Ash]]", "[[Elm]]", "[[Fig]]"]);
+}
+
 /// An index that an earlier program made is only used if it would be the same today.
 #[test]
 fn a_change_of_the_lines_needs_a_new_format() {

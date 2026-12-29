@@ -333,6 +333,15 @@ pub(crate) struct OfPage {
     pub(crate) led_here: Vec<LedHere>,
 }
 
+/// The pages of one kind that lead somewhere by one property.
+#[derive(Default)]
+struct Leading {
+    /// What people call the property.
+    property: String,
+    pages: Vec<LeadingPage>,
+    total: usize,
+}
+
 /// Nothing, as long as nobody can say it, because the lists are being prepared. The page opens all the same.
 pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Option<OfPage>, Refused> {
     let Some(known) = soon_known(caller) else { return Ok(None) };
@@ -340,7 +349,7 @@ pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Opti
     let leading = leading(&known, page);
     let kinds = Kinds::of(caller, known, leading.iter().map(|(key, _)| key).chain([page]))?;
     let kind = kinds.kind(page, own);
-    let mut all: BTreeMap<(String, Key, String), (String, Vec<LeadingPage>, usize)> = BTreeMap::new();
+    let mut all: BTreeMap<(String, Key, String), Leading> = BTreeMap::new();
     for (key, words) in leading {
         let Some((key, line)) = kinds.known.pages.get_key_value(&key) else { continue };
         let Some(of) = kinds.kind(key, &line.fields).map(|has| has.kind) else { continue };
@@ -357,15 +366,15 @@ pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Opti
             }
             let name = kinds.name(&of.at);
             let of = all.entry((name, of.at.clone(), one.id.clone())).or_default();
-            one.called().clone_into(&mut of.0);
-            of.2 += 1;
-            if of.1.len() < MOST_LED {
+            one.called().clone_into(&mut of.property);
+            of.total += 1;
+            if of.pages.len() < MOST_LED {
                 let icon = face(&line.fields, &|_| false).icon;
-                of.1.push(LeadingPage { key: key.clone(), title: line.title.clone(), icon });
+                of.pages.push(LeadingPage { key: key.clone(), title: line.title.clone(), icon });
             }
         }
     }
-    let led_here = all.into_iter().map(|((name, kind, _), (property, pages, total))| LedHere {
+    let led_here = all.into_iter().map(|((name, kind, _), Leading { property, pages, total })| LedHere {
         kind,
         name: many(&name),
         property,

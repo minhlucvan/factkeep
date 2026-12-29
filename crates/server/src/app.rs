@@ -237,7 +237,7 @@ pub(crate) fn key(name: &str) -> Result<Key, Refused> {
 /// Which tasks made a page.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct MadeBy {
-    made: Vec<FromTask>,
+    pub(crate) made: Vec<FromTask>,
     /// The versions whose task used a tip that a person refused later.
     doubted: Vec<Doubt>,
 }
@@ -246,9 +246,9 @@ pub(crate) struct MadeBy {
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct FromTask {
     #[serde(flatten)]
-    origin: Origin,
+    pub(crate) origin: Origin,
     /// The title of the task.
-    title: Option<String>,
+    pub(crate) title: Option<String>,
 }
 
 /// Which task gave each version of an artifact, with who worked on it and from what, and which versions are in doubt.

@@ -24,8 +24,8 @@ use factkeep_team::shapes::{
     PlaybooksAsk, PluginList, Push, Pushed, PutBackSet, PutSetBack, Queried, Query, ReadFrom, ReadSteps,
     Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SendBack,
     SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
-    StillRight, Stop, TakeSet, TipsAsk, TookSet, ToolList, TriggerAsk, Triggered, TryMandate, TurnPage,
-    Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    StillRight, Stop, TakeSet, TakeValue, TipsAsk, TookSet, ToolList, TriggerAsk, Triggered, TryMandate,
+    TurnPage, Under, UndoMandate, Undone, ValueAsk, ValueStory, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -755,6 +755,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<ValueAsk>),
+        gives: json::<ValueStory>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/page/value",
+            "page_value",
+            "Says who wrote one value of a page, from what, what stood there before, and what waits for a yes.",
+            || get(pages::value),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
         gives: json::<Part<pages::Of<MadeBy>>>(),
         refuses: &[(404, "unknown_name")],
@@ -1285,6 +1296,19 @@ pub(crate) const ROUTES: &[Route] = &[
             "suggestion_decide",
             "Says yes, longer or no to what an agent tries, or takes a yes back.",
             || post(actions::suggestions::decide),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::DecideTry),
+        takes: json::<TakeValue>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/value.take",
+            "value_take",
+            "Says yes or no to one value that waits on a page. Nothing else of the proposal is taken.",
+            || post(actions::pages::take_value),
         )
     },
     Route {

@@ -55,6 +55,12 @@ several_pages_of_a_kind_have_a_name: left: "Nhà cung cấps", right: "Nhà cung
 Two older tests took format 3 of a collection for that of a newer program. This change makes 3 a known one, so they name 4
 now. What they ask is the same.
 
+`cargo test -p factkeep-server --lib derive`, before the index read the links in properties:
+
+```text
+a_link_in_a_property_is_a_link_of_the_page: left: ["[[Fig]]"], right: ["[[Ash]]", "[[Elm]]", "[[Fig]]"]
+```
+
 ## Green
 
 - `cargo test -p factkeep-core --lib fitting`: 4 passed

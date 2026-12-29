@@ -14772,12 +14772,34 @@
       "Property": {
         "description": "One property of a page.",
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When."
+          },
           "both": {
             "description": "The other words here that mean the same property and say something else.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Author"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote this value."
           },
           "called": {
             "description": "What people call it, if that is something else.",
@@ -14822,6 +14844,17 @@
           "unfit": {
             "description": "Whether the value is something else than a person said that the values are.",
             "type": "boolean"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueWaits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest value that waits there for a yes."
           }
         },
         "required": [
@@ -19427,6 +19460,56 @@
         ],
         "type": "object"
       },
+      "TakeValue": {
+        "additionalProperties": false,
+        "description": "Says yes or no to one waiting value. Nothing else of the draft or the suggestion is taken. Needs `approve`.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page, by what it is."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where the page stands."
+          },
+          "name": {
+            "description": "The property, by its word in the page.",
+            "type": "string"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the page that was read."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version that was read."
+          },
+          "what": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The `what` of the waiting value."
+          },
+          "yes": {
+            "description": "Yes, or no.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "saw",
+          "name",
+          "what",
+          "version",
+          "yes"
+        ],
+        "type": "object"
+      },
       "TakenBack": {
         "description": "One fact whose accepted version is taken back.",
         "properties": {
@@ -21865,6 +21948,213 @@
           "name",
           "was",
           "now"
+        ],
+        "type": "object"
+      },
+      "ValueFrom": {
+        "description": "From what a value comes.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "This task.",
+            "properties": {
+              "task": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The task."
+                  },
+                  "title": {
+                    "description": "What was to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "title"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "This page or value.",
+            "properties": {
+              "page": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where it stands."
+                  },
+                  "title": {
+                    "description": "Its title.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "title"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "page"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "These words of whoever wrote it, such as \"the count of 3 February\".",
+            "properties": {
+              "said": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "said"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "folder",
+            "description": "The folder that this space follows.",
+            "type": "string"
+          }
+        ]
+      },
+      "ValueStory": {
+        "description": "One value of a page: who wrote it, from what, and what stood there before.",
+        "properties": {
+          "before": {
+            "description": "What stood there before, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ValueThen"
+            },
+            "type": "array"
+          },
+          "called": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "more": {
+            "description": "Whether there is more than `before` tells.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The property, by its word in the page.",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/ValueThen",
+            "description": "The value now."
+          },
+          "used_in": {
+            "description": "The pages that use it.",
+            "items": {
+              "$ref": "#/components/schemas/LeadingPage"
+            },
+            "type": "array"
+          },
+          "waits": {
+            "description": "Values that wait for a yes.",
+            "items": {
+              "$ref": "#/components/schemas/ValueWaits"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "called",
+          "now",
+          "before"
+        ],
+        "type": "object"
+      },
+      "ValueThen": {
+        "description": "A value as it stood from one version on.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who wrote it."
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From what it comes, if that is known. Else somebody wrote it on the page."
+          },
+          "held": {
+            "description": "The value: nothing, one text, or a list of texts."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the page that said it first."
+          }
+        },
+        "required": [
+          "held",
+          "by",
+          "at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ValueWaits": {
+        "description": "A value that waits for a yes.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who proposes it."
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From what it comes, if that is known."
+          },
+          "held": {
+            "description": "The value."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version."
+          },
+          "what": {
+            "$ref": "#/components/schemas/Key",
+            "description": "What waits: a draft of the page or a suggestion. Give it back to `value.take`."
+          }
+        },
+        "required": [
+          "held",
+          "by",
+          "at",
+          "what",
+          "version"
         ],
         "type": "object"
       },
@@ -35573,6 +35863,189 @@
         "x-role": "work"
       }
     },
+    "/v1/do/value.take": {
+      "post": {
+        "operationId": "value_take",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidPageAt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes or no to one value that waits on a page. Nothing else of the proposal is taken.",
+        "x-role": "approve"
+      }
+    },
     "/v1/favourites": {
       "get": {
         "operationId": "favourites",
@@ -39427,6 +39900,162 @@
           }
         },
         "summary": "Gives the steps of a page: those that a person approved, those that wait, and whether the text is newer.",
+        "x-role": "read"
+      }
+    },
+    "/v1/page/value": {
+      "get": {
+        "operationId": "page_value",
+        "parameters": [
+          {
+            "description": "The page.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "The property, by its word in the page.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueStory"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says who wrote one value of a page, from what, what stood there before, and what waits for a yes.",
         "x-role": "read"
       }
     },
