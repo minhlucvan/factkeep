@@ -154,6 +154,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/try-something-better/proposal|try-something-better]]
+- [[changes/use-by-keyboard/proposal|use-by-keyboard]]
 - [[changes/write-documents-like-artifacts/proposal|write-documents-like-artifacts]]
 - [[changes/write-from-a-brief/proposal|write-from-a-brief]]
 
