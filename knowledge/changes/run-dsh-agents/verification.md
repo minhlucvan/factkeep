@@ -307,16 +307,33 @@ For these runs `docs/openapi.json` and the built app were made anew, and then pu
 
 ## The wall of macOS in place of containers
 
-Written on 29 December 2026, after the owner dropped Docker. **The runner is not compiled in this state.** What the sections above say of containers was true for the version before.
+Written and run on 29 December 2026 on macOS 27.0.1, after the owner dropped Docker. What the sections above say of containers was true for the version before.
 
 **The profile of the wall was tried by hand** on macOS 27.0.1, with a script and not yet by the runner: each try to get out succeeded without the wall where it could be tried there, and was refused behind it. Four tries (an Apple event, opening an app, a job for `launchctl`, a wider sandbox) were made only behind it, and refused. Seven of seven programs that an agent started were found from outside, two of them had left its group.
 
 **The wall of the proxy was tried by hand** with `Forward`, the code that calls the model. Behind it a call over TLS to `example.com` came back with 200, a certificate that is not good was refused, it listened and was called, and it wrote its folder. The home folder, a file beside its own, a shell, itself as a second program, port 80 on the internet and another port of the computer were refused. All of these were open without the wall.
 
-**Green:** contract, core, team, store-remote and the tests of the app.
+**Red.** The tests were written beside the code and not before it, so the code was broken on purpose in four places:
+
+| Break | What noticed |
+| --- | --- |
+| The wall of the agent lets it read every file and call every address | `an_agent_sees_its_own_folder_and_no_way_out`, `the_walls_can_be_tried`. The runner also started no agent, because macOS no longer told the agent from an ordinary program |
+| The wall of the proxy lets it read every file | `a_fault_in_the_proxy_gets_no_file_and_no_program` |
+| The proxy does not look whether it has a wall | `a_proxy_without_its_own_wall_answers_nobody` |
+| The proxy takes any word for its secret one | `a_stranger_on_this_computer_gets_nothing` |
+
+**Green.** `cargo clippy -p factkeep-server -p factkeep --all-targets -- -D warnings` said nothing. Then `cargo test --no-fail-fast -p factkeep-server -p factkeep` without the four tests below, with the real wall and a stand-in for `dsh`:
+
+```text
+13 programs, 1063 passed, 1 failed, 183 ignored
+test mcp_find::the_index_says_which_facts_fit ... FAILED
+  no such table: says
+```
+
+That one has nothing to do with agents. Alone it passed six times out of six. The three walks of `walk::harness` passed in a browser, and so did 833 tests of the app. No program of a test was left.
 
 **Not run:**
 
-- Everything in `crates/cli` and its tests with the server. They wait for a place to build.
+- **Not proven:** that the runner ends programs that left the group of the agent, or that a killed runner left behind, and that it stops an agent with too much memory or too many programs. The tests are `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`. They wait for the word of the owner. So these scenarios are not proven: "Children that left", "Stop", "Stop reaches what a command left behind", "The runner is killed", "Too much memory or too many processes".
 - `dsh` itself behind the wall.
-- **Not proven:** that the runner ends programs that left the group of the agent, or that a killed runner left behind. The tests are `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed` and `stop_ends_the_work_and_gives_the_task_back`. They end programs that are found by their wall, and wait for the word of the owner. So these scenarios are not proven: "Children that left", "Stop", "Stop reaches what a command left behind", "The runner is killed".
+- `cargo xtask verify` as a whole. Its parts for these crates ran as above.
