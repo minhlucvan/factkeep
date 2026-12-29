@@ -87,6 +87,10 @@ A folder that is kept in step SHALL hold Office files back unless its rule says 
 - **WHEN** an agent hands in a rule that lets them in, and later a person approves it
 - **THEN** nothing comes in before the yes, and after it each file is a page with the same bytes. Under a rule without it again, the files and their pages stay as they are
 
+#### Scenario: A person reads what the yes lets in
+- **WHEN** a person opens a rule that lets Office files in
+- **THEN** one plain line before the yes says that Excel, Word and PowerPoint files come in too, and that a change in the space never reaches the file
+
 #### Scenario: An Office file that stays in the folder
 - **WHEN** a folder with such a rule has a workbook with a key in a comment, one with macros and an old `.xls`
 - **THEN** all three stay, each with its reason, and none says what the key is

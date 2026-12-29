@@ -206,6 +206,10 @@ An older program is played by this one with a word that it does not know. No pro
 
 All tests of `factkeep-contract`, `factkeep-core`, `factkeep-app` and `factkeep-sync`: 939 passed, 0 failed, 5 ignored. `cargo clippy` for these four: nothing found. **Not run:** `factkeep-team`, whose tests got the new field and were not compiled, and all above it.
 
+## 1.6 The line on the page of the folder: written, not run
+
+`web/app/thing` says in plain words that Office files come in too, and that they go one way. **No web test, type check or build ran on it,** and there was no red run: this worktree has no web modules, and `pnpm install --offline --frozen-lockfile --ignore-scripts` stopped, because its check of the lock file wants data on two packages that is not on this computer. Nobody looked at it in the running app yet.
+
 ## Green
 
 After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.

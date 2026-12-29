@@ -1,13 +1,16 @@
 import { folderAddress } from "../questions.ts";
 import { To } from "../link.tsx";
 import { nameOf, wayName } from "../words.ts";
-import { heldSays, partName, type FolderRule } from "./rules.ts";
+import { heldSays, officeSays, partName, type FolderRule } from "./rules.ts";
 
 /** Which parts of a folder on a computer come in, where they go, and what stays out. */
-export function FolderWords({ rule: { parts, out = [], held, kept_by } }: { rule: FolderRule }) {
+export function FolderWords({ rule }: { rule: FolderRule }) {
+  const { parts, out = [], held, kept_by } = rule;
+  const office = officeSays(rule);
   return (
     <>
       <p>What is in these parts of the folder on the computer comes in and stays in step, in both directions. Everything else stays out.</p>
+      {office && <p>{office}</p>}
       <div className="table" role="region" aria-label="What comes in" tabIndex={0}>
         <table>
           <thead>
