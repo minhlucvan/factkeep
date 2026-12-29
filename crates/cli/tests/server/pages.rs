@@ -277,19 +277,10 @@ fn only_who_asks_for_html_gets_a_page() {
         server.ask("GET", path, &headers, b"").is(200)
     };
     let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    let (old, new) = ("/team.js", "/built/");
-    for (path, app) in [
-        ("/", old),
-        ("/artifacts", old),
-        ("/agents", new),
-        ("/tips", new),
-        ("/plugins", old),
-        ("/activity", new),
-        ("/w/prices/north", old),
-    ] {
+    for path in ["/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/w/prices/north"] {
         for accept in [browser, "TEXT/HTML", "text/plain, text/html;q=0.5"] {
             let page = ask(Some(accept), path);
-            assert!(page.text().contains(app), "{accept} {path}");
+            assert!(page.text().contains("/built/"), "{accept} {path}");
             assert_eq!(page.header("vary"), Some("Accept"));
         }
         let programs = [
@@ -321,7 +312,7 @@ fn only_who_asks_for_html_gets_a_page() {
     }
     // What the page needs is asked for without any word of HTML.
     for (path, kind) in
-        [("/team.js", "text/javascript"), ("/app.css", "text/css"), ("/icon.svg", "image/svg+xml")]
+        [("/app.js", "text/javascript"), ("/app.css", "text/css"), ("/icon.svg", "image/svg+xml")]
     {
         assert!(ask(Some("*/*"), path).header("content-type").unwrap().starts_with(kind), "{path}");
     }
@@ -497,7 +488,7 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
     assert!(server.ask("GET", "/", &[html], b"").is(200).text().contains("name=\"key\""));
     let page = server.ask("GET", "/w/reports/a", &[html], b"").is(200).text();
     assert!(page.contains("name=\"key\"") && page.contains("name=\"to\" value=\"/w/reports/a\""), "{page}");
-    assert!(!page.contains("acme") && !page.contains("/team.js"), "{page}");
+    assert!(!page.contains("acme") && !page.contains("/built/"), "{page}");
 }
 
 /// Scenario: agent-pages: A report gives orders

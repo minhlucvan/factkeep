@@ -424,12 +424,26 @@ fn today_shows_exceptions_first() {
     let all =
         shop.server.with(&shop.ana, "GET", &format!("/v1/accepted?mandate={PLACE}"), b"").is(200).json();
     assert_eq!(all["total"], 5, "the line leads to all of them");
+    assert_eq!(all["accepted"][0]["title"].as_str().unwrap().len(), 1, "without words it is its name: {all}");
+    // A value has no title, and what its writer said of it is what a person knows it by.
+    let mut ask = commit("shop/market/krim", &json!(4), "proposed");
+    ask["writes"][0]["fact"]["text"] = json!("Price of Black Krim, in euros");
+    shop.server.post(&shop.writer, "/v1/store/commit", &ask).is(200);
+    let day = today();
+    let krim = |list: &Value| {
+        let one = list.as_array().unwrap().iter().find(|one| one["key"] == "shop/market/krim");
+        one.unwrap_or_else(|| panic!("{list}"))["title"].clone()
+    };
+    assert_eq!(krim(&day["sample"]), "Price of Black Krim, in euros", "{day}");
+    let all =
+        shop.server.with(&shop.ana, "GET", &format!("/v1/accepted?mandate={PLACE}"), b"").is(200).json();
+    assert_eq!(krim(&all["accepted"]), "Price of Black Krim, in euros", "{all}");
     // Marking one of the sample as wrong is a correction.
     let first = &day["sample"][0];
     shop.judge(first["key"].as_str().unwrap(), 1, "refuse");
     let list = shop.server.with(&shop.ana, "GET", "/v1/mandates", b"").is(200).json();
     assert_eq!(list["mandates"][0]["corrected"], 1, "{list}");
-    assert_eq!(today()["sample"].as_array().unwrap().len(), 4);
+    assert_eq!(today()["sample"].as_array().unwrap().len(), 5);
 }
 
 /// Scenario: mandates: A source was wrong for a day

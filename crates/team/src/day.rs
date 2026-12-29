@@ -21,6 +21,8 @@ use crate::team::{Team, role};
 
 /// How many things that need a yes, and how many questions, one answer shows.
 const SHOWN: usize = 50;
+/// How much of what a writer said of a value stands for its name, in characters.
+const LONGEST: usize = 120;
 /// How much news one answer shows.
 const NEWS: usize = 100;
 /// How long a person is led through the beginning of a space: 14 days. Whoever wants no folder is not reminded for ever.
@@ -43,7 +45,33 @@ impl<S: Store> Team<S> {
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
         today.news.truncate(NEWS);
+        let waiting = today.yes.iter_mut().chain(&mut today.stopped).chain(&mut today.own);
+        let shown = waiting.map(|one| (&one.what.key, &mut one.title));
+        let shown = shown.chain(today.sample.iter_mut().map(|one| (&one.what.key, &mut one.title)));
+        self.name_values(shown.collect()).await?;
         Ok(today)
+    }
+
+    /// A value has no title, so each of these gets what its writer said of it. The index does not hold those words, and they
+    /// are read for what is shown.
+    pub(crate) async fn name_values(&self, mut shown: Vec<(&Key, &mut String)>) -> Result<(), Error> {
+        {
+            let index = self.index();
+            shown.retain(|(key, _)| !key.as_str().starts_with("sys/") && index.title(key).is_none());
+        }
+        let keys = shown.iter().map(|(key, _)| (*key).clone()).collect();
+        // One that nobody can read keeps the name of its place.
+        let (found, _) = self.readable(keys).await?;
+        for (key, title) in shown {
+            let words = found.get(key).and_then(|record| record.fact.text.trim().lines().next());
+            if let Some(words) = words.filter(|words| !words.is_empty()) {
+                *title = words.chars().take(LONGEST).collect();
+                if words.chars().nth(LONGEST).is_some() {
+                    title.push('…');
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The same with all that there is, for someone who gives it out in parts.
