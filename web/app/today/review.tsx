@@ -14,7 +14,7 @@ import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
-import { countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
+import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -584,9 +584,10 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
 }
 
 /** What stands there now, and what would stand there. */
-function Changes({ one: { before, changes = [], more, trashed } }: { one: WaitingOne }) {
+function Changes({ one }: { one: WaitingOne }) {
+  const { before, changes = [], more, trashed } = one;
   if (trashed) return <p className="review-ask">With a yes it stays in the trash.</p>;
-  if (before === undefined) return <p className="review-ask">All of it is new. Nothing stood there before.</p>;
+  if (before === undefined) return <p className="review-ask">{allIsNew(one)}</p>;
   if (!changes.length) return null;
   return (
     <>

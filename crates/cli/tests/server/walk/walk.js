@@ -665,7 +665,8 @@ async function texts(step) {
       await load(`/pages/reports/${key}`);
       const words = await read();
       is(`${key} in the text`, line(words, "state:", state) && line(words, body));
-      is(`${key} on the page: ${belowTitle().slice(0, 200)}`, text().includes(body) && text().includes(says));
+      // Its text and what was said about it come a moment after the page.
+      await until(`${key} on the page, with “${says}”`, () => text().includes(body) && text().includes(says));
     }
   });
   await step("the agents and what they work on are the same", async () => {
@@ -1760,7 +1761,7 @@ async function today(step) {
   await step("what waits for this person and what is new stand apart", async () => {
     await load("/");
     await until("the draft", () => row(WAITS, "May"));
-    await until("who made it, and what it is", () => ["writer", "a new page"].every((words) => line_(row(WAITS, "May")).includes(words)));
+    await until("who made it, and what it is", () => ["writer finished it", "goes to Reports / May"].every((words) => line_(row(WAITS, "May")).includes(words)));
     is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && ["writer asks you something", "Waits for your answer"].every((words) => line_(row(WAITS, "North")).includes(words)));
     is("how many, here and at the side", region("2 things wait for you") && all("#side a").some((it) => it.textContent === "Today2 wait for you"));
     is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("Made the page") && / ago$|, just now$/.test(row(NEW, name).textContent.trim())));
@@ -1908,7 +1909,7 @@ async function today(step) {
     changed.artifact._artifact.from_file = { ...stored.value._artifact.from_file, sha256: hash };
     await push(rule.value._folder.kept_by, [changed]);
     await load("/today");
-    await until("Today", () => row(WAITS, "The list a")?.textContent.includes("other words"));
+    await until("Today", () => row(WAITS, "The list a")?.textContent.includes("It changed in the folder shop, after a yes. Other words"));
     await load("/journal");
     const [first] = await until("the journal", () => lines().length && lines());
     is(`the journal: ${first.textContent}`, first.textContent.includes("The list a changed in the folder shop") && !first.textContent.includes("You"));

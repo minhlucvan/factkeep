@@ -118,6 +118,11 @@ At the end of the line of each value SHALL stand who wrote it and when, and a pr
 - **WHEN** Ana presses the supplier of a variety
 - **THEN** the page of the supplier opens. The pen beside the value changes it, and a reader has the link and no pen
 
+#### Scenario: A property leads to several pages
+- **GIVEN** a page that rests on Ardent Cells, Lowfield Sensors, Kiteline Cases and Marlow Cartons
+- **WHEN** Ana opens it, on a wide screen, on a phone, or beside a table
+- **THEN** each name stands in one piece with its comma, and one that does not fit goes to the next line as a whole. A name breaks only between its words
+
 #### Scenario: The name of a property has what one can do with it
 - **WHEN** Ana presses the name "Stock"
 - **THEN** a small window has the name to write in, "Where it comes from" and "Take off". It says that a new name holds for all pages of the place. A name that is taken is refused with the reason, Escape leaves the name as it was, and to take off can be undone

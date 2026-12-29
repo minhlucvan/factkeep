@@ -2,7 +2,7 @@ import type { AgentAsks, Alike, Comparison, Doubt, Few, JournalEntry, MyTasks, N
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
-import type { Both, DayRow } from "./rows.ts";
+import { inSentences, isDraft, type Both, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, or a step of work that is theirs. */
@@ -68,15 +68,29 @@ export const hidesMore = ({ changes = [], more }: Pick<WaitingOne, "changes" | "
 const SAID_ELSEWHERE = ["title", "sources", "evidence", "status", "known by"];
 export const withoutSaid = <One extends Partial<Pick<Reviewed, "also">>>(review: One): One => (review.also ? { ...review, also: review.also.filter(({ name }) => !SAID_ELSEWHERE.includes(name)) } : review);
 
-/** The first thing that a yes changes, short enough for one line. */
+/** Whether nothing stood there before. That no version is approved does not say so. A draft is no page until a yes puts it
+ * somewhere, and it never goes where one stands. */
+const isNewPage = ({ key, version }: PageAt): boolean => version === 1 || isDraft(key);
+
+/** What stands above all of a text, if there is no approved version to compare it with. */
+export const allIsNew = (one: PageAt): string =>
+  isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
+
+/** The first thing that is not as it was approved, short enough for one line. Nothing if no version was. */
 export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {
   const [first] = changes;
-  if (before === undefined) return "a new page";
-  if (!first) return undefined;
+  if (before === undefined || !first) return undefined;
   const rest = changes.length - 1 + more;
-  const said = first.property === undefined ? "other words" : first.before === undefined ? `${first.property}: ${first.after ?? ""}` : first.after === undefined ? `${first.property} goes away` : `${first.before} → ${first.after}`;
+  const said = first.property === undefined ? "Other words" : first.before === undefined ? `${first.property}: ${first.after ?? ""}` : first.after === undefined ? `${first.property} goes away` : `${first.before} → ${first.after}`;
   const short = [...said].length > 60 ? `${first.property ?? "The text"} is another` : said;
   return rest ? `${short}, and ${rest} more` : short;
+}
+
+/** What stands below the name in its row. What changes comes a moment later, so it is only added: why this waits, and where
+ * it goes, stays under the eyes of who reads it. */
+export function inRow(says: string, known: WaitingOne | undefined): string {
+  const change = known && !known.trashed ? changeInShort(known) : undefined;
+  return change === undefined ? says : inSentences([says, change]);
 }
 
 /** What a person did with one of them. */

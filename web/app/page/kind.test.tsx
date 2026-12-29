@@ -80,3 +80,15 @@ test("the pages that lead here stand below what people call them, and it says if
   expect(html).toContain('href="/pages/teas/zhu"');
   expect(shown(<PagesThatLead all={[]} />)).toBe("");
 });
+
+// Scenario: web-pages: A property leads to several pages
+test("each of several links stands in one piece, with the comma behind it", () => {
+  const words = ["[[a]]", "[[b]]"];
+  const links = { "[[a]]": { to: "suppliers/ardent", title: "Ardent Cells" }, "[[b]]": { to: "suppliers/lowfield", title: "Lowfield Sensors" } };
+  const list = [{ name: "rests_on", called: "Rests on", held: words }] as unknown as OneProperty[];
+  for (const writes of [true, false]) {
+    const html = shown(<Properties page={{ ...page(list), links, writes } as never} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+    // The row lays out what stands right in it side by side, so all of them are one thing there.
+    expect(html).toMatch(/<span class="value"><span class="leads"><span><a [^>]*><bdi>Ardent Cells<\/bdi><\/a>,<\/span> <span><a [^>]*><bdi>Lowfield Sensors<\/bdi><\/a><\/span><\/span>/);
+  }
+});

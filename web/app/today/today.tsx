@@ -15,7 +15,7 @@ import { acceptedBy, ALIKE, BEGINNING, DOUBTS, INBOX, minutesAhead, myTasks, one
 import { dayName, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, isTakenFor, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
+import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { asksOf, needed } from "../waits.ts";
@@ -330,7 +330,6 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
   const { name, look, who, says } = useRowOf(thing);
   const { href, onOpen } = link(`/today?go=${encodeURIComponent(thing.id)}`);
   const at = Date.parse(thing.at);
-  const change = known && changeInShort(known);
   return (
     <li>
       <Tile look={look} />
@@ -341,7 +340,7 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
           </a>
         </b>
         <small>
-          <bdi>{thing.is === "alike" ? `${whoDid(who, me.name)}, in ${says}` : change ? `${whoDid(who, me.name)}, ${change}` : says}</bdi>
+          <bdi>{thing.is === "alike" ? `${whoDid(who, me.name)}, in ${says}` : inRow(says, known)}</bdi>
         </small>
       </div>
       {thing.tag && <Label tone={thing.is === "ask" ? "blue" : "orange"}>{thing.tag}</Label>}

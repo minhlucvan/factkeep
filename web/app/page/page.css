@@ -54,10 +54,35 @@
   min-width: 0;
   padding-inline-end: 4px;
 }
-.prop > .value > a {
-  margin-inline: 8px 0;
+/* Several links are read like words: one that does not fit goes to the next line as a whole, and a name breaks only between
+   its words. Only a word longer than the line is cut. */
+.prop > .value:has(> .leads) {
+  flex-wrap: wrap;
+  padding: 0;
 }
-.prop > .value > a,
+.prop > .value > .leads {
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: 8px;
+  overflow-wrap: break-word;
+}
+/* The pen stays beside them, and who wrote it goes below if there is no room for both. */
+.prop > .value > .leads:has(+ .held) {
+  max-width: calc(100% - 44px);
+}
+.prop > .value > .leads + .held {
+  min-width: 0;
+}
+.prop > .value > .leads > span {
+  display: inline-block;
+  max-width: 100%;
+  padding-block: 5px;
+}
+.prop > .value > .leads a {
+  display: inline;
+  overflow-wrap: break-word;
+}
+.prop > .value > .leads a,
 .menu.note a {
   color: var(--act);
 }

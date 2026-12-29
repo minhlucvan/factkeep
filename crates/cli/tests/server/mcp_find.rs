@@ -121,9 +121,22 @@ fn the_index_says_which_facts_fit() {
     fill(&server, &ana);
     assert_eq!(keys(&find(&server, &ana, "steep")), ["teas/oak"]);
     // Nobody but this server writes there. A line that says something else shows who answered.
-    let index = rusqlite::Connection::open(folder.path.join("workspaces/acme/index.db")).unwrap();
-    index.busy_timeout(Duration::from_secs(5)).unwrap();
-    let changed = index.execute("UPDATE says SET says = 'zebra' WHERE says LIKE '%steep%'", []).unwrap();
+    // A server that has much to do answers the first question before its index is there, and puts it there as one file.
+    let file = folder.path.join("workspaces/acme/index.db");
+    let change = || {
+        let index =
+            rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        index.busy_timeout(Duration::from_secs(5))?;
+        index.execute("UPDATE says SET says = 'zebra' WHERE says LIKE '%steep%'", [])
+    };
+    let end = Instant::now() + WAIT;
+    let changed = loop {
+        match change() {
+            Ok(changed) if changed > 0 => break changed,
+            other => assert!(Instant::now() < end, "the index never came: {other:?}"),
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
     assert_eq!(changed, 1);
     assert_eq!(keys(&find(&server, &ana, "zebra")), ["teas/oak"]);
 }
