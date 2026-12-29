@@ -15,10 +15,33 @@ If a person approved a page and that yes still counts, a request to put the page
 - **WHEN** the agent throws it away again
 - **THEN** there is no new version, and still one line in Today
 
-#### Scenario: A mandate covers the page
-- **GIVEN** a mandate that accepts what agents write there
-- **WHEN** an agent throws away an approved page
-- **THEN** the mandate says nothing about it, and a person is asked
+#### Scenario: A mandate leaves approved pages to a person
+- **GIVEN** a mandate that accepts what agents write in a folder, and not what people approved
+- **WHEN** an agent throws away an approved page there
+- **THEN** the page stays, and a person is asked as without a mandate
+
+### Requirement: A person can leave the trash to agents
+Who may approve SHALL be able to say, with a mandate for a place that also covers what people approved, that agents throw away approved pages there without asking. The sentence that a person says yes to MUST name the trash. Such a page SHALL count as a change that the mandate accepted, with its limits, its checks and the way to take it back. What a person said no to MUST NOT go by a mandate as long as its words are the same. What a person threw away MUST NOT come back by a mandate.
+
+#### Scenario: A mandate lets approved pages go
+- **GIVEN** a mandate for a folder that also covers what people approved
+- **WHEN** an agent throws away an approved page there
+- **THEN** the page is in the trash at once, the answer says that nothing waits, Today asks nothing, and the page stands with what the mandate accepted
+
+#### Scenario: A person takes it back
+- **GIVEN** an approved page that went into the trash by a mandate
+- **WHEN** a person takes that back
+- **THEN** the page stands there again with its words, and counts as approved
+
+#### Scenario: The mandate has no room left
+- **GIVEN** a mandate for a folder that also covers what people approved, for one change a day
+- **WHEN** an agent throws away two approved pages there in one step
+- **THEN** one is in the trash, and the other stays until a person says yes
+
+#### Scenario: A person said no before
+- **GIVEN** an approved page that a person kept with a no, and a mandate given after that for its folder, which also covers what people approved
+- **WHEN** an agent throws the page away again
+- **THEN** the page stays, and a person is asked
 
 #### Scenario: A folder with both kinds
 - **GIVEN** a folder with an approved page, one that nobody approved, and one that already waits

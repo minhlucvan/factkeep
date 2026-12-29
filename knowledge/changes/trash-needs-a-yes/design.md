@@ -35,6 +35,14 @@ A no needs no reason, and then it only ends the question. A no with words sends 
 
 A decision about a version with a mark is written in this way only. If a program writes one as a plain fact, it is refused, because the page would not follow.
 
+## A mandate for the trash
+
+To wait for a yes is how a space begins. A person who may approve can say otherwise for a place, with a mandate that has `over_people`. There is no new setting: `over_people` already means what people approved, and its sentence now names the trash too.
+
+`by_mandates` sees the write that asks, and judges what the author wants: the same page in the trash. If the mandates accept that, this page is written in place of the question, with the ruling, in the same commit. So there is no moment in between, and all that reads rulings works as it is: the limits, the list below "Went without you", the samples, the corrections and the way back. If they do not accept it, the question is written and no ruling, as if there were no mandate. The reason, such as a day that is full, is then not said.
+
+Pages below `policies` and the other places that give power are never covered. A page that a person kept with a no goes to a person again as long as its words are the same.
+
 ## What it costs
 
 - The page gets a new version when somebody asks and another one with the answer. What rests on the page shows that it has a newer version, as with each change that an agent suggests. Its words are the same.

@@ -13,6 +13,7 @@ The lead of the release put this question to the owner on 30 December 2026: "Sho
 - **A page without a yes** goes at once, for everybody, as before.
 - **Coming back:** what a person put into the trash comes out of it by an agent only with a yes. What an agent put there comes back at once.
 - **A folder with both kinds:** the approved pages wait, the others go, and the answer says which wait.
+- **A person can say otherwise for a place.** With a mandate that also covers what people approved, agents throw away approved pages there at once, and a person can take that back. The wait is how a space begins, and no rule that people have to keep. The lead asked for this after words of the owner on the same day: people shape the space and how they work in it.
 
 ## Capabilities
 

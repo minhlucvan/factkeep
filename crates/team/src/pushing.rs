@@ -548,6 +548,14 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
+        // A mandate can have let some of them go.
+        let now = if waits.is_empty() {
+            BTreeMap::new()
+        } else {
+            self.newest(waits.iter().cloned().collect()).await?
+        };
+        let still = |key: &Key| now.get(key).is_none_or(|page| Artifact::asks(&page.fact).is_some());
+        let waits = waits.into_iter().filter(still).collect();
         Ok(Some(Pushed {
             unseen: Vec::new(),
             written,

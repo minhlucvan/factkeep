@@ -9,7 +9,8 @@ use factkeep_contract::{
     Act, Artifact, Asks, Dependency, Expected, Fact, Kind, Review, Status, Store, StoreError, Version, Write,
 };
 use factkeep_team::shapes::{
-    Decided, Did, Journal, JournalAsk, Judge, Judged, Made, NeedsYes, Push, Pushed, Role, SeenBy, Wants, Who,
+    AcceptedAsk, Decided, Did, Journal, JournalAsk, Judge, Judged, Made, NeedsYes, Push, Pushed, Role,
+    SeenBy, UndoMandate, Wants, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -31,6 +32,11 @@ over_both! {
     nobody_writes_the_mark
     the_journal_tells_both_apart
     the_signature_of_a_step_answers_too
+    a_mandate_leaves_what_people_approved
+    a_mandate_over_people_lets_it_go
+    it_comes_back_with_its_yes
+    a_full_mandate_leaves_the_rest_to_a_person
+    what_a_person_kept_is_asked_again
 }
 
 fn bo() -> Who {
@@ -410,4 +416,100 @@ fn what_an_agent_cannot_throw_away_it_cannot_ask_for() {
     let refused = world.push(&writer(), &push).unwrap_err();
     assert!(matches!(refused, Error::Store(StoreError::NotAllowed(_))), "{refused:?}");
     assert_eq!(world.last(), before);
+}
+
+/// Ana lets agents change what is below `teas`, with these limits beside.
+fn give<S: Store>(world: &World<S>, more: &serde_json::Value) {
+    let mut terms =
+        json!({"covers": {"scope": "teas", "from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    for (name, value) in more.as_object().unwrap() {
+        terms[name] = value.clone();
+    }
+    let fact = Fact::new(common::mandate(&terms), Kind::Asserted, Status::Proposed);
+    let expected = vec![Expected { key: key("mandates/teas"), version: None }];
+    block_on(world.team.write(&writer(), vec![Write::new(key("mandates/teas"), fact)], expected)).unwrap();
+    world.judge("mandates/teas", 1, Act::Approve);
+}
+
+fn accepted<S: Store>(world: &World<S>) -> Vec<Dependency> {
+    let ask = AcceptedAsk { mandate: key("mandates/teas"), since: None };
+    let list = block_on(world.team.accepted(&ana(), &ask)).unwrap();
+    list.accepted.into_iter().map(|one| one.what).collect()
+}
+
+/// Scenario: approved-trash: A mandate leaves approved pages to a person
+fn a_mandate_leaves_what_people_approved<S: Store>(world: World<S>) {
+    a_shop(&world);
+    give(&world, &json!({}));
+    let done = turn(&world, &writer(), "teas/green", true);
+    assert_eq!(done.waits, [key("teas/green")]);
+    assert_eq!(waits(&world), [(at("teas/green", 2), Some(Asks::Trash))]);
+    assert_eq!(accepted(&world), []);
+}
+
+/// Scenario: approved-trash: A mandate lets approved pages go
+fn a_mandate_over_people_lets_it_go<S: Store>(world: World<S>) {
+    // By both doors.
+    a_shop(&world);
+    write(&world, &writer(), "teas/black", "Strong");
+    world.judge("teas/black", 1, Act::Approve);
+    give(&world, &json!({"over_people": true}));
+    let done = turn(&world, &writer(), "teas/green", true);
+    assert_eq!((done.written, done.waits), (vec![at("teas/green", 2)], vec![]));
+    let Made { key: black, saw, artifact: page } = turned(&world, "teas/black", true);
+    let fact = Fact::new(page, Kind::Derived, Status::Proposed);
+    let expected = vec![Expected { key: black.clone(), version: saw }];
+    block_on(world.team.write(&writer(), vec![Write::new(black, fact)], expected)).unwrap();
+    for name in ["teas/green", "teas/black"] {
+        let page = artifact(&world, name);
+        assert_eq!((page.trashed, page.asks), (true, None), "{name}");
+    }
+    assert_eq!(waits(&world), []);
+    let mut went = accepted(&world);
+    went.sort_by(|one, other| one.key.cmp(&other.key));
+    assert_eq!(went, [at("teas/black", 2), at("teas/green", 2)]);
+}
+
+/// Scenario: approved-trash: A person takes it back
+fn it_comes_back_with_its_yes<S: Store>(world: World<S>) {
+    a_shop(&world);
+    give(&world, &json!({"over_people": true}));
+    turn(&world, &writer(), "teas/green", true);
+    let ask = |saw, yes| UndoMandate {
+        mandate: key("mandates/teas"),
+        since: None,
+        only: Some(at("teas/green", 2)),
+        why: "We sell it".into(),
+        yes,
+        saw,
+    };
+    let upto = block_on(world.team.undo(&ana(), &ask(None, false))).unwrap().upto;
+    assert!(block_on(world.team.undo(&ana(), &ask(Some(upto), true))).unwrap().done);
+    assert!(!artifact(&world, "teas/green").trashed);
+    assert_eq!(words(&world, "teas/green"), "Mild");
+    assert!(is_approved(&world, "teas/green"));
+    assert_eq!(waits(&world), []);
+}
+
+/// Scenario: approved-trash: The mandate has no room left
+fn a_full_mandate_leaves_the_rest_to_a_person<S: Store>(world: World<S>) {
+    a_shop(&world);
+    world.judge("teas/new", 1, Act::Approve);
+    give(&world, &json!({"over_people": true, "per_day": 1}));
+    let artifacts = vec![turned(&world, "teas/green", true), turned(&world, "teas/new", true)];
+    let done = world.push(&writer(), &Push { artifacts, ..nothing(None) }).unwrap();
+    assert_eq!(done.waits, [key("teas/new")]);
+    assert!(artifact(&world, "teas/green").trashed && !artifact(&world, "teas/new").trashed);
+    assert_eq!(waits(&world), [(at("teas/new", 2), Some(Asks::Trash))]);
+}
+
+/// Scenario: approved-trash: A person said no before
+fn what_a_person_kept_is_asked_again<S: Store>(world: World<S>) {
+    a_shop(&world);
+    turn(&world, &writer(), "teas/green", true);
+    say(&world, &ana(), at("teas/green", 2), Act::Refuse).unwrap();
+    give(&world, &json!({"over_people": true}));
+    let done = turn(&world, &writer(), "teas/green", true);
+    assert_eq!(done.waits, [key("teas/green")]);
+    assert_eq!(waits(&world), [(at("teas/green", 4), Some(Asks::Trash))]);
 }

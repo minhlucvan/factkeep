@@ -11,6 +11,8 @@
 - [x] 2.2 The answer of a person writes the page and the decision
 - [x] 2.3 Today, the journal, mandates and the signature of a step know the question
 
+- [x] 2.4 A mandate with `over_people` lets an approved page go at once, with its limits and the way back
+
 ## 3. Around it
 
 - [x] 3.1 The actions for a page and for a folder say what waits, and the list of policies and the page show it
