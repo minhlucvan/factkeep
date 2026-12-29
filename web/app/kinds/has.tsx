@@ -156,7 +156,7 @@ function Pick({ sign, kind, name, isChosen, onPick }: { sign?: Parameters<typeof
 
 function Choices({ one, onKeep }: { one: KindProperty; onKeep: (words: string[]) => void }) {
   const now = (one.choices ?? []).filter(({ removed }) => !removed).map(({ word }) => word);
-  return <Line name="What there is to choose from" hint="for sale, tested, sold out" was={now.join(", ")} onKeep={(words) => (onKeep([...new Set(words.split(/[,\n]/).map((word) => word.trim()).filter(Boolean))]), true)} />;
+  return <Line name="The words to choose" hint="for sale, tested, sold out" was={now.join(", ")} onKeep={(words) => (onKeep([...new Set(words.split(/[,\n]/).map((word) => word.trim()).filter(Boolean))]), true)} />;
 }
 
 function Limits({ one, onKeep }: { one: KindProperty; onKeep: (limits: { min?: number; max?: number }) => void }) {

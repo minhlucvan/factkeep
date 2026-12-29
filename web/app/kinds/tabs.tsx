@@ -34,7 +34,7 @@ function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly 
   const own = { kind, all, acts, writes: writes && !kind.problem };
   return (
     <section className="kind" aria-label={`The kind ${kindName(kind.name)}`}>
-      <p className="soft kind-from">
+      <p className="soft kind-origin">
         {[fromWords(kind.from), pagesOf(kind)].filter(Boolean).join(" · ")}
       </p>
       {kind.problem && <p role="alert">What this kind has and does cannot be read: {kind.problem}</p>}
