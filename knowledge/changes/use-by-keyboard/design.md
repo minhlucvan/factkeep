@@ -9,8 +9,9 @@
 | **It never hurries** | An open hint waits until a key. Without the hint a chain would need a limit in time, and beginners lose there |
 | **It forgets when one turns away** | `Esc`, a click, writing, another page or another window end an open chain, and nothing is done. Otherwise the next letter would do something that nobody expects |
 | **It never punishes** | A key that leads nowhere does nothing, and the hint stays and says so. `Z` takes back what can be taken back |
-| **It answers** | One line at the foot says what was done and that `Z` takes it back. A key that does nothing here says so, and names `⌘K` |
-| **It keeps the view clean** | No button and no list shows a key. They stand in `⌘K` and in the hint. Who does one thing three times with the mouse sees its key once, at the foot, and never again |
+| **It answers** | The bar at the top says what was done, with a button to take it back. A key that does nothing here says so, and names the panel of keys |
+| **It keeps the view clean** | No button and no list shows a key. They stand in `⌘K`, in the hint and in the panel. Who does one thing three times with the mouse sees its key once, at the top, and never again |
+| **It needs no key** | Each command has something to click |
 | **It is one language** | First what to do, then with what. Who knows `A` `P` for a page guesses `A` `T` for a task |
 | **Nothing jumps** | After `Esc`, or when an entry goes away, the keyboard is where one expects it |
 
@@ -22,7 +23,8 @@ The first letter means one thing wherever it works. `Y`, `N`, `B`, `L` and `Z` a
 
 | Key | Does | |
 | --- | --- | --- |
-| `⌘K`, `?` | open the box: what works with the thing in front, then what works anywhere, then pages | step 1 |
+| `⌘K` | opens the box: what works with the thing in front, then what works anywhere, then pages | step 1 |
+| `?` | opens and closes the panel of keys | 1 |
 | `Tab` `⇧Tab`, or `→` `←` | go to the next area, or the one before | 1 |
 | `↑` `↓` or `J` `K` | moves inside the area | 1, 2 |
 | `Enter`, `O`, `Esc` | opens or presses what is marked, opens beside, goes back to where one was | 1, 2 |
@@ -56,23 +58,49 @@ This changes what `Tab` does today, where it goes through every button. The walk
 
 ## The box
 
-`⌘K` and `?` open the same one. It shows three parts: what works with the thing in front, with its name; what works anywhere; and pages. Each command shows its key. It also finds commands by the words that people use, such as "help", "undo" and "keys".
+`⌘K` opens it. It shows three parts: what works with the thing in front, with its name; what works anywhere; and pages. Each command shows its key. It also finds commands by everyday words, such as "help", "undo", "approve", "refuse" and "new". They stand in `also` in the list.
 
 Two faults came up when the playable page was made, and each has a scenario: after the box closed, the keyboard was still in its field, so every key was dead. And what was chosen read the words of the box after it was gone.
 
-## The line at the foot
+## The panel of keys
 
-It says what was done, for about four seconds, and it is a message for a screen reader too. That `Z` takes it back can be pressed as well. **The word about a yes or a no stays when the next key does nothing,** because else nobody notices a yes by mistake.
+`?` or a small button "Keys" at the top opens it, and the same closes it. It stands at the bottom, three lines high, and makes the page above it smaller. It covers nothing, and **it stays open while one works.** Whether it is open is kept in this browser, as light and dark are.
 
-In a try of the playable page, someone typed "why" without a cursor in a text, and the `y` approved a price. One press for a yes is what the owner wants, so the line and `Z` have to be good enough to notice it. If people still approve by mistake when five of them try it (task 4.3), the owner decides again.
+| Part | Has |
+| --- | --- |
+| On this page | what works with the thing in front |
+| The same everywhere | move, open or confirm, back or cancel, next area, look inside, take back, find |
+| Go to, Add | the second keys of `G` and `A` |
+
+- Each row can be clicked and does what it says.
+- The key that was pressed lights up. Keys that one has used stay marked, so one sees what is still new.
+- Arrows stand first. `J` and `K` are named as others for them.
+- While one writes, it shows only `Esc` and the key that sends.
+- An open chain is shown in the panel if it is open, and in the hint if it is not. Never in both.
+- At 375 pixels it is one line that one can move sideways.
+
+## The answer at the top
+
+It stands in the bar at the top and covers no text. It is a message for a screen reader too. "Take back" in it is a button, and `Z` does the same, as does `⌘Z` outside of a text. Inside a text `⌘Z` belongs to the text. **The word about a yes or a no stays when the next key does nothing,** because else nobody notices a yes by mistake.
+
+## Typing without a cursor
+
+In a try of the playable page, someone typed "why" where no text was, and the `y` approved a price. One press for a yes is what the owner wants, so the letters around it say whether it was meant:
+
+- **A letter that does nothing here pauses all letters** until none came for 0.6 seconds. So in "why" the `w` stops the `y`.
+- **A yes, a no or a "later" counts only after 0.7 seconds, or with the next key that has a use.** If a letter without a use comes before that, as in "yes", nothing is decided, and the app says so.
+
+On the screen the entry goes at once, so nobody waits. Only the request to the server waits. The other way, to send it at once and take it back, is worse: an agent or a synced file could follow the yes in between, and the journal would keep a yes and its end that nobody meant. Who leaves the page in this time meant the yes, so it is sent then. If the server refuses it, the entry comes back with the reason, as today.
+
+The two times are first guesses. Task 4.3 tries them with five people.
 
 ## Writing
 
-Only a cursor in a text means writing. The top says "Writing. Esc when done", and the lists step back. `Esc` never loses a word: a comment or a reason that was not sent stays in its field as a draft, and the app does not say "Saved" about it. Each field to send something has a button that sends it.
+Only a cursor in a text means writing. The top says "Writing. Esc when done", and the lists step back. `Esc` never loses a word: a comment or a reason that was not sent stays in its field as a draft, and the page says "Not sent yet" there, and not "Saved". Each field to send something has a button that sends it.
 
 ## One list
 
-`doable.ts` holds six things with a name, a sign and a role. The list becomes one file of data, `web/app/commands.json`, that the web app and the server both read. The box, the hint and the keys come from it, and there is no second one beside it.
+`doable.ts` holds six things with a name, a sign and a role. The list becomes one file of data, `web/app/commands.json`, that the web app and the server both read. The box, the hint, the panel and the keys come from it, and there is no second one beside it.
 
 | Field | Says |
 | --- | --- |
@@ -150,7 +178,8 @@ The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 sho
 | Way | Why not |
 | --- | --- |
 | Modes, as in Vim | One has to know in which mode one is, and a wrong guess writes into a page or loses words. We have only writing and not writing, and the cursor and the top show which |
-| Keys written on buttons, or a sheet of all keys | The owner wants a clean view. The box and the hint say the same when one asks |
+| Keys written on buttons | The owner wants a clean view. The panel, the box and the hint say the same when one asks |
+| A sheet of all keys above the page | One has to close it to try a key, and has forgotten it by then. The panel stays open |
 | Only a better `⌘K` | Good to find a command, slow to use one a hundred times. It is our first step, and not the last |
 | Numbers before a key, as `3J` | Few people use them, and `⌘K` finds what is far away |
 | A macro as recorded presses | It breaks with the first changed page, and could press a yes |
@@ -158,9 +187,9 @@ The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 sho
 
 ## Risks
 
-- [A letter pressed by mistake does something] → what a single key does can be taken back or only opens something. All else is `careful` or asks
+- [A letter pressed by mistake does something] → see [Typing without a cursor](#typing-without-a-cursor). What a single key does can be taken back or only opens something. All else is `careful` or asks
 - [Too many keys] → a new key needs a place in the table above and a word of the owner. `⌘K` has the rest
 - [`Tab` surprises people who know it from other pages] → see [Areas](#areas), and the try with five people
-- [Nobody finds `⌘K`, because no button shows it] → the first key that does nothing names it, and the button "Find" says it to whoever points at it
+- [Nobody finds `⌘K`, because no button shows it] → the panel has it, and "Keys" stands at the top where one can see it
 - [The hint covers what one reads] → it stands at the lower edge, and at 375 pixels it is one line
 - [Other changes touch the same files] → `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window`

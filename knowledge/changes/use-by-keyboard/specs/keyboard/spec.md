@@ -4,12 +4,12 @@
 
 ### Requirement: One list of commands
 
-The keys, the box to find and the hint SHALL come from one list. A key that the list does not name MUST do nothing. No button and no list SHALL show a key.
+The keys, the box to find, the hint and the panel of keys SHALL come from one list. A key that the list does not name MUST do nothing. Each command SHALL also have something to click. Outside of the box, the hint and the panel, no button and no list SHALL show a key.
 
 #### Scenario: The list of keys is right
 
-- **WHEN** a person presses `?`, with the side list shown or hidden
-- **THEN** the box to find opens, and each command that works at this place stands there with its key, and no other
+- **WHEN** a person presses `?` or the button for the keys, with the side list shown or hidden
+- **THEN** the panel of keys opens, and each key that works at this place stands there with what it does, and no other
 
 #### Scenario: Two commands want one key
 
@@ -37,6 +37,26 @@ A person SHALL be able to do each thing that the page in front can do with the b
 - **WHEN** the box is closed and the pages move
 - **THEN** both pages are at that place
 
+#### Scenario: Everyday words
+
+- **WHEN** a person types "help", "undo", "approve", "refuse" or "new" into the box
+- **THEN** the command that does this stands there, if it works at this place
+
+### Requirement: A panel of keys that stays
+
+The panel of keys SHALL stay open while a person works, until they close it, and MUST cover nothing of the page. It SHALL follow the place where the person is, show the key that was pressed, and do what a row says when someone clicks it. While someone writes, it SHALL show only how to end that and how to send.
+
+#### Scenario: Learning while one works
+
+- **GIVEN** a person at Today with the panel open
+- **WHEN** they press a key that the panel shows, and go on to the tasks
+- **THEN** the key lit up as it did its work, and the panel is still open and shows what works at the tasks
+
+#### Scenario: Nothing is behind the panel
+
+- **WHEN** the panel is open and a person moves to the last entry of a long list, also at 375 pixels
+- **THEN** the whole entry can be seen above the panel
+
 ### Requirement: Areas
 
 `Tab` SHALL go to the next area and `Tab` with Shift to the one before: the side list, the list, the open page. The arrow keys SHALL reach each control of an area. At the last area `Tab` MUST leave the app as in any page. In a text, a table, a drawing, a menu and a dialog these keys MUST keep their own use.
@@ -54,18 +74,33 @@ A person SHALL be able to do each thing that the page in front can do with the b
 
 ### Requirement: Each press gets an answer
 
-A line at the foot SHALL say what a command did, and that `Z` takes it back where it can. A letter that does nothing at this place SHALL be answered with that, and with the way to the box. A screen reader SHALL be told the same.
+The app SHALL say what a command did, at a place that covers no text, with a button that takes it back where that can be done. Outside of a text, `Z` and the key for undo of the system SHALL do the same as this button. A letter that does nothing at this place SHALL be answered with that, and with the way to the keys. A screen reader SHALL be told the same.
 
 #### Scenario: A key without a use
 
 - **WHEN** a person at Today presses a letter that no command has there
-- **THEN** nothing changes, and the line says so and names the box to find
+- **THEN** nothing changes, and the app says so and names the panel of keys
 
-#### Scenario: A yes by mistake
+#### Scenario: Taking back with the mouse
 
-- **GIVEN** a person who typed "why" at Today, without a cursor in a text
-- **WHEN** the `y` gave a yes, and other keys after it did nothing
-- **THEN** the line still says what was approved, and `Z` takes it back
+- **GIVEN** a person who gave a yes
+- **WHEN** they press the button to take it back
+- **THEN** the entry waits again, as with `Z`
+
+### Requirement: Typing without a cursor decides nothing
+
+When a letter without a use at this place comes, all letters MUST do nothing until none came for a moment. A yes, a no or a "later" that came right before such a letter MUST NOT reach the server, and the app SHALL say that nothing was decided. One that was meant MUST reach it, also when the person leaves the page at once.
+
+#### Scenario: A word at the wrong place
+
+- **GIVEN** a person at Today, without a cursor in a text
+- **WHEN** they type "why", or "yes"
+- **THEN** nothing is decided, the journal has nothing about it, and the app says that no text was open
+
+#### Scenario: Several in a row
+
+- **WHEN** a person presses the key for a yes three times quickly, and closes the tab
+- **THEN** the three are approved
 
 ### Requirement: Writing is seen and never lost
 
@@ -75,7 +110,7 @@ The app SHALL be in one of two states: writing, when a cursor is in a text, or n
 
 - **GIVEN** a person who said no and typed half of the reason
 - **WHEN** they press `Esc`, and then say no again
-- **THEN** the half is still there, and the app did not say that it was saved or sent
+- **THEN** the half is still there, and the page said that it was not sent yet
 
 ### Requirement: Looking changes nothing
 

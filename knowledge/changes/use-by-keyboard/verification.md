@@ -45,5 +45,5 @@ FAIL  web keys: a second listener for the whole page takes letters from whoever 
 
 - `cargo xtask verify`: the check of everything runs when the branches are joined.
 - Vietnamese and Japanese with a real input method, VoiceOver, and a real keyboard without Latin letters. The rules for them have only tests with invented presses.
-- The scenarios for areas, the box, the line at the foot, writing and looking. Nothing of them is built.
+- The scenarios for areas, the box, the panel of keys, the answer to each press, typing without a cursor, writing and looking. Nothing of them is built.
 - The setting that turns single letters off is not there yet (task 2.5). The listener already obeys it.

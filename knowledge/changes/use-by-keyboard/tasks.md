@@ -11,18 +11,19 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 
 ## 2. Begin, and one key
 
-- [ ] 2.1 `⌘K` and `?` open one box: what works here, what works anywhere, pages. After it closes, the keys work, and what was chosen does not read the box. No other place shows a key
+- [ ] 2.1 `⌘K` opens one box: what works here, what works anywhere, pages, also by everyday words. After it closes, the keys work, and what was chosen does not read the box. Each command also has something to click
 - [ ] 2.2 Areas, with `Tab` and arrows. **Needs the word of the owner about `Tab`,** because a walk holds the order of today. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
-- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`
-- [ ] 2.5 The setting that turns letters off. The sheet "Keys to know" goes, once the box says the same
+- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing
+- [ ] 2.5 The setting that turns letters off.
 - [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
 - [ ] 2.7 `Space` to look, held or pressed
+- [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
 
 ## 3. Chains
 
 - [ ] 3.1 `G`, `A`, `M` and `S`, with the hint, and all that ends an open chain
-- [ ] 3.2 The line at the foot: what was done, `Z`, a key that does nothing, and the one word about a key after the third use of the mouse
+- [ ] 3.2 The answer at the top: what was done, the button and `Z` or `⌘Z` to take it back, a key that does nothing, and the one word about a key after the third use of the mouse
 
 ## 4. Agents and the film
 

@@ -10,25 +10,26 @@ The owner asked on 29 December 2026 that a person can use the app and the web wi
 
 - **Reaching is not using.** From Today to the third task takes many presses of Tab. No key goes to a place, along a list, or does the main thing of a page.
 - **`⌘K` knows six things.** Rename, move, duplicate, open beside, comment and answer are only in menus.
-- **Nothing teaches the keys.** The sheet behind `?` is written by hand, has seven rows, and leaves out those of Today. It seems to stay shut while the side list is hidden, because its listener lives there. Not tried yet.
+- **Nothing teaches the keys.** The sheet behind `?` is written by hand, has seven rows, and leaves out those of Today. It stayed shut while the side list was hidden, because its listener lived there.
 - **Eight places listen for keys** on the whole page. They and the sheet can part, and nothing notices.
 - **An agent that sees the app in a browser** has to guess what a button does and which key belongs to it.
 
 ## What Changes
 
-A person climbs four steps, and each one is complete by itself. Nobody has to know the next one.
+**Whoever uses the mouse needs no key.** Each command has something to click, and a key is only a faster way. From there a person climbs four steps, and each one is complete by itself. Nobody has to know the next one.
 
 | Step | A person knows | And can |
 | --- | --- | --- |
 | 1. Begin | `⌘K`, arrows, `Tab`, `Enter`, `Esc` | do everything that the page in front can do, by its name |
-| 2. One key | the key that stands beside each name in `⌘K` | move, open, comment, edit without a menu |
+| 2. One key | the key that stands beside each name in `⌘K` and in the panel of keys | move, open, comment, edit without a menu |
 | 3. Chains | two or three keys in a row, such as `G` `T` for Today, `A` `T` to add a task | go and add anywhere. After the first key, **a hint shows which keys can come next** |
 | 4. Repeat | `.` for the same again, and macros | do a whole round of work with one key |
 
 - **Writing or not, and one sees which.** Only a cursor in a text means writing, and the top says so. There is no other mode. `Esc` leaves the text, and then the keys work.
-- **A clean view.** No button and no list shows a key. Keys stand in `⌘K` and in the hint, and nowhere else.
-- **One list of commands.** The keys, `⌘K`, the hint, `factkeep` and what agents read come from it. `?` opens the same box as `⌘K`, so there is no second list of keys.
-- **Each press gets an answer:** one line at the foot says what was done and that `Z` takes it back, or that the key does nothing here.
+- **A clean view.** No button and no list shows a key. Keys stand in `⌘K`, in the hint, and in a panel that one opens and that stays open while one works.
+- **One list of commands.** The keys, `⌘K`, the hint, the panel of keys, `factkeep` and what agents read come from it.
+- **Each press gets an answer:** the bar at the top says what was done, with a button to take it back, or that the key does nothing here.
+- **Typing without a cursor decides nothing.** Who types a word where no text is, gives no yes with one of its letters.
 - **Macros** record commands and not presses, can be read as a list, and belong to one person. **A macro never gives a yes, sends a task, shares or deletes.** It stops there, and the person presses.
 - **Agents read the same list** as Markdown and JSON, with the call over MCP or in the terminal that does the same. The list gives nobody a right that they do not have.
 - **A film without a mouse.**
@@ -58,7 +59,7 @@ On 29 December 2026, to the question whether steps 1 to 3 go into 0.3 with singl
 2. **`Y` in Today decides with one press,** as in 0.2. `Z` takes it back, and a held key counts once.
 3. **Steps 1 to 3 are in 0.3.** `.` and macros wait for 0.4.
 
-How it looks and feels is designed first, as a page that one can play. **The owner has not said yes to that page yet.** Until then the hint, the line at the foot, the marks in lists and `⌘K` are not built. This plan already follows the page.
+How it looks and feels is designed first, as a page that one can play. **The owner has not said yes to that page yet.** Until then the hint, the panel, the answer at the top, the marks in lists and `⌘K` are not built. This plan already follows the page.
 
 **One thing in it needs the owner's word by itself:** `Tab` goes to the next area, and no more to the next button. The walk `the_keyboard_never_gets_lost` holds the order of today, so it would have to say something else. [Design](design.md#areas) says what makes up for it.
 
