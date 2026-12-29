@@ -126,7 +126,7 @@ const cuts = []; async function quiet(run) { const a = Date.now() / 1000, got = 
 async function picture(to) { fs.writeFileSync(to, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
 
 // ---- The flow ----
-let now = null, face = null; const left = [], pictures = path.join(work, 'stills'), to = arg('to') ?? work, name = id + (DARK ? '-dark' : '');
+let now = null, face = null; const left = [], pictures = path.join(work, 'stills'), to = arg('to') ?? work, name = id + (DARK ? '-dark' : '') + (web ? '-try' : '');
 const o = { world, w, W, st, fr, see, said, isThere, press, mouse, type, key, near, open, quiet, until, log };
 fs.mkdirSync(work + '/run/f', { recursive: true }); for (const f of [pictures, to]) fs.mkdirSync(f, { recursive: true });
 await open('/film-in');

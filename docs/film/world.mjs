@@ -22,6 +22,9 @@ export const AGENTS = {
   stock: 'It answers questions about stock, and checks numbers.',
 };
 
+/** All that the script may do as an agent. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
+const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'brief.suggest'].map(act => '/v1/do/' + act);
+
 export class World {
   constructor({ dir, program, example, port }) { Object.assign(this, { dir, program, example, port, keys: {}, at: `http://127.0.0.1:${port}`, company: dir + '/larkmoor-seeds' }); }
 
@@ -35,6 +38,7 @@ export class World {
 
   /** One question or one act, as the person or the agent `who`. */
   async ask(who, where, body) {
+    if (who !== 'ana' && !AGENT_MAY.includes(where)) throw Error(`the script may not do ${where} as ${who}. It may only write, answer and hand in, as an agent does. What the program says has to come from the program.`);
     const got = await fetch(this.at + where, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${this.keys[who]}`, 'x-factkeep-instance': 'film-' + who, ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
     const said = await got.text();
     if (!got.ok) throw Error(`${who} ${where}: ${got.status} ${said.slice(0, 600)}`);

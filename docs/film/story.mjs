@@ -99,7 +99,7 @@ export const flows = [
 
   { id: 'stale', first: 'You approved it. Then a number changed.', last: 'The page<br>tells you itself.',
     see: 'The order for spring says that 340 g of Black Krim are enough, and Ana has approved it. At night the stock in her folder goes from 340 to 90. In the morning the order says itself that it is out of date.',
-    before: async o => { await o.world.yes(FIRST); await order(o.world); await o.open('/pages/' + ORDERED); await o.see('340 g'); },
+    before: async o => { await o.world.yes(FIRST); await order(o.world); await o.open('/pages/' + ORDERED); await o.see('340 g'); if ((await o.said()).includes('Out of date')) throw Error('the order is out of date before anything changed'); },
     beats: [
       { seconds: 2.8, words: 'Ana approved it: 340 g are enough.',
         play: async o => { await o.w(400); await o.near({ css: 'li', has: '340 g' }, 1.3); await o.w(900); await o.still(); } },
@@ -149,10 +149,10 @@ export const flows = [
       { seconds: 3.6, words: 'The agent answers, and says from where.', face: true, drawing: { file: 'index.html', look: `go('krim');act('cms')` },
         before: async o => {
           const { held } = await o.world.does('stock', 'task.claim', {});
-          await o.world.does('stock', 'task.hand_in', { held, done: true, note: 'From the test of 3 February 2026. 94 of 100 seeds came up.', used: [{ key: FIRST, version: (await o.world.newest(FIRST)).version }] });
-          await o.see('94 of 100');
+          await o.world.does('stock', 'task.hand_in', { held, done: true, note: 'From the test of 3 February 2026. That day stands on this page.', used: [{ key: FIRST, version: (await o.world.newest(FIRST)).version }] });
+          await o.see('From the test of 3 February');
         },
-        play: async o => { await o.near({ css: '.th', has: '94 of 100' }, 1.25); await o.w(900); await o.still(); } },
+        play: async o => { await o.near({ css: '.th', has: 'From the test of 3 February' }, 1.25); await o.w(900); await o.still(); } },
     ] },
 
   { id: 'task', first: 'Who does what this week?', last: 'People and agents.<br>One list.', needs: ['/v1/do/task.change'],

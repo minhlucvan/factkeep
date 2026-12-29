@@ -16,12 +16,14 @@ node docs/film/film.mjs --program target/debug/factkeep --example target/debug/f
 | `--stills` | No film: one picture of each step, in `stills` of the work folder |
 | `--drawings FOLDER` | With `--stills`: a step that the program cannot do yet gets a picture of the design, marked in red |
 | `--practice` | A story that the program cannot play yet is no error |
-| `--web WORKTREE` | The screens built in another worktree, on this program |
+| `--web WORKTREE` | The screens built in another worktree, on this program. The files are called `-try`, because no program is like that. Never use them |
 
 A GIF is at most 2 MB. The program tries fewer colours and fewer pictures a second until it fits, and ends with an error if it does not. Then the story needs less movement.
 
 ## What is played
 
-A script plays the agents: what they say and hand in stands in `story.mjs`. In the story deepagent a real runner starts the agent, gives it the message and ends it at Stop, and "Stopped by you" is its word. The container, the harness and the model are played by the files in `box`. **No real container is stopped there.** The last picture of the GIF says so. Long waits are cut.
+A script plays the agents: what they say and hand in stands in `story.mjs`. It may do nothing else with the login of an agent, and `world.mjs` refuses it. **What the program says comes from the program:** out of date, not taken, waits for you, stopped.
+
+Two things on the picture are not the app: the words around it, and in the story stale the small window with the file. The film draws that window, and changes the real file at the same moment. In the story deepagent a real runner starts the agent, gives it the message and ends it at Stop, and "Stopped by you" is its word. The container, the harness and the model are played by the files in `box`. **No real container is stopped there.** The last picture of the GIF says so. Long waits are cut.
 
 The work folder holds the keys of the invented company. Keep it out of Git.
