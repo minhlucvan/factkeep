@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Column, Held, RowOf } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -6,18 +6,18 @@ import { Label } from "../../design/label.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { isTurned } from "../apart.tsx";
+import { LinkedContext } from "../linked.ts";
 import { toneOf } from "../looks.ts";
 import { useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { calledIn, held, isChoice, isDay, offersOf, said } from "./asked.ts";
+import { Picking } from "./picking.tsx";
+import { isPicked } from "./picks.ts";
 import { leaving, toldBy, type Told } from "./saving.ts";
 
 export type Put = (row: RowOf, column: Column, was: Held, now: Held) => Promise<void>;
 
 const isAsIs = (value: Held | undefined): value is { as_is: string } => typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** What the pages are called to which the values lead. */
-export const LinkedContext = createContext<Readonly<Record<string, string>>>({});
 
 /** Several values in one line, each with its name if it says too little alone. What is plain text becomes one piece, so that the
  * letters stand as close as in the design. */
@@ -113,7 +113,8 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
     setWriting(isOn);
     onEdit?.(isOn);
   };
-  if (isWriting) {
+  const isOffered = isPicked(column);
+  if (isWriting && !isOffered) {
     const end = (back: boolean) => {
       isBack.current = back;
       write(false);
@@ -123,8 +124,11 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
   const set = (now: Held) => void onPut(value, now).then(told.over, (error: unknown) => told.tell(whyOf(error)));
   const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}`;
   const isTick = column.kind === "check" && (value === null || value === "true" || value === "false");
+  // The list stands below the value, which stays where it is.
+  const list = isOffered && isWriting && <Picking column={column} value={value} at={() => button.current} onSave={onPut} onClose={() => write(false)} />;
+  const opens = isOffered ? ({ "aria-haspopup": "dialog", "aria-expanded": isWriting } as const) : {};
   const cell = (
-    <button ref={button} type="button" className="held" aria-label={name} onClick={isTick ? () => set(value === "true" ? "false" : "true") : () => write(true)}>
+    <button ref={button} type="button" className="held" aria-label={name} {...opens} onClick={isTick ? () => set(value === "true" ? "false" : "true") : () => write(true)}>
       {drawn}
     </button>
   );
@@ -132,9 +136,17 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
     return (
       <>
         {link}
-        <button ref={button} type="button" className="held change-it" aria-label={`Change ${calledIn(column)}`} onClick={() => write(true)}>
+        <button ref={button} type="button" className="held change-it" aria-label={`Change ${calledIn(column)}`} {...opens} onClick={() => write(true)}>
           <Sign name="pen" />
         </button>
+        {list}
+      </>
+    );
+  if (isOffered)
+    return (
+      <>
+        {cell}
+        {list}
       </>
     );
   const offers = (column.kind === "choice" || column.kind === "status") && !Array.isArray(value) ? offersOf(column) : [];

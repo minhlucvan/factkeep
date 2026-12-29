@@ -17,12 +17,16 @@ fn a_garden() -> (Tab, String) {
     let has = json!({"format": 2, "properties": [
         {"id": "g", "name": "Germination", "field": "germination", "type": "number", "min": 0, "max": 100},
         {"id": "b", "name": "Grower", "field": "grower", "type": "page", "to": {"key": "types/grower"}},
+        {"id": "k", "name": "Keeper", "field": "keeper", "type": "who"},
     ]});
     let pages = json!([
         document("types/seed", "Seed", "What we grow.\n"),
         beside("types/seed", &has),
         document("types/grower", "Grower", "Who grows it.\n"),
         beside("seeds", &json!({"format": 2, "gives": {"type": {"key": "types/seed"}}})),
+        beside("growers", &json!({"format": 2, "gives": {"type": {"key": "types/grower"}}})),
+        document("growers/hill", "Hillfoot Farm", "On the hill.\n"),
+        document("growers/mill", "Mill End", "At the river.\n"),
         document("seeds/krim", "Black Krim", "---\ngermination: 94\n---\n\nA dark tomato.\n"),
     ]);
     tab.post("/v1/team/push", &json!({"artifacts": pages}));
@@ -86,6 +90,99 @@ fn a_new_page_in_a_table_is_of_its_kind_and_gets_what_is_typed_at_once() {
     tab.until("!document.querySelector('#beside') && document.activeElement.innerText === 'New'");
     presses(&mut tab, "+ New");
     tab.until("document.activeElement.matches('#beside textarea') && document.activeElement.value === ''");
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
+/// Scenario: web-kinds: Text in a new page beside its table
+#[test]
+#[ignore = "it needs a browser"]
+fn what_one_types_after_the_title_beside_a_table_is_the_text() {
+    let (mut tab, _) = a_garden();
+    // The first page writes without a pause, before the editor is there. The second one waits for each step.
+    for (title, waits) in [("Open day", false), ("Seed fair", true)] {
+        tab.go("/pages/seeds", &button("New"));
+        presses(&mut tab, "New");
+        if waits {
+            tab.until("document.activeElement.matches('#beside textarea')");
+        }
+        tab.browser.write(title);
+        tab.browser.press(&["Enter"]);
+        if waits {
+            tab.until("document.activeElement.matches('#beside [contenteditable=true]')");
+        }
+        tab.browser.write("Bring the long table");
+        tab.browser.press(&["Enter"]);
+        tab.browser.write("and two chairs.");
+        let text = "[...document.querySelectorAll('#beside #doc p')].map((it) => it.innerText.trim()).filter(Boolean).join('|')";
+        tab.until(&format!("{text} === 'Bring the long table|and two chairs.'"));
+        assert_eq!(tab.run("document.querySelector('#beside textarea').value"), title);
+        // No space pressed a button on the way.
+        assert_eq!(tab.run(&format!("!!{}", button("Show 3 empty ones"))), true);
+        presses(&mut tab, "Close");
+        tab.until("!document.querySelector('#beside')");
+        // It is stored, and whoever opens the row goes on writing there.
+        let row = format!(
+            "[...document.querySelectorAll('.coll tbody th a')].find((it) => it.innerText.trim() === '{title}')"
+        );
+        tab.until(&row);
+        tab.run(&format!("{row}.click()"));
+        tab.until(&format!("document.querySelector('#beside [contenteditable=true]') && {text} === 'Bring the long table|and two chairs.'"));
+    }
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
+/// Scenario: web-kinds: A page is picked and not typed
+/// Scenario: web-kinds: Several people
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_and_a_person_are_picked_by_their_names() {
+    let (mut tab, _) = a_garden();
+    let held =
+        |name: &str| format!("document.querySelector('button[aria-label^=\"{name} of Black Krim: \"]')");
+    let list =
+        "[...document.querySelectorAll('[role=dialog] button')].map((it) => it.innerText.trim()).join('|')";
+    let opens = |tab: &mut Tab, name: &str| {
+        tab.until(&held(name));
+        tab.run(&format!("{}.click()", held(name)));
+        tab.until("document.activeElement.matches('[role=dialog] input')");
+    };
+    // In the table, by what one types. Only the pages of its kind are there.
+    tab.go("/pages/seeds", &held("Grower"));
+    opens(&mut tab, "Grower");
+    tab.until(&format!("{list} === 'Hillfoot Farm|Mill End|Choose several'"));
+    can_be_read(&mut tab);
+    tab.browser.write("hill");
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!(
+        "!document.querySelector('[role=dialog]') && {}?.innerText === 'Hillfoot Farm'",
+        held("Grower")
+    ));
+    tab.until(&format!("document.activeElement === {}", held("Grower")));
+    // With the arrows, and Escape changes nothing.
+    opens(&mut tab, "Grower");
+    tab.browser.press(&["ArrowDown", "ArrowDown", "Enter"]);
+    tab.until(&format!("{}?.innerText === 'Mill End'", held("Grower")));
+    opens(&mut tab, "Grower");
+    tab.browser.write("nobody");
+    tab.until("document.querySelector('[role=dialog]').innerText.includes('No page here has this name.')");
+    tab.browser.press(&["Enter", "Escape"]);
+    tab.until(&format!(
+        "!document.querySelector('[role=dialog]') && {}?.innerText === 'Mill End'",
+        held("Grower")
+    ));
+
+    // Two people on the page itself.
+    tab.go("/pages/seeds/krim", &held("Keeper"));
+    opens(&mut tab, "Keeper");
+    tab.until("[...document.querySelectorAll('[role=dialog] button')].length > 1");
+    presses(&mut tab, "Choose several");
+    let first = "document.querySelector('[role=dialog] button')";
+    tab.run(&format!("{first}.click()"));
+    tab.until(&format!("{first}?.ariaPressed === 'true'"));
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("!document.querySelector('[role=dialog]') && {}", held("Keeper")));
+    let shown = tab.run("document.querySelector('.props').innerText").as_str().unwrap().to_owned();
+    assert!(!shown.contains("[[") && !shown.contains("people/"), "{shown}");
     assert_eq!(tab.run("window.broken"), json!([]));
 }
 

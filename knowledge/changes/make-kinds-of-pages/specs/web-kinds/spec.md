@@ -55,6 +55,10 @@ A list of the pages in a place SHALL have New above it and + New below its last 
 - **WHEN** a person who may write presses New in its table and types "Open day" at once
 - **THEN** a page of that kind is made there and opens beside the table, and "Open day" is its title
 
+#### Scenario: Text in a new page beside its table
+- **WHEN** they press Enter after the title and go on typing at once, also before the editor is there
+- **THEN** each of these words is in the text of the page, and no key pressed a button
+
 #### Scenario: A number on a card
 - **WHEN** a page with Germination 95 stands on a card or in a line
 - **THEN** "Germination 95" is written there, and not 95 alone
@@ -62,3 +66,19 @@ A list of the pages in a place SHALL have New above it and + New below its last 
 #### Scenario: A view that everybody gets
 - **WHEN** a person who may write sets a filter
 - **THEN** "Everybody sees this view so." stands beside it, and for whoever may only read it says "Only you see this view."
+
+### Requirement: A page and a person are picked
+A property that holds a page or a person SHALL be changed in a list of names, in a table and on a page. The list MUST have only the pages of the kind that the property names, if it names one, and get shorter as one types. No key and no bracket MUST be needed or shown, also when a value is refused.
+
+#### Scenario: A page is picked and not typed
+- **GIVEN** a property Supplier that leads to the kind Supplier
+- **WHEN** a person opens it, types "hill" and presses Enter
+- **THEN** Hillfoot Heritage is the value, stored as the same link as before
+
+#### Scenario: Several people
+- **WHEN** a person presses Choose several and takes Ana and Ruta
+- **THEN** both are the value, and "Ana, Ruta" stands there
+
+#### Scenario: No key on the screen
+- **WHEN** a value of such a property does not fit
+- **THEN** the page says "Supplier is a page: choose one from the list."

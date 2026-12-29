@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
-import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
@@ -32,6 +31,7 @@ import { itsKind, PagesThatLead } from "./kind.tsx";
 import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
+import { noPage, useEditor, useWriting } from "./own-text.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, writeKept } from "./first-keys.ts";
@@ -46,9 +46,6 @@ import { useStill } from "./still.ts";
 import { WithProperties } from "./with-properties.tsx";
 import "./page.css";
 
-type Editor = typeof import("./editor/index.tsx");
-/** The editor is as large as all else together, so it comes only for whoever may write. */
-const useEditor = coming<Editor>(() => import("./editor/index.tsx"));
 const useKinds = coming(() => import("../kinds/index.tsx"));
 
 const seen = (query: URLSearchParams): number | undefined => {
@@ -123,26 +120,6 @@ function Leaving({ onLeave }: { onLeave: (isHere: boolean) => void }) {
 const isOurs = (place: string): boolean => place === "sys" || place.startsWith("sys/");
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
-
-/** A place where no page is yet, as if it were an empty one. */
-const noPage = (key: string, title: string): PageShown => ({
-  key,
-  version: 0,
-  newest: 0,
-  title,
-  by: {},
-  at: "",
-  trashed: false,
-  writes: true,
-  look: {},
-  frame: {},
-  properties: { list: [], beside: [] },
-  doc: { type: "doc", content: [] },
-  links: {},
-  from_file: null,
-  history: [],
-  only_words_of_folder: false,
-});
 
 type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; tab: number; beside?: string | undefined; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
 
@@ -434,40 +411,6 @@ function TextOf({ place, title, writes: may }: { place: string; title: string; w
   }
   if (writes || (!value && !isNone)) return <Waiting why={undefined} />;
   return hasWords(parts) ? <Text parts={parts} links={page.links} values={page.values} opensAll drawPart={(part) => <PartOfPage part={part} page={place} links={page.links} />} /> : <p className="soft">It begins empty.</p>;
-}
-
-/** The text that this person writes in. It gets what others write, and comes from the server letter by letter. */
-function useWriting(space: Space, page: PageShown, writes: boolean, editor: Editor | undefined): { writing: Writing | undefined; left: Writing | undefined; why: unknown } {
-  const { key, version } = page;
-  const [now, setNow] = useState<{ writing?: Writing; why?: unknown }>({});
-  const { writing } = now;
-  /** The values of other pages in the text, as it was last asked for. */
-  const says = JSON.stringify(page.values ?? []);
-  const asked = useRef<string>(undefined);
-  useEffect(() => {
-    if (!writes || !editor || (writing && (writing.version > version || (writing.version === version && asked.current === says)))) return;
-    let isOver = false;
-    const stored = version === 0 ? Promise.resolve(page) : space.asStored(key);
-    stored.then(
-      (page) => {
-        if (isOver || !page.doc) return;
-        asked.current = says;
-        if (writing) writing.heard(editor.storedAs(page));
-        else setNow({ writing: editor.writingOf(space, { key }, page) });
-      },
-      (why: unknown) => {
-        // A text that is on the screen stays, and the next change asks again.
-        if (!isOver && !writing) setNow({ why });
-      },
-    );
-    return () => {
-      isOver = true;
-    };
-    // Only another version, or a value that moved, is a reason to ask.
-  }, [space, key, version, says, writes, writing, editor]);
-  // Whoever leaves the page does not leave words behind that wait for their turn.
-  useEffect(() => () => writing?.now(), [writing]);
-  return { writing: writes ? writing : undefined, left: writes ? undefined : writing, why: now.why };
 }
 
 /** So long one waits until typed words have arrived. */

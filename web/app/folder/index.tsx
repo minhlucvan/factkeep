@@ -1,7 +1,8 @@
 export { apart, calledIn, columnOf, isChoice, isCollection, isDay, KIND, linkedIn, said, type Rows } from "./asked.ts";
 export { besideIn, withBeside } from "../beside.ts";
 export { opener } from "./beside.ts";
-export { LinkedContext, OneValue, Value } from "./cell.tsx";
+export { LinkedContext } from "../linked.ts";
+export { OneValue, Value } from "./cell.tsx";
 export { Below } from "./folder.tsx";
 export { LivesIn, stepOf } from "./lives.tsx";
 export { listOf, VIEWS } from "./work.ts";

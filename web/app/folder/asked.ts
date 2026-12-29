@@ -130,18 +130,19 @@ const MOST_NAMES = 100;
 export function linkedIn({ groups, columns }: Rows): string[] {
   const names = columns.filter(({ kind }) => kind === "page").map(({ name }) => name);
   const all = groups.flatMap(({ rows }) => rows).flatMap(({ fields }) => names.map((name) => held(fields, name)));
-  const keys = all.flatMap((value) => (typeof value === "string" ? (LINK.exec(value)?.[1] ?? []) : []));
+  const keys = all.flatMap((value) => (Array.isArray(value) ? value : typeof value === "string" ? [value] : [])).flatMap((value) => LINK.exec(value)?.[1] ?? []);
   return [...new Set(keys)].slice(0, MOST_NAMES);
 }
 
 /** A value as people read it. `called` has the names of pages. */
 export function said(value: Held | undefined, kind: Kind, called: Readonly<Record<string, string>> = {}): string {
   if (value === null || value === undefined) return "";
-  if (Array.isArray(value)) return value.join(", ");
+  if (Array.isArray(value)) return value.map((one) => said(one, kind, called)).join(", ");
   if (typeof value === "object") return value.as_is;
   if (kind === "check") return value === "true" ? "Yes" : value === "false" ? "No" : value;
   if (kind === "date" && isDay(value)) return dayWords(value);
-  const [, page] = (kind === "page" && LINK.exec(value)) || [];
+  // A link is one also where nobody said what the property holds.
+  const [, page] = LINK.exec(value) ?? [];
   if (page) return held(called, page) ?? placeName(page);
   if (kind === "who") return nameOf(value);
   return value;

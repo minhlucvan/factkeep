@@ -89,8 +89,10 @@ export function namesIn(all: readonly { key: string; page: { title: string } | n
 export const many = (count: number, one: string, more = `${one}s`): string => `${count.toLocaleString("en-GB")} ${count === 1 ? one : more}`;
 
 export const sentence = (text: string): string => large(text) + (/[.!?]$/.test(text) ? "" : ".");
+/** What fits, for a person: they pick a page or somebody by the name, and never type a key. */
+export const plainly = (fits: string): string => fits.replace(/ is a link to a page, such as \[\[[^\]]*\]\]/, " is a page: choose one from the list").replace(/( is a person or an agent), such as (?:people|agents)\/[^\s.]+/, "$1: choose one from the list");
 /** Why something did not work, for people. A value that does not fit is told without the address of its page. */
-export const whyOf = (error: unknown): string => (error instanceof Refusal && error.fits.length ? error.fits.map(sentence).join(" ") : isUnknown(error) ? "This server cannot do that yet." : sentence(error instanceof Error ? error.message : "this did not work"));
+export const whyOf = (error: unknown): string => (error instanceof Refusal && error.fits.length ? error.fits.map((one) => sentence(plainly(one))).join(" ") : isUnknown(error) ? "This server cannot do that yet." : sentence(error instanceof Error ? error.message : "this did not work"));
 /** Whether the server does not know this part of the app yet. Then the part is not there, and nobody reads why. */
 export const isUnknown = (why: unknown): boolean => why instanceof Refusal && why.isUnknown;
 

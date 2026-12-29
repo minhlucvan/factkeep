@@ -6,7 +6,7 @@ import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
 import { firstKeys } from "./first-keys.ts";
-import { belowOf, KINDS as KINDS_ASKED, placesIn } from "../questions.ts";
+import { belowOf, KINDS as KINDS_ASKED, placesIn, touchedBy } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -93,6 +93,16 @@ async function begin(space: Pick<Space, "act">, kind: KindOfPage, below: string,
     return { key, why };
   }
   return { key };
+}
+
+/** Keeps what was typed for a new page that its person left before one could write in it. */
+export async function keepTyped(space: Space, key: string, title: string, lines: readonly string[]): Promise<void> {
+  const added = lines.filter((line) => line.trim()).map((line) => ({ node: paragraph(line) }));
+  const called = title.replace(/\s+/g, " ").trim();
+  if (!called && !added.length) return;
+  const { doc, version, title: before } = await space.asStored(key);
+  const left = [...(doc?.content ?? []).map((_, same) => ({ same })), ...added];
+  await space.act<PageSaved>("/api/page/save", { key, saw: version, title: called || before, left }, touchedBy(key));
 }
 
 const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");
