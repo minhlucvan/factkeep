@@ -10,10 +10,11 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { oneWaiting, taskOf, TODAY } from "../questions.ts";
+import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
-import { DID, isElsewhere, laterDays, nextOf, reasonOnce, whatIsShown, type Choice, type OneThing } from "./going.ts";
+import { DID, isElsewhere, laterDays, nextOf, reasonOnce, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 
 const END = "";

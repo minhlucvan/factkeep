@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { PastDay, Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, whatIsShown, type Choice } from "./going.ts";
+import { whatIsShown } from "../deciding.tsx";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });

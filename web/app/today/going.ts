@@ -56,13 +56,6 @@ export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<s
   return [...ids.slice(place + 1), ...ids.slice(0, place)].find((id) => !chosen.has(id));
 }
 
-/** What a person reads stays there when a newer version comes, because a yes is for what was shown. The same version told
- * again may replace it. */
-export function whatIsShown<One extends { version: number }>(before: One | undefined, now: One | undefined): { shown: One | undefined; isOlder: boolean } {
-  if (!before || !now || before.version === now.version) return { shown: now ?? before, isOlder: false };
-  return { shown: before, isOlder: true };
-}
-
 const words = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", how);
 const [short, long] = [words({ weekday: "short" }), words({ weekday: "long", day: "numeric", month: "long" })];
 export type Day = { id: string; short: string; number: string; long: string };

@@ -4,7 +4,7 @@ import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
-import { PenBox, useDeciding } from "../deciding.tsx";
+import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
 import { isFolder } from "../journal/index.tsx";
@@ -27,7 +27,10 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
   const { go } = useGoing();
   const asked = askedOf(query);
   const question = newestOf(name, asked);
-  const { value, why } = useAnswer<Reviewed>(question);
+  const { value: newest, why } = useAnswer<Reviewed>(question);
+  const [seen, setSeen] = useState<{ question: string; review: Reviewed }>();
+  const { shown: value, isOlder } = whatIsShown(seen?.question === question ? seen.review : undefined, newest);
+  if (value && (value !== seen?.review || question !== seen.question)) setSeen({ question, review: value });
   const { part, why: whyNoPart } = useBesideYes(true);
   // What is a page of text is read there. Only the server knows, so it is asked, and a page that it cannot open stays here.
   const mayBePage = value?.kind === "document" && !name.startsWith("sys/") && asked.since === undefined && !asked.isStored;
@@ -43,7 +46,7 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
       </Page>
     );
   }
-  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} />;
+  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} onNewer={isOlder && newest ? () => setSeen({ question, review: newest }) : undefined} />;
 }
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
@@ -61,7 +64,7 @@ const wayTo = (key: string, space: string): Step[] =>
   : tipsBeside(key) !== undefined ? [{ name: "Tips", to: tipsBeside(key)! }]
   : parents(key).map((one) => ({ name: placeName(one), to: folderAddress(one) }));
 
-function One({ name, review, asked, question, parts }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+function One({ name, review, asked, question, parts, onNewer }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes; /** Shows the newer version, if one came while this one was read. */ onNewer: (() => void) | undefined }) {
   const { me } = useSpace();
   const { version, latest, before, standing, decision, unreadable } = review;
   const title = nameOfThing(review);
@@ -90,6 +93,11 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
           </>
         )}
       </p>
+      {onNewer && (
+        <p className="yellow" role="alert">
+          A newer version came while you read. This is the one before it. <Button onClick={onNewer}>Show the newer one</Button>
+        </p>
+      )}
       {isOld && (
         <p className="yellow" role="note">
           This is version {version}. The newest one is <To to={address(latest)}>version {latest}</To>.
@@ -97,7 +105,7 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
       )}
       <parts.Warnings review={review} />
       <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
-      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} />}
+      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} />}
       {!asked.isStored && (
         <p className="soft small">
           <To to={address(version, "&stored=1")}>How it is stored</To>
@@ -109,7 +117,7 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
 }
 
 /** Its content for people, and below it the yes. That comes only when all that it is about could be read. */
-function Read({ review, asked, question, parts }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
+function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes; isOlder: boolean }) {
   const { key, kind, version } = review;
   const since = asked.since ?? review.since ?? null;
   const isRule = isFolder(key) && kind === "fact";
@@ -155,7 +163,7 @@ function Read({ review, asked, question, parts }: { review: Reviewed; asked: Ask
   return (
     <>
       <div className="thing told">{content}</div>
-      <Decide review={review} rule={rule} isReady={isReady} question={question} parts={parts} />
+      <Decide review={review} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} />
     </>
   );
 }
