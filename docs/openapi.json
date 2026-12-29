@@ -719,10 +719,10 @@
       },
       "ApproveRule": {
         "additionalProperties": false,
-        "description": "Says yes to the rule of a sentence, exactly as it was read. Needs `approve`.",
+        "description": "Says yes to the rule of a sentence, or to a check, exactly as it was read. Needs `approve`.",
         "properties": {
           "id": {
-            "description": "The id of the sentence.",
+            "description": "The id of the sentence or of the check.",
             "type": "string"
           },
           "key": {
@@ -16759,6 +16759,10 @@
               }
             ],
             "description": "Whether the newest version is the same as the file that it came from, by the last round of its folder that ended.\nNothing, if nobody told of one."
+          },
+          "rules_rest": {
+            "description": "It was a kind with approved rules, and stands where no kind can be. So they do nothing.",
+            "type": "boolean"
           },
           "standing": {
             "$ref": "#/components/schemas/Stood",
