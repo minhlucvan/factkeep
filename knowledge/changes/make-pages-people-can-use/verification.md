@@ -259,6 +259,16 @@ $ pnpm exec vitest run
 
 The first walk also found that a box to tick was 17 pixels wide in the list of suggested pages. Its label is pressed now too. The four that fail stand on Today, on Members and on the page of an agent, and at the old address `/artifacts`: `a_page_gets_its_yes_where_it_is_read`, `someone_new_comes_in`, `the_page_of_an_agent_begins_with_what_comes_next`, `what_others_wrote_does_nothing`.
 
+```text
+$ cargo test -p factkeep --test server
+670 passed; 4 failed; 174 ignored
+```
+
+- `shapes`: the sample of a day had no `aside`. Mended, and it passes.
+- `taking_back::a_day_that_is_over`: `today/past?offset=420` is refused with 400, `invalid type: string "420", expected i32`. A fault of the server, for the work to mend.
+- `taking_back::a_task_is_taken_for_a_day`: the test calls `task.make`, which is no action. For the work too.
+- `described::a_program_without_a_key_reads_it`: `docs/openapi.json` is made anew at the join.
+
 ## Not run
 
 - `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.
