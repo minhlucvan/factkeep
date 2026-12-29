@@ -129,6 +129,21 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** they look at Today
 - **THEN** a dot stands at that day, and the day shows the task
 
+#### Scenario: Something is put aside until a day
+- **GIVEN** a page that waits for a yes
+- **WHEN** a person chooses Later and a day
+- **THEN** it goes from what waits to a line below it with that day, and one press brings it back
+
+#### Scenario: The day before
+- **GIVEN** a day on which this person said yes and no, and a mandate accepted a change
+- **WHEN** they look at yesterday
+- **THEN** they read what they decided, what they finished and what went without them, and nothing of another day
+
+#### Scenario: A task for today
+- **GIVEN** a task of this person that comes up later
+- **WHEN** they choose to do it today
+- **THEN** it stands in their day, and a press on "Not today" puts it back among what comes up
+
 ### Requirement: Tasks that people can read and move
 The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.
 

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import type { Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, nextOf, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
+import type { PastDay, Today } from "../../client/shapes.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -80,4 +80,30 @@ test("a reason that both of them say stands there once", () => {
   const [short, long] = ["It is far below last year.", "From the test of today. It is far below last year, so I ask."];
   expect([reasonOnce(long, short), reasonOnce(short, long), reasonOnce(short, undefined)]).toEqual([long, long, short]);
   expect(reasonOnce("I weighed them.", short)).toBe("I weighed them. It is far below last year.");
+});
+
+/// Scenario: web-frame: Something is put aside until a day
+test("later is tomorrow or the next Monday, each once", () => {
+  expect(laterDays(new Date(2026, 11, 29, 23))).toEqual([{ name: "Tomorrow", until: "2026-12-30" }, { name: "Next week", until: "2027-01-04" }]);
+  // On a Sunday both are the same day, and on a Monday the next one is a week away.
+  expect(laterDays(new Date(2027, 0, 3))).toEqual([{ name: "Tomorrow", until: "2027-01-04" }]);
+  expect(laterDays(new Date(2027, 0, 4))[1]).toEqual({ name: "Next week", until: "2027-01-11" });
+});
+
+/// Scenario: web-frame: The day before
+test("the day before says what this person decided and what mandates did", () => {
+  expect(dayBefore(new Date(2027, 0, 1, 8))).toMatchObject({ id: "2026-12-31", long: "Thursday 31 December" });
+  const page = (key: string) => [{ key, version: 7 }];
+  const past = {
+    day: "2026-12-28",
+    decided: [{ at: "2026-12-28T09:00:00Z", by: "people/ana", act: "did", title: "The launch", pages: page("shop/launch"), judged: "approved" }, { at: "2026-12-28T10:00:00Z", by: "people/ana", act: "did", title: "The price", pages: page("shop/price"), judged: "refused" }],
+    decided_total: 2,
+    finished: [{ at: "2026-12-28T11:00:00Z", by: "people/ana", act: "did", title: "Plan the sowing", task: "sys/tasks/2026-12-28-a/plan" }],
+    finished_total: 1,
+    without: [{ mandate: "mandates/tea", title: "Prices of tea", accepted: 1, some: [] }],
+  } as unknown as PastDay;
+  const { decided, finished, without } = pastRows(past);
+  expect(decided.map(({ name, says, to }) => [name, says, to])).toEqual([["The launch", ["You said yes"], "/pages/shop/launch"], ["The price", ["You said no"], "/pages/shop/price"]]);
+  expect(finished.map(({ name, to }) => [name, to])).toEqual([["Plan the sowing", "/t/2026-12-28-a/plan"]]);
+  expect(without.map(({ name, says }) => [name, says])).toEqual([["Prices of tea", ["1 change done without asking you"]]]);
 });

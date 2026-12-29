@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { TaskLine } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Avatar } from "../../design/controls.tsx";
@@ -19,6 +21,8 @@ type Own = {
   onOpen: (line: TaskLine) => void;
   /** The page whose list this is. */
   here?: string;
+  /** What else can be done with it in this list. */
+  more?: ReactNode;
 };
 
 /** Done, or open again. What an agent works on or what waits for a yes is not finished by hand. */
@@ -67,7 +71,7 @@ export function useTaskWay({ line, onOpen }: Pick<Own, "line" | "onOpen">) {
 }
 
 /** One task in a list: done or not, what it is, what came out of it, until when, who does it and how far it is. */
-export function TaskItem({ line, called, acts, onOpen, here }: Own) {
+export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
   const { me } = useSpace();
   const way = useTaskWay({ line, onOpen });
   const stands = STANDS[whereIs(line)];
@@ -89,6 +93,7 @@ export function TaskItem({ line, called, acts, onOpen, here }: Own) {
         )}
       </div>
       <span className="tr">
+        {more}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
         <span title={doerName(who, me.name)}>
