@@ -86,6 +86,7 @@ fn read(data: Value, look: &Look<'_>) -> Result<BTreeMap<String, ViewRows>, Stri
     let mut data = data;
     data["view"] = json!(1);
     data["title"] = json!("Mine");
+    data["show"] = json!([]);
     view_rows(&serde_json::from_value(data).unwrap(), &world, &land, &reader)
 }
 
@@ -221,6 +222,7 @@ fn a_step_never_reads_another_kind_or_one_of_several() {
     ];
     let view = json!({ "read": { "jobs": { "kind": "job", "fields": ["Who.Load"] } } });
     let all = read(view, &Look { pages: &pages, ..ANA }).unwrap();
+    assert_eq!(all["jobs"].rows.len(), 2);
     assert!(all["jobs"].rows.iter().all(|row| row.cells == [ViewCell::Lacks(ViewLack::Unclear)]), "{all:?}");
 }
 

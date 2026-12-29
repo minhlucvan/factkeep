@@ -56,6 +56,29 @@ test result: ok. 431 passed; 0 failed    (core)
 
 Two tests came after that run, for the title of another page and for the seventh screen. With them only the tests of views ran again, `cargo test -p factkeep-core --lib views`: 37 passed, none failed.
 
+### The rows of a view, the part of 3.3 in `core`
+
+Red, with a rule that gives no rows for any read:
+
+```text
+$ cargo test -p factkeep-core --lib reading_tests
+test result: FAILED. 1 passed; 8 failed
+```
+
+- **The one that passed was too weak.** `a_step_never_reads_another_kind_or_one_of_several` asked something of all rows, and there were none. It counts them now.
+- Before that all nine failed for a mistake in the tests: their views had no `show`.
+- **Three lines of the rule were broken on purpose, one at a time,** and each time one test failed: the kind of the page that a step leads to, a step to several pages, and a hidden page told as an empty value.
+
+Green, with the rule as it was written:
+
+```text
+$ cargo test -p factkeep-core -p factkeep-contract
+test result: ok. 95 passed; 0 failed     (contract)
+test result: ok. 442 passed; 0 failed    (core)
+```
+
+The other tests of both crates passed too, and one that was ignored before still is.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -67,5 +90,5 @@ Two tests came after that run, for the title of another page and for the seventh
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **3.3 is written and was never compiled.** The disk had less than 12 GB free. No test of it was seen red or green: `crates/core/src/views/reading_tests.rs` and `crates/app/tests/views.rs`. It has no result of a sum yet, and reads no tasks, no journal and no facts.
+- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It has no result of a sum yet, and reads no tasks, no journal and no facts.
 - 3.4 and all after it are not built.
