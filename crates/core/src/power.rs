@@ -120,6 +120,13 @@ pub fn needs_yes(key: &Key) -> bool {
     place_of_power(key).is_some() && !is_views(key)
 }
 
+/// Whether a proposal here waits for a person on its own, though no task asks for it: all agents work by the handbook, by
+/// the policies and by each page that says how work is done. What agents learned, and the types, only stand there.
+pub fn is_asked_for(key: &Key) -> bool {
+    matches!(power_of(key), Some(Power::Handbook | Power::Policies | Power::HowWeWork))
+        || key.as_str().rsplit('/').next() == Some(HOW_WE_WORK)
+}
+
 /// Whether a yes from the commit `yes` counts for the item at `key`.
 ///
 /// In a place that agents work by, it must be younger than each entry from the item up to the highest such place. So a yes

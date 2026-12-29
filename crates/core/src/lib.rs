@@ -101,7 +101,9 @@ pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{Power, above_power, came_to_power, has_power, needs_yes, power_of, yes_counts};
+pub use power::{
+    Power, above_power, came_to_power, has_power, is_asked_for, needs_yes, power_of, yes_counts,
+};
 pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};

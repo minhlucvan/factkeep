@@ -153,8 +153,27 @@ Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed
 - With `docs/openapi.json` written for one run, `it_is_the_stored_one` and `described::a_program_without_a_key_reads_it` were green, and the file was put back. Clippy is clean on the whole workspace.
 - By hand in the real program: a page with two changes below it showed both, old and new. The price changed again while it was open, and the yes went off until the person had read it. After the yes, the sign was gone. A tip beside 26 older values was named in Today.
 
+**No calm sentence above a tip (1.12).** Red: `TypeError: topOf is not a function`, 1 failed, 18 passed. Green: 832 passed, and the types are clean. In the real program, a space with only a tip showed its line without "Nothing waits for you".
+
+**What is closed, and a yes that is refused after all (1.13).** Red in the app: `Still right: expected 'Out of date. It says what it rests on…' to contain 'that you may not read changed'`, 1 failed, 18 passed. Green: 833 passed, and the types are clean. On the server, red with the rule of who may read switched off: `what_a_person_may_not_read_is_counted_and_never_told` gave `([prices/milk, shut/wages], 0)` instead of `([prices/milk], 1)`. Green with the rule. `a_page_that_was_brought_up_and_got_no_yes_still_waits_for_one` was green at its first run: it holds what the program did already.
+
+**Pages that all agents work by wait in Today (1.14).** The owner agreed to it on 29 December 2026. Red, over memory and SQLite:
+
+```text
+test what_all_agents_work_by_waits_for_a_yes::memory ... FAILED
+  left: []
+ right: [(Rule, "handbook/prices"), (Rule, "policies/travel"), (Rule, "how-we-work"), (Rule, "shop/how-we-work")]
+test a_folder_that_brings_the_handbook_is_one_line::memory ... FAILED
+test result: FAILED. 48 passed; 4 failed; 26 ignored
+```
+
+Green: the small crates together, 2476 passed, 0 failed, 772 ignored. The app: 833 passed, and the types are clean.
+
+**1.13 and 1.14 with the server and the command line, on 82eebf96.** `holds`: 23 passed, 0 failed. `cargo test -p factkeep-server -p factkeep`, in parts beside each other: 1048 passed, 7 failed, 183 ignored. All 7 compare answers with `docs/openapi.json`, which does not know `rule` and `closed` yet. With that file written for one run, the 7 were green, and the file was put back. Clippy is clean on the whole workspace, and `cargo xtask check` passes.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag
 - `cargo xtask verify` as a whole
-- `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together
+- The walks in a browser, which are ignored without their flag
+- `described::a_program_without_a_key_reads_it`, `it_is_the_stored_one` and five tests that read Today with a page of the handbook are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together
