@@ -1,4 +1,4 @@
-import type { AgentAsks, Alike, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, Comparison, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
@@ -55,6 +55,16 @@ export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], th
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on
  * a page of their own, where all that they allow stands. */
 export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps";
+
+/** Whether more is different than the short changes say: too many of them, or something that only the source has, like where
+ * a link leads. */
+export const hidesMore = ({ changes = [], more }: Pick<WaitingOne, "changes" | "more">, { also, source, not_compared, left_out }: Partial<Pick<Comparison, "also" | "source" | "not_compared" | "left_out">>): boolean =>
+  more > 0 || changes.length === 0 || Boolean(also?.length || source?.lines.length || not_compared || left_out?.length);
+
+/** What the server found besides the text and a person sees elsewhere: the title is among the changes, and the sources and a mark
+ * against it stand beside the yes. How a program came to know it tells a reader nothing. */
+const SAID_ELSEWHERE = ["title", "sources", "evidence", "status", "known by"];
+export const withoutSaid = <One extends Partial<Pick<Reviewed, "also">>>(review: One): One => (review.also ? { ...review, also: review.also.filter(({ name }) => !SAID_ELSEWHERE.includes(name)) } : review);
 
 /** The first thing that a yes changes, short enough for one line. */
 export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {

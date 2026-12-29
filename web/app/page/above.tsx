@@ -56,6 +56,8 @@ type Own = {
   /** The approved version, if the page is a policy. */
   policy?: Policy | undefined;
   covers: readonly Covered[];
+  /** The titles of the pages that it rests on. */
+  called?: Readonly<Record<string, string>> | undefined;
   /** Whether this person decides here. */
   decides: boolean;
   /** Whether this person wants to say yes, though nobody asks them. */
@@ -75,7 +77,7 @@ type Own = {
 
 /** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one.
  * How it stands is said in the line below the title. */
-export function Above({ page, review, me, policy, covers, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, onSeen, onYes, onRead, onStill, onRefuse, note }: Own) {
+export function Above({ page, review, me, policy, covers, called, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, onSeen, onYes, onRead, onStill, onRefuse, note }: Own) {
   const { approved: yes } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
@@ -95,7 +97,7 @@ export function Above({ page, review, me, policy, covers, decides, isWanted = fa
     case "look again":
       return (
         <>
-          <LookAgain page={page} me={me} note={note} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />
+          <LookAgain page={page} me={me} note={note} still={still} review={known} covers={covers} called={called} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />
           {/* That something moved stands in that line already. */}
           {known && decides && <Warnings review={{ ...known, moved: [] }} />}
         </>
@@ -229,13 +231,13 @@ function One({ one }: { one: Differs }) {
 /** Whether nobody can tell what some of its words say now. */
 const isLost = ({ values = [], moved = [] }: Page): boolean => values.some((one) => one.now === null) || moved.some((one) => one.version === null);
 
-function LookAgain({ page, me, note, still, review, covers, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "me" | "review" | "covers" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode; note: ReactNode }) {
+function LookAgain({ page, me, note, still, review, covers, called, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "me" | "review" | "covers" | "called" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode; note: ReactNode }) {
   const [isShown, setShown] = useState(false);
   /** The version whose changes this person opened. */
   const [opened, setOpened] = useState<number>();
   const { approved: yes, may_approve: decides } = page;
   if (!yes) return null;
-  const all = sinceYes(page);
+  const all = sinceYes(page, called);
   const isSure = decides && !isLost(page);
   const isNew = yes.version !== page.version;
   const hasMore = isNew && covers.length > 0;

@@ -1,4 +1,4 @@
-import type { HasProperty, KindHere, Kinds, LedHere, Page } from "../../client/shapes.ts";
+import type { KindList, KindProperty, LedHere, OfKind as ItsPageKind, Page } from "../../client/shapes.ts";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { addressOf } from "../frame/index.tsx";
@@ -7,10 +7,10 @@ import { folderAddress } from "../questions.ts";
 import { useGoing } from "../using.tsx";
 import { many, manyOf } from "../words.ts";
 
-const lookOfKind = (key: string, icon: string | undefined) => lookOf(key, icon === undefined ? {} : { icon });
+const lookOfKind = (key: string, icon: string | null | undefined) => lookOf(key, icon == null ? {} : { icon });
 
 /** The kind of a page, at the beginning of the line below its title. */
-export function OfKind({ kind: { key, name, icon } }: { kind: KindHere }) {
+export function OfKind({ kind: { key, name, icon } }: { kind: ItsPageKind }) {
   const { link } = useGoing();
   const { href, onOpen } = link(folderAddress(key));
   const { sign, own } = lookOfKind(key, icon);
@@ -24,10 +24,10 @@ export function OfKind({ kind: { key, name, icon } }: { kind: KindHere }) {
 
 /** The kind of this page with what it has. `all` is what people call its pages, and `writes` says whether this person may
  * change it. */
-export type ItsKind = { key: string; name: string; all: string; sign: SignName; saw: number | undefined; writes: boolean; has: readonly HasProperty[] };
-export function itsKind({ kind }: Page, kinds: Kinds | undefined): ItsKind | undefined {
+export type ItsKind = { key: string; name: string; all: string; sign: SignName; saw: number | undefined; writes: boolean; has: readonly KindProperty[] };
+export function itsKind({ kind }: Page, kinds: KindList | undefined): ItsKind | undefined {
   const one = kinds?.kinds.find(({ key }) => key === kind?.key);
-  return one && kinds && { key: one.key, name: one.name, all: manyOf(one.name).toLowerCase(), sign: lookOfKind(one.key, one.icon).sign, saw: one.saw, writes: kinds.writes, has: one.has };
+  return one && kinds && { key: one.key, name: one.name, all: manyOf(one.name).toLowerCase(), sign: lookOfKind(one.key, one.icon).sign, saw: one.saw ?? undefined, writes: kinds.writes, has: one.has };
 }
 
 /** The pages that lead here by a property of their kind, below the text. */

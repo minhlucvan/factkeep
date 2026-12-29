@@ -97,3 +97,45 @@ fn a_page_cannot_take_long() {
     }
     assert!(started.elapsed().as_secs() < 30, "it took {:?}", started.elapsed());
 }
+
+/// Scenario: page-parts: Another part of the page is changed
+#[test]
+fn pages_with_parts_and_tabs_stay_as_they_are() {
+    let mut dice = pages::Dice(0x7ab_5e5f);
+    let (mut shown, mut tabs) = (0, 0);
+    for _ in 0..3_000 {
+        let mut text = String::from("Before.\n\n");
+        for _ in 0..=dice.below(6) {
+            let these = if dice.below(2) == 0 { pages::PARTS } else { pages::PIECES };
+            text.push_str(dice.of(these));
+            text.push_str("\n\n");
+        }
+        let doc = to_editor(&text);
+        let nodes = doc["content"].as_array().cloned().unwrap_or_default();
+        let count = nodes.len();
+        shown += nodes.iter().filter(|node| node["type"] == "part").count();
+        tabs += nodes.iter().filter(|node| node["attrs"]["tab"] == true).count();
+        // Only the first paragraph is another one.
+        let first =
+            json!({"was": 0, "node": {"type": "paragraph", "content": [{"type": "text", "text": "New."}]}});
+        let left: Vec<_> =
+            [first].into_iter().chain((1..count).map(|number| json!({"same": number}))).collect();
+        assert_eq!(from_editor(&text, &json!(left)).unwrap(), text.replacen("Before.", "New.", 1));
+        // Every part and tab is written anew, and is still the same.
+        let left = nodes.into_iter().enumerate().map(|(number, node)| {
+            let is_ours = node["type"] == "part" || node["attrs"]["tab"] == true;
+            if is_ours { json!({"was": number, "node": node}) } else { json!({"same": number}) }
+        });
+        let left: Vec<_> = left.collect();
+        let anew = from_editor(&text, &json!(left)).unwrap();
+        let parts = |doc: &serde_json::Value| {
+            let nodes = doc["content"].as_array().cloned().unwrap_or_default();
+            nodes
+                .into_iter()
+                .filter(|node| node["type"] == "part" || node["attrs"]["tab"] == true)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(parts(&to_editor(&anew)), parts(&doc), "{text:?}\n{anew:?}");
+    }
+    assert!(shown > 1_000 && tabs > 1_000, "only {shown} parts and {tabs} tabs");
+}

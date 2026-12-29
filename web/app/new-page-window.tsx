@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { BriefShown, Kinds, KindShown, Places } from "../client/shapes.ts";
+import type { BriefShown, KindList, KindShown, Places } from "../client/shapes.ts";
 import { Dialog } from "../design/dialog.tsx";
 import { Menu, type MenuItem } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
@@ -53,7 +53,7 @@ export function startsOf(kinds: readonly KindShown[] | null | undefined, below: 
     id: key as KindOfPage,
     name,
     says: has.slice(0, 3).map(({ name }) => name).join(", ") || "A title and a text",
-    look: lookOf(key, { ...(icon !== undefined && { icon }), ...(color !== undefined && { color }) }),
+    look: lookOf(key, { ...(icon != null && { icon }), ...(color != null && { color }) }),
   }));
   return [EMPTY, ...cards, { id: "tasks", name: "Tasks", says: "A list or a board", look: { sign: "list", tone: "pink" } }];
 }
@@ -67,7 +67,7 @@ export function Window({ below, first, onPlace, onBegin, onClose }: { below: str
   const [again, setAgain] = useState<BriefShown>();
   const brief = useBrief(asked);
   const { value } = useAnswer<Places>(placesIn(""));
-  const kinds = useAnswer<Kinds>(KINDS);
+  const kinds = useAnswer<KindList>(KINDS);
   const { one } = usePlace(below || null);
   const name = below ? (one ? nameOf(one) : placeName(below)) : "Spaces";
   const begin = (kind: KindOfPage) => {

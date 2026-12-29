@@ -185,6 +185,23 @@ fn a_link_leads_where_the_page_says() {
     assert_eq!(linked, ["plan links trees/ash"], "{}", graph.0);
 }
 
+/// Scenario: page-kinds: A link in a property
+#[test]
+fn a_link_in_a_property_leads_too() {
+    let space = Space::new();
+    space.page("farms/ito", "Words.", &[]);
+    space.page(
+        "teas/ash",
+        "---\ngrower: \"[[farms/ito]]\"\nothers:\n  - \"[[farms/ito]]\"\n---\n\nWords.\n",
+        &[],
+    );
+    let graph = space.graph();
+    assert!(graph.has("teas/ash links farms/ito"), "{}", graph.0);
+    space.rename("farms/ito", "growers/ito");
+    let graph = space.graph();
+    assert!(graph.has("teas/ash links growers/ito"), "{}", graph.0);
+}
+
 /// Scenario: space-graph: Only one place
 #[test]
 fn a_place_comes_with_what_it_is_tied_to() {

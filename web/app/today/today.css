@@ -304,6 +304,14 @@
   font-weight: 600;
   line-height: 1.3;
 }
+/* All of a new page, or what the short changes leave out. */
+.review-whole {
+  margin-top: 22px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
 /* Small changes of one kind, each with its own tick. */
 .alike {
   margin-block: 22px;
@@ -312,6 +320,7 @@
 }
 .alike > li {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
   padding: 9px 4px;
@@ -340,6 +349,15 @@
   flex-wrap: wrap;
   gap: 2px 16px;
   justify-content: end;
+}
+/* What a yes to one of them covers besides. Mostly it is nothing. */
+.alike-more {
+  flex-basis: 100%;
+  padding-left: 28px;
+  font-size: 0.875rem;
+}
+.alike-more:empty {
+  display: none;
 }
 .alike .off > :not(input) {
   opacity: 0.55;

@@ -39,9 +39,9 @@ const samples = /* samples */ {
     "properties": {
       "beside": [],
       "list": [
-        { "name": "kind", "held": "green" },
-        { "name": "seen", "held": ["ana", "ben"], "choice": true },
-        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "kind", "held": "green", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "raw", "held": { "as_is": "{a: 1}" }, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
         { "name": "left", "held": null }
       ]
     },
@@ -104,9 +104,9 @@ const samples = /* samples */ {
     "properties": {
       "beside": [],
       "list": [
-        { "name": "kind", "held": "green" },
-        { "name": "seen", "held": ["ana", "ben"], "choice": true },
-        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "kind", "held": "green", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "raw", "held": { "as_is": "{a: 1}" }, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
         { "name": "left", "held": null }
       ]
     },

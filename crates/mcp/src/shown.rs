@@ -4,7 +4,9 @@ use std::borrow::Cow;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen, UnderMandate};
+use factkeep_app::{
+    Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen, UnderMandate, UnfitValue,
+};
 use factkeep_contract::{
     Act, Author, Dependency, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version,
 };
@@ -163,10 +165,13 @@ pub(crate) struct Refusal {
     hint: Option<Cow<'static, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     current: Option<Shown>,
+    /// The values that the kind of a page does not take, each with what fits.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    values: Vec<UnfitValue>,
 }
 
 impl From<Report> for Refusal {
-    fn from(Report { code, message, current }: Report) -> Self {
+    fn from(Report { code, message, current, values }: Report) -> Self {
         let current = current.map(|record| Shown::whole(record, Vec::new(), 0));
         // What is wrong with a note can quote the note.
         let unreadable = code == "unreadable";
@@ -176,6 +181,7 @@ impl From<Report> for Refusal {
             note: (current.is_some() || unreadable).then_some(WARNING),
             hint: unreadable.then_some(REPAIR.into()),
             current,
+            values,
         }
     }
 }

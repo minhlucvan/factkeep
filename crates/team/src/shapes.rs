@@ -19,6 +19,7 @@ mod briefs;
 mod collections;
 mod deciding;
 mod following;
+mod kinds;
 mod mandates;
 mod messages;
 mod pages;
@@ -43,6 +44,12 @@ pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
+pub use kinds::{
+    ApproveRule, BeginPage, ChangeKind, ChangedKind, DoesStand, KindChange, KindDoes, KindFrom, KindList,
+    KindOfPage, KindProperty, KindSet, KindShown, KindWorks, KindsActed, LeadingPage, LedHere, MakeKind,
+    PutBackSet, PutSetBack, StaysKind, TakeSet, TakeValue, TookSet, Unfit, ValueAsk, ValueFrom, ValueStory,
+    ValueThen, ValueWaits,
 };
 pub use mandates::{
     AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,

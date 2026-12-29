@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use factkeep_app::fits_their_kinds;
 use factkeep_contract::{
     Act, Artifact, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Record, Review,
     State, Status, Store, Task, Version, Write, mark,
@@ -305,6 +306,8 @@ impl<S: Store> Team<S> {
         let stands = Dependency::new(place.clone(), Version(left.map_or(1, |left| left.version.0 + 1)));
         let brought = self.brought_by(&stands, &fact.value).await?;
         let mut writes = vec![Write::new(place.clone(), fact)];
+        // The place can be another one than its agent named, and its kind can say more than when the draft was written.
+        fits_their_kinds(self.store(), &writes, Key::clone).await?;
         // A mandate waits there for a yes of its own, after somebody saw what it means at that place.
         if !Mandate::is_place(place) {
             writes.push(Write::new(decision, approved(who, stands.clone())));

@@ -27,7 +27,7 @@ fn type_name(at: &Key) -> &str {
 fn ground<'a>(folders: &[(&str, Gives)], gates: &[&str]) -> Ground<'a> {
     let place = |name: &str| Some(name).filter(|name| !name.is_empty()).map(key);
     Ground {
-        folders: folders.iter().map(|(name, gives)| (place(name), gives.clone())).collect(),
+        folders: Cow::Owned(folders.iter().map(|(name, gives)| (place(name), gives.clone())).collect()),
         gates: gates.iter().map(|name| place(name)).collect(),
         means: &means,
     }

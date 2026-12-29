@@ -163,3 +163,12 @@ test("an agent that wrote what waits is a link to it, and a person is a name", (
   expect(drawn({ page: page({ by: { agent: "agents/writer" } }) })).toContain('<a href="/agents/writer"><bdi>writer</bdi></a>');
   expect(drawn()).not.toContain('href="/people');
 });
+
+// Scenario: web-pages: What a page rests on has its title
+test("what moved under a page is called by its title", () => {
+  const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
+  const moved = page({ approved: yes, moved: [{ key: "varieties/black-krim", version: 4 }] });
+  expect(plain(drawn({ page: moved, called: { "varieties/black-krim": "Black Krim" } }))).toContain("Out of date. Black Krim, which it rests on, has changed.");
+  // Nobody says what it is called if this person may not read it, or if the answer is not here yet.
+  expect(plain(drawn({ page: moved }))).toContain("Black krim, which it rests on, has changed.");
+});

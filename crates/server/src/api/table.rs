@@ -15,21 +15,23 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, Ask, AskBrief, AskForMandate, AskPage,
-    AskedForMandate, AskedPage, Assign, Assigned, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown,
-    Briefs, BundlePages, ChangeBrief, ChangeCollection, ChangeMandate, ChangeTask, ChangedCollection,
-    ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk,
-    DecidePage, DecideSteps, DecidedPage, DropBrief, FolderRound, Follow, FollowableAsk, Followed, Framed,
-    GiveStep, GiveUp, HarnessAgents, HarnessAsk, HearMessage, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line,
-    MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask,
-    MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate,
-    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, Queried,
-    Query, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList,
-    RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty,
-    SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack,
-    TakeForDay, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, ToolList, TrashPlace, TriggerAsk,
-    Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace, Under, UndoMandate, Undone, Waiting,
-    WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
+    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, ApproveRule, Ask, AskBrief, AskForMandate, AskPage,
+    AskedForMandate, AskedPage, Assign, Assigned, BeginPage, BeginThread, BeginTry, Beginning, BriefAsk,
+    BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection, ChangeKind, ChangeMandate, ChangeTask,
+    ChangedCollection, ChangedKind, ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage,
+    CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage, DropBrief, FolderRound,
+    Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HarnessAgents, HarnessAsk, HearMessage, Inbox,
+    KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages,
+    MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask,
+    OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
+    PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadFrom,
+    ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
+    SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
+    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack, TakeForDay,
+    TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList,
+    TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace, Under, UndoMandate,
+    Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry,
+    Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -712,6 +714,16 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     Route {
+        gives: json::<KindList>(),
+        refuses: &[(503, "behind")],
+        ..Route::read(
+            "/v1/kinds",
+            "kinds",
+            "Lists the kinds of pages, with what each has and does, and the ready-made sets.",
+            || get(read_lists::kinds),
+        )
+    },
+    Route {
         takes: json::<AskRows>(),
         gives: json::<Part<Rows>>(),
         refuses: &[(400, "wrong_cursor"), (404, "unknown_name"), (503, "behind")],
@@ -816,6 +828,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_versions",
             "Lists the versions of a page, the newest first. What one person saved within a short time is one line. Name the page by `id` or `key`.",
             || get(pages::versions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<ValueAsk>),
+        gives: json::<ValueStory>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/page/value",
+            "page_value",
+            "Says who wrote one value of a page, from what, what stood there before, and what waits for a yes.",
+            || get(pages::value),
         )
     },
     Route {
@@ -1604,6 +1627,92 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::DecideTry),
+        takes: json::<TakeValue>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/value.take",
+            "value_take",
+            "Says yes or no to one value that waits on a page. Nothing else of the proposal is taken.",
+            || post(actions::pages::take_value),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<MakeKind>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.make",
+            "kind_make",
+            "Makes a kind of pages: an empty one, or one from its name, from a sentence or like another one.",
+            || post(actions::kinds::make),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ChangeKind>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.change",
+            "kind_change",
+            "Changes what a kind of pages does and who works with it.",
+            || post(actions::kinds::change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveRule>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.approve_rule",
+            "kind_approve_rule",
+            "Says yes to the rule of one sentence of a kind, exactly as it was read. From then on it happens by itself.",
+            || post(actions::kinds::approve_rule),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TakeSet>(),
+        gives: json::<Did<TookSet>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.take_set",
+            "kind_take_set",
+            "Makes the kinds of a ready-made set that are not there yet.",
+            || post(actions::kinds::take_set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<PutBackSet>(),
+        gives: json::<Did<PutSetBack>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/kind.put_back",
+            "kind_put_back",
+            "Puts the kinds of a set into the trash that nobody changed or used.",
+            || post(actions::kinds::put_back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<BeginPage>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.begin",
+            "page_begin",
+            "Begins a page with the text and the sign of its kind.",
+            || post(actions::kinds::begin),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Work),
         takes: json::<ChangeCollection>(),
         gives: json::<Did<ChangedCollection>>(),
@@ -1914,6 +2023,7 @@ const TRY: &[Refusal] = &[
 const SUGGESTIONS: &[Refusal] = &[(400, "wrong_cursor"), (404, "not_found"), (409, "moved")];
 /// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
 const COLLECTION: &[Refusal] = &[
+    (400, "does_not_fit"),
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
@@ -1939,6 +2049,7 @@ const READING: &[Refusal] = &[
 ];
 /// What someone does with one page.
 const PAGE: &[Refusal] = &[
+    (400, "does_not_fit"),
     (400, "no_room"),
     (400, "no_text"),
     (400, "not_approved"),

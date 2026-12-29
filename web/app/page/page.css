@@ -227,6 +227,12 @@
 .props .beside bdi {
   white-space: pre-wrap;
 }
+.cover .own {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
 /* Both buttons of a cover stand together. */
 .cover .ways {
   position: absolute;

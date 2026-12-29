@@ -11,7 +11,7 @@ use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
     Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
-    ShowPage, StillRight, TakeBack, TookBack, TurnPage,
+    ShowPage, StillRight, TakeBack, TakeValue, TookBack, TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, is_page};
 use crate::refused::Refused;
 use crate::routes::Answered;
-use crate::{Server, app, day, faces, holds, trash};
+use crate::{Server, app, day, faces, holds, trash, values};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -57,11 +57,11 @@ pub(crate) async fn save(
                 return Err(Refused::invalid(help));
             }
         };
-        let Saved { record, written, joined, .. } =
+        let Saved { record, written, joined, not_taken, .. } =
             editor::saved(caller, &key, saw, title.as_deref(), &now_there)?;
         let locked = told_locked(caller, record.now(), written)?;
         let page = PageAt { id: record.id, key: record.key, version: record.version };
-        Ok(SavedPage { page, written, joined, locked })
+        Ok(SavedPage { page, written, joined, locked, not_taken })
     })
     .await
 }
@@ -85,7 +85,7 @@ fn edit(
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
     let written = version != saw;
     let locked = told_locked(caller, &key, written)?;
-    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked })
+    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked, not_taken: Vec::new() })
 }
 
 /// Who locked a page that an agent wrote. A person sees it in the app before they write.
@@ -236,11 +236,24 @@ pub(crate) async fn set(
     request: Request,
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, ask: SetProperty| {
-        let SetProperty { id, key, name, place, was, now } = ask;
+        let SetProperty { id, key, name, place, was, now, from } = ask;
         let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
-        let ask = SetField { key, name, place, was, now };
+        let ask = SetField { key, name, place, was, now, from };
         let version = put_field(caller, &ask)?.version;
         Ok(told(caller, ask.key, version))
+    })
+    .await
+}
+
+pub(crate) async fn take_value(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    act_as(&server, &caller, request, |caller, ask: TakeValue| {
+        let key = unmoved(there_or_today(caller, ask.id.as_ref(), Some(&ask.key))?)?;
+        let version = values::take(caller, &key, &ask)?;
+        Ok(told(caller, key, version))
     })
     .await
 }

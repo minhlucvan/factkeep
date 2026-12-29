@@ -135,6 +135,8 @@ const store = (key, fact) => as("people/cy", "/v1/store/commit", { writes: [{ ke
 /** What the part of the yes says about a decision on this version. */
 const verdict = () => text("#yes .state");
 const YES = "Yes, this is right";
+/** The yes in Today. It can be pressed as soon as all that it covers stands there. */
+const yesNow = () => all("#main button").find((it) => /^Yes/.test(it.textContent.trim()) && !it.disabled);
 const work = (title, after = []) => ({ name: title.toLowerCase(), title, goal: "Write it down", for: "agents/writer", after });
 
 // What a person finds, whatever class the page gives it: a part by its name, a line of a list, a word that stands alone.
@@ -1805,7 +1807,7 @@ async function today(step) {
     await push("people/di", [document_("reports/may", null, "Mine", "Taken")]);
     const taken = await opened("May");
     is(`where it goes: ${taken.textContent}`, taken.textContent.includes("Goes to"));
-    await click(/^Yes/);
+    (await until("a yes", yesNow)).click();
     await until("the reason", () => news().includes("Something stands at `reports/may`"));
     is("nothing was written", (await as("people/cy", "/v1/store/get", { keys: ["reports/may"] })).records[0].version === 1);
     is("it waits as before", text(".review-main h1") === "May" && named(/^Yes/.exec("Yes")[0] + " Y"));
@@ -1813,7 +1815,7 @@ async function today(step) {
   await step("a yes puts a draft in its place, and the draft leads there", async () => {
     const { key } = await drafted("April", "reports/april");
     await opened("April");
-    await click(/^Yes/);
+    (await until("a yes", yesNow)).click();
     await until("the next thing", () => text(".toast").includes("April: you said yes") && text(".review-main h1") !== "April");
     is("the page stands there", (await as("people/cy", "/v1/store/get", { keys: ["reports/april"] })).records[0].version === 1);
     await load(`/w/${key}`);
@@ -1953,8 +1955,6 @@ const fact = (who, key, saw, value, rests_on = []) => as(who, "/v1/store/commit"
 async function yes(step) {
   const all_ = "---\nname: Kale\nstock: 340\n---\n\n# Kale\n\nSow it in May. Sow it in rows.\n\n- [ ] Order [more seeds](https://seeds.example/kale)\n";
   const kale = "seeds/kale";
-  const MEANS = "Yes means that this text is right as it stands here.";
-  const at = (words) => text().indexOf(words);
   const versions = async (key) => (await as("people/cy", "/v1/store/history", { keys: [key, `sys/reviews/${key}/decision`] })).histories;
   /** Moves with Tab until this button has the keyboard. */
   const go = async (name) => {
@@ -1965,38 +1965,52 @@ async function yes(step) {
     throw new Error(`never reached: ${name}`);
   };
   const enter = async (name) => { await go(name); await press("Enter"); };
-  const letters = (words) => press(...words);
-  const yesOf = () => text(YOUR_YES);
   const headings = () => all("h1, h2, h3, h4, h5, h6, [role=heading]");
   const changedOwn = "You changed 2 pages that you had approved, and nobody approved the new versions";
   const di = (key, saw, markdown, title) => push("people/di", [document_(key, saw, markdown, title)]);
 
-  await step("an ordinary page: its words, what the yes means, then the yes, and no warning", async () => {
+  await step("an ordinary page: its words, why, then the yes, and no warning", async () => {
     const [asks] = await assign([{ ...work("Bean"), needs_yes: true }]);
     await push("agents/writer", [document_("seeds/bean", null, all_.replaceAll("Kale", "Bean"), "Bean")], { held: await claim(asks), done: true, note: "x" });
     await load("/today", 375);
     inOrder("a", region(WAITS)).find((it) => it.textContent.includes("Bean")).click();
-    await until("the page", () => text("h1") === "Bean" && named(YES));
-    is("in this order", at("Sow it in May") < at("Is this right?") && at("Is this right?") < at("Yes means") && at("Yes means") < at(YES));
-    is("its title stands there once", headings().filter((it) => it.textContent.trim() === "Bean").length === 1);
-    is("the fields are no heading", !headings().some((it) => it.textContent.includes("stock")) && property("stock").textContent === "340");
-    is(`no warning: ${yesOf()}`, yesOf() === `Is this right?${MEANS}Where it goes Leave it with its task${YES}NoCommentVersions, sources and how it is stored` && !text().includes("not shown") && !text().includes("Your yes also covers"));
+    await until("the page", () => text("h1") === "Bean" && yesNow());
+    const read = text("#main .review-main");
+    is(`all of it stands before the yes: ${read}`, ["Sow it in May. Sow it in rows.", "Order more seeds", "Goes to", "Yes means that people and agents can rely on this text as it stands here."].every((words) => read.includes(words)) && read.indexOf("Sow it in May") < read.indexOf("Goes to") && read.indexOf("Goes to") < read.indexOf("Yes means") && read.indexOf("Yes means") < read.lastIndexOf("Yes"));
+    is("its title stands there once", inOrder("h1, h2, h3, h4, h5, h6", one("#main .review-main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
+    is(`the fields are no heading: ${read}`, !headings().some((it) => it.textContent.includes("stock")) && read.includes("340"));
+    is(`no warning: ${read}`, !read.includes("not shown") && !read.includes("Your yes also covers") && !inOrder("[role=note], [role=alert]", one("#main .review-main")).length);
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
+    await click("Open all of it");
+    await until("the draft on its own page", () => page.location.pathname.includes("/w/sys/drafts/") && text("h1") === "Bean" && text().includes("Order more seeds"));
+    is(`its title stands there once too: ${text()}`, inOrder("h1, h2, h3, h4, h5, h6", one("#main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
   });
   await step("a title in the text of a draft stays if it says more than the title above it", async () => {
     const [asks] = await assign([{ ...work("Chard"), needs_yes: true }]);
     await push("agents/writer", [document_("seeds/chard", null, "# [Chard](https://chard.example/)\n\nSow it.\n", "Chard")], { held: await claim(asks), done: true, note: "x" });
     await load("/today", 375);
     inOrder("a", region(WAITS)).find((it) => it.textContent.includes("Chard")).click();
-    await until("the page", () => text("h1") === "Chard" && named(YES));
+    await until("the page", () => text("h1") === "Chard" && yesNow());
     is(`the title with a link stands there: ${text()}`, headings().filter((it) => it.textContent.includes("Chard")).length === 2);
+  });
+  await step("only where a link leads is different: the yes shows it", async () => {
+    await di("seeds/leek", null, "Order [more seeds](https://seeds.example/leek).\n", "Leek");
+    await as("people/ana", "/v1/team/review", { key: "seeds/leek", saw: 1, act: "approve" });
+    await di("seeds/leek", 1, "Order [more seeds](https://elsewhere.example/leek).\n", "Leek");
+    await load("/today", 375);
+    inOrder("a", region(WAITS)).find((it) => it.textContent.includes("Leek")).click();
+    await until("the page", () => text("h1") === "Leek" && yesNow());
+    const read = text("#main .review-main");
+    is(`the new address stands there: ${read}`, read.includes("https://elsewhere.example/leek") && !read.includes("as before"));
+    is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
+    await as("people/ana", "/v1/team/review", { key: "seeds/leek", saw: 2, act: "approve" });
   });
   await step("a person changes what they approved: Today says so in one line, and asks for nothing", async () => {
     await di(kale, null, all_, "Kale");
     await as("people/ana", "/v1/team/review", { key: kale, saw: 1, act: "approve" });
     await push("people/ana", [document_(kale, 1, all_.replace("340", "310"), "Kale")]);
     await load("/pages/seeds", 375);
-    await until("the list says it quietly", () => text().includes("said yes, and the newest version has no yes"));
+    await until("the list says it quietly", () => one('#main tr [role=img][aria-label$="said yes, and the newest version has no yes"]'));
     await load("/today", 375);
     is("Today does not ask them", !text('[aria-label="What waits for you"]').includes("Kale"));
     const own = saying("You changed Kale, which you had approved, and nobody approved the new version");
@@ -2544,7 +2558,7 @@ async function journey(step) {
     await click("Open all of it");
     await until("all its words", () => text().includes("The beds are empty"));
     await openResult("Week 48");
-    await click(/^Yes/);
+    (await until("a yes", yesNow)).click();
     await until("it is said", () => text(".toast").includes("you said yes"));
     await load(`${space}/pages/trials/2026/week-48`);
     await until("the page", () => text().includes("The beds are empty"));
@@ -2569,7 +2583,7 @@ async function journey(step) {
     const again = await go("wakes", { ...words, as: "frost-again", text: "# Frost\n\nCover beds 2 and 3.\n" });
     is("it reads why", again.task.includes("Say which beds"));
     await openResult("Frost");
-    await click(/^Yes/);
+    (await until("a yes", yesNow)).click();
     await until("it is said", () => text(".toast").includes("you said yes"));
     await load(`${space}/pages/notes/frost`);
     await until("the second one", () => text().includes("Cover beds 2 and 3"));

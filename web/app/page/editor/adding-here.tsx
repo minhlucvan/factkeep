@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useState } from "react";
 
-import type { Kinds } from "../../../client/shapes.ts";
+import type { KindList } from "../../../client/shapes.ts";
 import { Sign } from "../../../design/signs.tsx";
 import { KINDS } from "../../questions.ts";
 import { useAnswer } from "../../using.tsx";
@@ -12,7 +12,7 @@ import { add, endOf, listsOf, offersFor, type Beyond } from "./offers.ts";
 export function Adding({ editor, beyond }: { editor: Editor; beyond: Beyond }) {
   const [spot, setSpot] = useState<Spot>();
   const [isList, setList] = useState(false);
-  const { value: kinds } = useAnswer<Kinds>(spot && isList ? KINDS : null);
+  const { value: kinds } = useAnswer<KindList>(spot && isList ? KINDS : null);
   const lines = isList ? listsOf(kinds?.kinds) : offersFor(beyond);
   const close = () => {
     setSpot(undefined);

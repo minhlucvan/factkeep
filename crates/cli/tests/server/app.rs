@@ -600,7 +600,7 @@ fn the_app_has_every_address_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /graph /journal /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
+    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /graph /journal /kinds /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
                 /tasks /tips /today /trash /trust /trust/ /w/\">";
     for path in [
         "/activity",
@@ -608,6 +608,7 @@ fn the_app_has_every_address_and_its_files_are_kept() {
         "/agents/x",
         "/graph",
         "/journal",
+        "/kinds",
         "/pages",
         "/people",
         "/today",

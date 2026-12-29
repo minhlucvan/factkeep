@@ -6,18 +6,23 @@ mod collections;
 mod editing;
 mod face;
 mod fields;
+mod fitting;
 mod fixed;
 mod folder;
 mod found;
 mod gates;
 mod hints;
 mod holds;
+mod kind_rules;
+mod kind_sets;
+mod kind_words;
 mod mandates;
 mod messages;
 mod nearest;
 mod numbers;
 mod order;
 mod outlet;
+mod page_kinds;
 mod passages;
 mod past;
 mod plain;
@@ -42,6 +47,7 @@ mod tips;
 mod triggers;
 mod trying;
 mod types;
+mod value_story;
 mod walls;
 
 pub use artifact::{
@@ -54,13 +60,15 @@ pub use collections::{
     Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
 };
 pub use editing::{
-    Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved,
-    Word, below, boxed, joined, link_as_written, links, parts, saved, tone,
+    Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, PagePart, Part, Row, Says, Shows,
+    Side, Unsaved, Word, as_tab, below, boxed, joined, link_as_written, links, parts, saved, tab_of, tone,
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
     Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
+    with_fields_of,
 };
+pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
@@ -71,6 +79,9 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use kind_rules::{kind_rule_day, kind_rule_happens, kind_rule_in_words, kind_rule_problem};
+pub use kind_sets::{ReadyKind, ReadySet, ready_sets};
+pub use kind_words::{SaidKind, kind_in_words};
 pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
 pub use mandates::{
     Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,
@@ -82,6 +93,10 @@ pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
 pub use outlet::{Aside, Used, host_problem, may_reach, most_tokens};
+pub use page_kinds::{
+    Fixed, Standard, beyond_an_agent, counting, is_standard, kind_by_place, standard, standard_page_problem,
+    with_standard, word_for,
+};
 pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
@@ -120,4 +135,5 @@ pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
+pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

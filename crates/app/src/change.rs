@@ -7,6 +7,7 @@ use factkeep_contract::{
 
 use factkeep_core::no_key_in_a_recipe;
 
+use crate::kinds::fits_their_kinds;
 use crate::locks::unlocked;
 use crate::scopes::{held_here, in_scope};
 use crate::{AnyStore, Built, Change, Error, Facts, Fields, Source, View, Written, WrittenFact};
@@ -179,6 +180,7 @@ impl<S: Store> Facts<S> {
         // The store checks this too, but a dry run never reaches the store.
         allowed(&writes, belongs_to_tasks)?;
         self.by.check()?;
+        fits_their_kinds(&*self.store, &writes, Key::clone).await?;
         let mut keys = watched;
         keys.extend(writes.iter().filter(|write| write.from.is_none()).map(|write| write.key.clone()));
         let mut tries = 0;

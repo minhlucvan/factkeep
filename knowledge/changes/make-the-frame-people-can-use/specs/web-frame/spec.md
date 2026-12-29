@@ -47,6 +47,11 @@ The side list SHALL name Policies, Mandates and Members each as one entry, and e
 - **WHEN** a person opens Kinds at the side
 - **THEN** both stand below it with their own signs, and the menu of the one from Factkeep offers no other name and no trash
 
+#### Scenario: The side waits for its pages
+- **GIVEN** a server that still prepares the lists of a space
+- **WHEN** a person opens the space
+- **THEN** a quiet line at the side says that their pages are being opened, after a few seconds it says what the server says, and only a space without pages says that there are none
+
 ### Requirement: Several pages at hand
 The web app SHALL keep several pages open as tabs of its own, and SHALL show them only when there is more than one. They MUST be there after a reload of the same tab of the browser, and MUST NOT be kept anywhere else.
 
@@ -118,6 +123,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a page that waits for a yes, and a person who has it before them
 - **WHEN** a newer version of it comes
 - **THEN** the one that was shown stays there, the app says that a newer one came, and no yes can be given before the person had it shown
+
+#### Scenario: All that a yes covers stands before it
+- **GIVEN** a new page of an agent, and a changed page in which only the place where a link leads is different
+- **WHEN** a person comes to each of them
+- **THEN** all of the new page and the new address of the link stand there with what the yes covers besides, and no yes can be given before that
 
 #### Scenario: The server does not know a part yet
 - **GIVEN** a server that is older than the app

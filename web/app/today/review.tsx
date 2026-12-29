@@ -16,6 +16,7 @@ import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from ".
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
 import { countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
+import { Whole } from "./whole.tsx";
 
 const END = "";
 const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", later: "clock" };
@@ -335,8 +336,11 @@ function Together(own: WithHead & { group: Alike; who: string }) {
   const [isSending, setSending] = useState(false);
   const chosen = group.of.filter(({ key }) => !off.includes(key));
   const canSay = chosen.length > 0 && !isSending;
+  /** Those of which all that a yes covers stands here. */
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const mayYes = canSay && chosen.every(({ key, version }) => read.has(`${key}@${version}`));
   const decide = async (act: "approve" | "refuse") => {
-    if (!canSay) return;
+    if (!canSay || (act === "approve" && !mayYes)) return;
     if (act === "refuse" && !words.trim()) return tell(`Say what ${who} should do differently.`);
     setSending(true);
     onSending(true);
@@ -369,7 +373,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
       <div className="review-text">
         {head}
         <ul className="alike" aria-label={name}>
-          {group.of.map(({ key, title, changes = [] }) => {
+          {group.of.map((one) => {
+            const { key, version, title, changes = [] } = one;
             const { href, onOpen } = link(pageAddress(key));
             const isOn = !off.includes(key);
             return (
@@ -391,6 +396,9 @@ function Together(own: WithHead & { group: Alike; who: string }) {
                     </span>
                   ))}
                 </span>
+                <div className="alike-more">
+                  <Whole key={version} one={one} onRead={(may) => setRead((before) => withOne(before, `${key}@${version}`, may))} />
+                </div>
               </li>
             );
           })}
@@ -412,6 +420,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dt>Touches</dt>
           <dd>No other page rests on these.</dd>
         </dl>
+        <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
         <Answers keys={{}}>
@@ -422,8 +431,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers keys={{ y: canSay ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
-          <Button kind="main" disabled={!canSay} onClick={() => void decide("approve")}>
+        <Answers keys={{ y: mayYes ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
+          <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
             {chosen.length === group.of.length ? `Yes, all ${chosen.length}` : chosen.length === 1 ? "Yes, this one" : `Yes, these ${chosen.length}`} <kbd>Y</kbd>
           </Button>
           <Button onClick={() => setBack(true)}>
@@ -435,6 +444,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
     </>
   );
 }
+
+const withOne = (all: ReadonlySet<string>, one: string, isIn: boolean): ReadonlySet<string> => (all.has(one) === isIn ? all : new Set(isIn ? [...all, one] : [...all].filter((it) => it !== one)));
 
 /** What it says that it rests on. */
 function From({ all }: { all: readonly { key: string }[] }) {
@@ -469,6 +480,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const question = oneWaiting(thing.id);
   const { value: newest, why, isFresh } = useAnswer<WaitingOne>(question);
   const [seen, setSeen] = useState(newest);
+  /** The version of which all that a yes covers stands here. */
+  const [mayBe, setMayBe] = useState<number>();
   const { shown: value, isOlder } = whatIsShown(seen, newest);
   if (value !== seen) setSeen(value);
   const [isBack, setBack] = useState(false);
@@ -502,6 +515,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
     );
   }
   const canSay = isFresh && !isOlder && !isSending;
+  const mayYes = canSay && mayBe === value.version;
   return (
     <>
       <div className="review-text">
@@ -512,8 +526,11 @@ function Wanted(own: WithHead & { says: string; who: string }) {
             <Button onClick={() => setSeen(newest)}>Show the newer one</Button>
           </p>
         )}
-        <Changes one={value} />
+        <Whole key={value.version} one={value} onRead={(may) => setMayBe(may ? value.version : undefined)}>
+          <Changes one={value} />
+        </Whole>
         <Why one={value} says={says} />
+        {!value.trashed && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
       {isBack ? (
@@ -525,8 +542,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers keys={{ y: canSay ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
-          <Button kind="main" disabled={!canSay} onClick={() => void decide("approve")}>
+        <Answers keys={{ y: mayYes ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
+          <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
             Yes <kbd>Y</kbd>
           </Button>
           <Button onClick={() => setBack(true)}>
@@ -565,7 +582,7 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
 function Changes({ one: { before, changes = [], more, trashed } }: { one: WaitingOne }) {
   if (trashed) return <p className="review-ask">With a yes it stays in the trash.</p>;
   if (before === undefined) return <p className="review-ask">All of it is new. Nothing stood there before.</p>;
-  if (!changes.length) return <p className="review-ask">Its values and its words are as before.</p>;
+  if (!changes.length) return null;
   return (
     <>
       {changes.map(({ property, before: was, after }, at) => (
@@ -585,7 +602,7 @@ function Changes({ one: { before, changes = [], more, trashed } }: { one: Waitin
           </div>
         </div>
       ))}
-      {more > 0 && <p className="soft">{`${more} more changes stand on the page. Look at them before you say yes.`}</p>}
+      {more > 0 && <p className="soft">{`${more} more changes stand below, with these.`}</p>}
     </>
   );
 }

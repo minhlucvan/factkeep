@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Change, Fields, Source};
+use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
     Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
     Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
@@ -31,6 +31,11 @@ impl<S: Store> Team<S> {
     /// Writes artifacts, facts, the end of a task and new tasks in one commit, or nothing. Needs `work`. What
     /// anyone with less than `approve` writes is proposed.
     pub async fn push(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
+        self.push_from(who, push, None).await
+    }
+
+    /// The same, and says of each page how whoever writes it came to it. It is what they say, and proves nothing.
+    pub async fn push_from(&self, who: &Who, push: &Push, from: Option<&Recipe>) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
         let edited;
@@ -46,7 +51,7 @@ impl<S: Store> Team<S> {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(mut pushed) = self.try_push(who, push, &facts, &[]).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts, from, &[]).await? {
                 // The edited pages come after the whole ones.
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
@@ -69,7 +74,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Pushed>, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
-        self.try_push(who, push, &self.check(who, push)?, unmoved).await
+        self.try_push(who, push, &self.check(who, push)?, None, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
@@ -239,6 +244,7 @@ impl<S: Store> Team<S> {
         who: &Who,
         push: &Push,
         facts: &[Change],
+        from: Option<&Recipe>,
         unmoved: &[Expected],
     ) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
@@ -304,7 +310,8 @@ impl<S: Store> Team<S> {
         let mut same = Vec::new();
         let mut changes = Vec::new();
         for made in &push.artifacts {
-            let change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+            let mut change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+            change.made = from.cloned();
             match known.get(&made.key).filter(|record| repeats(&change, record)) {
                 Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
                 None => changes.push(change),
@@ -324,6 +331,19 @@ impl<S: Store> Team<S> {
                 prepared => prepared?,
             };
             writes = prepared.writes;
+            // A draft is held to the kind of the place where it should stand.
+            let drafts = || push.artifacts.iter().zip(&asked_for.artifacts);
+            let place = |key: &Key| {
+                // Its agent may name it by the key of the draft, and then the task knows the place.
+                let known = holding.iter().flat_map(|holding| &holding.task.drafts);
+                let known = known.filter(|draft| draft.stands.is_none());
+                if let Some(draft) = known.into_iter().find(|draft| draft.key == *key) {
+                    return draft.place.clone();
+                }
+                let asked = drafts().find(|(made, _)| made.key == *key).map(|(_, asked)| &asked.key);
+                asked.unwrap_or(key).clone()
+            };
+            fits_their_kinds(self.store(), &writes, place).await?;
             expected = prepared.expected;
             expected.extend(self.origins(who, &writes, &expected).await?);
             written =

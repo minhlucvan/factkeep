@@ -19,6 +19,7 @@ mod mandate;
 mod member;
 mod message;
 pub mod moves;
+mod page_kind;
 mod path;
 mod playbook;
 mod property;
@@ -45,7 +46,7 @@ pub use artifact::{
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
     AnswerFact, AppPart, Bundle, BundlePage, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On,
-    Question, Tool, ToolAnswer, ToolRequest, Trigger,
+    Question, RuleYes, Tool, ToolAnswer, ToolRequest, Trigger,
 };
 pub use collection::{
     Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,
@@ -62,6 +63,7 @@ pub use mandate::{
 };
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use message::{Halt, Heard, Message, Saying};
+pub use page_kind::{KindRule, PageKind, Sentence, Then, When, Whom, beginning_of, kind_of_beginning};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};

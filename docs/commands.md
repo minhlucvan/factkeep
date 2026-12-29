@@ -1093,6 +1093,7 @@ The message can change between releases. The code does not. `current` is there w
 | `not_found` | There is no such fact in this view | Search for it with `find` |
 | `exists` | The key already has a fact | Use `set`, or another key |
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
+| `does_not_fit` | A value is not what the kind of the page allows. Nothing was written | Correct each value in `values`, as `fits` says |
 | `moved` | The fact stands at another key now | Use the key in the message |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
@@ -1116,6 +1117,7 @@ The message can change between releases. The code does not. `current` is there w
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
 | `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until the task in the message is finished |
 | `outside_scope` | You hold a task with a `scope`, and this fact is outside. Nothing was written. For a plain fact, a server says `forbidden` | Leave it out, or ask for a task there, as the message shows |
+| `does_not_fit` | A value does not fit what the page can hold there, such as a word where a number belongs. Nothing was written | Change the value that the message names, and run it again |
 | `withdrawn` | A person took back every approved version of this agent, so it gets no task | Ask a person to approve a better version |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 

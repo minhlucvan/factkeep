@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::reserved::TRIGGERS;
-use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Version};
+use crate::{CommitId, Dependency, Fact, Key, Kind, Status, Task, Timestamp, Version};
 
 /// Tools that a team added, as `plugin.toml` in a folder says. The folder lies at `shop/plugins/sales`, or at
 /// `plugins/sales` for the whole workspace.
@@ -162,6 +162,20 @@ pub struct Mark {
     /// Its last questions since then, the newest last: those that are open, and a few that are over.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub last: Vec<Key>,
+    /// The yes to the rule of a kind, which is approved here and nowhere else. Then `approval` is the version of the
+    /// views of the kind that this person read. The trigger of a bundle has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yes: Option<RuleYes>,
+}
+
+/// Who said yes to the rule of a kind, and when. It does nothing for what happened before.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuleYes {
+    /// The person, such as `people/ana`.
+    pub by: Key,
+    /// When.
+    pub at: Timestamp,
 }
 
 impl Marks {

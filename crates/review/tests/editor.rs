@@ -168,3 +168,59 @@ fn nothing_hidden_is_missing_for_the_page() {
         }
     }
 }
+
+/// Scenario: page-parts: A table between two paragraphs
+/// Scenario: page-parts: A page with two tabs
+#[test]
+fn a_part_and_a_tab_have_a_shape_of_their_own() {
+    let page = "Before.\n\n[All varieties](/varieties \"part: table; kind: variety; view: Board\")\n\n## Selling <!-- tab -->\n\n### Prices\n\n[Tasks](#  'part:tasks; whole')\n\nGrowing <!--tab-->\n---\n";
+    let text = |words: &str| json!({"type": "text", "text": words});
+    assert_eq!(
+        part(page, 1),
+        json!({"type": "part", "attrs": {"show": "table", "to": "/varieties", "title": "All varieties", "kind": "variety", "view": "Board", "whole": false}})
+    );
+    assert_eq!(
+        part(page, 2),
+        json!({"type": "heading", "attrs": {"level": 2, "tab": true}, "content": [text("Selling")]})
+    );
+    assert_eq!(part(page, 3), json!({"type": "heading", "attrs": {"level": 3}, "content": [text("Prices")]}));
+    assert_eq!(
+        part(page, 4)["attrs"],
+        json!({"show": "tasks", "to": "#", "title": "Tasks", "kind": null, "view": null, "whole": true})
+    );
+    assert_eq!(part(page, 5)["attrs"], json!({"level": 2, "tab": true}));
+    // Whoever changes the first paragraph changes no other byte.
+    let first = json!({"was": 0, "node": {"type": "paragraph", "content": [text("New.")]}});
+    let left: Vec<Value> = [first].into_iter().chain((1..6).map(|number| json!({"same": number}))).collect();
+    assert_eq!(from_editor(page, &json!(left)).unwrap(), page.replace("Before.", "New."));
+}
+
+/// Scenario: page-parts: A title that nobody here knows
+#[test]
+fn a_title_that_nobody_here_knows_stays_a_link() {
+    let page = "[Old](/a \"part: chart; view: Board\")\n\n> [In a box](/a \"part: table\")\n>\n> # Tea <!-- tab -->\n";
+    assert_eq!(part(page, 0)["type"], "paragraph");
+    assert!(!to_editor(page).to_string().contains("\"part\""));
+    assert_eq!(all_sent_back(page), page);
+}
+
+/// Scenario: page-parts: A new part is read again
+#[test]
+fn a_new_part_and_a_new_tab_are_written() {
+    let new = |node: Value| from_editor("Tea.\n", &json!([{"same": 0}, {"node": node}]));
+    let node = json!({"type": "part", "attrs": {"show": "table", "to": "/a", "title": "A \"b\" [c]", "kind": null, "view": "x; y", "whole": false}});
+    let page = new(node.clone()).unwrap();
+    assert_eq!(page, "Tea.\n\n[A \"b\" [c]](/a \"part: table; view: x%3B y\")\n");
+    assert_eq!(part(&page, 1), node);
+    let tab = json!({"type": "heading", "attrs": {"level": 2, "tab": true}, "content": [{"type": "text", "text": "Growing"}]});
+    assert_eq!(new(tab).unwrap(), "Tea.\n\n## Growing <!-- tab -->\n");
+    let with = |name: &str, value: Value| {
+        let mut node = node.clone();
+        node["attrs"][name] = value;
+        new(node.clone()).unwrap_err()
+    };
+    assert!(with("show", json!("chart")).contains("`table`, `tasks` or `pages`"));
+    assert!(with("to", json!("")).contains("place"));
+    let inside = json!({"type": "blockquote", "content": [node]});
+    assert!(new(inside).unwrap_err().contains("by itself"));
+}

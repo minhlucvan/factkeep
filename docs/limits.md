@@ -107,6 +107,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files.
+- **A dry round does not foresee a value that its kind refuses.** With `--dry-run`, such a file still counts as one that would be sent. The real round does not write its page. The file stays as it is on your computer, and the round names it and says which value does not fit.
 - **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
 - **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
 - **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
@@ -208,6 +209,12 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
 - That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
 - **The days of a rule are days in UTC.** `from` and `until` on a page change at midnight UTC for everyone, on the map and with a claimed task. In Hanoi, a rule with `until: 2026-05-31` still holds until 7 in the morning of 1 June. In New York, it ends at 8 in the evening of 31 May.
+
+## Kinds of pages
+
+- **A rule of a kind never sets off another rule.** What changes through the work on a task that a rule made starts no rule, also not a different one. So two rules cannot go in a circle, and a chain of steps needs a playbook.
+- **A rule only makes a task or tells someone in Today.** It writes no value and sends nothing outside the space.
+- **A list or a table does not show a cover that is a picture of your own.** Only the page itself does.
 
 ## The graph
 

@@ -1,3 +1,4 @@
+use factkeep_app::UnfitValue;
 use factkeep_contract::{Dependency, Key, StoreError, Timestamp, Version};
 use serde::Serialize;
 
@@ -151,6 +152,9 @@ pub struct Report {
     /// The mandate that has this name, if that is why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub taken: Option<Dependency>,
+    /// The values that the kind of a page does not take, if that is why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<UnfitValue>,
 }
 
 impl Error {
@@ -158,7 +162,8 @@ impl Error {
     pub fn report(&self) -> Report {
         let moved = if let Self::Conflict(moved) = self { moved.clone() } else { Vec::new() };
         let taken = if let Self::NameTaken(there) = self { Some(there.clone()) } else { None };
-        Report { code: self.code(), message: self.to_string(), moved, taken }
+        let values = if let Self::Facts(error) = self { error.report().values } else { Vec::new() };
+        Report { code: self.code(), message: self.to_string(), moved, taken, values }
     }
 
     fn code(&self) -> &'static str {

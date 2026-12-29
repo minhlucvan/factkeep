@@ -23,10 +23,11 @@ impl Digits {
     /// The number of a property, where only a point can begin the part behind it, as in every YAML file.
     pub(crate) fn held(value: &str) -> Option<Self> {
         let (negative, digits) = signed(value);
-        let (whole, part) =
-            digits.split_once('.').map_or((digits, None), |(whole, part)| (whole, Some(part)));
-        (are_digits(whole) && part.is_none_or(are_digits))
-            .then(|| Self::new(negative, whole, part.unwrap_or_default()))
+        let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
+        // `120.` and `.5` are numbers too, and `.` is none.
+        let are_digits = |text: &str| text.bytes().all(|sign| sign.is_ascii_digit());
+        (are_digits(whole) && are_digits(part) && !(whole.is_empty() && part.is_empty()))
+            .then(|| Self::new(negative, whole, part))
     }
 }
 

@@ -3,6 +3,7 @@
 //! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
 //! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
+mod acting;
 mod api;
 mod app;
 mod asking;
@@ -24,6 +25,7 @@ mod index;
 mod join;
 mod kept;
 mod keys;
+mod kinds;
 mod line;
 mod listing;
 mod load;
@@ -50,6 +52,7 @@ mod today;
 mod tools;
 mod trash;
 mod trust;
+mod values;
 mod web;
 mod work;
 mod workspace;

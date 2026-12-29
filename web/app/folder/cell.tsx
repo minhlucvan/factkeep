@@ -10,6 +10,7 @@ import { toneOf } from "../looks.ts";
 import { useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { calledIn, held, isChoice, isDay, offersOf, said } from "./asked.ts";
+import { leaving, toldBy, type Told } from "./saving.ts";
 
 export type Put = (row: RowOf, column: Column, was: Held, now: Held) => Promise<void>;
 
@@ -92,7 +93,8 @@ type Own = {
 
 /** The value of a property, in a table or above a text. Whoever may write presses it and changes it where it stands. */
 export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: own, link }: Own) {
-  const { tell } = useTelling();
+  const telling = useTelling();
+  const [told] = useState(() => toldBy(telling));
   const called = useContext(LinkedContext);
   const [isWriting, setWriting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -113,9 +115,9 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
       isBack.current = back;
       write(false);
     };
-    return <Writing column={column} value={value} onSave={onPut} onEnd={end} />;
+    return <Writing column={column} value={value} told={told} onSave={onPut} onEnd={end} />;
   }
-  const set = (now: Held) => void onPut(value, now).catch((error: unknown) => tell(whyOf(error)));
+  const set = (now: Held) => void onPut(value, now).then(told.over, (error: unknown) => told.tell(whyOf(error)));
   const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}`;
   const isTick = column.kind === "check" && (value === null || value === "true" || value === "false");
   const cell = (
@@ -157,14 +159,13 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
 }
 
 /** A box in the place of the value. Enter or leaving it saves, and Escape leaves it as it was. */
-function Writing({ column, value, onSave, onEnd }: { column: Column; value: Held; onSave: (was: Held, now: Held) => Promise<void>; onEnd: (back: boolean) => void }) {
-  const { tell } = useTelling();
+function Writing({ column, value, told, onSave, onEnd }: { column: Column; value: Held; told: Told; onSave: (was: Held, now: Held) => Promise<void>; onEnd: (back: boolean) => void }) {
   const id = useId();
   const isMany = Array.isArray(value) || column.kind === "many";
   const start = isMany ? [value ?? []].flat().join("\n") : ((value as string | null) ?? "");
   const [words, setWords] = useState(start);
   const [was, setWas] = useState(value);
-  const isBusy = useRef(false);
+  const [saving] = useState(() => leaving(told));
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const isDate = column.kind === "date" && (value === null || (typeof value === "string" && isDay(value)));
   useEffect(() => {
@@ -172,35 +173,38 @@ function Writing({ column, value, onSave, onEnd }: { column: Column; value: Held
     if (!isDate) box.current?.select();
   }, [isDate]);
 
-  const save = async (back: boolean) => {
-    if (isBusy.current) return;
-    isBusy.current = true;
-    if (words === start && was === value) return onEnd(back);
+  const save = async (how: "asked" | "left") => {
+    const back = how === "asked";
+    if (words === start && was === value) {
+      if (saving.leaves()) onEnd(back);
+      return;
+    }
     const lines = words.split("\n").flatMap((line) => line.trim() || []);
     const now = isMany ? (lines.length ? lines : null) : words || null;
-    try {
-      await onSave(was, now);
-      onEnd(back);
-    } catch (error) {
-      isBusy.current = false;
-      // What was typed stays. Saving once more puts it over what the other person wrote, and now they know it.
-      if (error instanceof Refusal && error.code === "both" && error.now !== undefined) {
+    const send = async () => {
+      try {
+        await onSave(was, now);
+      } catch (error) {
+        if (!(error instanceof Refusal) || error.code !== "both" || error.now === undefined) throw error;
+        // What was typed stays. Saving once more puts it over what the other person wrote, and now they know it.
         setWas(error.now);
-        tell(`Someone else wrote “${said(error.now, column.kind) || "nothing"}” here. Save again to put yours in its place, or press Escape.`);
-      } else tell(whyOf(error));
-      box.current?.focus();
-    }
+        throw new Error(`Someone else wrote “${said(error.now, column.kind) || "nothing"}” here. Save again to put yours in its place, or press Escape.`);
+      }
+    };
+    const done = await saving.save(words, how, send);
+    if (done === "saved") onEnd(back);
+    if (done === "refused") box.current?.focus();
   };
   const press = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
-      isBusy.current = true;
+      saving.leaves();
       onEnd(true);
     } else if (event.key === "Enter" && !event.nativeEvent.isComposing && (!isMany || event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      void save(true);
+      void save("asked");
     }
   };
-  const own = { ref: box, className: "writing", value: words, autoComplete: "off", onKeyDown: press, onBlur: () => void save(false) };
+  const own = { ref: box, className: "writing", value: words, autoComplete: "off", onKeyDown: press, onBlur: () => void save("left") };
   if (isMany) return <textarea {...own} aria-label={`${calledIn(column)}, one in each line`} rows={Math.max(2, words.split("\n").length)} onChange={(event) => setWords(event.target.value)} />;
   const offers = column.values ?? [];
   return (

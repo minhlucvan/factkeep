@@ -60,7 +60,8 @@ fn last(key: &Key) -> &str {
 }
 
 /// `tea-prices` is "Tea prices".
-pub(crate) fn name_in_words(key: &Key) -> String {
+#[must_use]
+pub fn name_in_words(key: &Key) -> String {
     let words = last(key).replace('-', " ");
     let mut letters = words.trim().chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()

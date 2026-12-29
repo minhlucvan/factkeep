@@ -22,6 +22,7 @@ use crate::client::{Folder, Server, WAIT};
 use crate::people::{get, sign_in};
 
 #[path = "../../../../core/src/editing/pages.rs"]
+#[expect(dead_code, reason = "the parts that show other pages get their own walk, once the app draws them")]
 mod pages;
 
 /// It stands before everything else in the page, so that it hears of each broken rule.
