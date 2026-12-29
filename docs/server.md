@@ -297,14 +297,14 @@ factkeep server run team
 
 ## Update it
 
-1. [Make a backup](#back-it-up) with the program that you have now. A newer one can change the folder even when it only makes a backup of it, and the older one then refuses both.
-2. Stop the server.
+1. Stop the server.
+2. Copy its folder, or [make a backup](#back-it-up) with the program that you have now. A newer one can change the folder even when it only makes a backup of it, and the older one then refuses both.
 3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
 4. Start the server. For a container, that is the last `docker run`.
 
 If a newer version changes how the folder is kept, the older program refuses it. To use that one again, stop the server, install it, and [go back to your backup](#go-back-to-a-backup). [Save your facts](backup.md) says the same for a store without a server.
 
-The file `keys.db` has format 10 in 0.1. An older build refuses it, and says that it is from a newer Factkeep.
+**From 0.1 to 0.2 there is no way back without that copy.** The file `keys.db` has format 10 in 0.1 and format 11 in 0.2, and 0.2 changes it as soon as it opens the folder. After that, 0.1 stops with "the file with the keys is from another program or a newer Factkeep: update Factkeep, or restore a backup".
 
 ## The log
 

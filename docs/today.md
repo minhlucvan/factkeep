@@ -2,11 +2,11 @@
 
 Begin the day here. **Today** shows what waits for you, your tasks, and what went on without you. A number beside it in the side list says how much waits.
 
-<!-- picture: today.png. One thing that waits, a number that fell from 93 to 61, with Yes, No and Later, and the list of the others beside it -->
+<!-- picture: today.png. One thing that waits, a price that would go from 44 to 58, with Yes, No and Later, and the list of the others beside it -->
 
 ## Go through what waits
 
-Press **Go through them**. One thing comes after the other, each with what stands there now, what would stand there, why, and which pages it touches.
+Press **Go through them**, or **Look at it** if only one thing waits. One thing comes after the other, each with what stands there now, what would stand there, why, and which pages it touches.
 
 | Answer | Key | What happens |
 | --- | --- | --- |

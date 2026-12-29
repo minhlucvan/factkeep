@@ -29,7 +29,7 @@ A property of a kind belongs to all pages of that kind. "Take it off" removes it
 
 **Ready-made** has sets of kinds for an agency, a software team and a shop. They are only a start. "Undo" puts back what nobody used or changed yet.
 
-Five kinds come with Factkeep: Task, Project, Decision, Policy and Mandate. You can add to them, but not rename them or throw them away.
+Six kinds come with Factkeep: Task, Project, Decision, Policy, Mandate and Meeting. You can add to them, but not rename them or throw them away.
 
 ## Use it
 

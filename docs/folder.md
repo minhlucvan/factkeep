@@ -152,9 +152,10 @@ A vault is a folder of Markdown files, so all of this page holds for it. You kee
 | --- | --- |
 | Notes | Each is a page, with [the properties](kinds.md) at its top |
 | `.obsidian`, `.trash` and all else that begins with a dot | Stays on your computer |
-| Pictures, PDF, sound, film, Office files and anything else that is not Markdown | Come in too, each as its own page, up to [the size that your server allows](limits.md#tasks-and-their-folders). The page only links to it, with no picture or preview: `![[teapot.png]]` inside a note stays as these words |
+| Pictures: PNG, JPEG, GIF and WebP | Come in if they lie inside a part, up to 20 MB each, each as a page of its own. A note does not show them in the app: `![[teapot.png]]` stays as these words |
+| PDF, sound, film and Office files | Stay on your computer |
 | Templates | Come in like any note, because nothing marks them. Leave their folder out |
-| A canvas | Comes in the same way as other files that are not Markdown: a page with a link to it, not its drawing |
+| A canvas | Comes in as a file of text, up to 2 MB, and not as a drawing. Its page has only a link that opens the file. A change in the app is not written back |
 | A block of code that a plugin runs, such as a query | Comes in as text. The app shows the code and not its result |
 
 ### Links
