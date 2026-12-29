@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Files come with a message
-A person SHALL be able to attach files and folders to the message with which they give an agent work. The words MUST stand unchanged on the page of the task.
+A person SHALL be able to attach files and folders to the message with which they give the team work. The words MUST stand unchanged on the page of the task.
 
 #### Scenario: A message with a folder
-- **WHEN** Ana writes to admin what she needs, drops a folder on the page and sends
-- **THEN** there is one task for admin with her words and the files that she left in
+- **WHEN** Ana writes what she needs, drops a folder on the page and sends
+- **THEN** there is one task with her words and the files that she left in
 
 #### Scenario: Files before words
 - **WHEN** Ana drops a folder first and writes afterwards
