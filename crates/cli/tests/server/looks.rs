@@ -433,9 +433,10 @@ fn an_image_of_the_space_is_a_cover() {
     );
     assert_eq!(ash["properties"]["list"].as_array().unwrap().len(), 1, "it is no property: {ash}");
 
-    ana.act("page.trash", &json!({"key": "pictures/field", "saw": 1})).is(200);
+    // The folder with it, as a person moves a picture away.
+    let went = ana.act("place.trash", &json!({"key": "pictures"})).is(200).json();
     assert_eq!(ana.open("ash")["look"], json!({}));
-    ana.act("page.restore", &json!({"key": "pictures/field", "saw": 2})).is(200);
+    ana.act("place.restore", &json!({"pages": went["pages"]})).is(200);
     assert_eq!(ana.open("ash")["look"], own);
 
     choose(&ana, &own, &json!({"cover": "sea"})).is(200);
