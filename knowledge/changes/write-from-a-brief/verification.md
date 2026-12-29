@@ -40,9 +40,16 @@ The same command: 28 passed, 0 failed, over memory and SQLite. The tests of `fac
 
 **With the server and the command line.** `cargo test -p factkeep-server -p factkeep`, with `briefs` for this change: all green but the two of the last line below. The tests of `factkeep-contract`, `factkeep-core`, `factkeep-team`, `factkeep-app`, `factkeep-review` and `factkeep-mcp` together: 2307 passed, 0 failed. With `docs/openapi.json` written for one run, those two were green too, and the file was put back.
 
+**On 5f0123a1, with a test for `runner allow` and the sample of a day.** `cargo test -p factkeep-server -p factkeep`, in parts beside each other: 930 passed, 7 failed, 171 ignored. Then each of the 7 was green:
+
+- Four that wait for the index (`index` and `kept`) passed one after the other. Other builds ran at the same time as the full run.
+- `the_shapes_that_the_browser_knows_are_those_of_real_answers` passed once the sample in `web/client/shapes.test.ts` had `aside`.
+- `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` passed with `docs/openapi.json` written, and the file was put back.
+
+Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed.
+
 ## Not run
 
-- The server and the command line for a brief without a place: written, not compiled
 - The vault tests, which are ignored without their flag
 - `cargo xtask verify` as a whole
 - `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together
