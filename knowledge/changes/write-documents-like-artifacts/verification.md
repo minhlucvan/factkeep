@@ -105,6 +105,22 @@ The last one stopped at the sheets, so the old time of the other five kinds is n
 
 **How many at once.** Four small files, four that wait for the large one, and the large one. By these numbers that is at most about 700 MB: 300 for the large one, and 45 for each of the others. This sum was not measured.
 
+## 1.1 a third time, after the review of `792d75ac`
+
+29 December 2026. The second review found that a key was missed in silence if its second half had a look, such as bold. The end of any tag in the next run ended the line. This is how Office really splits a word, and no test had it.
+
+**Red.** One test with 21 ways to part a key, with `crates/office/src` of `792d75ac`. 19 were missed. The other two, a key before a word and a key in a very long line, were found before too:
+
+```text
+left: ["a look in Word", "the end of a page", "a soft hyphen", "white space of the file", "white space in a run", "a mark for a comment", "a text box", "a table in a text box", "words that are gone", "a help for reading", "a hyphen of its own", "a hyphen as a symbol", "a look in Excel", "a look in a chart", "mathematics", "fonts in an old drawing", "behind a word", "in a table", "a name and a tab"]
+right: []
+test a_key_that_is_parted_in_any_way_is_found ... FAILED
+```
+
+**Now** each paragraph, row and comment has a line of its own, and all runs in it go there. Other words stand alone and end nothing. If a tracked change is in a line, the words before the change come too. 37 breaks in the search for keys ran again, 19 of them new. Three were not noticed at first: words of other tags in the line, words that were moved away, and runs in no paragraph. The test has a case for each now, and notices all 37. So it tries 23 ways. The parts of the test for tracked changes and for words that stay apart were written with the code, so only the breaks show that they notice something.
+
+**Memory.** Two `rustc` of other sessions ran, so the times are somewhat too long. The five files above take the same as before, within 1 MB. One line of 28 MB takes 130 MB to look over, and 128 MB if it has tracked changes and comes twice. Reading it takes as much.
+
 ## 1.2 One shape for a part and an edit
 
 `DocumentPart`, `DocumentEdit`, `CellAt` and `CellValue` in `crates/contract`. The first run did not compile, because the shapes were missing. No other red run exists for them. The breaks below stand in for it.
@@ -115,11 +131,11 @@ The last one stopped at the sheets, so the old time of the other five kinds is n
 
 ## Green
 
-`cargo test` for `factkeep-office`, `factkeep-contract` and `factkeep-core`: 104, 135 and 445 tests passed, and none failed. Two are marked `ignore`: one only measures. `cargo clippy` for these three and `factkeep-conformance`, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all 14 checks say `ok`.
+`cargo test` for `factkeep-office`, `factkeep-contract` and `factkeep-core`: 105, 135 and 445 tests passed, and none failed. Only the tests of `factkeep-office` ran again after `792d75ac`, as nothing else changed. Two are marked `ignore`: one only measures. `cargo clippy` for these three and `factkeep-conformance`, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all 14 checks say `ok`.
 
 ## Breaks on purpose
 
-57, each alone, for the memory, the waiting, the time, the dates, `every_text`, the shapes and the parts of a text. In the end a test noticed every one. In the first run it was not so:
+73, each alone, 36 of them on the code of `792d75ac` and 37 again on the new search for keys, for the memory, the waiting, the time, the dates, `every_text`, the shapes and the parts of a text. In the end a test noticed every one. In the first run it was not so:
 
 - **The time of open fields was not noticed.** The test allowed too much time and had too few words. It now takes 1 second in a build for tests, and 14 with the break. The limit is 8.
 - **Three runs did not end.** One test ran for ever if the large read beside it failed, and one waited an hour. Both now end and fail.
@@ -137,6 +153,6 @@ One more break was left out: looking for the parts that were not read one by one
 
 - Nothing calls `every_text` yet. The folder still holds every Office file back, as before, until 1.3 uses it.
 - Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.
-- A key that stands in two parts of a file, or half in a comment and half in the words, is missed.
+- A key that stands in two parts of a file, or half in a comment and half in the words, is missed. So is one that grew together with a word before it and is itself split, and one with a field between its halves.
 - A password in the cell below its heading is not noticed, as in a Markdown table.
 - A time, or a day with a time, stays words in every cell.

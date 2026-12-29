@@ -244,3 +244,150 @@ fn a_file_that_cannot_be_read_gives_the_reason() {
     let broken = sales().with("xl/worksheets/sheet1.xml", "<worksheet>");
     assert!(matches!(every_text(&broken.pack(), nothing), Err(Refusal::Broken { .. })));
 }
+
+/// Scenario: office-files: A key with a look in the middle
+#[test]
+fn a_key_that_is_parted_in_any_way_is_found() {
+    let (first, second) = KEY.split_at(9);
+    let gone = |inner: &str| format!("<w:r>{inner}</w:r>");
+    let del = |words: &str| format!("<w:delText>{words}</w:delText>");
+    let word = |body: String| document(&format!("{PLAN}<w:p>{body}</w:p>"));
+    // Something that stands between the two halves, or in the second one before its words.
+    let between = |what: &str| word(format!("{}{what}{}", gone(&del(first)), gone(&del(second))));
+    let inside =
+        |what: &str| word(format!("{}{}", gone(&del(first)), gone(&format!("{what}{}", del(second)))));
+    let bold = "<w:rPr><w:rFonts w:ascii=\"Arial\"/><w:b/></w:rPr>";
+    let comment = |inner: String| sales().with("xl/comments1.xml", format!("<text>{inner}</text>"));
+    let chart = |inner: String| {
+        let chart = format!("<c:c xmlns:c=\"{CHART}\" xmlns:a=\"{DRAWING}\">{inner}</c:c>");
+        sales().with("xl/charts/chart1.xml", chart)
+    };
+    let maths = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+    let maths = |inner: String| word(format!("<m:oMath xmlns:m=\"{maths}\">{inner}</m:oMath>"));
+    let drawn =
+        |inner: String| sales().with("xl/drawings/vmlDrawing1.vml", format!("<x><div>{inner}</div></x>"));
+    let half = |n: usize, before: &str, after: &str| format!("{before}{}{after}", [first, second][n]);
+    let cases = [
+        ("a look in Word", inside(bold)),
+        ("the end of a page", inside("<w:lastRenderedPageBreak/>")),
+        (
+            "the place of a picture",
+            between("<w:r><w:drawing><w:align>to the left</w:align></w:drawing></w:r>"),
+        ),
+        ("runs in nothing", sales().with("customXml/item2.xml", format!("<a>{}</a>", split("<t>", "</t>")))),
+        ("a soft hyphen", inside("<w:softHyphen/>")),
+        ("white space of the file", between("\n  ")),
+        ("white space in a run", inside("\n    ")),
+        (
+            "a mark for a comment",
+            between("<w:commentRangeStart w:id=\"1\"/><w:r><w:commentReference w:id=\"1\"/></w:r>"),
+        ),
+        (
+            "a text box",
+            between(&format!(
+                "<w:r><w:pict><w:txbxContent><w:p>{}</w:p></w:txbxContent></w:pict></w:r>",
+                gone(&del("Tea"))
+            )),
+        ),
+        (
+            "a table in a text box",
+            between(&format!(
+                "<w:r><w:pict><w:txbxContent><w:tbl><w:tr><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl></w:txbxContent></w:pict></w:r>",
+                gone(&del("Tea"))
+            )),
+        ),
+        ("words that are gone", {
+            let del = "<w:del><w:r><w:delText> or not </w:delText></w:r></w:del>";
+            sales().with(
+                "word/comments.xml",
+                story(
+                    "comments",
+                    &format!(
+                        "<w:p>{}{del}{}</w:p>",
+                        half(0, "<w:r><w:t>", "</w:t></w:r>"),
+                        half(1, "<w:r><w:t>", "</w:t></w:r>")
+                    ),
+                ),
+            )
+        }),
+        ("a help for reading", {
+            let help = "<rPh sb=\"0\" eb=\"1\"><t>a b</t></rPh>";
+            comment(format!("{}{help}{}", half(0, "<r><t>", "</t></r>"), half(1, "<r><t>", "</t></r>")))
+        }),
+        ("a hyphen of its own", {
+            let parts: Vec<String> = KEY.split('-').map(del).collect();
+            word(gone(&parts.join("<w:noBreakHyphen/>")))
+        }),
+        ("a hyphen as a symbol", {
+            let parts: Vec<String> = KEY.split('-').map(del).collect();
+            word(gone(&parts.join("<w:sym w:font=\"Symbol\" w:char=\"F02D\"/>")))
+        }),
+        ("a look in Excel", comment(split("<r><rPr><b/></rPr><t>", "</t></r>"))),
+        ("a look in a chart", chart(format!("<a:p>{}</a:p>", split("<a:r><a:rPr/><a:t>", "</a:t></a:r>")))),
+        ("mathematics", maths(split("<m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><m:t>", "</m:t></m:r>"))),
+        ("fonts in an old drawing", drawn(split("<font face=\"Arial\">", "</font>"))),
+        // Joined with the word before it, this would look like no key.
+        ("behind a word", word(format!("{}{}", gone(&del("Key")), gone(&del(KEY))))),
+        ("before a word", word(format!("{}{}", gone(&del(KEY)), gone(&del("is it"))))),
+        ("in a table", {
+            let runs = format!("{}{}", gone(&del(first)), gone(&format!("{bold}{}", del(second))));
+            document(&format!("{PLAN}<w:tbl><w:tr><w:tc><w:p>{runs}</w:p></w:tc></w:tr></w:tbl>"))
+        }),
+        (
+            "a name and a tab",
+            word(format!("{}{}", gone(&del("Password")), gone("<w:tab/><w:delText>tea-4-boxes</w:delText>"))),
+        ),
+        (
+            "in a very long line",
+            word(format!(
+                "{}{}{}{}",
+                gone(&del(&"tea ".repeat(262_142))),
+                gone(&del(first)),
+                gone(&del(second)),
+                gone(&del(&"milk ".repeat(300_000)))
+            )),
+        ),
+    ];
+    let missed: Vec<&str> =
+        cases.iter().filter(|(_, parts)| look(parts) != (true, vec![])).map(|(what, _)| *what).collect();
+    assert_eq!(missed, Vec::<&str>::new());
+    // The words before a tracked change and after it are both looked at.
+    let run = |n: usize| half(n, "<w:r><w:t>", "</w:t></w:r>");
+    let change = |put: &str, took: &str| {
+        let line = format!("{}<w:ins>{put}</w:ins><w:del>{took}</w:del>.", gone(&del("See ")));
+        document(PLAN).with("word/footnotes.xml", story("footnotes", &format!("<w:p>{line}</w:p>")))
+    };
+    let tea = "<w:r><w:t>tea</w:t></w:r>";
+    let took = format!("{}{}", gone(&del(first)), gone(&del(second)));
+    assert!(
+        look(&change(tea, &took)).0 && look(&change(&format!("{}{}", run(0), run(1)), &gone(&del("tea")))).0
+    );
+    let moved = |from: &str, to: &str| {
+        let line = format!("{}<w:{to}>{tea}</w:{to}><w:{from}>{}</w:{from}>", run(0), run(1));
+        document(PLAN).with("word/footnotes.xml", story("footnotes", &format!("<w:p>{line}</w:p>")))
+    };
+    assert!(look(&moved("moveFrom", "moveTo")).0 && look(&moved("del", "ins")).0);
+    let from =
+        format!("<w:p>{}<w:moveFrom><w:r><w:t> or not </w:t></w:r></w:moveFrom>{}</w:p>", run(0), run(1));
+    assert!(look(&document(PLAN).with("word/footnotes.xml", story("footnotes", &from))).0);
+    // In a table too, where the words of a paragraph go into the row.
+    let cell = |inner: &str| format!("<w:tc><w:p>{inner}</w:p></w:tc>");
+    let was = "<w:ins><w:r><w:t>secret-less</w:t></w:r></w:ins><w:del><w:r><w:delText>tea-4-boxes</w:delText></w:r></w:del>";
+    let row = format!("<w:tbl><w:tr>{}{}</w:tr></w:tbl>", cell("<w:r><w:t>Password</w:t></w:r>"), cell(was));
+    let parts = document(PLAN).with("word/footnotes.xml", story("footnotes", &row));
+    assert!(look(&parts).0);
+    let seen = lines(&parts);
+    assert!(
+        seen.contains(&"Password | secret-less |".into())
+            && seen.contains(&"Password | tea-4-boxes |".into()),
+        "{seen:?}"
+    );
+    // Two paragraphs, two rows and two lines are still not one word.
+    for apart in [
+        split("<w:p><w:r><w:rPr><w:b/></w:rPr><w:delText>", "</w:delText></w:r></w:p>"),
+        format!("<w:p><w:r>{}<w:br/>{}</w:r></w:p>", del(first), del(second)),
+        split("<w:tbl><w:tr><w:tc><w:p><w:r><w:delText>", "</w:delText></w:r></w:p></w:tc></w:tr></w:tbl>"),
+    ] {
+        assert_eq!(look(&document(&format!("{PLAN}{apart}"))), (false, vec![]));
+    }
+}

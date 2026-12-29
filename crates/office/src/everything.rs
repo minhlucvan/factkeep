@@ -154,20 +154,105 @@ fn text(content: Vec<u8>, room: &Room) -> Result<Option<Text>, Refusal> {
     Ok(words.map(|words| Text { words, decoded: two.is_some() }))
 }
 
+/// Whose words belong into the line around them. Office splits a text over many of these.
+const RUNS: &[&str] = &["t", "delText", "instrText", "delInstrText", "font", "span"];
+/// What has a line of its own. `rPh` is a help for reading, and stands in the middle of the words that it is for.
+const LINES: &[&str] = &["p", "si", "is", "text", "rPh", "div", "li"];
+/// What a tracked change put in, and what it took out.
+const PUT_IN: &[&str] = &["ins", "moveTo"];
+const TAKEN_OUT: &[&str] = &["del", "moveFrom", "delText", "delInstrText"];
+
+/// The words of a paragraph or of a row.
+#[derive(Default)]
+struct Line {
+    now: String,
+    /// The words before the tracked changes, if they were others.
+    before: Option<String>,
+    is_row: bool,
+}
+
+/// To which words of a line something belongs.
+#[derive(Clone, Copy)]
+enum Since {
+    Always,
+    New,
+    Gone,
+}
+
+impl Line {
+    fn push(&mut self, words: &str, since: Since) {
+        if !matches!(since, Since::Always) && self.before.is_none() {
+            self.before = Some(self.now.clone());
+        }
+        if !matches!(since, Since::Gone) {
+            self.now += words;
+        }
+        if let (Some(before), Since::Always | Since::Gone) = (&mut self.before, since) {
+            *before += words;
+        }
+    }
+
+    fn each(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.now).chain(self.before.as_mut())
+    }
+
+    /// Whether words that come now would grow together with a word.
+    fn ends_in_a_word(&self) -> bool {
+        [Some(&self.now), self.before.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|words| words.ends_with(|sign: char| sign.is_ascii_alphanumeric()))
+    }
+
+    /// Ends the line. A paragraph in a row goes into the row.
+    fn end(self, around: Option<&mut Line>, see: &mut dyn FnMut(&str)) {
+        match around.filter(|around| around.is_row) {
+            Some(row) => {
+                match self.before {
+                    None => row.push(&self.now, Since::Always),
+                    Some(before) => {
+                        row.push(&self.now, Since::New);
+                        row.push(&before, Since::Gone);
+                    }
+                }
+                row.push(" ", Since::Always);
+            }
+            None => {
+                for words in [Some(self.now), self.before].into_iter().flatten() {
+                    if !words.trim().is_empty() {
+                        see(words.trim());
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The sign that `<w:sym>` shows. Fonts for symbols have their signs at F000 and behind it.
+fn symbol(code: &str) -> Option<char> {
+    let code = u32::from_str_radix(code, 16).ok()?;
+    char::from_u32(if (0xF000..0xF100).contains(&code) { code - 0xF000 } else { code })
+}
+
 /// Gives the words of a part as a reader sees them: the runs of a paragraph together, and a row of a table in one line.
-/// What stands in attributes, such as the words for a picture, comes one by one.
+/// If a tracked change is in it, the words before the change come too. What stands between the runs, such as a text
+/// box, has lines of its own. What stands in attributes, such as the words for a picture, comes one by one.
 fn lines(part: &str, text: &str, see: &mut dyn FnMut(&str)) -> Result<(), Refusal> {
     let mut reader = Reader::of_all(part, text);
-    let mut line = String::new();
-    let mut rows = 0;
-    // How deep the last words stood.
-    let mut words_at = 0;
+    // For each open tag, whether it is a run.
+    let mut open: Vec<bool> = Vec::new();
+    // The lines that have not ended, each with how deep its tag stands. The first is for runs outside of all others.
+    let mut lines = vec![(0, Line::default())];
+    // How many tags are open whose words a tracked change put in, or took out.
+    let (mut new, mut gone) = (0_usize, 0_usize);
     while let Some(event) = reader.next()? {
-        let ends = match event {
-            Event::Aside(aside) => {
-                see(aside);
-                false
-            }
+        let since = match (new, gone) {
+            (_, 1..) => Since::Gone,
+            (1.., 0) => Since::New,
+            (0, 0) => Since::Always,
+        };
+        match event {
+            Event::Aside(aside) => see(aside),
             Event::Start(tag) => {
                 let mut see_name = |name: &str| {
                     if name.len() >= LONG_NAME {
@@ -182,52 +267,68 @@ fn lines(part: &str, text: &str, see: &mut dyn FnMut(&str)) -> Result<(), Refusa
                         see(&value);
                     }
                 }
-                match tag.name {
-                    "tr" => rows += 1,
-                    "tab" => line.push('\t'),
-                    "noBreakHyphen" => line.push('-'),
-                    _ => {}
+                open.push(RUNS.contains(&tag.name));
+                // A table in a cell belongs to the row around it.
+                let is_row = tag.name == "tr" && !lines.last().is_some_and(|(_, line)| line.is_row);
+                if is_row || LINES.contains(&tag.name) {
+                    lines.push((open.len(), Line { is_row, ..Line::default() }));
                 }
-                matches!(tag.name, "br" | "cr")
+                new += usize::from(PUT_IN.contains(&tag.name));
+                gone += usize::from(TAKEN_OUT.contains(&tag.name));
+                let sign = match tag.name {
+                    "br" | "cr" => Some('\n'),
+                    "noBreakHyphen" => Some('-'),
+                    "sym" => tag.get("char").and_then(|code| symbol(&code)),
+                    _ => None,
+                };
+                if let Some((_, line)) = lines.last_mut() {
+                    if let Some(sign) = sign {
+                        line.push(sign.encode_utf8(&mut [0; 4]), since);
+                    }
+                    // A tab parts two columns, as a cell does. In front of all words it is only a setting.
+                    if matches!(tag.name, "tab" | "ptab") && line.each().any(|words| !words.is_empty()) {
+                        line.push(" | ", since);
+                    }
+                }
             }
             Event::Text(words) => {
-                line += &words;
-                words_at = reader.depth();
-                false
-            }
-            Event::End(_, name, _) => {
-                let had_words = words_at == reader.depth() + 1;
-                match name {
-                    "tr" => {
-                        rows -= 1;
-                        rows == 0
+                if !open.last().is_some_and(|is_run| *is_run) {
+                    // This is how the file is set, and nobody sees it.
+                    if words.trim().is_empty() {
+                        continue;
                     }
-                    "tc" => {
-                        line.truncate(line.trim_end().len());
-                        line += " | ";
-                        false
+                    if lines.last().is_some_and(|(depth, _)| *depth != open.len()) {
+                        lines.push((open.len(), Line::default()));
                     }
-                    "p" if rows > 0 => {
-                        line.push(' ');
-                        false
+                }
+                if let Some((_, line)) = lines.last_mut() {
+                    // Behind another word, a key would not look like one.
+                    if words.len() >= SHORTEST && line.ends_in_a_word() {
+                        see(&words);
                     }
-                    // Office splits words over many of these.
-                    "t" | "delText" | "instrText" | "delInstrText" => false,
-                    "p" | "si" | "is" | "text" => true,
-                    _ => had_words,
+                    line.push(&words, since);
                 }
             }
-        };
-        if ends {
-            words_at = 0;
-            if !line.trim().is_empty() {
-                see(line.trim());
+            Event::End(_, name, _) => {
+                if let Some((_, line)) = lines.pop_if(|(depth, _)| *depth == open.len()) {
+                    line.end(lines.last_mut().map(|(_, around)| around), see);
+                }
+                open.pop();
+                new -= usize::from(PUT_IN.contains(&name));
+                gone -= usize::from(TAKEN_OUT.contains(&name));
+                if let ("tc" | "td" | "th", Some((_, row))) = (name, lines.last_mut())
+                    && row.is_row
+                {
+                    for words in row.each() {
+                        words.truncate(words.trim_end().len());
+                        *words += " | ";
+                    }
+                }
             }
-            line.clear();
         }
     }
-    if !line.trim().is_empty() {
-        see(line.trim());
+    for (_, line) in lines {
+        line.end(None, see);
     }
     Ok(())
 }

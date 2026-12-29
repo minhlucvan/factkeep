@@ -206,6 +206,10 @@ A program that looks for keys SHALL get every text of a file, also of comments, 
 - **WHEN** a comment holds a key that Office split into two runs
 - **THEN** the key is found, although the text of the file does not have it
 
+#### Scenario: A key with a look in the middle
+- **WHEN** a key is split over two runs, and between its halves stands a look, the end of a page, a text box or words that a tracked change took out
+- **THEN** the key is found, and two paragraphs, two rows or two lines are still not one word
+
 #### Scenario: A key in a chart
 - **WHEN** the title of a chart, or the workbook inside of it, holds a key
 - **THEN** the key is found
