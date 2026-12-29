@@ -5,7 +5,8 @@
 use std::cmp::Reverse;
 
 use factkeep_contract::{
-    Artifact, Closed, Dependency, Expected, Key, Lock, State, Store, Task, Timestamp, Version,
+    Artifact, At, Body, Closed, Dependency, Expected, Fact, Input, Key, Kind, Lock, Review, State, Status,
+    Store, Task, Timestamp, Version, Write, views_of,
 };
 use factkeep_core::{OnlyPeople, holds};
 
@@ -14,8 +15,8 @@ use crate::claiming::{Holding, holder, needed};
 use crate::error::{Error, Moved};
 use crate::index::{Entry, Index};
 use crate::shapes::{
-    AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, Role,
-    TaskIs, Who,
+    AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
+    OpenedTask, Role, TaskIs, Who,
 };
 use crate::team::{ROUNDS, Team, role};
 
@@ -202,24 +203,197 @@ impl<S: Store> Team<S> {
                     task.by_words = Some(version);
                 }
             }
-            if let State::Claimed(claim) = &mut task.state {
-                // The number of a claim is a version of the task, and this makes the next one.
-                claim.claim = claim.claim.or(Some(version));
-                if other_words {
-                    claim.words = claim.words.or(Some(version));
+            keep_the_claim(task, version);
+            if let State::Claimed(claim) = &mut task.state
+                && other_words
+            {
+                claim.words = claim.words.or(Some(version));
+            }
+            let (mut writes, mut expected) = (Vec::new(), Vec::new());
+            let own = task.own_page.clone().filter(|own| self.index().newest(own).is_some());
+            if let Some(own) = own {
+                let above = own.as_str().rsplit_once('/').map(|(above, _)| above);
+                let place = stands_on(task).cloned();
+                if ask.page.is_some() && above != place.as_ref().map(Key::as_str) {
+                    let (now, all, unmoved) = self.takes_along(&own, place.as_ref()).await?;
+                    (writes, expected) = (all, unmoved);
+                    task.inputs
+                        .iter_mut()
+                        .filter(|input| input.key == own)
+                        .for_each(|input| input.key = now.clone());
+                    task.own_page = Some(now);
+                }
+                if let (Some(title), true) = (&title, undo.title.is_some()) {
+                    let Some(now) = self.newest([own.clone()].into()).await?.remove(&own) else { continue };
+                    if let Some(Ok(page)) = Artifact::read(&now.fact) {
+                        let mut fact = now.fact.clone();
+                        fact.value = Artifact { title: title.clone(), ..page }.to_value();
+                        fact.status = Status::Proposed;
+                        // It can move in the same commit.
+                        match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
+                            Some(write) => write.fact = fact,
+                            None => {
+                                writes.push(Write::new(own.clone(), fact));
+                                expected.push(Expected { key: own, version: Some(now.version) });
+                            }
+                        }
+                    }
                 }
             }
-            // The locks stay as they are, so only the task is written.
-            let writes = vec![factkeep_contract::Write::new(holding.key.clone(), holding.task.fact())];
-            let expected = vec![Expected { key: holding.key.clone(), version: Some(version) }];
-            if let Some(done) = self.commit(who, writes, expected).await? {
-                undo.saw = done.versions[0];
+            let place = writes.len();
+            if let Some(done) = self.write_beside(who, writes, expected, written(&holding)).await? {
+                undo.saw = done.versions[place];
                 let works_by_older =
                     works.filter(|_| other_words).and_then(|claim| Key::parse(&claim.by).ok());
                 return Ok(ChangedTask { line: self.line(&ask.task).await?, undo, works_by_older });
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Makes a page of a task, or gives the one that it has. The page begins with the words of the task, and whoever does
+    /// the task reads it. Needs the same person as [`Team::move_task`].
+    pub async fn open_task(&self, who: &Who, ask: &OpenTask) -> Result<OpenedTask, Error> {
+        self.may_as_a_person(who, OnlyPeople::MoveTask)?;
+        for _ in 0..ROUNDS {
+            let mut holding = self.by_hand(who, &ask.task, ask.saw).await?;
+            let task = &mut holding.task;
+            if let Some(own) = &task.own_page {
+                let version = {
+                    let index = self.index();
+                    index.newest(own).filter(|_| !index.is_trashed(own))
+                };
+                if let Some(version) = version {
+                    let page = Dependency::new(own.clone(), version);
+                    return Ok(OpenedTask { line: self.line(&ask.task).await?, page });
+                }
+            }
+            let own = self.a_place(stands_on(task), &name_for(&task.title), None).await?;
+            let body = Body::Markdown(task.goal.clone());
+            let page = Artifact {
+                title: task.title.clone(),
+                body,
+                cites: Vec::new(),
+                from_file: None,
+                trashed: false,
+            };
+            let fact = Fact::new(page.to_value(), Kind::Asserted, Status::Proposed);
+            task.own_page = Some(own.clone());
+            task.inputs.push(Input { key: own.clone(), version: None, newest: true });
+            keep_the_claim(task, holding.version);
+            let writes = vec![Write::new(own.clone(), fact)];
+            let expected = vec![Expected { key: own.clone(), version: None }];
+            if let Some(done) = self.write_beside(who, writes, expected, written(&holding)).await? {
+                let page = Dependency::new(own, done.versions[0]);
+                return Ok(OpenedTask { line: self.line(&ask.task).await?, page });
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// A free place below this one, or at the top. The page at `own` may go back to where it was.
+    async fn a_place(&self, below: Option<&Key>, name: &str, own: Option<&Key>) -> Result<Key, Error> {
+        // Also where a page stood once: its address leads on to where that went.
+        for number in 1..=100 {
+            let name = if number == 1 { name.to_owned() } else { format!("{name}-{number}") };
+            let key = below.map_or(name.clone(), |below| format!("{below}/{name}"));
+            let key = Key::parse(&key).map_err(|error| Error::Invalid(error.to_string()))?;
+            let there = self.store().history(std::slice::from_ref(&key), At::Latest).await?.concat();
+            if there.last().is_none_or(|last| Some(last.now()) == own) {
+                return Ok(key);
+            }
+        }
+        Err(Error::Invalid(format!("there are too many pages called `{name}` there: give it another title")))
+    }
+
+    /// The writes that take the own page of a task below another one, with all that belongs to it.
+    async fn takes_along(
+        &self,
+        own: &Key,
+        to: Option<&Key>,
+    ) -> Result<(Key, Vec<Write>, Vec<Expected>), Error> {
+        if to.is_some_and(|to| to.is_within(own)) {
+            return Err(Error::Invalid(format!(
+                "`{own}` is its own page, so the task cannot stand there or below: choose another page"
+            )));
+        }
+        let name = own.as_str().rsplit('/').next().unwrap_or_default();
+        let place = self.a_place(to, name, Some(own)).await?;
+        let mut going = Vec::new();
+        for page in self.index().page_and_below(own) {
+            let rest = page.as_str().strip_prefix(own.as_str()).unwrap_or_default();
+            let new =
+                Key::parse(&format!("{place}{rest}")).map_err(|error| Error::Invalid(error.to_string()))?;
+            going.push((page, new));
+        }
+        let mut all = going.clone();
+        for (page, new) in &going {
+            let (from, to) = (Review::scope(page), Review::scope(new));
+            for beside in self.reviews(page).await? {
+                let name =
+                    beside.as_str().strip_prefix(from.as_str()).and_then(|name| name.strip_prefix('/'));
+                // Those of the pages below lie there too, and come with their own page.
+                if let Some(name) = name.filter(|name| !name.contains('/')) {
+                    all.push((beside.clone(), crate::index::below(to.as_str(), name)));
+                }
+            }
+            all.push((views_of(Some(page)), views_of(Some(new))));
+        }
+        let known = self.newest(all.iter().map(|(from, _)| from.clone()).collect()).await?;
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        for (from, to) in all {
+            let Some(now) = known.get(&from) else { continue };
+            writes.push(Write::new(to.clone(), now.fact.clone()).moved_from(from.clone()));
+            expected.push(Expected { key: from, version: Some(now.version) });
+            expected.push(Expected { key: to, version: None });
+        }
+        Ok((place, writes, expected))
+    }
+
+    /// If these writes change the title of a page that a task was opened as, the task that is not among them gets it too.
+    pub(crate) async fn same_titles(&self, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let others: Vec<(Key, String)> = {
+            let index = self.index();
+            let title = |write: &Write| {
+                let title = title_of(write)?;
+                let (task, old) = index.opened_as(&write.key)?;
+                (old != title && !writes.iter().any(|one| one.key == *task)).then(|| (task.clone(), title))
+            };
+            writes.iter().filter_map(title).collect()
+        };
+        let (mut more, mut unmoved) = (Vec::new(), Vec::new());
+        for (key, title) in others {
+            let Some(record) = self.newest([key.clone()].into()).await?.remove(&key) else { continue };
+            let Some(mut task) = self.task_in(&record) else { continue };
+            if a_title(&title).as_ref() != Ok(&title) {
+                return Err(Error::Invalid(format!(
+                    "this page is the task `{key}`, and the title of a task is one short line: choose another one"
+                )));
+            }
+            task.title = title;
+            keep_the_claim(&mut task, record.version);
+            more.push(Write::new(key.clone(), task.fact()));
+            unmoved.push(Expected { key, version: Some(record.version) });
+        }
+        Ok((more, unmoved))
+    }
+
+    /// The same for a task that these writes change already, such as with the push of its own page.
+    pub(crate) fn same_title_here(&self, writes: &mut [Write]) {
+        let titles: Vec<(Key, String)> = {
+            let index = self.index();
+            let title = |write: &Write| Some((index.opened_as(&write.key)?.0.clone(), title_of(write)?));
+            writes.iter().filter_map(title).collect()
+        };
+        for (key, title) in titles {
+            let Some(write) = writes.iter_mut().find(|write| write.key == key) else { continue };
+            if let (Some(mut task), Ok(title)) = (Task::read(&write.fact), a_title(&title))
+                && task.title != title
+            {
+                task.title = title;
+                write.fact = task.fact();
+            }
+        }
     }
 
     /// Says that a page came out of a task that a person does.
@@ -400,6 +574,38 @@ impl<S: Store> Team<S> {
         }
         claim.words = (!is_newest).then_some(words);
         Ok(())
+    }
+}
+
+/// Lets whoever holds a task go on by the number that they have, though someone else writes the task now.
+fn keep_the_claim(task: &mut Task, version: Version) {
+    if let State::Claimed(claim) = &mut task.state {
+        claim.claim = claim.claim.or(Some(version));
+    }
+}
+
+/// The task alone. Its locks stay as they are.
+fn written(holding: &Holding) -> (Write, Expected) {
+    let expected = Expected { key: holding.key.clone(), version: Some(holding.version) };
+    (Write::new(holding.key.clone(), holding.task.fact()), expected)
+}
+
+/// What the page is called that this writes. Nothing for one that only moves.
+fn title_of(write: &Write) -> Option<String> {
+    if write.from.is_some() {
+        return None;
+    }
+    Some(Artifact::read(&write.fact)?.ok()?.title.trim().to_owned())
+}
+
+/// The last part of the address of a page with this title.
+fn name_for(title: &str) -> String {
+    let lower = title.to_lowercase();
+    let words = lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty());
+    let name: String = words.collect::<Vec<_>>().join("-").chars().take(60).collect();
+    match name.trim_end_matches('-') {
+        "" => "task".into(),
+        name => name.into(),
     }
 }
 

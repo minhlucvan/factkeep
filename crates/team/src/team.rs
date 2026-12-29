@@ -189,18 +189,21 @@ impl<S: Store> Team<S> {
             place => Some(place?),
         };
         let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
-        let (now, index) = (self.now(), self.index());
-        let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
-        let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
-        let (mut ready, mut ready_total) = (Vec::new(), 0);
-        if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
-            for key in index.ready(who, place, now) {
-                ready_total += 1;
-                if ready.len() < SHOWN {
-                    ready.extend(line(key));
+        let (holds, ready, ready_total) = {
+            let (now, index) = (self.now(), self.index());
+            let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
+            let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
+            let (mut ready, mut ready_total) = (Vec::new(), 0);
+            if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
+                for key in index.ready(who, place, now) {
+                    ready_total += 1;
+                    if ready.len() < SHOWN {
+                        ready.extend(line(key));
+                    }
                 }
             }
-        }
+            (holds, ready, ready_total)
+        };
         let mut inbox = Inbox {
             you: who.clone(),
             agent,
@@ -211,7 +214,6 @@ impl<S: Store> Team<S> {
             decide_at: None,
             new_words: BTreeMap::new(),
         };
-        drop(index);
         self.tell_new_words(&mut inbox).await?;
         Ok(inbox)
     }
@@ -663,9 +665,13 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Committed>, Error> {
         let accepting = self.by_mandates(who, &writes, &author(who)).await?;
         let own = writes.len();
+        let mut writes = writes;
+        self.same_title_here(&mut writes);
+        let (titles, unmoved) = self.same_titles(&writes).await?;
+        let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
         let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
-        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).collect();
+        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).chain(titles).collect();
         let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),

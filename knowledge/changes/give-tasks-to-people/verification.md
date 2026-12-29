@@ -15,12 +15,28 @@ test result: FAILED. 2 passed; 19 failed; 0 ignored; 0 measured; 42 filtered out
 
 The two that passed are "The page of a task moves" and "What came out of a task". The code for them came with the shapes, so nobody saw them red.
 
+**2.3 and "The page of a task moves".** The same command, with `open_task` empty. The last one was a fault in 2.2: a task that a list knew already stayed at the old address of its page.
+
+```text
+test a_task_is_opened_as_a_page::memory ... FAILED
+test its_own_page_goes_along::memory ... FAILED
+test one_title_for_both::memory ... FAILED
+test the_page_of_a_task_moves::memory ... FAILED
+  left: (Some(Key("shop/launch")), None)
+ right: (Some(Key("shop/old/launch")), None)
+test result: FAILED. 20 passed; 4 failed; 0 ignored; 0 measured; 48 filtered out
+```
+
+"A space from before" was green at its first run: it says that nothing changed for tasks of 0.1.
+
 ## Green
 
 **2.1, 2.2 and 2.4.** All tests of `factkeep-contract`, `factkeep-core` and `factkeep-team`, over memory and SQLite: 1908 passed, 0 failed.
+
+**2.3 with all of the above.** The same, 1916 passed, 0 failed.
 
 ## Not run
 
 - The tests over a vault, which are ignored by default
 - `cargo xtask verify`, `factkeep-server` and `factkeep`: they need a slot
-- "A space from before", with a folder that 0.1 wrote
+- "A space from before" uses tasks written by hand in the form of 0.1, not a folder that the program 0.1 made

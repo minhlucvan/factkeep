@@ -172,12 +172,16 @@ impl Entry {
 
     /// Whether it names one of these addresses.
     fn names(&self, left: &BTreeSet<Key>) -> bool {
-        let links = self.used.iter().chain(&self.outputs).chain(&self.under).chain(&self.bundle);
+        let links =
+            self.used.iter().chain(&self.outputs).chain(&self.made).chain(&self.under).chain(&self.bundle);
         let links = links.chain(self.answered.iter().map(|(page, ..)| page)).map(|link| &link.key);
         let step = self.step.iter().flat_map(|step| step.gives.iter().chain(&step.reads));
         let stays = self.step.iter().flat_map(|step| &step.stays).map(|stays| &stays.key);
         let earlier = self.step.iter().flat_map(|step| &step.earlier).map(|link| &link.key);
-        let keys = self.inputs.iter().chain(&self.locks).chain(&self.missing);
+        let hand = self.by_hand.as_deref();
+        let hand = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
+        let keys =
+            self.inputs.iter().chain(&self.locks).chain(&self.missing).chain(&self.was_under).chain(hand);
         links.chain(step).chain(stays).chain(earlier).chain(keys).any(|key| left.contains(key))
     }
 }
@@ -237,6 +241,8 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    /// The pages that tasks were opened as, each with its task.
+    opened: HashMap<Key, Key>,
     /// The drafts that a fact rests on or cites, for the facts that do.
     rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
@@ -493,6 +499,11 @@ impl Index {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
         let Some(entry) = self.tasks.remove(key) else { return };
+        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.as_ref())
+            && self.opened.get(own) == Some(key)
+        {
+            self.opened.remove(own);
+        }
         let age = (entry.asked_at, entry.number, key.clone());
         let newest = (Reverse(entry.asked_at), entry.number, key.clone());
         self.live.remove(&age);
@@ -515,6 +526,9 @@ impl Index {
         }
         if let Some(steps) = entry.step.as_ref().and_then(|step| self.steps.get_mut(&step.run)) {
             steps.remove(&age);
+        }
+        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
+            self.opened.insert(own, key.clone());
         }
         for artifact in entry.promised() {
             if let Some(promised) = self.promised.get_mut(artifact) {
@@ -810,6 +824,19 @@ impl Index {
                 if begun { TaskIs::InWork } else { TaskIs::ToDo }
             }
         }
+    }
+
+    /// The task that was opened as this page, and what it is called.
+    pub fn opened_as(&self, page: &Key) -> Option<(&Key, &str)> {
+        let task = self.opened.get(page)?;
+        Some((task, &self.entry(task)?.title))
+    }
+
+    /// This page and all below it.
+    pub fn page_and_below(&self, page: &Key) -> Vec<Key> {
+        let mut all: Vec<Key> = self.pages.keys().filter(|key| key.is_within(page)).cloned().collect();
+        all.sort();
+        all
     }
 
     /// The page that says who may know of this place: the one there, or else the nearest above.

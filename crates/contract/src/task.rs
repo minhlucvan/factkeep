@@ -46,7 +46,8 @@ pub struct Task {
     /// Whether a person took it from every page, so that it does not stand on that of its scope either.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_no_page: bool,
-    /// The page that it was opened as. What stands there is the text of a person, and the title of both is the same.
+    /// The page that it was opened as. It begins with the goal, and what stands there now is for whoever does the task.
+    /// Both have the same title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_page: Option<Key>,
     /// The last day for it, such as `2026-12-31`. It ends nothing by itself.

@@ -6,10 +6,10 @@ mod common;
 use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
-use factkeep_contract::{Dependency, FactId, Key, State, Store, Version};
+use factkeep_contract::{Artifact, Body, Dependency, FactId, Key, State, Store, Version, Write};
 use factkeep_team::shapes::{
-    AddResult, BoardAsk, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasksAsk, NewTask, Push, Role,
-    TaskIs, Who,
+    AddResult, BoardAsk, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasksAsk, NewTask, OpenTask,
+    OpenedTask, Push, Role, TaskIs, Who,
 };
 use factkeep_team::{Error, Team};
 
@@ -31,10 +31,14 @@ over_both! {
     a_task_stands_on_another_page
     the_page_of_a_task_moves
     a_page_that_the_person_may_not_read
+    a_task_is_opened_as_a_page
+    one_title_for_both
+    its_own_page_goes_along
     the_tasks_of_a_page
     the_tasks_of_a_person
     a_task_on_a_closed_page
     what_came_out_of_a_task
+    a_space_from_before
 }
 
 fn tom() -> Who {
@@ -346,6 +350,7 @@ fn a_task_stands_on_another_page<S: Store>(world: World<S>) {
 fn the_page_of_a_task_moves<S: Store>(world: World<S>) {
     page(&world, "shop/launch");
     let task = world.assign(vec![NewTask { page: Some(key("shop/launch")), ..for_tom("call") }]).remove(0);
+    assert_eq!(is(&world, &task), TaskIs::ToDo, "the list knows it from before the move");
     world.move_page("shop/launch", "shop/old/launch");
     let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
     assert_eq!((line.page, line.scope), (Some(key("shop/old/launch")), None));
@@ -466,4 +471,142 @@ fn what_came_out_of_a_task<S: Store>(world: World<S>) {
     let line = &board.lines[0].line;
     let both: Vec<Dependency> = vec![at("a", 1), at("b", 1)];
     assert_eq!((&line.key, &line.made), (&task, &both));
+}
+
+fn open<S: Store>(world: &World<S>, who: &Who, task: &Key) -> Result<OpenedTask, Error> {
+    let saw = world.get(task.as_str()).unwrap().version;
+    block_on(world.team.open_task(who, &OpenTask { task: task.clone(), saw }))
+}
+
+fn artifact<S: Store>(world: &World<S>, page: &Key) -> Artifact {
+    Artifact::read(&world.get(page.as_str()).unwrap().fact).unwrap().unwrap()
+}
+
+/// Scenario: tasks-for-people: A task is opened as a page
+fn a_task_is_opened_as_a_page<S: Store>(world: World<S>) {
+    page(&world, "shop");
+    let asked = NewTask { title: "Call the 12 shops!".into(), page: Some(key("shop")), ..for_tom("call") };
+    let task = world.assign(vec![asked.clone()]).remove(0);
+    refused(&world, "claim it and hand it in", || open(&world, &agent("writer"), &task));
+    refused(&world, "whoever it is for", || open(&world, &mai(), &task));
+    let opened = open(&world, &tom(), &task).unwrap();
+    assert_eq!(opened.page, at("shop/call-the-12-shops", 1));
+    assert_eq!(opened.line.own_page, Some(key("shop/call-the-12-shops")));
+    let shown = artifact(&world, &opened.page.key);
+    assert_eq!(
+        (shown.title.as_str(), shown.body),
+        ("Call the 12 shops!", Body::Markdown("Write it down".into()))
+    );
+    assert_eq!(world.task(&task).goal, "Write it down");
+    let before = world.last();
+    assert_eq!(open(&world, &tom(), &task).unwrap().page, opened.page);
+    assert_eq!(world.last(), before, "a second time writes nothing");
+    // Another task of this name gets a place of its own.
+    let second = world.assign(vec![asked]).remove(0);
+    assert_eq!(open(&world, &tom(), &second).unwrap().page.key, key("shop/call-the-12-shops-2"));
+    // One that stands nowhere gets it at the top.
+    let alone = world.assign(vec![NewTask { title: "\u{e9}\u{e9}n".into(), ..for_tom("alone") }]).remove(0);
+    assert_eq!(open(&world, &tom(), &alone).unwrap().page.key, key("n"));
+    // Whoever does the task gets what stands on its page.
+    let work = world.assign(vec![new("work")]).remove(0);
+    let own = open(&world, &ana(), &work).unwrap().page;
+    let claimed = world.claim(&agent("writer")).unwrap();
+    assert!(
+        claimed.task.inputs.iter().any(|input| input.key == own.key && input.version == Some(own.version))
+    );
+}
+
+/// Scenario: tasks-for-people: One title for both
+fn one_title_for_both<S: Store>(world: World<S>) {
+    let task = world.assign(vec![for_tom("call")]).remove(0);
+    let own = open(&world, &tom(), &task).unwrap().page.key;
+    let titles = || (world.task(&task).title, artifact(&world, &own).title);
+    change(&world, &tom(), &task, |ask| ask.title = Some("One".into())).unwrap();
+    assert_eq!(titles(), ("One".into(), "One".into()));
+
+    // By a write of the page, as the app makes it.
+    let now = world.get(own.as_str()).unwrap();
+    let mut fact = now.fact.clone();
+    fact.value = serde_json::json!({"_artifact": {"title": "Two", "body": {"markdown": "Else"}}});
+    let expected = factkeep_contract::Expected { key: own.clone(), version: Some(now.version) };
+    let wrote =
+        block_on(world.team.write(&tom(), vec![Write::new(own.clone(), fact)], vec![expected])).unwrap();
+    assert_eq!(wrote.versions.len(), 1, "whoever writes hears of their own writes");
+    assert_eq!(titles(), ("Two".into(), "Two".into()));
+
+    // By an agent that works on it, whose push writes the task too.
+    let work = world.assign(vec![new("work")]).remove(0);
+    let own = open(&world, &ana(), &work).unwrap().page.key;
+    let me = agent("writer");
+    let held = world.claim(&me).unwrap().held;
+    let three = made(own.as_str(), Some(1), "Text");
+    let push = Push { artifacts: vec![three], ..nothing(Some(&held)) };
+    let held = world.push(&me, &push).unwrap().held.unwrap();
+    assert_eq!(world.task(&work).title, own.as_str(), "that is how the test calls what it makes");
+    world.push(&me, &done(&held)).unwrap();
+}
+
+/// Its own page moves with the task, and with all that belongs to that page.
+fn its_own_page_goes_along<S: Store>(world: World<S>) {
+    for name in ["shop", "plan"] {
+        page(&world, name);
+    }
+    let task = world.assign(vec![NewTask { page: Some(key("shop")), ..for_tom("call") }]).remove(0);
+    let own = open(&world, &tom(), &task).unwrap().page.key;
+    assert_eq!(own, key("shop/do-call"));
+    page(&world, "shop/do-call/notes");
+    let put = |page: Option<&str>| change(&world, &tom(), &task, |ask| ask.page = Some(page.map(key)));
+    refused(&world, "its own page", || put(Some("shop/do-call/notes")));
+    let changed = change(&world, &tom(), &task, |ask| {
+        (ask.page, ask.title) = (Some(Some(key("plan"))), Some("Else".into()));
+    });
+    let changed = changed.unwrap();
+    assert_eq!(artifact(&world, &key("plan/do-call")).title, "Else");
+    assert_eq!((changed.line.page, changed.line.own_page), (Some(key("plan")), Some(key("plan/do-call"))));
+    assert_eq!(world.get("shop/do-call/notes").unwrap().key, key("plan/do-call/notes"));
+    let back = block_on(world.team.change_task(&tom(), &changed.undo)).unwrap().line;
+    assert_eq!((back.page, back.own_page), (Some(key("shop")), Some(key("shop/do-call"))));
+    assert_eq!((back.title, artifact(&world, &own).title), ("Do call".into(), "Do call".into()));
+    assert_eq!(put(None).unwrap().line.own_page, Some(key("do-call")));
+}
+
+/// Tasks as 0.1 wrote them, in each state.
+/// Scenario: tasks-for-people: A space from before
+fn a_space_from_before<S: Store>(world: World<S>) {
+    let at = "2026-02-28T09:00:00Z";
+    let claimed = serde_json::json!({"claimed": {"by": "agents/writer", "instance": "one", "until": at}});
+    let states = [
+        ("open", serde_json::json!("open"), TaskIs::ToDo),
+        ("claimed", claimed, TaskIs::ToDo),
+        ("waits", serde_json::json!({"waiting": "Which month?"}), TaskIs::Waits),
+        ("done", serde_json::json!("done"), TaskIs::Done),
+        ("dropped", serde_json::json!({"dropped": "Too late"}), TaskIs::Dropped),
+    ];
+    let mut stored = Vec::new();
+    for (name, state, is) in states {
+        let task = serde_json::json!({"_task": {
+            "title": name, "goal": "Write it down", "for": "agents/writer", "asked_by": "people/ana",
+            "asked_at": at, "depth": 0, "scope": "shop/launch", "tries": 0, "asked": 0, "state": state,
+        }});
+        let key = key(&format!("sys/tasks/{name}"));
+        let fact = |value| {
+            factkeep_contract::Fact::new(
+                value,
+                factkeep_contract::Kind::Asserted,
+                factkeep_contract::Status::Supported,
+            )
+        };
+        world.put(key.as_str(), fact(task.clone()));
+        stored.push((key, task, is));
+    }
+    let before = world.last();
+    let ask = BoardAsk { page: Some(key("shop/launch")), ..BoardAsk::default() };
+    let board = block_on(world.team.board(&tom(), &ask)).unwrap();
+    assert_eq!(board.total, 5);
+    for (key, value, is) in stored {
+        let line = board.lines.iter().find(|line| line.line.key == key).unwrap();
+        assert_eq!((line.line.is, &line.line.page), (is, &line.line.scope), "{key}");
+        assert_eq!(world.task(&key).fact().value, value, "it is written as it was");
+    }
+    assert_eq!(world.last(), before, "nothing was written");
 }
