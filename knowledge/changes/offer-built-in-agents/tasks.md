@@ -12,7 +12,7 @@ The owner accepted the plan on 28 December 2026, with both changes: the pages th
 
 - [ ] 2.1 A failing test for each scenario of "dsh runs them unless a person chooses otherwise", with the stand-in. `cargo test -p factkeep`
 - [ ] 2.2 The runner reads `runs`, and the page has the choice. `cargo test -p factkeep -p factkeep-review`
-- [ ] 2.3 A drawing of the first setup. The owner looks at it before 2.4
+- [x] 2.3 A drawing of the first setup. The owner looked at it on 29 December 2026: "Build it as drawn"
 - [ ] 2.4 The first setup, with a failing test for each scenario before. `cargo test -p factkeep -p factkeep-server`
 
 ## 3. Do they do good work?

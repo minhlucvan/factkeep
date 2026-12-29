@@ -37,6 +37,21 @@ One page asks, in this order: which computer runs it, the key, the limit for a d
 
 The limit is filled in with 5 million tokens, about 0.40 USD a day for small work, as measured in the trial of `run-dsh-agents`.
 
+## What the owner said to the drawing
+
+The [drawing](https://claude.ai/artifact/BWc9kJkJnFMMRMau8mbkUM) is private. On 29 December 2026 the owner wrote: "Build it as drawn". That includes one yes for three things: the handbook of admin, its round each morning, and the program that runs it.
+
+- **One press, three versions.** Each is written and approved by itself, in the name of the person, so each can be taken back alone.
+- **It takes a yes that a decision takes:** a person who is signed in with their own key. No agent and no login of a computer can send it.
+- **The computer allows by itself.** The command in the terminal writes the exact files of the program that it came with into `runner.toml`. If the space approves other files, nothing starts there. So the two yes are still two, and neither replaces the other.
+
+Two things are more than the drawing shows:
+
+- **The command has the address of the server at its end.** A Mac that was never there does not know it.
+- **The runner starts when the person logs in.** The drawing says that admin works as long as the Mac is on. So the command writes a file for `launchd`, says where it is, and how to end it.
+
+The highest cost for a day is worked out as if each token were the dearest one: 1.20 USD for a million, the [price](https://api-docs.deepseek.com/quick_start/pricing.md) for words that the model writes in the busy hours, as read on 29 December 2026. So 5 million cost at most 6 USD. In the trial, 8.7 million tokens cost 0.13 USD, and a round of 1 million about 2 cents.
+
 ## What is not known
 
 - **The trial had ten small tasks.** It says nothing about the handbooks here. So part 3 tries each template on tasks written before, against the same handbook in Claude Code, and a template that fails is left out.
