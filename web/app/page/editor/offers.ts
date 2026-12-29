@@ -1,3 +1,4 @@
+import { manyOf } from "../kind.tsx";
 import type { Editor } from "@tiptap/core";
 
 import type { SignName } from "../../../design/signs.tsx";
@@ -33,12 +34,6 @@ export const offersFor = ({ onPage, onProperty }: Pick<Beyond, "onPage" | "onPro
   { id: "tab", sign: "window", name: "A tab", says: "A text of its own on this page" },
   ...BLOCKS,
 ];
-
-/** The name for several of a kind. */
-export function manyOf(name: string): string {
-  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
-  return /s$/i.test(name) ? name : `${name}s`;
-}
 
 /** What a list can show: all pages, or those of one kind. */
 export const listsOf = (kinds: Kinds["kinds"] = []): readonly Offer[] => [

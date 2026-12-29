@@ -187,7 +187,7 @@ const KINDS = [
 export type KindOfProperty = (typeof KINDS)[number]["id"];
 
 /** What a person can put above the title. */
-export function Adds({ onCover, onProperty }: { onCover?: () => void; onProperty: (kind: KindOfProperty) => void }) {
+export function Adds({ onCover, says, onProperty }: { onCover?: () => void; says?: string | undefined; onProperty: (kind: KindOfProperty) => void }) {
   return (
     <>
       {onCover && (
@@ -195,12 +195,12 @@ export function Adds({ onCover, onProperty }: { onCover?: () => void; onProperty
           Add a cover
         </button>
       )}
-      <NewProperty trigger={<button type="button">Add a property</button>} onChoose={onProperty} />
+      <NewProperty says={says} trigger={<button type="button">Add a property</button>} onChoose={onProperty} />
     </>
   );
 }
 
-/** Asks what a new property holds. The keyboard goes on to its name. */
-export const NewProperty = ({ trigger, onChoose }: { trigger: ReactElement; onChoose: (kind: KindOfProperty) => void }) => (
-  <Menu trigger={trigger} groups={[{ name: "New property", items: KINDS.map((one) => ({ ...one, isLeading: true })) }]} onChoose={(id) => onChoose(id as KindOfProperty)} />
+/** Asks what a new property holds. The keyboard goes on to its name. `says` is which pages get it. */
+export const NewProperty = ({ trigger, says = "For this page", onChoose }: { trigger: ReactElement; says?: string | undefined; onChoose: (kind: KindOfProperty) => void }) => (
+  <Menu trigger={trigger} groups={[{ name: says, items: KINDS.map((one) => ({ ...one, isLeading: true })) }]} onChoose={(id) => onChoose(id as KindOfProperty)} />
 );

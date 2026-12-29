@@ -13,6 +13,11 @@
 - **WHEN** Ana presses "New page" while she reads the shop
 - **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
 
+#### Scenario: Kinds are the templates
+- **GIVEN** a server that knows kinds of pages, and the place Varieties, whose pages are varieties
+- **WHEN** Ana presses the plus of Varieties
+- **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its first three properties. "Meeting" makes a page with the text, the sign and the properties of a meeting
+
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has
 - **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
@@ -238,3 +243,32 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 
 - **WHEN** Ana presses "Change what I said"
 - **THEN** her words stand in the box again, and the agent suggests anew when she sends them
+
+### Requirement: A page says what kind it is
+If a page has a kind, the line below its title SHALL begin with it, and a press there SHALL open the kind. The page SHALL show each property of its kind, also those that it does not have yet. What a person changes about a property of a kind holds for all its pages, so the window of that property MUST say so, and each such act can be undone. A value that does not fit SHALL say what fits, in words. What a person typed MUST NOT be lost by a refusal. On a server without kinds, a page is as before.
+
+#### Scenario: The line below the title names the kind
+- **WHEN** Ana opens Black Krim, which is a variety
+- **THEN** the line below its title begins with "Variety", with its sign, and a press there opens that kind
+
+#### Scenario: A page lacks something of its kind
+- **GIVEN** varieties have a supplier, and Deer Tongue names none
+- **WHEN** Ana opens Deer Tongue
+- **THEN** the row Supplier is there and empty, and she writes in it like in any other
+
+#### Scenario: A property for all pages of a kind
+- **WHEN** Ana presses "Add a property" on a variety, chooses "Number" below "For all varieties", and types "Height"
+- **THEN** each variety has Height, and one press on "Undo" takes it back. If the server refuses it, the name that she typed is still there
+
+#### Scenario: The name of a property of a kind
+- **WHEN** Ana presses the name "Stock" of a variety
+- **THEN** the window has "All about Variety", and says that a change here holds for all varieties. "Take off" takes it off all of them, and can be undone. Whoever may not change the kind sees neither the box for the name nor "Take off"
+
+#### Scenario: A value does not fit
+- **GIVEN** Germination goes from 0 to 100
+- **WHEN** Ana writes 140 there
+- **THEN** nothing is written, and the app says "Germination goes from 0 to 100". A page that already says 140 shows this beside the value
+
+#### Scenario: Pages that lead to this one by their kind
+- **WHEN** Ana opens Saltwater Farm, which two varieties name as their supplier
+- **THEN** below its text stands "Varieties" with these two, and a press opens one

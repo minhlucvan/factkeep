@@ -162,6 +162,23 @@ The server has no briefs yet, so the window leaves the box out until `GET /v1/br
 
 The design has a line "Tasks" in the list. A brief can only name pages, so the line is left out.
 
+### Kinds, from 1.3
+
+```text
+$ pnpm exec vitest run app/page/kind app/new-page app/page/new
+TypeError: startsOf is not a function
+TypeError: Cannot destructure property 'parts' of 'KINDS[kind]' as it is undefined.
+ Test Files  3 failed (3)
+      Tests  5 failed | 7 passed (12)
+
+$ pnpm exec vitest run
+     Tests  756 passed (756)
+```
+
+The server of this branch knows no kinds, so the pictures and the walk by the keyboard use invented answers in the shapes of `make-kinds-of-pages`: a property for all varieties, a refusal that leaves the typed name in its box, "Take off" and its undo, and 140 for a value that goes from 0 to 100. Not tried with the real server.
+
+Two things of the design are left out. "A file" waits until the app can take one. A no without words, beside "Send back with a note", is refused by the server: a no needs words, so "No" asks for them.
+
 ## Not run
 
 - The walks need a browser and a large build. They are changed with the words, and run at the join.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Doc, Face, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, Kinds, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
@@ -9,7 +9,7 @@ import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
-import { belowOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
@@ -28,6 +28,7 @@ import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
 import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
 import { isResult, useJudged } from "./judged.tsx";
+import { itsKind, PagesThatLead } from "./kind.tsx";
 import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
@@ -246,6 +247,8 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   );
   const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
+  const { value: kinds } = useAnswer<Kinds>(page.kind ? KINDS : null);
+  const kind = itsKind(page, kinds);
   const whyNot = whyNoEditor ?? whyNoText;
   const setFrame = async (now: PageLook) => {
     const change = frameChange(frame, now);
@@ -276,7 +279,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const adds = writes && !isNew && (
     <>
       {addCover}
-      {!adding && !isList && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
+      {!adding && !isList && !rowsIn(page, []).rows.length && <Adds says={kind?.writes ? `For all ${kind.all}` : undefined} onProperty={setAdding} />}
     </>
   );
   // Nobody is asked for a yes about words that they do not see.
@@ -364,6 +367,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
+      {isFirstTab && !isOld && !trashed && <PagesThatLead all={page.led_here ?? []} />}
       {!trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
     </Page>

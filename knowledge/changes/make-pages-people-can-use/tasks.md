@@ -6,7 +6,7 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 
 - [x] 1.1 One window from each "New page", with the place, the templates and the alt key. `pnpm test`
 - [x] 1.2 The words for an agent, the list of pages that it proposes, and the drafts, when the server can do that. `pnpm test`
-- [ ] 1.3 Kinds in the place of the templates. `pnpm test`
+- [x] 1.3 Kinds in the place of the templates. `pnpm test`
 
 ## 2. The head of a page and what stands beside it
 

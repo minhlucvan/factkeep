@@ -14,7 +14,7 @@ const drawn = (shown: Page) =>
   renderToStaticMarkup(
     <TellingContext value={{ say: () => {}, tell: () => {} }}>
       <GoingContext value={going}>
-        <Properties page={shown} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={() => {}} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />
+        <Properties page={shown} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />
       </GoingContext>
     </TellingContext>,
   );

@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
-import type { Places } from "../client/shapes.ts";
-import { Begin, choicesOf } from "./new-page-window.tsx";
+import type { KindShown, Places } from "../client/shapes.ts";
+import { Begin, choicesOf, startsOf } from "./new-page-window.tsx";
 import { opened, placeFor } from "./new-page.tsx";
 
 const listed = (key: string, title: string) => ({ key, page: { title, opens: true }, written: null, below: 0 }) as unknown as Places["places"][number];
@@ -30,15 +30,26 @@ test("the alt key makes an empty page at once, and without it the window opens a
 
 // Scenario: web-pages: The menu for a new page
 test("the window says what one can begin with, and what each of these brings", () => {
-  const html = renderToStaticMarkup(<Begin why="" onBegin={() => undefined} />);
+  const html = renderToStaticMarkup(<Begin starts={startsOf(null, "")} why="" onBegin={() => undefined} />);
   expect(plain(html)).toContain("|Begin with|Empty page|Just write|Meeting notes|The day, what we talked about, what we decided|Decision|");
   expect([...html.matchAll(/<b>(.*?)<\/b>/g)].map(([, name]) => name)).toEqual(["Empty page", "Meeting notes", "Decision", "How we do it", "Collection"]);
   expect(html).not.toContain("alert");
 });
 
+// Scenario: web-pages: Kinds are the templates
+test("the kinds of the space take the place of the templates, that of the place first", () => {
+  const kind = (word: string, name: string, has: string[] = [], places: string[] = []) => ({ key: `types/${word}`, name, has: has.map((name) => ({ name })), places }) as unknown as KindShown;
+  const kinds = [kind("decision", "Decision", ["Who decided", "On", "About"]), kind("mandate", "Mandate"), kind("meeting", "Meeting", ["When", "Who was there", "About", "Where"]), kind("policy", "Policy"), kind("project", "Project", ["Looks after it"]), kind("task", "Task"), kind("supplier", "Supplier"), kind("variety", "Variety", ["Plant"], ["teas"])];
+  const said = (below: string) => startsOf(kinds, below).map(({ name, says }) => `${name}: ${says}`);
+  expect(said("teas")).toEqual(["Empty page: Just write", "Variety: Plant", "Meeting: When, Who was there, About", "Project: Looks after it", "Decision: Who decided, On, About", "Supplier: A title and a text", "Tasks: A list or a board"]);
+  expect(said("").slice(0, 3)).toEqual(["Empty page: Just write", "Meeting: When, Who was there, About", "Project: Looks after it"]);
+  // While nobody knows whether there are kinds, only what is there in any case.
+  expect(startsOf(undefined, "").map(({ name }) => name)).toEqual(["Empty page"]);
+});
+
 // Scenario: web-pages: A page did not come to be
 test("a refusal stands in the window", () => {
-  expect(renderToStaticMarkup(<Begin why="You may only read here." onBegin={() => undefined} />)).toContain('<p role="alert">You may only read here.</p>');
+  expect(renderToStaticMarkup(<Begin starts={startsOf(null, "")} why="You may only read here." onBegin={() => undefined} />)).toContain('<p role="alert">You may only read here.</p>');
 });
 
 // Scenario: web-pages: A person chooses another place

@@ -5,6 +5,7 @@ import { Small } from "../../design/small.tsx";
 import { LivesIn, stepOf } from "../folder/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { isAgent, lastPart, mandateAddress, mandateName, nameOf } from "../words.ts";
+import { OfKind } from "./kind.tsx";
 import { To, When } from "./parts.tsx";
 import type { Stands } from "./says.ts";
 
@@ -29,6 +30,7 @@ export function State({ page, stands, me, decides, onApprove, work, called = {} 
   const isOld = page.version !== page.newest;
   return (
     <div className="state">
+      {page.kind && <OfKind kind={page.kind} />}
       {!isOld && <Standing {...{ page, stands, me, decides, called }} />}
       {!isOld && !page.trashed && stands === "nothing" && page.version > 0 && onApprove && (
         <button type="button" className="lk" onClick={onApprove}>

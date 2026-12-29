@@ -117,6 +117,9 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
+  /** Left out by a server that knows no kinds, and by a page that has none. */
+  kind?: KindHere;
+  led_here?: LedHere[];
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -144,8 +147,15 @@ export type Page = {
   upto?: Commit;
 };
 
-/** One property of a page. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
-export type OneProperty = { name: string; held: Held; choice?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** The kind of a page, such as `types/variety`. Without `own` its place says it, and not the page. */
+export type KindHere = { key: string; name: string; icon?: string; own: boolean };
+/** A property as its kind or its place describes it. `field` is its word in the pages, and `to` the kind that it leads to. A
+ * locked one comes with Factkeep and stays. */
+export type HasProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string }[]; min?: number; max?: number; to?: string; needed?: true; locked?: true; unfit?: number };
+/** Pages that lead to this one by a property of their kind. `name` is what people call several of them. */
+export type LedHere = { kind: string; name: string; property: string; pages: { key: string; title: string; icon?: string }[]; total: number };
+/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
+export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: HasProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits };
 /** From what a value comes. Without it somebody wrote it on the page. */
 export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
 /** A value as it stood from one version on. */
@@ -356,8 +366,10 @@ export type Listed = { id?: string; title: string; about?: string; opens: boolea
  * `is_collection`: its pages are the rows of its views, so the side does not show them. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
 
-/** `GET /v1/kinds`: of each kind only what the app shows so far. */
-export type Kinds = { kinds: { key: string; name: string; icon?: string; color?: string }[] };
+/** One kind of pages, only with what a page needs to know of it. `saw` goes with a change of it, and `places` give it to their pages. */
+export type KindShown = { key: string; saw?: number; name: string; icon?: string; color?: string; has: HasProperty[]; places: string[] };
+/** `GET /v1/kinds`. `writes` says whether this person may change a kind. */
+export type Kinds = { kinds: KindShown[]; writes: boolean };
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };

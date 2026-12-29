@@ -69,6 +69,15 @@
 .prop:is(:hover, :focus-within) > .value > .change {
   opacity: 0.7;
 }
+.prop > .value > .line + .soft {
+  padding-inline-start: 8px;
+  font-size: 0.8125rem;
+}
+/* What would fit, beside a value that does not. */
+.prop > .value > .fits {
+  padding-inline: 4px 8px;
+  font-size: 0.8125rem;
+}
 .prop > .value > .wrote {
   flex: none;
   max-width: 100%;
@@ -294,6 +303,26 @@
 .state b {
   color: var(--ink);
   font-weight: 500;
+}
+/* The kind of the page, as the design has it. */
+.state .kc {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.state .kc svg {
+  width: 13px;
+  height: 13px;
+}
+.state .kc:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
 .state .kept:hover {
   text-decoration: underline;

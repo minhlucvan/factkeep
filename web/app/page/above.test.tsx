@@ -158,3 +158,8 @@ test("the answers are there as long as nobody writes a note", () => {
   expect(button(drawn({ note: false, page: never(), review: first }), "Yes, take it")).toBeDefined();
   expect(drawn({ note: false, page: behind })).toContain(">Still right</button>");
 });
+
+test("an agent that wrote what waits is a link to it, and a person is a name", () => {
+  expect(drawn({ page: page({ by: { agent: "agents/writer" } }) })).toContain('<a href="/agents/writer"><bdi>writer</bdi></a>');
+  expect(drawn()).not.toContain('href="/people');
+});
