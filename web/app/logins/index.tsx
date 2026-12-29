@@ -14,7 +14,7 @@ import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, dayWords, isAgent, many, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
 import { cameFrom, holdersOf, rolesFor, standsOf, type AgentAtWork, type Holder, type Key } from "./logins.ts";
-import "./rest.css";
+import "./logins.css";
 
 /** What is logged in through whoever looks, and every agent. For who looks after the space, all keys too. */
 export function Logins() {

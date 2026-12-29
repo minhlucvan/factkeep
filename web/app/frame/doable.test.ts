@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { doable } from "./doable.ts";
+import { doable, isMeant } from "./doable.ts";
 
 const names = (words: string, role: Parameters<typeof doable>[1] = "manage") => doable(words, role).map(({ name }) => name);
 
@@ -15,4 +15,10 @@ test("the box to find offers what one can do before a word is typed, and what fi
 
 test("whoever may not do something is not offered it", () => {
   expect(names("", "read")).toEqual(["Settings", "Open the graph"]);
+});
+
+/// Scenario: web-frame: A command that begins with the words comes first
+test("a command whose name begins with the words is meant, and one that only fits is not", () => {
+  expect(["set", "Settings", "new t"].map((words) => isMeant(words, words === "new t" ? "New task" : "Settings"))).toEqual([true, true, true]);
+  expect([isMeant("look", "Settings"), isMeant("s", "Settings"), isMeant("", "Settings")]).toEqual([false, false, false]);
 });

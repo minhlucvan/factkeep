@@ -9,11 +9,10 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { oneWaiting, taskOf, TODAY } from "../questions.ts";
-import { useNames } from "../tasks/names.ts";
-import { Written } from "../tasks/words.tsx";
+import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
-import { DID, isElsewhere, nextOf, whatIsShown, type Choice, type OneThing } from "./going.ts";
+import { DID, isElsewhere, nextOf, reasonOnce, whatIsShown, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 
 const END = "";
@@ -395,8 +394,7 @@ function Why({ one: { reason, reaches = [], reaches_total, why, place }, says }:
     <dl className="why">
       <dt>Why</dt>
       <dd>
-        {reason ? <Written words={reason} /> : says}
-        {why && !reason?.includes(why.replace(/\.$/, "")) && ` ${why}`}
+        <Written words={reasonOnce(reason ?? says, why)} />
       </dd>
       {place && (
         <>

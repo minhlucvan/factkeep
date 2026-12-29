@@ -6,7 +6,7 @@ import { Window } from "../../design/window.tsx";
 import { NewSpace, SignOut, useSignOut } from "../frame/index.tsx";
 import { coloursNow, setColours, type Colours } from "../look.ts";
 import { New, pageOf, Right, Standing, useEveryone } from "../people/index.tsx";
-import { All, Yours } from "../rest/logins.tsx";
+import { All, Yours } from "../logins/index.tsx";
 import { useSpace, useTelling, type SettingsPart } from "../using.tsx";
 import { isAgent, MAY, nameOf } from "../words.ts";
 import { loginLine } from "./lines.ts";
@@ -14,7 +14,7 @@ import { Plugins } from "./plugins.tsx";
 import { Way, type Goes } from "./way.tsx";
 import "./settings.css";
 
-export { Invite } from "../people/invite.tsx";
+export { Invite } from "./invite.tsx";
 
 type Own = { at: SettingsPart; onChoose: (part: SettingsPart) => void; onClose: () => void };
 

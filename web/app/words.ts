@@ -144,3 +144,7 @@ export const pageRead = (steps: string): string | undefined => (steps.startsWith
 
 /** What an agent asks a person, as long as its task waits for that. */
 export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
+
+const two = (part: number) => String(part).padStart(2, "0");
+/** The day of this person, as the server writes one. */
+export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;

@@ -21,7 +21,7 @@ import { nameOf, whyOf } from "./words.ts";
 
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
-const TODAY = new Part(() => import("./today/today.tsx"));
+const TODAY = new Part(() => import("./today/index.tsx"));
 /** It comes only when somebody opens it. */
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useNewPage } from "./new-page.tsx";
-import { coming } from "./page/coming.ts";
-import { copyPage } from "./page/making.ts";
+import { coming, copyPage } from "./page/index.tsx";
 import { folderAddress } from "./questions.ts";
 import { OpeningContext, useGoing, useSpace, useTelling, type Opening, type SettingsPart } from "./using.tsx";
 import { whyOf } from "./words.ts";

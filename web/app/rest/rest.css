@@ -66,53 +66,17 @@
   margin-top: 8px;
 }
 
-.rest-part {
-  margin-top: 28px;
-}
-.rest-part > h2 {
-  margin-bottom: 8px;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-.logins > li {
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-.logins ul {
-  padding-inline-start: 20px;
-}
-.logins p {
-  overflow-wrap: anywhere;
-}
-.logins .yellow {
-  margin: 8px 0;
-}
-.ends-too {
-  margin: 4px 0 12px;
-  padding-inline-start: 20px;
-  list-style: disc;
-}
-.key-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0;
-}
 @media (max-width: 500px) {
   .tip-parts > div {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.logins a,
 .activity a {
   color: inherit;
   text-decoration-color: var(--line);
   text-underline-offset: 3px;
 }
-.logins b a {
-  text-decoration: none;
-}
-:is(.logins, .activity) a:hover {
+.activity a:hover {
   text-decoration: underline;
   text-decoration-color: currentColor;
 }

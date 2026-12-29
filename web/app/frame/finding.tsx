@@ -9,7 +9,7 @@ import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { many, parents, placeName, whyOf } from "../words.ts";
-import { doable } from "./doable.ts";
+import { doable, isMeant } from "./doable.ts";
 import { Hits } from "./found-lines.tsx";
 import { useRecentPages } from "./tab-strip.tsx";
 
@@ -70,7 +70,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     today: () => go("/today"),
     mandate: () => go("/trust?new"),
   };
-  const commands = doable(words, space.me.role).map(({ id, name, sign }) => (
+  const [meant, others] = [true, false].map((first) => doable(words, space.me.role).filter(({ name }) => isMeant(words, name) === first)).map((all) => all.map(({ id, name, sign }) => (
     <button
       key={id}
       type="button"
@@ -83,7 +83,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
       <Sign name={sign} />
       {name}
     </button>
-  ));
+  )));
   const page = useAskable();
   const ask = () => {
     onOpen(false);
@@ -126,6 +126,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
               </ul>
             </>
           )}
+          {meant}
           {startsFor(ways?.pages ?? [], words).map((one) => (
             <button key={one.page.key} type="button" data-careful="" onClick={() => void begin(() => startWork(space, one.page.key, words.trim()))}>
               <Sign name="list" />
@@ -136,8 +137,8 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
             </button>
           ))}
           {shown && <Hits found={shown.found.slice(0, MOST - drafts.length)} drafts={drafts} onOpen={away} />}
-          {commands.length > 0 && <h3>Do</h3>}
-          {commands}
+          {others!.length > 0 && <h3>Do</h3>}
+          {others}
           {asked && <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
             {!shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
           </p>}

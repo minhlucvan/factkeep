@@ -42,7 +42,7 @@ For the tests of part 1 no red run was kept: they were written beside the code.
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 120 passed (120), Tests 701 passed (701)
+pnpm test    Test Files 120 passed (120), Tests 703 passed (703)
 ```
 
 ## Not run

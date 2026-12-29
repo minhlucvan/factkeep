@@ -73,6 +73,11 @@ The box to find SHALL show the last pages and what one can do before a word is t
 - **WHEN** they open the box to find
 - **THEN** it lists them, the last one first, without the page that is read now
 
+#### Scenario: A command that begins with the words comes first
+- **GIVEN** a space with pages whose text has the word "set" somewhere
+- **WHEN** a person types "set" in the box to find
+- **THEN** Settings stands above those pages, and what only fits by another word stands below them
+
 #### Scenario: Find does things too
 - **GIVEN** a person who may write
 - **WHEN** they type the first letters of "settings"

@@ -310,8 +310,11 @@
 .why a,
 .as-link {
   color: var(--act);
-  text-decoration: underline;
+  text-decoration: underline transparent;
   text-underline-offset: 3px;
+}
+:is(.why a, .as-link):is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
 }
 .review-answers {
   display: flex;

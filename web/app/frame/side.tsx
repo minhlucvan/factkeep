@@ -7,7 +7,7 @@ import { Sign, type SignName } from "../../design/signs.tsx";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES, TODAY } from "../questions.ts";
-import { waitsForMe } from "../today/index.tsx";
+import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";

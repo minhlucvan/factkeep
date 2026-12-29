@@ -179,7 +179,7 @@ export function useRowMenu(one: OnePlace, onNew?: () => void) {
           onClick={({ currentTarget }) => {
             // The button goes when the mouse leaves its row, so the menu keeps only the place where it was.
             const { left, bottom } = currentTarget.getBoundingClientRect();
-            open({ ...asked, at: { x: left, y: bottom + 2 }, back: currentTarget.closest(".row")?.querySelector("a") ?? null });
+            open({ ...asked, at: { x: left, y: bottom + 2 }, back: currentTarget.closest("li")?.querySelector("a") ?? null });
           }}
         />
         {role !== "read" && onNew && <SignButton isInRow sign="plus" name={key === MANDATED ? "New mandate" : `New page in ${name}`} onClick={makes} />}
