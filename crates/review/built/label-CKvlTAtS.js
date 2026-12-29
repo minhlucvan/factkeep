@@ -1,1 +1,0 @@
-import{Qr as e}from"./tab-strip-DvVocfJq.js";var t=e();function n({tone:e=`grey`,children:n}){return t.jsx(`span`,{className:`tag tone-${e}`,children:n})}export{n as t};
