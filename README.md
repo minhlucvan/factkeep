@@ -27,7 +27,7 @@ cargo install --path crates/cli --locked
 
 Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: your folder of notes comes in, your agents get to work, and you decide in the browser.
 
-One agent, and no server? Begin with [facts in a folder of notes](docs/facts.md).
+One agent, and no server? Begin with [facts in a folder of notes](docs/facts.md), then [teach your agent](docs/your-agent.md).
 
 ## See it work
 
