@@ -99,6 +99,26 @@ fn a_plugin_brings_its_page_and_takes_it_along() {
 /// Scenario: bundle-pages: Whose computer it is
 /// Scenario: bundle-pages: An agent stopped by itself
 /// Scenario: bundle-pages: Inbox and Outbox
+/// Scenario: built-in-agents: No runner allows it
+#[test]
+#[ignore = "it needs a browser"]
+fn an_agent_that_no_computer_runs_says_what_is_missing() {
+    let mut tab = with_agents(&["agents/baker"]);
+    let task =
+        json!({"tasks": [{"name": "count", "title": "Count", "goal": "Count.", "for": "agents/baker"}]});
+    tab.post("/v1/team/assign", &task);
+    tab.go("/agents/baker", &format!("{WORDS}.includes('No computer runs it yet')"));
+    let words = tab.run(WORDS).as_str().unwrap().to_owned();
+    assert!(words.contains("baker needs a Mac that is on"), "{words}");
+    has(&tab.browser.heard(), "link \"Let it work in a window of my own\"");
+    assert_eq!(tab.run(READ)["wrong"], json!([]));
+    tab.tab_to("Set up its Mac");
+    tab.browser.press(&["Enter"]);
+    // The yes is there already, so the Mac is the only step that is open.
+    tab.until(&format!("{WORDS}.includes('factkeep runner setup agents/baker')"));
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn each_agent_says_how_it_is() {

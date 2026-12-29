@@ -6,8 +6,7 @@ export const commandOf = (agent: string, address: string): string => `factkeep r
 export type SetupStage = "mac" | "answers" | "yes" | "works";
 /** How far the setup is. What the computer told counts more than what was pressed here, so it holds after a reload too. */
 export function stageOf(setup: Pick<AgentSetup, "runs" | "approved" | "version" | "uses">, isIn: boolean): SetupStage {
-  if (setup.runs && setup.approved !== null && setup.approved === setup.version) return "works";
-  if (setup.uses) return "yes";
+  if (setup.uses) return setup.runs && setup.approved !== null && setup.approved === setup.version ? "works" : "yes";
   return isIn ? "answers" : "mac";
 }
 

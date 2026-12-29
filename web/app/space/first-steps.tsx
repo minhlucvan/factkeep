@@ -7,6 +7,7 @@ import { Sign } from "../../design/signs.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, BEGINNING, setupOf } from "../questions.ts";
+import { Handing } from "../handing.tsx";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { lastPart, many, nameOf, setupAddress } from "../words.ts";
@@ -42,6 +43,7 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
   const all = (known?.agents ?? []).filter((one) => one.stands !== "out" && (one.approved || one.waits));
   const admin = all.find((one) => one.agent === ADMIN);
   const agents = all.filter((one) => one.agent !== ADMIN);
+  const isAlone = Boolean(admin?.seat.runs);
   const pages = folders.reduce((sum, one) => sum + one.pages, 0);
   const setup = useAnswer<AgentSetup>(isNew ? setupOf(ADMIN) : null).value;
   // A Mac that is ready was heard already, and still waits for the yes.
@@ -86,10 +88,10 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
           <p>
             <b>The pages that it reads are sent to DeepSeek and worked on there.</b>
           </p>
-          <div className="acts">
+          <Handing className="acts">
             <Way to={setupAddress(ADMIN)} name="Set up admin" looks="main" />
             <Way to={setupAddress(ADMIN, "window")} name="Let it work in a window of my own" />
-          </div>
+          </Handing>
         </>
       ),
     },
@@ -100,8 +102,10 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
         ? "You said yes to what admin suggested."
         : waits
           ? "admin looked through your folder and suggests what comes in. Nothing has moved yet."
-          : "admin looks through your folder and suggests what comes in.",
-      children: !done[1] && waits && <Way to={`/w/${waits.key}`} name="Read what comes in" looks="main" />,
+          : isAlone
+            ? "admin works by itself now, and in this way it does not see your folder. To bring one in, let it work in a window of your own. Afterwards you can let it work by itself again."
+            : "admin looks through your folder and suggests what comes in.",
+      children: !done[1] && (waits ? <Way to={`/w/${waits.key}`} name="Read what comes in" looks="main" /> : isAlone && <Way to={setupAddress(ADMIN, "window")} name="Let it work in a window of my own" />),
     },
     {
       id: "pages",

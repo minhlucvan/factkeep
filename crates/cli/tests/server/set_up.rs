@@ -14,7 +14,7 @@ use super::bundles::PYTHON;
 use super::client::{contains, everything};
 use super::commands::{Someone, err, text};
 use super::spaces::Space;
-use super::starting::begun;
+use super::starting::{begun, give};
 
 const SECRET: &str = "invented-key-of-the-model";
 const ASKS: [&str; 4] = [
@@ -205,6 +205,27 @@ fn after_the_yes_its_first_round_starts_without_a_window() {
     let after = run();
     let said: Value = serde_json::from_slice(&after.stdout).unwrap();
     assert_eq!(said["failed"], 1, "{said} {}", err(&after));
+}
+
+/// Scenario: built-in-agents: An agent from before
+#[test]
+fn a_runner_leaves_an_agent_that_works_in_a_window_alone() {
+    let mac = Mac::new(
+        "printf '#!/bin/sh\\necho started >&2\\nexit 3\\n' > node_modules/.bin/dsh; chmod +x node_modules/.bin/dsh",
+    );
+    assert_eq!(mac.whole().0, 0);
+    give(&mac.space.server, &mac.space.key, "count", "agents/admin");
+    let run = || {
+        let mut command = mac.someone.command(&mac.someone.work, &["runner", "--once", "--json"]);
+        let output = command.env("FACTKEEP_AGENT", "agents/admin").output().unwrap();
+        assert!(!err(&output).contains("started"), "{}", err(&output));
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    // The runner may use the harness, and a task waits. But nobody said that this agent works by itself.
+    let said = run();
+    assert_eq!((&said["answered"], &said["failed"]), (&json!(0), &json!(0)), "{said}");
+    let board = mac.space.server.post(&mac.space.key, "/v1/team/board", &json!({})).is(200).json();
+    assert_eq!(board["counts"]["ready"], 1, "{board}");
 }
 
 /// Scenario: built-in-agents: A no

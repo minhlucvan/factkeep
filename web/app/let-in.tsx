@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Computer } from "../client/shapes.ts";
 import { Box } from "../design/box.tsx";
 import { Button } from "../design/button.tsx";
 import { AGENTS } from "./questions.ts";
-import { toPage } from "./heights.ts";
+import { Handing } from "./handing.tsx";
 import { useSpace, useWords } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
@@ -14,7 +14,6 @@ export type Stage = "typing" | "asked" | "in" | "refused";
  * shows a code by itself: whoever types it has seen that computer, and so nobody lets in the one of a stranger. */
 export function LetIn({ onStage, by = "agent" }: { onStage: (stage: Stage) => void; by?: "agent" | "terminal" }) {
   const space = useSpace();
-  const own = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>("typing");
@@ -31,12 +30,6 @@ export function LetIn({ onStage, by = "agent" }: { onStage: (stage: Stage) => vo
     before.current = stage;
     (stage === "asked" || stage === "in" ? words : box).current?.focus();
   }, [stage]);
-  useLayoutEffect(() => {
-    const part = own.current;
-    return () => {
-      if (part?.contains(document.activeElement)) toPage();
-    };
-  }, []);
 
   const send = async (path: string, then: (said: unknown) => void) => {
     setSending(true);
@@ -65,7 +58,7 @@ export function LetIn({ onStage, by = "agent" }: { onStage: (stage: Stage) => vo
     });
 
   return (
-    <div ref={own} className="let-in">
+    <Handing className="let-in">
       {stage === "asked" ? (
         <>
           <p ref={words} tabIndex={-1}>
@@ -112,6 +105,6 @@ export function LetIn({ onStage, by = "agent" }: { onStage: (stage: Stage) => vo
       <p role="status" className="soft small">
         {stage === "refused" && "It got nothing, and its code works no more."}
       </p>
-    </div>
+    </Handing>
   );
 }

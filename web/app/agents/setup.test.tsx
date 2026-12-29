@@ -45,6 +45,8 @@ test("what the computer told counts, also after a reload", () => {
   expect(stageOf(setup(), true)).toBe("answers");
   expect(stageOf(setup({ uses }), false)).toBe("yes");
   expect(stageOf(setup({ uses, runs: true }), false)).toBe("works");
+  // A person can say yes under Today before any Mac is there. Then the Mac is what is missing.
+  expect(stageOf(setup({ runs: true }), false)).toBe("mac");
   // A newer handbook that waits needs its yes again, and one that nobody approved never had one.
   expect(stageOf(setup({ uses, runs: true, version: 2 }), false)).toBe("yes");
   expect(stageOf(setup({ uses, runs: true, approved: null }), false)).toBe("yes");

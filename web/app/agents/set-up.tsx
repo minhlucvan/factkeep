@@ -5,6 +5,7 @@ import { Button } from "../../design/button.tsx";
 import { Paste } from "../../design/paste.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
+import { Handing } from "../handing.tsx";
 import { useAskingAgain } from "../harness/index.ts";
 import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
@@ -93,21 +94,21 @@ export function InOrder({ agent, setup, stage, onLetIn }: { agent: string; setup
           0,
           "Choose the Mac",
           at > 0 ? (setup.computer ? <><bdi>{setup.computer}</bdi> is in.</> : "Your Mac is in.") : "Take one that stays on. Open Terminal there, and paste this. Then type the code that it shows.",
-          <>
+          <Handing>
             <Paste text={command} name="The command for your Mac" to="Terminal" />
             <LetIn onStage={onLetIn} by="terminal" />
             <p className="soft">Is that Mac in already? Then it shows no code, and this page follows by itself. It has to be a Mac: on Linux and Windows, {name} works in a window of your own.</p>
             <ToWindow agent={agent} />
-          </>,
+          </Handing>,
         ),
         step(
           1,
           "Answer there",
           at > 1 ? "The key is there, and all walls hold." : at === 1 ? "Go on in Terminal. Four short questions, and this page follows by itself." : "It asks for your key on that Mac, so this page never sees it.",
-          <>
+          <Handing>
             <p className="soft">No key yet? Then {name} does not work by itself, and nothing is sent to DeepSeek. When you have one, run the same command there again.</p>
             <ToWindow agent={agent} />
-          </>,
+          </Handing>,
         ),
         step(2, "Say yes", at === 2 ? `With this yes you approve the handbook of ${name}, ${agent === ADMIN ? "its round each morning, " : ""}and the program that runs it.` : `You read what ${name} does and what it may use. It starts only after that.`, <Yes agent={agent} setup={setup} />),
       ]}

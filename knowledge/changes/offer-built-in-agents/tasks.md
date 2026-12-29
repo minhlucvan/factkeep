@@ -5,15 +5,15 @@ The owner accepted the plan on 28 December 2026, with both changes: the pages th
 ## 1. Templates
 
 - [x] 1.1 Contract: `runs` in `agent.toml`, and an old file that reads as before. `cargo test -p factkeep-contract`
-- [ ] 1.2 A failing test for each scenario of "Agents come with the program". `cargo test -p factkeep`
-- [ ] 1.3 The four folders, and taking one on the command line and in the app. `cargo test -p factkeep`
+- [x] 1.2 A failing test for each scenario of "Agents come with the program". `cargo test -p factkeep`
+- [x] 1.3 The four folders, and taking one on the command line and in the app. `cargo test -p factkeep`
 
 ## 2. The default
 
-- [ ] 2.1 A failing test for each scenario of "dsh runs them unless a person chooses otherwise", with the stand-in. `cargo test -p factkeep`
-- [ ] 2.2 The runner reads `runs`, and the page has the choice. `cargo test -p factkeep -p factkeep-review`
+- [x] 2.1 A failing test for each scenario of "dsh runs them unless a person chooses otherwise", with the stand-in. `cargo test -p factkeep`
+- [x] 2.2 The runner reads `runs`, and the page has the choice. `cargo test -p factkeep -p factkeep-review`
 - [x] 2.3 A drawing of the first setup. The owner looked at it on 29 December 2026: "Build it as drawn"
-- [ ] 2.4 The first setup, with a failing test for each scenario before. `cargo test -p factkeep -p factkeep-server`
+- [x] 2.4 The first setup, with a failing test for each scenario before. `cargo test -p factkeep -p factkeep-server`
 - [ ] 2.5 The page lets a person choose between two harnesses, after a drawing that the owner has said yes to. Needs `claude/our-admin`
 
 ## 3. Do they do good work?
