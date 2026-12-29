@@ -105,3 +105,9 @@ test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 - `cargo xtask verify` and `cargo clippy`. No other crate was built with this.
 - Nothing calls these rules yet: not the ways in, the index, the rules of a kind or the app. So the scenario "Below a limit" has no test, and "Written by hand" and the checks are only shown in the core.
 - How long it takes over 10,000 pages of a store. The sum of 10,000 rows alone is a part of the tests.
+
+### Task 2.2b is a draft
+
+- **`factkeep-app`, `factkeep-team`, `factkeep-review` and `factkeep-server` were not compiled with it,** and their new tests never ran, neither red nor green. When there is a slot, run the new tests first against the code of before, and keep that output here.
+- Its small part in the core and the contract was compiled: 431 and 93 unit tests passed. The core test `a_kind_that_was_wrong_before_can_still_be_changed` was written together with its code, so it was never seen red.
+- What happens to the yes of a rule or a check when its kind gets another address was not looked at in a run. From reading, the marks stay at the old address, so both would wait for a new yes.

@@ -131,7 +131,7 @@ pub fn unfit_changes(
     found
 }
 
-/// The checks that a write breaks, each by what it changed. Give only those that a person approved: see
+/// The checks that a write breaks, each once for every value that it asks and that the write changed. Give only those that a person approved: see
 /// [`checks_that_count`](crate::checks_that_count).
 ///
 /// A page that broke one before stays as it is, as long as nobody touches what that check asks. If something is missing, a
@@ -165,10 +165,11 @@ pub fn unfit_checks(
             continue;
         }
         let asked = named_through(holds.uses(), properties);
-        let Some(property) = asked.iter().find_map(|id| touched(id)) else { continue };
-        let name =
-            after.iter().find(|field| property.has(&field.name)).map_or(&property.field, |field| &field.name);
-        found.push(Unfitting { name: name.clone(), fits: check.words.clone() });
+        found.extend(asked.iter().filter_map(|id| touched(id)).map(|property| {
+            let field = after.iter().find(|field| property.has(&field.name));
+            let name = field.map_or(&property.field, |field| &field.name).clone();
+            Unfitting { name, fits: check.words.clone() }
+        }));
     }
     found
 }
@@ -380,7 +381,8 @@ mod tests {
             "begins: 2026-02-06 09:00\nends: 2026-02-06 08:30",
         );
         assert_eq!(refused("", good), []);
-        assert_eq!(refused("", bad), ends("begins"));
+        // A form that puts back what was not taken needs both, or it would save half of what was brought.
+        assert_eq!(refused("", bad), [ends("begins"), ends("ends")].concat());
         assert_eq!(refused(good, bad), ends("ends"), "it names what was changed");
         assert_eq!(refused(good, "from: 2026-02-06 09:45\nends: 2026-02-06 09:30"), ends("from"));
         // A page from before stays, as long as nobody touches what the check asks.

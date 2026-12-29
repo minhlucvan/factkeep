@@ -121,7 +121,45 @@ impl<S: Store> Team<S> {
     /// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`, and no agent has that.
     pub async fn approve_rule(&self, who: &Who, ask: &ApproveRule) -> Result<(), Error> {
         self.may(who, Role::Approve, "saying yes to what a kind does")?;
-        let ApproveRule { key: kind, saw, id } = ask;
+        if ask.id.starts_with(Mark::CHECK) {
+            let help =
+                "this sentence has an id that belongs to a check, so nobody can say yes to it: make it anew";
+            return Err(Error::Invalid(help.into()));
+        }
+        self.say_yes(who, ask, &ask.id, |now| {
+            let sentence =
+                now.kind.does.iter().find(|one| one.id == ask.id).ok_or_else(|| {
+                    Error::Invalid("this kind has no such sentence: look at it again".into())
+                })?;
+            let Some(rule) = &sentence.rule else {
+                let help = "this sentence has no rule yet, so there is nothing to say yes to: ask an agent to make one";
+                return Err(Error::Invalid(help.into()));
+            };
+            kind_rule_problem(rule, &now.properties).map_or(Ok(()), |problem| Err(Error::Invalid(problem)))
+        })
+        .await
+    }
+
+    /// Says yes to a check of a kind, exactly as it was read. From then on every write to a page of this kind is held to it.
+    /// Needs `approve`, and no agent has that.
+    pub async fn approve_check(&self, who: &Who, ask: &ApproveRule) -> Result<(), Error> {
+        self.may(who, Role::Approve, "saying yes to a check of a kind")?;
+        self.say_yes(who, ask, &Mark::of_check(&ask.id), |now| {
+            let is_there = now.kind.checks.iter().any(|one| one.id == ask.id);
+            let help = || Error::Invalid("this kind has no such check: look at it again".into());
+            is_there.then_some(()).ok_or_else(help)
+        })
+        .await
+    }
+
+    /// Keeps a yes under this name, if what a person read is still what stands there.
+    async fn say_yes(
+        &self,
+        who: &Who,
+        ApproveRule { key: kind, saw, .. }: &ApproveRule,
+        id: &str,
+        may_have_one: impl Fn(&Collection) -> Result<(), Error>,
+    ) -> Result<(), Error> {
         for _ in 0..ROUNDS {
             let kept = self.kind(kind).await?.ok_or_else(|| Error::NotFound(kind.clone()))?;
             let Some((record, now)) = kept.newest() else { return Err(Error::NotFound(kind.clone())) };
@@ -129,17 +167,7 @@ impl<S: Store> Team<S> {
                 let (key, now) = (record.key.clone(), Some(record.version));
                 return Err(Error::Conflict(vec![Moved { key, saw: Some(*saw), now }]));
             }
-            let sentence =
-                now.kind.does.iter().find(|one| one.id == *id).ok_or_else(|| {
-                    Error::Invalid("this kind has no such sentence: look at it again".into())
-                })?;
-            let Some(rule) = &sentence.rule else {
-                let help = "this sentence has no rule yet, so there is nothing to say yes to: ask an agent to make one";
-                return Err(Error::Invalid(help.into()));
-            };
-            if let Some(problem) = kind_rule_problem(rule, &now.properties) {
-                return Err(Error::Invalid(problem));
-            }
+            may_have_one(now)?;
             let at = Marks::key(kind);
             let old = self.newest([at.clone()].into()).await?.remove(&at);
             let mut marks = old.as_ref().and_then(|one| Marks::read(&one.fact)).unwrap_or_default();
@@ -157,10 +185,13 @@ impl<S: Store> Team<S> {
                 last: Vec::new(),
                 yes: Some(RuleYes { by: who.name.clone(), at: now }),
             };
-            marks.0.insert(id.clone(), mark);
-            // A sentence that is gone needs none any more. Its id is never used again.
+            marks.0.insert(id.to_owned(), mark);
+            // What is gone needs none any more. Its id is never used again.
             marks.0.retain(|id, _| {
-                kept.newest().is_some_and(|(_, now)| now.kind.does.iter().any(|one| one.id == *id))
+                kept.newest().is_some_and(|(_, now)| match id.strip_prefix(Mark::CHECK) {
+                    Some(id) => now.kind.checks.iter().any(|one| one.id == id),
+                    None => now.kind.does.iter().any(|one| one.id == *id),
+                })
             });
             let expected = vec![
                 Expected { key: record.key.clone(), version: Some(*saw) },

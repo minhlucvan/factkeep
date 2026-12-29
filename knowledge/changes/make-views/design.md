@@ -301,6 +301,11 @@ holds = "State != \"Done\" or not empty(Release)"
 ### A yes for a check
 
 - **An agent may add a check, and it waits for a yes,** as a rule does. Else an agent could keep a team from writing. Only a person changes one or takes it away.
+- **The yes stands beside those of the rules,** in the marks of the kind under `check:` and the id. A sentence with such an id gets no yes, or a yes to a harmless sentence could count for a check.
+- **It stays when that person may no longer approve.** A rule and a mandate stop then, because they act with the right of that person. A check gives nobody more than they had.
+- **Whoever writes a kind past the app** must write it as it is stored, with ids, type and unit. The answer says how. Nothing is rewritten in silence. The app does that for people.
+- **A kind that was wrong before can still be changed,** for example if the kind that it adds up is gone. Only its formulas, sums and checks must then stay as they were.
+- **Two people can each change one kind at the same moment** and so make a circle that neither write shows. So the reckoning itself must end in a circle too, and say so.
 - **The yes ends** when the check says something else, or when a property that it asks does: another formula, unit, field or kind, also two steps away.
 - **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
 
