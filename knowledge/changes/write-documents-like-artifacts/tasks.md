@@ -4,7 +4,7 @@
 - [x] 1.2 One shape for a part and for an edit of each kind. Files: `crates/contract`. Test: `cargo test -p factkeep-contract --lib`
 - [x] 1.3 Reading a card and parts, editing, one file of several. Failing test first. File: new `crates/app/src/documents.rs`. Test: `cargo test -p factkeep-app --test documents`
 - [x] 1.4 The look for keys in a new document and in an edit, and what differs since a version. File: `crates/app/src/documents`. Test: `cargo test -p factkeep-app --test document_checks`
-- [ ] 1.5 A folder that is kept in step takes Office files without macros. File: `crates/sync`. Test: `cargo test -p factkeep-sync`
+- [ ] 1.5 A folder that is kept in step takes Office files without macros. **Waits** for the word on the open question in the design. File: `crates/sync`. Test: `cargo test -p factkeep-sync`
 - [ ] 2.0 A push that is refused because somebody was faster says what differs. File: `crates/team`. Test: `cargo test -p factkeep-team --test editing`
 - [ ] 2.1 HTTP and the command line. Test: `cargo test -p factkeep --test server documents::`
 - [ ] 2.2 MCP, below the limit of 10,000 characters, with the guide. Test: `cargo test -p factkeep --test server tools::`
