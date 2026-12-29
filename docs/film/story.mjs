@@ -173,7 +173,7 @@ export const flows = [
       { seconds: 2.4, words: 'A battery costs more from January.',
         play: async o => { await o.w(200); o.world.write('Suppliers/Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').replace('price: 11.40', 'price: 13.20')); await o.folder('Ardent Cells'); await o.st('file', 'Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').split('\n').slice(0, 5).join('\n')); await o.w(1200); await o.still(); } },
       { seconds: 2.2, words: 'The page that was made from it says so.', face: true,
-        before: async o => { await o.st('file'); await o.folder(); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); },
+        before: async o => { await o.st('file'); await o.folder(); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); await o.see('Out of date'); },
         play: async o => { await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You ask an agent for the new text.',
         before: async o => { await o.open('/today'); await asks(o, 'keeper'); },
