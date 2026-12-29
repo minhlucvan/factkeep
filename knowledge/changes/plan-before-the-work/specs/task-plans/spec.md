@@ -63,6 +63,47 @@ A task from a plan MUST write only where the plan says. Whatever else is needed 
 - **WHEN** Ana says yes to it
 - **THEN** the steps that need the answer wait and say so, and the others begin
 
+### Requirement: The team decides who does it
+A person SHALL be able to give work without naming an agent. An agent SHALL be able to hand an open task to another with a reason. Neither MUST give anyone more rights than they had.
+
+#### Scenario: No agent is named
+- **WHEN** Ana sends a message without a name
+- **THEN** any agent that may work there can take it, and only one does
+
+#### Scenario: Ana names one
+- **WHEN** her words begin with `@penna`
+- **THEN** the task is for penna
+
+#### Scenario: Another one fits better
+- **WHEN** an agent that holds the task hands it to penna with a sentence
+- **THEN** penna can take it, what was done so far stays, and the task shows who gave it to whom and why
+
+#### Scenario: Handed to one with fewer rights
+- **WHEN** the next agent may not write in the place of the task
+- **THEN** the hand-over is refused and says so, and the task stays where it is
+
+#### Scenario: Handed over to get more
+- **WHEN** an agent hands over a task of an approved plan
+- **THEN** the next one can write only where the plan says, and no page counts without its own yes
+
+#### Scenario: Round and round
+- **WHEN** a task was handed over three times and nobody gave a result
+- **THEN** it waits for a person, and Today says so
+
+#### Scenario: Files and another model
+- **GIVEN** a task with files, and Ana saw that DeepSeek reads them
+- **WHEN** an agent that runs on another model wants to take it or is given it
+- **THEN** it is refused, and gets no word of the files
+
+#### Scenario: Nobody takes it
+- **WHEN** no agent took the task for an hour
+- **THEN** one line in Today says so, and why if it is known
+
+#### Scenario: Another agent does the step
+- **GIVEN** an approved plan
+- **WHEN** a step goes from one agent to another that was there already
+- **THEN** no new yes is needed
+
 ### Requirement: The task shows the whole job
 The page of a task with a plan SHALL show what is wanted, when it is done, the plan, and how far each task from it is.
 

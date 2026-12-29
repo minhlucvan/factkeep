@@ -12,6 +12,22 @@ The owner asked for this on 30 December 2026, after a first drawing with its own
 - **Before sending,** one sentence below the box says who reads them, where, how long it takes and what it costs. That is all that is left of the screen "Look".
 - **Files go to the server when the person sends,** and no model gets a word before that.
 
+## Who does it
+
+The owner on 30 December 2026: "as a user I dont really care which agent gonna handle my task and the process inside the team, so it free to choose the agent and do collaboration or hand over the tasks as long as it fit handbook and get the work done".
+
+- **The box asks for no agent.** The task names none, and today any agent may already claim such a task. Who wants a certain one writes its name with `@`.
+- **An agent takes what its handbook covers.** The server cannot read whether a handbook fits, so this is an instruction and not a wall. What holds is what the server checks for each agent: its places, its rights, the scope of the task and the yes.
+- **Handing over** gives the open task to another agent with one sentence why, and what is done so far. It widens nothing: the next one works with its own rights and inside of the same plan.
+- **Working together** is a task below the task, as today, with the same brakes on depth and number.
+- **Nobody passes it in a circle.** After three hand-overs without a result it waits for a person, like three claims without one.
+- **Nobody fits, or nobody is there:** one line in Today says so. admin looks at what lies longer than others, if there is an admin.
+- **The yes to a plan is for the work and not for names.** Another agent may do a step without a new yes. A new agent, more rights or another place needs one.
+- **Attached files go only to the models that the person saw before sending.** An agent on another model may not take or be given such a task. It is the one thing in who does it that a person must know. Where the server cannot know the model of an agent, it takes the sentence of its computer, and that is written in `docs/limits.md`.
+- **Who writes does not compare.** The check of a page is done by another agent than its writer.
+
+On the page of the task each step says quietly who did it, and a hand-over is a comment. The plan names no agent for a step, only a person who has to do one, and in one closed line the agents that would be new.
+
 ## A plan is a page
 
 | Taken | Not taken, and why |
@@ -20,7 +36,7 @@ The owner asked for this on 30 December 2026, after a first drawing with its own
 | Its steps are read by the rule of `follow-a-page` | A file of steps: no person writes one |
 | A change is asked for in a comment, or typed | A form for each change |
 
-A plan says, in this order: the steps with who does each, what its writer needs to know, and **what a yes allows**. Reading it must take a few minutes. So it names pages, and does not write them.
+A plan says, in this order: the steps, which of them a person must do, what is still a question, and **what a yes allows**. Reading it must take a few minutes. So it names pages, and does not write them.
 
 **When an agent writes one:** if a job makes or changes more than ten pages, adds an agent, or a person asks for it. A small change waits in Today as it does now. Ten is a guess, and a space can say another number in its handbook.
 
