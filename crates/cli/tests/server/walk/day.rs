@@ -455,7 +455,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     assert!(hello.starts_with("Good ") && hello.ends_with(", Ana"), "{hello}");
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
     let own = "the row at the side with how much waits, and the end of the way";
-    assert_eq!(tab.run(marks), json!(["Today4 wait for you", "Today"]), "{own}");
+    assert_eq!(tab.run(marks), json!(["Today5 wait for you", "Today"]), "{own}");
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
     // Who asks stands beside the question, and not on a line of its own.
