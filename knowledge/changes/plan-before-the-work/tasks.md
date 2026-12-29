@@ -1,0 +1,30 @@
+# Tasks
+
+The owner has not said yes to the drawing yet. Nothing starts before that.
+
+## 1. A plan under a task
+
+- [ ] 1.1 The shapes: the plan of a task, what its yes allows, and the step that a task is from. Files: `crates/contract/src/task.rs`. `cargo test -p factkeep-contract`
+- [ ] 1.2 Handing in, changing, saying yes and the tasks from it, on top of `page-steps`. A failing test for each scenario first. Files: `crates/team`. `cargo test -p factkeep-team`
+- [ ] 1.3 The doors: the page, Today, MCP below the limit of the descriptions, the command line. With a stranger, a reader and an agent that tries to say yes. `cargo test -p factkeep --test server`
+- [ ] 1.4 The app as drawn, for a job of any agent. `pnpm --dir web test`, and a walk
+
+## 2. Files come in
+
+Needs 2.3 and 2.4 of `write-documents-like-artifacts`.
+
+- [ ] 2.1 Look through a folder without a model: kinds, equal files, scans, names that look private. `cargo test -p factkeep-app`
+- [ ] 2.2 The words of a PDF with their page, by PDF.js, which is allowed already. First measure it with ten real layouts: columns, tables, a password
+- [ ] 2.3 Choose files or a folder in the browser, and the look before the start. `pnpm --dir web test`, and a walk
+
+## 3. admin makes a space
+
+- [ ] 3.1 The skill `build`: notes for each file, the plan, the tasks, the comparing. Files: `kits/space-admin`
+- [ ] 3.2 An invented company of about 100 messy files, with planted faults and 20 questions, written before the skill is tried
+- [ ] 3.3 First ten files, then all, with each runtime of admin. **Stop:** the owner names the limit of the cost first
+- [ ] 3.4 The numbers go into `verification.md`, also if they are bad. Below 18 of 20 it does not come out
+
+## 4. The end
+
+- [ ] 4.1 `docs/start.md` begins with a folder of files, and `docs/limits.md` says what nobody reads
+- [ ] 4.2 Everything. `cargo xtask verify`

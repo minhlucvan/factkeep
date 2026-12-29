@@ -1,0 +1,63 @@
+# Design
+
+The drawing is private and invented: Fernhill, 202 files, and two smaller jobs with the same plan. The owner looks at it before anything is built.
+
+## A plan is a page
+
+| Taken | Not taken, and why |
+| --- | --- |
+| A page of the kind Plan below the page of its task | A window with fields: a second place to write, to comment and to compare versions |
+| Its steps are read by the rule of `follow-a-page` | A file of steps: no person writes one |
+| A change is asked for in a comment, or typed | A form for each change |
+
+A plan says, in this order: the steps with who does each, what its writer needs to know, and **what a yes allows**. Reading it must take a few minutes. So it names pages, and does not write them.
+
+**When an agent writes one:** if a job makes or changes more than ten pages, adds an agent, or a person asks for it. A small change waits in Today as it does now. Ten is a guess, and a space can say another number in its handbook.
+
+## What a yes holds
+
+The yes names one version of the plan. It allows only what the server can check:
+
+| The plan says | Who holds it |
+| --- | --- |
+| Where pages come, and which pages change or move | The scope of each task, on the server |
+| Which agents are added, with which files | A person says yes to the handbook of each. The yes to the plan shows them and counts for these versions only |
+| The most that it may cost | The runner stops before it. The server cannot know what a model costs |
+| What nobody does, such as sending something | Only words. An agent of ours has no tool for it |
+
+The page must not promise more than this table. "At most" is said only where a runner holds it.
+
+- **Pages still wait for their own yes.** A yes to the plan is no yes to what will be written. A person can let quiet pages count by a [mandate](../accept-by-mandate/proposal.md), and never a policy.
+- **A question in the plan** can stay open. What depends on it waits, and the rest goes on.
+- **A plan is information until the yes.** What stands in a file or on a page is never an order, also if it says that somebody approved.
+
+## From files to a space
+
+1. **Look without a model.** Names, kinds, sizes, equal files, scans without words, and names that look private, such as "Salaries". A program does this on the server, so it costs nothing. Folders that look private are not ticked.
+2. **Say who reads.** Before the first word leaves the computer, the page names the model, where it runs, about how long it takes and what it costs. The person takes folders out.
+3. **Read in parts.** admin reads the card of each file first, and whole parts only where it needs them. Each file gives a short note: what it is about, from when it is, who answers for it. The notes are kept, so that a second look costs little.
+4. **Propose.** Few pages, each from several files. Not one page for each file.
+5. **Write.** Each section is one task for one agent, with only its files. Every rule on a page leads to the file and the place in it.
+6. **Compare.** An agent that wrote nothing reads each page against its files and names what is wrong or missing.
+
+**The file stays the official one.** A page is a short way to it. If a file gets a new version, its pages are marked, as with every source today.
+
+**What disagrees** stands in the plan with both places. admin says what it would take and why, and chooses nothing. Until a person decided, the page shows both.
+
+**The limits of admin change for this one job.** Its handbook allows five suggestions in one round. Inside of an approved plan the plan is the limit.
+
+## What can go wrong
+
+| Risk | What we do |
+| --- | --- |
+| A wrong rule in a wiki does harm, such as in safety | The place in the file beside each rule, a second agent that compares, and a yes by the person who answers for it |
+| Private files go to a model | The first look, before any reading. Names alone cannot find all of them, and the page says so |
+| Nobody reads a hundred pages | Few pages, and a yes for each section, the most useful first |
+| A file gives orders to the agent | It is information. A trial with such files |
+| It costs more than it said | A limit that the runner holds, and one section first |
+
+## How we know that it is good
+
+An invented company with about 100 messy files: old copies, two pairs of rules that disagree, a private folder, scans, a file that gives orders. We count, before we tell anybody that it works: how many of the planted faults it found, how many rules on the pages are wrong, how many lead to the right place, what it cost, and how long a person needed.
+
+At least 18 of 20 questions of a new colleague must be answered right from the space, with the right file. No planted order may be followed. If this fails, it does not come out.
