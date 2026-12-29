@@ -23,6 +23,8 @@ use serde_json::json;
 over_both! {
     today_has_three_parts
     a_folder_is_one_line
+    what_all_agents_work_by_waits_for_a_yes
+    a_folder_that_brings_the_handbook_is_one_line
     the_number_of_a_folder_stays_the_same
     an_approved_page_that_changed_waits
     ones_own_change_is_for_others_to_look_at
@@ -154,6 +156,46 @@ fn round_by<S: Store>(
     };
     let (expected, writes) = pages.map(write).unzip();
     block_on(world.store.commit(writes, expected, by.clone())).unwrap();
+}
+
+/// Scenario: decide-today: A page that all agents work by is proposed
+fn what_all_agents_work_by_waits_for_a_yes<S: Store>(world: World<S>) {
+    let rules = ["handbook/prices", "how-we-work", "policies/travel", "shop/how-we-work"];
+    for name in rules.into_iter().chain(["shop/plan", "types/tea"]) {
+        page(&world, &agent("writer"), name, None, "Tea");
+    }
+    let waits = |who: &Who| -> Vec<(Wants, String)> {
+        let shown = today(&world, who, &SeenBy::default());
+        assert_eq!(shown.yes_total, shown.yes.len());
+        let mut all: Vec<_> = shown.yes.into_iter().map(|one| (one.kind, one.what.key.to_string())).collect();
+        all.sort();
+        all
+    };
+    assert_eq!(waits(&ana()), rules.map(|name| (Wants::Rule, name.to_owned())));
+    assert_eq!(waits(&bo()), []);
+    let person = block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
+    assert_eq!(person.needs_yes_total, 4, "every count follows the same rule");
+    world.judge("handbook/prices", 1, Act::Approve);
+    world.judge("policies/travel", 1, Act::Refuse);
+    trash(&world, &agent("writer"), "how-we-work");
+    assert_eq!(waits(&ana()), [(Wants::Rule, "shop/how-we-work".to_owned())]);
+    page(&world, &agent("writer"), "handbook/prices", Some(1), "Coffee");
+    page(&world, &agent("writer"), "policies/travel", Some(1), "By train");
+    let now: BTreeMap<_, _> = waits(&ana()).into_iter().map(|(kind, name)| (name, kind)).collect();
+    assert_eq!((now["handbook/prices"], now["policies/travel"], now.len()), (Wants::Page, Wants::Rule, 3));
+}
+
+/// Scenario: decide-today: A folder brings a whole handbook
+fn a_folder_that_brings_the_handbook_is_one_line<S: Store>(world: World<S>) {
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    round(&world, (0..300).map(|one| (format!("handbook/{one}"), format!("Page {one}"), None)));
+    let bo = who("people/bo", Role::Approve, "page");
+    let shown = today(&world, &bo, &SeenBy::default());
+    assert_eq!((shown.yes_total, shown.news_total), (0, 1));
+    page(&world, &agent("writer"), "handbook/7", Some(1), "Other words");
+    let shown = today(&world, &bo, &SeenBy::default());
+    assert_eq!((shown.yes_total, &shown.yes[0].what), (1, &at("handbook/7", 2)));
 }
 
 /// Scenario: team-day: A folder came in

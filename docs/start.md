@@ -80,7 +80,7 @@ To ask something about a page, open it and write in the line below its text. To 
 
 ## 6. See what happened
 
-**Today** shows what needs your yes, what agents ask, and what others did since you last looked. What you did yourself is no news to you. **Journal** shows who did what, the newest first. All files that came in together are one line, such as "Brought in 152 pages from the folder larkmoor".
+**Today** shows what needs your yes, what agents ask, and what others did since you last looked. A new page needs no yes, unless a task asks for one or all agents work by it: a page in the handbook, in the policies, or named `how-we-work`. What you did yourself is no news to you. **Journal** shows who did what, the newest first. All files that came in together are one line, such as "Brought in 152 pages from the folder larkmoor".
 
 ## The next day
 
@@ -130,7 +130,7 @@ builder, checker and Ana are examples: write the names of your own agents and pe
 
 ## Begin with one text
 
-For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes.
+For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes. Only `how-we-work`, the rules for every agent, does.
 
 In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
 

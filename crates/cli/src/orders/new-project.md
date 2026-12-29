@@ -24,4 +24,4 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
 
    Write that to `factkeep-work/tasks.json`, and run `factkeep assign factkeep-work/tasks.json`.
 
-**You are done** when all of it is on the server. Tell the person in a few short sentences what you wrote and which tasks there are, with the link to the server. It stands there on Today, below "New since you last looked". Give them the address that was printed for `how-we-work` too: it counts only after their yes, and Today does not ask for that. Ask whether you shall begin with the first task.
+**You are done** when all of it is on the server. Tell the person in a few short sentences what you wrote and which tasks there are, with the link to the server. It stands there on Today, below "New since you last looked". Give them the address that was printed for `how-we-work` too: it counts only after their yes, and Today asks for it. Ask whether you shall begin with the first task.
