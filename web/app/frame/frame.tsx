@@ -6,7 +6,6 @@ import { useIsNarrow, useTelling } from "../using.tsx";
 import { FinderContext, type Makes } from "./finder.ts";
 import { SideContext, SideList } from "./side.tsx";
 import { TabStrip } from "./tab-strip.tsx";
-import "./frame.css";
 
 /** Nobody needs it to read a page, so it is no part of the first load. */
 const loadFinding = () => import("./finding.tsx");
