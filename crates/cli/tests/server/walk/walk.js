@@ -2490,7 +2490,7 @@ async function journey(step) {
     await until("nobody wrote there", () => one("#title") && !text("#doc").includes("Readme"));
   });
   await step("a person says yes to the folder, and its pages are there", async () => {
-    await approve(pages.rule, ["How we work", "Kept in step by admin", "files come in and stay in step"]);
+    await approve(pages.rule, ["Handbook", "Kept in step by admin", "files come in and stay in step"]);
     await go("folder-yes");
     const { done, words } = await steps();
     is(`the pages are in, and the agents come next: ${done} ${words}`, done === "1110" && ["reporter", "penna", "stock"].every((name) => words.includes(name)) && /weekly report/.test(words));
