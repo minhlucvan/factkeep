@@ -13,7 +13,7 @@ import { Both, BothTitles, NotSaved, Trouble } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { atWords, LAID, plugins, type First } from "./keys.ts";
-import { pressBeside } from "./lines.ts";
+import { gapAt, PressBeside } from "./lines.ts";
 import { hereAt, hereIn, type Here } from "./here.ts";
 import { askedBy, Leading, type Asked, type Known } from "./leading.tsx";
 import { came } from "./came.ts";
@@ -148,7 +148,10 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     });
     // The free space below the text belongs to the page around it.
     const around = writes ? made.view.dom.closest<HTMLElement>("#scroll") : null;
-    const press = (event: MouseEvent) => void pressBeside(made.view, event);
+    const beside = new PressBeside(() => made.state, (tr) => made.view.dispatch(tr));
+    const pressed = (event: MouseEvent) => beside.down(gapAt(made.view, event));
+    const press = () => void (beside.up(getSelection()?.isCollapsed ?? true) && made.view.focus());
+    around?.addEventListener("mousedown", pressed);
     around?.addEventListener("click", press);
     const settled = () => writing.settled();
     made.view.dom.addEventListener("compositionend", settled);
@@ -183,6 +186,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     setEditor(made);
     return () => {
       setEditor(undefined);
+      around?.removeEventListener("mousedown", pressed);
       around?.removeEventListener("click", press);
       hide();
       made.destroy();

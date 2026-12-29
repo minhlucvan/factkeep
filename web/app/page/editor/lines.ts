@@ -1,5 +1,5 @@
 import type { Node as Part } from "@tiptap/pm/model";
-import { Selection, TextSelection, type Command } from "@tiptap/pm/state";
+import { Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 import { placeOf } from "./acts.ts";
@@ -49,17 +49,39 @@ function partAbove(view: EditorView, y: number): number | undefined {
   return above;
 }
 
-/** What a press beside all parts does: in a gap between two, or in the free space below the text. The browser would choose
- * the nearest words, and that can be the next heading. */
-export function pressBeside(view: EditorView, event: MouseEvent): boolean {
-  const { target } = event;
+/** The part above a press beside all parts: in a gap before a heading, or in the free space below the text. The browser
+ * would choose the nearest words, and that can be the heading. A press on words has none. The
+ * editor calls every press handled, so that says nothing here. */
+export function gapAt(view: EditorView, { target, button, clientY }: Pick<MouseEvent, "target" | "button" | "clientY">): number | undefined {
   const own = view.dom;
-  if (event.button || event.defaultPrevented || !(target instanceof HTMLElement) || !(getSelection()?.isCollapsed ?? true)) return false;
-  const isBelow = target !== own && target.contains(own) && event.clientY > own.getBoundingClientRect().bottom;
-  if (target !== own && !isBelow) return false;
-  const above = partAbove(view, event.clientY);
-  if (above === undefined || (!isBelow && !isHeading(view.state.doc.maybeChild(above + 1)))) return false;
-  lineBelow(above)(view.state, view.dispatch);
-  view.focus();
-  return true;
+  if (button || !(target instanceof HTMLElement)) return undefined;
+  const isBelow = target !== own && target.contains(own) && clientY > own.getBoundingClientRect().bottom;
+  if (target !== own && !isBelow) return undefined;
+  const above = partAbove(view, clientY);
+  return above !== undefined && (isBelow || isHeading(view.state.doc.maybeChild(above + 1))) ? above : undefined;
+}
+
+/** A press belongs to the place where the button went down. What stands above the text can change its height before it
+ * comes up, and then something else is there. */
+export class PressBeside {
+  #above: { at: number; part: Part } | undefined;
+  constructor(
+    readonly state: () => EditorState,
+    readonly dispatch: (tr: Transaction) => void,
+  ) {}
+
+  down(above: number | undefined): void {
+    const part = above === undefined ? null : this.state().doc.maybeChild(above);
+    this.#above = part ? { at: above!, part } : undefined;
+  }
+  /** `isPress`: no words were chosen with it. */
+  up(isPress: boolean): boolean {
+    const above = this.#above;
+    this.#above = undefined;
+    if (!above || !isPress) return false;
+    const { doc } = this.state();
+    // Others can have written above it in the meantime.
+    const now = doc.content.content.indexOf(above.part);
+    return lineBelow(now < 0 ? above.at : now)(this.state(), this.dispatch);
+  }
 }

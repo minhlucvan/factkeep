@@ -357,10 +357,24 @@ Tried in the built app on the demo company, with real keys and presses:
 - "Open day", Enter, "Bring tea" typed at once after the press: a title and a line, also with 400 ms more on the way. The same with a meeting and a decision.
 - A press in the gap and one below the text write into lines there. A bare press saves nothing.
 - A to-do that ends in a link is 56 pixels high before and after a reload. It was 105 after it.
-- The order for spring says "Out of date: Red Kuri changed, Grams left 310 → 140." on one line of 29 pixels, and on a phone the answers stand below it. **The names of the changed properties were put into the answer by the test.** The server of this branch does not send `properties` and `titles`. Without them the line says "Red Kuri changed", and "See what changed" still shows lines of the file.
+- The order for spring says "Out of date: Red Kuri changed, Grams left 310 → 140." on one line of 29 pixels, and on a phone the answers stand below it. This is with the answers of the server of `3b6cbac5`. "See what changed" on Red Kuri shows "Grams left", then and now, and no line of the file.
 - A letter made of two keys (a dead key) that is typed before the title is there is not kept.
 
-The walks have the new words and one new walk (`what_one_types_at_once_is_the_title_and_then_the_text`). They were neither built nor run here.
+The walks have the new words and one new walk, `what_one_types_at_once_is_the_title_and_then_the_text`. Session work ran it: green in 33 rounds and red in one, where " all" stood before "What we decided". The cause was in the page: it looked where a press is when the button came up, and something above the text had grown since it went down. Forced in the built app:
+
+```text
+$ node s1.mjs      (the page moves by so many pixels while the button is down)
+before    0 We met all    34 We met | allWhat we decided    -34 We met all
+after     0 We met all    34 We met all                     -34 We met all
+
+$ pnpm exec vitest run app/page/editor/lines.test.ts
+TypeError: PressBeside is not a constructor
+      Tests  1 failed | 3 passed (4)
+$ pnpm exec vitest run
+      Tests  870 passed (870)
+```
+
+The walk moves the page itself now. In this form it was neither built nor run.
 
 ## Not run
 

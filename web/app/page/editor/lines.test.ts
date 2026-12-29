@@ -3,7 +3,7 @@ import { EditorState } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 
 import { atWords } from "./keys.ts";
-import { lineBelow, withLines } from "./lines.ts";
+import { lineBelow, PressBeside, withLines } from "./lines.ts";
 import { schema } from "./schema.ts";
 
 /** `#` begins a heading, `^` a tab, `*` a list, and nothing is an empty line. */
@@ -56,4 +56,25 @@ test("a press in a gap or below the text comes into a line there, and never befo
   // Below all of it there is room for a new line.
   expect(pressed(["##Notes", "Tea"], 1)).toEqual(["Notes", "Tea", "|"]);
   expect(pressed(["##Notes", ""], 1)).toEqual(["Notes", "|"]);
+});
+
+// Scenario: web-pages: A press beside the text
+test("a press belongs to the gap where the button went down, also if the page moves before it comes up", () => {
+  let state = EditorState.create({ schema, doc: docOf(["##What we talked about", "We met", "##What we decided", ""]) });
+  const press = new PressBeside(() => state, (tr) => void (state = state.apply(tr)));
+  press.down(1);
+  expect(press.up(true)).toBe(true);
+  expect(state.selection.$from.parent.textContent).toBe("We met");
+  expect(state.selection.$from.parentOffset).toBe("We met".length);
+  // Whoever chose words with it, or pressed on words, meant no gap. A press counts once.
+  press.down(1);
+  expect(press.up(false)).toBe(false);
+  expect(press.up(true)).toBe(false);
+  press.down(undefined);
+  expect(press.up(true)).toBe(false);
+  // What came in while the button was down does not take its place.
+  press.down(1);
+  state = state.apply(state.tr.insert(0, docOf(["Somebody else wrote this"]).child(0)));
+  expect(press.up(true)).toBe(true);
+  expect(state.selection.$from.parent.textContent).toBe("We met");
 });
