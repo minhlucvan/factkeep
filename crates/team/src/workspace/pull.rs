@@ -60,9 +60,9 @@ impl Workspace {
         let mut left = BTreeSet::new();
         let (list, sources) = match before {
             Some(list) => {
-                let mut workspace = Self { disk, list };
+                let mut workspace = Self { disk, list, words: None };
                 workspace.recover(desk)?;
-                let Self { disk, list: before } = workspace;
+                let Self { disk, list: before, .. } = workspace;
                 let (list, sources) = plan(desk, claimed, from)?;
                 let list = join(&disk, before, list, &mut left)?;
                 return bring(desk, disk, list, sources, left);
@@ -406,7 +406,7 @@ fn bring(
     disk.tidy();
     pulled.left.extend(left);
     pulled.left.sort();
-    Ok((Workspace { disk, list }, pulled))
+    Ok((Workspace { disk, list, words: None }, pulled))
 }
 
 pub(super) fn is_in(path: &str, folder: &str) -> bool {

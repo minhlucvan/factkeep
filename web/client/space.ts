@@ -73,6 +73,16 @@ export class Space {
     }
   }
 
+  /** A picture or another file that lies in a version, and in a folder where in it. */
+  file(key: string, version: number, path?: string): Promise<Blob> {
+    return this.#watched(this.#wire.file(`/api/content?${new URLSearchParams({ key, version: String(version), ...(path !== undefined && { path }) })}`));
+  }
+
+  /** Where a closed frame finds a page that an agent made. The address is good for a short time. */
+  async framed(key: string, version: number, path?: string): Promise<string> {
+    return (await this.#watched(this.#wire.act<{ frame: string }>("/api/frame", { key, version, ...(path !== undefined && { path }) }))).frame;
+  }
+
   /** Says that this person has looked at a page as it was at `upto`: it is no news for them any more. What came later stays
    * new. It is no work of theirs, so nothing shows that it is on its way or that it did not arrive. */
   async looked(page: string, upto: Commit, touches: readonly string[]): Promise<void> {

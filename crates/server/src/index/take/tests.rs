@@ -131,7 +131,7 @@ impl Shelf {
 
     pub(crate) fn decide(&self, name: &str, act: Act) {
         let now = self.now(name).unwrap();
-        let review = Review { act, at: None, by: "people/ana".into(), seal: None };
+        let review = Review::new(act, "people/ana");
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
         fact.rests_on = vec![Dependency::new(now.key.clone(), now.version)];
         self.save(Review::decision_key(&now.key).as_str(), fact);

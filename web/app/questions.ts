@@ -1,11 +1,20 @@
 import type { View } from "../views/view.ts";
 
+import { isMandate, mandateAddress } from "./words.ts";
+
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
+/** What this person asked agents to write, and has not let them write yet. */
+export const BRIEFS = "/v1/briefs";
+export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
+/** The folders on computers of which something comes in, each with its rule. */
+export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
+/** The texts that begin the work of an agent. */
+export const WAYS_TO_START = "/api/start";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 /** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
@@ -28,18 +37,21 @@ export const pageOf = (key: string, version?: number): string => `/api/page?${ne
 /** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
 export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
-export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
+/** Without a version, the newest. */
+export const reviewOf = (key: string, version?: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, ...(version && { version: String(version) }), ...(since && { since: String(since) }) })}`;
 /** One value of a page: who wrote it, from what, and what stood there before. */
 export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
+/** All that is stored of one version. */
+export const allOf = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
 export const besidesOf = (key: string): string => {
   const before = key.slice(0, -1);
   return placesIn(key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "", /[a-z0-9]$/.test(before) ? before : "");
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
-export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+export const rowsOf = (asked: { in: string; kind?: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
 /** All pages of the space, as many as one answer has. */
 export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
 /** What is old when this page went to the trash or came back. */
@@ -55,6 +67,10 @@ export const GOING_ON = "/v1/runs?going=true";
 export const graphOf = (place?: string | null): string => `/v1/graph${place ? `?${new URLSearchParams({ in: place })}` : ""}`;
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
+/** What this login should look at. Of it the app takes only the values that nobody decided on. The answer is `Undecided`. */
+export const INBOX = "/v1/inbox";
+/** Every result that was made with a tip that a person refused later. The answer is `Doubts`. */
+export const DOUBTS = "/api/doubts";
 export const ACTIVITY = "/api/activity";
 export const LOGINS = "/v1/logins";
 export const KEYS = "/v1/keys";
@@ -74,12 +90,17 @@ export const acceptedBy = (key: string): string => aboutMandate("accepted", key)
 export const triedOf = (says: unknown, days: number, at: string): string => `/v1/ask/mandate ${JSON.stringify({ says, days, at })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
+/** A day that is over, such as `2026-12-28`. */
+export const ALIKE = "/v1/today/alike";
+/** How many minutes the clock here is ahead of that of the server, which counts in UTC. */
+export const minutesAhead = (now: Date): number => -now.getTimezoneOffset() || 0;
+export const pastDay = (day: string, offset: number): string => `/v1/today/past?${new URLSearchParams({ day, offset: String(offset) })}`;
 /** One part of the journal. `after` is where the part before it ends. */
 export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
 /** What a person pastes to start this agent. */
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
 /** One file of a page that is a folder. */
-export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
+export const fileOf = (key: string, version: number, path: string, since?: number | null): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path, ...(since && { since: String(since) }) })}`;
 
 /** The steps of a page, by where it stands or by what it is. */
 export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;
@@ -87,7 +108,7 @@ export const stepsWith = (id: string): string => `/v1/page/steps?${new URLSearch
 /** What someone finds when they read the steps again. It writes nothing. */
 export const triedSteps = (key: string): string => `/v1/do/steps.read ${JSON.stringify({ key, try: true })}`;
 /** The steps as a work keeps them, at the version that it began with. */
-export const keptSteps = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
+export const keptSteps = allOf;
 /** The pages that work can follow. */
 export const FOLLOWABLE = "/v1/steps";
 /** All work that follows this page, or that was made below it. */
@@ -115,8 +136,22 @@ export const placeIn = (path: string, query: URLSearchParams): string | null => 
 /** Where an address of before leads now, with all else that it says. */
 export function newAddress(path: string, query: URLSearchParams, hash: string): string | undefined {
   const place = placeIn(path, query);
-  if (path !== PAGES || !place) return undefined;
-  return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+  if (path === PAGES && place) return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+  switch (path) {
+    case "/":
+      // The board of before could be narrowed. The tasks have the same names for it.
+      return query.size ? `/tasks?${query}` : "/today";
+    case "/trash":
+    case "/plugins":
+      return `/today?show=${path.slice(1)}`;
+    case "/artifacts":
+      return query.get("q") ? `${PAGES}?${new URLSearchParams({ find: query.get("q") ?? "" })}` : PAGES;
+  }
+  if (path.startsWith(OWN_TASKS)) return `/t/${path.slice(OWN_TASKS.length)}`;
+  const thing = path.startsWith(THINGS) ? path.slice(THINGS.length) : "";
+  return isMandate(thing) && !query.size ? mandateAddress(thing) + hash : undefined;
 }
+const THINGS = "/w/";
+const OWN_TASKS = `${THINGS}sys/tasks/`;
 /** One version of a page. */
 export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);

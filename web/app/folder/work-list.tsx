@@ -2,6 +2,7 @@ import { useRef, useState, type ReactElement } from "react";
 
 import type { FollowableList, Places, RunList } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { FindHere } from "../../design/find-here.tsx";
 import { Note } from "../../design/note.tsx";
 import type { View } from "../../views/view.ts";
 import { Waiting } from "../frame/index.tsx";
@@ -12,6 +13,7 @@ import { many } from "../words.ts";
 import { addressOf, columnsIn, readView, withLayout } from "./asked.ts";
 import { Asked, Bar } from "./bar.tsx";
 import { Pages, Plain } from "./pages.tsx";
+import type { InText } from "./folder.tsx";
 import { listOf, othersIn, VIEWS } from "./work.ts";
 
 /** With so much work one looks for a word instead of reading all of it. */
@@ -19,8 +21,9 @@ const MANY = 30;
 
 /** The work that a page lists. The views are the same for everyone, and what a person changes about them stands in the
  * address. A card goes to no other column by hand, because work goes on by its steps. */
-export function WorkBelow({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
-  const { go } = useGoing();
+export function WorkBelow({ place, title, query, inText }: { place: string; title: string; query: URLSearchParams; inText?: InText }) {
+  const going = useGoing();
+  const go: typeof going.go = inText ? (to) => inText.turn(to) : going.go;
   const { me } = useSpace();
   const [words, setWords] = useState("");
   const { value, why } = useAnswer<RunList>(runsOf(place));
@@ -35,12 +38,12 @@ export function WorkBelow({ place, title, query }: { place: string; title: strin
   const turn = (next: View) => go(addressOf(place, VIEWS, saved, next), "instead");
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
-      <Bar place={place} views={VIEWS} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={new Set()} writes={false} onView={turn} onAsked={() => undefined} mayAdd={me.role !== "read"} onAdd={(layout) => turn(withLayout(view, layout, columns))} onRename={() => Promise.resolve(false)} onRemove={() => undefined}>
+      <Bar place={place} views={VIEWS} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={new Set()} writes={false} onView={turn} onAsked={() => undefined} mayAdd={me.role !== "read"} onAdd={(layout) => turn(withLayout(view, layout, columns))} onRename={() => Promise.resolve(false)} onRemove={() => undefined} onTurn={inText?.turn}>
+        {isLong && <FindHere name={`Search in ${title}`} words={words} onWords={setWords} />}
         <NewWork place={place} runs={value.runs} />
       </Bar>
       <Asked view={view} isChanged={isChanged} columns={columns} onView={turn} onBack={() => turn(saved)} />
-      <div className={isLong || total !== all ? "lfind" : "unseen"}>
-        {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
+      <div className={total !== all ? "lfind" : "unseen"}>
         <p className="soft" role="status">
           {total === all ? many(all, "page") : `${(total ?? 0).toLocaleString("en-GB")} of ${many(all, "page")}`}
         </p>

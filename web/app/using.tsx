@@ -92,7 +92,7 @@ export function useAnswer<Value>(question: string | null): { value: Value | unde
 /** What someone types and has not sent, by page and box. News, another page and a login that ended leave it alone. */
 export function useWords(id: string, box: string): [string, (words: string) => void] {
   const { words } = useSpace();
-  const typed = useSyncExternalStore(useCallback((tell: () => void) => words.watch(id, box, tell), [words, id, box]), () => words.at(id, box));
+  const typed = useSyncExternalStore(useCallback((tell: () => void) => words.watch(id, box, tell), [words, id, box]), () => words.at(id, box), () => words.at(id, box));
   return [typed, useCallback((now: string) => words.type(id, box, now), [words, id, box])];
 }
 

@@ -11,10 +11,11 @@ use factkeep_contract::{
 use factkeep_review::OnlyPeople;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    AgentLine, Answer, Ask, AskForMandate, AskedForMandate, Assign, Assigned, ChangeMandate, ChangedMandate,
-    ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, PauseMandate, Push, Pushed, Queried, Query,
-    ResumeMandate, Role, RunLine, Skip, Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered,
-    UndoMandate, Undone, Who,
+    AddResult, AgentLine, Answer, Ask, AskForMandate, AskedForMandate, Assign, Assigned, ChangeMandate,
+    ChangeTask, ChangedMandate, ChangedTask, ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, MoveTask,
+    MovedTask, NewWords, OpenTask, OpenedTask, PauseMandate, Push, Pushed, Queried, Query, ResumeMandate,
+    Role, RunLine, Skip, Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered, UndoMandate, Undone,
+    Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -99,6 +100,9 @@ pub(crate) struct Renewed {
     held: Held,
     /// When it ends by itself.
     until: Option<Timestamp>,
+    /// What a person changed about the task since it was claimed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    new_words: Option<NewWords>,
 }
 
 pub(crate) async fn renew(
@@ -107,9 +111,9 @@ pub(crate) async fn renew(
     request: Request,
 ) -> Answered<Did<Renewed>> {
     act(&server, &caller, request, |space, who, RenewAsk { held, minutes }| {
-        let Claimed { held, task, .. } = block_on(space.team.renew(who, &held, minutes))?;
+        let Claimed { held, task, new_words, .. } = block_on(space.team.renew(who, &held, minutes))?;
         let until = if let TaskState::Claimed(claim) = task.state { Some(claim.until) } else { None };
-        Ok(Renewed { held, until })
+        Ok(Renewed { held, until, new_words })
     })
     .await
 }
@@ -334,4 +338,40 @@ pub(crate) async fn undo_mandate(
     request: Request,
 ) -> Answered<Did<Undone>> {
     act(&server, &caller, request, |space, who, ask: UndoMandate| block_on(space.team.undo(who, &ask))).await
+}
+
+pub(crate) async fn move_task(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<MovedTask>> {
+    act(&server, &caller, request, |space, who, ask: MoveTask| block_on(space.team.move_task(who, &ask)))
+        .await
+}
+
+pub(crate) async fn change_task(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<ChangedTask>> {
+    act(&server, &caller, request, |space, who, ask: ChangeTask| block_on(space.team.change_task(who, &ask)))
+        .await
+}
+
+pub(crate) async fn open_task(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<OpenedTask>> {
+    act(&server, &caller, request, |space, who, ask: OpenTask| block_on(space.team.open_task(who, &ask)))
+        .await
+}
+
+pub(crate) async fn add_result(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<Line>> {
+    act(&server, &caller, request, |space, who, ask: AddResult| block_on(space.team.add_result(who, &ask)))
+        .await
 }

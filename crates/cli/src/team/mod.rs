@@ -1,6 +1,7 @@
 //! What an agent does with its tasks, on a server or on a store without one.
 
 mod args;
+mod briefs;
 mod mandates;
 mod office;
 mod playbooks;
@@ -16,7 +17,7 @@ use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Mandate, 
 use factkeep_team::folder_of;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
-    Query, Reply, Stage, TipsAsk,
+    Query, Reply, Stage, TakeBack, TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -395,13 +396,14 @@ impl Desktop {
         Ok(Said::new(show::pulled(&folder.root(), &claimed, &pulled), json))
     }
 
-    fn push(&self, done: bool, note: &str, dry: bool) -> Result<Said, Problem> {
+    fn push(&self, done: bool, note: &str, words: Option<u64>, dry: bool) -> Result<Said, Problem> {
         if dry {
             let (_, folder) = self.folder()?;
             let changes = folder.changes()?;
             return Ok(Said::new(show::changes(&changes), json!(changes)));
         }
         let (office, mut folder) = self.folder()?;
+        folder.follow(words.map(Version));
         let sent = folder.push(&office, done, note)?;
         let mut json = json!(sent);
         json["held"] = json!(folder.held());
@@ -463,7 +465,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(text, json!({"claimed": claimed}))
         }
         TeamCommand::Pull { task, into, minutes } => desktop.pull(task, into, minutes)?,
-        TeamCommand::Push { done, note, dry } => desktop.push(done, &note, dry)?,
+        TeamCommand::Push { done, note, words, dry } => desktop.push(done, &note, words, dry)?,
         TeamCommand::Renew { minutes, claim } => {
             let (office, mut grip) = desktop.grip(claim)?;
             let claimed = office.renew(&grip.held(), minutes)?;
@@ -521,6 +523,13 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         }
         TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
         TeamCommand::Suggestion { command } => suggestions::run(command, desktop)?,
+        TeamCommand::Brief { command } => briefs::run(command, desktop)?,
+        TeamCommand::Thread { command } => briefs::thread(command, desktop)?,
+        TeamCommand::TakeBack { key, decision } => {
+            let ask = TakeBack { id: None, key: Some(key.clone()), decision };
+            let back = desktop.office_to_write()?.take_back(&ask)?;
+            Said::new(format!("{key}  your decision is taken back\n"), json!(back))
+        }
         TeamCommand::Mandate { command } => mandates::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
@@ -653,6 +662,7 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) 
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: vec![],
+        words: None,
         dry_run,
     })?;
     let done = if dry_run { "would be written" } else { "written" };
@@ -691,6 +701,7 @@ fn only(made: Made) -> Push {
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: vec![],
+        words: None,
         dry_run: false,
     }
 }

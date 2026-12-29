@@ -403,11 +403,17 @@ impl<S: Store> Desk<S> {
         })
     }
 
-    /// Whether a comment still asks for something. Only the person can settle what the person asked.
+    /// Whether a comment still asks for something. Only the person can settle what the person asked. A reply is never
+    /// open by itself: its thread is.
     pub(crate) fn is_open(&self, history: &[Record], versions: &[Record]) -> bool {
+        let said = history.first().and_then(|first| Review::read(&first.fact)?.ok());
+        if said.is_some_and(|said| said.to.is_some()) {
+            return false;
+        }
         let settled = |record: &&Record| record.fact.status != Status::Proposed;
         if history.first().is_some_and(|first| self.sealed(first, versions)) {
-            !history.iter().filter(settled).any(|record| self.sealed(record, versions))
+            // What the person said last counts, because they can open it again.
+            !history.iter().rfind(|record| self.sealed(record, versions)).as_ref().is_some_and(settled)
         } else {
             !history.last().as_ref().is_some_and(settled)
         }

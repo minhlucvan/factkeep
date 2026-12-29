@@ -98,7 +98,7 @@ impl PageNow {
         ];
         let mut writes = vec![Write::new(self.key.clone(), fact)];
         if approved {
-            let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+            let said = Review::new(Act::Approve, who.name.to_string());
             let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
             yes.rests_on = vec![Dependency::new(self.key.clone(), next(newest.version))];
             writes.push(Write { anew: !newest.before.is_empty(), ..Write::new(decision, yes) });

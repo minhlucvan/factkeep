@@ -141,7 +141,7 @@ fn ledger(path: &Path, commits: usize) -> SqliteStore {
         if dice.roll(20) == 0 && !facts.is_empty() {
             let (about, newest) = facts[dice.roll(facts.len().min(50) as u64) as usize].clone();
             let act = if dice.roll(3) == 0 { Act::Refuse } else { Act::Approve };
-            let review = Review { act, at: None, by: format!("Person {}", turn % 7), seal: None };
+            let review = Review::new(act, format!("Person {}", turn % 7));
             let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
             fact.text = format!("Because of {turn}.");
             fact.rests_on = vec![Dependency::new(about.clone(), Version(1 + dice.roll(newest)))];
@@ -471,7 +471,7 @@ fn what_a_vault_does_with_unusual_facts() {
     };
     let named = |name: &str| Author { person: Some(name.into()), ..Author::default() };
     let long = "a".repeat(300);
-    let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
+    let review = Review::new(Act::Approve, "Mai");
     let decision =
         Fact { value: review.to_value(), rests_on: vec![Dependency::new(key("a"), Version(2))], ..plain() };
     let cases: Vec<(&str, &str, Fact, Author, i64)> = vec![

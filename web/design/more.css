@@ -275,10 +275,14 @@ a.nav {
   gap: 6px;
   align-items: center;
 }
-.lfind input {
+.find-here {
+  width: 200px;
   min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  font-size: 0.90625rem;
 }
-.lfind input::placeholder {
+.find-here::placeholder {
   color: var(--soft);
   opacity: 1;
 }
@@ -286,12 +290,95 @@ a.nav {
 .tw2 {
   position: relative;
 }
+/* A soft edge says that there is more on that side. The covers move with the table and hide the shadow at its ends. The
+ * cells have no colour of their own, or they would lie over it. */
+.tw2 {
+  background:
+    linear-gradient(to left, var(--bg) 40%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to left, light-dark(#0000001f, #fff2), transparent) right / 16px 100% no-repeat scroll;
+}
+.grid2 :is(tbody th, td) {
+  max-width: 260px;
+}
+/* One line for each page. What is longer is cut, and stands in full on the page. */
+@media (width > 800px) {
+  .grid2 :is(tbody th, td) {
+    white-space: nowrap;
+  }
+  .grid2 td > :is(button, span),
+  .grid2 .nm > span,
+  .grid2 td .several {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid2 td .several {
+    flex-wrap: nowrap;
+  }
+}
+/* On a phone nothing is cut. The name that stays in sight leaves room for the rest. */
+@media (width <= 800px) {
+  .grid2 :is(tbody th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .grid2 tbody th {
+    min-width: 170px;
+    max-width: 170px;
+  }
+  .grid2 td {
+    min-width: 150px;
+  }
+}
+.named {
+  display: flex;
+  align-items: center;
+}
+.named .nm {
+  flex: 1;
+  min-width: 0;
+}
+.named .nm > span:last-child {
+  min-width: 0;
+}
+.named .deeper {
+  flex: 0 1 auto;
+  min-width: 40px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+@media (width > 800px) {
+  .named .deeper {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.yes-of {
+  flex: none;
+  padding-inline: 6px 9px;
+  color: var(--soft);
+}
+.yes-of .i {
+  width: 14px;
+  height: 14px;
+}
+.yes-of.moved {
+  color: light-dark(#8a5200, #f0b429);
+}
 /* The name of each page stays in sight while a wide table moves below it. */
 .grid2 tr > :first-child {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
   background: var(--bg);
+}
+/* A whole number, or the name that stays in sight is drawn a line beside its row. */
+.grid2 tbody tr {
+  height: 38px;
+}
+/* Each cell has its own lines. Shared ones would vanish under the name that stays in sight. */
+.grid2 {
+  border-collapse: separate;
+  border-spacing: 0;
 }
 .grid2 th > span {
   display: flex;
@@ -516,14 +603,22 @@ body:not(:has(#side)) {
   padding: 14px 6px 3px;
   font-size: 0.78125rem;
 }
-#side h2 .ib {
-  margin-block: -6px;
+.side-head {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.side-head h2 {
+  flex: 1;
+}
+.side-head .ib {
+  margin-block: 5px -6px;
   margin-inline-start: auto;
   padding: 3px;
   opacity: 0;
 }
-#side h2:hover .ib,
-#side h2 .ib:focus-visible {
+.side-head:hover .ib,
+.side-head .ib:focus-visible {
   opacity: 1;
 }
 #side .row .ad:hover {
@@ -714,7 +809,7 @@ main:has(> #strip):has(> #news:not(:empty)) {
   font-size: 0.875rem;
 }
 /* What someone else just changed. The colour goes away by itself. */
-.tiptap .came {
+.tiptap .came:not(a) {
   background: var(--yellow);
   border-radius: 4px;
 }

@@ -127,7 +127,7 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
     return (
       <>
         {link}
-        <button ref={button} type="button" className="held change" aria-label={`Change ${calledIn(column)}`} onClick={() => write(true)}>
+        <button ref={button} type="button" className="held change-it" aria-label={`Change ${calledIn(column)}`} onClick={() => write(true)}>
           <Sign name="pen" />
         </button>
       </>

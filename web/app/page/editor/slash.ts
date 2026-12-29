@@ -20,10 +20,11 @@ export function slash(state: EditorState): Asked | undefined {
   return query === undefined ? undefined : { sign: found?.[1] === undefined ? "@" : "/", from: $from.pos - query.length - 1, to: $from.pos, query };
 }
 
+type Offered = Pick<Block, "name" | "says" | "also">;
 /** The blocks that a person may mean. Those whose name begins so stand first. */
-export function found(query: string): readonly Block[] {
+export function found<One extends Offered = Block>(query: string, all: readonly One[] = BLOCKS as readonly Offered[] as readonly One[]): readonly One[] {
   const wanted = query.toLowerCase().trim();
   const begins = (words: string) => ` ${words.toLowerCase().replaceAll("-", " ")}`.includes(` ${wanted.replaceAll("-", " ")}`);
-  const named = BLOCKS.filter(({ name }) => begins(name));
-  return [...named, ...BLOCKS.filter((one) => !named.includes(one) && begins(`${one.also ?? ""} ${one.says ?? ""}`))];
+  const named = all.filter(({ name }) => begins(name));
+  return [...named, ...all.filter((one) => !named.includes(one) && begins(`${one.also ?? ""} ${one.says ?? ""}`))];
 }

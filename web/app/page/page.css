@@ -69,6 +69,29 @@
 .prop:is(:hover, :focus-within) > .value > .change {
   opacity: 0.7;
 }
+.prop > .value > .line + .soft {
+  padding-inline-start: 8px;
+  font-size: 0.8125rem;
+}
+.prop > .value > .as-seen {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+  color: var(--act);
+  font-size: 0.8125rem;
+}
+/* What changes a value that leads somewhere is there for whoever is at it. */
+@media (hover: hover) {
+  .prop:not(:hover, :focus-within) > .value > .change-it {
+    opacity: 0;
+  }
+}
+/* What would fit, beside a value that does not. */
+.prop > .value > .fits {
+  padding-inline: 4px 8px;
+  font-size: 0.8125rem;
+}
 .prop > .value > .wrote {
   flex: none;
   max-width: 100%;
@@ -218,7 +241,7 @@
 .cover:focus-within .ways button {
   opacity: 1;
 }
-/* The yes stands below the text, as the questions of the design do. */
+/* Why somebody said no stands below the text. */
 #yes {
   outline: 0;
   margin-top: 46px;
@@ -243,16 +266,6 @@
 #yes textarea:focus {
   border-color: var(--act);
 }
-#yes .acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-#yes blockquote {
-  margin: 0;
-  padding-inline-start: 12px;
-  border-inline-start: 3px solid var(--line);
-}
 :is(#yes, .banner) ul {
   margin: 0;
   padding-inline-start: 20px;
@@ -264,18 +277,8 @@
   align-items: center;
   gap: 8px 14px;
 }
-/* What to do with an answer takes more words than a question. */
-#under textarea {
-  flex: 1 1 100%;
-  order: -1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  resize: vertical;
-  background: none;
-}
 /* A finger needs more than the letters of a link. */
-:is(#yes, #under, .banner, .approved) a {
+:is(#yes, .banner, .approved) a {
   color: inherit;
   padding-block: 4px;
 }
@@ -284,8 +287,12 @@
   padding-block: 3px;
 }
 /* What a space holds comes right after its words. The room to press below a short text is for a page that ends there. */
-#doc:has(~ .inside) > .tiptap {
+#doc:has(~ :is(.inside, .coll)) > .tiptap {
   min-height: 0;
+}
+/* Above a list one quiet line is enough, until somebody writes in it. */
+#doc:has(~ .coll):has(> .tiptap > p:only-child > br:only-child) + .add-here {
+  display: none;
 }
 .inside ul {
   margin: 0;
@@ -315,9 +322,34 @@
   color: var(--ink);
   font-weight: 500;
 }
+/* The kind of the page, as the design has it. */
+.state .kc {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.state .kc svg {
+  width: 13px;
+  height: 13px;
+}
+.state .kc:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
 .state .kept:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* A finger needs some room above and below the words. It moves nothing in the line. */
+:is(.state, .asks, .old) a,
+.state :is(.lk, .kept) {
+  padding-block: 4px;
 }
 :is(.state, .asks, .old) a,
 .state .lk {
@@ -348,72 +380,97 @@
 .menu.note #strip > p {
   margin: 0;
 }
-/* What waits for an answer. */
-.asks {
-  max-width: 760px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  overflow-wrap: anywhere;
-}
-.asks > header {
+/* What waits for an answer: one quiet line, its answers at the end. What has to be read first takes a line of its own,
+ * and then the answers stand below it. */
+.asks,
+.old {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  align-items: baseline;
+  gap: 6px 12px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.asks > header b {
-  flex: 1 1 auto;
+.asks {
+  background: var(--side);
 }
-.asks > * + * {
-  margin-top: 10px;
+.asks > * {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
 }
-.asks > .soft {
-  margin-top: 8px;
+.asks > header {
+  flex: 1 1 300px;
+}
+.asks > header p {
+  margin: 0;
+}
+.asks b {
+  font-weight: 600;
 }
 .asks > .of {
   margin-bottom: -4px;
-  font-weight: 500;
+  color: var(--soft);
 }
+/* What it was, and what it is now, as one reads a change in a text. */
 .asks .pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
 }
 .asks .pair > div {
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--grey);
-}
-.asks .pair > div + div {
-  background: var(--green);
+  min-width: 0;
 }
 .asks .pair dt {
-  color: var(--soft);
-  font-size: 0.8125rem;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .asks .pair dd {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.35;
 }
-.asks .pair dd:has(> bdi:empty) {
+.asks .pair > div:first-child dd {
   color: var(--soft);
+  text-decoration: line-through;
+}
+.asks .pair > div + div dd {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--green);
+  font-weight: 600;
 }
 :is(.asks, .old) .acts {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
-  margin-top: 12px;
 }
 :is(.asks, .old) :is(.solid, .line) {
-  padding: 5px 12px;
-  border-radius: 7px;
-  font-size: 0.90625rem;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+.asks .line {
+  border-color: transparent;
+}
+/* On a colour a word alone does not look like something to press. */
+.old .line {
+  border-color: light-dark(#0003, #fff4);
+}
+.old {
+  column-gap: 6px;
+}
+.asks .solid {
+  margin-inline-end: 4px;
 }
 .asks .solid:disabled {
   opacity: 0.5;
@@ -421,38 +478,26 @@
 :is(.asks, .old) .late {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 6px 12px;
   align-items: center;
 }
 :is(.asks, .old) form {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 4px;
 }
 :is(.asks, .old) form input {
   flex: 1 1 240px;
-  padding: 6px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--bg);
 }
 .old {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  margin-bottom: 16px;
-  padding: 9px 14px;
-  border-radius: 10px;
   background: var(--red);
-  font-size: 0.90625rem;
 }
 .old > :first-child {
   flex: 1 1 260px;
-}
-.old .line {
-  background: var(--bg);
 }
 .old.then {
   background: var(--blue);
@@ -635,4 +680,438 @@ main:has(> #pan) > :is(#bar, #news) {
     width: auto;
     box-shadow: none;
   }
+}
+/* What people and agents say about the page. One line stands below both. */
+.props:has(+ .cs) {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.cs {
+  margin: 0 0 18px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14.5px;
+}
+.av {
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--orange);
+  font-weight: 600;
+  font-size: 13px;
+  flex: none;
+}
+.av.a {
+  background: var(--teal);
+}
+.av .i {
+  width: 15px;
+  height: 15px;
+}
+.cw {
+  position: relative;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 5px 0;
+}
+.cw input {
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  padding: 5px 2px;
+  background: none;
+}
+.cl {
+  display: flex;
+  gap: 9px;
+  padding: 5px 0;
+}
+.cl > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl p {
+  margin: 0;
+}
+.cl .said {
+  white-space: pre-wrap;
+}
+.cl .soft {
+  font-size: 13px;
+}
+.cl .soft a {
+  color: inherit;
+  padding-block: 4px;
+}
+.cl .men {
+  color: var(--act);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: auto;
+}
+.cl .ib {
+  display: inline-grid;
+  height: 20px;
+  vertical-align: middle;
+  color: var(--soft);
+}
+/* What to do with an answer takes more words than a comment. */
+.cl form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cl form:focus-within {
+  border-color: var(--act);
+}
+.cl textarea {
+  flex: 1 1 100%;
+  order: -1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: none;
+}
+.th {
+  position: relative;
+  margin-bottom: 6px;
+}
+.th + .th {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.thb {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  opacity: 0;
+}
+:is(.th:hover, .menu, .rs) .thb,
+.thb:focus-within {
+  opacity: 1;
+}
+/* A finger rests on nothing. */
+@media (hover: none) {
+  .thb {
+    opacity: 1;
+  }
+}
+/* The sign beside the name of an answer. Its line is lower than a finger needs. */
+.th .ib {
+  min-height: 24px;
+  padding-block: 4px;
+}
+.th .lk {
+  color: var(--act);
+  padding: 4px 6px;
+}
+.th .lk:hover {
+  text-decoration: underline;
+}
+.qt {
+  display: block;
+  margin: 4px 0;
+  padding-inline: 9px 34px;
+  border-inline-start: 3px solid light-dark(#e5b93c, #a8862c);
+  border-radius: 0;
+  color: var(--soft);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rs {
+  margin-top: 12px;
+}
+.rs summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.menu.note:has(.th, .cw) {
+  width: min(330px, calc(100vw - 16px));
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+.menu.note .cw input {
+  border: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 2px;
+  font-size: 14.5px;
+}
+.cb {
+  position: relative;
+}
+.cb i {
+  position: absolute;
+  inset: 1px 0 auto auto;
+  min-width: 15px;
+  border-radius: 99px;
+  background: var(--act);
+  color: var(--on);
+  font: 600 10.5px/15px Inter, sans-serif;
+  text-align: center;
+}
+.ats {
+  position: absolute;
+  z-index: 90;
+  inset: calc(100% - 2px) auto auto 34px;
+  width: 190px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: var(--sh);
+}
+.ats button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+}
+.ats button:is(:hover, [aria-selected="true"]) {
+  background: var(--hover);
+}
+.on-chosen {
+  position: fixed;
+  z-index: 60;
+  background: var(--bg);
+  box-shadow: var(--sh);
+}
+::highlight(comment) {
+  background-color: light-dark(#fdf3cf, #453c1c);
+  text-decoration: underline 2px light-dark(#e5b93c, #a8862c);
+}
+::highlight(comment-now) {
+  background-color: light-dark(#f6d970, #7a6422);
+}
+
+/* Tabs of a page, and other pages and tasks in its text. */
+#page.mid:not(.wide) {
+  max-width: 960px;
+}
+.in-other-tab {
+  display: none;
+}
+#page > .tabs {
+  margin: 20px 0 16px;
+}
+.tabs > .icon {
+  align-self: center;
+}
+[data-part] {
+  overflow-wrap: break-word;
+  white-space: normal;
+  cursor: auto;
+}
+.part {
+  margin: 14px 0 18px;
+}
+.part-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+}
+#doc .part-head > h3,
+#doc .part-head > h3 > a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+#doc .part-head > h3 > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.part-head > h3 .i {
+  flex: none;
+  color: var(--soft);
+}
+.part-head > .soft > a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.part-acts {
+  display: flex;
+  margin-inline-start: auto;
+}
+.part .vbar,
+.part .tabs {
+  margin-top: 2px;
+}
+.part-add,
+.part .tabs > .button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-inline-start: auto;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: var(--act);
+  font-weight: 500;
+}
+.vbar .part-add,
+.vbar .part-add:hover {
+  margin-inline-start: 0;
+  color: var(--act);
+}
+.part-new {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  text-align: start;
+}
+.part-new:hover {
+  background: var(--hover);
+}
+.part-new .i,
+.part-add .i {
+  width: 15px;
+  height: 15px;
+}
+#doc ul.part-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#doc .part-list > li {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+#doc .part-list a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#doc .part-list a:hover {
+  background: var(--hover);
+}
+.part-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+.add-here {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 0 -8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--soft);
+  font-size: 0.90625rem;
+}
+.add-here:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.add-here .i {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: hover) {
+  .part-acts,
+  .part .vbar > .acts > button:not(.part-add) {
+    opacity: 0;
+  }
+  .part:is(:hover, :focus-within) :is(.part-acts, .vbar > .acts > button) {
+    opacity: 1;
+  }
+}
+/* The plus stands beside the last tab, as one more of them. */
+#page > .tabs > [role="tablist"] {
+  flex: 0 1 auto;
+}
+/* What stands in a part looks as it does everywhere else, and not like the text around it. */
+.tiptap [data-part] table {
+  table-layout: auto;
+}
+.tiptap [data-part] :is(th, td) {
+  border-block-start: 0;
+  border-inline-start: 0;
+  background: none;
+  vertical-align: middle;
+}
+.tiptap [data-part] :is(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tiptap [data-part] :is(p, li) {
+  margin-block: 0;
+}
+#doc [data-part] h3.s {
+  margin: 24px 0 6px;
+  font-size: 1rem;
+}
+/* A small screen has room for the views and "New" in one line. The rest stands on the page of the place. */
+@media (max-width: 800px) {
+  .part .vbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .part .vbar > * > * {
+    flex: none;
+  }
+  .part .vbar > .acts > button:not(.part-add) {
+    display: none;
+  }
+  .part .part-add {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .prop > .value > .was {
+    flex: 1 0 100%;
+    padding-inline: 8px;
+  }
+  /* A finger has no way to be at something, so a cover is offered at the title, and in the menu with the dots. */
+  #page > .adds,
+  #page:hover > .adds {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #page:has(#title:focus-within, #title:focus) > .adds,
+  #page > .adds:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* A heading in the list of contents stands as deep as it is in the text. */
+#pan .l.in-1 {
+  padding-inline-start: 20px;
+}
+#pan .l.in-2 {
+  padding-inline-start: 34px;
+}
+#pan .l.in-3 {
+  padding-inline-start: 48px;
+}
+#pan .l:is(.in-4, .in-5) {
+  padding-inline-start: 62px;
 }

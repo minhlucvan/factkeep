@@ -72,8 +72,15 @@
 .starts :is(b, small) {
   display: block;
   overflow: hidden;
+}
+.starts b {
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.starts small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .starts small {
   color: var(--soft);
@@ -86,7 +93,138 @@
   margin: 14px 0 0;
   font-size: 0.8125rem;
 }
+/* What a person needs, and the pages that an agent would write for it. */
+.need {
+  margin-bottom: 26px;
+}
+.need-box {
+  padding: 12px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.need-box:focus-within {
+  border-color: var(--act);
+  box-shadow: 0 0 0 1px var(--act);
+}
+.need-box textarea {
+  display: block;
+  width: 100%;
+  padding: 0 2px 8px;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 1rem;
+  resize: none;
+}
+.need-box .button {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.examples button {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--hover);
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.examples button:hover {
+  color: var(--ink);
+}
+.examples button:disabled {
+  opacity: 0.5;
+}
+.asked-before {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: start;
+}
+.asked-before:hover {
+  border-color: var(--act);
+}
+.asked-before > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asked-before > .i {
+  flex: none;
+  color: var(--soft);
+}
+.dialog.wide > .acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.dialog.wide > p:not(.fast, [role="alert"]) {
+  margin: 0 0 6px;
+}
+.would {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.would li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 38px;
+  border-bottom: 1px solid var(--line);
+}
+.would .sub {
+  padding-inline-start: 30px;
+}
+.would .tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-height: 38px;
+  margin-inline: -6px;
+}
+.would .off {
+  opacity: 0.5;
+}
+.would li > .i {
+  flex: none;
+  color: var(--soft);
+}
+.would input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  font-weight: 600;
+}
+.would input:not([type="checkbox"]):focus {
+  box-shadow: inset 0 -1px var(--act);
+}
+.would li > .soft {
+  max-width: 46%;
+  font-size: 0.84375rem;
+  text-align: end;
+}
 @media (max-width: 700px) {
+  .would li > .soft {
+    display: none;
+  }
   .dialog.wide {
     padding: 18px;
   }

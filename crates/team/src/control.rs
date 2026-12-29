@@ -140,7 +140,7 @@ impl Story {
             Act::Approve => Some("a person approved it since".into()),
             Act::LetOn => Some("a person let work go on with it since".into()),
             Act::Refuse => Some("a person refused it since".into()),
-            Act::Comment => None,
+            Act::Comment | Act::TakeBack => None,
         }
     }
 }
@@ -375,6 +375,7 @@ impl<S: Store> Team<S> {
         accepted.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = accepted.len();
         accepted.truncate(LISTED);
+        self.name_values(accepted.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect()).await?;
         let first: Vec<_> = accepted.iter().take(NAMED).map(|one| one.what.clone()).collect();
         for (one, moved) in accepted.iter_mut().zip(self.moved(&first).await?) {
             one.moved = moved;
@@ -391,6 +392,7 @@ impl<S: Store> Team<S> {
         left.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = left.len();
         left.truncate(LISTED);
+        self.name_values(left.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect()).await?;
         let first: Vec<_> = left.iter().take(NAMED).map(|one| one.what.clone()).collect();
         for (one, moved) in left.iter_mut().zip(self.moved(&first).await?) {
             one.moved = moved;
@@ -689,7 +691,7 @@ impl Story {
     /// it, or the word of the mandate that had accepted it.
     fn beside(&self, who: &Who, again: &Record, next: Dependency) -> Option<(Key, Fact)> {
         if self.is_approved(again.version) {
-            let review = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+            let review = Review::new(Act::Approve, who.name.to_string());
             let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
             fact.text = format!("Version {} of it was approved, and it stands here again.", again.version.0);
             let key = Review::decision_key(&next.key);

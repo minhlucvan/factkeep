@@ -42,6 +42,8 @@ over_both! {
     two_at_one_moment
     no_mandate_accepts_a_suggestion
     what_an_agent_makes_while_it_tries_words
+    a_yes_to_a_mandate_is_taken_back
+    a_mandate_that_settled_something
 }
 
 const DAY: i64 = 24 * 60;
@@ -699,4 +701,25 @@ fn what_an_agent_makes_while_it_tries_words<S: Store>(world: World<S>) {
     }
     yes().unwrap();
     assert_eq!(world.get("rules/offer").unwrap().version, Version(2));
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+fn a_yes_to_a_mandate_is_taken_back<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    world.take_back("mandates/tea", 1).unwrap();
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    assert!(!is_accepted(&world, "shop/market/tea"));
+}
+
+/// Scenario: decide-today: A mandate has settled changes
+fn a_mandate_that_settled_something<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    for name in ["shop/market/green", "shop/market/black"] {
+        write(&world, &agent("writer"), name, 4);
+        assert!(is_accepted(&world, name));
+    }
+    let last = world.last();
+    let refused = world.take_back("mandates/tea", 1).unwrap_err().to_string();
+    assert!(refused.contains("accepted 2 changes") && refused.contains("Stop the mandate"), "{refused}");
+    assert_eq!(world.last(), last, "nothing was written");
 }

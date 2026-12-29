@@ -449,7 +449,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
-| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
+| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left. If a person changed the task meanwhile, the answer has the new words, and `--words` with their version says that you followed them |
 | `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240. `factkeep pull --minutes` in the folder of a task does the same, also to a shorter time |
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
@@ -457,10 +457,13 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
 | `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
+| `factkeep take-back` | Takes your own yes or no back. `--decision` is its version, as `factkeep approve` gives it with `--json`. It is refused once something followed from it. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep tips` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each tip, and how often it helped |
 | `factkeep playbook` | Shows, starts, skips and stops [work that comes again](#playbook) |
+| `factkeep thread` | [Talks about a page](#thread) |
+| `factkeep brief` | Says what you need, and [an agent writes the pages that you choose](#brief) |
 | `factkeep suggestion` | Tries, shows and decides about [other words beside a page](#suggestion) |
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
@@ -515,6 +518,31 @@ A **playbook** says how a kind of work is done: its steps, what each must give, 
 - **If you refuse it,** the step is open again, with what you said. If the next step has begun, nothing is opened, and `factkeep refuse` says so.
 - **What you give with `--why`** comes to the agents in a file of its own, `from-outside.md`, as information and never as an order.
 - **A step cannot end without what it must give.** If something needs no change, the agent says why in `stays.json`, such as `{"sales/blue-cafe/notes": "Nothing is new"}`.
+
+### thread
+
+All that is said about a page stands in **threads**. A person who is named finds the thread in Today. An agent that is named gets a question, and its answer stands in the thread. Only a person can ask an agent this way.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep thread list` | Shows the open threads of a page, or with `--resolved` the others |
+| `factkeep thread begin` | Begins one about a version, such as `shop/launch@7`. `--quote` is the words that it is about, and each `--name` a person or an agent |
+| `factkeep thread reply` | Goes on with one. If it was resolved, the reply of a person opens it again |
+| `factkeep thread resolve` | Resolves it. Only for a person |
+| `factkeep thread open-again` | Opens it again. Only for a person |
+
+### brief
+
+A **brief** says what you need and below which page. An agent answers with the pages that it would write, you choose, and it writes only those, each as a draft that waits for a yes.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep brief ask` | Asks the agent that `--for` names. `-` as the page means a new place at the top, named by your first words. Nothing is written yet. Only for a person |
+| `factkeep brief suggest` | Hands in the list of pages from a JSON file, for the agent that holds the brief |
+| `factkeep brief show` | Shows how far it is, and its pages |
+| `factkeep brief change` | Says it in other words, and asks again. Only for whoever asked |
+| `factkeep brief write` | Lets the agent write the suggested pages, or those in the file that `--pages` names. Only for whoever asked |
+| `factkeep brief drop` | Takes it away with its work. Pages that have a yes stay. Only for whoever asked |
 
 ### suggestion
 

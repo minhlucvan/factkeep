@@ -3,6 +3,23 @@ import { addressOf } from "../frame/index.tsx";
 import { many, sentence, wayName } from "../words.ts";
 import { To, When } from "./parts.tsx";
 
+/** What its writer can say against a page. */
+const AGAINST: Readonly<Record<string, string>> = {
+  wrong: "Do not rely on it.",
+  superseded: "Something newer took its place.",
+  disputed: "Not everyone agrees with it.",
+};
+
+/** That its writer marked it as wrong, superseded or disputed. Whoever reads it has to know, also if they decide nothing. */
+export function Marked({ review: { terms } }: { review: Pick<Reviewed, "terms"> }) {
+  const says = Object.hasOwn(AGAINST, terms.status) ? AGAINST[terms.status] : undefined;
+  return says && (
+    <p className="yellow" role="note">
+      Its writer marked this as <b>{terms.status}</b>. {says}
+    </p>
+  );
+}
+
 /** What is not right with what the page rests on, or with the decisions about it. */
 export function Warnings({ review }: { review: Reviewed }) {
   const { gone, moved, unchecked, weak, ignored, problems = [], cites_hidden = 0, cannot_read, cannot_read_total } = review;

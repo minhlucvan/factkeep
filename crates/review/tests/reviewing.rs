@@ -245,7 +245,7 @@ fn a_moved_source_blocks_approval() {
 }
 
 fn forged(seal: Option<String>) -> factkeep_contract::Fact {
-    let value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal }.to_value();
+    let value = Review { seal, ..Review::new(Act::Approve, "Mai") }.to_value();
     let mut fact = artifact("x", document("1", "A."), vec![], &[(REPORT, 1)]);
     (fact.value, fact.status) = (value, Status::Supported);
     fact

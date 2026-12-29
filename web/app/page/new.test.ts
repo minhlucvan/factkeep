@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
+import { Refusal } from "../../client/wire.ts";
 import { beginPage, KINDS, wasBegun } from "./making.ts";
 
 const day = new Date("2026-02-06T09:00:00");
@@ -46,4 +47,27 @@ test("a collection has its view from the beginning", async () => {
 
 test("the window has these in the order of the design", () => {
   expect(Object.keys(KINDS)).toEqual(["page", "meeting", "decision", "how", "collection"]);
+});
+
+// Scenario: web-pages: Kinds are the templates
+test("a page of a kind gets its text and its sign from the server, and another name if this one is taken", async () => {
+  const act = vi.fn(async (_path: string, body: { key: string }) => {
+    if (act.mock.calls.length === 1) throw new Refusal(409, { code: "exists", message: "there is already a page" });
+    return { key: body.key, version: 1 };
+  });
+  const { key } = await beginPage({ act } as unknown as Space, "types/meeting", "shop", day);
+  expect(act.mock.calls.map(([path, body]) => [path, body])).toEqual([
+    ["/v1/do/page.begin", { key: expect.stringMatching(/^shop\/untitled-[a-z0-9]{6}$/), title: "Untitled", kind: "types/meeting" }],
+    ["/v1/do/page.begin", { key, title: "Untitled", kind: "types/meeting" }],
+  ]);
+  expect(key).toMatch(/-2$/);
+  expect(wasBegun(key)).toBe(true);
+});
+
+test("a page for tasks shows its own", async () => {
+  const { act, space: one } = space();
+  await beginPage(one, "tasks", "shop", day);
+  const [page] = sent(act);
+  expect(saysOf(page?.[1])).toContain("icon: list\\ncolor: pink");
+  expect(page?.[1]).toMatchObject({ left: [{}, { node: { type: "part", attrs: { show: "tasks", to: "#", title: "Tasks" } } }] });
 });

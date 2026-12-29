@@ -131,9 +131,12 @@ impl<S: Store> Team<S> {
         Ok(first)
     }
 
-    /// The text that came with the start of the run, and what stands on its own page, for a whole step of it. Anyone may
-    /// have written that, so it is no order.
+    /// What anyone may have written, so that it is no order: what was said in the thread before a question, or the text that
+    /// came with the start of the run and what stands on its own page, for a whole step of it.
     pub(crate) async fn said_at_start(&self, task: &Task) -> Result<Option<String>, Error> {
+        if let Some(under) = task.under.as_ref().filter(|under| !under.so_far.is_empty()) {
+            return Ok(Some(under.so_far.clone()));
+        }
         let Some(step) = whole(task) else { return Ok(None) };
         let run = self.runs_at([step.run.clone()].into()).await?.remove(&step.run);
         let Some((_, Run { why, page, .. })) = run else { return Ok(None) };

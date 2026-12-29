@@ -1,8 +1,13 @@
 import { Editor, type NodeViewRenderer } from "@tiptap/core";
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { undo } from "@tiptap/pm/history";
+import { keymap } from "@tiptap/pm/keymap";
+import type { Command } from "@tiptap/pm/state";
+import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import type { Doc } from "../../../client/shapes.ts";
 import { HiddenNotes } from "../../../design/notes.tsx";
+import { REVEAL } from "../aim.ts";
 import { Asking, type Make } from "./asking.tsx";
 import { Both, BothTitles, NotSaved, Trouble } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
@@ -14,6 +19,10 @@ import { came } from "./came.ts";
 import { drawn, itemView, toggleView } from "./looks.ts";
 import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
+import { Adding } from "./adding-here.tsx";
+import type { Beyond } from "./offers.ts";
+import { partsHere, partView, type Here as PartHere } from "./part-view.ts";
+import { addTab, chooseTab, moveTab, nameTab, nowIn, only, tabsIn, takeTabAway, turnTo } from "./tabs.ts";
 import { pasting } from "./pasting.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
@@ -21,7 +30,11 @@ import type { Writing } from "./writing.ts";
 export { storedAs, useTold, writingOf } from "./open.ts";
 export type { Writing } from "./writing.ts";
 
-const VIEWS: Record<string, NodeViewRenderer> = { listItem: itemView, toggle: toggleView };
+/** The tabs of a page while someone writes in it, and what one can do with them. `now` is `0` for the first one, which has
+ * no name of its own. */
+export type TabsNow = { names: readonly string[]; now: number; add: (name: string) => void; rename: (at: number, name: string) => void; move: (at: number, by: -1 | 1) => boolean; takeAway: (at: number) => void; undo: () => void };
+
+const VIEWS: Record<string, NodeViewRenderer> = { listItem: itemView, toggle: toggleView, part: partView };
 const DRAWN = PARTS.map((part) => {
   const view = VIEWS[part.name];
   return view ? part.extend({ addNodeView: () => view }) : part;
@@ -43,8 +56,9 @@ export function Left({ writing }: { writing: Writing }) {
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
- * as `[[Name]]` means. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll = false, known, onGo }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void }) {
+ * as `[[Name]]` means. `onComment` begins a comment on the
+ * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
@@ -56,7 +70,11 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
     opener.current = onOpen;
     isAll.current = opensAll;
     knows.current = known;
+    wanted.current = tab;
+    tells.current = { onTabs, onParts };
   });
+  const wanted = useRef(tab);
+  const tells = useRef({ onTabs, onParts });
   const place = useRef<HTMLDivElement>(null);
   const first = useRef<First>({ current: undefined }).current;
   const [editor, setEditor] = useState<Editor>();
@@ -109,6 +127,8 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
     });
     made.registerPlugin(drawn(() => made.isEditable, () => new Set(knows.current.values.map(({ cite }) => cite))));
     made.registerPlugin(came);
+    made.registerPlugin(only(() => wanted.current, () => made.isEditable));
+    made.registerPlugin(keymap({ "Mod-a": chooseTab }));
     for (const plugin of plugins(first, () => isAll.current)) made.registerPlugin(plugin);
     made.registerPlugin(pasting((words) => speak.current(words)));
     made.view.dispatch(atWords(made.state));
@@ -127,9 +147,30 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
     });
     const settled = () => writing.settled();
     made.view.dom.addEventListener("compositionend", settled);
+    // Someone looks for a place that stands in another tab.
+    made.view.dom.addEventListener(REVEAL, ({ target }) => {
+      const at = made.state.doc.resolve(made.view.posAtDOM(target as globalThis.Node, 0)).index(0);
+      const now = tabsIn(made.state.doc).filter((one) => one.at <= at).length;
+      if (now !== nowIn(made.state)) made.view.dispatch(turnTo(made.state, now));
+    });
     // The keyboard is on its way to something else, and the bar asks where it went.
     made.on("focus", () => setTimeout(draw));
     made.on("blur", () => setTimeout(draw));
+    let told = "";
+    /** Says which tabs and parts there are, whenever that is something else. */
+    const tell = () => {
+      const run = (act: Command) => !made.isDestroyed && act(made.state, made.view.dispatch);
+      const { doc } = made.state;
+      const parts = doc.content.content.filter(({ type }) => type.name === "part").map((one) => one.toJSON() as Doc);
+      const [names, now] = [tabsIn(doc).map(({ name }) => name), nowIn(made.state)];
+      const next = JSON.stringify([names, now, parts]);
+      if (next === told) return;
+      told = next;
+      tells.current.onParts(parts);
+      tells.current.onTabs({ names, now, add: (name) => { run(addTab(name)); made.view.focus(); }, rename: (at, name) => void run(nameTab(at, name)), move: (at, by) => run(moveTab(at, by)), takeAway: (at) => void run(takeTabAway(at)), undo: () => void run(undo) });
+    };
+    made.on("transaction", tell);
+    tell();
     setEditor(made);
     return () => {
       setEditor(undefined);
@@ -137,6 +178,10 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
       made.destroy();
     };
   }, [writing, writes]);
+  // The address leads to a tab, and so does the way back.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && nowIn(editor.state) !== tab) editor.view.dispatch(turnTo(editor.state, tab));
+  }, [editor, tab]);
   // Others can change a page that was approved, or a value in it, while it is open.
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
@@ -152,6 +197,8 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
       {titles && writes && <BothTitles titles={titles} onChoose={(whose) => writing.chooseTitle(whose)} />}
       {clash && writes && <Both clash={clash} onChoose={(whose) => writing.choose(whose)} />}
       <div id="doc" ref={place} />
+      {editor && partsHere(editor).map((one) => createPortal(drawPart(one), one.dom, String(one.id)))}
+      {editor && writes && <Adding editor={editor} beyond={beyond} />}
       {writes && (
         <p id={help} className="unseen">
           Escape and then Tab leaves the text. Alt and Enter opens the menu of a part, or the value or the link where you are. Control or Command and Enter ticks a to-do, and opens or closes a part in whose title you are.
@@ -162,8 +209,8 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
         writes &&
         createPortal(
           <>
-            <Asking editor={editor} first={first} onMake={onMake} say={say} />
-            <Bubble editor={editor} onAsk={onAsk} />
+            <Asking editor={editor} first={first} beyond={beyond} onMake={onMake} say={say} />
+            <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,

@@ -112,6 +112,166 @@ $ pnpm exec vitest run app/folder/beside
      Tests  3 passed (3)
 ```
 
+### Threads, from 3.1
+
+```text
+$ pnpm exec vitest run app/page/threads
+Error: Cannot find module './threads.ts'
+$ pnpm exec vitest run app/page/comments
+Error: Cannot find module './comments.tsx'
+
+$ pnpm exec vitest run app/page/threads app/page/comments
+     Tests  14 passed (14)
+```
+
+The server has no threads yet. The tests and the pictures use invented answers in the shapes of the change `talk-in-one-thread`. In the real app, by the keyboard alone: choose words, "Comment", write, Enter, and the thread stands at the words with the keyboard in "Reply". Escape goes back, and Alt and Enter in the marked words open it again.
+
+The tests of the old box, which took a name out of the question and refused an empty one, went away with the box. Those of the names in a comment stand in their place.
+
+### Parts and tabs, from 3.2
+
+```text
+$ pnpm exec vitest run app/folder/shown app/page/editor/adding app/page/tabs
+Error: Cannot find module './shown.ts'
+Error: Cannot find module './adding.ts'
+Error: Cannot find module './tabs.tsx'
+
+$ pnpm exec vitest run app/page/editor/adding
+ FAIL  a tab with nothing in it > still has a line, and the next words land in it
+ FAIL  a tab with nothing in it > gets a line when someone opens it, and nobody who only reads makes one
+
+$ pnpm exec vitest run app
+     Tests  612 passed (612)
+```
+
+The second pair came from the real app: whoever deleted all of a tab and went on had no line, and the next words went nowhere. Now each tab has one.
+
+The server of this branch does not give parts or tabs yet, and does not know a question for one kind. Both come with the change of the kinds. The pictures use invented answers. In the real app, by the keyboard alone: "/ta", Enter, and the tasks stand in the text with the cursor below. One undo takes them away. A new tab gets its name, its text is there after a reload, and "Take the tab away" leaves the text below a heading. An address with the name of a heading opens the tab in which it stands.
+
+### The brief, from 1.2
+
+```text
+$ pnpm exec vitest run app/brief
+Error: Cannot find module './brief.ts'
+
+$ pnpm exec vitest run app/brief app/new-page
+     Tests  11 passed (11)
+```
+
+The server has no briefs yet, so the window leaves the box out until `GET /v1/briefs` answers. The server part of `write-from-a-brief` has that address since `def29175`, and the two have not run together. The pictures use invented answers in the shapes of `write-from-a-brief`. In the real app: ask by the keyboard, load the page again, find the suggestion in "New page", tick one off, add one, close and open the window with all of it still there, let it write, and take it back with an undo that gives the words back.
+
+Those pictures ask for pages that go into no other page. The real server refuses that, because the place has to be there. The window now says so before it sends anything, and keeps the words:
+
+```text
+$ pnpm exec vitest run app/brief
+TypeError: whyNoPlace is not a function
+      Tests  1 failed | 5 passed (6)
+```
+
+The design has a line "Tasks" in the list. A brief can only name pages, so the line is left out.
+
+### Kinds, from 1.3
+
+```text
+$ pnpm exec vitest run app/page/kind app/new-page app/page/new
+TypeError: startsOf is not a function
+TypeError: Cannot destructure property 'parts' of 'KINDS[kind]' as it is undefined.
+ Test Files  3 failed (3)
+      Tests  5 failed | 7 passed (12)
+
+$ pnpm exec vitest run
+     Tests  756 passed (756)
+```
+
+The server of this branch knows no kinds, so the pictures and the walk by the keyboard use invented answers in the shapes of `make-kinds-of-pages`: a property for all varieties, a refusal that leaves the typed name in its box, "Take off" and its undo, and 140 for a value that goes from 0 to 100. Not tried with the real server.
+
+Two things of the design are left out. "A file" waits until the app can take one. A no without words, beside "Send back with a note", is refused by the server: a no needs words, so "No" asks for them.
+
+### What was found when the page was looked at
+
+```text
+$ pnpm exec vitest run app/page/state app/page/rows app/page/unknown
+      Tests  7 failed | 8 passed (15)
+$ pnpm exec vitest run app/page/inside
+      Tests  1 failed | 4 passed (5)
+
+$ pnpm exec vitest run
+      Tests  762 passed (762)
+```
+
+The width, the lines of the table, the search as a sign and the folder beside the table were looked at in the real app. The folder beside has no test of its own yet. The words after a version is brought back whose values do not fit have never been seen, because the server of this branch does not send them.
+
+### With the server of the other parts, 29 December
+
+One build of `7913c34a`: the frame, the work for people and this change. The app was built into the program first with `cargo xtask app`. Each walk ran alone, two at a time.
+
+```text
+168 walks: 147 ok, 21 FAILED
+```
+
+All walks of folders, reading, writing, holding, news, the graph, the parts, the editor and the steps passed. The others wait for words and addresses of the frame, or are its own to look at. Two were not: `the_whole_journey` passed after one old line was changed, and `what_others_wrote_does_nothing` found a style on each line in the contents of a page. That is mended, and it now stops at `/artifacts`.
+
+What walks found in these pages, and what is mended:
+
+- A page marked as wrong, superseded or disputed did not say so (`marked.test.tsx`, red first).
+- A row of a table was cut on a phone, and links and buttons were less than 22 pixels high.
+- The part with the editor was 206 kB packed, of 160 allowed. It is 148 kB.
+
+```text
+$ cargo test -p factkeep --test server        (on 92ad57b4, whose last change to the style was not in the build)
+669 passed; 2 failed; 172 ignored
+$ cargo test --workspace, without that one
+3145 passed; 1 failed
+$ cargo clippy --workspace --all-targets -- -D warnings, cargo fmt --check, cargo xtask check, openspec validate --all
+no finding
+```
+
+`described::a_program_without_a_key_reads_it` and `openapi::it_is_the_stored_one` fail because `docs/openapi.json` was not made anew after the join. `mcp_find::the_index_says_which_facts_fit` failed once with "no such table: says" and passed three times alone.
+
+A space that 0.1.0 made opens with all of its pages, versions, its comment, the reason of a no, its trash and its task (`made_by_0_1.rs`). The test passed at once, so it was never red.
+
+### A brief without a place, and a name that comes late
+
+Red first:
+
+```text
+$ pnpm exec vitest run app/brief app/new-page
+TypeError: questionOf is not a function
+TypeError: homeOf is not a function
+AssertionError: expected [ [ 'shop' ] ] to deeply equal [ [ 'shop', …(1) ] ]
+      Tests  4 failed | 10 passed (14)
+
+walk::asked::pages_are_asked_for_without_a_place
+  the page says: "Choose at the top where the pages go. An agent writes only in a place that is there."
+walk::writing::a_name_begun_before_the_list_is_there_is_offered_when_it_comes
+  this never came: document.querySelector('.ats')?.innerText.includes('ben')
+```
+
+The second walk looked for "ben", and the list says "Ben". No list stood on the page in the red run, so it was red for the right reason too.
+
+Then, on `fbe6a4ad` with the frame `774111a0` and the work `b118f552`:
+
+```text
+$ pnpm exec vitest run
+      Tests  784 passed (784)
+170 walks: 166 ok, 4 FAILED
+```
+
+The first walk also found that a box to tick was 17 pixels wide in the list of suggested pages. Its label is pressed now too. The four that fail stand on Today, on Members and on the page of an agent, and at the old address `/artifacts`: `a_page_gets_its_yes_where_it_is_read`, `someone_new_comes_in`, `the_page_of_an_agent_begins_with_what_comes_next`, `what_others_wrote_does_nothing`.
+
+```text
+$ cargo test -p factkeep --test server
+670 passed; 4 failed; 174 ignored
+```
+
+- `shapes`: the sample of a day had no `aside`. Mended, and it passes.
+- `taking_back::a_day_that_is_over`: `today/past?offset=420` is refused with 400, `invalid type: string "420", expected i32`. A fault of the server, for the work to mend.
+- `taking_back::a_task_is_taken_for_a_day`: the test calls `task.make`, which is no action. For the work too.
+- `described::a_program_without_a_key_reads_it`: `docs/openapi.json` is made anew at the join.
+
 ## Not run
 
-- The walks need a browser and a large build. They are changed with the words, and run at the join.
+- `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.
+- Kinds with the real server. Their branch is not in this one.
+- A brief with a real agent. In the walk the test does what an agent does, over the real server.
+- The row of a brief on Today. The window can be opened from it, and the frame draws it.

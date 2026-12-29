@@ -1,6 +1,6 @@
 import type { Me, TaskIs, TaskLine } from "../../client/shapes.ts";
 import type { Tone } from "../../design/tile.tsx";
-import { isAgent, nameOf } from "../words.ts";
+import { isAgent, many, nameOf, wayName } from "../words.ts";
 
 /** Where a task stands, as people say it. The first four are the columns of the board. */
 export const STANDS = {
@@ -62,7 +62,8 @@ export function movesOf(line: TaskLine, me: Pick<Me, "name" | "role">): TaskIs[]
 /** What stands below its title. `here` is the page whose list this is, which needs not say its own name. */
 export function underOf({ page, asked_by, ...line }: TaskLine, me: string, called: (key: string) => string, here?: string): string {
   const isOwn = asked_by === me && (line.for === me || here !== undefined);
-  return [page && page !== here ? called(page) : "", !isOwn && asked_by !== line.for ? `asked by ${asked_by === me ? "you" : nameOf(asked_by)}` : ""].filter(Boolean).join(", ");
+  const before = line.state === "open" ? (line.blocked_by?.length ?? 0) : 0;
+  return [before ? `begins after ${many(before, "other task")}` : "", page && page !== here ? called(page) : "", line.scope && line.scope !== page ? `in ${wayName(line.scope)}` : "", !isOwn && asked_by !== line.for ? `asked by ${asked_by === me ? "you" : nameOf(asked_by)}` : ""].filter(Boolean).join(", ");
 }
 
 const [week, date] = [new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }), new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })];

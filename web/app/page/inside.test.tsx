@@ -5,9 +5,11 @@ import type { Space } from "../../client/space.ts";
 import type { Rows } from "../folder/index.tsx";
 import { FOLLOWABLE, journalOf, placesIn } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
-import { InsideSpace, isIn, isListOf, isSpace, tableAddress } from "./inside.tsx";
+import { InsideSpace, isIn, isListOf, isSpace, standsInTable, tableAddress } from "./inside.tsx";
 
 const rows = (more: object = {}) => ({ all: 3, collection: { format: 1 }, columns: [], view: { id: "", name: "All", layout: "table" }, ...more }) as unknown as Rows;
+
+const price = { id: "price", name: "Price", called: "Price", kind: "number" };
 
 // Scenario: web-pages: A place of the first level is read as a space
 test("a first place with plain pages in it is a space, and nothing that somebody made a list of", () => {
@@ -16,10 +18,18 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(isSpace("website", rows({ all: 0 }))).toBe(false);
   expect(["handbook", "skills", "policies", "mandates"].map((key) => isSpace(key, rows()))).toEqual([false, false, false, false]);
   expect(isSpace("website", rows({ collection: { format: 1, views: [{ id: "a", name: "All", layout: "list" }] } }))).toBe(false);
-  const price = { id: "price", name: "Price", called: "Price", kind: "number" };
   expect(isSpace("website", rows({ columns: [price] })), "nobody would see the prices").toBe(false);
   expect(isSpace("website", rows({ columns: [{ ...price, empty: true }] }))).toBe(true);
   expect(tableAddress("website", rows())).toBe("/pages/website?view=All");
+});
+
+// Scenario: web-pages: A table of pages with values
+test("pages with values stand in a table, and a page with one takes the whole width", () => {
+  expect(standsInTable("website/teas", rows({ columns: [price] }))).toBe(true);
+  expect(standsInTable("website", rows({ columns: [price] }))).toBe(true);
+  // Names alone need no room, and a page of a space shows its pages in lines.
+  expect(standsInTable("website/teas", rows())).toBe(false);
+  expect(standsInTable("website/teas", rows({ all: 0, columns: [price] }))).toBe(false);
 });
 
 // Scenario: web-pages: A list of works opens slowly

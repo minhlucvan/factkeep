@@ -105,7 +105,7 @@ impl Trial {
 
     fn write_decision(&self, act: Act, of: &Key, version: Version, number: usize, words: &str) {
         let fact = |act, text: &str| {
-            let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
+            let value = Review::new(act, "people/ana").to_value();
             let status = if act == Act::Approve { Status::Supported } else { Status::Proposed };
             let rests_on = vec![Dependency::new(of.clone(), version)];
             Fact { rests_on, text: text.into(), ..Fact::new(value, Kind::Asserted, status) }

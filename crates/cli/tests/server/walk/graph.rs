@@ -119,6 +119,8 @@ fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
         "/graph?view=waits&of=seeds/germination",
         &format!("{CHOSEN} && document.querySelectorAll('.graph-acts button').length === 3"),
     );
+    // Whoever chooses a page has the keyboard in its part. The list of pages lies before that, and it can be long.
+    tab.run("document.querySelector('.graph-panel').focus()");
     tab.tab_to("No");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
@@ -142,8 +144,8 @@ fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
     tab.run("document.querySelector('.graph-acts a').click()");
     tab.until("location.pathname.endsWith('/w/seeds/germination')");
     tab.sees("The scale was wet");
-    tab.presses("Approve version 2");
-    tab.until("document.body.innerText.includes('Version 2 is approved.')");
+    tab.presses("Yes");
+    tab.sees("You said yes");
     assert_eq!(standing(&tab), "approved");
     // The side of the older pages leads back to the graph too.
     tab.run(

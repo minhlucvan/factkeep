@@ -5,6 +5,8 @@
 
 mod artifact;
 mod asking;
+mod briefing;
+mod by_hand;
 mod claiming;
 mod control;
 mod day;
@@ -31,6 +33,8 @@ pub mod shapes;
 mod standing;
 mod steps;
 mod suggesting;
+mod taking_back;
+mod talking;
 mod team;
 mod tips;
 mod today;

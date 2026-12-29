@@ -18,7 +18,7 @@ const [HIGHEST, GAP, EDGE] = [50, 8, 8];
 export const turns = BLOCKS.filter(({ id }) => id !== "line" && id !== "table").map(({ id, name, sign }) => ({ id, name, sign }));
 
 /** The bar over chosen words: what they are, how they look, and where they lead. */
-export function Bubble({ editor, onAsk }: { editor: Editor; onAsk?: ((words: string) => void) | undefined }) {
+export function Bubble({ editor, onComment }: { editor: Editor; onComment?: (() => void) | undefined }) {
   const bar = useRef<HTMLDivElement>(null);
   const [opens, setOpens] = useState<{ what: "turn" | "link"; spot: Spot }>();
   const { state, view } = editor;
@@ -58,9 +58,9 @@ export function Bubble({ editor, onAsk }: { editor: Editor; onAsk?: ((words: str
         <button type="button" aria-pressed={href !== undefined} onClick={(event) => open("link", event.currentTarget)}>
           Link
         </button>
-        {onAsk && (
-          <button type="button" onClick={() => onAsk(state.doc.textBetween(from, to, " "))}>
-            Ask
+        {onComment && (
+          <button type="button" onClick={onComment}>
+            Comment
           </button>
         )}
       </div>

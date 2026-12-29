@@ -31,6 +31,8 @@ type Own = {
   adds?: ReactNode;
   /** A table or a list needs more room than a text. */
   isWide?: boolean;
+  /** A text with a table or tasks in it needs a little more than one without. */
+  isMid?: boolean;
   /** The font of the page, if it is not that of the app. */
   font?: "serif" | "mono" | undefined;
   isSmall?: boolean | undefined;
@@ -40,11 +42,11 @@ type Own = {
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, short = title, heading, way = [], tools, side, tile, cover, adds, isWide = false, font, isSmall = false, isBare = false, children }: Own) {
+export function Page({ look, title, short = title, heading, way = [], tools, side, tile, cover, adds, isWide = false, isMid = false, font, isSmall = false, isBare = false, children }: Own) {
   useEffect(() => {
-    document.title = `${title} · Factkeep`;
-  }, [title]);
-  useTabName(title, look.sign);
+    document.title = `${short} · Factkeep`;
+  }, [short]);
+  useTabName(short, look.sign);
   const { isShown, isAbove, turn, button } = useContext(SideContext);
   const { link } = useGoing();
   return (
@@ -74,7 +76,7 @@ export function Page({ look, title, short = title, heading, way = [], tools, sid
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}
-        <div id="page" className={[isBare && "bare", isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
+        <div id="page" className={[isBare && "bare", isWide && "wide", isMid && "mid", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
           {!isBare && (
             <>
               {tile ?? <Tile look={look} isLarge />}

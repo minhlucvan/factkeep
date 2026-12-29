@@ -36,19 +36,73 @@ pnpm test frame/places, for the kinds: 1 failed, `/kinds` was no place and a kin
 
 `changeInShort` and `isElsewhere` in `today/going.ts` got their tests after the code.
 
+The addresses of before, and what is stored:
+
+```text
+vitest app/questions.test.ts app/thing   Error: Cannot find module './rules.ts'
+                                         expected undefined to be '/today'
+```
+
+Later, yesterday and a task for today: `laterDays` and `dayBefore` were no functions, 2 failed and 21 passed.
+
+No red run was made for the server tests of this step: one app at every address, the page for an address that leads nowhere, and
+values by their words (`web.rs`, `day.rs`, `control.rs`). It would have needed a second build of the server. What was seen before the
+change, in the running program: `/` showed the board of before, `/settings` showed JSON, and Today said "Black krim".
+
 For the tests of part 1 no red run was kept: they were written beside the code.
 
 ## Green
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 120 passed (120), Tests 703 passed (703)
+pnpm test    Test Files 122 passed (122), Tests 714 passed (714)
 ```
+
+In the browser, with the demo space and the server of 0.1, and with a small program before it that gives the new app at every
+address: `/`, `/?state=ready`, `/trash`, `/plugins`, `/artifacts`, `/start`, `/settings`, `/w/` of a handbook, a folder, a value,
+a page and nothing, two versions side by side, an older version, a yes to a value, and the folder on a dark phone.
+The first load was 161,191 bytes of 200,000.
+
+Later, yesterday, "Do it today" and "Not today" were pressed in the browser with invented answers in the shapes of work's def29175,
+with the way back of each, and on a phone.
+
+The walks through the new app, on 29 December 2026, with the server of `decide-in-today` and `give-tasks-to-people`. They were red
+first, because they still looked for the pages of before: 57 of 75 failed. What was wrong in the app and not in the walk, and is mended:
+
+- What an agent may do was not told before the yes to its handbook.
+- A page of HTML, a picture or a file that an agent made was not shown, so a yes could be given without seeing it.
+- Two versions of a value side by side did not show the older value.
+- `/trash` opened nothing on a phone.
+- Enter right after typing in the box to find opened a page of before, and not what was typed.
+- The words of a new task were lost when its window closed, and an agent without a login could not be chosen.
+- The settings named no folder in an older space, and a task did not say that it begins after another one.
+- Titles of Tasks were 38 pixels and not 34 as in the design.
+
+```text
+the 75 walks of the frame          73 ok, 2 failed; both were wrong in the walk, and passed after that
+pnpm types                         nothing to say
+pnpm test                          Test Files 134 passed (134), Tests 782 passed (782)
+cargo xtask check                  all ok
+openspec validate --strict         Change 'make-the-frame-people-can-use' is valid
+```
+
+The first load was 162,964 bytes of 200,000. Later, yesterday, a task for today and "Not today" with its way back were pressed in the
+browser against that server.
+
+**Small changes together, what waits for an answer, and a task for a day.** The walk `day::small_changes_come_with_a_tick_each` was
+written after the code, so it has no red run for a missing part. Its first run was red because the walk counted wrong: the handbook of
+the builder waits in that shop too.
+
+```text
+assert!(day.contains("4 things wait for you"))   the page says: 5 things wait for you
+```
+
+The older walks `agents::someone_new_comes_in`, `agents::the_page_of_an_agent_begins_with_what_comes_next` and `what_others_wrote_does_nothing`
+were red, because they looked for the menu "New", for another name of the box for a task, and for the old list at `/artifacts`.
 
 ## Not run
 
-- `cargo xtask verify`, and the walks in the browser. They still expect the names of before.
-- A plugin in the running app: the space that was looked at has none.
-- Today, the way through what waits, my tasks and the moves of a task against a real server. They were looked at with invented
-  answers in the browser, because the server part is built in `decide-in-today` and `give-tasks-to-people`.
+- `cargo xtask verify` as a whole, and the walks of others.
+- A red run for the server tests of the addresses (see above).
 - Taking a task by the mouse from one column to another. The same move with the menu of a card was not pressed either.
+- A screen reader, and any browser but Chrome.

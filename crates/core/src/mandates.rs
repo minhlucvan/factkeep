@@ -7,7 +7,7 @@ use factkeep_contract::{
     Ruling, Says, Status, Stopped, StoppedBy, Value, Version,
 };
 
-use crate::artifact::{Approval, about, approval, artifacts, by_a_person, verdicts};
+use crate::artifact::{Approval, about, approval, artifacts, by_a_person, that_stand, verdicts};
 use crate::power::{has_power, yes_counts};
 
 mod amounts;
@@ -275,9 +275,8 @@ impl<'a> Past<'a> {
     /// The versions that a person ever approved, with the name of who did.
     fn approved(self) -> impl Iterator<Item = (Version, &'a str)> {
         let newest = self.versions.last();
-        self.decisions.iter().rev().filter(|one| by_a_person(one)).filter_map(move |decision| {
-            let act = Review::read(&decision.fact)?.ok()?.act;
-            let version = about(decision, newest?)?;
+        let said = newest.map(|newest| that_stand(self.decisions, newest, by_a_person)).unwrap_or_default();
+        said.into_iter().rev().filter_map(|(decision, act, version)| {
             (act == Act::Approve).then_some((version, decision.by.person.as_deref()?))
         })
     }

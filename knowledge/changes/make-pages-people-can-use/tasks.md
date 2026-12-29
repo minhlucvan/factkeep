@@ -5,8 +5,8 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 ## 1. A new page
 
 - [x] 1.1 One window from each "New page", with the place, the templates and the alt key. `pnpm test`
-- [ ] 1.2 The words for an agent, the list of pages that it proposes, and the drafts, when the server can do that. `pnpm test`
-- [ ] 1.3 Kinds in the place of the templates. `pnpm test`
+- [x] 1.2 The words for an agent, the list of pages that it proposes, and the drafts, when the server can do that. `pnpm test`
+- [x] 1.3 Kinds in the place of the templates. `pnpm test`
 
 ## 2. The head of a page and what stands beside it
 
@@ -17,11 +17,11 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 
 ## 3. Comments and parts
 
-- [ ] 3.1 Threads below the properties and on marked words: answer, resolve, open again, ask somebody. `pnpm test`
-- [ ] 3.2 Parts in a text: a table, tasks, pages and tabs, from "/" and from "Add to this page". `pnpm test`
+- [x] 3.1 Threads below the properties and on marked words: answer, resolve, open again, ask somebody. `pnpm test`
+- [x] 3.2 Parts in a text: a table, tasks, pages and tabs, from "/" and from "Add to this page". `pnpm test`
 
 ## 4. All of it
 
-- [ ] 4.1 The walks for each part, light and dark and on a phone. `cargo test -p factkeep --test server -- --ignored walk`
-- [ ] 4.2 A folder that 0.1 made opens as before. `cargo test -p factkeep --test server`
+- [x] 4.1 The walks for each part, light and dark and on a phone. `cargo test -p factkeep --test server -- --ignored walk`
+- [x] 4.2 A folder that 0.1 made opens as before. `cargo test -p factkeep --test server`
 - [ ] 4.3 `cargo xtask verify`

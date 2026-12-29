@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { PluginLine, PluginList } from "../../client/shapes.ts";
+import type { PluginAsked, PluginLine, PluginList } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Setting } from "../../design/controls.tsx";
 import { Sign } from "../../design/signs.tsx";
@@ -8,9 +8,10 @@ import { Tile } from "../../design/tile.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { PLUGINS } from "../questions.ts";
-import { useAnswer } from "../using.tsx";
-import { ago, many, nameOf, placeName } from "../words.ts";
-import { pluginCard } from "./lines.ts";
+import { taskAddress } from "../journal/index.tsx";
+import { useAnswer, useSpace, useTelling } from "../using.tsx";
+import { ago, many, nameOf, placeName, plainTitle, sentence, whyOf } from "../words.ts";
+import { howEnded, pluginCard, whenAsks } from "./lines.ts";
 import { Way, type Goes } from "./way.tsx";
 
 /** What the team brought in, as cards. One that is pressed says what it may read, who used it, and where it runs. */
@@ -60,7 +61,7 @@ function OnePlugin({ line, onBack, onGo }: Goes & { line: PluginLine; onBack: ()
       <p>{card.says}</p>
       <Setting name="Connected" says={card.waits ? "A version waits for a yes. Read its files first." : "Only a version that a person said yes to answers"}>
         <span>{card.isOn ? "Yes" : "No"}</span>
-        <Way to="/plugins" onGo={onGo}>
+        <Way to={`/w/${line.key}`} onGo={onGo}>
           {card.waits ? "Read it and decide" : "See its files"}
         </Way>
       </Setting>
@@ -76,6 +77,70 @@ function OnePlugin({ line, onBack, onGo }: Goes & { line: PluginLine; onBack: ()
       <Setting name="Runs on" says="Only where a person allowed it">
         <span>{line.seen ? `The computer of ${nameOf(line.seen.by)}, ${ago(Date.parse(line.seen.at), Date.now())}` : "No computer yet"}</span>
       </Setting>
+      {!line.seen && card.isOn && (
+        <p className="soft small">
+          On the computer that should run it: <code>factkeep runner allow {line.key}</code>
+        </p>
+      )}
+      <ByItself line={line} onGo={onGo} />
+      <Questions all={line.last} name="Asked last" onGo={onGo} />
     </>
+  );
+}
+
+/** When it asks without anybody, how often it did today, and why it stopped. A new yes starts it again. */
+function ByItself({ line, onGo }: Goes & { line: PluginLine }) {
+  const space = useSpace();
+  const { say, tell } = useTelling();
+  const decides = space.me.role === "approve" || space.me.role === "manage";
+  const on = line.versions.find(({ state }) => state === "approved");
+  const again = async (version: number) => {
+    try {
+      await space.act("/v1/team/review", { key: line.key, saw: version, act: "approve", text: "" }, [PLUGINS]);
+      say({ says: "It asks by itself again." });
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  return Object.entries(line.triggers ?? {}).map(([name, { asked, most, stopped, last }]) => {
+    const how = on?.bundle?.triggers[name];
+    return (
+      <section key={name} aria-label={`Asks by itself: ${placeName(name)}`}>
+        <Setting name={stopped ? "Stopped asking by itself" : "Asks by itself"} says={`${how ? `${whenAsks(how)}. ` : ""}${asked} of ${most} times today`}>
+          {stopped?.by === "failures" && on && decides && <Button onClick={() => void again(on.version)}>Start it again</Button>}
+        </Setting>
+        {stopped && (
+          <p className="yellow" role="note">
+            <bdi>{sentence(stopped.why)}</bdi>
+            {stopped.by === "failures" && !decides && " It starts again when a person who may say yes allows it."}
+          </p>
+        )}
+        <Questions all={last} name={`Asked last by itself: ${placeName(name)}`} onGo={onGo} />
+      </section>
+    );
+  });
+}
+
+function Questions({ all, name, onGo }: Goes & { all: readonly PluginAsked[]; name: string }) {
+  if (!all.length) return null;
+  return (
+    <details>
+      <summary>{name}</summary>
+      <ul aria-label={name} className="plugin-asked">
+        {all.map((one) => (
+          <li key={one.task}>
+            <Way to={taskAddress(one.task)} onGo={onGo} isInText>
+              <bdi>{plainTitle(one.title)}</bdi>
+            </Way>{" "}
+            <span className="soft">{`${howEnded(one)}, ${nameOf(one.asked_by)}, ${ago(Date.parse(one.asked_at), Date.now())}`}</span>
+            {one.why && (
+              <p className="soft small">
+                <bdi>{one.why}</bdi>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
