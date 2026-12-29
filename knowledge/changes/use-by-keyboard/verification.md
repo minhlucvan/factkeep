@@ -37,8 +37,13 @@ FAIL  web keys: a second listener for the whole page takes letters from whoever 
 - All walks in Chrome but `walk::demo` and `five_thousand_pages…`, four at a time: 182 of 183 passed. `the_board_stands_with_ten_thousand_tasks` took 1,130 ms instead of 1,000 with three others beside it. Alone it passed 3 of 3.
 - The walks of `frame`, `graph` and `day` in Safari's engine: 23 of 38 passed, and the new one is among them. 14 cannot be judged, because our tool there does not give what a screen reader hears. `a_page_says_which_file_it_is` failed there before this change too.
 
+## Not explained
+
+`frame::the_way_back_leads_to_the_same_place` fails now and then on a busy computer, at `frame.rs:396` or `:411` as they are in the release before this change. The untouched release does it too: 4 of 36, and 9 of 36 with the change of the history, which may be chance. Alone it passed 3 of 3. In four pictures of it the way back had arrived and the list was there. We do not know why the walk does not see that.
+
 ## Not run
 
 - `cargo xtask verify`: the check of everything runs when the branches are joined.
 - Vietnamese and Japanese with a real input method, VoiceOver, and a real keyboard without Latin letters. The rules for them have only tests with invented presses.
+- The scenarios for areas, the box, the line at the foot, writing and looking. Nothing of them is built.
 - The setting that turns single letters off is not there yet (task 2.5). The listener already obeys it.

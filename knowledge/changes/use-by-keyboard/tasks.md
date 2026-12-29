@@ -5,22 +5,24 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 ## 1. One list
 
 - [x] 1.1 The list with its fields, read by the web app and the server, and the checks: no key twice at one place, each `call` is a route, each act that needs a yes is `careful`
-- [x] 1.2 One listener, and when it does nothing: writing, menus, letters that are put together, letters turned off. Six of the eight listeners move into it. Two belong to the text and say why
+- [x] 1.2 One listener, and when it does nothing: writing, menus, letters that are put together, letters turned off. Six listeners move into it. Three stay and say why
 - [x] 1.3 A check that refuses a listener outside of it without a reason
 - [x] 1.4 `?` works while the side list is hidden. First a walk that shows whether it does not
 
 ## 2. Begin, and one key
 
-- [ ] 2.1 `⌘K` with all that the page in front can do, each with its key
-- [ ] 2.2 Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
+- [ ] 2.1 `⌘K` and `?` open one box: what works here, what works anywhere, pages. After it closes, the keys work, and what was chosen does not read the box. No other place shows a key
+- [ ] 2.2 Areas, with `Tab` and arrows. **Needs the word of the owner about `Tab`,** because a walk holds the order of today. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
 - [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`
-- [ ] 2.5 The sheet behind `?` from the list, and the setting that turns letters off
+- [ ] 2.5 The setting that turns letters off. The sheet "Keys to know" goes, once the box says the same
+- [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
+- [ ] 2.7 `Space` to look, held or pressed
 
 ## 3. Chains
 
 - [ ] 3.1 `G`, `A`, `M` and `S`, with the hint, and all that ends an open chain
-- [ ] 3.2 The key that shows at the edge, and the one word about a key after the third use of a menu
+- [ ] 3.2 The line at the foot: what was done, `Z`, a key that does nothing, and the one word about a key after the third use of the mouse
 
 ## 4. Agents and the film
 

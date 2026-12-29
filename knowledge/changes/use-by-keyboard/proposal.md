@@ -20,14 +20,15 @@ A person climbs four steps, and each one is complete by itself. Nobody has to kn
 
 | Step | A person knows | And can |
 | --- | --- | --- |
-| 1. Begin | `⌘K`, arrows, `Enter`, `Esc` | do everything that the page in front can do, by its name |
-| 2. One key | the key that stands beside each name in `⌘K` and on buttons | move, open, comment, edit without a menu |
+| 1. Begin | `⌘K`, arrows, `Tab`, `Enter`, `Esc` | do everything that the page in front can do, by its name |
+| 2. One key | the key that stands beside each name in `⌘K` | move, open, comment, edit without a menu |
 | 3. Chains | two or three keys in a row, such as `G` `T` for Today, `A` `T` to add a task | go and add anywhere. After the first key, **a hint shows which keys can come next** |
 | 4. Repeat | `.` for the same again, and macros | do a whole round of work with one key |
 
-- **Chains and no modes.** A key means the same at each place. Who writes, writes. `Esc` leaves the text, and then the keys work.
-- **One list of commands.** The keys, `⌘K`, the hint, the menus, the sheet behind `?`, `factkeep` and what agents read come from it. A key that is not in the list does nothing.
-- **It answers each press at once:** the key shows at the edge, what it did is marked, and `Z` takes it back where that is possible.
+- **Writing or not, and one sees which.** Only a cursor in a text means writing, and the top says so. There is no other mode. `Esc` leaves the text, and then the keys work.
+- **A clean view.** No button and no list shows a key. Keys stand in `⌘K` and in the hint, and nowhere else.
+- **One list of commands.** The keys, `⌘K`, the hint, `factkeep` and what agents read come from it. `?` opens the same box as `⌘K`, so there is no second list of keys.
+- **Each press gets an answer:** one line at the foot says what was done and that `Z` takes it back, or that the key does nothing here.
 - **Macros** record commands and not presses, can be read as a list, and belong to one person. **A macro never gives a yes, sends a task, shares or deletes.** It stops there, and the person presses.
 - **Agents read the same list** as Markdown and JSON, with the call over MCP or in the terminal that does the same. The list gives nobody a right that they do not have.
 - **A film without a mouse.**
@@ -57,7 +58,9 @@ On 29 December 2026, to the question whether steps 1 to 3 go into 0.3 with singl
 2. **`Y` in Today decides with one press,** as in 0.2. `Z` takes it back, and a held key counts once.
 3. **Steps 1 to 3 are in 0.3.** `.` and macros wait for 0.4.
 
-How the hint, the marks in lists and `⌘K` look is designed first, as a page that one can play, and the owner sees it before it is built.
+How it looks and feels is designed first, as a page that one can play. **The owner has not said yes to that page yet.** Until then the hint, the line at the foot, the marks in lists and `⌘K` are not built. This plan already follows the page.
+
+**One thing in it needs the owner's word by itself:** `Tab` goes to the next area, and no more to the next button. The walk `the_keyboard_never_gets_lost` holds the order of today, so it would have to say something else. [Design](design.md#areas) says what makes up for it.
 
 ## Not in this change
 

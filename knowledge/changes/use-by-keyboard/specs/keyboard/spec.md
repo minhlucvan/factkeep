@@ -4,27 +4,87 @@
 
 ### Requirement: One list of commands
 
-The keys, the box to find, the hint, the menus and the list of keys SHALL come from one list. A key that the list does not name MUST do nothing.
+The keys, the box to find and the hint SHALL come from one list. A key that the list does not name MUST do nothing. No button and no list SHALL show a key.
 
 #### Scenario: The list of keys is right
 
 - **WHEN** a person presses `?`, with the side list shown or hidden
-- **THEN** each key that works at this place stands there with what it does, and no other
+- **THEN** the box to find opens, and each command that works at this place stands there with its key, and no other
 
 #### Scenario: Two commands want one key
 
 - **WHEN** two commands that can hold at one place have the same key, or one has a key that begins the chain of the other
 - **THEN** a check fails and names both
 
-### Requirement: A beginner needs four keys
+### Requirement: A beginner needs few keys
 
-A person SHALL be able to do each thing that the page in front can do with the box to find, the arrow keys, `Enter` and `Esc`. The box SHALL show the key of each command.
+A person SHALL be able to do each thing that the page in front can do with the box to find, the arrow keys, `Enter` and `Esc`. The box SHALL show first what works with the thing in front, then what works anywhere, then pages, and the key of each command.
 
 #### Scenario: Renaming a page without knowing its key
 
 - **GIVEN** a person on a page who may change it
 - **WHEN** they open the box, type "ren" and press `Enter`
 - **THEN** the name of the page can be written, and the box had shown the key for it
+
+#### Scenario: The keys work after the box
+
+- **WHEN** a person closes the box, with `Esc` or by choosing something that writes nothing
+- **THEN** the keyboard is back where it was or at what was chosen, and the next key does what the list says
+
+#### Scenario: What was chosen goes by itself
+
+- **GIVEN** a person who marked two pages and chose a place for them in the box
+- **WHEN** the box is closed and the pages move
+- **THEN** both pages are at that place
+
+### Requirement: Areas
+
+`Tab` SHALL go to the next area and `Tab` with Shift to the one before: the side list, the list, the open page. The arrow keys SHALL reach each control of an area. At the last area `Tab` MUST leave the app as in any page. In a text, a table, a drawing, a menu and a dialog these keys MUST keep their own use.
+
+#### Scenario: From the side list to the page and out
+
+- **GIVEN** a person at the side list, with an entry open beside a list
+- **WHEN** they press `Tab` three times
+- **THEN** they were at the list, then at the open page, and are then outside of the app
+
+#### Scenario: Nothing is out of reach
+
+- **WHEN** a person goes through an area with the arrow keys
+- **THEN** they come to each button, link and field that one can see there, and `Enter` presses it
+
+### Requirement: Each press gets an answer
+
+A line at the foot SHALL say what a command did, and that `Z` takes it back where it can. A letter that does nothing at this place SHALL be answered with that, and with the way to the box. A screen reader SHALL be told the same.
+
+#### Scenario: A key without a use
+
+- **WHEN** a person at Today presses a letter that no command has there
+- **THEN** nothing changes, and the line says so and names the box to find
+
+#### Scenario: A yes by mistake
+
+- **GIVEN** a person who typed "why" at Today, without a cursor in a text
+- **WHEN** the `y` gave a yes, and other keys after it did nothing
+- **THEN** the line still says what was approved, and `Z` takes it back
+
+### Requirement: Writing is seen and never lost
+
+The app SHALL be in one of two states: writing, when a cursor is in a text, or not. It SHALL say when someone writes, and how to end it. What was typed and not sent MUST stay when they end it.
+
+#### Scenario: Esc in a reason
+
+- **GIVEN** a person who said no and typed half of the reason
+- **WHEN** they press `Esc`, and then say no again
+- **THEN** the half is still there, and the app did not say that it was saved or sent
+
+### Requirement: Looking changes nothing
+
+While `Space` is held at an entry of a list, the app SHALL show what is in it, and close it when the key is let go. A short press SHALL leave it open. On a button, `Space` MUST press that button.
+
+#### Scenario: A look at the next one
+
+- **WHEN** a person presses `Space` for a moment, moves down, and presses it again
+- **THEN** they saw the first entry, then the second, and then the list, and nothing was marked as read or decided
 
 ### Requirement: Going, moving and doing
 
@@ -84,7 +144,7 @@ A key that is held down SHALL count as one press for each command that gives a y
 
 - **GIVEN** a person at Today with three things that wait
 - **WHEN** they hold down the key that gives a yes
-- **THEN** at most the first one is decided, and the other two wait until the key is let go and pressed again
+- **THEN** only the first one is decided, and the other two wait until the key is let go and pressed again
 
 ### Requirement: The same again
 
