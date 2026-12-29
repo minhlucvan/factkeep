@@ -25,12 +25,37 @@ test two_proposed_pages_that_nobody_approved::memory ... FAILED
 test result: FAILED. 14 passed; 16 failed; 15 ignored; 0 measured; 0 filtered out
 ```
 
+`cargo test -p factkeep-team --no-fail-fast --test past_day --test mandates --test taking_back`, for later, a day that is over and what a program 0.1 reads. This code was written beside its tests too. For this run these were switched off by hand: what is put aside, whose day it is, and the refusal that 0.1 reads.
+
+```text
+test a_mandate_that_settled_something::memory ... FAILED
+test it_comes_back::memory ... FAILED
+test something_is_put_aside::memory ... FAILED
+test the_day_before::memory ... FAILED
+test what_moves_stays_aside::memory ... FAILED
+test a_closed_page_is_not_in_the_day::memory ... FAILED
+test a_yes_is_taken_back::memory ... FAILED
+```
+
+Two of them were red because of real faults, with nothing switched off for them:
+
+- `a_mandate_that_settled_something`: what a mandate settled stands among the reviews, and the count left all reviews out. So the yes to a used mandate could be taken back.
+- `a_closed_page_is_not_in_the_day`, once the line for its switch was back: a fact below a closed page was counted in the day that is over.
+
+**Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
+
+- `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.
+- `cargo xtask check`, "page links": the reach of a yes and a day that is over went by the address of a link, which another page can have after a move. Both now ask which page is meant, and `a_changed_page_waits` moves the page.
+
 ## Green
 
 - `cargo test -p factkeep-team --test taking_back`: 30 passed, 0 failed, over memory and SQLite.
 - The tests of `factkeep-contract`, `factkeep-core`, `factkeep-team`, `factkeep-app` and `factkeep-review` together: 2231 passed, 0 failed.
 
+**With the server and the command line.** `cargo test -p factkeep-server -p factkeep`, with `taking_back` for this change: all green but the two of the last line below. The tests of `factkeep-contract`, `factkeep-core`, `factkeep-team`, `factkeep-app`, `factkeep-review` and `factkeep-mcp` together: 2307 passed, 0 failed. With `docs/openapi.json` written for one run, those two were green too, and the file was put back.
+
 ## Not run
 
-- The addresses, MCP and the command line (1.5)
 - The vault tests, which are ignored without their flag
+- `cargo xtask verify` as a whole
+- `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together

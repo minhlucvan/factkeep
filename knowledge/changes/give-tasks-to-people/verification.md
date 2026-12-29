@@ -37,14 +37,23 @@ test one_title_for_both::memory ... FAILED
 
 "A space from before" was green at its first run: it says that nothing changed for tasks of 0.1.
 
+**Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
+
+- `protocol::a_new_field_disturbs_nobody`: a program of now could not read the tasks of a server of 0.1, because `is` was missing there. It now reads them without it.
+- `tools::the_tools_are_short`: `push`, `assign` and `hold` took more of what every agent reads than their share. The limits stay as they were, and `page`, `until`, `pages`, `on` and `names` are in `docs/manual`.
+- `claim` over MCP did not pass on the new words of a task. The compiler named that.
+
 ## Green
 
 **2.1, 2.2 and 2.4.** All tests of `factkeep-contract`, `factkeep-core` and `factkeep-team`, over memory and SQLite: 1908 passed, 0 failed.
 
 **2.3 with all of the above.** The same, 1916 passed, 0 failed.
 
+**With the server and the command line.** `cargo test -p factkeep-server -p factkeep`, with `by_hand` for this change: all green but the two of the last line below. The tests of `factkeep-contract`, `factkeep-core`, `factkeep-team`, `factkeep-app`, `factkeep-review` and `factkeep-mcp` together: 2307 passed, 0 failed. With `docs/openapi.json` written for one run, those two were green too, and the file was put back.
+
 ## Not run
 
 - The tests over a vault, which are ignored by default
-- `cargo xtask verify`, `factkeep-server` and `factkeep`: they need a slot
 - "A space from before" uses tasks written by hand in the form of 0.1, not a folder that the program 0.1 made
+- `cargo xtask verify` as a whole
+- `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` are red until `docs/openapi.json` is written with `cargo xtask openapi`, where the branches come together
