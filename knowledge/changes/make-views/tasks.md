@@ -20,6 +20,8 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [ ] 3.3 Reading and working out with the rights of the reader. Failing tests first: another account, a hidden place, a kept answer, a past day. File: new `crates/app/src/views.rs`. Test: `cargo test -p factkeep-app --test views`
 - [ ] 3.4 **Stop.** Somebody who did not write 3.3 tries to see through a view what they may not read
 - [ ] 3.5 The doors: `view.guide`, `view.try`, `view.save`, `view.answer`, `view.approve`, `view.switch`, also over MCP. Test: `cargo test -p factkeep --test server views::`
+- [ ] 3.6 How a value went over time, after 3.3 and before 3.4. Failing tests first: every case in the design, each point against a past view, and never more than the history of a page shows. File: new `crates/core/src/views/over.rs`. Test: `cargo test -p factkeep-core views::over`
+- [ ] 3.7 "Only for me", after 3.5. Failing test first: nobody else sees it, and it says "Yours"
 
 ## 4. For people
 
