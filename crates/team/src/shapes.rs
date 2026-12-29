@@ -252,6 +252,9 @@ pub struct Line {
     /// The pages that came out of it. A draft stands here until a person puts it in its place.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub made: Vec<Dependency>,
+    /// Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub of_brief: bool,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,

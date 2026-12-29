@@ -106,6 +106,20 @@ pub(crate) struct Entry {
     made: Vec<Dependency>,
     /// The page where it stands, its own page, its last day, and what people did with it by hand.
     pub by_hand: Option<Box<ByHand>>,
+    /// If it belongs to a brief.
+    brief: Option<BriefPart>,
+    /// Whether its work asked for other tasks.
+    has_led_on: bool,
+}
+
+/// Which part of a brief a task is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BriefPart {
+    /// It suggests the pages, and is known as the brief.
+    Suggests,
+    Writes,
+    /// A person reads the drafts.
+    Reads,
 }
 
 /// What only a task has that a person placed, dated, opened, began or changed. Most have none of it.
@@ -611,7 +625,15 @@ impl Index {
         };
         let (outputs, made) =
             if is_asked_for { (task.outputs, Vec::new()) } else { (Vec::new(), task.outputs) };
+        let is_for_a_person = task.agent.as_ref().is_some_and(|name| is_below(name, "people"));
+        let brief = task.brief.map(|brief| match brief.from {
+            None => BriefPart::Suggests,
+            Some(_) if is_for_a_person => BriefPart::Reads,
+            Some(_) => BriefPart::Writes,
+        });
         let entry = Entry {
+            brief,
+            has_led_on: task.asked > 0,
             by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
             was_under,
             made,
@@ -765,7 +787,10 @@ impl Index {
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
-        let before = entry.after.iter().map(|key| (key, self.counts_as(key)));
+        // Drafts are read before anyone says yes to them, so whoever reads them waits only until they are written.
+        let reads = entry.brief == Some(BriefPart::Reads);
+        let state = |key| if reads { Some(&self.entry(key)?.state) } else { self.counts_as(key) };
+        let before = entry.after.iter().map(|key| (key, state(key)));
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
@@ -801,6 +826,7 @@ impl Index {
             changed: hand.and_then(|hand| hand.changed.clone()),
             by_words: hand.and_then(|hand| hand.by_words),
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
+            of_brief: entry.brief.is_some(),
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -826,6 +852,8 @@ impl Index {
             Stage::Claimed => TaskIs::InWork,
             Stage::Waiting => TaskIs::Waits,
             Stage::Done if !self.to_decide(entry).is_empty() => TaskIs::Waits,
+            // Its pages wait for the person who asked. When they have chosen, it has asked for other work.
+            Stage::Done if entry.brief == Some(BriefPart::Suggests) && !entry.has_led_on => TaskIs::Waits,
             Stage::Done => TaskIs::Done,
             Stage::Dropped => TaskIs::Dropped,
             Stage::Ready | Stage::Blocked => {
@@ -833,6 +861,19 @@ impl Index {
                 if begun { TaskIs::InWork } else { TaskIs::ToDo }
             }
         }
+    }
+
+    pub fn part_of_brief(&self, key: &Key) -> Option<BriefPart> {
+        self.entry(key)?.brief
+    }
+
+    /// The task that writes the pages of this brief, and the one of the person who reads them.
+    pub fn led_on_from(&self, key: &Key) -> [Option<Key>; 2] {
+        let find = |part| {
+            let mut all = self.below.get(key).into_iter().flatten().map(|(.., key)| key);
+            all.find(|key| self.part_of_brief(key) == Some(part)).cloned()
+        };
+        [find(BriefPart::Writes), find(BriefPart::Reads)]
     }
 
     /// The task that was opened as this page, and what it is called.

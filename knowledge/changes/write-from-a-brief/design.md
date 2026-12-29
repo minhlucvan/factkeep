@@ -8,6 +8,10 @@
 4. **A task for the person comes along:** to read the drafts. It comes after the writing.
 5. **What the agent does not know it asks in the draft,** as a thread that names the person.
 6. **Off is said before.** `quiet` is true if the server has not heard of the agent for more than 26 hours, or never.
+7. **The place must be there:** a page that the person may read, or an address with such pages below it. So a closed place and one that does not exist get the same answer. In a space without any page, the first one is made by hand.
+8. **Whoever reads the drafts does not wait for their yes.** The task of the person begins when the pages are written, unlike other work that comes after a task with a yes.
+9. **The task that writes hands in the chosen pages and nothing else:** no fact, no other page and no more tasks.
+10. **It is no task to move by hand.** Changing, writing and dropping go through the brief, so that both tasks stay together.
 
 ## Addresses
 

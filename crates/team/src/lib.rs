@@ -5,6 +5,7 @@
 
 mod artifact;
 mod asking;
+mod briefing;
 mod by_hand;
 mod claiming;
 mod control;

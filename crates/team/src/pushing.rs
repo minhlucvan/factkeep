@@ -260,6 +260,9 @@ impl<S: Store> Team<S> {
         }
         let is_on_trial = matches!(stands, Stands::Trial { .. });
         let push = &self.as_drafts(asked_for, holding.as_mut(), is_on_trial).await?;
+        if let Some(holding) = &holding {
+            Self::keeps_to_brief(holding, asked_for, push)?;
+        }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =

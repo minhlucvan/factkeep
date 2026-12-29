@@ -13,7 +13,7 @@ use factkeep_core::{OnlyPeople, holds};
 use crate::asking::{a_day, a_title, for_someone, too_long};
 use crate::claiming::{Holding, holder, needed};
 use crate::error::{Error, Moved};
-use crate::index::{Entry, Index};
+use crate::index::{BriefPart, Entry, Index};
 use crate::shapes::{
     AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
     OpenedTask, Role, TaskIs, Who,
@@ -493,6 +493,11 @@ impl<S: Store> Team<S> {
         if task.step.is_some() {
             return Err(Error::Invalid(format!(
                 "`{key}` is a step of a run: hand it in, give it to someone or skip it there"
+            )));
+        }
+        if self.index().part_of_brief(key).is_some_and(|part| part != BriefPart::Reads) {
+            return Err(Error::Invalid(format!(
+                "`{key}` belongs to a brief: change that, let it be written, or drop it there"
             )));
         }
         if task.under.is_some() || task.question.is_some() {

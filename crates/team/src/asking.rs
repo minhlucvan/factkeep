@@ -10,7 +10,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
-use crate::index::{below, is_below};
+use crate::briefing::{asks_for_nothing, only_suggests};
+use crate::index::{BriefPart, below, is_below};
 use crate::shapes::{Assign, Assigned, BoardLine, Held, NewTask, Who};
 use crate::team::{ROUNDS, Team, is_ours};
 
@@ -90,6 +91,12 @@ impl<S: Store> Team<S> {
                 Some(held) => Some(self.held(who, held).await?),
                 None => None,
             };
+            if let Some(held) = plan.as_ref().filter(|held| held.task.brief.is_some()) {
+                return Err(match self.index().part_of_brief(&held.key) {
+                    Some(BriefPart::Suggests) => only_suggests(&held.key),
+                    _ => asks_for_nothing(&held.key),
+                });
+            }
             let parent = plan.as_ref().map(|held| (&held.key, &held.task));
             let making = self.make(who, &ask.tasks, parent).await?;
             let (mut writes, mut expected) = (making.writes, making.expected);

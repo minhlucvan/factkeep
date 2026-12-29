@@ -314,7 +314,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Writes the one task that was made, after a change to it. `None` means that something moved.
-    async fn write_made(
+    pub(crate) async fn write_made(
         &self,
         who: &Who,
         making: Making,
