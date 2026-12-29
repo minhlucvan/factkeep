@@ -250,7 +250,7 @@ mod tests {
         assert_eq!((read.title.as_str(), read.kind), ("All of it", None));
     }
 
-    /// Scenario: page-parts: Headings can be tabs
+    /// Scenario: page-parts: A page with two tabs
     #[test]
     fn a_heading_with_the_mark_is_a_tab() {
         let line = |text: &str| match &parts(text)[0].kind {

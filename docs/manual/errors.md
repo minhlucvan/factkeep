@@ -9,6 +9,7 @@ A refusal has a `code` and a `message`. The message says what is wrong in this c
 | Code | What it means | What to do |
 | --- | --- | --- |
 | `invalid` | The call has a wrong form | Correct what the message names. The page of the tool has an example |
+| `does_not_fit` | A value is not what the kind of the page allows | Correct each value that `values` names, as `fits` says |
 | `not_found` | Nothing stands at this key | Look with `find` or `map` |
 | `exists` | You wrote it as new, but it is there | Read it, then change it with its version as `saw` |
 | `conflict` | Someone wrote a newer version, or something stands where you push a new page | Read it, put your change on it, and use its number. Never only raise `saw` |

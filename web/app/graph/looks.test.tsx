@@ -1,21 +1,24 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
+import app from "../../design/app.css?raw";
+import drawing from "../../design/drawing.css?raw";
 import { Dot, DOTS } from "../../design/drawing.tsx";
+import frame from "../../design/frame.css?raw";
+import more from "../../design/more.css?raw";
+import parts from "../../design/parts.css?raw";
+import shared from "../../design/shared.css?raw";
 import { coveredBy, NARROW } from "./covering.ts";
 import css from "./graph.css?raw";
 
-const SHEETS = import.meta.glob<string>(["../../design/*.css", "../**/*.css"], { query: "?raw", import: "default", eager: true });
-
 /// Scenario: web-graph: Opening the graph
-test("no other part of the app gives the dots a colour", () => {
-  const names = DOTS.flatMap((color) => /class="([^"]*)"/.exec(renderToStaticMarkup(<Dot color={color} />))![1]!.split(" "));
-  expect(Object.keys(SHEETS).length).toBeGreaterThan(5);
-  for (const name of new Set(names)) {
-    // The styles of a part stay when a person goes on, so a rule for the same name anywhere would win or lose by chance.
-    const sheets = Object.entries(SHEETS).filter(([, sheet]) => new RegExp(`(^|[\\s,}(])\\.${name}(?![\\w-])[^{}]*\\{[^}]*background`, "m").test(sheet) || new RegExp(`^\\.${name}(?![\\w-])[^{}]*\\{[^}]*--dot`, "m").test(sheet));
-    expect(sheets.map(([path]) => path), name).toEqual(["../../design/drawing.css"]);
-  }
+test("a dot has a name of its own, and its colour comes from there alone", () => {
+  // The styles of a page stay when a person goes on to the graph, and they have a `.dot` that is always green.
+  for (const color of DOTS) expect(renderToStaticMarkup(<Dot color={color} />)).toContain(`class="drawn-dot dot-${color}"`);
+  expect(/^\.drawn-dot \{[^}]*\}/m.exec(drawing)?.[0]).toContain("background: var(--dot);");
+  for (const color of DOTS) expect(drawing).toContain(`.dot-${color} { --dot: var(--dot-${color}); }`);
+  for (const sheet of [app, frame, more, parts, shared]) expect(sheet).not.toContain("drawn-dot");
+  expect(/\.drawn-dot \{[^}]*\}/.exec(css)?.[0]).not.toContain("background");
 });
 
 /// Scenario: web-graph: Someone without a mouse or without the picture

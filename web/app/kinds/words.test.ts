@@ -48,7 +48,7 @@ test("the question names the words of the sentence as they stand", () => {
   expect(asked).toContain("s-1");
 });
 
-test("each kind says where it comes from", () => {
+test("each kind says who brought it", () => {
   expect(fromWords("factkeep")).toBe("Comes with Factkeep");
   expect(fromWords({ plugin: "plugins/calendar" })).toBe("From the plugin Calendar");
   expect(fromWords({ set: "An agency" })).toBe("From the set An agency");

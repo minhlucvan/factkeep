@@ -282,14 +282,11 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.go(made.as_str().unwrap(), &at("Coffee list"));
 
     // The others begin with something in them.
-    for (name, wanted) in [
-        ("Decision", "What would change our mind"),
-        ("How we do it", "What often goes wrong"),
-        ("Meeting notes", "What we talked about"),
-    ] {
+    for (name, wanted) in [("Decision", "What would change our mind"), ("Project", "Done means")] {
         tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
         tab.run(&format!("{opens}.click()"));
-        tab.until(&format!("({window}).includes('begin with')"));
+        // The kinds come a moment after the window.
+        tab.until(&format!("({window}).includes('begin with') && ({window}).includes('{name}')"));
         picture(&mut tab, "new-page");
         tab.run(&press(name));
         tab.until(&format!(
@@ -297,14 +294,9 @@ fn work_that_follows_a_page_starts_from_three_places() {
         ));
         picture(&mut tab, name);
     }
-    assert_eq!(
-        tab.run("document.querySelector('#main').innerText.includes('Date')"),
-        true,
-        "a meeting has its day"
-    );
     tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
     tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({window}).includes('Collection')"));
+    tab.until(&format!("({window}).includes('A list or a board')"));
     // It knows the place, and a person can choose another one. Escape closes only the menu.
     tab.run("document.querySelector('.goes .chip').click()");
     tab.until("(document.querySelector('.menu')?.innerText ?? '').includes('Spaces, on its own')");
@@ -313,11 +305,11 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.until("!document.querySelector('.menu') && document.querySelector('.dialog')");
     // Nothing is offered that does nothing yet: the app cannot take a file.
     assert_eq!(tab.run(&format!("({window}).includes('A file')")), false);
-    tab.run(&press("Collection"));
-    tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
-    let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";
-    assert_eq!(tab.run(shown), json!(["Table"]));
-    picture(&mut tab, "Collection");
+    // The kinds of the space take the place of the templates of before.
+    assert_eq!(tab.run(&format!("({window}).includes('Collection')")), false);
+    tab.run(&press("Tasks"));
+    tab.until(&format!("{is_in_title} && document.querySelector('#doc')?.innerText.includes('Tasks')"));
+    picture(&mut tab, "Tasks");
 
     // In the box to find, where it stands first. Enter there goes to it, and only the next one starts it.
     tab.browser.press(&["Mod+k"]);
