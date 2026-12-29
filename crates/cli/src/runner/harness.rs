@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{FileRef, Harness, Key, Version};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::Uses;
 use factkeep_team::workspace::From;
@@ -108,18 +108,34 @@ impl Harnessed {
             let more = if is_allowed { String::new() } else { format!(", and then {allow}") };
             return Ok(Err(format!("no version of `{bundle}` is approved: a person must approve it{more}")));
         };
-        let Some(allowed) = rules.allows(bundle, &files) else {
+        if rules.allows(bundle, &files).is_none() {
             return Ok(Err(format!(
                 "the approved version of `{bundle}` may not run on this computer yet. Read what is in it, and {allow}"
             )));
-        };
+        }
         let harness = match rules::bundle_of(office, bundle, &files) {
             Ok(found) => found.harness,
             Err(problem) if problem.code == "invalid" => return Ok(Err(problem.message)),
             Err(problem) => return Err(problem),
         };
         let Some(harness) = harness else { return Ok(Err(format!("`{bundle}` has no harness"))) };
+        Self::of(rules, file, name, counted, from, (&files, version, harness))
+    }
 
+    /// The same with these files of its harness, whether a person approved them or not. Only the walls are tried with that.
+    pub fn of(
+        rules: &Rules,
+        file: &Path,
+        name: &Key,
+        counted: &str,
+        from: &From,
+        (files, version, harness): (&BTreeMap<String, FileRef>, Version, Harness),
+    ) -> Result<Result<Self, String>, Problem> {
+        let Some(start) = rules.agents.get(name) else { return Ok(Err(missing(name, file, "harness"))) };
+        let Some(bundle) = &start.harness else { return Ok(Err(missing(name, file, "harness"))) };
+        let Some(allowed) = rules.allows(bundle, files) else {
+            return Ok(Err(format!("these files of `{bundle}` may not run on this computer")));
+        };
         let Start { programs, model, model_at, key, tokens_per_day, .. } = start;
         let (Some(first), Some(model), Some(model_at), Some(key), Some(limit)) =
             (programs.first(), model, model_at, key, tokens_per_day)

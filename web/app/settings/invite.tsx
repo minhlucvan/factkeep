@@ -1,15 +1,15 @@
 import { useState } from "react";
 
-import type { KeyMade } from "../../client/shapes.ts";
+import type { KeyMade, Offered } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { Setting } from "../../design/controls.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Secret } from "../../design/secret.tsx";
 import { ADMIN, keyOfPerson, useEveryone, type One } from "../people/index.tsx";
-import { AT_WORK, MEMBERS, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, MEMBERS, OFFERED, TODAY } from "../questions.ts";
 import { agentLine } from "./lines.ts";
-import { useSpace, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
 
 /** Someone new, whoever it is, in one window: a person, an agent that is still to be described, or one that is there. */
@@ -42,6 +42,7 @@ export function Invite({ onClose }: { onClose: () => void }) {
           </Button>
         )}
       </Setting>
+      {canPrepare && <Offers onClose={onClose} />}
       <Setting name="An agent" says={canPrepare ? "Say what it is for. You read its handbook before it begins." : "admin prepares it. For that, admin has to be in the team, and you need the right to approve."}>
         {canPrepare && <Button onClick={() => setAsks("agent")}>Describe it</Button>}
       </Setting>
@@ -50,6 +51,31 @@ export function Invite({ onClose }: { onClose: () => void }) {
       </Setting>
     </Dialog>
   );
+}
+
+/** The agents that come with the program. admin came with the space. Whoever takes one reads its handbook next. */
+function Offers({ onClose }: { onClose: () => void }) {
+  const space = useSpace();
+  const { all } = useEveryone();
+  const { tell } = useTelling();
+  const { go } = useGoing();
+  const offers = useAnswer<Offered>(OFFERED).value?.offers ?? [];
+  const take = async (offer: string) => {
+    try {
+      const { key } = await space.act<{ key: string }>("/api/offered/take", { offer, name: offer }, [AT_WORK, AGENTS, TODAY]);
+      onClose();
+      go(`/w/${key}`);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  return offers
+    .filter(({ name }) => `agents/${name}` !== ADMIN && !all?.some((one) => one.name === `agents/${name}`))
+    .map(({ name, about }) => (
+      <Setting key={name} name={`A ${name}`} says={`${about}.`}>
+        <Button onClick={() => void take(name)}>Read its handbook</Button>
+      </Setting>
+    ));
 }
 
 function NewAgent({ onClose, hasAdmin }: { onClose: () => void; hasAdmin: boolean }) {

@@ -1,0 +1,47 @@
+.set-up-agent .steps {
+  margin: 18px 0;
+}
+.set-up-agent .paste {
+  overflow-wrap: anywhere;
+}
+.set-up-agent dl {
+  margin: 8px 0 12px;
+}
+.set-up-agent dl > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.set-up-agent dt {
+  color: var(--soft);
+}
+.set-up-agent dd {
+  margin: 0;
+}
+.set-up-agent a:not(.button) {
+  display: inline-block;
+  padding-block: 3px;
+  color: inherit;
+}
+.set-up-agent .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.set-up-agent .words h2 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+.set-up-agent .words ul {
+  margin: 4px 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+@media (max-width: 480px) {
+  .set-up-agent dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

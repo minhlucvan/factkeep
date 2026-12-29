@@ -72,6 +72,7 @@ One word for each thing, in code, specs and talk.
 | Record of a tip | How many judged tasks used it, and how many of them it helped. It is counted, never written. Say "record" alone only for a version of a fact | score, rating |
 | Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
 | admin | The first agent of a space, `agents/admin`. It brings the folder in and prepares the others. It approves nothing | root, owner |
+| Offer | An agent that comes with the program, as a folder. Whoever takes it gets an ordinary agent, and a newer program changes nothing in it | template, preset |
 | Handbook | The `AGENTS.md` in the folder of an agent: its role, how it works, and what it asks first. The pages below `handbook/` are the handbook of the space, and hold for everyone | prompt, persona |
 | Place of an agent | Whether it only sees or also writes, and whether it has a window of its own. The file `agent.toml` says it. Say "place" alone only for a place in an artifact | permission |
 | Helper | A window or program that does the work of an agent without a window of its own, beside another one | subagent |

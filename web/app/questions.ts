@@ -9,6 +9,8 @@ export const AGENTS = "/v1/team/agents {}";
 export const BRIEFS = "/v1/briefs";
 export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
+export const OFFERED = "/api/offered";
+export const setupOf = (agent: string): string => `/api/agents/setup?${new URLSearchParams({ agent })}`;
 /** The folders on computers of which something comes in, each with its rule. */
 export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";

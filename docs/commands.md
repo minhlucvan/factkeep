@@ -468,6 +468,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. `factkeep runner check` tries the wall around such agents. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
+| `factkeep runner setup` | [Sets up a Mac](deepagent.md#turn-it-on) for an agent that works by itself, such as `factkeep runner setup agents/admin`. It asks four questions in your own terminal, and with `--computer` you name this Mac. Only for a person, and only on a Mac |
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent` | [Writes to an agent](#agent) that runs by itself, stops it, or shows what it does |
 | `factkeep agent pull` | Makes a folder with the newest version of an agent that a person approved |
@@ -623,6 +624,7 @@ A person writes to an agent that [runs by itself](#runner). Its page needs `runs
 
 | Command | What it does |
 | --- | --- |
+| `factkeep agent take` | Takes an agent that comes with the program: `admin`, `researcher`, `writer` or `builder`. With `--as` it gets another name. Its handbook then waits for a yes |
 | `factkeep agent say` | Writes to it. It hears this when its turn is over. With `--now` it stops its turn, hears this at once, and keeps its task |
 | `factkeep agent talk` | Shows what was said, the answers, and whether it is stopped |
 | `factkeep agent work` | Shows what it does right now. Nobody stores this |

@@ -278,6 +278,21 @@ Examples:
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
     },
+    /// Set up this Mac for an agent that works by itself. It asks you four things here. Only for a person
+    #[command(after_help = "\
+Example:
+  factkeep runner setup agents/admin https://facts.example.com
+It asks whether the pages may go to the model, whether it may download the harness, for your key, and for the limit of a
+day. The key stays on this computer. Nothing works before you say yes to the agent in the app.")]
+    Setup {
+        #[arg(value_parser = Key::parse)]
+        agent: Key,
+        /// The address of your space. Without it, the one that this computer is logged in to
+        address: Option<String>,
+        /// A name for this computer, which only you and those who manage the server see
+        #[arg(long, value_name = "NAME")]
+        computer: Option<String>,
+    },
     /// Try the wall around each agent with a harness, without starting it
     Check,
     /// Turn on an agent on this computer that was turned off, or that stopped by itself
@@ -736,6 +751,19 @@ pub enum AgentCommand {
         /// The folder to make. Without it, one with the name of the agent
         #[arg(long, value_name = "FOLDER")]
         into: Option<PathBuf>,
+    },
+    /// Take an agent that comes with this program: admin, researcher, writer or builder
+    #[command(after_help = "\
+Examples:
+  factkeep agent take researcher
+  factkeep agent take researcher --as scout
+Its handbook then waits for a yes, and you can change every word of it.")]
+    Take {
+        /// Which one
+        offer: String,
+        /// What it is called here: `scout` means agents/scout. Without it, as it comes
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
     },
     /// Write to an agent that a harness runs. It answers below: see `agent talk`
     #[command(after_help = "\

@@ -84,7 +84,7 @@ Before the first agent runs with `dsh`, a person SHALL have given a key and a li
 - **THEN** no request to the server, no page and no log has it
 
 ### Requirement: One command sets up the computer
-A person SHALL set up a Mac for an agent with one command, which asks for each thing in its own terminal. It MUST change nothing on that computer before the first yes there, and MUST NOT take an answer from an agent.
+A person SHALL set up a Mac for an agent with one command, which asks for each thing in its own terminal. Apart from the login that the person let in, it MUST change nothing on that computer before the first yes there, and MUST NOT take an answer from an agent.
 
 #### Scenario: The questions
 - **WHEN** a person runs the command on a Mac that is let in

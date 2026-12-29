@@ -2468,6 +2468,7 @@ async function journey(step) {
   await step("admin shows a code, and the person lets it in", async () => {
     const { page: where, code } = await go("paste", { window: "admin", text: start });
     await load(inside(where));
+    if (!codeBox()) await click("Let it work in a window of my own");
     type(await until("the box", codeBox), code);
     await click("Go on");
     await click("Yes, let it in");

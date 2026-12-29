@@ -12,7 +12,7 @@ export type Stage = "typing" | "asked" | "in" | "refused";
 
 /** Takes the code that a computer shows, and says which computer it is. Only the second press lets it in. The page never
  * shows a code by itself: whoever types it has seen that computer, and so nobody lets in the one of a stranger. */
-export function LetIn({ onStage }: { onStage: (stage: Stage) => void }) {
+export function LetIn({ onStage, by = "agent" }: { onStage: (stage: Stage) => void; by?: "agent" | "terminal" }) {
   const space = useSpace();
   const own = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
@@ -70,7 +70,7 @@ export function LetIn({ onStage }: { onStage: (stage: Stage) => void }) {
         <>
           <p ref={words} tabIndex={-1}>
             {computer ? <>A computer that calls itself “<bdi>{computer}</bdi>” asks to come in. </> : "A computer without a name asks to come in. "}
-            Did your own agent show you this code just now?
+            {by === "terminal" ? "Did your own Terminal show you this code just now?" : "Did your own agent show you this code just now?"}
           </p>
           <p className="paste">{code.toUpperCase()}</p>
           <p className="soft small">For 90 days it could read everything here, suggest changes and take tasks. It can never say yes. If someone sent you the code, say no.</p>
@@ -84,7 +84,7 @@ export function LetIn({ onStage }: { onStage: (stage: Stage) => void }) {
           </div>
         </>
       ) : stage === "in" ? (
-        <p ref={words} tabIndex={-1}>The computer is in. Your agent goes on by itself.</p>
+        <p ref={words} tabIndex={-1}>{by === "terminal" ? "The computer is in. Go on in Terminal." : "The computer is in. Your agent goes on by itself."}</p>
       ) : (
         <form
           onSubmit={(event) => {

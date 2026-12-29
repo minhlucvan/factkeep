@@ -23,6 +23,7 @@ import { followed } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
 import { DeepAgent } from "./deep.tsx";
+import { SetUp } from "./set-up.tsx";
 import { useHarnessed, type BroughtPage, type Harnessed } from "../harness/index.ts";
 import { madeIn, withoutWho } from "./made.ts";
 import { worksFor } from "./turn.ts";
@@ -40,6 +41,11 @@ const ACTS = 50;
 
 /** One agent, in the order of the approved design: how it stands, its handbook, and below that how it works here. */
 export function Agent({ name, query }: { name: string; query: URLSearchParams }) {
+  const setup = query.get("setup");
+  return setup === null ? <OneAgent name={name} query={query} /> : <SetUp key={name} agent={name} part={setup} />;
+}
+
+function OneAgent({ name, query }: { name: string; query: URLSearchParams }) {
   const { all, hasAdmin, why } = useEveryone();
   const { agents, isKnown } = useHarnessed();
   const one = all?.find((it) => it.name === name);

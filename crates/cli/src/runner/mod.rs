@@ -12,6 +12,7 @@ pub mod proxy;
 mod rules;
 mod script;
 mod session;
+mod setup;
 mod shift;
 mod staff;
 pub mod trial;
@@ -63,6 +64,9 @@ pub fn run(
     match command {
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
+        }
+        Some(RunnerCommand::Setup { agent, address, computer }) => {
+            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref())
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
