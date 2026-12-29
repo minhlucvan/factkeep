@@ -28,7 +28,7 @@ Choose **Make steps out of it** in the menu with three dots. The steps stand abo
 
 ## 3. Start
 
-Press "Start" and say in one line what it is, such as "Release 14". This work gets a page of its own, which lies below the page "Work: How we release", if your page is called "How we release". [Find](find.md) starts work too: type its title there, such as "release 15".
+Press "Start" and say in one line what it is, such as "Release 14". This work gets a page of its own, which lies below the page "Work: How we release", if your page is called "How we release". [Search](find.md) starts work too: type its title there, such as "release 15".
 
 ## 4. Watch it, or do nothing
 

@@ -110,7 +110,7 @@ const codeBox = () => one("#main .let-in input");
 /** The box in which a person looks for a page, and what it stands in. */
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
-const lookedFor = async (words) => { await click(/^Find/); type(await until("the box", findBox), words); };
+const lookedFor = async (words) => { await click(/^Search/); type(await until("the box", findBox), words); };
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -1534,8 +1534,8 @@ async function look(step) {
     const middle = () => one("#side .mid");
     const entries = () => all("#side :is(h2, a, .nav)").filter((it) => it.checkVisibility()).map((it) => it.textContent.trim().replace(/^Today.*$/, "Today").replace(/^Trash.*$/, "Trash"));
     // Which places are open differs, and so do the pages in them.
-    const own = () => entries().filter((it) => /^(acme|Find⌘K|New page|Today|Graph|Spaces|Company|Handbook|Policies|Mandates|Team|Members|Tasks|Journal|Trash)$/.test(it)).join();
-    const wanted = "acme,Find⌘K,New page,Today,Graph,Spaces,Company,Handbook,Policies,Mandates,Team,Members,Tasks,Journal,Trash";
+    const own = () => entries().filter((it) => /^(acme|Search⌘K|New page|Today|Graph|Spaces|Company|Handbook|Policies|Mandates|Team|Members|Tasks|Journal|Trash)$/.test(it)).join();
+    const wanted = "acme,Search⌘K,New page,Today,Graph,Spaces,Company,Handbook,Policies,Mandates,Team,Members,Tasks,Journal,Trash";
     for (const path of ["/today", "/w/agents/buyer", "/start", "/agents", "/tips", "/activity", "/trust"]) {
       await load(path);
       for (const height of ["900px", "500px", "300px"]) {
