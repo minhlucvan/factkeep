@@ -9,6 +9,7 @@ mod fields;
 mod fitting;
 mod fixed;
 mod folder;
+mod formula;
 mod found;
 mod gates;
 mod hints;
@@ -75,6 +76,9 @@ pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
+};
+pub use formula::{
+    Added, Exact, Formula, Got, Lack, Moment, Worked, added, formula_circle, work_out, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};

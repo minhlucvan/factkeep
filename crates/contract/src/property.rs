@@ -101,6 +101,22 @@ impl Means {
     }
 }
 
+/// How the values of many pages become one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AddUp {
+    /// How many pages there are.
+    Count,
+    /// All together.
+    Sum,
+    /// The sum, divided by how many pages have a value.
+    Average,
+    /// The smallest number, or the first day.
+    Smallest,
+    /// The largest number, or the last day.
+    Largest,
+}
+
 /// One value to choose.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

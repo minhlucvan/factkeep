@@ -9,7 +9,7 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 
 ## 2. The data
 
-- [ ] 2.1 A formula: reading, working out, units, missing values, circles. Failing test first, also with random formulas. File: new `crates/core/src/formula.rs`. Test: `cargo test -p factkeep-core formula`
+- [x] 2.1 A formula: reading, working out, units, missing values, circles. Failing test first, also with random formulas. File: new `crates/core/src/formula.rs`. Test: `cargo test -p factkeep-core formula`
 - [ ] 2.2 Worked-out properties in a kind, and refused by hand at every way in. Files: `crates/contract/src/property.rs`, `crates/core/src/page_kinds.rs`. Test: `cargo test -p factkeep --test server computed::`
 - [ ] 2.3 The index keeps a copy, and rules see a change. Files: `crates/server/src/index`, `crates/core/src/kind_rules.rs`. Test: `cargo test -p factkeep-team --test kind_rules`
 

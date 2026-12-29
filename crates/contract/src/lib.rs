@@ -66,7 +66,7 @@ pub use message::{Halt, Heard, Message, Saying};
 pub use page_kind::{KindRule, PageKind, Sentence, Then, When, Whom, beginning_of, kind_of_beginning};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
-pub use property::{Choice, Means, Property};
+pub use property::{AddUp, Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};

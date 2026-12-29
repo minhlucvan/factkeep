@@ -134,11 +134,145 @@ formula = "Stock * Germination / 100"
 unit = "g"
 ```
 
-- A formula has names, numbers, `+ - * /`, brackets, `round`, `min`, `max` and `if … then … else`. No loops, no text magic. It always ends.
+- **A formula has** names, numbers, days, words in quotes, `yes` and `no`, `+ - * /`, brackets, `= != < <= > >=`, `and`, `or`, `not`, `if … then … else`, and `round`, `min`, `max`, `empty`, `hours`, `minutes`. No loops, no text magic. It always ends.
 - **It is never written into the page.** It is worked out when it is asked for, and the index keeps a copy. So nothing old can be left standing, and no version is made by it.
 - **An empty value is not zero.** If a part is missing, the result is empty and says what is missing.
 - It may use another worked-out property, but never in a circle.
 - A past view works it out from the values of that day.
+
+The five companies below settled the rest.
+
+### Five companies, written before the code
+
+All are invented. The test `five_companies` in `crates/core/src/formula/tests.rs` works out each formula and each check here.
+
+**1. A tea shop.** A Sale leads to a Product.
+
+```toml
+# types/product
+[property.Sold]
+from = { kind = "sale", through = "Product", how = "sum", field = "Count", only = [{ property = "State", test = "is", value = "Sent" }] }
+[property.Left]
+formula = "Delivered - Sold"
+[property.Margin]
+formula = "round((Price - Cost) / Price * 100, 1)"
+unit = "%"
+
+[[check]]
+words = "The price is not below the cost."
+holds = "Price >= Cost"
+```
+
+**2. An agency.** Hours and an Invoice lead to a Project.
+
+```toml
+# types/hours
+[property.Amount]
+formula = "Time * Rate"                 # h times EUR/h is EUR
+# types/project
+[property.Used]
+from = { kind = "hours", through = "Project", how = "sum", field = "Amount" }
+[property.Budget left]
+formula = "Budget - Used"
+# types/invoice
+[property.Due]
+formula = "Sent on + 30"
+
+[[check]]                               # of an invoice
+words = "Whoever asks for the money does not approve it."
+holds = "Approved by != Asked by"
+```
+
+**3. A clinic desk.** A Visit leads to a Patient.
+
+```toml
+# types/visit
+[property.Length]
+formula = "minutes(Ends - Begins)"
+# types/patient
+[property.Last visit]
+from = { kind = "visit", through = "Patient", how = "largest", field = "Begins", only = [{ property = "State", test = "is", value = "Took place" }] }
+[property.Next check]
+formula = "Last visit + Weeks between * 7"
+
+[[check]]                               # of a visit
+words = "A visit ends after it begins."
+holds = "Ends > Begins"
+[[check]]
+words = "A visit that took place says who was the doctor."
+holds = "State != \"Took place\" or not empty(Doctor)"
+```
+
+**4. A workshop for furniture.** A Part leads to an Order.
+
+```toml
+# types/part
+[property.Cost]
+formula = "Count * Price"
+# types/order
+[property.Parts]
+from = { kind = "part", through = "Order", how = "sum", field = "Cost" }
+[property.Total]
+formula = "round((Parts + Work * Rate) * (100 + Tax) / 100, 2)"
+
+[[check]]                               # of an order
+words = "The day of delivery is not before the order."
+holds = "Delivery >= Ordered"
+```
+
+**5. A small software team.** A Bug and an Outage lead to a Service.
+
+```toml
+# types/outage
+[property.Lasted]
+formula = "hours(Over - Began)"
+# types/service
+[property.Open bugs]
+from = { kind = "bug", through = "Service", how = "count", only = [{ property = "State", test = "is_not", value = "Done" }] }
+[property.Down]
+from = { kind = "outage", through = "Service", how = "sum", field = "Lasted" }
+[property.Health]
+formula = "if Down > Promised or Open bugs > 10 then \"Look at it\" else \"Good\""
+
+[[check]]                               # of a bug
+words = "A bug that is done names the release."
+holds = "State != \"Done\" or not empty(Release)"
+```
+
+### What changed because of them
+
+| Needed by | The plan could not | Now |
+| --- | --- | --- |
+| Agency, clinic, workshop, software team | Reckon with days, though the first example of a check does | A day minus a day is a number of days, and a day plus a number is a day. With times it is exact to the minute, and `hours` and `minutes` turn it into a number of them |
+| Shop, clinic, software team | Add up only some of the pages | `from` has `only`, with the conditions of a table |
+| Clinic, software team | Say "if this, then that must be there" | Words in quotes, `=`, `and`, `or`, `not` and `empty(…)` |
+| Agency | Ask that two people are not the same | `=` and `!=` also for people |
+| Agency, workshop | Say what a unit times a unit is | See below |
+
+**No formula needs a script.** Each of the five has what it needs with these changes.
+
+### What cannot be said, and what one does instead
+
+| Cannot be said | Who would like it | Instead, and why |
+| --- | --- | --- |
+| A value of the page that this one leads to, such as `Product.Price` | Shop, agency, workshop | The price stands on the sale, as it was agreed. A price that is looked up would change every old invoice on the day of a new price list. If a team wants it for something that is no price, this is the first thing to add |
+| Today, such as "late" | Agency, clinic, workshop | A view asks for the days before today, and a rule waits for a day. A value that changes at midnight, though nobody wrote, has no change that caused it, and the kept copy would be wrong |
+| A check over other pages, such as "never sell more than there is" | Shop | A rule: "When Left falls below 0, make a task". Two people can sell at the same time, so a refusal would promise what it cannot hold |
+| A sum over parts that have parts themselves | Workshop | A sum for each level. The property would use itself, and we refuse that as a circle |
+| Holidays and working days, money of two countries | Clinic, agency | Not with a formula. A rate of exchange stands on the page, with its day |
+
+### Numbers, units, and what is missing
+
+- **Numbers are fractions of whole numbers,** so `1 / 3 * 3` is 1. Only what people read is rounded, to at most 10 places, and it says so. `round` goes away from zero at a half, as invoices do. A number with more than about 38 digits gives an empty value with the reason, and never a wrong one.
+- **`+`, `-`, comparing, `min`, `max` and the two sides of an `if` need the same unit.** A number written in the formula takes the unit of the other side. `*` and `/` work out the unit: h times EUR/h is EUR. `%` counts as no unit once it is multiplied or divided. Nothing is converted: g and kg are two units, and the answer names both.
+- **A formula whose unit is not the one of its property is refused when it is written,** and not when somebody reads it. A formula without any unit, such as `Pieces * 12`, takes the one of its property, because nobody can say that it is wrong.
+- **A sum over no pages is 0,** because nothing was sold. **A sum over pages of which none has a value is empty.** If some have none, the sum says how many, and so does each value that is worked out from it. Smallest, largest and average of no pages are empty.
+- **A check with something missing refuses nothing.** Who wants the value to be there says so with "needed", or with `empty`.
+- **A check names only what stands on its own page,** and no sum over other pages. Else a write to one page could break another.
+
+### How it is stored
+
+A formula is written with the names that people see. Stored, each name is the id of its property in braces, as in `{p-1} * {p-2} / 100`, so it goes on after a new name. A name with a sign or a word of the formula in it stands in square brackets: `[Cost/h]`, `[Time and place]`.
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 

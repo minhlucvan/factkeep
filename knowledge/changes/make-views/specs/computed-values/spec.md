@@ -23,6 +23,39 @@ A property SHALL be able to have a formula of other properties of the same page,
 - **WHEN** Germination is empty
 - **THEN** Good is empty and says that Germination is missing, and it is never zero
 
+#### Scenario: Only some of the pages
+- **GIVEN** Sold adds up the Count of the sales that are Sent
+- **WHEN** a sale is Open
+- **THEN** it is not in Sold, and it is there as soon as it is Sent
+
+#### Scenario: Some pages say nothing
+- **WHEN** one of four batches has no Weight
+- **THEN** the sum says that 1 page has none, and so does each value that is worked out from the sum
+- **AND** a sum of which no page has a value is empty, and a sum over no pages is 0
+
+### Requirement: Worked-out numbers are exact and keep their units
+A formula SHALL be worked out without rounding, and only `round` and what people read is rounded. It MUST never add or compare two units, and never convert one.
+
+#### Scenario: Thirds
+- **WHEN** a formula is `1 / 3 * 3`
+- **THEN** it is 1
+
+#### Scenario: Two units
+- **WHEN** a formula adds Stock in g and Price in EUR
+- **THEN** it is refused when it is written, and the answer names g and EUR
+
+#### Scenario: A unit times a unit
+- **WHEN** Time in h is multiplied with Rate in EUR/h
+- **THEN** the value is in EUR
+
+#### Scenario: Days
+- **WHEN** a visit begins on 2026-02-06 14:30 and ends on 2026-02-06 15:15
+- **THEN** `minutes(Ends - Begins)` is 45 min
+
+#### Scenario: A property gets another name
+- **WHEN** Stock is called In store from now on
+- **THEN** the formula goes on, and people read In store in it
+
 ### Requirement: A formula always ends and never goes in a circle
 A formula MUST have only the signs and words that the guide names. A circle SHALL be refused when it is written.
 
@@ -30,9 +63,17 @@ A formula MUST have only the signs and words that the guide names. A circle SHAL
 - **WHEN** Good would use Left, and Left uses Good
 - **THEN** it is refused, and the answer names both
 
+#### Scenario: A formula that cannot be
+- **WHEN** somebody writes a name that nothing has, a sign that no formula knows, or a day times two
+- **THEN** it is refused, and the answer names the place and what to write instead
+
 #### Scenario: Divided by zero
 - **WHEN** a formula divides by zero
 - **THEN** the value is empty and says why
+
+#### Scenario: Five companies
+- **WHEN** a shop, an agency, a clinic desk, a workshop and a software team write their formulas and checks
+- **THEN** each gives the right value, without a script
 
 ### Requirement: Rules can wait for a worked-out value
 A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.
