@@ -9,24 +9,28 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Yeses, has_of_kind, has_what_it_approves, kinds_of_pages, text_of, yeses_of_kind};
+use factkeep_app::{
+    Yeses, approved_checks, has_of_kind, has_what_it_approves, held_checks, kinds_of_pages, text_of,
+    yeses_of_kind,
+};
 use factkeep_contract::{
-    At, Collection, CommitId, Expected, Input, Key, KindCheck, Mark, Marks, Page, Property, Record, RuleYes,
-    Sentence, Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views, views_of,
+    Artifact, At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes,
+    Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views,
+    views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, checks_that_count, counting, day_of,
-    fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
+    Field, FieldValue, HeldCheck, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
+    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
 };
 use serde_json::{Value, json};
 
 use crate::Error;
-use crate::asking::{Origin, event_reason};
+use crate::asking::{Origin, event_reason, is_agent};
 use crate::error::Moved;
 use crate::index::is_below;
 use crate::mandates::name_in_words;
 use crate::shapes::{ApproveRule, KindsActed, NewTask, Role, Who};
-use crate::team::{ROUNDS, Team, is_ours};
+use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::triggering::{BEHIND, TOLD, approves, decided};
 
 /// So many pages are read at once.
@@ -235,22 +239,67 @@ impl<S: Store> Team<S> {
         Ok(all)
     }
 
-    /// The checks of these kinds that count, by their ids. As every write asks them: whoever said yes to one may have left.
-    pub async fn approved_checks(&self, kinds: &[Key]) -> Result<BTreeMap<Key, BTreeSet<String>>, Error> {
+    /// The checks that hold the pages of these kinds, as every write asks them.
+    pub async fn held_checks(&self, kinds: &[Key]) -> Result<BTreeMap<Key, Vec<HeldCheck>>, Error> {
         let mut all = BTreeMap::new();
         for kind in kinds {
-            let marks = self.yeses(kind).await?.marks;
-            let Some(kept) = self.kind(kind).await?.filter(|_| !marks.0.is_empty()) else { continue };
+            let approved = approved_checks(self.store(), kind).await?;
+            let Some(kept) = self.kind(kind).await?.filter(|_| !approved.is_empty()) else { continue };
             let Some((_, now)) = kept.newest() else { continue };
-            let counts = |check: &&KindCheck| {
-                let mark = marks.0.get(&Mark::of_check(&check.id)).filter(|mark| mark.yes.is_some());
-                let then = mark.and_then(|mark| kept.at(mark.approval));
-                checks_that_count(now, then).iter().any(|one| one.id == check.id)
-            };
-            let ids = now.kind.checks.iter().filter(counts).map(|one| one.id.clone());
-            all.insert(kind.clone(), ids.collect());
+            all.insert(kind.clone(), held_checks(now, &approved));
         }
         Ok(all)
+    }
+
+    /// Refuses if someone who may not approve takes away a check that a person approved, or something without which it
+    /// cannot be worked out. A changed one goes on as it was approved, so anybody who may write may change it. Gives what
+    /// the commit must expect, so that no yes comes in between.
+    pub(crate) async fn checks_stay(&self, who: &Who, writes: &[Write]) -> Result<Vec<Expected>, Error> {
+        // An agent changes no check at all, whoever approved it.
+        if role(who) >= Role::Approve || is_agent(who) {
+            return Ok(Vec::new());
+        }
+        // What moves says the same as before, and only a person who may approve moves a kind.
+        let here = writes.iter().filter(|write| write.from.is_none());
+        let kinds = here.filter_map(|write| {
+            let views = place_of_views(&write.key).filter(is_type);
+            Some((views.or_else(|| Some(write.key.clone()).filter(is_type))?, write))
+        });
+        let mut expected = BTreeMap::new();
+        for (kind, write) in kinds {
+            let held = self.held_checks(std::slice::from_ref(&kind)).await?.remove(&kind).unwrap_or_default();
+            let at = Marks::key(&kind);
+            let now = self.newest([at.clone(), write.key.clone()].into()).await?;
+            expected.extend([at, write.key.clone()].map(|key| {
+                let version = now.get(&key).map(|record| record.version);
+                (key, version)
+            }));
+            if held.is_empty() {
+                continue;
+            }
+            let approved = approved_checks(self.store(), &kind).await?;
+            let after = if write.key == kind {
+                // Without its page there is no kind, and nothing holds its pages.
+                let is_page = matches!(Artifact::read(&write.fact), Some(Ok(page)) if !page.trashed);
+                is_page.then(|| held.clone()).unwrap_or_default()
+            } else {
+                let after = Collection::read(&write.fact).and_then(Result::ok).map(|mut after| {
+                    after.properties = has_of_kind(&kind, after.properties);
+                    held_checks(&after, &approved)
+                });
+                after.unwrap_or_default()
+            };
+            let stays = |one: &HeldCheck| after.iter().any(|other| other.check.id == one.check.id);
+            if let Some(gone) = held.iter().find(|one| !stays(one)) {
+                return Err(StoreError::NotAllowed(format!(
+                    "a person approved the check “{}”, and this would switch it off: only a person who may approve does \
+                     that. Ask one, or change the check instead: the approved one goes on until the new one has a yes",
+                    visible(&gone.check.words)
+                ))
+                .into());
+            }
+        }
+        Ok(expected.into_iter().map(|(key, version)| Expected { key, version }).collect())
     }
 
     /// Does what the rules of all kinds do, for all that happened since the last time.

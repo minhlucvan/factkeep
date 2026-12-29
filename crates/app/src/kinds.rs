@@ -4,16 +4,15 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Collection, Fact, FactId, GivenType, Key, KindCheck, Mark, Page as Keys, Pointer, Property,
-    Record, Store, StoreError, TYPE_WORD, Version, Write, is_type, place_of_views, type_at, views_of,
+    Artifact, At, Collection, Fact, FactId, GivenType, Key, Page as Keys, Pointer, Property, Record, Store,
+    StoreError, TYPE_WORD, Version, Write, is_type, place_of_views, type_at, views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, Gives, Ground, KindOf, Led, Means, Settled, Type, Unfitting, checks_that_count,
-    fields, is_standard, kind_by_place, settled_anew, standard, type_of, unfit_changes, unfit_checks,
-    with_standard,
+    Field, FieldValue, Gives, Ground, HeldCheck, KindOf, Led, Means, Settled, Type, Unfitting, fields,
+    is_standard, kind_by_place, settled_anew, standard, type_of, unfit_changes, unfit_checks, with_standard,
 };
 
-use crate::{Error, UnfitValue, yeses_of_kind};
+use crate::{Error, UnfitValue, approved_checks, held_checks};
 
 /// Where kinds stand.
 const TYPES: &str = "types";
@@ -74,7 +73,7 @@ pub async fn fits_their_kinds<S: Store>(
         pages.into_iter().zip(of).filter_map(|(page, of)| Some((page, of?))).collect();
     kinds.read(of.iter().map(|(_, of)| views_of(Some(&of.at))).collect()).await?;
     let checks = kinds.checks(of.iter().map(|(_, of)| of.at.clone()).collect()).await?;
-    let checks: Vec<Vec<KindCheck>> =
+    let checks: Vec<Vec<HeldCheck>> =
         of.iter().map(|(_, of)| checks.get(&of.at).cloned().unwrap_or_default()).collect();
     let of: Vec<(Page, Vec<Property>)> =
         of.into_iter().map(|(page, of)| (page, kinds.properties(&of.at))).collect();
@@ -93,7 +92,7 @@ pub async fn fits_their_kinds<S: Store>(
             led.is_apart().then(|| wanted.1.clone())
         };
         let mut values = unfit_changes(&page.before, &page.after, &properties, &apart);
-        values.extend(unfit_checks(&page.before, &page.after, &properties, &checks));
+        values.extend(unfit_checks(&page.before, &page.after, &checks));
         if !values.is_empty() {
             unfit.push(PageUnfit { key: page.place, values });
         }
@@ -282,11 +281,11 @@ impl<'a, S: Store> Kinds<'a, S> {
         has_of_kind(kind, stored)
     }
 
-    /// The checks of these kinds that a person approved as they are now.
+    /// The checks of these kinds that a person approved. One that was changed since goes on as it was approved.
     ///
     /// Such a check stays when that person may no longer approve. It gives nobody more than they had, unlike a rule or a
     /// mandate, which act with the right of that person.
-    async fn checks(&mut self, kinds: BTreeSet<Key>) -> Result<BTreeMap<Key, Vec<KindCheck>>, Error> {
+    async fn checks(&mut self, kinds: BTreeSet<Key>) -> Result<BTreeMap<Key, Vec<HeldCheck>>, Error> {
         let has_some =
             |kind: &Key| self.collection(Some(kind)).is_some_and(|one| !one.kind.checks.is_empty());
         let kinds: Vec<Key> = kinds.into_iter().filter(has_some).collect();
@@ -300,31 +299,12 @@ impl<'a, S: Store> Kinds<'a, S> {
                 Some(from) => from.and_then(place_of_views),
             };
             let Some(stood) = stood else { continue };
-            let marks = match yeses_of_kind(self.store, &stood).await {
+            let approved = match approved_checks(self.store, &stood).await {
                 // As in `read`: what nobody can read keeps nobody from writing.
                 Err(StoreError::Unreadable(_)) => continue,
-                yeses => yeses?.marks,
+                approved => approved?,
             };
-            if marks.0.is_empty() {
-                continue;
-            }
-            let versions = match self.store.history(&[views_of(Some(&stood))], At::Latest).await {
-                Err(StoreError::Unreadable(_)) => continue,
-                versions => versions?.pop().unwrap_or_default(),
-            };
-            let at = |version: Version| {
-                let record = versions.iter().find(|record| record.version == version)?;
-                let mut then = Collection::read(&record.fact)?.ok()?;
-                then.properties = has_of_kind(&kind, then.properties);
-                Some(then)
-            };
-            let counts = |check: &&KindCheck| {
-                let mark = marks.0.get(&Mark::of_check(&check.id)).filter(|mark| mark.yes.is_some());
-                let then = mark.and_then(|mark| at(mark.approval));
-                checks_that_count(&now, then.as_ref()).iter().any(|one| one.id == check.id)
-            };
-            let counted: Vec<KindCheck> = now.kind.checks.iter().filter(counts).cloned().collect();
-            all.insert(kind, counted);
+            all.insert(kind, held_checks(&now, &approved));
         }
         Ok(all)
     }

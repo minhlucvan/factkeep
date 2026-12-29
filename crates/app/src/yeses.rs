@@ -4,11 +4,14 @@
 //! belongs to the kind that stood there when it was written, and to no other that came later. Everybody who asks whether a
 //! rule or a check has a yes asks here.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     At, Collection, CommitId, Key, Mark, Marks, Record, Store, StoreError, Version, place_of_views, views_of,
 };
+use factkeep_core::{HeldCheck, held_check};
+
+use crate::has_of_kind;
 
 /// What people said yes to in one kind.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -83,4 +86,49 @@ pub async fn yeses_of_kind<S: Store>(store: &S, kind: &Key) -> Result<Yeses, Sto
         all.left.retain(|id| has_what_it_approves(&now, id));
     }
     Ok(all)
+}
+
+/// What a person read when they said yes to each check of the kind that stands at this address: the kind as it was then,
+/// by the id of the check.
+///
+/// A yes ends when its check is taken away. One that comes back with the same id is another one.
+///
+/// # Errors
+///
+/// If the store cannot be read.
+pub async fn approved_checks<S: Store>(
+    store: &S,
+    kind: &Key,
+) -> Result<BTreeMap<String, Collection>, StoreError> {
+    let marks = yeses_of_kind(store, kind).await?.marks;
+    let yeses: Vec<(String, Version)> = marks
+        .0
+        .iter()
+        .filter(|(_, mark)| mark.yes.is_some())
+        .filter_map(|(id, mark)| Some((id.strip_prefix(Mark::CHECK)?.to_owned(), mark.approval)))
+        .collect();
+    if yeses.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let versions = store.history(&[views_of(Some(kind))], At::Latest).await?.pop().unwrap_or_default();
+    let read = |record: &Record| Collection::read(&record.fact).and_then(Result::ok);
+    let approved = yeses.into_iter().filter_map(|(id, version)| {
+        let mut then = read(versions.iter().find(|one| one.version == version)?)?;
+        let is_there = |one: &Collection| one.kind.checks.iter().any(|check| check.id == id);
+        // What nobody can read says nothing of it.
+        let later = versions.iter().filter(|one| one.version > version).filter_map(read);
+        if !later.into_iter().all(|one| is_there(&one)) {
+            return None;
+        }
+        then.properties = has_of_kind(kind, then.properties);
+        Some((id, then))
+    });
+    Ok(approved.collect())
+}
+
+/// The checks that hold the pages of a kind which is like this now. Give it with the things that come with Factkeep.
+#[must_use]
+pub fn held_checks(now: &Collection, approved: &BTreeMap<String, Collection>) -> Vec<HeldCheck> {
+    let ids = now.kind.checks.iter().map(|one| &one.id);
+    ids.filter_map(|id| held_check(now, approved.get(id)?, id)).collect()
 }

@@ -10,7 +10,7 @@ import { useAnswer } from "../using.tsx";
 import { useKindActs } from "./acts.ts";
 import { Does } from "./does.tsx";
 import { Has } from "./has.tsx";
-import { fromWords, kindName, pagesOf } from "./words.ts";
+import { changedCheck, fromWords, kindName, pagesOf } from "./words.ts";
 import "./kinds.css";
 
 type Tab = "has" | "does" | "begins" | "pages";
@@ -38,6 +38,10 @@ function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly 
         {[fromWords(kind.from), pagesOf(kind)].filter(Boolean).join(" · ")}
       </p>
       {kind.problem && <p role="alert">What this kind has and does cannot be read: {kind.problem}</p>}
+      {kind.checks?.map((one) => {
+        const says = changedCheck(one);
+        return says && <p key={one.id} className="soft">{says}</p>;
+      })}
       {isBlank && writes && <Say onSay={async (say) => (await acts.does({ say })) !== undefined} />}
       <Tabs
         name="About this kind"

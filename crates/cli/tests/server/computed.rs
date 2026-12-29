@@ -190,7 +190,8 @@ impl World {
 /// Scenario: computed-values: A check that nobody approved
 /// Scenario: computed-values: The end before the beginning
 /// Scenario: computed-values: A check over other pages
-/// Scenario: computed-values: What a formula stands on changes
+/// Scenario: computed-values: A check that is changed after its yes
+/// Scenario: computed-values: Somebody without the right takes a check away
 #[test]
 fn a_check_counts_after_a_yes() {
     let all = World::new();
@@ -246,6 +247,19 @@ fn a_check_counts_after_a_yes() {
     let now = all.does(&all.ana, &other).is(200).json()["kind"].clone();
     assert_eq!(now["checks"].as_array().unwrap().len(), 1, "it is the same one");
     assert_eq!(now["checks"][0]["stands"], "waits");
+    // The approved one goes on until then, also when the formula or its words are others.
+    assert_eq!(now["checks"][0]["meanwhile"], json!({"words": says, "says": "Harvest > Sown"}));
+    assert!(all.save("four", wrong)["not_taken"].to_string().contains(says));
+    let bo = all.folder.key("acme", "people/kim", "work").1;
+    let refused = all.does(&bo, &gone).refused(403, "forbidden");
+    assert!(refused["message"].as_str().unwrap().contains("may approve"), "{refused}");
+    for what in [json!({"remove": {"property": "t"}}), json!({"type": {"property": "t", "type": "words"}})] {
+        assert!(all.change(&bo, SEED, &what).status >= 400, "{what}");
+    }
+    // What nobody approved can be taken away by whoever may write.
+    let more = json!({"check": {"words": "Some is there.", "holds": "Stock > 0"}});
+    let made = all.does(&bo, &more).is(200).json()["kind"]["checks"][1]["id"].clone();
+    all.does(&bo, &json!({"take_check": {"id": made}})).is(200);
     all.does(&all.ana, &gone).is(200);
     assert_eq!(all.kind(SEED)["checks"], Value::Null);
     all.does(&all.ana, &gone).refused(404, "not_found");

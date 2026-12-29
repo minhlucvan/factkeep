@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { KindProperty } from "../../client/shapes.ts";
 import { isKind } from "../words.ts";
-import { allowed, doesNow, forARule, fromWords, limitsIn, pagesOf } from "./words.ts";
+import { allowed, changedCheck, doesNow, forARule, fromWords, limitsIn, pagesOf } from "./words.ts";
 
 const has = (own: Partial<KindProperty>): KindProperty => ({ id: "p-1", name: "Plant", field: "plant", type: "words", ...own });
 const called = (key: string) => (key === "types/supplier" ? "Supplier" : undefined);
@@ -61,4 +61,13 @@ test("a kind with Factkeep never says that it has no page", () => {
 
 test("only what stands directly below types is a kind", () => {
   expect(["types/variety", "types", "types/variety/begins", "shop/types/x"].map(isKind)).toEqual([true, false, false, false]);
+});
+
+test("a check that was changed after its yes says which one holds", () => {
+  const check = { id: "c-1", words: "It ends later.", holds: "{t} >= {f}", says: "Ends >= Begins", stands: "waits" as const };
+  expect(changedCheck({ ...check, meanwhile: { words: "It ends later.", says: "Ends > Begins" } })).toBe(
+    "“It ends later.” was changed to Ends >= Begins, and waits for a yes. Until then the approved one holds: Ends > Begins.",
+  );
+  expect(changedCheck(check)).toBeUndefined();
+  expect(changedCheck({ ...check, stands: "counts" })).toBeUndefined();
 });

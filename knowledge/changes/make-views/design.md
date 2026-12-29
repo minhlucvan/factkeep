@@ -308,7 +308,9 @@ holds = "State != \"Done\" or not empty(Release)"
 - **Whoever writes a kind past the app** must write it as it is stored, with ids, type and unit. The answer says how. Nothing is rewritten in silence. The app does that for people.
 - **A kind that was wrong before can still be changed,** for example if the kind that it adds up is gone. Only its formulas, sums and checks must then stay as they were.
 - **Two people can each change one kind at the same moment** and so make a circle that neither write shows. So the reckoning itself must end in a circle too, and say so.
-- **The yes ends** when the check says something else, or when a property that it asks does: another formula, unit, field or kind, also two steps away.
+- **A changed check waits, and the approved one goes on until then.** The same if a formula below it changes: the check goes on with the one that was approved. Else whoever may write could switch off what a person approved, and nobody would hear of it. A rule stops instead, because it acts, and a check only refuses.
+- **Only a person who may approve ends it:** by taking it away, or something without which it cannot be worked out. A check with the id of one that was taken away has no yes.
+- **It rests if something that it asks is gone or holds another thing,** such as another unit or kind, and the page of the kind says so. An approver did that, or somebody at a vault without a server.
 - **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.

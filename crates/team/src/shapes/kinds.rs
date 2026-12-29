@@ -164,8 +164,20 @@ pub struct KindCheckShown {
     pub check: KindCheck,
     /// The formula with the names of now.
     pub says: String,
-    /// `counts` once a person said yes to it, with all that it asks. Until then it `waits`, and keeps nobody from writing.
+    /// `counts` once a person said yes to it, with all that it asks. Until then it `waits`.
     pub stands: DoesStand,
+    /// The one that a person approved before this was changed. It goes on until this one has a yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meanwhile: Option<CheckMeanwhile>,
+}
+
+/// An approved check that goes on while a changed one waits.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckMeanwhile {
+    /// Its sentence.
+    pub words: String,
+    /// Its formula, with the names of now.
+    pub says: String,
 }
 
 /// How a sentence stands.

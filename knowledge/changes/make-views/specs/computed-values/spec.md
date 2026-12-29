@@ -134,7 +134,20 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 #### Scenario: What a formula stands on changes
 - **GIVEN** an approved rule or check that asks Left, and Left is worked out from Good
 - **WHEN** somebody changes the formula of Good
-- **THEN** the rule and the check stop until the next yes
+- **THEN** the rule stops until the next yes, and the check goes on with the formula that was approved
+
+#### Scenario: A check that is changed after its yes
+- **WHEN** somebody changes the words or the formula of an approved check
+- **THEN** the approved one goes on until a person says yes to the new one, and the kind says both
+- **AND** a check that is taken away and comes back with the same id has no yes
+
+#### Scenario: Somebody without the right takes a check away
+- **WHEN** a person who may write, and not approve, takes an approved check away by any way in, or something without which it cannot be worked out
+- **THEN** it is refused, and the answer says who can do that. A check that nobody approved can be taken away by whoever may write
+
+#### Scenario: What a check asks is gone
+- **WHEN** a person who may approve takes off a property that an approved check asks
+- **THEN** the check rests, refuses nothing, and the page of the kind says so
 
 ### Requirement: Each reader gets their own values
 A worked-out value SHALL count only pages that whoever asks may read, at each step of a sum of sums. The same SHALL hold for all that is said beside the value: how many pages have nothing, how many have something that cannot be read, whether it was rounded, and why there is no value. A page that the reader may not read MUST NOT change any of it. A kept copy MUST NOT be used for a reader with other rights.

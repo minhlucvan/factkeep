@@ -215,11 +215,18 @@ fn a_check_counts_after_a_yes_and_for_what_is_new() {
     set(&world, "notes/old", 1, &text("08:00", "Two")).unwrap();
     assert_eq!(refused(set(&world, "notes/old", 2, &text("08:30", "Two"))), [says("ends")]);
 
-    // The words of the check change, so it waits for another yes.
+    // The words of the check change, so they wait for another yes, and the approved ones go on.
     let mut other = visits(4);
     other["kind"]["checks"][0]["words"] = json!("It ends later.");
     world.set("types/visit/collection.views", 1, beside(&other));
+    assert_eq!(refused(add(&world, "notes/three", &text("08:00", "One"))), [says("begins"), says("ends")]);
+
+    // Who may approve took it away. If it comes back with its id, that is no yes.
+    other["kind"]["checks"] = json!([]);
+    world.set("types/visit/collection.views", 2, beside(&other));
     add(&world, "notes/three", &text("08:00", "One")).unwrap();
+    world.set("types/visit/collection.views", 3, beside(&visits(4)));
+    add(&world, "notes/four", &text("08:00", "One")).unwrap();
 }
 
 /// Scenario: computed-values: A yes stays with its kind

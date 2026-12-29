@@ -480,7 +480,8 @@ impl<S: Store> Team<S> {
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
         expected.extend_from_slice(unmoved);
-        let framed = self.only_people_frame(who, &writes).await?;
+        let mut framed = self.only_people_frame(who, &writes).await?;
+        framed.extend(self.checks_stay(who, &writes).await?);
         expected.extend(
             framed
                 .into_iter()
