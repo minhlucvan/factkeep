@@ -97,7 +97,7 @@ pub fn standard() -> Vec<Standard> {
             "decision",
             ("Decision", "bulb", Color::Yellow),
             "What we decided and why, so that nobody has to ask again.",
-            "## What we decided\n\n## Why\n\n## What would change it\n",
+            "## What we decided\n\n## Why\n\n## What would change our mind\n",
             vec![
                 Property { needed: true, ..property("decided_by", "Who decided", FieldKind::Who) },
                 property("decided_on", "On", FieldKind::Date),

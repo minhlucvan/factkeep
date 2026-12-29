@@ -1,47 +1,53 @@
-import { Tile } from "../../design/tile.tsx";
-import { LOOKS } from "../looks.ts";
+import { useId } from "react";
+
+import { until } from "../tasks/index.tsx";
 import { useGoing } from "../using.tsx";
-import { ago, nameOf, wholeTime } from "../words.ts";
+import { nameOf, wholeTime } from "../words.ts";
 import { useHarnessed } from "./harnessed.ts";
-import { whyStopped, type Harnessed } from "./talk.ts";
+import { whyStopped } from "./talk.ts";
 
-/** The agents that stopped by themselves, for example at a limit. */
-export const useStopped = (): Harnessed[] => useHarnessed().agents.flatMap(({ line }) => (whyStopped(line, Date.now()) ? [line] : []));
-
-/** Nobody else says to a person that an agent stopped, so Today does. */
-export function StoppedThemselves({ all }: { all: readonly Harnessed[] }) {
+/** The agents that stopped by themselves, for example at a limit. Nobody else says so to a person, so Today does. */
+export function StoppedThemselves() {
   const { link } = useGoing();
+  const title = useId();
+  const now = Date.now();
+  const all = useHarnessed().agents.flatMap(({ line }) => {
+    const why = whyStopped(line, now);
+    return why === undefined ? [] : [{ ...line, why }];
+  });
   if (!all.length) return null;
   return (
-    <section aria-label="Stopped by itself">
-      <h3 aria-level={2}>Stopped by itself</h3>
-      <ul aria-label="Stopped by itself">
-        {all.map((line) => {
-          const { agent, halted, work } = line;
+    <section className="part" aria-labelledby={title}>
+      <div className="part-head">
+        <h2 id={title}>Stopped by itself</h2>
+      </div>
+      <ul className="stopped" aria-label="Stopped by itself">
+        {all.map(({ agent, halted, work: { computer }, why }) => {
           const at = halted && Date.parse(halted.at);
           const { href, onOpen } = link(`/${agent}`);
           return (
             <li key={agent}>
-              <Tile look={LOOKS.agent} />
               <b>
-                <a href={href} onClick={onOpen}>
-                  <bdi>{nameOf(agent)}</bdi>
-                </a>
+                <bdi>{nameOf(agent)}</bdi>
               </b>
-              <span className="x">
-                <bdi>{whyStopped(line, Date.now())}</bdi>
-                {work.computer && (
+              <span className="soft">
+                {at !== undefined && (
                   <>
-                    <br />
-                    On “<bdi>{work.computer}</bdi>”
+                    , <time title={wholeTime(at)}>{until(at, now)}</time>
+                  </>
+                )}
+                {computer && (
+                  <>
+                    , on “<bdi>{computer}</bdi>”
                   </>
                 )}
               </span>
-              {at !== undefined && (
-                <span className="soft r" title={wholeTime(at)}>
-                  {ago(at, Date.now())}
-                </span>
-              )}
+              <p>
+                <bdi>{why}</bdi>
+              </p>
+              <a className="button line" href={href} onClick={onOpen}>
+                <bdi>{`Open ${nameOf(agent)}`}</bdi>
+              </a>
             </li>
           );
         })}

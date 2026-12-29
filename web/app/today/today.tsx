@@ -5,6 +5,7 @@ import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, useRecentPages, Waiting } from "../frame/index.tsx";
+import { StoppedThemselves } from "../harness/index.ts";
 import { toPage } from "../heights.ts";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -62,6 +63,7 @@ export function Today({ query }: { query: URLSearchParams }) {
             {isReady && values.tips > 0 && <NewTips />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
+            <StoppedThemselves />
             <Recent />
           </>
         ) : shown === before ? (

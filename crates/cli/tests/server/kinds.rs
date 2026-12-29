@@ -534,7 +534,7 @@ fn a_kind_acts_after_a_yes() {
     let tasks = || -> Vec<Value> {
         let list = look(&all.server, &all.ana, "tasks?limit=50").is(200).json();
         let is_ours = |one: &&Value| one["title"] == "Test it again";
-        list["tasks"].as_array().unwrap().iter().filter(is_ours).cloned().collect()
+        list["lines"].as_array().unwrap().iter().filter(is_ours).cloned().collect()
     };
     std::thread::sleep(std::time::Duration::from_secs(3));
     assert_eq!(tasks().len(), 0, "it was low before the yes");

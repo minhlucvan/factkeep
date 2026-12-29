@@ -246,6 +246,11 @@ button.kind-may:hover {
   margin: 4px 9px;
   font-size: 13.5px;
 }
+/* High enough for a finger. */
+.kind-lines b a {
+  display: inline-block;
+  padding: 4px 0;
+}
 .kind-more {
   margin: 28px 0 6px;
   font-size: 1.05rem;

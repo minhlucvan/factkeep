@@ -288,6 +288,8 @@ fn the_keyboard_never_gets_lost() {
         "Mandates",
         "More for Mandates",
         "New mandate",
+        "Pages in Kinds",
+        "Kinds",
         "Members",
         "Tasks",
         "Journal",
@@ -1118,8 +1120,8 @@ fn forty_agents_push_nothing_away() {
     // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
     let first =
         "[...document.querySelectorAll('#side li > .row:not(:has(.deep)) a')].map((it) => it.innerText)";
-    tab.go("/pages", &format!("{first}.length === 4 && document.querySelector('#side .deep')"));
-    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies", "Mandates"]));
+    tab.go("/pages", &format!("{first}.length === 5 && document.querySelector('#side .deep')"));
+    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies", "Mandates", "Kinds"]));
     tab.tab_to("Pages in Buying");
     has(&tab.browser.heard(), "button \"Pages in Buying\" focused=true expanded=true");
     let rows = tab.run("document.querySelectorAll('#side li .row').length").as_u64().unwrap();

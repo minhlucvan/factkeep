@@ -51,7 +51,7 @@ test("all lines of a thing stand beside the picture as buttons", () => {
 /// Scenario: web-graph: A page has a sign of its own
 test("a page is known by the sign that someone gave it, and one without a sign has the dot", () => {
   expect(panel(0).split("M3 6h11v10H3z")).toHaveLength(2);
-  expect(panel(0).match(/class="dot /g)).toHaveLength(3);
+  expect(panel(0).match(/class="drawn-dot /g)).toHaveLength(3);
   const { things } = build({ ...SHOP, things: [thing("a/1", "One", { icon: "\u{1F33F}" }), thing("a/2", "Two", { icon: "sun" }), thing("a/3", "Three")], lines: [] }, []);
   expect(things.map(({ mark }) => mark)).toEqual([{ own: "\u{1F33F}" }, { sign: "sun" }, undefined]);
 });

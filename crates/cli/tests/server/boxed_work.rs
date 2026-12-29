@@ -48,6 +48,34 @@ fn an_agent_in_a_box_takes_a_task_for_it() {
     );
 }
 
+/// Scenario: agent-sessions: An answer that is no page
+#[test]
+fn an_agent_in_a_box_hears_how_to_answer_a_brief_and_a_comment() {
+    // It does only what the first words name.
+    let act = "'`do`: \"suggest\"' in prompt and note(suggested=tool('hold', {'held': held, 'do': 'suggest', 'text': 'One is enough', \
+        'pages': [{'key': 'reports/porto/plan', 'title': 'Plan', 'about': 'Who does what'}]})); \
+        '`do`: \"reply\"' in prompt and note(replied=tool('hold', {'held': held, 'do': 'reply', 'text': 'From the orders of May', 'rests_on': ['reports/porto@1']}))";
+    let world = World::ready(act);
+    world.settings(TAKES);
+    let ana = |path: &str, ask: &Value| world.shop.server.post(&world.shop.ana, path, ask).is(200).json();
+    let page = json!({"_artifact": {"title": "Porto", "body": {"markdown": "A new shop"}}});
+    world.shop.server.write(&world.shop.ana, "reports/porto", &page, "supported").is(200);
+    let brief = ana(
+        "/v1/do/brief.ask",
+        &json!({"text": "What must the team know?", "place": "reports/porto", "for": "agents/analyst"}),
+    );
+    let (ran, said) = world.run();
+    assert_eq!((&ran["answered"], &ran["failed"]), (&json!(1), &json!(0)), "{ran} {said}");
+    assert_eq!(state(&world, brief["brief"].as_str().unwrap())["state"], "done");
+    assert!(!world.seen("prompt").as_str().unwrap().contains("call `push`"), "a brief ends with no page");
+
+    let about = json!({"key": "reports/porto", "saw": 1, "text": "Where is this from?", "mentions": ["agents/analyst"]});
+    let thread = ana("/v1/do/thread.begin", &about);
+    let (ran, said) = world.run();
+    assert_eq!((&ran["answered"], &ran["failed"]), (&json!(1), &json!(0)), "{ran} {said} {thread}");
+    assert!(world.seen("replied").to_string().contains("The task is done"));
+}
+
 /// Scenario: agent-sessions: A quiet day
 #[test]
 fn without_a_word_it_takes_no_task() {
