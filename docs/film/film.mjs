@@ -1,18 +1,18 @@
 // Plays the flows of story.mjs in the real program. For each it makes a GIF and a still beside it, or with --stills only
 // pictures: 0 the first line, then each beat, and 9 the last line. Each flow has a new company, so none needs another.
-//   node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow stale,kind] [--dark] [--practice]
-//                 [--stills] [--drawings FOLDER] [--to FOLDER]
+//   node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow sam,mail] [--dark] [--practice]
+//                 [--stills] [--to FOLDER]
 // SCRIPT.md has the stories. README.md says how to run it.
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { World, W, until } from './world.mjs';
-import { flows, TRUE } from './story.mjs';
+import { flows } from './story.mjs';
 
 const arg = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? undefined : process.argv[i + 1]; }, is = n => process.argv.includes('--' + n);
-const work = arg('work'), program = arg('program'), example = arg('example'), web = arg('web'), drawings = arg('drawings'), STILLS = is('stills'), DARK = is('dark'), MOST = 2e6;
-if (!work || !program || !example) { console.error('use: node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow stale,kind] [--dark] [--practice] [--stills] [--drawings FOLDER] [--to FOLDER]'); process.exit(2); }
+const work = arg('work'), program = arg('program'), example = arg('example'), web = arg('web'), STILLS = is('stills'), DARK = is('dark'), MOST = 2e6;
+if (!work || !program || !example) { console.error('use: node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow sam,mail] [--dark] [--practice] [--stills] [--to FOLDER]'); process.exit(2); }
 const asked = arg('flow')?.split(',') ?? flows.map(({ id }) => id), unknown = asked.filter(id => !flows.some(f => f.id === id));
 if (unknown.length) { console.error(`no flow is called ${unknown.join(', ')}. There are ${flows.map(({ id }) => id).join(', ')}.`); process.exit(2); }
 if (asked.length > 1) {
@@ -31,7 +31,7 @@ fs.mkdirSync(work, { recursive: true });
 const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), example: path.resolve(example), port: SERVER, team: flow.team });
 let stage, door, chrome; const stop = () => { world.stop(); chrome?.kill(); stage?.close(); door?.close(); };
 process.on('exit', stop); process.on('SIGINT', () => process.exit(130));
-world.boxed = flow.boxed; await world.make(); log(id, 'the company is there');
+world.boxed = flow.boxed; await world.make(); if (flow.me) await world.join(flow.me); log(id, 'the company is there');
 
 // ---- The door: the server forbids to be framed, so this passes everything on and takes out that one rule, for the picture. With
 // --web it also gives the screens of a worktree in the place of those in the program.
@@ -40,7 +40,7 @@ door = http.createServer((q, a) => {
   const file = app && q.url.startsWith('/built/') && path.join(app, path.basename(q.url.split('?')[0]));
   if (file && fs.existsSync(file)) { a.writeHead(200, { 'content-type': TYPE[file.split('.').pop()] ?? 'application/octet-stream' }); return fs.createReadStream(file).pipe(a); }
   const headers = { ...q.headers, host: `127.0.0.1:${SERVER}` }; for (const n of ['origin', 'referer']) if (headers[n]) headers[n] = headers[n].replace(/127\.0\.0\.1:\d+/, `127.0.0.1:${SERVER}`);
-  const into = q.url === '/film-in' && 'to=%2F&key=' + encodeURIComponent(world.keys[world.me]);
+  const into = q.url === '/film-in' && 'to=%2F&key=' + encodeURIComponent(world.keys[flow.me ?? world.me]);
   if (into) Object.assign(headers, { 'content-type': 'application/x-www-form-urlencoded', 'content-length': into.length, origin: `http://127.0.0.1:${SERVER}` });
   const page = (q.headers.accept ?? '').includes('text/html'); if (page) delete headers['accept-encoding'];
   const on = http.request({ host: '127.0.0.1', port: SERVER, method: into ? 'POST' : q.method, path: into ? '/sign-in' : q.url, headers }, r => {
@@ -99,7 +99,7 @@ const see = (words, css = 'body', time = 9000) => until('to read ' + words, asyn
 const isThere = t => fr(`return !!find(${q(t)})`);
 async function rect(t) {
   await until('to see ' + q(t), () => isThere(t), 8000);
-  const look = `const e=find(${q(t)}),r=e.getBoundingClientRect(),o=document.elementFromPoint(r.left+Math.min(r.width/2,80),r.top+Math.min(r.height/2,60)),free=r.top>=0&&(r.bottom<=innerHeight||r.height>300)&&(e.contains(o)||!!o?.contains(e));`;
+  const look = `const e=find(${q(t)});if(!e)return [false];const r=e.getBoundingClientRect(),o=document.elementFromPoint(r.left+Math.min(r.width/2,80),r.top+Math.min(r.height/2,60)),free=r.top>=0&&(r.bottom<=innerHeight||r.height>300)&&(e.contains(o)||!!o?.contains(e));`;
   await fr(look + `if(!free)e.scrollIntoView({block:'center'})`); let last;
   for (const end = Date.now() + 6000; ;) {
     await W(70); const [free, ...r] = await fr(look + 'return [free,r.left,r.top,r.width,r.height]'); if (free && J(r) === J(last)) return r; last = r;
@@ -112,6 +112,8 @@ async function press(t, wait = 450) {
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   await w(wait); await W(60);
 }
+/** Chooses a whole line of a text, so that typing takes its place. */
+async function choose(t) { const [x, y] = await mouse(t); for (const n of [1, 2, 3]) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: n }); await w(300); }
 async function type(words, ms = 34) { for (const c of words) { await send('Input.dispatchKeyEvent', { type: 'char', text: c }); await w(ms); } }
 const KEYS = { Enter: 13, Escape: 27, y: 89, n: 78, z: 90 };
 async function key(k, shown) { if (shown) await st('pressed', shown); for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: KEYS[k], ...(t === 'keyDown' && k === 'Enter' && { text: '\r' }) }); await w(350); }
@@ -127,34 +129,25 @@ async function picture(to) { fs.writeFileSync(to, Buffer.from((await send('Page.
 
 // ---- The flow ----
 let now = null, face = null; const left = [], pictures = path.join(work, 'stills'), to = arg('to') ?? work, name = id + (DARK ? '-dark' : '') + (web ? '-try' : '');
-const o = { world, w, W, st, fr, see, said, isThere, press, mouse, type, key, near, open, quiet, until, log };
+const o = { world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, until, log };
 fs.mkdirSync(work + '/run/f', { recursive: true }); for (const f of [pictures, to]) fs.mkdirSync(f, { recursive: true });
 await open('/film-in');
 const missing = []; for (const where of flow.needs ?? []) if (!await world.knows(where)) missing.push(where);
-if (missing.length && !STILLS) { console.error(`${id} needs ${missing.join(', ')}, and this program does not have it.`); process.exit(is('practice') ? 0 : 1); }
+if (missing.length) { console.error(`${id} needs ${missing.join(', ')}, and this program does not have it.`); process.exit(is('practice') ? 0 : 1); }
 
-/** One picture out of the approved design, for a beat that the program cannot play yet. It says so itself. */
-async function drawn({ words, drawing: { file, look } }, to) {
-  const made = http.createServer((q, a) => { a.setHeader('content-type', 'text/html; charset=utf-8'); a.end(fs.readFileSync(path.join(drawings, file))); }).listen(4725, '127.0.0.1');
-  await ev(top, `$('app').src='http://127.0.0.1:4725/'`); await W(900);
-  await fr(`document.documentElement.style.colorScheme='light';for(const e of all('#fb,#fl,.flows'))e.style.display='none';const act=a=>{const b=document.body.appendChild(document.createElement('button'));b.dataset.a=a;b.click();b.remove()},fill=(c,t)=>{const e=document.querySelector(c);e.value=t;e.dispatchEvent(new Event('input',{bubbles:true}))};${look}`); await W(900);
-  await st('cap', words); await ev(top, `$('cap').lastElementChild.innerHTML='<b style="color:#b3261e">Drawing of the design.<br>Not the program yet.</b>'`); await W(400); await picture(to);
-  made.closeAllConnections?.(); made.close();
-}
-const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${flow.note ?? TRUE}</small>` : `<h1>${flow.first}</h1>`;
+const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${flow.note}</small>` : `<h1>${flow.first}</h1><p class="who">${flow.who}</p>`;
 async function cardStill(last) { await st('card', cardOf(last), true, true); await st('says', true); await W(500); await picture(`${pictures}/${id}-${last ? 9 : 0}.png`); await st('card', null, false, true); }
 let failed = false;
 try {
-  if (!missing.length) await flow.before(o);
+  await flow.before(o);
   if (STILLS) { await cardStill(false); await cardStill(true); }
   else {
     await st('card', cardOf(false), true, true); await st('cap', flow.beats[0].words); await W(500);
     await send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
-    await W(200); await st('says', true); await W(1700); await st('says', false); await W(200); await st('card', null, false); await W(200);
+    await W(200); await st('says', true); await W(2600); await st('says', false); await W(200); await st('card', null, false); await W(200);
   }
   for (const [n, beat] of flow.beats.entries()) {
     const file = `${pictures}/${id}-${n + 1}.png`; log(id, n + 1, beat.words);
-    if (missing.length) { left.push([id, n + 1, 'drawing', 'no ' + missing.join(', ')]); if (drawings) await drawn(beat, file); continue; }
     if (n) await st('near', 1, 0, 0); view = { k: 1, x: 0, y: 0 };
     if (beat.before) await quiet(() => beat.before(o));
     now = { end: Date.now() + beat.seconds * 1000 }; await st('cap', beat.words); let has = false;
@@ -166,7 +159,7 @@ try {
 } catch (e) { failed = true; left.push([id, left.length + 1, 'failed', e.message.split('\n')[0]]); log('FAILED', id, e.message.slice(0, 500)); await picture(`${pictures}/${id}-failed.png`).catch(() => { }); }
 if (wrong.length) log('errors in the page:', [...new Set(wrong)].slice(0, 5));
 if (STILLS || failed) { fs.writeFileSync(`${pictures}/${id}.json`, J(left)); process.exit(failed ? 1 : 0); }
-await st('card', cardOf(true), true); await W(200); await st('says', true); await W(2200); await st('says', false); await W(300);
+await st('card', cardOf(true), true); await W(200); await st('says', true); await W(2400); await st('says', false); await W(300);
 const end = Date.now() / 1000; await send('Page.stopScreencast');
 
 const lost = t => cuts.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0), at = t => t - lost(t), start = at(frames[0][1]);

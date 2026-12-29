@@ -1,21 +1,30 @@
 # Factkeep
 
-**People and AI agents write on the same pages. You say yes to what counts, and what is out of date says so.**
+Sam builds software with five coding agents, and each new one makes the same mistake. Four times, a version went out that nobody could install. Then one agent wrote down why, Sam said yes to it, and the next agent began by reading it.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/stale-dark.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/stale.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/stale-dark.gif">
-  <img src="docs/pictures/stale.gif" alt="The order for spring says that 340 g of Black Krim are enough, and Ana has approved it. At night the stock in her folder goes from 340 to 90. In the morning the order says itself that it is out of date.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/sam-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/sam.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/sam-dark.gif">
+  <img src="docs/pictures/sam.gif" alt="Sam builds software with five coding agents, and each new one makes the same mistake. Today one of them writes down why. Sam reads it and says yes. The next morning a new agent starts, gets it with its first words, and does it right.">
 </picture>
 
-- **[It says what is out of date](docs/out-of-date.md).** A number changes, and each page that rests on it asks you to look again.
-- **[Agents propose, you decide](docs/today.md).** On a server, no agent can approve its own work. Small changes can go through without you, [within limits that you set](docs/mandates.md).
-- **[Nothing is lost](docs/history.md).** Each version stays, with who wrote it and what it rests on. Your notes can stay [a folder on your computer](docs/folder.md).
+*Sam, and Ana further down, are invented. The program in the pictures is real, and a script plays the agents.*
 
-You bring your own agents, such as Claude Code, and pay for them as you do today.
+Factkeep is where people and agents write on the same pages. Each new agent starts with the handbook that you said yes to. Each version stays, with who wrote it and what it rests on.
 
-**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium.
+**9:04, a mail to Ana: "We close on Friday."** She sells seeds, and buys some of them there.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/mail-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/mail.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/mail-dark.gif">
+  <img src="docs/pictures/mail.gif" alt="A supplier writes to Ana that it closes on Friday. Seven of her seeds come from there. She gives an agent the search for new sources, and Tom the calls. In the evening seven answers wait for her, and she says yes to each.">
+</picture>
+
+More from their week: [an order that nearly went out wrong](docs/out-of-date.md), [a customer on the phone](docs/comments.md), and [a number on Monday that looks wrong](docs/today.md).
+
+**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
@@ -29,37 +38,17 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
 
 One agent, and no server? Begin with [facts in a folder of notes](docs/facts.md), then [teach your agent](docs/your-agent.md).
 
-## See it work
-
-**Your agents work. You decide.** [Today](docs/today.md) has what waits for you, one thing after the other.
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/today.png">
-  <img src="docs/pictures/today.gif" alt="Today shows three changes by agents. Ana says yes to two. A number fell from 93 to 61, so she says no and why, and nothing waits any more.">
-</picture>
-
-**Your rules, on every page.** You say once [what a page has](docs/kinds.md), and what may stand there.
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/kind.png">
-  <img src="docs/pictures/kind.gif" alt="Ana types a germination of 960. The page does not take it, because germination goes from 0 to 100. She types 96, and it is saved.">
-</picture>
-
-More to see: [an agent writes a page from one sentence](docs/brief.md), [ask the page](docs/comments.md), [one list of tasks for people and agents](docs/tasks.md), [the graph](docs/find.md).
-
-These pictures show the real program with an invented company. A script plays the agents.
-
 <!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
 ## DeepAgent: an agent that works on its own
 
 It runs on a computer that you choose. You write to it, see what it does, and press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent.png">
-  <img src="docs/pictures/deepagent.gif" alt="Ana writes to the agent stock. It shows each step that it does. She presses Stop, and it has stopped.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/lunch.png">
+  <img src="docs/pictures/lunch.gif" alt="At lunch Ana sees that an agent counts the tomatoes, and she meant the peas. She stops it, writes what she meant, and it goes on with the peas.">
 </picture>
 
-In this picture, a script plays the agent and its container. The runner that ends its work is the real one.
+Here a script plays the agent, its container and its model. The program that stops it is the real one.
 
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->

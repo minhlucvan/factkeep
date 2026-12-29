@@ -18,7 +18,8 @@ def told():
     said = json.loads(sys.stdin.readline())
     note(told=said.get("method"))
     return said
-SESSIONS = os.path.join(os.environ["HOME"], "sessions.json")
+# The plugin says that this folder stays from one session to the next.
+SESSIONS = os.path.join(os.environ["HOME"], ".dsh/sessions/all.json"); os.makedirs(os.path.dirname(SESSIONS), exist_ok=True)
 def sessions(): return json.load(open(SESSIONS)) if os.path.exists(SESSIONS) else {}
 def remember(id, words):
     all = sessions(); all.setdefault(id, []).append(words); json.dump(all, open(SESSIONS, "w"))
@@ -49,9 +50,10 @@ for line in sys.stdin:
         named = {line.split(": ", 1)[0]: json.loads(line.split(": ", 1)[1]) for line in prompt.splitlines() if line.startswith(("held: ", "key: "))}
         held, place = named.get("held"), named.get("key")
         def push(words): return tool("push", {"held": held, "done": True, "note": "Done", "documents": [{"key": place, "title": "Report", "markdown": words}]})
-        uses("factkeep show varieties", "completed", "a"); time.sleep(1.2)
-        uses("factkeep find peas --below trials", "completed", "b"); time.sleep(1.2)
-        uses("python3 compare.py", "in_progress", "c")
+        # In the story, the person has to say which ones she meant.
+        what = "peas" if "peas" in prompt else "tomatoes"
+        uses("cat task/TASK.md", "completed", what + "1"); time.sleep(1.2)
+        uses("python3 count.py " + what, "in_progress", what + "2")
         told(); stop = "cancelled"
         say(method="session/update", params={"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "My last words"}}})
         say(id=ask["id"], result={"stopReason": stop})

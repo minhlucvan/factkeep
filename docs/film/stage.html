@@ -7,8 +7,8 @@
 #app{border:0;display:block;transform-origin:0 0;background:#fff}
 #cap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:24px;padding:0 44px;font-weight:600;letter-spacing:-.015em;line-height:1.2}
 #cap span{transition:opacity .2s}#cap i{margin-left:auto;font:400 14px/1.35 Inter,-apple-system,sans-serif;letter-spacing:0;color:var(--soft);text-align:right;white-space:nowrap}
-#file{position:absolute;z-index:15;right:64px;bottom:120px;width:430px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 24px 60px #23211e40;opacity:0;transform:translateY(14px);transition:.35s}
-#file.on{opacity:1;transform:none}#file b{display:block;font-size:15px;padding:11px 16px;border-bottom:1px solid var(--line)}#file pre{margin:0;padding:13px 16px 16px;font:17px/1.6 ui-monospace,Menlo,monospace}#file mark{background:#fbe9a9;border-radius:4px;padding:1px 5px}
+#file{position:absolute;z-index:15;left:50%;margin-left:-460px;top:110px;width:920px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 24px 60px #23211e40;opacity:0;transform:translateY(14px);transition:.35s}
+#file.on{opacity:1;transform:none}#file b{display:block;font-size:18px;padding:11px 16px;border-bottom:1px solid var(--line)}#file pre{margin:0;padding:13px 16px 16px;font:22px/1.65 ui-monospace,Menlo,monospace}#file mark{background:#fbe9a9;border-radius:4px;padding:1px 5px}
 #cur{position:absolute;z-index:40;width:28px;height:28px;pointer-events:none;filter:drop-shadow(0 2px 3px #0005);opacity:0;transition:opacity .25s}
 #rip{position:absolute;z-index:39;width:46px;height:46px;border-radius:50%;background:#1f5fbf55;opacity:0;pointer-events:none}
 #key{position:absolute;z-index:41;left:50%;translate:-50%;padding:9px 20px;border-radius:12px;background:#23211ee6;color:#fff;font-size:24px;font-weight:600;opacity:0;transition:opacity .15s}
@@ -16,7 +16,7 @@
 #card h1{font-size:64px;line-height:1.1;letter-spacing:-.03em;margin:0}#card p{font-size:30px;font-weight:600;margin:34px 0 0}#card small{position:absolute;bottom:40px;font-size:17px;color:var(--soft)}
 :root.dark{--ground:#1b1a18;--ink:#eceae5;--soft:#a5a19a;--line:#3a3733}
 .dark #win,.dark #app,.dark #file{background:#191918}.dark #file mark{background:#5d4a12;color:inherit}.dark #cap i b{color:#ff8f85}#cap i:empty{display:none}
-#card{transition:opacity .16s}#card div{opacity:0;transition:opacity .2s}#card.says div{opacity:1}#card h1{font-size:74px!important;max-width:1080px;text-wrap:balance}
+#card{transition:opacity .16s}#card div{opacity:0;transition:opacity .2s}#card.says div{opacity:1}#card h1{font-size:74px!important;max-width:1080px;text-wrap:balance}#card p.who{font-size:31px;font-weight:400;line-height:1.4;color:var(--soft)}
 </style><body><div id="win"><div id="near"><iframe id="app"></iframe></div></div><div id="cap"><span></span><i></i></div>
 <div id="file"><b></b><pre></pre></div><div id="rip"></div><div id="key"></div><svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1-3 7z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg><div id="card"></div>
 <script>
@@ -35,5 +35,6 @@ async function to(x,y,ms){clearTimeout(rest);$('cur').style.opacity=1;const a=cx
 function rip(){$('rip').style.left=cx+'px';$('rip').style.top=cy+'px';$('rip').animate([{opacity:1,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.3)'}],{duration:420})}
 function pressed(t){$('key').textContent=t;$('key').style.opacity=1;setTimeout(()=>$('key').style.opacity=0,700)}
 function file(name,text){$('file').firstElementChild.textContent=name??'';if(text!=null)$('file').lastElementChild.textContent=text;$('file').className=name?'on':''}
+function mark(t){const p=$('file').lastElementChild,[x,y]=p.textContent.split(t),m=document.createElement('mark');m.textContent=t;p.replaceChildren(x,m,y)}
 function swap(a,b){const p=$('file').lastElementChild,[x,y]=p.textContent.split(a),m=document.createElement('mark');m.textContent=b;p.replaceChildren(x,m,y)}
 </script></body></html>

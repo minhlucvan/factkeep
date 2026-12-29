@@ -1,16 +1,18 @@
-# Eight stories
+# Six stories
 
-Each stands alone and lasts 12 to 15 seconds. First a problem in at most seven words, then what a person does, last a line to remember. It begins and ends as the empty ground, so it goes round without a jump. The last picture says: "The real program, an invented company. A script plays the agents."
+Each is about a person with a job, a bad moment, and an end that matters to them. Take the app away, and there is still a story to tell a friend. So no story has the name of a part of the app, and no line names a part or praises it.
 
-| Story | First | What one sees, and the words below it | Last |
+A story lasts about 20 seconds and stands alone. It begins and ends as the empty ground, so it goes round without a jump. The last picture says that the people are invented and what a script plays.
+
+| Story | First | What happens, and the words below it | Last |
 | --- | --- | --- | --- |
-| today | Three agents worked all night. Now what? | "Three things wait for Ana." She presses **Go through them** · "Yes. And yes." A new sentence, a new count · "This number looks wrong. No." From 93 to 61: she writes "Please test it again." and presses **Send back**. That is all | Your agents work. You decide. |
-| brief | A customer wants an answer today. | "Ana asks in one sentence." New page: "What do we have for a dry summer?" · "An agent says what it would write." She presses **Write** · "Then the page is there." It also says what nobody tested | Say it once. Read it done. |
-| stale | You approved it. Then a number changed. | "Ana approved it: 340 g are enough." · "At night, the stock changes: 90 g." The file in her folder · "In the morning, the page says so." Out of date | The page tells you itself. |
-| kind | One typing error, and customers see it. | "Germination 960? Not taken." It goes from 0 to 100 · "96. That is right." Saved | Your rules, on every page. |
-| deepagent | An agent works alone. Who stops it? | "You write to it." "Count the peas too, please." · "You see each step." The commands that it runs · "You press Stop." First "Has not stopped yet", then "Stopped by you", which the runner says when the work has ended | You do. With one press. |
-| comment | Where does this number come from? | "Ana asks right on the page." "@stock where is the 94 from?" · "The agent answers, and says from where." The test of 3 February | Ask the page. |
-| task | Who does what this week? | "Ana gives work in one sentence." To the agent stock · "Tom and the agent, side by side." The board | People and agents. One list. |
-| graph | A supplier closes. What does it touch? | "All pages, and what ties them." She finds Stonecrop Nursery · "Everything that comes from there." Trace | See what hangs together. |
+| sam | "Nobody can install it." Sam builds software with five coding agents. Each new one makes the same mistake. | "It is the fourth time." · "Today's agent writes down why. Sam agrees." · "Next morning, a new agent starts." Its first words from the program have what Sam agreed to · "It gets it right the first time." | Nobody explains it a fifth time. |
+| mail | "We close on Friday." A mail to Ana, 9:04 in the morning. She sells seeds, and buys some of them there. | "What comes from there? Seven seeds." · "An agent looks for others. Tom will call." · "In the evening, seven answers wait." | Friday can come. |
+| order | The order goes out at noon. | "340 g are left. No need to buy." · "Wait. Somebody weighed it: 90 g." · "She corrects the order." And says yes to it | It nearly went out wrong. |
+| mia | "Don't you sell Harbour Red any more?" A customer asks for a tomato. It is Mia's first day in the shop. | "The page does not say why." · "She will call back. First she asks." · "The answer, and the tests it is from." | Mia calls back, and knows. |
+| monday | Monday. One number looks wrong. Ana was away for the weekend. Her agents went on working. | "93 on Friday. Now only 61?" · "She sends it back with one sentence." · "It had read the wrong line. 92." She says yes | Now the number is right. |
+| lunch | "No, not that one!" At lunch, Ana looks at what her agent is doing. | "It counts tomatoes. She meant the peas." · "She stops it." · "She says what she meant." · "It goes on, with the peas." | Caught at lunch, not on Friday. |
 
-The README shows **stale** first, because it shows best what a folder of files does not do. Then today and kind, and deepagent in its own part. The others stand in the guide.
+The mail and the calls are outside the program. Only the words tell of them.
+
+The README begins with **sam** and **mail**. **lunch** stands in its part about DeepAgent, and the others in the guide.
