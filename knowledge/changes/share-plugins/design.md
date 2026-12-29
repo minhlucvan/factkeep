@@ -38,7 +38,7 @@ runs_programs = false
 
 **What makes a community grow, in this order**
 
-1. **Useful on the first evening, alone.** Ten plugins of our own for real work: a personal vault, tasks of a team, a small shop, customers, meeting notes, a reading list, a content calendar, projects of a studio, invoices, a research desk.
+1. **Useful on the first evening, alone.** Ready spaces of our own, in which agents begin to work: a company of one, building software, marketing and content, money, and a second brain. They stand in [ready-spaces.md](ready-spaces.md).
 2. **An hour from idea to a working plugin,** also by asking an agent. That line stands in the Vision, so it is tested with strangers.
 3. **Bring your own things along:** Obsidian and Markdown folders are there. Notion exports and CSV come next, as plugins.
 4. **A link that adds a plugin in one step,** so that people can show each other their work.
