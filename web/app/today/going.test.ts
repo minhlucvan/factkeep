@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Alike, PastDay, Today, Undecided } from "../../client/shapes.ts";
+import type { Alike, PastDay, Today } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
 import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
@@ -66,7 +66,9 @@ test("values that nobody decided on are counted without those that stand above",
   const doubts = [{ key: "far", version: 1, because: { key: "prices/tips/ask", version: 1 } }];
   expect(valuesBeside({ person: { facts, facts_total: 30 } }, doubts, allThatWaits(day, true))).toEqual({ list: [{ key: "rent", version: 1 }], total: 28, tips: 0 });
   // What an agent learned is read among the tips, and is no value.
-  expect(valuesBeside({ person: { facts: [{ key: "prices/tips/ask", version: 1 }, { key: "rent", version: 1 }], facts_total: 2 } } as Undecided, [], [])).toEqual({ list: [{ key: "rent", version: 1 }], total: 1, tips: 1 });
+  expect(valuesBeside({ person: { facts: [{ key: "prices/tips/ask", version: 1 }, { key: "rent", version: 1 }], facts_total: 2, tips_total: 1 } }, [], [])).toEqual({ list: [{ key: "rent", version: 1 }], total: 1, tips: 1 });
+  // Only the oldest are listed, and what an agent learned is new. It is told all the same, and is still no value.
+  expect(valuesBeside({ person: { facts, facts_total: 30, tips_total: 2 } }, [], [])).toEqual({ list: facts, total: 28, tips: 2 });
   expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0, tips: 0 });
 });
 

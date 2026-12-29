@@ -47,9 +47,11 @@ const isTip = (key: string): boolean => /(^|\/)tips\/[^/]+$/.test(key);
 export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number; tips: number } {
   const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => yesesOf(thing).map(({ key }) => key))]);
   const all = person?.facts ?? [];
-  const tips = all.filter(({ key }) => isTip(key) && !above.has(key)).length;
   const list = all.filter(({ key }) => !above.has(key) && !isTip(key));
-  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length), tips };
+  // The server gives only the oldest and counts all of them, also what agents learned.
+  const tips = person?.tips_total ?? 0;
+  const unlisted = Math.max(0, tips - all.filter(({ key }) => isTip(key)).length);
+  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length) - unlisted, tips };
 }
 
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on

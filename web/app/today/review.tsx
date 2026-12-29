@@ -16,7 +16,7 @@ import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from ".
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
 import { countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
-import { Whole } from "./whole.tsx";
+import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
 const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", later: "clock" };
@@ -338,6 +338,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
   const canSay = chosen.length > 0 && !isSending;
   /** Those of which all that a yes covers stands here. */
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  /** What moved below some of them, as it stands here. */
+  const [below, setBelow] = useState<Readonly<Record<string, Moved | undefined>>>({});
   const mayYes = canSay && chosen.every(({ key, version }) => read.has(`${key}@${version}`));
   const decide = async (act: "approve" | "refuse") => {
     if (!canSay || (act === "approve" && !mayYes)) return;
@@ -349,7 +351,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
     let said = 0;
     for (const { key, version, shown, title } of chosen) {
       try {
-        const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key, saw: version, act, ...(act === "refuse" && { text: words }), ...(shown && { shown }) }, [TODAY, ALIKE]);
+        const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key, saw: version, act, ...(act === "refuse" ? { text: words } : below[key] && { moved: below[key] }), ...(shown && { shown }) }, [TODAY, ALIKE]);
         said++;
         if (decision) undo.push({ key, decision: decision.version });
       } catch (why) {
@@ -397,7 +399,10 @@ function Together(own: WithHead & { group: Alike; who: string }) {
                   ))}
                 </span>
                 <div className="alike-more">
-                  <Whole key={version} one={one} onRead={(may) => setRead((before) => withOne(before, `${key}@${version}`, may))} />
+                  <Whole key={version} one={one} onRead={(may, moved) => {
+                      setRead((before) => withOne(before, `${key}@${version}`, may));
+                      setBelow((before) => ({ ...before, [key]: moved }));
+                    }} />
                 </div>
               </li>
             );
@@ -481,7 +486,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const { value: newest, why, isFresh } = useAnswer<WaitingOne>(question);
   const [seen, setSeen] = useState(newest);
   /** The version of which all that a yes covers stands here. */
-  const [mayBe, setMayBe] = useState<number>();
+  const [mayBe, setMayBe] = useState<{ version: number; moved?: Moved }>();
   const { shown: value, isOlder } = whatIsShown(seen, newest);
   if (value !== seen) setSeen(value);
   const [isBack, setBack] = useState(false);
@@ -493,7 +498,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
     setSending(true);
     try {
       // It names the version that stands here. If a newer one came, the server says so, and that one is shown.
-      const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" && { text: words }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question]);
+      const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" ? { text: words } : mayBe?.moved && { moved: mayBe.moved }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question]);
       type("");
       onDone({ choice: act === "approve" ? "yes" : "back", ...(act === "refuse" && { words }), ...(decision && { undo: [{ key: value.key, decision: decision.version }] }) }, name);
     } catch (error) {
@@ -515,7 +520,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
     );
   }
   const canSay = isFresh && !isOlder && !isSending;
-  const mayYes = canSay && mayBe === value.version;
+  const mayYes = canSay && mayBe?.version === value.version;
   return (
     <>
       <div className="review-text">
@@ -526,7 +531,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
             <Button onClick={() => setSeen(newest)}>Show the newer one</Button>
           </p>
         )}
-        <Whole key={value.version} one={value} onRead={(may) => setMayBe(may ? value.version : undefined)}>
+        <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
           <Changes one={value} />
         </Whole>
         <Why one={value} says={says} />

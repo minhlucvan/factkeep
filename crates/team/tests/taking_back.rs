@@ -458,9 +458,11 @@ fn a_no_that_opened_a_task_again<S: Store>(world: World<S>) {
 
 /// Scenario: decide-today: An agent wrote down a tip
 fn an_agent_wrote_down_a_tip<S: Store>(world: World<S>) {
-    // More older proposals than are listed.
+    // More older proposals than are listed, so the list alone does not tell of the tip.
     for at in 0..25 {
-        page(&world, &agent("writer"), &format!("notes/{at}"), None, "Tea");
+        let price =
+            factkeep_contract::Fact::new(json!(at), factkeep_contract::Kind::Asserted, Status::Proposed);
+        world.put(&format!("prices/{at}"), price);
     }
     let tips = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap().tips_total;
     assert_eq!(tips(), 0);
@@ -470,6 +472,9 @@ fn an_agent_wrote_down_a_tip<S: Store>(world: World<S>) {
         factkeep_team::shapes::Made { key: key("shop/tips/ask"), saw: None, artifact: json!({"_tip": tip}) };
     world.push(&agent("writer"), &Push { artifacts: vec![tip], ..nothing(None) }).unwrap();
     assert_eq!((tips(), waits(&world).len()), (1, 0));
+    let person = block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
+    assert_eq!((person.facts.len(), person.facts_total), (20, 26));
+    assert!(person.facts.iter().all(|one| one.key != key("shop/tips/ask")));
     decide(&world, &ana(), &at("shop/tips/ask", 1), Act::Approve).unwrap();
     assert_eq!(tips(), 0);
 }

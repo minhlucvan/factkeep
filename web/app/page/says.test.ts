@@ -53,6 +53,10 @@ test("nobody says yes to what they did not read, or to what cannot be checked", 
   expect(mayApprove(page(), review(), 3, false)).toBe(false);
   expect(mayApprove(page({ may_approve: false }), review(), 3, true)).toBe(false);
   for (const wrong of [{ unchecked: true }, { moved: ["teas/hill"] }, { version: 2 }, { gone: true }, { unreadable: "no" }]) expect(mayApprove(page(), review(wrong), 3, true), JSON.stringify(wrong)).toBe(false);
+  // What moved directly below it can be shown beside the text, and then the yes covers it.
+  const moved = { moved: [{ key: "teas/hill", version: 2 }], below: [{ key: "teas/hill", used: 1, version: 2, was: 1, now: 2, by: by("people/ben"), at: null }] };
+  expect(mayApprove(page(moved), review({ moved: ["teas/hill"] }), 3, true)).toBe(true);
+  expect(mayApprove(page({ ...moved, key: "sys/drafts/may/1" }), review({ moved: ["teas/hill"] }), 3, true)).toBe(false);
   // The words on the screen are still those of the version before.
   expect(mayApprove(page(), review(), 2, true)).toBe(false);
 });

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } f
 
 import type { Called, Page as PageShown, Policy, Reviewed } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
+import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { calledOf, reviewOf } from "../questions.ts";
@@ -68,14 +69,18 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : [])];
-  const { approve, refuse, pen } = useDeciding(key, review, again);
+  const { act, approve, refuse, pen } = useDeciding(key, review, again);
+  // Only who decides has to compare what moved below it.
+  const told = useBelow(may && !isPlain ? toRead(page) : []);
+  /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
+  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
   const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   /** What a yes covers and the text does not show has to be seen first. */
-  const approveNow = () => (isReady && !covers.length && !review?.made ? void approve() : setWanted(version));
+  const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
   const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
@@ -93,12 +98,13 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
         decides={decides}
         isWanted={wanted === version}
         isCurrent={isCurrent}
+        told={told}
         isReady={isReady}
         isSeen={hasSeen(page, seen, me)}
         hasRead={hasRead}
         news={news?.version === version && news.since === read ? news : undefined}
         onSeen={() => setSeen(seenOf(page))}
-        onYes={() => void approve().then((isDone) => isDone && setWanted(undefined))}
+        onYes={() => void yes().then((isDone) => isDone && setWanted(undefined))}
         onRead={() => {
           part.current?.scrollIntoView({ block: "center" });
           part.current?.focus({ preventScroll: true });
