@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
-import type { Agents, AtWork, Called, Doc, Members, Page as PageShown, PlaceIn, Reviewed, Thread, ThreadSaid, Threads } from "../../client/shapes.ts";
+import { change, isPlanned, jobOf, planOf } from "../../client/jobs.ts";
+import type { Agents, AtWork, Called, Doc, Page as PageShown, PlaceIn, Reviewed, Thread, ThreadSaid, Threads } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Small } from "../../design/small.tsx";
 import { joined, offer } from "../asking.ts";
+import { wordFor } from "../at-names.tsx";
 import { Text, partsOf } from "../folder/index.tsx";
-import { AGENTS, AT_WORK, calledOf, folderAddress, MEMBERS, pageOf, TODAY, versionAddress } from "../questions.ts";
+import { AGENTS, AT_WORK, calledOf, folderAddress, pageOf, taskOf, TODAY, versionAddress } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { isAgent, nameOf, placeName, isUnknown, whyOf } from "../words.ts";
 import { aimOf, LONGEST, OWN, reach, wasReached } from "./aim.ts";
@@ -18,7 +20,8 @@ import { showNow, useChosen, useMarks, type Chosen } from "./marks.ts";
 import { To, When } from "./parts.tsx";
 import { Face, Say } from "./say.tsx";
 import { passageOf } from "./says.ts";
-import { apartIn, passageIn, sorted, threadsOf, wordFor } from "./threads.ts";
+import { useWhom } from "./whom.ts";
+import { apartIn, passageIn, sorted, threadsOf } from "./threads.ts";
 
 /** What stands in the small window at words: a thread, or the words that a person begins one on. */
 type AtWords = { place: Range; takes: boolean } & ({ thread: string } | { at: PlaceIn });
@@ -48,6 +51,8 @@ export type Comments = {
   names: Readonly<Record<string, string>>;
   /** Does it, says so, and gives whether it worked. */
   does: (path: string, body: unknown, says?: string, undo?: { path: string; body: unknown }) => Promise<boolean>;
+  /** Whether words about it change it, because it is a plan that nobody approved yet. */
+  isPlan: boolean;
   begin: (words: string, mentions: string[], at?: PlaceIn) => Promise<boolean>;
   /** Goes to the words of a thread. */
   show: (thread: string) => boolean;
@@ -71,7 +76,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   const speaks = !isOff && !page.trashed && space.me.role !== "read";
   const { value: agents } = useAnswer<Agents>(isOff ? null : AGENTS);
   const { value: atWork } = useAnswer<AtWork>(speaks ? AT_WORK : null);
-  const { value: members } = useAnswer<Members>(speaks ? MEMBERS : null);
+  const { people } = useWhom(speaks);
   const all = useMemo(() => found?.threads ?? [], [found]);
   const { page: here, words: atWords } = useMemo(() => (isMarked ? sorted(all, parts) : { page: all, words: NONE }), [all, parts, isMarked]);
   const { value: called } = useAnswer<Called>(calledOf(restsOf(all)));
@@ -84,13 +89,23 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     const place = placeOf(thread);
     if (place) onWindow({ thread, takes, place });
   });
-  const send = useDoes([threadsOf(key), threadsOf(key, true), pageOf(key), TODAY]);
+  const plan = planOf(page);
+  const changes = plan && isPlanned(plan) ? plan : undefined;
+  const send = useDoes([threadsOf(key), threadsOf(key, true), pageOf(key), TODAY, ...(plan ? [jobOf(plan.task), taskOf(plan.task)] : [])]);
   const does: Comments["does"] = async (path, body, says, undo) => {
     const isDone = (await send<object>(path, body)) !== undefined;
     if (isDone && says) say({ says, ...(undo && { undo: () => void does(undo.path, undo.body) }) });
     return isDone;
   };
   const begin: Comments["begin"] = async (words, mentions, at) => {
+    // Whoever names a person asks that one. All else is for whoever writes the plan.
+    if (changes && mentions.every(isAgent)) {
+      const { path, body } = change(changes.task, version, words, at);
+      if (!(await send(path, body))) return false;
+      say({ says: "Your agents change the plan." });
+      if (at) onWindow(undefined);
+      return true;
+    }
     const done = await send<{ thread: string }>("/v1/do/thread.begin", { key, saw: version, text: words, ...(at && { at }), ...(mentions.length && { mentions }) });
     if (!done) return false;
     say({ says: saidTo(mentions) });
@@ -110,7 +125,6 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     box.current?.scrollIntoView({ block: "center" });
   };
   const able = answerers(agents ?? { agents: [] }, atWork?.agents ?? []);
-  const people = (members?.members ?? []).filter(({ name, stands }) => !isAgent(name) && name !== me && stands !== "out").map(({ name }) => name);
   // An address can name something that was said on words, and the page itself has no element for that. Its window opens there.
   const { place: address } = useGoing();
   useEffect(() => {
@@ -138,7 +152,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     return stop;
   }, [address, atWords, show, placeOf]);
   return {
-    page: key, version, me, here, atWords, why, speaks, does, begin, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
+    page: key, version, me, isPlan: changes !== undefined, here, atWords, why, speaks, does, begin, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
     isThere: found !== undefined,
     isKnown: !isUnknown(why),
     open: found?.open ?? 0,
@@ -160,9 +174,12 @@ const saidTo = (mentions: readonly string[]): string => {
   return says || "Saved. A comment stays, and can be resolved.";
 };
 
+const HINT = "Add a comment. @ asks a person or an agent";
+const DIFFERENT = "What should be different?";
+
 /** The open threads about the page, and the line to begin one, below its properties. */
 export function CommentsHere({ comments }: { comments: Comments }) {
-  const { here, page, speaks, isThere, why, begin, who, me, box, answerers } = comments;
+  const { here, page, speaks, isThere, why, begin, who, me, box, answerers, isPlan } = comments;
   const space = useSpace();
   const first = answerers[0]?.agent;
   const canAsk = speaks && isThere;
@@ -172,12 +189,12 @@ export function CommentsHere({ comments }: { comments: Comments }) {
      * changed before they are sent. */
     const take = (more: string) => {
       const before = space.words.at(page, "comment");
-      space.words.type(page, "comment", joined(before, !before && first ? `@${wordFor(first)} ${more}` : more));
+      space.words.type(page, "comment", joined(before, !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
       box.current?.focus();
       box.current?.scrollIntoView({ block: "center" });
     };
     return offer({ title: placeName(page), take });
-  }, [canAsk, space, page, first, box]);
+  }, [canAsk, space, page, first, box, isPlan]);
   if (!isThere) return why === undefined || isUnknown(why) ? null : <section className="cs" aria-label="Comments"><p role="alert">{whyOf(why)}</p></section>;
   if (!speaks && !here.length) return null;
   return (
@@ -185,7 +202,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
       {here.map((one) => (
         <OneThread key={one.thread} one={one} comments={comments} where="page" />
       ))}
-      {speaks && <Say id={page} box="comment" name="Add a comment" hint="Add a comment. @ asks a person or an agent" me={me} who={who} own={box} onSend={begin} />}
+      {speaks && <Say id={page} box="comment" name={isPlan ? DIFFERENT : "Add a comment"} hint={isPlan ? DIFFERENT : HINT} me={me} who={who} own={box} onSend={begin} />}
     </section>
   );
 }
@@ -218,7 +235,7 @@ export const CommentsButton = ({ open, isOn, onPress }: { open: number; isOn: bo
 
 /** The small window at marked words, with their thread or with the line to begin one. */
 export function CommentWindow({ comments }: { comments: Comments }) {
-  const { window: now, atWords, page, me, who, begin, onWindow } = comments;
+  const { window: now, atWords, page, me, who, begin, onWindow, isPlan } = comments;
   const kept = useRef<DOMRect>(undefined);
   const inside = useRef<HTMLDivElement>(null);
   const one = now && "thread" in now ? atWords.find(({ thread }) => thread === now.thread) : undefined;
@@ -239,7 +256,7 @@ export function CommentWindow({ comments }: { comments: Comments }) {
     <Small name="Comments on these words" at={place} takes={now.takes} isOpen={"at" in now || one !== undefined} onOpen={(isOpen) => !isOpen && onWindow(undefined)}>
       <div ref={inside}>
         {one && <OneThread one={one} comments={comments} where="words" />}
-        {!one && "at" in now && <Say id={page} box="comment on words" name="Comment on these words" hint="Add a comment. @ asks a person or an agent" me={me} who={who} onSend={(words, mentions) => begin(words, mentions, now.at)} />}
+        {!one && "at" in now && <Say id={page} box="comment on words" name="Comment on these words" hint={isPlan ? DIFFERENT : HINT} me={me} who={who} onSend={(words, mentions) => begin(words, mentions, now.at)} />}
       </div>
     </Small>
   );

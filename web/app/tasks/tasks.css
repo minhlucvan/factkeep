@@ -585,28 +585,14 @@
 .job > .cs {
   border-bottom: 0;
 }
-.needs-to-know {
+.job .handed {
   margin: 0;
-  padding-inline-start: 20px;
-  list-style: decimal;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
 }
-.needs-to-know li {
-  padding: 4px 0 10px;
+.job .plan-question {
+  margin-top: 0;
 }
-.answer-to {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+.small-task {
   margin-top: 6px;
-}
-.answer-to input {
-  flex: 1 1 160px;
-  min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
 }

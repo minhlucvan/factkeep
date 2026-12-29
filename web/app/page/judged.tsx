@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import type { Called, JobShown, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
+import { isPlanned, jobOf, type JobShown, planOf, start as startOf } from "../../client/jobs.ts";
+import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
 import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
-import { calledOf, jobOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
+import { planSays } from "../plans.ts";
+import { calledOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
@@ -14,6 +16,7 @@ import { Above, RulesRest } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
+import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";
 import { State } from "./state.tsx";
 import { Marked } from "./warnings.tsx";
@@ -55,11 +58,14 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const me = space.me.name;
   const isDraft = isResult(key) && asks !== version;
   const may = page.may_approve === true || (page.trashed && (space.me.role === "approve" || space.me.role === "manage"));
-  const plan = page.plan?.task;
+  const plan = isPlain ? undefined : planOf(page);
   /** The job of this plan. Its yes makes the tasks, and the ordinary yes to a page would start nothing. */
-  const { value: job } = useAnswer<JobShown>(plan ? jobOf(plan.key) : null);
+  const { value: job } = useAnswer<JobShown>(plan ? jobOf(plan.task) : null);
   const planned = job?.plan?.page.version === version ? job.plan : undefined;
-  const decides = may && !isDraft && planned?.may_start !== false;
+  /** What the yes to it would do, as it stood there when the server refused one. */
+  const [refused, setRefused] = useState<{ version: number; says: readonly string[] }>();
+  const refusedNow = refused?.version === version ? refused.says : undefined;
+  const decides = may && !isDraft && !plan;
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
   const since = approved && approved.version < version ? approved.version : undefined;
   // An older version says only what speaks against it.
@@ -79,67 +85,87 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
-  const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.key), taskOf(plan.key), TODAY] : [])];
+  const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.task), taskOf(plan.task), TODAY] : [])];
   const { act, approve, refuse, pen } = useDeciding(key, review, again);
   // Only who decides has to compare what moved below it.
   const told = useBelow(may && !isPlain ? toRead(page) : []);
-  /** The yes to exactly the plan that was shown. If it is another one now, it is read again. */
-  const start = async () => (plan && planned ? act("/v1/do/plan.start", { task: plan.key, saw: version, seal: planned.seal, ...(planned.agents?.length && { agents: planned.agents }) }, "You said yes. The work begins.", () => space.answers.again(jobOf(plan.key))) : false);
+  const isStarting = useRef(false);
+  const [isSending, setSending] = useState(false);
+  /** The yes to exactly the plan that was shown. If it is another one now, it is read again, and nothing is sent twice. */
+  const start = async () => {
+    if (!plan || !planned || isStarting.current) return;
+    isStarting.current = true;
+    setSending(true);
+    const { path, body } = startOf(plan.task, planned);
+    const isDone = await act(path, body, "You said yes. The work begins.", () => {
+      setRefused({ version, says: planSays(planned, me) });
+      space.answers.again(jobOf(plan.task));
+    });
+    isStarting.current = false;
+    setSending(false);
+    // What begins now stands with the task.
+    if (isDone) go(taskAddress(plan.task));
+  };
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
-  const yes = () => (plan ? start() : review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
+  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
-  const isReady = isCurrent && (!plan || !!planned) && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
+  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   const { value: work } = useAnswer<RunStory>(run ? runOf(run) : null);
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
-  // The line of a plan that waits says who wrote it, and once is enough.
-  const state = plan && page.waits ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  // The line of a plan says how it stands.
+  const state = plan ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
       {own && <Marked review={own} />}
       {version > 0 && !page.trashed && <Doubt name={key} title={page.title} version={version} review={own} />}
       <RulesRest page={page} />
-      <Above
-        page={asked}
-        review={review}
-        me={me}
-        policy={policy}
-        note={pen && <PenBox pageKey={key} pen={pen} />}
-        covers={covers}
-        called={called?.names}
-        decides={decides}
-        isWanted={wanted === version}
-        isCurrent={isCurrent}
-        told={told}
-        isReady={isReady}
-        isSeen={hasSeen(page, seen, me)}
-        hasRead={hasRead}
-        news={news?.version === version && news.since === read ? news : undefined}
-        onSeen={() => setSeen(seenOf(page))}
-        onYes={() =>
-          void yes().then((isDone) => {
-            if (!isDone) return;
-            setWanted(undefined);
-            // What begins now stands with the task.
-            if (plan) go(taskAddress(plan.key));
-          })
-        }
-        {...(plan && { plan: planned, onLater: () => go("/today") })}
-        onRead={() => {
-          part.current?.scrollIntoView({ block: "center" });
-          part.current?.focus({ preventScroll: true });
-        }}
-        onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
-        onRefuse={refuse}
-      />
+      {plan ? (
+        !page.trashed && <PlanLine me={me} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
+      ) : (
+        <Above
+          page={asked}
+          review={review}
+          me={me}
+          policy={policy}
+          note={pen && <PenBox pageKey={key} pen={pen} />}
+          covers={covers}
+          called={called?.names}
+          decides={decides}
+          isWanted={wanted === version}
+          isCurrent={isCurrent}
+          told={told}
+          isReady={isReady}
+          isSeen={hasSeen(page, seen, me)}
+          hasRead={hasRead}
+          news={news?.version === version && news.since === read ? news : undefined}
+          onSeen={() => setSeen(seenOf(page))}
+          onYes={() =>
+            void yes().then((isDone) => {
+              if (isDone) setWanted(undefined);
+            })
+          }
+          onRead={() => {
+            part.current?.scrollIntoView({ block: "center" });
+            part.current?.focus({ preventScroll: true });
+          }}
+          onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
+          onRefuse={refuse}
+        />
+      )}
     </>
   );
-  const below = !isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />;
+  const below = (
+    <>
+      {plan && planned && !page.trashed && (isPlanned(job!) ? <PlanRest task={plan.task} plan={planned} me={me} told={refusedNow} /> : <Questions task={plan.task} page={planned.page} all={planned.questions.filter(({ answer }) => !answer)} />)}
+      {!isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />}
+    </>
+  );
   const menu = isPlain || page.trashed || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
   const onMenu = (id: string): boolean => {
     if (id === "yes") setWanted(version);

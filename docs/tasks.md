@@ -7,9 +7,12 @@ A task says what somebody should do. You give it to a person or to an agent in t
 ## Give a task
 
 1. Press **New task** in Today, in **Tasks** or on a page.
-2. Say what you want in your own words. The first sentence becomes the title.
-3. Choose below it, if you like: who does it, until when, and on which page it stands. "Whoever fits" lets any agent take it.
-4. Press **Give it**. The task opens as a page.
+2. Say what you need in your own words, and press **Send**. You choose no agent: your team decides who does it. If you want a certain one, begin with its name, such as "@penna, …".
+3. The task opens as a page. An agent writes a plan first, and nothing begins before you approve it.
+
+**The plan is a page below the task.** Read it, answer its questions, and say at its end what should be different. **Approve and start** begins exactly the version that you see. The page of the task then says how far each part is.
+
+**For a small task,** press **A small task, without a plan** in the same window. Below the words you can choose who does it, until when, and on which page it stands. "Whoever fits" lets any agent take it. **Give it** makes the task.
 
 An agent sees only these words and the pages that they name. So say what the result is, and where it goes.
 

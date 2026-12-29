@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { planOf } from "../../client/jobs.ts";
 import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
@@ -8,6 +9,7 @@ import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
+import { stepsIn } from "../plans.ts";
 import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -16,7 +18,7 @@ import { taskAddress } from "../journal/index.tsx";
 import { isKind, isMandate, nameOf, parents, placeName, plainTitle, whyOf } from "../words.ts";
 import { BEGIN, useAim } from "./aim.ts";
 import { PageBeside } from "./beside.tsx";
-import { Banner, Press } from "./above.tsx";
+import { Banner, Box, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { Title } from "../../design/title.tsx";
 import { coverOf, imageOf } from "./cover.ts";
@@ -39,7 +41,7 @@ import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
-import { storedAddress, When } from "./parts.tsx";
+import { storedAddress, To, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { rowsIn } from "./properties.tsx";
 import { tabIn, TabsRow, tabsOf, TextInTabs, withTab } from "./tabs.tsx";
@@ -81,7 +83,8 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
   const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
   // A plan lies in its task, and that has a page of its own.
-  const way = page?.plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(page.plan.task.title), to: taskAddress(page.plan.task.key) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  const plan = page && planOf(page);
+  const way = plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -216,7 +219,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const [isMenuOpen, setMenuOpen] = useState(false);
   const { value: list } = useAnswer<MandateList>(isMenuOpen ? MANDATES : null);
   const more = [
-    ...(mayWrite && !page.plan && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
+    ...(mayWrite && !page.job && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     ...judged.menu,
     ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
@@ -225,6 +228,11 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     forPrograms(key),
     ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
+  const plan = planOf(page);
+  /** The titles of its steps, for the lines that name them. */
+  const titles = plan && stepsIn(parts);
+  // Below a plan, because one reads it first and then says what should be different.
+  const talk = isFirstTab && !isOld && !isNew && <CommentsHere key={`comments on ${key}`} comments={comments} />;
   const heading = writing && !isNamed ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const kind = itsKind(page, kinds);
@@ -283,7 +291,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
       {/* The steps of a plan get their yes with the plan, and nobody is asked twice. */}
-      {!page.plan && <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />}
+      {!page.job && <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />}
       <div role="status">
         {waits && (
           <Banner>
@@ -322,13 +330,14 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {page.writes && !trashed && <Press onClick={() => void bringBack()}>Bring this one back</Press>}
         </div>
       )}
+      {page.job?.part === "task" && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
       {judged.above}
       <TabsRow names={tabs} now={tab} acts={acts} isNaming={isNaming} onNaming={setNaming} onGo={(tab) => go(withTab(place, tab), "beside")} />
       {isFirstTab && <WithProperties way={way} page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />}
-      {isFirstTab && !isOld && !isNew && <CommentsHere key={`comments on ${key}`} comments={comments} />}
+      {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
+        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
           onMake={(title) => makePage(space, title, key)}
           tab={tab}
           onTabs={(now) => {
@@ -349,13 +358,19 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
           {hasWords(parts) && (
             <TextInTabs parts={parts} tab={tab} onTab={(tab) => go(withTab(place, tab), "beside")}>
-              {(parts) => <Text parts={parts} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
+              {(parts) => <Text parts={parts} steps={titles} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
             </TextInTabs>
           )}
         </>
       )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
+      {plan && talk && (
+        <>
+          <h2 className="below-plan">Comments</h2>
+          {talk}
+        </>
+      )}
       {isFirstTab && !isOld && !trashed && <PagesThatLead all={page.led_here ?? []} />}
       {isKindOfPages && !trashed && !isOld && <Kind place={key} />}
       {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}

@@ -2,8 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
-import { changesIn, homeOf, isStill, namedIn, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, homeOf, isStill, namedIn, NONE, pagesOf, questionOf, rowsOf, withoutName, type Changes } from "./brief.ts";
+import { offered } from "./at-names.tsx";
 import { Need, Suggested, Thinking } from "./brief-window.tsx";
+import { NewJob } from "./new-job.tsx";
 import type { Space } from "../client/space.ts";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
 
@@ -81,31 +83,45 @@ test("an agent that is off begins later, and the window says so", () => {
   expect(says({ is: "dropped", note: "I may not read that place." })).toContain("I may not read that place.");
 });
 
-// Scenario: web-pages: An agent suggests pages
-test("the box asks what a person needs and for no agent, and has nothing that does nothing", () => {
+const inSpace = (what: React.ReactNode) => {
   const agents = { agents: [{ agent: "agents/admin", stands: "in", quiet: false }, { agent: "agents/penna", stands: "in", quiet: false }] };
   const space = { me: { name: "people/ana", role: "approve" }, answers: { read: (question: string) => (question.includes("agents") ? { answer: { at: 1, value: agents } } : {}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
-  const html = renderToStaticMarkup(
+  return renderToStaticMarkup(
     <SpaceContext value={space}>
       <GoingContext value={{} as Going}>
-        <TellingContext value={{} as Telling}>
-          <Need below="" onAsked={() => undefined} />
-        </TellingContext>
+        <TellingContext value={{} as Telling}>{what}</TellingContext>
       </GoingContext>
     </SpaceContext>,
   );
+};
+
+// Scenario: task-plans: No agent is named
+test("the box is words, Send and examples, and asks for no agent", () => {
+  const html = inSpace(<NewJob below="" />);
   expect(html).toContain('aria-label="What do you need?"');
-  expect(html).toContain('placeholder="Say what you need. One page, or a bigger job."');
   expect(plain(html)).toContain("|Send|");
-  expect(html, "the team decides who does it").not.toContain("admin");
+  expect(html).not.toMatch(/admin|penna/);
   // Files come with the address for their bytes, and until then nobody is offered a button for them.
   expect(html).not.toContain("Add files");
 });
 
 // Scenario: task-plans: Ana names one
-test("words that begin with the name of an agent are for that one", () => {
+test("the same box asks for pages, and says that this door still needs a name", () => {
+  const html = inSpace(<Need below="" onAsked={() => undefined} />);
+  expect(html).toContain('aria-label="What do you need?"');
+  expect(plain(html)).toContain("Begin with @ and the name of an agent.");
   const all = ["agents/admin", "agents/penna"];
   expect(namedIn("@penna, write the newsletter", all)).toBe("agents/penna");
   expect(namedIn("Ask @penna for the newsletter", all), "only at the beginning").toBeUndefined();
   expect(namedIn("@pena write it", all), "another agent would be a surprise").toBeNull();
+  expect(withoutName("@penna, write the newsletter")).toBe("write the newsletter");
+  expect(withoutName("Ask @penna")).toBe("Ask @penna");
+});
+
+test("names are offered where a name begins, and in the box only at its beginning", () => {
+  const who = ["people/ines", "agents/penna", "agents/print"];
+  expect(offered("Ask @p", who)).toEqual(["agents/penna", "agents/print"]);
+  expect(offered("mail a@p", who)).toEqual([]);
+  expect(offered("Ask @p", who, true)).toEqual([]);
+  expect(offered(" @pe", who, true)).toEqual(["agents/penna"]);
 });

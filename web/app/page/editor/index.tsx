@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 
 import type { Doc } from "../../../client/shapes.ts";
 import { HiddenNotes } from "../../../design/notes.tsx";
+import { toStep } from "../../plans.ts";
 import { BEGIN, REVEAL } from "../aim.ts";
 import { Asking, type Make } from "./asking.tsx";
 import { Both, BothTitles, NotSaved, Trouble } from "./both.tsx";
@@ -59,17 +60,19 @@ export function Left({ writing }: { writing: Writing }) {
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
  * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
   const isAll = useRef(opensAll);
+  const plans = useRef(isPlan);
   const knows = useRef(known);
   const [asked, setAsked] = useState<Asked>();
   useEffect(() => {
     speak.current = say;
     opener.current = onOpen;
     isAll.current = opensAll;
+    plans.current = isPlan;
     knows.current = known;
     wanted.current = tab;
     tells.current = { onTabs, onParts };
@@ -93,6 +96,12 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       else if (here.link !== undefined) opener.current(here.link);
       return asked !== undefined || here.link !== undefined;
     };
+    /** Goes to the step that a line of a plan names. */
+    const goes = (at: globalThis.Node): boolean => {
+      const link = (at instanceof Element ? at : at.parentElement)?.closest("[data-step]");
+      if (link) toStep(link, Number(link.getAttribute("data-step")));
+      return !!link;
+    };
     const made: Editor = new Editor({
       element: place.current,
       // It would make a second one for itself, and no part or key of the one would then fit the other.
@@ -113,6 +122,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
           return follow(hereAt(view.state, at));
         },
         handleClick(view, at, event) {
+          if ((event.metaKey || event.ctrlKey) && goes(event.target as Element)) return true;
           const here = event.button ? undefined : hereAt(view.state, at);
           // In a link one writes too, so it needs a key beside the press.
           if (here?.cite === undefined || !(event.target as Element).closest("[data-cite]")) return (event.metaKey || event.ctrlKey) && follow(here);
@@ -120,13 +130,13 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
         },
         handleKeyDown(view, event) {
           if (event.key !== "Enter" || !event.altKey) return false;
-          if (follow(hereIn(view.state))) return true;
+          if (goes(view.domAtPos(view.state.selection.from).node) || follow(hereIn(view.state))) return true;
           setOpens(view.state.selection.$from.index(0));
           return true;
         },
       },
     });
-    made.registerPlugin(drawn(() => made.isEditable, () => new Set(knows.current.values.map(({ cite }) => cite))));
+    made.registerPlugin(drawn(() => made.isEditable, () => new Set(knows.current.values.map(({ cite }) => cite)), () => plans.current));
     made.registerPlugin(came);
     made.registerPlugin(only(() => wanted.current, () => made.isEditable));
     made.registerPlugin(keymap({ "Mod-a": chooseTab }));
@@ -199,7 +209,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
   // Others can change a page that was approved, or a value in it, while it is open.
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
-  }, [editor, opensAll, known.values]);
+  }, [editor, opensAll, isPlan, known.values]);
   const count = editor ? notesIn(editor.state.doc).length : 0;
   const isShown = editor !== undefined && areShown(editor.state);
   return (

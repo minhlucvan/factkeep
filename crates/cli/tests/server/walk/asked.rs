@@ -50,7 +50,7 @@ fn press(tab: &mut Tab, name: &str) {
 #[ignore = "it needs a browser"]
 fn pages_are_asked_for_without_a_place() {
     let (mut tab, writer) = a_shop();
-    says(&mut tab, "Faro in May");
+    says(&mut tab, "@writer Faro in May");
     press(&mut tab, "Send");
     tab.until(&format!("{WINDOW}.includes('writer thinks about which pages you need.')"));
 

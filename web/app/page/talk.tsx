@@ -8,6 +8,8 @@ import { isUnknown, whyOf } from "../words.ts";
 import { CommentsHere, OneThread, useComments } from "./comments.tsx";
 import "./page.css";
 
+export { Questions } from "./plan.tsx";
+
 /** What a person did with a thread. */
 export type Settled = { is: "said"; words: string } | { is: "closed" };
 type Own = { page: string; thread: string; onSending: (isOn: boolean) => void; onDone: (what: Settled) => void; children: ReactNode };

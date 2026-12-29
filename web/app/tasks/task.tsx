@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 
-import type { Called, JobShown, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
+import { jobOf, type JobShown } from "../../client/jobs.ts";
+import type { Called, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
@@ -9,7 +10,7 @@ import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { calledOf, jobOf, runOf, taskOf } from "../questions.ts";
+import { calledOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";

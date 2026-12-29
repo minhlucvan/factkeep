@@ -1,75 +1,92 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import type { Page, PlanShown, Reviewed } from "../../client/shapes.ts";
-import { GoingContext, type Going } from "../using.tsx";
-import { Above } from "./above.tsx";
+import type { PlanShown } from "../../client/jobs.ts";
+import type { Space } from "../../client/space.ts";
+import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
+import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 
-const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }) } as unknown as Going;
-/** An invented plan, as the app expects it until the answers of the server are written down. */
-const page = (more: object = {}) =>
-  ({
-    key: "spring-fair/plan", version: 2, newest: 2, trashed: false, title: "Plan: ready for the spring fair", standing: "waiting", waits: true, may_approve: true, values: [], moved: [], history: [], links: {}, properties: { list: [], beside: [] },
-    by: { agent: "agents/events" }, at: "2026-12-30T08:00:00Z", plan: { task: { key: "sys/tasks/fair", title: "Ready for the spring fair" } }, ...more,
-  }) as unknown as Page;
-const review = (more: object = {}) => ({ version: 2, since: null, standing: "waiting", blocks: [], moved: [], weak: [], cannot_read: [], cannot_read_total: 0, ignored: 0, ...more }) as unknown as Reviewed;
-type Own = Parameters<typeof Above>[0];
-const drawn = (more: Partial<Own> = {}) =>
-  renderToStaticMarkup(
-    <GoingContext value={going}>
-      <Above page={page()} review={review()} me="people/ana" covers={[]} isSeen isCurrent onSeen={() => undefined} decides isReady hasRead news={undefined} onYes={() => undefined} onLater={() => undefined} onRead={() => undefined} onStill={() => undefined} onRefuse={() => undefined} {...more} />
-    </GoingContext>,
+const ME = "people/ana";
+const plan = (more: Partial<PlanShown> = {}): PlanShown => ({ page: { key: "people/rules/plan", version: 2 }, by: "agents/admin", at: "2026-12-30T10:12:00Z", seal: "9f2c", steps: [], questions: [], unsure: [], may_start: true, ...more });
+const drawn = (what: React.ReactNode, role = "approve") => {
+  const space = { me: { name: ME, role }, answers: { read: () => ({}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
+  const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
+  return renderToStaticMarkup(
+    <SpaceContext value={space}>
+      <TellingContext value={{} as Telling}>
+        <GoingContext value={going}>{what}</GoingContext>
+      </TellingContext>
+    </SpaceContext>,
   );
+};
+const nothing = () => undefined;
+const line = (more: Partial<Parameters<typeof PlanLine>[0]> = {}) => drawn(<PlanLine is="plan_waits" me={ME} version={2} plan={plan()} isCurrent hasRead news={undefined} isSending={false} onSeen={nothing} onStart={nothing} onLater={nothing} {...more} />);
 const button = (html: string, name: string) => new RegExp(`<button([^>]*)>${name}</button>`).exec(html)?.[1];
-const plain = (html: string) => html.replaceAll(/<button.*?<\/button>/g, "").replaceAll(/<[^>]+>/g, "").trim();
-const yes = { version: 1, by: "people/ana", at: "2026-12-29T10:00:00Z", words: true, fields: [], look: false, own: false, agents_get: 1 };
+const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 
 // Scenario: task-plans: An agent plans a job
-test("a plan that waits has one line: who wrote it, its version, and the two answers", () => {
-  const html = drawn();
-  expect(plain(html)).toMatch(/^events wrote it, version 2/);
-  expect(button(html, "Approve and start")).not.toContain("disabled");
-  expect(button(html, "Later")).toBeDefined();
-  expect(html, "what is wrong with it is said in a comment").not.toContain(">No</button>");
-  expect(html).not.toContain("Yes, take it");
-});
-
-// Scenario: task-plans: A person types in it
-test("a plan that a person changed says whose version it is, and which one was approved", () => {
-  const own = page({ version: 3, newest: 3, by: { person: "people/ana" }, approved: { ...yes, version: 2, own: true } });
-  expect(plain(drawn({ page: own, review: review({ version: 3, since: 2 }) }))).toMatch(/^Version 2 is approved\. You changed it, version 3/);
-  expect(button(drawn({ page: own, review: review({ version: 3, since: 2 }) }), "See what changed")).toBeDefined();
-  // The server says "look again" if it was somebody else, and nothing else is different.
-  const other = page({ version: 3, newest: 3, by: { person: "people/ben" }, approved: { ...yes, version: 2, look: true } });
-  expect(plain(drawn({ page: other, review: review({ version: 3, since: 2 }) }))).toMatch(/^Version 2 is approved\. Ben changed it, version 3/);
+test("the line on top of a plan says the version and the two answers, and nothing else", () => {
+  expect(plain(line())).toBe("|Version 2|Approve and start|Later|");
+  expect(button(line(), "Approve and start")).not.toContain("disabled");
 });
 
 // Scenario: task-plans: The plan moved meanwhile
-test("a plan that changed while it was open is not approved unseen", () => {
-  const html = drawn({ hasRead: false, isReady: false });
+test("what somebody else wrote meanwhile is read before the yes", () => {
+  const html = line({ hasRead: false });
   expect(html).toContain("Someone else changed this plan while you had it open.");
   expect(button(html, "Approve and start")).toContain("disabled");
+  // The words on the screen are not the ones that the server has, or it did not say yet how it reads them.
+  expect(button(line({ isCurrent: false }), "Approve and start")).toContain("disabled");
+  expect(button(line({ plan: undefined }), "Approve and start")).toContain("disabled");
+});
+
+// Scenario: task-plans: The plan moved meanwhile
+test("after a refused yes, what it would do differently stands beside the button", () => {
+  const step = { name: "a", title: "Print it", says: "", writes: [], after: [], needs: [], will: "begin" } as const;
+  const now = plan({ steps: [{ ...step, writes: [], after: [], needs: [] }] });
+  expect(plain(line({ plan: now, me: ME, told: ["2 tasks begin."] }))).toContain("|Your yes would now do something else: |One task begins.|");
+  expect(plain(line({ plan: now, me: ME, told: ["One task begins."] }))).not.toContain("something else");
 });
 
 // Scenario: task-plans: An agent says yes
-test("who may not approve sees that it waits, and has no button", () => {
-  const html = drawn({ decides: false });
-  expect(plain(html)).toMatch(/^events wrote it, version 2, and it waits for the yes of a person/);
+test("a plan that cannot start says why beside the button", () => {
+  const html = line({ plan: plan({ may_start: false }) });
+  expect(button(html, "Approve and start")).toContain("disabled");
+  expect(plain(html)).toContain("Only a person who may approve can start it.");
+});
+
+// Scenario: task-plans: A person wants it different
+test("while the agents change it, nobody is asked for a yes", () => {
+  const html = line({ is: "asked" });
+  expect(plain(html)).toBe("|Version 2|. Your agents are changing it.|");
   expect(html).not.toContain("<button");
 });
 
-test("an approved plan asks for nothing, and a page that is no plan keeps its own answers", () => {
-  expect(drawn({ page: page({ waits: false, approved: { ...yes, version: 2 } }) })).toBe("");
-  expect(button(drawn({ page: page({ plan: undefined }) }), "Yes, take it")).toBeDefined();
-  expect(drawn({ page: page({ plan: undefined }) })).not.toContain("Later");
+// Scenario: task-plans: The plan changes while they work
+test("what the yes does stands below the plan, with the new agents in one closed line", () => {
+  const step = { name: "a", title: "Print it", says: "", writes: [], after: [], needs: [], will: "begin" } as const;
+  const html = drawn(<PlanRest task="t" me={ME} plan={plan({ before: 1, steps: [{ ...step, writes: [], after: [], needs: [] }], agents: [{ key: "agents/archivist", version: 1 }, { key: "agents/checker", version: 1 }] })} told={undefined} />);
+  expect(plain(html)).toContain("One task begins.");
+  expect(html).toMatch(/<details[^>]*><summary>2 new agents help with this<\/summary>/);
+  expect(html).not.toMatch(/<details[^>]* open/);
+  expect(button(html, "See what changed since version 1")).toBeDefined();
+  // What the server says anew after it refused a yes is marked.
+  const marked = drawn(<PlanRest task="t" me={ME} plan={plan({ steps: [{ ...step, writes: [], after: [], needs: [] }] })} told={["2 tasks begin."]} />);
+  expect(marked).toContain('<li class="new">One task begins.</li>');
 });
 
-// Scenario: task-plans: The yes
-test("what else the yes does stands there before it is given", () => {
-  const plan = { agents: [{ key: "agents/checker", version: 1 }], goes: [{ task: "sys/tasks/9", title: "Print the flyers" }], unsure: [{ step: 2, why: "It names no place, so it may write nothing." }] } as unknown as PlanShown;
-  const html = plain(drawn({ plan }));
-  expect(html).toContain("Your yes also adds checker to the team.");
-  expect(html).toContain("It takes away: Print the flyers.");
-  expect(html).toContain("Step 2: It names no place, so it may write nothing.");
-  expect(plain(drawn({ plan: { unsure: [] } as unknown as PlanShown }))).not.toContain("also adds");
+// Scenario: task-plans: A question is still open
+test("a question has its choices and a line for another answer, and who may not approve can still ask somebody", () => {
+  const asks = (more: object = {}) => [{ number: 1, text: "How many trays?", choices: ["40", "60"], holds: [2], ...more }];
+  const html = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks()} />);
+  expect(plain(html)).toContain("|One question for you|");
+  expect(button(html, "40")).toBeDefined();
+  expect(html).toContain('placeholder="Another answer, or @ to ask somebody"');
+  const work = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks()} />, "work");
+  expect(button(work, "40")).toBeUndefined();
+  expect(work).toContain('placeholder="@ asks somebody"');
+  const answered = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks({ answer: { question: "", answer: "60", by: "people/ines", at: "" } })} />);
+  expect(plain(answered)).toContain("|60|");
+  expect(plain(answered)).toContain("Ines");
+  expect(button(answered, "40")).toBeUndefined();
 });

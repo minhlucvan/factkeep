@@ -38,6 +38,9 @@ export function namedIn(text: string, agents: readonly string[]): string | null 
   return name === undefined ? undefined : (agents.find((one) => one.toLowerCase() === `agents/${name}`) ?? null);
 }
 
+/** The words without the name at their beginning, which a brief has in a field of its own. */
+export const withoutName = (text: string): string => text.replace(/^\s*@[\w-]+[\s,:]*/, "").trim();
+
 /** Where a brief goes, as a person chooses it: a place that the server found has no page yet, so it stands on its own. */
 export const homeOf = (place: string, places: readonly { key: string }[]): string => (place.includes("/") || places.some(({ key }) => key === place) ? place : "");
 

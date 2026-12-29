@@ -5,13 +5,14 @@ import { Refusal } from "../client/wire.ts";
 import { Button } from "../design/button.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile } from "../design/tile.tsx";
-import { changesIn, homeOf, isStill, MOST, namedIn, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
+import { Box } from "./box.tsx";
+import { changesIn, homeOf, isStill, MOST, namedIn, NONE, pagesOf, questionOf, rowsOf, withoutName, type Changes } from "./brief.ts";
 import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
-/** Words to begin with. What stands before the colon is on the button. */
-const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "Two pages in order: they have different prices for the same supplier", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
+/** Words to begin with. */
+const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
 /** Where the words lie that nobody sent yet. */
 const BOX = ["new page", "brief"] as const;
 
@@ -29,7 +30,8 @@ function useActs() {
   return (act: "ask" | "change" | "write" | "drop", body: object, brief?: string) => space.act<BriefShown>(`/v1/do/brief.${act}`, body, [BRIEFS, TODAY, ...(brief ? [briefOf(brief)] : [])]);
 }
 
-/** The box for what a person needs. It asks for no agent, and who wants a certain one begins with its name. `again` is what they asked before, in other words now. */
+/** Asks for pages, in the same box as a job. This door of the server still takes one agent, and the app chooses none: whoever
+ * asks begins with its name. `again` is what they asked before, in other words now. */
 export function Need({ below, again, onAsked }: { below: string; again?: BriefShown | undefined; onAsked: (brief: BriefShown) => void }) {
   const act = useActs();
   const [text, setText] = useWords(...BOX);
@@ -37,16 +39,17 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
   const { value: places } = useAnswer<Places>(placesIn(""));
   const [why, setWhy] = useState("");
   const [isSending, setSending] = useState(false);
-  const all = (agents?.agents ?? []).filter(({ stands }) => stands !== "out");
-  const named = namedIn(text, all.map(({ agent }) => agent));
-  // The door of a brief takes one agent. Nobody has to choose it.
-  const who = named ?? again?.for ?? (all.find(({ quiet }) => !quiet) ?? all[0])?.agent;
+  const all = (agents?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => agent);
   if (agents && !all.length) return null;
   const send = async () => {
     if (isSending) return;
-    if (!text.trim()) return setWhy("Say first what you need.");
-    if (named === null) return setWhy("No agent has the name at the beginning. Without a name, the team decides who does it.");
-    if (!who) return setWhy("The agents are not here yet. Try again in a moment.");
+    const words = withoutName(text);
+    if (!words) return setWhy("Say first what you need.");
+    if (!agents) return setWhy("The agents are not here yet. Try again in a moment.");
+    const named = namedIn(text, all);
+    if (named === null) return setWhy("No agent has the name at the beginning. Type @ to see all of them.");
+    const who = named ?? again?.for;
+    if (!who) return setWhy("Begin with @ and the name of an agent. The server cannot ask the whole team for pages yet.");
     // Said before anything is sent, so that nothing is taken back for a question that cannot be asked.
     if (again && !places) return setWhy("The pages are not here yet. Try again in a moment.");
     const isThere = places?.places ?? [];
@@ -55,7 +58,7 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
     setSending(true);
     try {
       if (again && isStill(again) && !isSame) await act("drop", { brief: again.brief, saw: again.version }, again.brief);
-      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", questionOf(text, who, place));
+      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text: words }, again.brief) : await act("ask", questionOf(words, who, place));
       setText("");
       onAsked(brief);
     } catch (error) {
@@ -65,53 +68,18 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
     }
   };
   return (
-    <form
-      className="need"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send();
+    <Box
+      words={text}
+      onWords={(now) => {
+        setText(now);
+        setWhy("");
       }}
-    >
-      <div className="need-box">
-        <textarea
-          rows={3}
-          aria-label="What do you need?"
-          aria-invalid={why !== "" || undefined}
-          placeholder="Say what you need. One page, or a bigger job."
-          value={text}
-          onChange={({ target }) => {
-            setText(target.value);
-            setWhy("");
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            void send();
-          }}
-        />
-        <div className="goes">
-          <Button kind="main" isSubmit disabled={isSending || !who}>
-            Send
-          </Button>
-        </div>
-      </div>
-      {why && <p role="alert">{why}</p>}
-      <div className="examples">
-        {EXAMPLES.map((one) => (
-          <button
-            key={one}
-            type="button"
-            disabled={text.trim() !== "" && !EXAMPLES.includes(text)}
-            onClick={(event) => {
-              setText(one);
-              event.currentTarget.form?.querySelector("textarea")?.focus();
-            }}
-          >
-            {one.split(":")[0]}
-          </button>
-        ))}
-      </div>
-    </form>
+      examples={EXAMPLES}
+      why={why}
+      isSending={isSending}
+      note={!again && !namedIn(text, all) && "Begin with @ and the name of an agent."}
+      onSend={() => void send()}
+    />
   );
 }
 
