@@ -38,4 +38,7 @@ pnpm test    Tests 704 passed (704)
 - `cargo test -p factkeep-server api::`: 11 pass, and `it_is_the_stored_one` fails, because `docs/openapi.json` does not have
   the three actions yet. It is built when the branches are joined.
 - `cargo xtask verify`, and the walks in the browser.
-- The menu at the side against a server that has these actions.
+- In the browser only this was tried, against a server with these actions and with pages made for it: a folder with two pages
+  moved and came back with "Undo", and went to the trash and came back. The page that was read went along both times.
+- A place that came from a folder outside was refused as it should be, but in words with addresses in them. A person needs
+  simpler ones.
