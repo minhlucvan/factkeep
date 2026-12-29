@@ -5,6 +5,7 @@ import { Dialog } from "../design/dialog.tsx";
 import { Menu, type MenuItem } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile, type Look } from "../design/tile.tsx";
+import { homeOf } from "./brief.ts";
 import { Before, nameOfBrief, Need, OneBrief, useBrief, useBriefs } from "./brief-window.tsx";
 import { isApart } from "./frame/index.tsx";
 import { lookOf } from "./looks.ts";
@@ -57,11 +58,11 @@ export function startsOf(kinds: readonly KindShown[] | null | undefined, below: 
   return [EMPTY, ...cards, { id: "tasks", name: "Tasks", says: "A list or a board", look: { sign: "list", tone: "pink" } }];
 }
 
-/** The window that begins a page. `onBegin` makes it and goes there, and what it throws is said here. */
-export function Window({ below, onPlace, onBegin, onClose }: { below: string; onPlace: (below: string) => void; onBegin: (kind: KindOfPage) => Promise<void>; onClose: () => void }) {
+/** The window that begins a page. `first` is a brief to open it with. `onBegin` makes it and goes there, and what it throws is said here. */
+export function Window({ below, first, onPlace, onBegin, onClose }: { below: string; first?: BriefShown | undefined; onPlace: (below: string) => void; onBegin: (kind: KindOfPage) => Promise<void>; onClose: () => void }) {
   const [why, setWhy] = useState("");
   const { isKnown, briefs } = useBriefs();
-  const [asked, setAsked] = useState<BriefShown>();
+  const [asked, setAsked] = useState(first);
   /** What they asked before, while they say it in other words. */
   const [again, setAgain] = useState<BriefShown>();
   const brief = useBrief(asked);
@@ -99,6 +100,8 @@ export function Window({ below, onPlace, onBegin, onClose }: { below: string; on
           onEnd={onClose}
           onAgain={() => {
             setAgain(brief);
+            // The words go where they went before, and not where the window was opened.
+            onPlace(value ? homeOf(brief.place, value.places) : brief.place);
             setAsked(undefined);
           }}
         />

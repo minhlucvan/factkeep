@@ -201,6 +201,37 @@ $ pnpm exec vitest run
 
 The width, the lines of the table, the search as a sign and the folder beside the table were looked at in the real app. The folder beside has no test of its own yet. The words after a version is brought back whose values do not fit have never been seen, because the server of this branch does not send them.
 
+### With the server of the other parts, 29 December
+
+One build of `7913c34a`: the frame, the work for people and this change. The app was built into the program first with `cargo xtask app`. Each walk ran alone, two at a time.
+
+```text
+168 walks: 147 ok, 21 FAILED
+```
+
+All walks of folders, reading, writing, holding, news, the graph, the parts, the editor and the steps passed. The others wait for words and addresses of the frame, or are its own to look at. Two were not: `the_whole_journey` passed after one old line was changed, and `what_others_wrote_does_nothing` found a style on each line in the contents of a page. That is mended, and it now stops at `/artifacts`.
+
+What walks found in these pages, and what is mended:
+
+- A page marked as wrong, superseded or disputed did not say so (`marked.test.tsx`, red first).
+- A row of a table was cut on a phone, and links and buttons were less than 22 pixels high.
+- The part with the editor was 206 kB packed, of 160 allowed. It is 148 kB.
+
+```text
+$ cargo test -p factkeep --test server        (on 92ad57b4, whose last change to the style was not in the build)
+669 passed; 2 failed; 172 ignored
+$ cargo test --workspace, without that one
+3145 passed; 1 failed
+$ cargo clippy --workspace --all-targets -- -D warnings, cargo fmt --check, cargo xtask check, openspec validate --all
+no finding
+```
+
+`described::a_program_without_a_key_reads_it` and `openapi::it_is_the_stored_one` fail because `docs/openapi.json` was not made anew after the join. `mcp_find::the_index_says_which_facts_fit` failed once with "no such table: says" and passed three times alone.
+
+A space that 0.1.0 made opens with all of its pages, versions, its comment, the reason of a no, its trash and its task (`made_by_0_1.rs`). The test passed at once, so it was never red.
+
 ## Not run
 
-- The walks need a browser and a large build. They are changed with the words, and run at the join.
+- `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.
+- Kinds with the real server. Their branch is not in this one.
+- A brief from the window to the finished page with a real agent.

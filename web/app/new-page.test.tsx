@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
-import type { KindShown, Places } from "../client/shapes.ts";
+import type { BriefShown, KindShown, Places } from "../client/shapes.ts";
 import { Begin, choicesOf, startsOf } from "./new-page-window.tsx";
 import { opened, placeFor } from "./new-page.tsx";
 
@@ -13,6 +13,15 @@ test("a new page lies in the place that is read, and not in one that has its own
   expect(["handbook/release", "skills/reading", "policies/refunds", "agents/planner", "sys/runs/a", null].map(placeFor)).toEqual(["", "", "", "", "", ""]);
 });
 
+// Scenario: web-pages: A brief is opened from elsewhere
+test("a brief opens in the same window, wherever its row stands", () => {
+  const [show, make] = [vi.fn(), vi.fn()];
+  const brief = { brief: "sys/tasks/51d0" } as BriefShown;
+  opened("shop/prices", { show, make })(undefined, { brief });
+  expect(show.mock.calls).toEqual([["shop", brief]]);
+  expect(make).not.toHaveBeenCalled();
+});
+
 // Scenario: web-pages: An empty page opens at once
 test("the alt key makes an empty page at once, and without it the window opens at the place of the plus", () => {
   const [show, make] = [vi.fn(), vi.fn()];
@@ -20,7 +29,7 @@ test("the alt key makes an empty page at once, and without it the window opens a
   open();
   open("teas");
   open("");
-  expect(show.mock.calls).toEqual([["shop"], ["teas"], [""]]);
+  expect(show.mock.calls).toEqual([["shop", undefined], ["teas", undefined], ["", undefined]]);
   expect(make).not.toHaveBeenCalled();
   open("teas", { isAtOnce: true });
   open(undefined, { isAtOnce: true });

@@ -52,6 +52,91 @@ fn a_day(tab: &Tab, address: &str) -> String {
     ben
 }
 
+/// Scenario: web-frame: Small changes with a tick each
+/// Scenario: web-frame: What waits for an answer
+/// Scenario: web-frame: A task for today
+/// The writer counts three teas and names Ana in a comment. Ana says yes to two of the three, and takes it back.
+#[test]
+#[ignore = "it needs a browser"]
+fn small_changes_come_with_a_tick_each() {
+    let (mut tab, address) = a_shop();
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let tea = |stock: u32| json!({"markdown": format!("---\nStock: {stock}\n---\n\nTea.\n")});
+    let push = |tab: &Tab, key: &str, saw: Value, stock: u32| {
+        let all = ["Assam", "Oolong", "Sencha"].map(|name| {
+            let artifact = json!({"_artifact": {"title": name, "body": tea(stock)}});
+            json!({"key": format!("buying/{}", name.to_lowercase()), "saw": saw, "artifact": artifact})
+        });
+        tab.post_as(key, "/v1/team/push", &json!({"artifacts": all}));
+    };
+    let ana = tab.key.clone();
+    push(&tab, &ana, Value::Null, 42);
+    for name in ["assam", "oolong", "sencha"] {
+        tab.post("/v1/team/review", &json!({"key": format!("buying/{name}"), "saw": 1, "act": "approve"}));
+    }
+    push(&tab, &writer, json!(1), 40);
+    let words = json!({"key": "buying/assam", "saw": 2, "text": "@Ana is this the new harvest?", "mentions": ["people/ana"]});
+    tab.post_as(&writer, "/v1/do/thread.begin", &words);
+    let task = json!({"name": "shelf", "title": "Clean the shelf", "goal": "Clean it.", "for": "people/ana"});
+    tab.post("/v1/team/assign", &json!({"tasks": [task]}));
+
+    // They are one row, and in the number each of them counts.
+    let row = "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.innerText.includes('3 changes of Stock'))";
+    tab.go("/today", row);
+    let says = tab.run(&format!("{row}.innerText")).as_str().unwrap().to_owned();
+    assert!(says.contains("writer, in Assam, Oolong and Sencha"), "{says}");
+    let day = tab.run("document.querySelector('#main').innerText").as_str().unwrap().to_owned();
+    // The handbook of the builder waits too.
+    assert!(day.contains("5 things wait for you"), "{day}");
+    assert!(day.contains("writer wrote to you: \u{201c}@Ana is this the new harvest?\u{201d}"), "{day}");
+
+    // Ana takes her task for this day, and puts it back.
+    let press = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('#main button')].find((it) => it.textContent.startsWith('{name}') && !it.disabled)"
+        )
+    };
+    tab.until(&press("Do it today"));
+    tab.run(&format!("{}.click()", press("Do it today")));
+    tab.until(&press("Not today"));
+    tab.run(&format!("{}.click()", press("Not today")));
+    tab.until(&press("Do it today"));
+
+    // All three stand there with what changes, and one of them is left out.
+    tab.run(&format!("{row}.querySelector('a').click()"));
+    tab.until("document.querySelectorAll('.alike li').length === 3");
+    let heard = tab.browser.heard();
+    has(&heard, "checkbox \"Oolong\"");
+    let each = tab
+        .run("[...document.querySelectorAll('.alike li')].map((it) => it.innerText.split(/\\s+/).join(' '))");
+    assert_eq!(each, json!(["Assam 42 \u{2192} 40", "Oolong 42 \u{2192} 40", "Sencha 42 \u{2192} 40"]));
+    tab.until(&press("Yes, all 3"));
+    tab.run("document.querySelector('.alike [aria-label=Oolong]').click()");
+    tab.until(&press("Yes, these 2"));
+    tab.run("document.activeElement.blur()");
+    tab.browser.press(&["y"]);
+    tab.until("document.querySelector('.toast')?.innerText.includes('you said yes')");
+    let left = |tab: &Tab| {
+        let day = tab.post_as(&ana, "/v1/team/today", &json!({}));
+        let yes = day["yes"].as_array().unwrap().iter();
+        let mut keys: Vec<String> = yes.map(|one| one["key"].as_str().unwrap().to_owned()).collect();
+        keys.retain(|key| key.starts_with("buying/"));
+        keys.sort();
+        keys
+    };
+    assert_eq!(left(&tab), ["buying/oolong"], "the yes counts for those with a tick and for no other");
+    tab.run(
+        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent === 'Undo').click()",
+    );
+    tab.until("document.querySelectorAll('.alike li').length === 3");
+    assert_eq!(left(&tab), ["buying/assam", "buying/oolong", "buying/sencha"]);
+
+    // On a phone nothing is cut off.
+    sized(&mut tab.browser, 375, 812);
+    assert_eq!(tab.run("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
+    tab.ends_clean();
+}
+
 /// Scenario: web-pages: A step of work is theirs
 /// Scenario: web-pages: Steps were read from a page
 /// Scenario: web-pages: A step of work made a draft
