@@ -26,6 +26,38 @@ async function files(world) {
   await world.does('keeper', 'task.hand_in', { held, done: true, note: 'Five notes filed, each with a link.', artifacts });
 }
 
+const COST = 'notes/prices/what-a-sensor-costs-us', QUAY = 'notes/customers/north-quay-marina', MEETING = 'notes/meetings/2026-11-18-north-quay', OFFER = 'notes/offers/offer-for-north-quay';
+/** What the first agent types in the folder, and what the program really says. */
+const LOOK = 'factkeep folder look .';
+const look = (world, lines = 7) => world.run(LOOK.split(' ').slice(1), undefined, { FACTKEEP_AGENT: 'agents/admin' }).split('\n').slice(0, lines).join('\n').replaceAll('`', '');
+const agentSees = (o, text) => o.st('file', 'The window of your agent', text);
+/** A person gives a task in the window for it. */
+async function gives(o, words, agent) {
+  await o.press({ css: 'button', has: 'New task' }, 200); await o.type(words, 18); await o.press({ css: '[role=dialog] button', has: 'Whoever fits' }, 200);
+  await o.press({ css: '[role=menuitem],[role=menuitemradio],[role=option]', has: agent }, 200); await o.still(); await o.press('Give it', 250);
+}
+const BUYER = `# buyer
+
+## Role
+
+I look after our suppliers: what each part costs, how long it takes, and who else makes it.
+
+## What I ask first
+
+- Before we order for more than 500, I ask Ana.
+
+## What I never do
+
+- I never promise an order to a supplier.
+`;
+
+/** The agent keeper writes what a sensor costs, from the page of the battery. With a `title` a person gives the task first, else it takes the one that is there. */
+async function costs(world, title, was, now, wasAll, nowAll) {
+  if (title) await world.does('ana', 'task.assign', { tasks: [{ name: 'costs', title, goal: title, for: 'agents/keeper', inputs: [{ key: CELLS }] }] });
+  const { held } = await world.does('keeper', 'task.claim', {}), { version, text } = await world.page(COST), body = text.markdown.replace(was, now).replace(wasAll, nowAll).replace('Together ', title ? 'All parts together: ' : 'Together ');
+  await world.does('keeper', 'task.hand_in', { held, done: true, note: 'With the price of Ardent Cells.', artifacts: [{ key: COST, saw: version, artifact: page(text.title, body) }] });
+}
+
 /** `first` is the job, `who` is what a person says, and `last` is the result. `needs` are the addresses that the program must have. */
 export const flows = [
   { id: 'main', isBare: true, most: 3e6, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Your folder of notes,<br>looked after by agents.', who: 'Also if it is an Obsidian vault.', last: 'Your files stay yours.', note: NOTE,
@@ -34,8 +66,7 @@ export const flows = [
     beats: [
       { seconds: 3, words: 'Your agent looks at your folder.',
         play: async o => {
-          const line = 'factkeep folder look .', said = o.world.run(line.split(' ').slice(1), undefined, { FACTKEEP_AGENT: 'agents/admin' }).split('\n').slice(0, 7).join('\n').replaceAll('`', '');
-          await o.st('file', 'The window of your agent', '$ ' + line); await o.w(700); await o.st('file', 'The window of your agent', `$ ${line}\n${said}\n…`); await o.w(1200); await o.still(); } },
+          await agentSees(o, '$ ' + LOOK); await o.w(700); await agentSees(o, `$ ${LOOK}\n${look(o.world)}\n…`); await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You say what may come in.',
         before: async o => { await o.st('file'); o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
         play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
@@ -44,7 +75,7 @@ export const flows = [
         play: async o => { await o.w(800); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); await o.w(900); } },
       { seconds: 4, words: '“Sort my inbox notes and link them.”',
         before: async o => { await o.world.yes(CELLS); await o.open('/tasks?view=board'); await o.see('New task'); },
-        play: async o => { await o.press({ css: 'button', has: 'New task' }, 200); await o.type('Sort my inbox notes and link them.', 18); await o.press({ css: '[role=dialog] button', has: 'Whoever fits' }, 200); await o.press({ css: '[role=menuitem],[role=menuitemradio],[role=option]', has: 'keeper' }, 200); await o.still(); await o.press('Give it', 250); } },
+        play: async o => { await gives(o, 'Sort my inbox notes and link them.', 'keeper'); } },
       { seconds: 3.4, words: 'The notes find their place. So do the files.',
         before: async o => { await files(o.world); await o.open('/pages/notes/products/bilge-sensor'); await o.see('New:'); },
         play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1700); await o.still(); } },
@@ -71,5 +102,82 @@ export const flows = [
         } },
       { seconds: 3, words: 'You read it, and sign.',
         play: async o => { await o.see('sign it'); await o.mouse({ css: 'button', has: 'Yes, sign it' }); await o.w(900); await o.still(); await o.press({ css: 'button', has: 'Yes, sign it' }, 400); await o.w(900); } },
+    ] },
+
+  { id: 'vault', isBare: true, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Bring your vault in.', who: 'You paste one line into your agent.', last: 'Your notes are pages.<br>Your files stay where they are.', note: NOTE,
+    see: 'An agent lists what is in a folder of 34 notes and suggests what comes in. A person says yes, and each note is a page.',
+    before: async o => { await o.folder(); await o.open('/today'); },
+    beats: [
+      { seconds: 3.6, words: 'You paste one line. Your agent looks.',
+        play: async o => {
+          const { text } = await o.world.ask('ana', '/v1/start-text?agent=agents/admin'), line = text.split('. ')[0] + '. …';
+          await agentSees(o, '> ' + line); await o.w(1300); await agentSees(o, `> ${line}\n\n$ ${LOOK}\n${look(o.world, 5)}\n…`); await o.w(1500); await o.still(); } },
+      { seconds: 3, words: 'You read what may come in, and say yes.',
+        before: async o => { await o.st('file'); o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
+        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
+      { seconds: 3.4, words: 'Each note is a page, with its links.', face: true,
+        before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
+        play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); } },
+    ] },
+
+  { id: 'inbox', side: ['Customers', 'Inbox', 'Suppliers'], first: 'Keep it in order.', who: 'You say: “Sort my inbox notes and link them to what we have.”', last: 'Your inbox is empty.', note: NOTE,
+    see: 'Five loose notes lie in the inbox. An agent moves each to its place and links it, and the files in the folder move too.',
+    before: async o => { await o.world.yes(CELLS); await o.folder(); await o.open('/tasks?view=board'); await o.see('New task'); },
+    beats: [
+      { seconds: 4.4, words: 'Five loose notes, and one sentence.', play: async o => { await gives(o, 'Sort my inbox notes and link them to what we have.', 'keeper'); } },
+      { seconds: 3.4, words: 'Each note finds its place. So does its file.', face: true,
+        before: async o => { await files(o.world); await o.open('/pages/notes/customers/gull-point-sailing-school'); await o.see('New:'); },
+        play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1400); await o.still(); } },
+      { seconds: 2.6, words: 'And a link leads there.', play: async o => { await o.folder(); await o.mouse({ css: 'main .men', has: 'Gull Point rang' }); await o.w(500); await o.still(); await o.press({ css: 'main .men', has: 'Gull Point rang' }, 300); await o.see('Gull Point rang', 'main h1,main'); await o.w(600); } },
+    ] },
+
+  { id: 'hire', first: 'Hire an agent.', who: 'You say: “I need someone who looks after our suppliers.”', last: 'It works by the words<br>that you approved.', note: NOTE,
+    see: 'A person describes an agent for the suppliers. The agent admin writes its handbook, and the handbook waits for a yes.',
+    before: async o => { await o.open('/today'); await o.press({ css: 'a', has: 'Members' }, 500); await o.press({ css: 'button', has: 'Invite' }, 300); },
+    beats: [
+      { seconds: 4, words: 'You say what it should take care of.',
+        play: async o => { await o.press({ css: 'button', has: 'Describe it' }, 300); await o.type('our suppliers', 45); await o.w(300); await o.still(); await o.press({ css: 'button', has: 'Let admin prepare it' }, 300); await o.w(700); } },
+      { seconds: 3, words: 'admin writes its handbook. That waits for you.',
+        before: async o => { const { world } = o; world.offer('buyer', BUYER); await o.open('/today'); await o.see('1 thing waits'); },
+        play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main a', has: 'Look at it' }, 300); await o.press({ css: 'button,a', is: 'Open' }, 300); await o.see('What I never do'); } },
+      { seconds: 3.6, words: 'You read it, and say yes.', face: true,
+        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); await o.w(900); } },
+    ] },
+
+  { id: 'true-docs', first: 'Keep the docs true.', who: 'You say nothing. A price changes.', last: 'The page is true again.', note: NOTE,
+    see: 'A price changes. A page that an agent made from it says that it is out of date. An agent writes the new text, and a person approves it.',
+    before: async o => {
+      // The page knows what it is made from, because an agent wrote it in a task that names the price.
+      const { world } = o; await world.yes(CELLS); await costs(world, 'Add up what a sensor costs us', '11.40', '11.40', '36.90', '36.90'); await world.yes(COST); world.sync(); await o.open('/pages/' + COST); await o.see('36.90');
+    },
+    beats: [
+      { seconds: 2.4, words: 'A battery costs more from January.',
+        play: async o => { await o.w(200); o.world.write('Suppliers/Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').replace('price: 11.40', 'price: 13.20')); await o.st('file', 'Ardent Cells.md', o.world.read('Suppliers/Ardent Cells.md').split('\n').slice(0, 5).join('\n')); await o.w(1200); await o.still(); } },
+      { seconds: 2.2, words: 'The page that was made from it says so.', face: true,
+        before: async o => { await o.st('file'); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); },
+        play: async o => { await o.w(1200); await o.still(); } },
+      { seconds: 3, words: 'You ask an agent for the new text.',
+        before: async o => { await o.open('/tasks?view=board'); await o.see('New task'); },
+        play: async o => { await gives(o, 'Bring our costs up to date.', 'keeper'); } },
+      { seconds: 3.4, words: 'You read it, and approve it.',
+        before: async o => { await costs(o.world, null, '11.40', '13.20', '36.90', '38.70'); await o.open('/today'); await o.see('What a sensor costs us', 'main'); },
+        play: async o => {
+          await o.press({ css: 'main a', has: 'What a sensor costs us' }, 300); await o.see('38.70', '.review'); await o.w(900); await o.still(); await o.press({ css: '.review button', has: 'Yes' }, 300); await o.w(700);
+          // The last picture says that the page is true again. So ask the program.
+          await o.until('the page is up to date', async () => { const { review } = await o.world.page(COST); return review.standing === 'approved' && !review.moved.length; }, 5000); } },
+    ] },
+
+  { id: 'ask', first: 'Ask your company.', who: 'You say: “What did we promise this customer?”', last: 'An answer,<br>and where it comes from.', note: NOTE,
+    see: 'On the page of a customer a person asks what was promised. An agent answers, and names the notes of the meeting.',
+    before: async o => { await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
+    beats: [
+      { seconds: 4, words: 'You ask on the page of the customer.',
+        play: async o => { await o.w(400); await o.press({ css: 'input[aria-label="Add a comment"]' }, 100); await o.type('@keeper what did we promise them?', 30); await o.still(); await o.key('Enter'); await o.w(400); } },
+      { seconds: 4.4, words: 'The answer names the pages it is from.', face: true,
+        play: async o => {
+          const { world } = o, { held } = await world.does('keeper', 'task.claim', {}), of = async key => ({ key, version: (await world.newest(key)).version });
+          await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });
+          await o.see('within two days'); await o.w(1500); await o.still(); } },
+      { seconds: 2.6, words: 'You look it up.', play: async o => { await o.press({ css: 'main a', has: 'North Quay, 18 November' }, 300); await o.see('We promised'); await o.w(900); await o.still(); } },
     ] },
 ];

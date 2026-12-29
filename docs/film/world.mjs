@@ -73,9 +73,7 @@ export class World {
     // No agent comes in before a person said yes to its handbook. admin hands them in.
     const admin = { FACTKEEP_AGENT: 'agents/admin' }; this.run(['login', '--as', 'agents/admin'], undefined, admin);
     for (const [name, job] of Object.entries(agents)) {
-      const book = `${this.dir}/tmp/${name}`; fs.mkdirSync(book);
-      fs.writeFileSync(book + '/AGENTS.md', `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- ${asks}\n\n## What I never do\n\n- ${never}\n`);
-      this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, admin);
+      this.offer(name, `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- ${asks}\n\n## What I never do\n\n- ${never}\n`);
       await this.yes('agents/' + name);
       // An agent on a runner logs in there by itself, and a name has only one login of an agent.
       if (name === this.boxed) continue;
@@ -87,6 +85,8 @@ export class World {
   }
   /** The first agent says what may come in from the folder. */
   suggest() { const { folder, parts } = this.team; return this.run(['folder', 'suggest', folder, '.', ...Object.entries(parts).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, { FACTKEEP_AGENT: 'agents/admin' }); }
+  /** The first agent hands in the handbook of a new agent. It waits for a yes. */
+  offer(name, text) { const book = `${this.dir}/tmp/${name}`; fs.mkdirSync(book); fs.writeFileSync(book + '/AGENTS.md', text); this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, { FACTKEEP_AGENT: 'agents/admin' }); }
   /** One round between the folder and the space, as the first agent does it. */
   sync() { return this.run(['folder', 'sync', this.team.folder, '.'], undefined, { FACTKEEP_AGENT: 'agents/admin' }); }
 }

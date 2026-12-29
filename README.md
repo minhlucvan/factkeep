@@ -79,7 +79,7 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/true-docs.png">
-  <img src="docs/pictures/true-docs.gif" loading="lazy" alt="A price changes. The offer that an agent wrote from it says that it is out of date. An agent writes the new text, and a person approves it.">
+  <img src="docs/pictures/true-docs.gif" loading="lazy" alt="A price changes. The page that an agent made from it says that it is out of date. An agent writes the new text, and a person approves it.">
 </picture>
 
 ### Ask your company
@@ -96,7 +96,7 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
 <!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
 ## DeepAgent: an agent without an open window
 
-It runs on a computer that you choose. You see each step, and you can press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
+It runs on a Mac that you choose, and for now only there. You see each step, and you can press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent-work.png">
