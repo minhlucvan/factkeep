@@ -39,7 +39,7 @@ pub struct Waiting {
     /// The tasks that cannot go on before a yes, at most 20. Those that this person may not see are left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holds_up: Vec<HeldUp>,
-    /// The pages that rest on it and that a yes makes older than what they rest on, at most 20.
+    /// The pages that rest on an older version of it, so they are out of date already, at most 20.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reaches: Vec<Dependency>,
     /// How many there are. Those that this person may not read are not counted.
