@@ -52,6 +52,8 @@ Two things are more than the drawing shows:
 
 The highest cost for a day is worked out as if each token were the dearest one: 1.20 USD for a million, the [price](https://api-docs.deepseek.com/quick_start/pricing.md) for words that the model writes in the busy hours, as read on 29 December 2026. So 5 million cost at most 6 USD. In the trial, 8.7 million tokens cost 0.13 USD, and a round of 1 million about 2 cents.
 
+**The published crate needs files from outside its folder.** `crates/server/src/offered.rs` takes them from `kits/dsh/dsh` and `kits/space-admin`. Whoever publishes the crates has to bring both folders into the copy, or the server does not build there.
+
 ## What is not known
 
 - **The trial had ten small tasks.** It says nothing about the handbooks here. So part 3 tries each template on tasks written before, against the same handbook in Claude Code, and a template that fails is left out.

@@ -16,6 +16,18 @@ After it, all tests of `cargo test -p factkeep-contract` pass.
 
 29 December 2026, the pages of the first setup: `pnpm exec tsc --noEmit` has no finding, and `pnpm exec vitest run` in `web` says `Tests 915 passed (915)`. Five of them are new, in `web/app/agents/setup.test.tsx`. They were written beside the pages, so there is no red run.
 
+## A promise that changed
+
+The step "Start admin" leads to a page of its own, as the [drawing](https://claude.ai/artifact/BWc9kJkJnFMMRMau8mbkUM) shows. The owner said to it on 29 December 2026: "Build it as drawn". The owner saw the drawing and not these words. They stand in `build-the-app-on-a-client`, `web-pages`, "The first computer comes in where the steps are":
+
+| | Before | Now |
+| --- | --- | --- |
+| Requirement | The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. | The first step of a new space SHALL lead to a page that takes the code that a computer shows. That page SHALL say which computer asks, and let it in or refuse it. |
+| When | a person types the code of that computer into the first step, and says yes | a person types the code of that computer on the page to which the first step leads, and says yes |
+| Then | between the two the step names the computer, and nothing is let in. After the yes it is in, and the step gets its tick as soon as admin is heard | between the two the page names the computer, and nothing is let in. After the yes it is in, and the first step gets its tick as soon as admin is heard |
+
+As before: the page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
+
 ## Not run
 
 - **No Rust of parts 1.2 to 2.4 is compiled yet**, and so none of its tests ran: `offered.rs` and `set_up.rs` in `crates/cli/tests/server`, and the unit tests of `offered.rs` and `runner/setup.rs`. The large build waits for its slot beside 0.3. The code was written before a test failed.

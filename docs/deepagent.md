@@ -6,7 +6,7 @@ DeepAgent is an agent that works on its own, on a Mac that you choose. You write
 
 It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS that keeps it in one folder. **It is not there until you turn it on.**
 
-**Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
+**Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Our tests of Stop and of the limits passed, in one run on one computer, with a small program in the place of the harness. Read [what was not tried](#what-was-not-tried) before you begin.
 
 ![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
 
@@ -57,7 +57,7 @@ A message is talk. **For work that should have a result, press "Give work":** th
 
 ## Stop it
 
-**Read the page of the agent after a Stop, and do not only trust the button.** With the real harness we tried Stop once: no program of it was left after 2.2 seconds, and the page said so after 2.3. Our test of the whole Stop [did not run yet](#what-was-not-tried).
+**Read the page of the agent after a Stop, and do not only trust the button.** With the real harness we tried Stop once: no program of it was left after 2.2 seconds, and the page said so after 2.3. Our own test of the whole Stop [ran once](#what-was-not-tried), and passed.
 
 **Stop** ends its work with all that it started, and gives back every task that it holds.
 

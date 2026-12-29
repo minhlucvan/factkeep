@@ -114,7 +114,7 @@ It runs on a Mac that you choose, and for now only there. You write to it, and s
 
 ![The page of the agent scout in another invented company. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
 
-**Not all of it is proven yet.** The real harness has worked behind its wall on one day, in one invented space. Four of our tests did not run, also the one of the button Stop. [How it works, and what was not tried](docs/deepagent.md).
+**Not all of it is proven yet.** The real harness has worked behind its wall on one day, in one invented space. Our tests of the button Stop and of the limits ran once, and passed. [How it works, and what was not tried](docs/deepagent.md).
 
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->
