@@ -230,7 +230,44 @@ Seen beside the drawing, in light and dark, with invented answers of the server.
 
 ## After two reviews
 
-29 December 2026. A second reader looked at the runner, the container and the proxy, and named 15 points. All are written, and the tests of the runner and the server were not run yet.
+29 December 2026. A second reader looked at the runner, the container and the proxy, and named 15 points. All are built, or said in `docs/limits.md`.
+
+### Red
+
+The new server tests, against the runner of 5bafdc64:
+
+| Test | How |
+| --- | --- |
+| `stop_holds_for_a_question_to_a_tool` | `it was started`, after a Stop |
+| `a_stop_is_done_only_when_nothing_is_left` | nobody said that a container was still there: `"left":[]` |
+| `stop_reaches_an_agent_that_only_begins` | `not within 30 seconds: the stop arrived` |
+| `an_agent_ends_when_its_login_ends` | `not within 30 seconds: the container is gone` |
+| `stop_gives_back_every_task_that_the_agent_holds` | `not within 10 seconds: it is given back` |
+| `one_session_changes_no_setting_of_the_next` | `.profile` of the session before was still there |
+| `the_box_has_all_its_walls` | `ALL_PROXY` was not set in the container |
+| `nothing_starts_on_a_full_disk_or_past_the_count` | the field `free_mb` was unknown |
+| `what_was_said_last_is_no_order` in `crates/team/tests/workspace.rs` | the words of someone else stood there like the task itself |
+| `a_harness_needs_no_tool_and_each_wrong_part_is_named` in the core | the field `keeps` was unknown |
+
+**Written with the code, so never seen red:** the tests of the proxy for another host at the same address, for what a model would fetch, for one call that is too large, for the log and for large bodies, those for the home folder and for a folder that cannot be read, and `an_agent_at_a_closed_place_is_not_there` in the server.
+
+**Green from the start:** `a_stranger_learns_nothing_of_an_agent_and_a_reader_only_reads` and `a_folder_that_grows_too_large_ends_the_work`. They only keep this so.
+
+### Green
+
+| What | |
+| --- | --- |
+| All tests of the crates contract, core, team, review, store-remote, server and cli | 74 test programs: 2,436 passed, 0 failed, 639 left out because they are slow or need a browser |
+| The web tests | 714 passed |
+| `cargo xtask check` | 14 checks ok |
+| Format, lint of these crates without a warning, `cargo xtask app --check` | good |
+| `openspec validate --all --strict` | 54 passed, 0 failed |
+
+### Not run
+
+- **`cargo xtask verify` as one command.** Its steps ran one by one, and the tests only for the crates above. The crates app, conformance, example, mcp, the three stores and sync were not run.
+- **One walk of three is red:** `each_agent_says_how_it_is` misses "Stopped by itself" on Today. The new Today has no such row yet: the session that builds the frame adds it. Without the two steps on Today the same walk passed.
+- **The other walks,** and the tests that are left out for being slow.
 
 **Not tried with a real container,** because that needs the word of the owner:
 

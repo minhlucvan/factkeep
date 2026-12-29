@@ -398,9 +398,10 @@ fn an_agent_ends_when_its_login_ends() {
     words(&world, "Hello", false);
     let _runner = Running::on(&world);
     until("the agent has it", 20, || prompts(&world).len() == 1);
-    let keys = world.shop.server.get_once(&world.shop.ana, "/v1/keys").is(200).json();
-    let of_it = keys["keys"].as_array().unwrap().iter().find(|key| key["name"] == NAME).unwrap();
-    let id = of_it["id"].as_str().unwrap();
+    let keys = said(&["server", "key", "list", "--dir", world.shop.folder.text(), "--json"]);
+    let keys: Value = serde_json::from_str(&keys).unwrap();
+    let keys = keys["keys"].as_array().or(keys.as_array()).unwrap();
+    let id = keys.iter().find(|key| key["name"] == NAME).unwrap()["id"].as_str().unwrap();
     said(&["server", "key", "end", id, "--dir", world.shop.folder.text()]);
     let is_there = |file: fs::DirEntry| file.file_name().to_string_lossy().starts_with("box-");
     until("the container is gone", 30, || !fs::read_dir(world.at.path()).unwrap().flatten().any(is_there));
@@ -486,7 +487,7 @@ fn after_five_sessions_without_a_result_it_stops_by_itself() {
 /// Scenario: agent-messages: Someone who cannot read the space
 #[test]
 fn the_talk_is_read_and_written_with_the_command_line() {
-    let world = with_page("says(prompt.splitlines()[2])");
+    let world = with_page("says(prompt.splitlines()[2].removeprefix('> '))");
     let ana = &world.shop.computer;
     ana.json(&["agent", "say", "analyst", "First"]);
     ana.json(&["agent", "say", NAME, "Second"]);
@@ -530,7 +531,7 @@ fn a_stranger_learns_nothing_of_an_agent_and_a_reader_only_reads() {
         "/v1/bundle/pages".to_owned(),
     ];
     // Of another space, in which this person may do everything.
-    let stranger = world.shop.folder.key("elsewhere", "people/eve", "manage").1;
+    let stranger = world.shop.folder.key("beta", "people/eve", "manage").1;
     server.get_once(&stranger, &reads[0]).is(404);
     server.get_once(&stranger, &reads[1]).is(404);
     assert_eq!(server.get_once(&stranger, &reads[2]).is(200).json()["agents"], json!([]));

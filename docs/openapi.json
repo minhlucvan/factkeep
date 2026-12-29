@@ -5406,6 +5406,70 @@
         ],
         "type": "object"
       },
+      "DidMovedPlace": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "files": {
+            "description": "The files of a folder outside that some of these pages are. They move too, when that folder is next in step.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mandates_gone": {
+            "description": "Mandates that worked for one of these pages before and do not now.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "mandates_new": {
+            "description": "Mandates that work for one of these pages now and did not before: agents may do more with it.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "moved": {
+            "description": "Each page at its new address. None of them has a new version.",
+            "items": {
+              "$ref": "#/components/schemas/PageAt"
+            },
+            "type": "array"
+          },
+          "needs_yes": {
+            "description": "Those whose yes does not count at the new address, because agents work by what stands there.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "stayed": {
+            "description": "Pages that somebody wrote at the old address while this went on. They are there still.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "Open tasks that belong at the old address or below it. The place of a task never follows, so whoever does one\nwrites there.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "moved",
+          "needs_yes"
+        ],
+        "type": "object"
+      },
       "DidNewLogin": {
         "description": "What an action did.",
         "properties": {
@@ -5940,6 +6004,27 @@
           "asked",
           "stopped",
           "quiet"
+        ],
+        "type": "object"
+      },
+      "DidTurnedPlace": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "pages": {
+            "description": "They are in the order of their addresses.",
+            "items": {
+              "$ref": "#/components/schemas/PageAt"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "pages"
         ],
         "type": "object"
       },
@@ -8108,6 +8193,14 @@
             "description": "The file of the bundle that the image is built from.",
             "type": "string"
           },
+          "keeps": {
+            "default": [],
+            "description": "What stays of the home folder of an agent until it starts again, such as the folder with its sessions. All else\nthere is gone each time, so one bad session cannot change the settings of the next one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "run": {
             "description": "The program in the image and its words.",
             "items": {
@@ -8120,7 +8213,8 @@
           "about",
           "image",
           "run",
-          "hosts"
+          "hosts",
+          "keeps"
         ],
         "type": "object"
       },
@@ -11305,6 +11399,25 @@
         "required": [
           "agent",
           "messages"
+        ],
+        "type": "object"
+      },
+      "MovePlace": {
+        "additionalProperties": false,
+        "description": "Moves a page or a folder with all that lies below it, and with the comments, decisions and views of each page.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands."
+          },
+          "to": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its whole new address. Nothing may stand there, or below it, also not in the trash."
+          }
+        },
+        "required": [
+          "key",
+          "to"
         ],
         "type": "object"
       },
@@ -14930,6 +15043,23 @@
         "required": [
           "held",
           "text"
+        ],
+        "type": "object"
+      },
+      "RestorePlace": {
+        "additionalProperties": false,
+        "description": "Takes pages out of the trash together, such as all that one action put there.",
+        "properties": {
+          "pages": {
+            "description": "Each page, at the version that was read.",
+            "items": {
+              "$ref": "#/components/schemas/PageAt"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages"
         ],
         "type": "object"
       },
@@ -20098,6 +20228,20 @@
           "tools",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "TrashPlace": {
+        "additionalProperties": false,
+        "description": "Puts a page or a folder with all that lies below it into the trash.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -29202,6 +29346,552 @@
           }
         },
         "summary": "Moves a page to the trash, as a new version.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/place.move": {
+      "post": {
+        "operationId": "place_move",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidMovedPlace"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Moves a page or a folder with all that lies below it.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/place.restore": {
+      "post": {
+        "operationId": "place_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidTurnedPlace"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Takes pages out of the trash together, as new versions.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/place.trash": {
+      "post": {
+        "operationId": "place_trash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrashPlace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidTurnedPlace"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Puts a page or a folder with all that lies below it into the trash.",
         "x-role": "work"
       }
     },

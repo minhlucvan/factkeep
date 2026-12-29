@@ -16,7 +16,7 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 - [ ] 2.2 A failing test for each scenario of `agent-container`, with a stand-in that speaks the protocol and tries to get out. The red run goes into `verification.md`. `cargo test -p factkeep`
 - [x] 2.3 Core: which host is allowed, and whether a call fits into the limit of the day, as pure rules. `cargo test -p factkeep-core`
 - [x] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
-- [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`. Built. Open: a test for a folder that is too large, for too much memory, and the space that must stay free on the computer
+- [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`. Built, with tests for a folder that is too large and for the space that must stay free on the computer. Open: too much memory in a real container
 - [x] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`
 - [ ] 2.7 The walls of `evals/dsh/walls.py` on a computer with Linux, before anything runs on a server. Tests with a real container run in the CI on Linux. Where there is no container program they say that they did not run. `cargo xtask verify`
 
