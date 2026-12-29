@@ -110,6 +110,7 @@ impl Kept {
             place: None,
             folder: None,
             trashed: false,
+            asks: None,
             why: None,
             checks: waiting.iter().map(|check| check.words.clone()).collect(),
         })

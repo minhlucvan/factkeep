@@ -34,7 +34,7 @@ pub(crate) fn stands_now(caller: &Caller, key: &Key) -> Result<(Option<Version>,
 /// The page before anybody changed it.
 pub(crate) fn begun() -> Artifact {
     let (title, body) = ("Today".into(), Body::Markdown(String::new()));
-    Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
 }
 
 /// Nothing is stored before the first change.

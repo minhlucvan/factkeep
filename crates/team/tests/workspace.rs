@@ -282,6 +282,7 @@ impl Desk for Office {
             existed: vec![],
             new_words: None,
             locked: vec![],
+            waits: vec![],
             held,
         })
     }

@@ -116,13 +116,14 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, key, version, folder, trashed, why: reason, by, checks = [] }: NeedsYes, who: string): string {
+function why({ kind, key, version, folder, trashed, asks, why: reason, by, checks = [] }: NeedsYes, who: string): string {
   if (kind === "check") {
     const all = checks.map((words) => `“${words}”`).join(", ");
     const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
     return `${checks.length === 1 ? one : many}: ${all}`;
   }
   if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
+  if (asks) return `${who} ${who === "You" ? "want" : "wants"} ${asks === "trash" ? "to put it in the trash" : "to bring it back from the trash"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;
   switch (kind) {

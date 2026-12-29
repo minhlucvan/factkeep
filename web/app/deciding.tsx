@@ -77,6 +77,8 @@ type Deciding = {
   approve: () => Promise<boolean>;
   /** Opens the box for what is wrong. */
   refuse: () => void;
+  /** Says no without a word, where nobody has to know what is wrong. */
+  refuseNow: () => Promise<boolean>;
   /** Opens the box, for words that go with `body` to `path`. */
   begin: (what: Pen["what"], more: { quote?: string; at?: unknown }, path: string, body: object, says: string) => void;
   pen: Pen | undefined;
@@ -119,5 +121,6 @@ export function useDeciding(key: string, review: Reviewed | undefined, again: re
   };
   const refuse = () => begin("no", {}, "/api/decide", { act: "refuse" }, "You said no.");
   const approve = async () => about !== undefined && (await act("/api/decide", { ...about, act: "approve", words: "" }, "You said yes."));
-  return { act, approve, refuse, begin, pen };
+  const refuseNow = async () => about !== undefined && (await act("/api/decide", { ...about, act: "refuse", words: "" }, "You said no."));
+  return { act, approve, refuse, refuseNow, begin, pen };
 }

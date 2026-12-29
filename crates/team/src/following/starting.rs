@@ -80,7 +80,7 @@ pub(crate) fn name_for(title: &str) -> String {
 /// A page with no more than its sign. One that an agent makes is a proposal, like everything of an agent.
 fn empty_page(who: &Who, title: String, sign: String, run: &Key) -> Fact {
     let body = Body::Markdown(sign);
-    let page = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
+    let page = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false, asks: None };
     let is_proposal = who.role < Role::Approve || is_agent(who);
     let kind = if is_agent(who) { Kind::Derived } else { Kind::Asserted };
     let status = if is_proposal { Status::Proposed } else { Status::Supported };

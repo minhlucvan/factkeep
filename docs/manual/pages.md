@@ -31,8 +31,9 @@ If someone changed it meanwhile, you get `conflict` and nothing is written. Read
 ## Moved, in the trash, and who reads it
 
 - **It moved.** `read` at the old key still gives it, with its key of now. A push to the old key is refused with `moved`, unless it is a page of your task: that one is led on.
-- **It is in the trash.** `find` and the lists leave it out, and `read` still gives it without a word about that. `get` has `"trashed": true` at the end of its value. If you push to it, you bring it back: ask a person first.
-- **No tool here moves a page or puts one into the trash.** Ask a person. An empty page is no way to delete one.
+- **It is in the trash.** `find` and the lists leave it out, and `read` still gives it without a word about that. `get` has `"trashed": true` at the end of its value. If a person put it there, you cannot write other words into it. Push the words that it has, without `trashed`: that asks for it back, and it comes when a person says yes. What an agent put there comes back at once.
+- **No tool here moves a page.** Ask a person. An empty page is no way to delete one.
+- **You want an approved page in the trash.** It stays where it is, and a person is asked in Today. The answer to your push names it under `waits`. Do not ask again, and go by the page until it is gone. A page that nobody approved goes at once.
 - **Everyone with a key of this space can read every page.** There is no closed place in this version. That is so for the words, too, that a person puts on their own Today: nobody else can write there, and everyone can read them. So write nothing into a page that some of them must not know.
 
 ## Good to know

@@ -14,6 +14,7 @@ use factkeep_core::{
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
+use crate::leaving::is_newest;
 use crate::mandates::Brought;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
@@ -88,6 +89,13 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
+            if matches!(act, Act::Approve | Act::Refuse) && Artifact::asks(&record.fact).is_some() {
+                is_newest(key, *saw, &versions)?;
+                match self.answer(who, judge, &versions, &decisions).await? {
+                    Some(done) => return Ok(done),
+                    None => continue,
+                }
+            }
             let mut still = Vec::new();
             if *act == Act::Approve && Mandate::is_place(key) {
                 self.is_mandate(key, &record.fact.value)?;
@@ -205,6 +213,52 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Answers whether a page may go to the trash, or come back. A no with words sends a task back that gave this, like
+    /// each other no. One without words only ends the question. `None` means that something moved.
+    async fn answer(
+        &self,
+        who: &Who,
+        judge: &Judge,
+        versions: &[Record],
+        decisions: &[Record],
+    ) -> Result<Option<Decided>, Error> {
+        let Judge { key, saw, act, at, unmoved, .. } = judge;
+        let (text, about) = (judge.text.trim(), Dependency::new(key.clone(), *saw));
+        let mut done = self.answered(who, versions, decisions, *act).await?;
+        done.expected.extend(self.still(unmoved).await?);
+        if !text.is_empty() {
+            let record = versions.last().ok_or_else(|| Error::NotFound(key.clone()))?;
+            if let Some(at) = at {
+                stands(record, at)?;
+            }
+            let comment = self.free_comment(key).await?;
+            let value = Review { at: at.clone(), ..Review::new(Act::Comment, who.name.to_string()) };
+            let mut fact = Fact::new(value.to_value(), Kind::Asserted, Status::Proposed);
+            fact.rests_on = vec![about.clone()];
+            text.clone_into(&mut fact.text);
+            done.expected.push(Expected { key: comment.clone(), version: None });
+            done.writes.push(Write { anew: !record.before.is_empty(), ..Write::new(comment, fact) });
+        }
+        let mut no = No::default();
+        if *act == Act::Refuse && !text.is_empty() {
+            no = self.no(who, &about, text).await?;
+        }
+        let first = done.writes.first().map(|write| write.key.clone()).ok_or(Error::Busy)?;
+        done.writes.extend(no.writes);
+        done.expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
+        let committed = self.commit(who, done.writes, done.expected).await?;
+        Ok(committed.map(|committed| Decided {
+            at: Dependency::new(first, committed.versions[0]),
+            opened: no.opened,
+            begun: no.begun,
+            opened_tasks: no.opened_tasks,
+            begun_tasks: no.begun_tasks,
+            let_on: false,
+            stands: done.stands,
+            mandates: Vec::new(),
+        }))
     }
 
     /// Whether a person says the same again about something for which that counts: a tip, which can have faded

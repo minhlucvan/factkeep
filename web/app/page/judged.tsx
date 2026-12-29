@@ -74,21 +74,22 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : [])];
-  const { act, approve, refuse, pen } = useDeciding(key, review, again);
+  const { act, approve, refuse, refuseNow, pen } = useDeciding(key, review, again);
   // Only who decides has to compare what moved below it.
   const told = useBelow(may && !isPlain ? toRead(page) : []);
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
-  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
+  const yes = () => (review && page.moved?.length && !page.asks ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
-  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
+  // The answer to that question is about no words, so nothing below has to stand still.
+  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, page.asks ? { ...review, moved: [], unchecked: false } : review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   const { value: work } = useAnswer<RunStory>(run ? runOf(run) : null);
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
-  const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
+  const hasBox = page.asks !== undefined || stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
   const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
@@ -118,12 +119,12 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
           part.current?.focus({ preventScroll: true });
         }}
         onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
-        onRefuse={refuse}
+        onRefuse={page.asks ? () => void refuseNow() : refuse}
       />
     </>
   );
   const below = !isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />;
-  const menu = isPlain || page.trashed ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
+  const menu = isPlain || page.trashed || page.asks ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
   const onMenu = (id: string): boolean => {
     if (id === "yes") setWanted(version);
     else if (id === "no") refuse();

@@ -164,6 +164,9 @@ impl<S: Store> Team<S> {
         by: &Author,
     ) -> Result<Option<Committed>, Error> {
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let first = self.ask_first_of(who, writes).await?;
+        let writes = &first.put(writes);
+        all.extend(first.expected.into_iter().filter(|new| !known(&new.key)));
         all.extend(self.origins(who, writes, expected).await?);
         let (opened, unmoved) = self.noes(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));

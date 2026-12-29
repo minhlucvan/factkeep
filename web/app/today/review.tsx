@@ -10,7 +10,7 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
-import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY } from "../questions.ts";
+import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY, touchedBy } from "../questions.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { useNewPage } from "../new-page.tsx";
 import { threadsOf, useTalk } from "../page/index.tsx";
@@ -24,7 +24,7 @@ import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
 const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", closed: "check", later: "clock" };
-type Undo = { page: string; thread: string } | { key: string; decision: number } | { key: string; version: number };
+type Undo = { page: string; thread: string } | { gone: string; saw: number } | { key: string; decision: number } | { key: string; version: number };
 type Done = { choice: Choice; words?: string; undo?: readonly Undo[] };
 
 /** Goes through all that waits, one after the other. What was there at the beginning stays in the list, with what was said
@@ -58,12 +58,20 @@ export function Review({ things, total, start, canWait }: { things: readonly One
   };
   const takeBack = async (id: string, { undo }: Done) => {
     if (!undo) return;
+    // A page that comes out of the trash again asks nothing any more.
+    const isOver = undo.some((one) => "gone" in one);
     try {
       for (const one of undo) {
         if ("thread" in one) await space.act("/v1/do/thread.open_again", { thread: one.thread }, [TODAY, threadsOf(one.page), threadsOf(one.page, true)]);
+        else if ("gone" in one) await space.act("/v1/do/page.restore", { key: one.gone, saw: one.saw }, [...touchedBy(one.gone), TODAY]);
         else await space.act("decision" in one ? "/v1/do/page.take_back" : LATER, one, [TODAY, ALIKE, oneWaiting(one.key)]);
       }
       setDone((before) => new Map([...before].filter(([one]) => one !== id)));
+      if (isOver) {
+        say({ says: "The page is back." });
+        if (at === id) goOn(id, chosen);
+        return;
+      }
       setTaken([...taken, id]);
       setAt(id);
     } catch (error) {
@@ -533,12 +541,14 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const [isSending, setSending] = useState(false);
   const decide = async (act: "approve" | "refuse") => {
     if (!value || isOlder || isSending) return;
-    if (act === "refuse" && !words.trim()) return tell(`Say what ${who === "You" ? "is wrong" : `${who} should do differently`}.`);
+    // Whether a page may go is no question of what is wrong with it.
+    if (act === "refuse" && !value.asks && !words.trim()) return tell(`Say what ${who === "You" ? "is wrong" : `${who} should do differently`}.`);
     setSending(true);
     try {
       // It names the version that stands here. If a newer one came, the server says so, and that one is shown.
-      const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" ? { text: words } : mayBe?.moved && { moved: mayBe.moved }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question]);
+      const { decision, stands } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" ? { text: value.asks ? "" : words } : mayBe?.moved && { moved: mayBe.moved }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question]);
       type("");
+      if (value.asks) return onDone({ choice: act === "approve" ? "yes" : "no", ...(act === "approve" && value.asks === "trash" && stands && { undo: [{ gone: stands.key, saw: stands.version }] }) }, name);
       onDone({ choice: act === "approve" ? "yes" : "back", ...(act === "refuse" && { words }), ...(decision && { undo: [{ key: value.key, decision: decision.version }] }) }, name);
     } catch (error) {
       tell(whyOf(error));
@@ -560,6 +570,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   }
   const canSay = isFresh && !isOlder && !isSending;
   const mayYes = canSay && mayBe?.version === value.version;
+  const no = () => (value.asks ? void decide("refuse") : setBack(true));
   return (
     <>
       <div className="review-text">
@@ -575,7 +586,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
         </Whole>
         <Why one={value} />
         <UnsearchedIn one={value} />
-        {!value.trashed && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
+        {!value.trashed && !value.asks && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
       {isBack ? (
@@ -587,12 +598,12 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: () => setBack(true) }}>
+        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: no }}>
           <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
             Yes <kbd>Y</kbd>
           </Button>
-          <Button onClick={() => setBack(true)}>
-            No, and say why <kbd>N</kbd>
+          <Button onClick={no}>
+            {value.asks ? "No" : "No, and say why"} <kbd>N</kbd>
           </Button>
           <PutAside {...own} name={name} />
         </Answers>
@@ -625,7 +636,8 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
 
 /** What stands there now, and what would stand there. */
 function Changes({ one }: { one: WaitingOne }) {
-  const { before, changes = [], more, trashed } = one;
+  const { before, changes = [], more, trashed, asks } = one;
+  if (asks) return <p className="review-ask">{asks === "trash" ? "A person approved this page. With a yes it goes to the trash, and with a no it stays." : "A person put this page into the trash. With a yes it comes back, and with a no it stays there."}</p>;
   if (trashed) return <p className="review-ask">With a yes it stays in the trash.</p>;
   if (before === undefined) return <p className="review-ask">{allIsNew(one)}</p>;
   if (!changes.length) return null;

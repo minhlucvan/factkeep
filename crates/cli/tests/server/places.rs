@@ -62,8 +62,34 @@ impl World {
         self.is_gone_for(&self.ana, key)
     }
 
+    /// The pages about which somebody wants to know whether they may go, or come back.
+    fn asked(&self) -> Vec<String> {
+        let today = look(&self.server, &self.ana, "waiting").is(200).json();
+        let mut asked = Vec::new();
+        questions(&today, &mut asked);
+        asked.sort();
+        asked.dedup();
+        asked
+    }
+
     fn page(&self, who: &str, key: &str) -> Value {
         look(&self.server, who, &format!("page?key={key}")).is(200).json()
+    }
+}
+
+/// The keys of all lines that ask, wherever they stand in the answer.
+fn questions(told: &Value, asked: &mut Vec<String>) {
+    match told {
+        Value::Object(fields) => {
+            if let (Some(key), true) =
+                (fields.get("key").and_then(Value::as_str), fields.contains_key("asks"))
+            {
+                asked.push(key.to_owned());
+            }
+            fields.values().for_each(|one| questions(one, asked));
+        }
+        Value::Array(all) => all.iter().for_each(|one| questions(one, asked)),
+        _ => {}
     }
 }
 
@@ -224,20 +250,94 @@ fn a_folder_in_the_trash_ends_no_yes() {
         assert_eq!(mandates["mandates"][0]["approved"], json!(1), "{as_one}: {mandates}");
         // Page by page or all at once: an agent gets the same.
         if as_one {
-            all.done(&all.scout, "place.trash", &json!({"key": "teas/black"}));
-            all.done(&all.scout, "place.trash", &json!({"key": "policies/trips"}));
+            for key in ["teas/black", "policies/trips"] {
+                let went = all.done(&all.scout, "place.trash", &json!({"key": key}));
+                assert_eq!((went["pages"].clone(), of(&went["waits"]).len()), (json!([]), 1), "{went}");
+            }
         } else {
             for key in ["teas/black", "policies/trips/far"] {
-                all.done(&all.scout, "page.trash", &json!({"key": key, "saw": 1}));
+                let went = all.done(&all.scout, "page.trash", &json!({"key": key, "saw": 1}));
+                assert_eq!((&went["waits"], &went["version"]), (&json!(true), &json!(2)), "{went}");
             }
         }
         let trust = look(&all.server, &all.ana, "trust").is(200).json();
         assert_eq!(trust["policies"][0]["key"], json!("policies/trips/far"), "{as_one}: {trust}");
         assert_eq!(trust["policies"][0]["version"], json!(1), "{as_one}: {trust}");
-        // The yes to the version before is still known.
-        assert!(all.is_trashed("teas/black"), "{as_one}");
-        assert!(all.page(&all.ana, "teas/black").to_string().contains("people/ana"), "{as_one}");
+        // Both stay where they are, with the yes to the version before.
+        for key in ["teas/black", "policies/trips/far"] {
+            assert!(!all.is_trashed(key), "{as_one}");
+            let page = all.page(&all.ana, key);
+            assert_eq!(
+                (&page["trashed"], &page["asks"]),
+                (&json!(false), &json!("trash")),
+                "{as_one}: {page}"
+            );
+            assert!(page.to_string().contains("people/ana"), "{as_one}");
+        }
+        assert_eq!(all.asked(), ["policies/trips/far", "teas/black"], "{as_one}");
     }
+}
+
+/// Scenario: approved-trash: A folder with both kinds
+/// Scenario: approved-trash: A person who may not approve
+#[test]
+fn of_a_folder_only_what_nobody_approved_goes_at_once() {
+    for scout in [true, false] {
+        let all = World::new();
+        let who = if scout { &all.scout } else { &all.bo };
+        all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 1, "act": "approve"}));
+        let went = all.done(who, "place.trash", &json!({"key": "teas"}));
+        assert_eq!(of(&went["pages"]), at(&[("teas/green/sencha", 2)]), "{went}");
+        assert_eq!(of(&went["waits"]), at(&[("teas/black", 2)]), "{went}");
+        assert!(all.is_trashed("teas/green/sencha") && !all.is_trashed("teas/black"));
+        // It is still listed and found.
+        let listed = look(&all.server, who, "pages?in=teas").is(200).text();
+        assert!(listed.contains("teas/black") && !listed.contains("teas/green/sencha"), "{listed}");
+        assert_eq!(all.asked(), ["teas/black"]);
+    }
+}
+
+/// Scenario: approved-trash: A person says yes
+/// Scenario: approved-trash: A person says no
+#[test]
+fn a_person_answers_whether_a_page_may_go() {
+    for act_of in ["approve", "refuse"] {
+        let all = World::new();
+        all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 1, "act": "approve"}));
+        all.done(&all.scout, "page.trash", &json!({"key": "teas/black", "saw": 1}));
+        // Nobody can say that it is still right before they answered.
+        act(&all.server, &all.ana, "page.still_right", &json!({"key": "teas/black", "saw": 2, "moved": []}))
+            .refused(400, "invalid");
+        // A no needs no reason.
+        let told = all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 2, "act": act_of}));
+        assert_eq!(told["stands"]["version"], json!(3), "{told}");
+        assert_eq!(all.is_trashed("teas/black"), act_of == "approve");
+        assert_eq!(all.asked(), Vec::<String>::new());
+        let page = all.page(&all.ana, "teas/black");
+        assert!(page["asks"].is_null(), "{page}");
+        if act_of == "refuse" {
+            assert_eq!(page["approved"]["version"], json!(3), "{page}");
+        }
+    }
+}
+
+/// Scenario: approved-trash: An agent brings back what a person threw away
+/// Scenario: approved-trash: An agent brings back its own
+#[test]
+fn an_agent_brings_back_only_what_it_threw_away() {
+    let all = World::new();
+    all.done(&all.ana, "page.trash", &json!({"key": "teas/black", "saw": 1}));
+    let back = all.done(&all.scout, "page.restore", &json!({"key": "teas/black", "saw": 2}));
+    assert_eq!((&back["waits"], &back["version"]), (&json!(true), &json!(3)), "{back}");
+    assert!(all.is_trashed("teas/black"));
+    assert_eq!(all.asked(), ["teas/black"]);
+    all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 3, "act": "approve"}));
+    assert!(!all.is_trashed("teas/black"));
+
+    all.done(&all.scout, "page.trash", &json!({"key": "teas/green/sencha", "saw": 1}));
+    let back = all.done(&all.scout, "page.restore", &json!({"key": "teas/green/sencha", "saw": 2}));
+    assert!(back["waits"].is_null(), "{back}");
+    assert!(!all.is_trashed("teas/green/sencha"));
 }
 
 /// Scenario: page-places: A place that Factkeep works by

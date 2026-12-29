@@ -310,6 +310,20 @@ pub struct RestorePlace {
 pub struct TurnedPlace {
     /// They are in the order of their addresses.
     pub pages: Vec<PageAt>,
+    /// Those that stay where they are until a person says yes in Today, each at the version that asks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<PageAt>,
+}
+
+/// One page that went to the trash, or came out of it, at its new version.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct TurnedPage {
+    /// The page.
+    #[serde(flatten)]
+    pub page: PageAt,
+    /// Whether it stays where it is until a person says yes in Today. This version only asks for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waits: bool,
 }
 
 /// Gives a page another sign, colour and cover. Every other byte of it stays.

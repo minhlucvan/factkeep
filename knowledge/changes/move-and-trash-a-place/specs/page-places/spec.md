@@ -81,4 +81,4 @@ The server SHALL put all pages at and below an address into the trash in one com
 #### Scenario: An agent throws away what people approved
 - **GIVEN** folders with an approved page, an approved policy and an approved mandate
 - **WHEN** an agent puts them into the trash
-- **THEN** the folder with the mandate is refused as a whole, and with the others it gets the same as with each page alone: the policy holds in the approved version until a person says yes
+- **THEN** the folder with the mandate is refused as a whole, and with the others it gets the same as with each page alone: page and policy stay until a person says yes

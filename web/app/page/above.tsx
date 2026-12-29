@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
-import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Asks as Wants, Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Below, Closed, FEW, showsAll, staysAsItIs, toRead, whatMoved, type Moved, type Told } from "../below.tsx";
 import { Compared, FromTo, valueWords, type Change } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
@@ -91,6 +91,7 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
   const stands = standsNow(page, known);
   const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
   const asks = (says: ReactNode, mayRefuse = true) => known && <Asks page={page} note={note} says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady && (!page.moved?.length || (hasBelow && isSeen))} isSeen={isSeen} told={told} called={called} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  if (page.asks) return known && <Leaving asks={page.asks} page={page} note={note} decides={decides} isReady={isReady} onYes={onYes} onRefuse={onRefuse} />;
   if (page.trashed && page.waits) return asks("Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back.");
   if (isWanted && stands !== "look again" && stands !== "approved" && stands !== "own") return asks("Yes means that people and agents can rely on this text as it stands now. When someone changes it, the new version needs its own yes.");
   // What is wrong with it is said also where nobody asks for a yes.
@@ -139,6 +140,25 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
     default:
       return warned;
   }
+}
+
+/** Someone wants the page in the trash, or back from there. The answer is about that alone, so nothing has to be compared. */
+function Leaving({ asks, page, note, decides, isReady, onYes, onRefuse }: { asks: Wants; onRefuse: () => void } & Pick<AsksOwn, "page" | "note" | "decides" | "isReady" | "onYes">) {
+  const who = nameOf(page.by.agent ?? page.by.person ?? "someone");
+  const isGoing = asks === "trash";
+  return (
+    <Box label="It waits for a yes" title={<><b>{who}</b> wants to {isGoing ? "put this page into the trash" : "bring this page back from the trash"}.</>} at={page.at}>
+      {decides &&
+        (note || (
+          <Acts>
+            <Press kind="solid" disabled={!isReady} onClick={onYes}>
+              {isGoing ? "Yes, to the trash" : "Yes, bring it back"}
+            </Press>
+            <Press onClick={onRefuse}>{isGoing ? "No, it stays" : "No"}</Press>
+          </Acts>
+        ))}
+    </Box>
+  );
 }
 
 type AsksOwn = {

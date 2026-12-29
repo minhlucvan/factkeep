@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, AlsoLeft, AskTool, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId, Key, Mandate,
-    Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task,
-    Timestamp, Version, Write,
+    Act, AlsoLeft, Artifact, AskTool, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId, Key,
+    Mandate, Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally,
+    Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Against, Alone, Offered, Past, Unfit, by_a_person, checked, compares_with, covers, day_of, is_corrected,
@@ -231,6 +231,8 @@ impl<S: Store> Team<S> {
         let asked = writes.iter().filter(|write| {
             write.from.is_none()
                 && waits_for_a_yes(&write.fact)
+                // Whether an approved page goes is no change of words, so no mandate says yes to it.
+                && Artifact::asks(&write.fact).is_none()
                 && !needs_a_person_always(&write.key)
                 && !is_judged(write)
         });
