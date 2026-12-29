@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { KindProperty } from "../../client/shapes.ts";
-import { isKind } from "../words.ts";
-import { allowed, changedCheck, comesFrom, doesNow, forARule, fromWords, limitsIn, pagesOf } from "./words.ts";
+import { comesFrom, isKind } from "../words.ts";
+import { allowed, changedCheck, doesNow, forARule, fromWords, limitsIn, pagesOf } from "./words.ts";
 
 const has = (own: Partial<KindProperty>): KindProperty => ({ id: "p-1", name: "Plant", field: "plant", type: "words", ...own });
 const called = (key: string) => (key === "types/supplier" ? "Supplier" : undefined);
@@ -75,7 +75,7 @@ test("a check that was changed after its yes says which one holds", () => {
   expect(changedCheck({ ...check, stands: "counts" })).toBeUndefined();
 });
 
-test("a worked-out property says where its values come from", () => {
+test("a worked-out property says how its values are made", () => {
   expect(comesFrom(has({ type: "number", unit: "g", says: "Stock * Germination" }))).toBe("Worked out: Stock * Germination · in g");
   expect(comesFrom(has({ says: "Ends > Begins" }))).toBe("Worked out: Ends > Begins");
   expect(comesFrom(has({}))).toBeUndefined();

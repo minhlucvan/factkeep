@@ -10,9 +10,9 @@ import { isChoice, KIND } from "../folder/index.tsx";
 import { lookOf } from "../looks.ts";
 import { folderAddress } from "../questions.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { many } from "../words.ts";
+import { comesFrom, many } from "../words.ts";
 import type { KindActs } from "./acts.ts";
-import { allowed, comesFrom, kindName, limitsIn, limitWords } from "./words.ts";
+import { allowed, kindName, limitsIn, limitWords } from "./words.ts";
 
 type Own = { kind: KindShown; all: readonly KindShown[]; acts: KindActs; writes: boolean };
 

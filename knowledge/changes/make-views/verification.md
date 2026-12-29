@@ -247,3 +247,34 @@ Both failures say that `docs/openapi.json` is not what the server does. It is wr
 **No server test can show two readers in 0.3.** `Caller::may_see` answers yes to everything, because folder rights come with the one tree. So the tests for two readers, for two worlds and for a right that is taken away run on the function itself, `worked_values`, with only the pages that each reader may read. The test over the server is task 5.4b of `keep-one-tree`, before the first closed page.
 
 Nothing is kept between two questions, so no copy can reach another reader.
+
+What these tests do not show: the function is only given the pages that a reader may read, so the test of two worlds would hold for any function that keeps nothing. That the server leaves the others out is the work of `Known::seen`, which `Kinds::of` asks before anything else. Only task 5.4b can show both together. A page has no unit of its own, because the unit belongs to the property, so no hidden page can bring another one.
+
+Red first:
+
+```text
+$ cargo test -p factkeep-core --lib formula::pages        # with a stand-in that finds no value
+test result: FAILED. 2 passed; 3 failed
+$ cargo test -p factkeep --test server computed::         # with a server that tells no value
+the_values_stand_on_the_page_and_in_the_table   left: Null   right: {"left_out": [...], "unit": "g", "value": "100"}
+test result: FAILED. 3 passed; 1 failed
+$ pnpm --dir web exec vitest run app/kinds app/page/kind.test.tsx
+Tests  2 failed | 21 passed
+```
+
+What it costs, with `cargo test --release -p factkeep --test server worked_out_among -- --ignored --nocapture`: 10,000 batches lead to 100 seeds, and the kind of the seeds has a sum of all batches and a formula. It is the middle of 9 answers over HTTP, in ms.
+
+| | Open a seed | Table of 100 seeds | Save a seed |
+| --- | --- | --- | --- |
+| Without worked-out values | 1 | 2 | 4 |
+| With a sum and a formula, first try | 58 | 59 | 3 |
+| With a sum and a formula, now | 21 | 23 | 3 |
+| And three approved checks, now | 21 | 22 | 3 |
+| And 1,000 more versions of the kind, first try | 58 | 59 | 27 |
+| And 1,000 more versions of the kind, now | 21 | 23 | 13 |
+
+- The first try asked for each page anew what its kind means and read each link as a whole text. Now it remembers both, for this one answer only.
+- A save read the history of the kind twice, and then once more for each check. Now it reads it once. It still grows with the history, by about 1 ms for 100 versions.
+- A page or a table of a kind without worked-out values does not pay for this: it only looks whether a kind has one.
+
+The suites with 2.3a: core 529 passed, app 170, review 124, sync 114, team 1723, server 146 and `--test server` 790. One test of the server and one of `--test server` failed: `it_is_the_stored_one` and `a_program_without_a_key_reads_it`. Both say that `docs/openapi.json` is not what the server does, and it is written anew at the join. All 927 web tests, the type check, clippy of these crates without sync with `--all-targets`, and `cargo xtask check` found nothing. `cargo xtask verify` and the walks in a browser did not run, and nobody has looked at these values in a browser yet.

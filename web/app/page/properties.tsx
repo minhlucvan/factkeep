@@ -7,9 +7,8 @@ import { apart, calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereT
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
-import { comesFrom, leftOut } from "../kinds/words.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { nameOf, lastPart, nameInWords, plainly, whyOf } from "../words.ts";
+import { comesFrom, lastPart, leftOut, nameInWords, nameOf, plainly, whyOf } from "../words.ts";
 import type { ItsKind } from "./kind.tsx";
 import { freeName, KINDS, whyNoName } from "./naming.ts";
 import { OfName } from "./of-name.tsx";

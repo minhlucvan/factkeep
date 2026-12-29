@@ -4,6 +4,7 @@
 pub(crate) mod changing;
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -184,7 +185,16 @@ impl Kinds {
 
     /// Each page that has a kind, with it.
     fn each(&self) -> impl Iterator<Item = (&Key, &Line, Type)> {
-        let means = |key: &Key| self.means(key);
+        // Thousands of pages name the same few kinds.
+        let known: RefCell<BTreeMap<Key, Means>> = RefCell::default();
+        let means = |key: &Key| {
+            if let Some(means) = known.borrow().get(key) {
+                return means.clone();
+            }
+            let means = self.means(key);
+            known.borrow_mut().insert(key.clone(), means.clone());
+            means
+        };
         let seen = self.known.pages.iter().filter(|(_, line)| line.whole.is_none());
         let ground = Ground { folders: Cow::Borrowed(&self.folders), gates: BTreeSet::new(), means: &means };
         let of = seen.filter_map(|(key, line)| {
@@ -304,9 +314,13 @@ impl Kinds {
             .iter()
             .map(|(key, line, of)| KindPage { key, kind: &of.at, fields: &line.fields })
             .collect();
+        // To read a link costs more than to follow it, and many pages have the same.
+        let read: RefCell<BTreeMap<String, Option<Link>>> = RefCell::default();
         let leads = |page: &Key, word: &str| {
-            let (_, link) = links(word).pop_first()?;
-            Some(self.led(page, &link)?.0.clone())
+            if !read.borrow().contains_key(word) {
+                read.borrow_mut().insert(word.to_owned(), links(word).pop_first().map(|(_, link)| link));
+            }
+            Some(self.led(page, read.borrow().get(word)?.as_ref()?)?.0.clone())
         };
         worked_values(kind, &kinds, &pages, &leads)
     }

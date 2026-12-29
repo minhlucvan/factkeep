@@ -39,8 +39,18 @@ pub fn has_what_it_approves(now: &Collection, id: &str) -> bool {
 ///
 /// If the store cannot be read.
 pub async fn yeses_of_kind<S: Store>(store: &S, kind: &Key) -> Result<Yeses, StoreError> {
+    let versions = versions_of(store, kind).await?;
+    yeses_among(store, kind, &versions).await
+}
+
+/// Each version of what stands beside a kind.
+async fn versions_of<S: Store>(store: &S, kind: &Key) -> Result<Vec<Record>, StoreError> {
+    Ok(store.history(&[views_of(Some(kind))], At::Latest).await?.pop().unwrap_or_default())
+}
+
+/// The same as [`yeses_of_kind`] for whoever has read these versions already.
+async fn yeses_among<S: Store>(store: &S, kind: &Key, versions: &[Record]) -> Result<Yeses, StoreError> {
     let views = views_of(Some(kind));
-    let versions = store.history(std::slice::from_ref(&views), At::Latest).await?.pop().unwrap_or_default();
     // A store leads on from an address that was left, and nothing stands there any more.
     let ends = versions.first().zip(versions.last()).filter(|(_, newest)| *newest.now() == views);
     let Some((first, newest)) = ends else { return Ok(Yeses::default()) };
@@ -100,28 +110,29 @@ pub async fn approved_checks<S: Store>(
     store: &S,
     kind: &Key,
 ) -> Result<BTreeMap<String, Collection>, StoreError> {
-    let marks = yeses_of_kind(store, kind).await?.marks;
+    // Every write into a kind with checks asks this, and a kind can have a long history. So it is read once.
+    let versions = versions_of(store, kind).await?;
+    let marks = yeses_among(store, kind, &versions).await?.marks;
     let yeses: Vec<(String, Version)> = marks
         .0
         .iter()
         .filter(|(_, mark)| mark.yes.is_some())
         .filter_map(|(id, mark)| Some((id.strip_prefix(Mark::CHECK)?.to_owned(), mark.approval)))
         .collect();
-    if yeses.is_empty() {
-        return Ok(BTreeMap::new());
-    }
-    let versions = store.history(&[views_of(Some(kind))], At::Latest).await?.pop().unwrap_or_default();
-    let read = |record: &Record| Collection::read(&record.fact).and_then(Result::ok);
+    let Some(oldest) = yeses.iter().map(|(_, version)| *version).min() else { return Ok(BTreeMap::new()) };
+    // What nobody can read says nothing of a check.
+    let since = versions.iter().filter(|one| one.version >= oldest);
+    let since: Vec<(Version, Collection)> = since
+        .filter_map(|one| Some((one.version, Collection::read(&one.fact).and_then(Result::ok)?)))
+        .collect();
     let approved = yeses.into_iter().filter_map(|(id, version)| {
-        let mut then = read(versions.iter().find(|one| one.version == version)?)?;
         let is_there = |one: &Collection| one.kind.checks.iter().any(|check| check.id == id);
-        // What nobody can read says nothing of it.
-        let later = versions.iter().filter(|one| one.version > version).filter_map(read);
-        if !later.into_iter().all(|one| is_there(&one)) {
+        if !since.iter().filter(|(later, _)| *later > version).all(|(_, one)| is_there(one)) {
             return None;
         }
-        then.properties = has_of_kind(kind, then.properties);
-        Some((id, then))
+        let (_, then) = since.iter().find(|(one, _)| *one == version)?;
+        let properties = has_of_kind(kind, then.properties.clone());
+        Some((id, Collection { properties, ..then.clone() }))
     });
     Ok(approved.collect())
 }
