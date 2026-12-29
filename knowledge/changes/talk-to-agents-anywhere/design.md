@@ -17,12 +17,23 @@ So all of it has a home, an author, a time and a rule for who may read it. **Wha
 | --- | --- |
 | A read that puts these four together for one agent and one person | new `GET /v1/conversation` |
 | Words without a page to an agent without a harness | they go to a thread on the page of the agent, see below |
-| A team | a kind of page, see below |
+| A team | a kind of page, as the last step |
 | That a comment without a name goes on with the agent that spoke | in the app |
-| To say beforehand that an agent may not read a page. `names` in `talking.rs` checks that for people and not for agents | a read, and the same check at the write |
+| To say beforehand that an agent may not read a page | a read for the box. The check at the write is part 0 |
 | Up to where a person has read | as `page_seen` for Today, for each agent |
 | To find what was said. `find` knows only pages | the search, with tasks |
 | A thread on several parts | part 6 of `use-by-keyboard` |
+
+## A gap in the rights comes first
+
+**If a page is closed to an agent, a question still carries words of it to the agent.** Two tests of 29 December 2026 show it, on both stores, see `verification.md`:
+
+1. `thread_begin` and `thread_reply` take the name of an agent that may not read the page. `names` in `talking.rs` checks this for people only.
+2. The inbox of the agent lists the question, and `task_claim` gives the words of the person, the key of the page and the marked words of it. A reply gives what was said before in the thread too. Neither asks whether the agent may read the page, while the list of tasks and the board do (`sees` in `by_hand.rs`).
+
+**Nobody can be hurt by it today, in 0.2 or in 0.3 so far.** The code is the same in both, but no page can be closed to anybody there: the server never sets a wall (`with_walls` is only called by tests), so everyone in a space reads all of it. That is what an agent gets to see today: every page of its space, with or without a question. 0.1 had no threads.
+
+**It becomes a real leak on the day the first page can be closed,** which is `keep-one-tree`. That plan names `claiming.rs` in its step 5.6, and its test over every way in (5.4) would have to find this. So the mending is part 0 here, and has to be in before the server sets a wall. Both places are needed: the check at the question tells the person, and the check at the inbox and the claim holds if the page is closed after the question was asked. Then the question waits, and the person sees that the agent may not read the page any more.
 
 ## The box
 
@@ -92,6 +103,8 @@ An entry for a job without a page is seen by whoever may see the task today.
 
 There is no team of agents today. A space is people and agents together, and a task is for one of them or for whoever fits.
 
+**It is the last step, and nothing before it needs it.** To call one agent works without teams, and until then the box shows no word of them.
+
 **A team is a page of the kind "Team",** with two properties: its agents, and who of them leads. Kinds, properties and the yes are there. The team that counts is the version that a person approved, so no agent makes itself the lead.
 
 | | A question to a team | A job for a team |
@@ -119,7 +132,7 @@ The conversation of a team is what was said to its page. The answers stand in th
 
 ## Limits
 
-- **An agent does not remember other pages.** It gets what was said before in this thread (`so_far`), and not the whole conversation. So "as you said yesterday" can miss. To give it more would need a rule for what may go from one page to another, and costs tokens each time. The box does not promise more.
+- **An agent does not remember other pages.** It gets what was said before in this thread (`so_far`), and not the whole conversation. So "as you said yesterday" can miss. To give it more would need a rule for what may go from one page to another, and costs tokens each time. **The app says so where one writes,** and not only the docs. In the box and below a conversation stands: "stock knows what was said in this thread, and not your other conversations." Without a thread, at the first words about something: "This is new to stock. Say all that it needs." It is a quiet line and no window. It stands there each time, because one forgets it.
 - An agent whose program does not run does not answer. The entry says so, as comments do today.
 - Answers can take minutes.
 

@@ -12,8 +12,9 @@ The owner, on 29 December 2026: "a universal way of agent communication is some 
 - **What "this" means comes from where one is,** and the box says it before one sends.
 - **Each agent and each team has one conversation with a person:** questions, answers, jobs, what became of them, and the reason of a no.
 - **It is a way to read what is there, and no new store.** A message in it *is* the comment under the page, or the task.
-- **A team of agents is a page** that says who belongs to it and who leads.
 - **New answers are a number at Agents,** and what was said can be found.
+- **First of all, a gap in the rights is closed:** a question gives an agent words of a page that is closed to it. No page can be closed yet, so nothing leaks today.
+- **Last, and by itself, teams:** a page says which agents belong together and who leads.
 
 ## Capabilities
 

@@ -2,6 +2,15 @@
 
 Nothing begins before the owner's word. Each part begins with its failing tests.
 
+## 0. An agent hears nothing of a page that is closed to it
+
+First, and by itself. It changes nothing that people see, because no page can be closed yet. It has to be in before the server sets a wall (`keep-one-tree`, part 5).
+
+- [ ] 0.1 The two tests of `verification.md`, red, in `crates/team/tests/talking.rs`
+- [ ] 0.2 `names` refuses an agent that may not read the page, with the words that it has for a person
+- [ ] 0.3 The inbox and the claim ask `sees`, for each task and not only for questions. Whoever names the task by its key hears the same as if there were none
+- [ ] 0.4 A page that is closed after the question was asked: the question waits, and the person who asked sees why
+
 ## 1. Read what was said
 
 - [ ] 1.1 The shape of an entry and of the part, in `crates/team/src/shapes`
@@ -11,26 +20,30 @@ Nothing begins before the owner's word. Each part begins with its failing tests.
 
 ## 2. Ask from anywhere
 
-- [ ] 2.1 Whether an agent may read a page: before sending, and at the write of `thread_begin` and `thread_reply`
+- [ ] 2.1 Whether an agent may read a page, shown in the box before one sends
 - [ ] 2.2 The box: ask or give, in this order by the question mark, and who worked on it last
 - [ ] 2.3 What "this" means, as one function with a test for each line of the table
 - [ ] 2.4 A question without a page, for agents with and without a harness
 - [ ] 2.5 `H` on a task gives it to someone
 - [ ] 2.6 A reply without a name goes on with the agent that spoke last, and one can take the name out
+- [ ] 2.7 What the agent knows of what was said, as one line where one writes
 
 ## 3. What is new
 
 - [ ] 3.1 Up to where a person read, and the number at Agents
 - [ ] 3.2 What was said can be found, with the search of tasks from `use-by-keyboard` 2.1
 
-## 4. Teams
+## 4. Proof
 
-- [ ] 4.1 The kind "Team" with its agents and its lead, from the approved version
-- [ ] 4.2 A question to all of them in one thread, and a job for the lead
-- [ ] 4.3 The conversation of a team
+- [ ] 4.1 A walk with keys only: ask on two pages, give a job, refuse the result with a reason, and find all of it in one conversation
+- [ ] 4.2 The same with two people, one of whom may not read one of the pages
+- [ ] 4.3 `docs/comments.md`, `docs/for-agents.md`, the Glossary with "Conversation", and `cargo xtask verify`
 
-## 5. Proof
+## 5. Teams, last
 
-- [ ] 5.1 A walk with keys only: ask on two pages, give a job, refuse the result with a reason, and find all of it in one conversation
-- [ ] 5.2 The same with two people, one of whom may not read one of the pages
-- [ ] 5.3 `docs/comments.md`, `docs/for-agents.md`, the Glossary with "Conversation" and "Team", and `cargo xtask verify`
+Nothing before needs it, and it can come in a later release.
+
+- [ ] 5.1 The kind "Team" with its agents and its lead, from the approved version
+- [ ] 5.2 A question to all of them in one thread, and a job for the lead
+- [ ] 5.3 The conversation of a team
+- [ ] 5.4 A walk with a team, the docs, and "Team" in the Glossary

@@ -8,7 +8,7 @@ How a person talks to agents and teams from anywhere, and finds all that was sai
 
 ### Requirement: One box reaches each agent from anywhere
 
-A person with the role to work SHALL be able to write to an agent or a team from each place, as a question or as a job, without leaving that place. A question MUST NOT make a job, and a job SHALL be a task as any other.
+A person with the role to work SHALL be able to write to an agent from each place, as a question or as a job, without leaving that place. A question MUST NOT make a job, and a job SHALL be a task as any other.
 
 #### Scenario: A question about the page in front
 
@@ -32,6 +32,32 @@ A person with the role to work SHALL be able to write to an agent or a team from
 - **WHEN** a person with the role to read presses `H`
 - **THEN** no box opens, and a request over the address is refused
 
+### Requirement: A question carries nothing over a wall
+
+An agent that may not read a page MUST NOT be asked about it, and MUST NOT get a question about it, its words or its key, in its inbox or by a claim.
+
+#### Scenario: An agent that may not read the page is named
+
+- **GIVEN** a page that is closed to an agent
+- **WHEN** a person who may read it names this agent there, in a new thread or a reply
+- **THEN** it is refused with that reason, and nothing is stored
+
+#### Scenario: The page is closed after the question
+
+- **GIVEN** a question to an agent about marked words of a page, which is then closed to the agent
+- **WHEN** the agent reads its inbox, claims what is ready, and claims the question by its key
+- **THEN** it gets nothing of it, the last answer is the same as for a task that does not exist, and the person sees that the question waits because the agent may not read the page
+
+### Requirement: The box says what the agent knows
+
+Where a person writes to an agent, the app SHALL say in plain words which part of what was said the agent gets.
+
+#### Scenario: A question on another page
+
+- **GIVEN** a person who talked with an agent on one page and now asks it on another
+- **WHEN** they write in the box
+- **THEN** it says that the agent does not know their other conversations
+
 ### Requirement: The box says what it is about
 
 What a message is about SHALL come from the selected parts, else the open page, else the marked pages, else the marked line in Today. The box SHALL say it before anything is sent, and the person SHALL be able to take it out. It MUST NOT give an agent a right.
@@ -46,7 +72,7 @@ What a message is about SHALL come from the selected parts, else the open page, 
 
 - **GIVEN** a page that is closed to an agent
 - **WHEN** a person who may read it opens the box there
-- **THEN** the line of this agent says that it may not read the page and cannot be chosen, and the same request over the address is refused and stores nothing
+- **THEN** the line of this agent says that it may not read the page, and it cannot be chosen
 
 #### Scenario: Several pages are marked
 
