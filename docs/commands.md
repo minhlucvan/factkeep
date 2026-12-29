@@ -1043,6 +1043,7 @@ The message can change between releases. The code does not. `current` is there w
 | `not_found` | There is no such fact in this view | Search for it with `find` |
 | `exists` | The key already has a fact | Use `set`, or another key |
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
+| `does_not_fit` | A value is not what the kind of the page allows. Nothing was written | Correct each value in `values`, as `fits` says |
 | `moved` | The fact stands at another key now | Use the key in the message |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |

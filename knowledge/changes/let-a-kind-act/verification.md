@@ -26,12 +26,22 @@ no look at who may approve: the_person_may_no_longer_approve
 what was before the yes counts: a_day_comes_once, a_closed_page_is_told_to_nobody_else
 ```
 
+Two rules in a circle: before, work on the task of one rule could set off the other one, up to ten deep. The test was made
+strict first, and ran against the code before:
+
+```text
+two_rules_feed_each_other::memory: the work on the first task sets off nothing: left (2, 0), right (1, 0)
+two_rules_feed_each_other::sqlite: the same
+```
+
 ## Green
 
 - `cargo test -p factkeep-core --lib`: 380 passed
 - `cargo test -p factkeep-team --test kind_rules`: 32 passed, 16 ignored (a vault)
 
 - Core and team after it, all tests: 1,985 passed, 725 ignored (most of them for a vault)
+- Web: 762 passed. In the browser, with the server before these rules: only the map, the tab of what a kind has and the phone
+  were looked at, not a rule that waits or works
 
 ## Not run
 

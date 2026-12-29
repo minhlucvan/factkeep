@@ -69,7 +69,7 @@ pub fn standard() -> Vec<Standard> {
         (
             "task",
             ("Task", "tick", Color::Pink),
-            "Work for a person or an agent. It stands where the work belongs, and in Today of whoever does it.",
+            "Work for a person or an agent. It stands where the work belongs.",
             "",
             vec![
                 property("task_who", "Who", FieldKind::Who),
@@ -78,11 +78,8 @@ pub fn standard() -> Vec<Standard> {
                 property("task_page", "Page", FieldKind::Page),
             ],
             &["task_who", "task_until", "task_state", "task_page"][..],
-            vec![
-                fixed("today", "Stands in Today of the person in Who"),
-                // the_tasks_are_read
-                fixed("agent", "An agent in Who finds it among its work"),
-            ],
+            // A page of this kind says nothing to anybody by itself: a list of tasks reads the tasks, and not these fields.
+            Vec::new(),
         ),
         (
             "project",

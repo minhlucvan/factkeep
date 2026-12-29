@@ -11,6 +11,9 @@
   margin: 0;
 }
 .km {
+  /* It ends where the cards end. */
+  width: fit-content;
+  max-width: 100%;
   max-height: 72vh;
   overflow: auto;
   padding: 18px;
@@ -246,6 +249,29 @@ button.kind-may:hover {
 .kind-more {
   margin: 28px 0 6px;
   font-size: 1.05rem;
+}
+/* So many kinds that the window stays at its row. */
+.kind-to {
+  max-height: 210px;
+  overflow-y: auto;
+}
+/* What takes something away waits until somebody is at the row. A finger finds it in the menu of the row. */
+@media (hover: hover) {
+  .kr > .ib {
+    opacity: 0;
+  }
+  .kr:hover > .ib,
+  .kr:focus-within > .ib {
+    opacity: 1;
+  }
+  .kind-may-box .kind-off {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .kind-lines[aria-label="What it has"] .kr > .ib {
+    display: none;
+  }
 }
 /* The text says only what the kind is for, so what it has stands close below. */
 #page:has(> .kind) #doc .tiptap,

@@ -83,8 +83,9 @@ A rule MUST NOT act on what the work on its own tasks changes. It SHALL stop aft
 - **THEN** there are ten tasks for what the person wrote, and none for the work
 
 #### Scenario: Two rules feed each other
-- **WHEN** the work on the task of one rule sets off another one, and its work the first
-- **THEN** it ends by itself
+- **GIVEN** two rules, each of which waits for what the work on the task of the other one writes
+- **WHEN** somebody does the task of the first one
+- **THEN** no other rule is set off by that work, nor by any task below it. What a person writes afterwards counts again
 
 #### Scenario: A rule that goes wrong
 - **WHEN** five of its tasks in a row were dropped

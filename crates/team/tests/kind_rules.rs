@@ -328,8 +328,10 @@ fn two_rules_feed_each_other<S: Store>(world: World<S>) {
             .unwrap();
         world.later(1);
     }
-    assert!((1..=11).contains(&all), "{all}");
-    assert!(stopped <= 1);
+    assert_eq!((all, stopped), (1, 0), "the work on the first task sets off nothing");
+    let before = if all % 2 == 1 { "stock: 90" } else { "stock: 120" };
+    page(&world, "varieties/krim", before);
+    assert_eq!(acts(&world).made.len(), 1, "what a person writes counts again");
 }
 
 /// Scenario: kind-actions: A rule that goes wrong

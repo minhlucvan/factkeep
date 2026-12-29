@@ -42,7 +42,7 @@ export function Has({ kind, all, acts, writes }: Own) {
           <li key={one.id} className="kr">
             <Sign name={KIND[one.type].sign} />
             {one.locked || !writes ? <b>{one.name}</b> : <NameBox name={one.name} isFresh={one.name === fresh} onName={(name) => (setFresh(undefined), void acts.has({ rename: { property: one.id, name } }))} />}
-            <May one={one} kind={kind} all={all} acts={acts} writes={writes && !one.locked} />
+            <May one={one} kind={kind} all={all} acts={acts} writes={writes && !one.locked} onOff={() => void off(one)} />
             {one.locked ? <Locked name="It always has this" /> : writes && <SignButton sign="close" name={`Take off ${one.name}`} onClick={() => void off(one)} />}
           </li>
         ))}
@@ -82,7 +82,7 @@ function NameBox({ name, isFresh, onName }: { name: string; isFresh: boolean; on
 }
 
 /** What may stand there, beside the name. Whoever may write changes it right here. */
-function May({ one, kind, all, acts, writes }: Own & { one: KindProperty }) {
+function May({ one, kind, all, acts, writes, onOff }: Own & { one: KindProperty; onOff: () => void }) {
   const [step, setStep] = useState<"type" | undefined>();
   const [isOpen, setOpen] = useState(false);
   const called = (key: string) => {
@@ -120,13 +120,18 @@ function May({ one, kind, all, acts, writes }: Own & { one: KindProperty }) {
               <>
                 <p className="soft">Leads to</p>
                 <Pick sign="doc" name="Any page" isChosen={!one.to} onPick={() => void change({ leads_to: { property, kind: null } })} />
-                {all.map((to) => (
-                  <Pick key={to.key} kind={to} name={kindName(to.name)} isChosen={one.to === to.key} onPick={() => void change({ leads_to: { property, kind: to.key } })} />
-                ))}
+                <div className="kind-to">
+                  {all.map((to) => (
+                    <Pick key={to.key} kind={to} name={kindName(to.name)} isChosen={one.to === to.key} onPick={() => void change({ leads_to: { property, kind: to.key } })} />
+                  ))}
+                </div>
               </>
             )}
             <Pick sign="check" name="Needed" isChosen={!!one.needed} onPick={() => void change({ needed: { property, is: !one.needed } })} />
             <Pick sign={KIND[one.type].sign} name={`It is: ${KIND[one.type].name}`} onPick={() => setStep("type")} />
+            <div className="kind-off">
+              <Pick sign="close" name="Take it off" onPick={() => (setOpen(false), onOff())} />
+            </div>
           </>
         )}
         {kind.pages > 0 && <p className="soft">Pages that do not fit keep what they have.</p>}
@@ -188,25 +193,34 @@ export function lookIn({ key, icon, color }: KindShown): Look {
 
 /** The kinds that this one leads to, and those that lead to it. */
 function Connected({ kind, all }: { kind: KindShown; all: readonly KindShown[] }) {
-  const { link } = useGoing();
-  const to = kind.has.flatMap((one) => all.filter(({ key }) => key === one.to).map((other) => ({ other, says: `Leads there with ${one.name}` })));
-  const from = all.filter(({ key }) => key !== kind.key).flatMap((other) => other.has.filter((one) => one.to === kind.key).map((one) => ({ other, says: `Leads here with ${one.name}` })));
-  if (!to.length && !from.length) return null;
+  const to = kind.has.flatMap((one) => all.filter(({ key }) => key === one.to).map((other) => ({ other, by: one.name })));
+  const from = all.filter(({ key }) => key !== kind.key).flatMap((other) => other.has.filter((one) => one.to === kind.key).map((one) => ({ other, by: one.name })));
   return (
-    <section aria-label="Connected with">
-      <h2 className="kind-more">Connected with</h2>
+    <>
+      <Ends name="Leads to" all={to} />
+      <Ends name="What leads here" all={from} />
+    </>
+  );
+}
+
+function Ends({ name, all }: { name: string; all: readonly { other: KindShown; by: string }[] }) {
+  const { link } = useGoing();
+  if (!all.length) return null;
+  return (
+    <section aria-label={name}>
+      <h2 className="kind-more">{name}</h2>
       <ul className="kind-lines">
-        {[...to, ...from].map(({ other, says }) => {
+        {all.map(({ other, by }) => {
           const { href, onOpen } = link(folderAddress(other.key));
           return (
-            <li key={`${other.key} ${says}`} className="kr">
+            <li key={`${other.key} ${by}`} className="kr">
               <Tile look={lookIn(other)} />
               <b>
                 <a href={href} onClick={onOpen}>
                   <bdi>{kindName(other.name)}</bdi>
                 </a>
               </b>
-              <span className="soft">{says}</span>
+              <span className="soft">by the property {by}</span>
             </li>
           );
         })}

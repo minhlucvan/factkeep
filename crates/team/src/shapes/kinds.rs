@@ -135,6 +135,9 @@ pub struct KindDoes {
     /// Whether it makes a task. The map draws a line to Task then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub makes_task: bool,
+    /// The last task that it made, if the reader may see it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_task: Option<Key>,
 }
 
 /// How a sentence stands.

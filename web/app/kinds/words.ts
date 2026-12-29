@@ -1,6 +1,6 @@
-import type { KindDoes, KindFrom, KindProperty } from "../../client/shapes.ts";
+import type { KindDoes, KindFrom, KindProperty, KindShown } from "../../client/shapes.ts";
 import { KIND } from "../folder/index.tsx";
-import { lastPart, nameOf, placeName } from "../words.ts";
+import { lastPart, many, nameOf, placeName } from "../words.ts";
 
 /** What a value may be, in plain words. `called` says the name of a kind, if whoever asks may see it. */
 export function allowed({ type, choices, min, max, to, needed }: KindProperty, called: (key: string) => string | undefined): string {
@@ -33,11 +33,12 @@ export function limitsIn(words: string): { min?: number; max?: number } | undefi
 }
 
 /** What stands below a sentence, and whether one can switch it. A switch that does nothing would be a lie. */
-export function doesNow({ stands, rule_says, locked }: KindDoes): { says: string | undefined; hasSwitch: boolean } {
+export function doesNow({ stands, rule_says, locked, on }: KindDoes): { says: string | undefined; hasSwitch: boolean } {
   if (stands === "note") return { says: "A note. Nothing happens by itself.", hasSwitch: false };
   if (stands === "asked") return { says: "An agent is asked to make a rule of it. Until then nothing happens by itself.", hasSwitch: false };
   if (stands === "waits") return { says: `Waits for a yes${rule_says ? `: ${rule_says}` : ""}`, hasSwitch: false };
-  return { says: rule_says ?? undefined, hasSwitch: !locked };
+  if (locked) return { says: undefined, hasSwitch: false };
+  return { says: `${on ? "Works" : "Off"}${rule_says ? `: ${rule_says}` : ""}`, hasSwitch: true };
 }
 
 /** What an agent is asked to do with a sentence. It must name the words as they stand there, or nobody sees that it was asked. */
@@ -50,6 +51,9 @@ export function fromWords(from: KindFrom): string {
   if ("set" in from) return `From the set ${from.set}`;
   return `Made by ${nameOf(from.made.agent ?? from.made.person ?? "someone")}`;
 }
+
+/** How many pages a kind has. Tasks and mandates are often no pages, so nothing found at a kind with Factkeep says nothing. */
+export const pagesOf = ({ from, pages }: Pick<KindShown, "from" | "pages">): string => (from === "factkeep" && !pages ? "" : many(pages, "page"));
 
 /** What a kind is called in the app, also before anybody gave it a name. */
 export const kindName = (name: string): string => name || "New kind";

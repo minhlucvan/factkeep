@@ -15,7 +15,7 @@ import { many } from "../words.ts";
 import { useAct } from "./acts.ts";
 import { lookIn } from "./has.tsx";
 import { KindMap } from "./map.tsx";
-import { fromWords, kindName } from "./words.ts";
+import { fromWords, kindName, pagesOf } from "./words.ts";
 import "./kinds.css";
 
 export { KindTabs, type Draws } from "./tabs.tsx";
@@ -81,7 +81,7 @@ function List({ kinds }: { kinds: readonly KindShown[] }) {
               <small className="soft">{fromWords(kind.from)}</small>
             </span>
             <span className="soft">{kind.has.slice(0, 3).map(({ name }) => name).join(", ")}</span>
-            <span className="soft">{many(kind.pages, "page")}</span>
+            <span className="soft">{pagesOf(kind)}</span>
           </li>
         );
       })}

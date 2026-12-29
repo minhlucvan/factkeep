@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { KindShown } from "../../client/shapes.ts";
-import { heightOf, linesOf, placesOf, WIDTH } from "./map.ts";
+import { crossingsOf, doCross, heightOf, linesOf, placesOf, sizeOf, WIDTH } from "./map.ts";
 
 const kind = (name: string, own: Partial<KindShown> = {}): KindShown => ({ key: `types/${name}`, name, from: "factkeep", has: [], does: [], works: [], pages: 0, places: [], begins: `types/${name}/begins`, ...own });
 const VARIETY = kind("variety", {
@@ -54,4 +54,24 @@ test("a card that somebody moves leaves all others where they are, if it covers 
   const after = placesOf(moved);
   expect(after.get("types/a")).toEqual([900, 900]);
   for (const { key } of all.filter(({ key }) => key !== "types/a")) expect(after.get(key), key).toEqual(before.get(key));
+});
+
+test("two lines cross only if one runs over the other", () => {
+  const [flat, up, beside] = [[[0, 0], [10, 0]], [[5, -5], [5, 5]], [[0, 0], [0, 9]]] as const;
+  expect([doCross(flat, up), doCross(flat, beside)]).toEqual([true, false]);
+});
+
+// Scenario: web-kinds: Cards without a place
+test("the lines of two ready-made sets run over no card, and hardly over each other", () => {
+  const to = (name: string) => ({ id: name, name, field: name, type: "page" as const, to: `types/${name}` });
+  const word = (name: string) => ({ id: name, name, field: name, type: "words" as const });
+  const five = [kind("task", { has: ["a", "b", "c", "d"].map(word) }), kind("project", { has: ["a", "b"].map(word) }), kind("decision", { has: [word("a"), word("b"), to("project")] }), kind("policy"), kind("mandate", { has: ["a", "b", "c"].map(word) })];
+  const sets = [kind("client", { has: [word("a"), word("b")] }), kind("contract", { has: [to("client"), word("a"), word("b")] }), kind("customer", { has: [word("a"), word("b")] }), kind("invoice", { has: [to("contract"), word("a"), word("b")] }), kind("order", { has: [to("customer"), to("product"), word("a")] }), kind("product", { has: [word("a"), word("b")] })];
+  const all = [...five, ...sets];
+  const places = placesOf(all);
+  const crossed = crossingsOf(all, places);
+  expect(crossed.cards).toEqual([]);
+  expect(crossed.lines.length).toBeLessThanOrEqual(1);
+  // The map ends at the last card.
+  expect(sizeOf(all, places).high).toBe(Math.max(...all.map((one) => places.get(one.key)![1] + heightOf(one))));
 });

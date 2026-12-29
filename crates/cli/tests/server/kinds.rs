@@ -529,7 +529,7 @@ fn a_kind_acts_after_a_yes() {
     let save = |saw: Value, germination| json!({"key": "seeds/krim", "title": "Krim", "saw": saw, "text": text(germination)});
     all.done(&all.ana, "page.save", &save(Value::Null, 50));
     let now = all.done(&all.ana, "kind.approve_rule", &yes(&now["saw"]))["kind"].clone();
-    assert_eq!(does(&now)["stands"], "counts");
+    assert_eq!((&does(&now)["stands"], &does(&now)["last_task"]), (&json!("counts"), &Value::Null));
 
     let tasks = || -> Vec<Value> {
         let list = look(&all.server, &all.ana, "tasks?limit=50").is(200).json();
@@ -546,6 +546,7 @@ fn a_kind_acts_after_a_yes() {
     }
     let [task] = &tasks()[..] else { panic!("{:?}", tasks()) };
     assert_eq!(task["asked_by"], "people/ana", "{task}");
+    assert_eq!(does(&kind(&all.server, &all.ana, "types/seed"))["last_task"], task["key"]);
 }
 
 /// Scenario: page-kinds: A set is taken and put back

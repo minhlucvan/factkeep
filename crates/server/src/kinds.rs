@@ -51,8 +51,8 @@ pub(crate) struct Kinds {
 /// What is known of the sentences of a kind.
 #[derive(Default)]
 struct Stand {
-    /// Those whose rule has a yes.
-    approved: BTreeSet<String>,
+    /// Those whose rule has a yes, and the last task that each made.
+    approved: BTreeMap<String, Option<Key>>,
     /// The questions under the kind that no agent has answered.
     asked: Vec<String>,
 }
@@ -551,7 +551,10 @@ impl Kinds {
             };
             let is_open = |one: &UnderPage| one.answer.is_none() && one.stage != Stage::Dropped;
             let asked = asked.into_iter().filter(is_open).map(|one| one.text).collect();
-            let approved = approved.remove(kind).unwrap_or_default();
+            let mut approved = approved.remove(kind).unwrap_or_default();
+            approved.values_mut().for_each(|task| {
+                task.take_if(|key| !caller.may_see(key));
+            });
             all.insert(kind.clone(), Stand { approved, asked });
         }
         Ok(all)
@@ -565,6 +568,7 @@ impl Kinds {
                 rule_says: None,
                 locked: true,
                 makes_task: false,
+                last_task: None,
             });
         let has = self.properties(kind);
         let called = |key: &Key| {
@@ -573,7 +577,7 @@ impl Kinds {
         };
         let own = own.iter().map(|one| KindDoes {
             stands: match &one.rule {
-                Some(_) if stand.approved.contains(&one.id) => DoesStand::Counts,
+                Some(_) if stand.approved.contains_key(&one.id) => DoesStand::Counts,
                 Some(_) => DoesStand::Waits,
                 None if stand.asked.iter().any(|text| text.contains(&one.words)) => DoesStand::Asked,
                 None => DoesStand::Note,
@@ -582,6 +586,7 @@ impl Kinds {
             sentence: one.clone(),
             rule_says: one.rule.as_ref().map(|rule| kind_rule_in_words(rule, &has, called)),
             locked: false,
+            last_task: stand.approved.get(&one.id).cloned().flatten(),
         });
         fixed.chain(own).collect()
     }

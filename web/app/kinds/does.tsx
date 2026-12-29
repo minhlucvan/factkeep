@@ -7,6 +7,7 @@ import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { AGENTS, MANDATES } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { taskAddress } from "../journal/index.tsx";
 import { mandateAddress, mandateName, nameOf } from "../words.ts";
 import type { KindActs } from "./acts.ts";
 import { Locked } from "./has.tsx";
@@ -40,6 +41,7 @@ export function Does({ kind, acts, writes }: Own) {
               <span className="kind-says">
                 {one.words}
                 {says && <small className="soft">{says}</small>}
+                {one.last_task && <LastTask at={one.last_task} />}
               </span>
               {one.stands === "waits" && canApprove && <Button onClick={() => void acts.approve(one.id)}>Yes, do this</Button>}
               {one.stands === "note" && writes && kind.version != null && <AskFor one={one} acts={acts} />}
@@ -59,6 +61,18 @@ export function Does({ kind, acts, writes }: Own) {
       )}
       <Works kind={kind} acts={acts} writes={writes} />
     </>
+  );
+}
+
+function LastTask({ at }: { at: string }) {
+  const { link } = useGoing();
+  const { href, onOpen } = link(taskAddress(at));
+  return (
+    <small className="soft">
+      <a href={href} onClick={onOpen}>
+        The last task it made
+      </a>
+    </small>
   );
 }
 

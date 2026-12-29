@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useId, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 
 import type { KindShown } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
@@ -22,7 +22,8 @@ export function KindMap({ kinds, onMove }: { kinds: readonly KindShown[]; onMove
   const [moved, setMoved] = useState<ReadonlyMap<string, Spot>>(new Map());
   const held = useRef<Held>(undefined);
   const wasMoved = useRef(false);
-  const places = new Map([...placesOf(kinds), ...moved]);
+  const homes = useMemo(() => placesOf(kinds), [kinds]);
+  const places = new Map([...homes, ...moved]);
   const { wide, high } = sizeOf(kinds, places);
   const down = (event: PointerEvent, key: string) => {
     wasMoved.current = false;

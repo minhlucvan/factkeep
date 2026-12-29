@@ -833,7 +833,7 @@ export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "wa
 /** Something that each page of a kind has. What is `locked` is needed by Factkeep itself. */
 export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
 /** Something that a kind does. `rule_says` is its rule in plain words. A `note` does nothing by itself. */
-export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean };
+export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean; last_task?: string | null };
 export type KindFrom = "factkeep" | { plugin: string } | { set: string } | { made: Author };
 /** One kind of pages: what it has, does and begins with. `saw` goes with each change, and `at` is where its card stands. */
 export type KindShown = {

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { KindProperty } from "../../client/shapes.ts";
 import { isKind } from "../words.ts";
-import { allowed, doesNow, forARule, fromWords, limitsIn } from "./words.ts";
+import { allowed, doesNow, forARule, fromWords, limitsIn, pagesOf } from "./words.ts";
 
 const has = (own: Partial<KindProperty>): KindProperty => ({ id: "p-1", name: "Plant", field: "plant", type: "words", ...own });
 const called = (key: string) => (key === "types/supplier" ? "Supplier" : undefined);
@@ -35,7 +35,8 @@ test("only a sentence that happens by itself has a switch", () => {
   expect(doesNow({ ...one, stands: "note" })).toEqual({ says: "A note. Nothing happens by itself.", hasSwitch: false });
   expect(doesNow({ ...one, stands: "asked" }).hasSwitch).toBe(false);
   expect(doesNow({ ...one, stands: "waits", rule_says: "When Stock falls below 100, make a task" })).toEqual({ says: "Waits for a yes: When Stock falls below 100, make a task", hasSwitch: false });
-  expect(doesNow({ ...one, stands: "counts" })).toEqual({ says: undefined, hasSwitch: true });
+  expect(doesNow({ ...one, stands: "counts", rule_says: "Each day" })).toEqual({ says: "Works: Each day", hasSwitch: true });
+  expect(doesNow({ ...one, on: false, stands: "counts" }).says).toBe("Off");
   expect(doesNow({ ...one, stands: "counts", locked: true }).hasSwitch).toBe(false);
 });
 
@@ -52,6 +53,10 @@ test("each kind says where it comes from", () => {
   expect(fromWords({ plugin: "plugins/calendar" })).toBe("From the plugin Calendar");
   expect(fromWords({ set: "An agency" })).toBe("From the set An agency");
   expect(fromWords({ made: { person: "people/ana" } })).toBe("Made by Ana");
+});
+
+test("a kind with Factkeep never says that it has no page", () => {
+  expect([pagesOf({ from: "factkeep", pages: 0 }), pagesOf({ from: "factkeep", pages: 2 }), pagesOf({ from: { set: "An agency" }, pages: 0 })]).toEqual(["", "2 pages", "0 pages"]);
 });
 
 test("only what stands directly below types is a kind", () => {

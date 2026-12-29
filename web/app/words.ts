@@ -1,5 +1,6 @@
 import type { Role, TaskLine } from "../client/shapes.ts";
 import { Refusal } from "../client/wire.ts";
+import { UNTITLED } from "../design/title.tsx";
 
 const AGENTS = "agents/";
 const PERSONS = "people/";
@@ -67,7 +68,7 @@ export const wayName = (key: string): string => [...parents(key), key].map((one)
 /** What each of these is called. Where two would look the same, each says the end of its key too. */
 export function namesIn(all: readonly { key: string; page: { title: string } | null; written: string | null }[]): (key: string) => string {
   const looks = (name: string) => name.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
-  const names = new Map(all.map(({ key, page, written }) => [key, page?.title ?? placeName(key, written)]));
+  const names = new Map(all.map(({ key, page, written }) => [key, page ? (page.title.trim() ? page.title : UNTITLED) : placeName(key, written)]));
   const seen = new Map<string, number>();
   for (const name of names.values()) seen.set(looks(name), (seen.get(looks(name)) ?? 0) + 1);
   return (key) => {

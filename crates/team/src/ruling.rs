@@ -174,8 +174,11 @@ impl<S: Store> Team<S> {
     }
 
     /// The sentences of these kinds whose rule has a yes that counts, by their ids. One that is switched off is among them,
-    /// because it goes on without another yes.
-    pub async fn approved_rules(&self, kinds: &[Key]) -> Result<BTreeMap<Key, BTreeSet<String>>, Error> {
+    /// because it goes on without another yes. Beside each stands the last task that it made.
+    pub async fn approved_rules(
+        &self,
+        kinds: &[Key],
+    ) -> Result<BTreeMap<Key, BTreeMap<String, Option<Key>>>, Error> {
         let known = self.newest(kinds.iter().map(Marks::key).collect()).await?;
         let mut all = BTreeMap::new();
         for kind in kinds {
@@ -189,7 +192,8 @@ impl<S: Store> Team<S> {
                 counting(&now, kept.at(mark.approval)).iter().any(|one| one.id == *id)
                     && self.still_approves(&yes.by, yes.at) == Ok(true)
             };
-            let ids = marks.0.iter().filter(|(id, mark)| counts(id, mark)).map(|(id, _)| id.clone());
+            let ids = marks.0.iter().filter(|(id, mark)| counts(id, mark));
+            let ids = ids.map(|(id, mark)| (id.clone(), mark.last.last().cloned()));
             all.insert(kind.clone(), ids.collect());
         }
         Ok(all)
@@ -338,7 +342,7 @@ impl<S: Store> Team<S> {
                         if !kind_rule_happens(when, works.has, before, &texts[at]) {
                             continue;
                         }
-                        let Some(origin) = self.led_by(works, record).await? else { continue };
+                        let Some(origin) = self.led_by(record).await? else { continue };
                         let is = json!(record.version);
                         cases.push(Case { record: record.clone(), fields: texts[at].clone(), is, origin });
                     }
@@ -398,15 +402,16 @@ impl<S: Store> Team<S> {
         Ok(cases)
     }
 
-    /// What a case comes from, or nothing if it comes from the work on a task of this same rule.
-    async fn led_by(&self, works: &Works<'_>, record: &Record) -> Result<Option<Option<Origin>>, Error> {
+    /// What a case comes from, or nothing if it comes from the work on a task that a rule of a kind made, this one or another.
+    /// So no rule sets off a rule, and two of them never go in a circle.
+    async fn led_by(&self, record: &Record) -> Result<Option<Option<Origin>>, Error> {
         let (makers, depth, known) = {
             let index = self.index();
             let makers: Vec<Key> = index.makers(record).into_iter().cloned().collect();
             let depth = makers.iter().filter_map(|task| index.depth(task)).max();
             (makers, depth, index.maker(&record.key, record.version).cloned())
         };
-        let own = format!("{},", works.reason(&json!([])).trim_end_matches("[]]").trim_end_matches(','));
+        let by_a_rule = format!("{},", event_reason(&json!(["kind"])).trim_end_matches(']'));
         let mut above: BTreeSet<Key> = makers.into_iter().collect();
         for _ in 0..=MOST_DEPTH {
             if above.is_empty() {
@@ -414,7 +419,7 @@ impl<S: Store> Team<S> {
             }
             let tasks = self.newest(std::mem::take(&mut above)).await?;
             for task in tasks.values().filter_map(|task| Task::read(&task.fact)) {
-                if task.reason.is_some_and(|why| why.starts_with(&own)) {
+                if task.reason.is_some_and(|why| why.starts_with(&by_a_rule)) {
                     return Ok(None);
                 }
                 above.extend(task.parent);

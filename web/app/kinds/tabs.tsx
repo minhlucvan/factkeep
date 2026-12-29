@@ -7,11 +7,10 @@ import { Tabs } from "../../design/tabs.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { KINDS } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
-import { many } from "../words.ts";
 import { useKindActs } from "./acts.ts";
 import { Does } from "./does.tsx";
 import { Has } from "./has.tsx";
-import { fromWords, kindName } from "./words.ts";
+import { fromWords, kindName, pagesOf } from "./words.ts";
 import "./kinds.css";
 
 type Tab = "has" | "does" | "begins" | "pages";
@@ -36,7 +35,7 @@ function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly 
   return (
     <section className="kind" aria-label={`The kind ${kindName(kind.name)}`}>
       <p className="soft kind-from">
-        {fromWords(kind.from)} · {many(kind.pages, "page")}
+        {[fromWords(kind.from), pagesOf(kind)].filter(Boolean).join(" · ")}
       </p>
       {kind.problem && <p role="alert">What this kind has and does cannot be read: {kind.problem}</p>}
       {isBlank && writes && <Say onSay={async (say) => (await acts.does({ say })) !== undefined} />}
@@ -46,7 +45,7 @@ function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly 
           { id: "has", name: "What it has" },
           { id: "does", name: "What it does" },
           { id: "begins", name: "How a new one begins" },
-          { id: "pages", name: "Pages", count: kind.pages },
+          { id: "pages", name: "Pages", ...(pagesOf(kind) && { count: kind.pages }) },
         ]}
         at={at}
         onChoose={setAt}
