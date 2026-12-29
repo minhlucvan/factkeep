@@ -126,7 +126,7 @@ fn a_task_is_taken_for_a_day() {
     let shop = shop();
     let ana =
         json!({"tasks": [{"name": "call", "title": "Call the shop", "goal": "Ask", "for": "people/ana"}]});
-    let made = act(&shop.server, &shop.ana, "task.make", &ana).is(200).json();
+    let made = act(&shop.server, &shop.ana, "task.assign", &ana).is(200).json();
     let task = made["tasks"][0].clone();
     let take = |key: &str, ask: &Value| act(&shop.server, key, "today.take", ask);
     let ask = json!({"task": task, "day": "2999-01-04"});
