@@ -159,17 +159,17 @@ function Inside({ part, place }: { part: PartOf; place: string }): ReactNode {
   }
   if (part.show === "pages") return <PagesHere place={place} />;
   const turn = (address: string) => setQuery(queryIn(address));
-  return <Below place={place} title={part.title} query={query} inText={{ turn, kind: part.kind, adds: <NewHere place={place} />, foot: <NewHere place={place} isLine /> }} />;
+  return <Below place={place} title={part.title} query={query} inText={{ turn, kind: part.kind }} />;
 }
 
 /** Begins a page in this place, in the window that every "New page" opens. */
-function NewHere({ place, isLine = false }: { place: string; isLine?: boolean }) {
+function NewHere({ place }: { place: string }) {
   const open = useNewPage();
   if (!open) return null;
   return (
-    <button type="button" className={isLine ? "part-new" : "part-add"} aria-haspopup="dialog" onClick={({ altKey }) => open(place, { isAtOnce: altKey })}>
+    <button type="button" className="part-new" aria-haspopup="dialog" onClick={({ altKey }) => open(place, { isAtOnce: altKey })}>
       <Sign name="plus" />
-      {isLine ? "New page" : "New"}
+      New page
     </button>
   );
 }
@@ -209,7 +209,7 @@ function PagesHere({ place }: { place: string }) {
           <SomePages key={after} place={place} after={after} {...(at === parts.length - 1 && { onMore: (last: string) => setParts([...parts, last]) })} />
         ))}
       </ul>
-      <NewHere place={place} isLine />
+      <NewHere place={place} />
     </>
   );
 }
