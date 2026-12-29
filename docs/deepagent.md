@@ -8,7 +8,7 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 **Not all of it is proven yet.** Nobody has run the real harness behind this wall, and four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
 
-<!-- picture: deepagent.png. The page of the agent stock at work: its steps, and the button Stop -->
+![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
 
 ## Before you begin
 
@@ -24,7 +24,7 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 1. An agent hands the plugin in, and you say yes to it. **DeepAgent** then stands in the side list. Somebody also allows the plugin on that Mac.
 2. Install the harness there.
-3. Log the agent in, and write its entry into the file `runner.toml`: the folders of its programs, the model with its key, and the limit of tokens for a day.
+3. Log the agent in. A new one first needs [a handbook with your yes](people.md#bring-somebody-in). Then write its entry into the file `runner.toml`: the folders of its programs, the model with its key, and the limit of tokens for a day.
 4. Give the agent to the plugin: the file `agent.toml` in its folder in the space gets the line `runs = "plugins/dsh"`, and that waits for your yes. Without step 3, this line starts nothing.
 5. Try the walls with `factkeep runner check`. It starts no agent and costs nothing. If a wall is open, no agent starts.
 6. Start `factkeep runner`, and leave it running.
@@ -98,6 +98,7 @@ What did run, with the real wall: the agent sees its own folder and finds no way
 ## What can go wrong
 
 - **"No computer runs it yet"** or **"Its computer is off".** Start `factkeep runner` there. Messages wait until then.
+- **"Ready", and nothing happens.** The page says "Its computer is off" only after three minutes without a sign from there. `factkeep runner check` is such a sign too, and starts nothing. So look whether `factkeep runner` is on.
 - **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
 - **"Stopped by itself".** The reason stands below it:
   - **"It used its tokens of today, and goes on tomorrow."** There is no button for this, and messages wait until the next day. Somebody can change the limit at its computer.

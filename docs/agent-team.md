@@ -67,8 +67,6 @@ Then ask for the task. **In the browser,** press "New task" under "Tasks", write
 
 **On the command line,** a task can say more: a goal of many lines, what to work from, tasks that [wait for others](#5-one-task-after-another), and whether it needs your yes. It is a file:
 
-**On the command line,** the same task is a file:
-
 ```sh
 cat > hosting.json <<'END'
 [{"name": "hosting",
@@ -126,7 +124,12 @@ cd ..
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report waits under "Today". Press its name, and then "Open all of it". "Versions, sources and how it is stored" below the text leads to the price that it used. Then press **Yes, take it**, or **No** and write what is wrong. Single facts, such as a price, are in your inbox on the command line, each with the address of its page.
+**In the browser,** it depends on how you gave the task:
+
+- **Given in the browser, or with `"needs_yes": true`:** the report is a draft and waits in [Today](today.md). Read it there, and press **Yes**, or **No, and say why**.
+- **Given with the file above:** the report waits for nobody. It stands in Today under "New since you last looked". Open it, and press **Approve** above its text.
+
+The panel of the report has the price that it used, below **Links**. Single facts, such as a price, are in your inbox on the command line, each with the address of its page.
 
 **On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 

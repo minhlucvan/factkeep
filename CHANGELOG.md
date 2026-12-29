@@ -4,6 +4,74 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+The app looks new, and people can do most of their work in it. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how.
+
+### Added
+
+Write:
+
+- Begin a page in one window: say what you need and an agent suggests the pages, or take an empty page or a kind. The agent writes nothing before you choose, and hands in drafts. Also `factkeep brief`.
+- Put parts into a page: tasks, a list of other pages, the pages inside, and tabs.
+- Move a page with all that lies inside it, in the browser, and undo it. Links go on working.
+- Open a page beside another one, or in a tab of the app.
+- Use an image of the space as the cover of a page.
+
+Say what a page has:
+
+- Kinds of pages. A kind says which properties its pages have and what may stand there, and a value that does not fit is not taken. One sentence is enough to make a kind, and sets for an agency, a software team and a shop are ready.
+- See who wrote a value, when and from what, and what stood there before. Take or refuse one proposed value alone.
+- Links between kinds that fill both ends: a supplier lists the varieties that name it.
+- A sentence on a kind can become a rule that makes a task or tells someone. An agent writes the rule, and it counts only after your yes.
+
+Talk and give work:
+
+- Comments have replies, and can be resolved and opened again. Name a person, who sees it in Today, or an agent, which answers there. Also `factkeep thread`.
+- Tasks for people, not only for agents. A task has a day and a page, can be changed while an agent works on it, and can have a page of its own.
+
+Decide:
+
+- Go through what waits, one thing after the other: what stands there now, what would stand there, why, and what it touches. Answer with one key.
+- Take your own yes or no back, as long as nothing followed from it. Also `factkeep take-back`.
+- Look at yesterday and at the next six days, and put a thing off until a day that you choose.
+
+DeepAgent, only on a Mac, and only if you turn it on:
+
+- An agent that starts by itself when somebody writes to it, behind a wall of macOS, with a limit of tokens for each day. It uses the DeepSeek Harness, and its key costs money.
+- Write to it, read its answers, and stop it from the browser. Also `factkeep agent say`, `talk`, `work`, `stop`, `go-on` and `off`.
+- `factkeep runner check` tries the walls and starts no agent.
+
+To read:
+
+- [A guide](docs/README.md) with one page for each thing that you do, each with a picture and with what can go wrong.
+
+### Changed
+
+For who comes from 0.1:
+
+- **Your data goes forward only.** The new program changes the folder of the server as soon as it opens it, and 0.1 then refuses that folder. Stop the server and copy its folder first.
+- **Places in the app have other names.** Old addresses still lead to them:
+
+| In 0.1 | Now |
+| --- | --- |
+| Board | **Today** |
+| Artifacts | The pages in the side list |
+| All pages | **Settings**, below **Space** |
+| People and agents | **Members** |
+| Policies and mandates | **Policies** and **Mandates**, one below the other |
+| New | **New page**, and **New task** in Today and in Tasks |
+| Logins and keys, Tips, Plugins, Activity | **Settings**, the wheel at the foot of the side list |
+
+- **A page for all agents now waits in Today** each time an agent writes or changes it: the handbook, a policy, and `how-we-work`.
+- **The trash takes the pages inside along** when you throw a page away in the side list. The menu on the page itself still takes only that page.
+- **An agent hears of your no** for a week in its inbox, with the reason, also if there was no task.
+
+### Not proven
+
+- **DeepAgent with the real harness and the real model.** A small program of ours played both. Four tests of Stop and of the limits did not run, so do not trust the button alone: [what was not tried](docs/deepagent.md#what-was-not-tried).
+- **The new app with real agents.** Programs without a model stood in for them.
+- **Another browser or system.** The app was used only in Chromium on macOS: not in Safari or Firefox, not on a real phone, and not with a screen reader. The server on Linux and in a container has not been tried.
+- [Limits](docs/limits.md) has the whole list, and what does not work yet.
+
 ## [0.1.0] - 2026-12-28
 
 The first release.
