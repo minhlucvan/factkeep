@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
-import { Below, Closed, showsAll, staysAsItIs, toRead, type Told } from "../below.tsx";
-import { Compared } from "../comparing/index.tsx";
-import { said } from "../folder/index.tsx";
+import { Below, Closed, FEW, showsAll, staysAsItIs, toRead, whatMoved, type Moved, type Told } from "../below.tsx";
+import { Compared, FromTo, valueWords, type Change } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { isAgent, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
@@ -98,6 +97,8 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
       {known && decides && <Warnings review={known} />}
     </>
   );
+  // That nobody can tell what changed says nothing here.
+  const changed = stands === "own" ? sinceYes(page, called).filter((one) => !("text" in one) || one.text) : [];
   switch (stands) {
     case "look again":
       return (
@@ -110,8 +111,8 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
     case "own":
       return asks(
         <>
-          You changed this after your yes, and nobody approved this version yet.{" "}
-          {isPolicy(page.key) ? still : yes!.agents_get === yes!.version ? `Agents still work by version ${yes!.version}, which you approved.` : "Agents that open the page already read the new version."}
+          You changed this after your yes{changed.length > 0 && <>: <Changes all={changed} page={page} called={called ?? {}} /></>}.{" "}
+          {isPolicy(page.key) ? still : yes!.agents_get === yes!.version && `Agents still work by version ${yes!.version}.`}
         </>,
         false,
       );
@@ -208,7 +209,7 @@ function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSee
             {onRefuse && <Press onClick={onRefuse}>No</Press>}
             {since != null && (
               <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
-                {isShown ? "Hide the text" : "See the text"}
+                {isShown ? HIDE : SEE}
               </Press>
             )}
           </Acts>
@@ -224,98 +225,75 @@ function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSee
   );
 }
 
-const words = (value: Held | undefined): string => said(value, "words") || "nothing";
-
-function One({ one }: { one: Differs }) {
-  if ("text" in one) return one.text ? <b>the text</b> : <b>what it rests on</b>;
-  if ("key" in one) {
-    const { of, key, name, was, now, rests } = one;
-    return (
-      <>
-        <To to={addressOf(key, { opens: true })}>
-          <bdi>{of ?? placeName(key)}</bdi>
-        </To>
-        {name !== undefined && <>, <bdi title={name}>{nameInWords(name)}</bdi></>}
-        {rests ? ", which it rests on" : now !== undefined && <> <bdi>{words(was)}</bdi> to <b><bdi>{words(now)}</bdi></b></>}
-      </>
-    );
-  }
-  return (
-    <>
-      <bdi title={one.name}>{nameInWords(one.name)}</bdi> <bdi>{words(one.was)}</bdi> to <b><bdi>{words(one.now)}</bdi></b>
-    </>
-  );
-}
+type Called = Readonly<Record<string, string>>;
 
 /** Whether nobody can tell what some of its words say now. */
 const isLost = ({ values = [], moved = [] }: Page): boolean => values.some((one) => one.now === null) || moved.some((one) => one.version === null);
 
-function LookAgain({ page, me, note, still, review, covers, called, isCurrent, isSeen, told, hasBelow, onSeen, onStill, onRefuse }: Pick<Own, "page" | "me" | "review" | "covers" | "called" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode; note: ReactNode; told: Told; hasBelow: boolean }) {
+type Again = Pick<Own, "page" | "me" | "review" | "covers" | "called" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode; note: ReactNode; told: Told; hasBelow: boolean };
+
+/** The page is as it was approved, and something below it is not. */
+function OutOfDate({ page, note, still, review, called, isCurrent, isSeen, told, hasBelow, onSeen, onStill, onRefuse }: Again) {
+  const [isShown, setShown] = useState(false);
+  const { may_approve: decides } = page;
+  const { pages, isAll } = whatMoved(page, told, called);
+  const isSure = decides && !isLost(page);
+  const read = toRead(page);
+  return (
+    <Box
+      label="Look again"
+      title={<><b>Out of date:</b> {pages.length ? pages.map((one, at) => <Fragment key={one.key}>{at > 0 && " "}<MovedOne one={one} /></Fragment>) : "what it rests on changed."}</>}
+      more={still || undefined}
+    >
+      {decides && <Closed page={page} />}
+      {isLost(page) && <p>{LOST}</p>}
+      {isSure && !isSeen && <Late><p>{MEANWHILE}</p><Press onClick={onSeen}>I read it</Press></Late>}
+      {isShown && decides && read.length > 0 && (
+        <div className="diff">
+          <Below all={read} told={told} called={called} />
+        </div>
+      )}
+      {note || (decides && (
+        <Acts>
+          {!isAll && read.length > 0 && (
+            <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
+              {isShown ? HIDE : SEE}
+            </Press>
+          )}
+          {isSure && <Press disabled={!hasBelow || !isSeen || !isCurrent || !review || !(isAll || isShown || !read.length)} onClick={onStill}>Still right</Press>}
+          {review && <Press onClick={onRefuse}>Something is wrong</Press>}
+        </Acts>
+      ))}
+    </Box>
+  );
+}
+
+function LookAgain(own: Again) {
+  const { page, me, note, still, review, covers, called = {}, isCurrent, isSeen, told, hasBelow, onSeen, onStill, onRefuse } = own;
   const [isShown, setShown] = useState(false);
   /** The version whose changes this person opened. */
   const [opened, setOpened] = useState<number>();
   const { approved: yes, may_approve: decides } = page;
   if (!yes) return null;
+  if (yes.version === page.version) return <OutOfDate {...own} />;
   const all = sinceYes(page, called);
   const isSure = decides && !isLost(page);
-  const isNew = yes.version !== page.version;
-  const hasMore = isNew && covers.length > 0;
+  const hasMore = covers.length > 0 || all.length > FEW;
   const isOpened = !hasMore || isShown || opened === page.version;
   // Without a comparison with exactly the version that was approved, nobody may read it as one.
   const isCompared = review?.since === yes.version;
-  if (!isNew) {
-    // The page is as it was approved, and something below it is not.
-    return (
-      <div className="old" role="note" aria-label="Look again">
-        <div>
-          <p>
-            <b>Out of date.</b> {all.map((one, at) => <Fragment key={at}>{at > 0 && " "}<Behind one={one} /></Fragment>)}
-          </p>
-          {still && <p>{still}</p>}
-          {decides && <Below all={toRead(page)} told={told} called={called} />}
-          {decides && <Closed page={page} />}
-          {isLost(page) && <p>{LOST}</p>}
-          {isSure && !isSeen && <Late><p>{MEANWHILE}</p><Press onClick={onSeen}>I read it</Press></Late>}
-          {note}
-        </div>
-        {!note && isSure && <Press disabled={!hasBelow || !isSeen || !isCurrent || !review} onClick={onStill}>Still right</Press>}
-        {!note && decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}
-      </div>
-    );
-  }
-  const pairs = all.filter(isPair);
-  const others = all.filter((one) => !isPair(one));
-  const [first] = pairs;
-  const changed = others.map((one, at) => (
-    <Fragment key={at}>
-      {at > 0 && ", "}
-      <One one={one} />
-    </Fragment>
-  ));
   return (
     <Box
       label="Look again"
-      title={<><b><Who by={page.by} me={me} /></b> changed {all.length === 1 && first ? <b><What one={first} title={page.title} /></b> : pairs.length ? many(all.length, "thing") : changed}</>}
+      title={<><b><Who by={page.by} me={me} /></b> changed <Changes all={all} page={page} called={called} />, after {yes.by === me ? "you" : yes.by ? <bdi>{nameOf(yes.by)}</bdi> : "a person"} approved it</>}
       at={page.at}
-      more={<>{yes.by ? nameOf(yes.by) : "A person"} approved it before that, <When at={yes.at} />. {still}</>}
+      more={still || undefined}
     >
-      {pairs.slice(0, isShown ? undefined : FEW).map((one) => (
-        <Fragment key={`${"key" in one ? one.key : ""} ${one.name}`}>
-          {all.length > 1 && (
-            <p className="of">
-              <What one={one} isLink />
-            </p>
-          )}
-          <NowAndNew now={words(one.was)} next={words(one.now)} />
-        </Fragment>
-      ))}
-      {!isShown && pairs.length > FEW && <p className="soft">And {many(pairs.length - FEW, "more value")}.</p>}
-      {pairs.length > 0 && others.length > 0 && <p>Also new: {changed}</p>}
       {decides && <Below all={toRead(page)} told={told} called={called} />}
       {decides && <Closed page={page} />}
-      {hasMore && <p>Your yes also covers something that the text does not show.</p>}
+      {covers.length > 0 && <p>Your yes also covers something that the text does not show.</p>}
       {isLost(page) && <p>{LOST}</p>}
-      {isShown && hasMore && (
+      {isShown && covers.length > 0 && (
         <div className="diff">
           <CoversBox all={covers} />
         </div>
@@ -332,7 +310,7 @@ function LookAgain({ page, me, note, still, review, covers, called, isCurrent, i
               setOpened(page.version);
             }}
           >
-            {isShown ? "Hide the text" : isOpened ? "See the text" : `Look at ${many(all.length + covers.length, "change")}`}
+            {isShown ? HIDE : SEE}
           </Press>
         </Acts>
       )}
@@ -348,41 +326,51 @@ function LookAgain({ page, me, note, still, review, covers, called, isCurrent, i
   );
 }
 
-/** So many values stand side by side at once. */
-const FEW = 3;
+const SEE = "See what changed";
+const HIDE = "Hide what changed";
 const LOST = "Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.";
 const MEANWHILE = "This changed while you had it open. Read what is new before you say yes.";
-type Pair = Extract<Differs, { was?: Held; now?: Held }>;
-/** A value that was one thing and is another now. Of all else only the name can be told. */
-const isPair = (one: Differs): one is Pair & { now: Held } => "now" in one && one.now !== undefined;
-/** What has this value: a property of this page or of another, or all of a page. */
-const What = ({ one, title, isLink = false }: { one: Pair; title?: string; isLink?: boolean }) => {
-  const name = one.name !== undefined && <bdi title={one.name}>{nameInWords(one.name)}</bdi>;
-  const words = "key" in one ? <bdi>{one.of ?? placeName(one.key)}</bdi> : title && <bdi>{title}</bdi>;
-  const page = "key" in one && isLink ? <To to={addressOf(one.key, { opens: true })}>{words}</To> : words;
-  return <>{name}{name && page && " of "}{page}</>;
+
+/** A value of this page, or of one below it, that was one thing and is another now. */
+const fromTo = (one: Differs, page: Page, called: Called): Change | undefined => {
+  if (!("now" in one) || one.now === undefined) return undefined;
+  const isOwn = !("key" in one);
+  const own = isOwn ? page.properties.list.find(({ name }) => name === one.name) : undefined;
+  const titles = { ...called, ...Object.fromEntries(Object.values(page.links).flatMap((link) => (link.to !== null ? [[link.to, link.title]] : []))) };
+  const value = (held: Held | undefined) => valueWords(held, own?.has?.type, titles);
+  const name = one.name === undefined ? undefined : own?.called && own.called !== one.name ? own.called : nameInWords(one.name);
+  return { ...(name !== undefined && { name }), was: value(one.was), now: value(one.now) };
 };
 
-const NowAndNew = ({ now, next }: { now: string; next: string }) => (
-  <dl className="pair">
-    <div>
-      <dt>Now</dt>
-      <dd>
-        <bdi>{now}</bdi>
-      </dd>
-    </div>
-    <div>
-      <dt>New</dt>
-      <dd>
-        <bdi>{next}</bdi>
-      </dd>
-    </div>
-  </dl>
+/** One thing that is not as it was approved, with the values of then and now. */
+function One({ one, page, called }: { one: Differs; page: Page; called: Called }) {
+  if ("text" in one) return one.text ? <b>the text</b> : <b>what it rests on</b>;
+  const change = fromTo(one, page, called);
+  if (!("key" in one)) return change ? <FromTo one={change} /> : null;
+  const title = <To to={addressOf(one.key, { opens: true })}><bdi>{one.of ?? placeName(one.key)}</bdi></To>;
+  if (!change) return <>{one.name !== undefined && <><bdi>{nameInWords(one.name)}</bdi> of </>}{title}{one.rests && ", which it rests on"}</>;
+  return <>{change.name && <><bdi>{change.name}</bdi> of </>}{title} <FromTo one={{ was: change.was, now: change.now }} /></>;
+}
+
+/** All that is not as it was approved, as long as a line can hold it. */
+const Changes = ({ all, page, called }: { all: readonly Differs[]; page: Page; called: Called }) => (
+  <>
+    {all.slice(0, FEW).map((one, at) => (
+      <Fragment key={at}>
+        {at > 0 && ", "}
+        <One one={one} page={page} called={called} />
+      </Fragment>
+    ))}
+    {all.length > FEW && ` and ${many(all.length - FEW, "more thing")}`}
+  </>
 );
 
-/** What stands below a page and moved on without it. */
-function Behind({ one }: { one: Differs }) {
-  if (!("key" in one)) return <>It says <One one={one} />.</>;
-  if (!isPair(one)) return <><To to={addressOf(one.key, { opens: true })}><bdi>{one.of ?? placeName(one.key)}</bdi></To>, which it rests on, has changed.</>;
-  return <>It says <bdi>{words(one.was)}</bdi> for <What one={one} isLink />. The newest is <b><bdi>{words(one.now)}</bdi></b>.</>;
-}
+/** What moved below a page, by the names and the values that its own page shows. */
+const MovedOne = ({ one: { key, title, changes, hasMore, isGone } }: { one: Moved }) => (
+  <>
+    <To to={addressOf(key, { opens: true })}><bdi>{title}</bdi></To>
+    {isGone ? " is not there any more" : " changed"}
+    {changes.map((one, at) => <Fragment key={at}>, <FromTo one={one} /></Fragment>)}
+    {hasMore && !isGone && changes.length > 0 && " and more"}.
+  </>
+);

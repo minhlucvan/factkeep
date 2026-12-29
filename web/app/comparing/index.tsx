@@ -1,15 +1,20 @@
-import { Fragment, type ReactNode } from "react";
+import { createContext, Fragment, use, type ReactNode } from "react";
 
 import type { Block, Comparison, Mark, Part } from "../../client/shapes.ts";
 import { Note } from "../../design/note.tsx";
 import { Reading, Words } from "../reading/index.tsx";
 import { large, many, sentence } from "../words.ts";
 import { Gone, New } from "./marks.tsx";
-import { CALLED, isMoved, leadsTo, piecesOf } from "./pieces.ts";
+import { CALLED, isMoved, leadsTo, piecesOf, withTitles } from "./pieces.ts";
+import { changesOf } from "./properties.tsx";
 import { TableOf } from "./table.tsx";
 import "./comparing.css";
 
 export { Gone, New } from "./marks.tsx";
+export { changesOf, FromTo, isToldByProperties, valueWords, type Change } from "./properties.tsx";
+
+/** What the pages are called that a text leads to. */
+const TitlesContext = createContext<Readonly<Record<string, string>>>({});
 
 /** What differs between two versions, as the server found it. It compares nothing itself: a yes covers what the server
  * found, and nothing here may say something else. With `isWhole`, what stayed the same stands around it. */
@@ -17,47 +22,63 @@ export function Compared({ told, isWhole = false }: { told: Comparison; isWhole?
   const { blocks, not_compared, left_out, also, source, too_large, change, since } = told;
   // Without an older version all of it is there to read.
   const isAll = isWhole || change === "new" || since === null;
-  const isSame = !isAll && blocks && !blocks.some((block) => block.change) && !not_compared && !also?.length && !source?.lines.length;
+  const properties = changesOf(told);
+  const isSame = !isAll && blocks && !blocks.some((block) => block.change) && !not_compared && !also?.length && !source?.lines.length && !properties.length;
   return (
-    <div className="compared">
-      {not_compared && (
-        <Note>
-          <strong>{`${sentence(not_compared)} Read all of it before you decide.`}</strong>
-        </Note>
-      )}
-      {also && also.length > 0 && (
-        <section aria-label="Also changed">
-          <p className="compared-says">Also changed</p>
-          <dl>
-            {also.map(({ name, was, now }, at) => (
+    <TitlesContext value={told.titles ?? NONE}>
+      <div className="compared">
+        {not_compared && (
+          <Note>
+            <strong>{`${sentence(not_compared)} Read all of it before you decide.`}</strong>
+          </Note>
+        )}
+        {properties.length > 0 && (
+          <dl aria-label="Properties">
+            {properties.map(({ name, was, now }, at) => (
               <div key={at}>
                 <dt>{name}</dt>
                 <dd>
-                  {was && <Gone says="gone">{was}</Gone>} {now ? <New says="new">{now}</New> : "nothing now"}
+                  {was && <Gone says="gone"><bdi>{was}</bdi></Gone>} {now ? <New says="new"><bdi>{now}</bdi></New> : "nothing now"}
                 </dd>
               </div>
             ))}
           </dl>
-        </section>
-      )}
-      {too_large ? <p className="soft">This text is too large to show here.</p> : null}
-      {isSame && <p>The words are the same.</p>}
-      {blocks && partsOf(blocks, isAll)}
-      {source && source.lines.length > 0 && (
-        <section aria-label="Changed in the source">
-          <p className="compared-says">Changed in the source</p>
-          {partsOf(source.lines, false)}
-          {source.total > source.lines.length && <p>{`${many(source.total - source.lines.length, "more line")} changed.`}</p>}
-        </section>
-      )}
-      {left_out && left_out.length > 0 && (
-        <Note>
-          The source of this text holds words that are not shown above: <bdi>{left_out.join(" ")}</bdi>
-        </Note>
-      )}
-    </div>
+        )}
+        {also && also.length > 0 && (
+          <section aria-label="Also changed">
+            <p className="compared-says">Also changed</p>
+            <dl>
+              {also.map(({ name, was, now }, at) => (
+                <div key={at}>
+                  <dt>{name}</dt>
+                  <dd>
+                    {was && <Gone says="gone">{was}</Gone>} {now ? <New says="new">{now}</New> : "nothing now"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {too_large ? <p className="soft">This text is too large to show here.</p> : null}
+        {isSame && <p>The words are the same.</p>}
+        {blocks && partsOf(blocks, isAll)}
+        {source && source.lines.length > 0 && (
+          <section aria-label="Changed in the source">
+            <p className="compared-says">Changed in the source</p>
+            {partsOf(source.lines, false)}
+            {source.total > source.lines.length && <p>{`${many(source.total - source.lines.length, "more line")} changed.`}</p>}
+          </section>
+        )}
+        {left_out && left_out.length > 0 && (
+          <Note>
+            The source of this text holds words that are not shown above: <bdi>{left_out.join(" ")}</bdi>
+          </Note>
+        )}
+      </div>
+    </TitlesContext>
   );
 }
+const NONE = {};
 
 /** Each block that changed, and with `isAll` those that stayed in between, drawn as they are read. */
 function partsOf(blocks: readonly Block[], isAll: boolean): ReactNode[] {
@@ -102,7 +123,7 @@ function Changed({ block, isWhole }: { block: Block; isWhole: boolean }) {
         {problem}
         <Line block={block}>
           <All>
-            <Pieces text={text} marks={marks} parts={[]} />
+            <Pieces isCode={shape === "code"} text={text} marks={marks} parts={[]} />
           </All>
         </Line>
       </Side>
@@ -117,14 +138,14 @@ function Changed({ block, isWhole }: { block: Block; isWhole: boolean }) {
           <Says>Before</Says>
           {/* Only the words are known of it, and not what kind of block it was. */}
           <p className="compared-was">
-            <Pieces text={was.text} marks={was.marks} parts={was.del} as={Gone} says="gone" same={now} />
+            <Pieces isCode={shape === "code"} text={was.text} marks={was.marks} parts={was.del} as={Gone} says="gone" same={now} />
           </p>
         </>
       )}
       <Says>Now</Says>
       {problem}
       <Line block={block}>
-        <Pieces text={text} marks={marks} parts={block.ins ?? []} as={New} says="new" same={then} />
+        <Pieces isCode={shape === "code"} text={text} marks={marks} parts={block.ins ?? []} as={New} says="new" same={then} />
       </Line>
       {isPlace && <p className="soft small">The words are the same, but they stand in the text in another way.</p>}
     </Side>
@@ -149,11 +170,12 @@ function Line({ block, children }: { block: Block; children: ReactNode }) {
   );
 }
 
-type PiecesOwn = { text: string; marks: readonly Mark[]; parts: readonly Part[]; as?: typeof New; says?: string; /** Where the links of the other version lead. */ same?: ReadonlySet<string> };
+type PiecesOwn = { text: string; marks: readonly Mark[]; parts: readonly Part[]; as?: typeof New; says?: string; /** Where the links of the other version lead. */ same?: ReadonlySet<string>; /** It stands there letter by letter. */ isCode?: boolean };
 
-function Pieces({ text, marks, parts, as: Is = New, says, same }: PiecesOwn) {
+function Pieces({ text, marks, parts, as: Is = New, says, same, isCode = false }: PiecesOwn) {
+  const titles = use(TitlesContext);
   return piecesOf(text, marks, parts).map((piece) => {
-    const words = <Words text={piece.text} marks={piece.marks} />;
+    const words = <Words text={isCode || piece.marks.length ? piece.text : withTitles(piece.text, titles)} marks={piece.marks} />;
     return (
       <Fragment key={piece.from}>
         {piece.isIn ? <Is says={says}>{words}</Is> : words}

@@ -340,6 +340,10 @@ export type Comparison = {
   not_compared?: string | null;
   /** What the source says and the blocks do not. */
   left_out?: string[] | null;
+  /** The properties of a page that changed, by the name that the page shows. Without it the server has them in the text. */
+  properties?: { name: string; called: string; type?: string; unit?: string; was: Held; now: Held }[];
+  /** What the pages are called that these lead to, by key. */
+  titles?: Record<string, string>;
   /** What changed besides the text. */
   also?: { name: string; was: string; now: string }[] | null;
   /** The first lines that changed in the source of a page that is drawn in a frame. */

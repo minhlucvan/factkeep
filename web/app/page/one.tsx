@@ -14,7 +14,7 @@ import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
 import { isKind, isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
-import { useAim } from "./aim.ts";
+import { BEGIN, useAim } from "./aim.ts";
 import { PageBeside } from "./beside.tsx";
 import { Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
@@ -34,6 +34,7 @@ import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
+import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
@@ -487,7 +488,8 @@ function isStored(writing: Writing): Promise<boolean> {
   });
 }
 
-const toText = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]")?.focus();
+const textBox = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]");
+const toText = () => void textBox()?.dispatchEvent(new Event(BEGIN));
 
 function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   const title = useSyncExternalStore(
@@ -495,9 +497,17 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
     () => writing.told.title,
   );
   useEffect(() => {
-    // Whoever made it a moment ago begins with its title, unless they went on to something else already.
-    const at = document.activeElement;
-    if (wasBegun(page) && (!at || at === document.body || at.id === "scroll")) document.getElementById("title")?.focus({ preventScroll: true });
+    if (!wasBegun(page)) return;
+    // The text is there a moment after the title, and until then what is typed is still kept.
+    setTimeout(() => {
+      const { words, isHere } = firstKeys.take();
+      const title = document.getElementById("title");
+      const at = document.activeElement;
+      // Whoever made it a moment ago begins with its title, unless they went on to something else already.
+      const isFree = isHere || !at || at === document.body || at.id === "scroll";
+      if (isFree && title instanceof HTMLTextAreaElement) writeKept(words, title, () => (toText(), textBox()));
+      else writing.entitle(words);
+    });
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }

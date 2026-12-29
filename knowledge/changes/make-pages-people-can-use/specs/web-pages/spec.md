@@ -9,6 +9,26 @@
 - **WHEN** Ana holds the alt key while she presses "New page", and types "Coffee list"
 - **THEN** the page is open after that press, nobody asked for a name, and what she types is its title
 
+#### Scenario: Typing at once in a new page
+- **WHEN** Ana presses "Empty page" or a kind, and types "Open day", Enter and "We met" without waiting for the page
+- **THEN** "Open day" is the title and "We met" is the first line of the text. No letter is lost, and none of them opens or presses anything else
+
+#### Scenario: A line under each heading
+- **WHEN** Ana begins a page from a kind whose text has headings with nothing below them
+- **THEN** an empty line stands below each heading, and it is there again after a reload. Lines that nobody wrote in are not saved
+
+#### Scenario: A press beside the text
+- **WHEN** Ana presses the gap between two headings, or the free space below the text
+- **THEN** the cursor is in a line there, and never before the next heading. A press alone saves nothing
+
+#### Scenario: Two brackets ask for a page
+- **WHEN** Ana types "[[red"
+- **THEN** the pages with this word are offered, as after "@", and Enter puts in a link to the page
+
+#### Scenario: A link from the menu
+- **WHEN** Ana types "/link" and presses Enter
+- **THEN** she is asked which page to link to
+
 #### Scenario: The menu for a new page
 - **WHEN** Ana presses "New page" while she reads the shop
 - **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
@@ -68,11 +88,20 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 #### Scenario: Something new waits for a person
 - **GIVEN** a page that Ana approved, and a new value of an agent
 - **WHEN** Ana opens it
-- **THEN** a line says who changed what and when, and who approved the page before. The value that counts now stands there struck through, with the new one beside it, and then "Yes, take it" and "No". A reader sees both values and no button
+- **THEN** one line without a ground says who changed what and when, with the name that the page shows, the value that counts now and the new one, and who approved the page before. Behind it stand "Yes, take it", "No" and "See what changed". A reader sees both values, and nothing to decide
 
 #### Scenario: A page is out of date
-- **WHEN** a value changed that an approved page shows, and the page itself did not
-- **THEN** a line says "Out of date", what the page says, and what the newest is, with "Still right"
+- **GIVEN** an approved page that rests on Red Kuri
+- **WHEN** Grams left of Red Kuri goes from 310 to 140, and the page itself does not change
+- **THEN** one line says "Out of date: Red Kuri changed, Grams left 310 → 140." with "Still right" and "Something is wrong". A property has the name that its page shows, a link the title of its page, and no line of the file stands there. The dot of "Approved" is not green
+
+#### Scenario: More changed than a line can hold
+- **WHEN** the text of Red Kuri changed too, or more values than the line can hold
+- **THEN** the line ends with "and more", and "See what changed" shows the rest. "Still right" cannot be pressed before that
+
+#### Scenario: An own change after a yes
+- **WHEN** Ana changes a page that she approved
+- **THEN** one line says "You changed this after your yes", what changed, and "Yes, take it". Only if agents still work by the older version, the line says that
 
 #### Scenario: The writer of a page marked it as wrong
 - **GIVEN** a page whose writer marked it as wrong, superseded or disputed

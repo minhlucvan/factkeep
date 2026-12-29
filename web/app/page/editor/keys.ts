@@ -4,10 +4,12 @@ import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
 import { AllSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 
-import { cellBelow, cellBeside, emptyCells, evenRows, fromTitle, holder, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
+import { cellBelow, cellBeside, emptyCells, evenRows, fromTitle, holder, kindOf, lineBreak, move, placeOf, tick, turnInto, type Kind } from "./acts.ts";
+import { lineOf } from "./lines.ts";
 import { notes } from "./notes.ts";
 import { flip, opened } from "./opened.ts";
 import { schema, unseenIn } from "./schema.ts";
+import { shownIn } from "./tabs.ts";
 import { typed } from "./typed.ts";
 
 const ITEM = schema.nodes["listItem"]!;
@@ -54,9 +56,11 @@ export function textOnly(state: EditorState): TextSelection | undefined {
   return unseenIn(doc) && isAll ? (TextSelection.between(doc.resolve(sizeOfUnseen(doc)), doc.resolve(doc.content.size)) as TextSelection) : undefined;
 }
 /** Puts the cursor at the first words of the text. Else a text that begins with a part that has none, such as a hidden note,
- * has that one chosen, and the first key would take it away. */
-export function atWords({ doc, tr }: EditorState): Transaction {
-  const first = Selection.findFrom(doc.resolve(sizeOfUnseen(doc)), 1, true);
+ * has that one chosen, and the first key would take it away. Below a heading that waits for words it is the line there. */
+export function atWords(state: EditorState): Transaction {
+  const { doc, tr } = state;
+  const { from } = shownIn(state);
+  const first = Selection.findFrom(doc.resolve(placeOf(doc, lineOf(doc, from) ? from + 1 : from)), 1, true);
   return first ? tr.setSelection(first) : tr;
 }
 /** Before the first part there is nothing that a person could take away. */
