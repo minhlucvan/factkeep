@@ -1,10 +1,11 @@
 import type { Found as Answer } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { FoundLines, Page, useFinder, Waiting } from "../frame/index.tsx";
+import { Page, useFinder, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { foundBy } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { many } from "../words.ts";
+import { FoundLines } from "./lines.tsx";
 import "./found.css";
 
 /** Everything that has these words, as a page with an address of its own. */

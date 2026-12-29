@@ -2,14 +2,17 @@ import type { Rows } from "../folder/index.tsx";
 import { usePlace } from "../place.ts";
 import { belowOf } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
-import { coming } from "./coming.ts";
+import { coming } from "../on-need.ts";
 
 export { coming };
 export { beginPage, copyPage, KINDS, makePage, type KindOfPage } from "./making.ts";
 
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
  * still be read. */
-const usePart = coming(() => import("./one.tsx"));
+const load = () => import("./one.tsx");
+const usePart = coming(load);
+/** Fetches it before anybody asks, so that nobody waits for it later. If it does not come now, the page asks again. */
+export const fetchPage = (): void => void load().catch(() => undefined);
 
 export function OnePage(own: { place: string; query: URLSearchParams }) {
   const { part, why } = usePart(true);

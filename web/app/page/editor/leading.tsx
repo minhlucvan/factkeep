@@ -1,5 +1,5 @@
 import type { LeadsTo, NewValue } from "../../../client/shapes.ts";
-import { toldOf } from "../../folder/index.tsx";
+import { toldOf } from "../../moved.ts";
 import type { Here } from "./here.ts";
 import { Choices, type Line, type Spot } from "./menu.tsx";
 

@@ -6,6 +6,8 @@ import { inRem } from "./design/rem.ts";
 
 const shared: BuildEnvironmentOptions = { emptyOutDir: true, modulePreload: { polyfill: false }, target: "es2023" };
 
+const BESIDE_EDITOR = /\/(app\/moved|app\/page\/icon|client\/which|design\/notes)\.tsx?$/;
+
 /** What `cargo xtask app` puts into the program. A name changes with the content, so a browser may keep the file. */
 const app: BuildEnvironmentOptions = {
   ...shared,
@@ -13,7 +15,12 @@ const app: BuildEnvironmentOptions = {
   assetsDir: "",
   assetsInlineLimit: 0,
   manifest: "manifest.json",
-  rollupOptions: { input: "app/main.tsx" },
+  rollupOptions: {
+    input: "app/main.tsx",
+    // What the editor shares with the page around it. Else Vite puts these into the files of the page and of the folder, and
+    // then the editor needs all of both.
+    output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "beside-editor", test: BESIDE_EDITOR }] } },
+  },
 };
 
 /** Only for tests. Nobody of a team gets these files. */

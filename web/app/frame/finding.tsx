@@ -1,7 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import type { Called, FollowableList, Found } from "../../client/shapes.ts";
-import type { Space } from "../../client/space.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
@@ -9,16 +8,10 @@ import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { many, parents, placeName, whyOf } from "../words.ts";
+import type { Makes } from "./finder.ts";
 import { doable, isMeant } from "./doable.ts";
 import { Hits } from "./found-lines.tsx";
 import { useRecentPages } from "./tab-strip.tsx";
-
-/** Opens the box to look for something, with words in it if there are some. */
-export const FinderContext = createContext<(words?: string) => void>(() => undefined);
-export const useFinder = () => useContext(FinderContext);
-
-/** Makes a page with this title, where one lies for whoever reads `here`, and gives its address. */
-export type Makes = (space: Pick<Space, "act">, here: string | null, title: string) => Promise<string>;
 
 /** So many are shown while someone types. All of them have a page of their own. */
 const MOST = 7;
