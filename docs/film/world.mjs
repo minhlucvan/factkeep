@@ -1,0 +1,78 @@
+// The invented company of the film, on a fresh server that only this computer reaches. A script plays the agents.
+// What it does goes through the same doors as for anybody: the page that makes a space, the command line and /v1.
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const W = ms => new Promise(go => setTimeout(go, ms));
+export async function until(what, find, time = 30000) {
+  for (const end = Date.now() + time; ;) {
+    let got; try { got = await find(); } catch { got = null; }
+    if (got) return got;
+    if (Date.now() > end) throw Error('never: ' + what);
+    await W(80);
+  }
+}
+
+/** The folders of the company that come in, and the name of each in the space. */
+const PARTS = { 'how we work': 'how-we-work', notes: 'notes', trials: 'trials', varieties: 'varieties', suppliers: 'suppliers' };
+export const AGENTS = {
+  reporter: 'It writes the weekly report from the beds, and hands in what was measured.',
+  penna: 'It writes first drafts: guides, the newsletter, and what people ask for.',
+  stock: 'It answers questions about stock, and checks numbers.',
+};
+
+export class World {
+  constructor({ dir, program, example, port }) { Object.assign(this, { dir, program, example, port, keys: {}, at: `http://127.0.0.1:${port}`, company: dir + '/larkmoor-seeds' }); }
+
+  env(more = {}) { return { PATH: '/usr/bin:/bin', HOME: this.dir + '/home', TMPDIR: this.dir + '/tmp', LANG: 'en_US.UTF-8', ...more }; }
+  start(...args) {
+    this.server = spawn(this.program, ['server', ...args, '--listen', `127.0.0.1:${this.port}`], { env: this.env() });
+    this.said = ''; for (const out of [this.server.stdout, this.server.stderr]) out.on('data', d => this.said += d);
+    this.server.on('exit', code => this.ended = `the server ended (${code}): ${this.said}`);
+  }
+  stop() { this.sync?.kill(); this.server?.kill(); }
+
+  /** One question or one act, as the person or the agent `who`. */
+  async ask(who, where, body) {
+    const got = await fetch(this.at + where, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${this.keys[who]}`, 'x-factkeep-instance': 'film-' + who, ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
+    const said = await got.text();
+    if (!got.ok) throw Error(`${who} ${where}: ${got.status} ${said.slice(0, 600)}`);
+    return said ? JSON.parse(said) : null;
+  }
+  does(who, act, body) { return this.ask(who, '/v1/do/' + act, body); }
+  /** Whether the program knows an address. A film of an older program leaves out what it cannot do. */
+  async knows(where) { const { paths } = await this.ask('ana', '/v1/openapi.json'); return where in paths; }
+  page(key) { return this.ask('ana', '/v1/page?key=' + encodeURIComponent(key)); }
+  /** Ana reads the newest version of a page and says yes to it. */
+  async yes(key) { const { version, shown } = await this.newest(key); return this.does('ana', 'page.decide', { key, saw: version, act: 'approve', ...(shown && { shown }) }); }
+  async newest(key) { const page = await this.page(key); return { version: page.version ?? page.now?.version, shown: page.shown }; }
+
+  read(file) { return fs.readFileSync(path.join(this.company, file), 'utf8'); }
+  write(file, text) { const to = path.join(this.company, file); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
+  run(args, input, more) { return execFileSync(this.program, args, { cwd: this.company, env: this.env(more), input, encoding: 'utf8' }); }
+
+  /** A new space with Ana in it, her folder, and three agents. */
+  async make() {
+    fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
+    execFileSync(this.example, [this.company]);
+    this.start('new', this.dir + '/team');
+    const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));
+    const made = await fetch(this.at + '/begin', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: this.at }, body: new URLSearchParams({ code, name: 'Ana', space: 'Larkmoor Seeds' }), redirect: 'manual' });
+    this.keys.ana = /fk_[\w-]+/.exec(await made.text())?.[0]; if (!this.keys.ana) throw Error('no key for Ana: ' + made.status);
+    this.run(['login', this.at], this.keys.ana + '\n');
+    // No agent comes in before a person said yes to its handbook. admin hands them in.
+    const admin = { FACTKEEP_AGENT: 'agents/admin' }; this.run(['login', '--as', 'agents/admin'], undefined, admin);
+    for (const [name, job] of Object.entries(AGENTS)) {
+      const book = `${this.dir}/tmp/${name}`; fs.mkdirSync(book);
+      fs.writeFileSync(book + '/AGENTS.md', `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- Before I change a number that people sell by, I ask Ana.\n\n## What I never do\n\n- I never write a number that nobody measured.\n`);
+      this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, admin);
+      await this.yes('agents/' + name);
+      this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does('ana', 'key.add', { name: 'agents/' + name, role: 'work' })))[0];
+    }
+    this.run(['folder', 'suggest', 'larkmoor', '.', ...Object.entries(PARTS).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, admin);
+    await this.yes('sys/folders/larkmoor');
+    this.run(['folder', 'sync', 'larkmoor', '.'], undefined, admin);
+    fs.writeFileSync(this.dir + '/keys.json', JSON.stringify(this.keys), { mode: 0o600 });
+  }
+}

@@ -1,0 +1,23 @@
+# The GIFs of the guide
+
+`film.mjs` plays eight small stories in the real program and makes a GIF and a still for each. After a change on a screen, run it again. The stories stand in [SCRIPT.md](SCRIPT.md), and in `story.mjs` as code.
+
+You need Node 24, Google Chrome and `ffmpeg`. Nothing leaves this computer: the server and Chrome listen only on 127.0.0.1, ports 4721 to 4725, and each story begins with a new invented company.
+
+```text
+node docs/film/film.mjs --program target/debug/factkeep --example target/debug/factkeep-example --work target/film
+```
+
+| Option | What it does |
+| --- | --- |
+| `--flow stale,kind` | Only these |
+| `--to docs/pictures` | Puts the GIFs and stills there. Without it they stay in the work folder |
+| `--dark` | The dark look, as `stale-dark.gif` |
+| `--stills` | No film: one picture of each step, in `stills` of the work folder |
+| `--drawings FOLDER` | With `--stills`: a step that the program cannot do yet gets a picture of the design, marked in red |
+| `--practice` | A story that the program cannot play yet is no error |
+| `--web WORKTREE` | The screens built in another worktree, on this program |
+
+A GIF is at most 2 MB. The program tries fewer colours and fewer pictures a second until it fits, and ends with an error if it does not. Then the story needs less movement.
+
+The work folder holds the keys of the invented company. Keep it out of Git.
