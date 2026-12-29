@@ -77,3 +77,41 @@ A view SHALL be able to read a property of the page that a property leads to, su
 - **GIVEN** a job whose person is a page that Ben may not read
 - **WHEN** Ben opens the view
 - **THEN** Ben sees that there is no value because the page is not there or out of sight, in the same words for both, and a sum says that it is not the whole
+
+### Requirement: A view shows how a value went
+A view SHALL be able to read the values of a property at the end of each day, week or month up to the day it is asked for. Each point MUST show what the same read would have shown on that day. The view SHALL say that these are the values as they were recorded.
+
+#### Scenario: Months without a new value
+- **GIVEN** a stock of 400 g recorded in March and of 250 g in June
+- **WHEN** a view reads it by month from February to June
+- **THEN** February has no value and is not zero, March to May have 400 g, and June has 250 g
+
+#### Scenario: A value that only waits
+- **GIVEN** a stock with a yes, and a newer one that an agent proposed
+- **WHEN** the view is opened
+- **THEN** the one with the yes goes on to the last point, and the view says that one page has a newer value that waits, without that value
+
+#### Scenario: A past view
+- **WHEN** the view is opened as of 1 March, or public by 1 March
+- **THEN** the last point is that day, and nothing tells of a value recorded, or public, after it
+
+#### Scenario: More than it may read
+- **WHEN** the pages have more versions than a view may read
+- **THEN** it shows no line, also none of a part, and says how to ask for less
+
+### Requirement: A view shows no more than the history of a page
+A view MUST NOT show a value of a version that its reader cannot open now in the history of the page.
+
+#### Scenario: A page that was hidden before
+- **GIVEN** a page that Ben could not read in March, and can open now with all its versions
+- **WHEN** Ben opens a view of how its stock went
+- **THEN** the values of March are there
+
+#### Scenario: A version that the history hides
+- **GIVEN** a page whose history hides one version from Ben
+- **WHEN** Ben opens the same view
+- **THEN** there is a gap that says it cannot be seen, without the value and its day, and the value before does not go on in its place
+
+#### Scenario: A page that Ben may not read now
+- **WHEN** Ben could read a page in March and cannot read it now
+- **THEN** no point has anything of it, and nothing says that there is such a page

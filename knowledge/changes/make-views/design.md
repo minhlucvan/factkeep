@@ -145,7 +145,7 @@ Rejected: writing the result into every page, as a trigger would. A page would g
 
 ## How a value went over time
 
-**A plan, written on 29 December 2026 before any code. Nothing of it is built, and the lead has not said yes.** We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this.
+**A plan, agreed with the lead on 29 December 2026. Nothing of it is built.** We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
 
 ### The file
 
@@ -204,7 +204,8 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Refused or taken back** | From that day the version before counts again, or nothing. The points before stay, because that is what stood there |
 | **Something waits now** | Below the chart: "2 pages have a newer value that waits." So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
 | **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
-| **Open now, hidden then** | Its old versions are drawn. Whoever takes down a wall is told already that everybody can then read the page "with its older versions", and a chart shows no more than those |
+| **Open now, hidden then** | Its old versions are drawn, **if this reader can open them today in the history of the page.** Whoever takes down a wall is told already that everybody can then read the page "with its older versions" |
+| **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then |
 | **A place that the view names is hidden** | "Of what you may see", as in every view |
 | **No new value** | The last one goes on, because it still stood. The line goes in steps, and each point says since when its value stands |
 | **No value yet, or emptied** | A gap, and never zero. A sum says at each point how many pages had none. A page that did not exist yet is no gap and is not counted |
@@ -215,6 +216,14 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Taken off** | The view says "This needs Stock, which was taken off Variety", as every view does. The values stay in the pages, and the whole line is back with the property |
 | **Worked out** | Refused at first, with the reason. The value depends on the formula of that day and, for a sum, on every page that led there. **Most sums over time need none:** read the Batches with `over` and add up their Weight by `page.day` |
 | **A step, as in `Who.Hours`** | Refused at first. It would need the story of the other page too |
+
+### Never more than the history
+
+**The chart and the history of a page ask one function, for each version, whether this reader may open it.** It is not written twice, so nobody can change the one and forget the other.
+
+- Today the history hides no single version. A page is open with all of them or not at all, and `editor::history` in `crates/server` holds one rule beside the walls: the Today of another person is hidden. A chart that asked only the walls would miss that one.
+- That rule lies in the server, and a view is read in `crates/app`. So the server passes the function in, as it does with the rights.
+- **The test:** for random pages, rights and readers, each value in the chart stands in a version that the same reader can open in the history. It runs once with a rule that hides single versions, or it would show nothing about them.
 
 ### The limits
 
@@ -250,7 +259,7 @@ A sum over 10,000 pages and 60 points is worked out as it is read, page by page,
 ### Where it lies, and what is tested
 
 - **Shape:** `over` in `crates/contract/src/view.rs`. **Rule:** `crates/core/src/views/over.rs`, which gets versions, yeses and points, and gives one value or its absence for each. It asks `approval`, `versions_public_by` and `value_story`, and writes none of them again. **Reading and rights:** `crates/app/src/views.rs`. No new crate.
-- **Red first:** each row of the table of cases, the comparison with past views, two readers of whom one may not read a page, and one version more than the limit.
+- **Red first:** each row of the table of cases, the comparison with past views, the comparison with the history, two readers of whom one may not read a page, and one version more than the limit.
 - **3.4 tries it too:** somebody else looks for a hidden value in a gap, in a count, in "since when" and in the time that an answer takes.
 
 ### Not in it
