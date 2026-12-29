@@ -72,6 +72,95 @@ pub fn beside_fields(text: &str) -> Vec<String> {
     read(text).map(|front| front.beside).unwrap_or_default()
 }
 
+/// One field that two versions of a page do not both have as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldChange {
+    /// Its name.
+    pub name: String,
+    /// What it held. Nothing, if it was empty or not there.
+    pub was: FieldValue,
+    /// What it holds. Nothing, if it is empty or gone.
+    pub now: FieldValue,
+}
+
+/// The fields that changed, and whether they say all that changed above the text. They do not if a comment, the order
+/// or a line that is no field changed, or how a value is written.
+#[must_use]
+pub fn field_changes(old: &str, new: &str) -> (Vec<FieldChange>, bool) {
+    let (before, after) = (Top::of(old), Top::of(new));
+    // Two fields can have one name, so each is known by its name and which of them it is.
+    let mut names: Vec<(&str, usize)> = after.names();
+    names.extend(before.names().into_iter().filter(|name| !after.names().contains(name)));
+    let mut changes = Vec::new();
+    let mut told = Vec::new();
+    let mut is_all = true;
+    for name in names {
+        let (was, now) = (before.found(name), after.found(name));
+        let held =
+            |found: Option<&Found>| found.map_or(FieldValue::Nothing, |found| found.field.held.clone());
+        let (from, to) = (held(was), held(now));
+        // One that came or went without a value is told too.
+        if from == to && was.is_some() == now.is_some() {
+            continue;
+        }
+        // A note behind the value is no part of it.
+        let note = |text: &str, found: Option<&Found>| {
+            found.map(|found| text[found.value.end..found.whole.end].trim().to_owned()).unwrap_or_default()
+        };
+        is_all &= note(old, was) == note(new, now);
+        told.push(name);
+        changes.push(FieldChange { name: name.0.to_owned(), was: from, now: to });
+    }
+    let order = |one: &Top<'_>, other: &Top<'_>| -> Vec<(String, usize)> {
+        let both = one.names().into_iter().filter(|name| other.found(*name).is_some());
+        both.map(|(name, at)| (name.to_owned(), at)).collect()
+    };
+    is_all &=
+        order(&before, &after) == order(&after, &before) && before.without(&told) == after.without(&told);
+    (changes, is_all)
+}
+
+/// What stands above a text, to compare it with another.
+struct Top<'a> {
+    text: &'a str,
+    front: Option<Front>,
+}
+
+impl<'a> Top<'a> {
+    fn of(text: &'a str) -> Self {
+        Self { text, front: read(text) }
+    }
+
+    fn all(&self) -> &[Found] {
+        self.front.as_ref().map_or(&[], |front| &front.found)
+    }
+
+    fn names(&self) -> Vec<(&str, usize)> {
+        let all = self.all();
+        let before = |at: usize, name: &str| all[..at].iter().filter(|one| one.field.name == name).count();
+        all.iter().enumerate().map(|(at, one)| (&*one.field.name, before(at, &one.field.name))).collect()
+    }
+
+    fn found(&self, (name, at): (&str, usize)) -> Option<&Found> {
+        self.all().iter().filter(|one| one.field.name == name).nth(at)
+    }
+
+    /// Its lines without those of some fields. How lines end says nothing.
+    fn without(&self, told: &[(&str, usize)]) -> String {
+        let (Some(front), Some(range)) = (&self.front, front(self.text)) else { return String::new() };
+        let mut at = range.start + self.text[range].find('\n').map_or(0, |end| end + 1);
+        let mut left = String::new();
+        for (name, found) in self.names().into_iter().zip(&front.found) {
+            if told.contains(&name) {
+                left.push_str(&self.text[at..found.whole.start]);
+                at = found.whole.end;
+            }
+        }
+        left.push_str(&self.text[at..front.end]);
+        left.replace("\r\n", "\n")
+    }
+}
+
 /// The text of the page with another value in one field. Every other byte stays.
 ///
 /// # Errors

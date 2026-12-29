@@ -84,11 +84,16 @@ impl Room {
     }
 }
 
+/// Says of a link on a page, by its address and its words, whether the words name the page that it leads to.
+pub type NamesItsPage = Arc<dyn Fn(&Record, &Artifact, &str, &str) -> bool + Send + Sync>;
+
 /// One person at the store of a room.
 pub struct Desk<S> {
     pub(crate) store: Arc<S>,
     pub(crate) by: String,
     pub(crate) room: Arc<Room>,
+    /// Without it, the address of each link to a page is told as words that are not shown.
+    pub(crate) names_its_page: Option<NamesItsPage>,
 }
 
 /// What an open frame shows: a version of a fact, and for a folder the path of the file.
@@ -173,7 +178,13 @@ pub fn shown(record: &Record, under: &str) -> String {
 impl<S: Store> Desk<S> {
     /// What this person sees and does. The store must already know what they may write.
     pub fn new(store: Arc<S>, by: String, room: Arc<Room>) -> Self {
-        Self { store, by, room }
+        Self { store, by, room, names_its_page: None }
+    }
+
+    /// The same for a store whose pages somebody knows by their names.
+    #[must_use]
+    pub fn with_names(self, names_its_page: NamesItsPage) -> Self {
+        Self { names_its_page: Some(names_its_page), ..self }
     }
 
     pub(crate) async fn latest(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Record>, StoreError> {

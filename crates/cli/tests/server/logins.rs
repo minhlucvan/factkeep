@@ -300,6 +300,7 @@ impl World<'_> {
             AGENT,
             "/api/made",
             "/api/page",
+            "/api/artifact",
         ];
         let tried: BTreeSet<String> =
             asks.iter().map(|ask| ask.1.to_owned()).chain(elsewhere.map(str::to_owned)).collect();
@@ -316,6 +317,9 @@ impl World<'_> {
                 answer.refused(403, "forbidden");
             }
         }
+        // It reads what it could read as `/v1/page`, and only of its own space.
+        let read = |key: &str| server.with(key, "GET", &format!("/api/artifact?key={report}"), b"");
+        assert!(read(key).is(200).json()["properties"].is_array());
         for status in ["proposed", "supported"] {
             for act in ["approve", "refuse"] {
                 let review = json!({"_review": {"act": act, "by": "people/ana", "text": "x"}});

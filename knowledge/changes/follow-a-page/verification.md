@@ -257,6 +257,10 @@ it is handed on as approved, and Ana has not signed
 
 It is an act of its own now, `let_on`. So each program that asks for `approve` leaves it out without knowing of it, and only the rule by which a step goes on takes both. `cargo test` for contract, core, app, review, mcp and team: 2,061 passed, 0 failed, 602 ignored (over a vault).
 
+**A finished work says who signed it.** Red in the app, `web/app/page/beside.test.tsx`: `expected 'Week 53 Draft, only you wrote here Ap…' to contain 'Writes the report'`, 3 failed. Green with the steps in the panel, "Signed by" and no "Approve".
+
+**The same in a browser.** `a_page_becomes_steps_and_work_follows_them` was red on the old screens (`this never came: … startsWith('Signed by Ana')`) and is green on the new ones, on the page of the work and beside another page.
+
 ## Not run
 
 - `every_door_says_that_a_draft_is_not_signed_yet` in `crates/cli/tests/server/following.rs`, and the lines for `let_on` in the server and the command line: written, and neither compiled nor run. In `docs/openapi.json` three values were added by hand

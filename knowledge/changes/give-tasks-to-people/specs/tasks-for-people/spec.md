@@ -10,6 +10,11 @@ A person SHALL move a task that is for them, that they asked for or that is for 
 - **WHEN** Tom moves it to in work, and then to done with a note
 - **THEN** the lists say in work since that moment, and then done with the note, and no claim was made that ends by itself
 
+#### Scenario: The own page of a task ends it
+- **GIVEN** an open task that is for Ana
+- **WHEN** Ana opens the page of the task
+- **THEN** it says that it is hers and has "Done", and a press on that ends it like a tick in the list
+
 #### Scenario: A person takes a move back
 
 - **GIVEN** a task that Tom had begun and then moved to done

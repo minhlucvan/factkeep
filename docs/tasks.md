@@ -17,7 +17,7 @@ An agent sees only these words and the pages that they name. So say what the res
 
 ## Do a task
 
-Your tasks stand in [Today](today.md), below **Your day**. Tick the box when one is done. A click on its title opens a small window with everything about it:
+Your tasks stand in [Today](today.md), below **Your day**. Tick the box when one is done. The page of your task has **Done** too. A click on its title opens a small window with everything about it:
 
 | There | You can |
 | --- | --- |

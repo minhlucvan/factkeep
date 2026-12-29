@@ -266,6 +266,9 @@ pub struct ArtifactShown {
     /// The content, with what changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blocks: Option<Vec<BlockShown>>,
+    /// Whether the first of these blocks is the fields above the text, as they are or as they were.
+    #[serde(skip)]
+    pub fields_first: bool,
     /// Whether it is a page that a closed frame can show.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub frame: bool,

@@ -87,6 +87,16 @@ pub fn link_as_written(written: &str) -> Option<Link> {
     }
 }
 
+/// Whether the address of a Markdown link is a path to another page and holds nothing else. Else words can stand in it
+/// that lead nowhere, such as those after `?`, a heading, or a folder that the next `..` leaves again.
+pub fn is_only_a_path(written: &str) -> bool {
+    let path = decoded(written);
+    let down = path.split('/').skip_while(|name| matches!(*name, "" | "." | ".."));
+    beside(written).is_some_and(|link| link.is_page && !link.path.is_empty())
+        && !written.contains(['?', '#'])
+        && down.clone().all(|name| !matches!(name, "" | "." | ".."))
+}
+
 /// A link to a place, such as `[1.50](#price)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Here {

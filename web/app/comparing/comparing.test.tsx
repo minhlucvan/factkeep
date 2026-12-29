@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Block, Comparison, Mark } from "../../client/shapes.ts";
-import { Compared, isToldByProperties } from "./index.tsx";
+import { Compared, FromTo, isToldByProperties } from "./index.tsx";
 
 const drawn = (told: Comparison, isWhole = false) => renderToStaticMarkup(<Compared told={told} isWhole={isWhole} />);
 /** What a screen reader says, and what stands there without color. */
@@ -131,4 +131,17 @@ test("what changed besides the words, and in the source of a page, is there too"
   const line = { shape: "code", text: "<b>hi</b>", marks: [], change: "new" } as Block;
   expect(drawn({ source: { lines: [line], total: 3 } })).toContain("&lt;b&gt;hi&lt;/b&gt;");
   expect(read({ source: { lines: [line], total: 3 } })).toContain("2 more lines changed.");
+});
+
+test("a link by the words of its page has a title too, and an empty property that came or went is told", () => {
+  const properties = [
+    { name: "from", called: "From", type: "page", was: null, now: "[[Little Gem]]" },
+    { name: "note", called: "Note", was: null, now: null },
+  ];
+  const told: Comparison = { blocks: [words("See [[Little Gem]].", { n: 1 })], properties, titles: { "varieties/little-gem": "Little Gem lettuce", "Little Gem": "Little Gem lettuce" } };
+  expect(read(told)).toBe("From new: Little Gem lettuce Note nothing now");
+  expect(isToldByProperties(told)).toBe(true);
+  const line = (was: string, now: string) => renderToStaticMarkup(<FromTo one={{ name: "Note", was, now }} />);
+  expect(line("", "")).not.toContain("nothing");
+  expect(line("a", "")).toContain("nothing");
 });

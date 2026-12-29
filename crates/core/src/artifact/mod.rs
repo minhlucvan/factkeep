@@ -8,7 +8,7 @@ mod standing;
 mod unshown;
 
 pub(crate) use blocks::parser;
-pub use blocks::{Block, Grid, Mark, Shape, Style, blocks};
+pub use blocks::{Block, Grid, Mark, Shape, Style, blocks, has_fields_above};
 pub use changed::{PageChange, page_changes};
 pub use chart::{Chart, number};
 pub use places::{Found, Problem, Spot, find, problems};
@@ -17,4 +17,4 @@ pub use standing::{
     that_stand, verdicts,
 };
 pub(crate) use standing::{counts, kept};
-pub use unshown::{left_out, weight};
+pub use unshown::{left_out, left_out_but, weight};

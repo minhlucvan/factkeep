@@ -15,6 +15,8 @@ import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.ts
 import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
+import { useTaskActs } from "./moving.ts";
+import { doerOf, movesOf } from "./people.ts";
 import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
@@ -115,14 +117,25 @@ function useCalled(keys: readonly string[]): (key: string) => string {
 }
 
 /** One sentence: what it waits for, or who works on it. */
-function Stands({ story: { line, task, steps, above, below, beside } }: { story: TaskStory }) {
+export function Stands({ story: { line, task, steps, above, below, beside } }: { story: TaskStory }) {
+  const { me } = useSpace();
   const called = useCalled((line.decide ?? []).map(({ key }) => key));
+  const isMine = doerOf(line) === me.name;
+  const done = isMine && movesOf(line, me).includes("done") && <Done line={line} />;
   const [holder, asks, dropped] = [holderOf(line), askedIn(line), droppedIn(line)];
   const undecided = line.decide?.length ? (
     <p>
       It waits for a yes: <Several all={line.decide.map((one) => <Way key={one.key} to={exactly(one)}><bdi>{called(one.key)}</bdi></Way>)} />
     </p>
   ) : null;
+  if (holder && isMine && done) {
+    return (
+      <>
+        <p>You work on it.</p>
+        {done}
+      </>
+    );
+  }
   if (holder) {
     return (
       <p className="running">
@@ -169,7 +182,29 @@ function Stands({ story: { line, task, steps, above, below, beside } }: { story:
       </p>
     );
   }
+  if (isMine) {
+    return (
+      <>
+        <p>This task is yours.</p>
+        {done}
+      </>
+    );
+  }
   return <p className="soft">{task.for ? `It waits until ${nameOf(task.for)} takes it.` : "Any agent can take it."}</p>;
+}
+
+/** Ends it like a tick in the list. The line that says so has the way back. */
+function Done({ line }: { line: TaskStory["line"] }) {
+  const acts = useTaskActs();
+  return (
+    <div className="answer">
+      <div>
+        <Button kind="main" onClick={() => void acts.move(line, "done")}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** What the last act of this person did not reach, because someone was faster, is shown at once. */

@@ -11,12 +11,12 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
-    blocks, find, in_words, left_out, problems, review, that_stand, weight,
+    blocks, find, has_fields_above, in_words, left_out_but, problems, review, that_stand, weight,
 };
 use serde_json::json;
 
 use crate::api::Answer;
-use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
+use crate::change::{Line, cells, cites_moved, kinds, lines, lines_apart, words_soon};
 use crate::desk::{
     Bad, Desk, Ground, PAGE, Refusal, Reviewed, commented, mark, now, shown, unchecked, under,
 };
@@ -346,6 +346,7 @@ impl<S: Store> Desk<S> {
             not_compared: None,
             left_out: None,
             blocks: None,
+            fields_first: false,
             frame: false,
             source: None,
             file: None,
@@ -434,23 +435,28 @@ impl<S: Store> Desk<S> {
                     "version {version} is too large, or cannot be read, so the two were not compared"
                 ));
             }
-            let unseen = |artifact: &Artifact| match &artifact.body {
-                Body::Markdown(text) => left_out(text),
+            let unseen = |record: &Record, artifact: &Artifact| match &artifact.body {
+                Body::Markdown(text) => left_out_but(text, &|to, words| {
+                    self.names_its_page.as_ref().is_some_and(|names| names(record, artifact, to, words))
+                }),
                 _ => Vec::new(),
             };
-            let left_out = unseen(&artifact);
-            if let Some((old, before)) = &old_artifact
+            let left_out = unseen(record, &artifact);
+            if let (Some((old, before)), Some(was)) = (&old_artifact, old)
                 && old.body != artifact.body
                 && matches!(artifact.body, Body::Markdown(_))
-                && (*before == new || unseen(old) != left_out)
+                && (*before == new || unseen(was, old) != left_out)
             {
                 view.not_compared =
                     Some("the source of the text also changed in a way that this page cannot mark".into());
             }
             view.left_out = Some(left_out);
+            let has_fields = has_fields_above(&artifact.body);
+            view.fields_first =
+                has_fields || old_artifact.as_ref().is_some_and(|(old, _)| has_fields_above(&old.body));
             let blocks = match &old_artifact {
                 Some((old, before)) => {
-                    let lines = lines(before, &new);
+                    let lines = lines_apart((before, has_fields_above(&old.body)), (&new, has_fields));
                     let mut also = |name: &str, was: &str, now: &str| {
                         if let Some(found) = &mut view.also {
                             found.push(Differs { name: name.into(), was: cut(was), now: cut(now) });
