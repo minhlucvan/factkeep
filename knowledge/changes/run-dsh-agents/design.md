@@ -206,6 +206,41 @@ The limit counts tokens, because prices change. The page shows money only if the
 
 Ten real tasks from an invented shop, each done by `dsh` and by Claude Code, in the same container and with the same time. The tasks, the marks and a limit for the cost are written before the first run, and the owner says yes to them. It goes on only if `dsh` does at least 8 of 10, and at most one fewer than Claude Code.
 
+## Failed calls use no tokens
+
+Until 29 December 2026 the scenario "The model gives no count" held for each call, also for one that the model refused with a fault of its own. In the first evening with the real model 21 of 201 calls failed, and 6.1 million tokens were counted that nobody may have used. A bad hour of the model could have stopped an agent that did little. The owner was asked whether failed calls shall stop counting, with a limit on failures in their place, and wrote on 29 December 2026: "Change the rule".
+
+- **An answer that began** and breaks off still counts with all that was set aside.
+- **100 failures in a day** end the work, about five times those of that evening. Without this limit nothing would end them.
+- **A refused key or an account without money** ends the work at the first such answer, because waiting helps nobody. A person lets the agent go on. After "too many calls" it waits as long as the model asks, up to a minute. The owner said "yes to all" to both on 29 December 2026.
+- **No network** is no failure of the model. Such calls wait, and do not use up the 100.
+- **Not known:** whether DeepSeek takes money for a call that fails. Its pages on [errors](https://api-docs.deepseek.com/quick_start/error_codes/) and [prices](https://api-docs.deepseek.com/quick_start/pricing.md) do not say it, as read on 29 December 2026. So the count can be lower than the bill, and the page and the guide say so.
+
+**What would reverse it:** a bill that shows tokens for failed calls.
+
+## Proposed: one dsh, one session for each agent
+
+The owner proposed this on 29 December 2026. It is not accepted and nothing of it is built.
+
+```text
+runner ── wall: dsh with our plugin ──┬── wall: helper of agent A ── folder of A
+                                      └── wall: helper of agent B ── folder of B
+```
+
+- **One `dsh`** holds a session for each agent. **Our plugin** ties each session to its helper and its profile: the model, the tools and the skills.
+- **A helper for each agent** runs its files and its shell, behind its own wall. `dsh` has this helper, `dsh-exec-host`, and lets a plugin decide how it starts. It is marked experimental.
+- **Without helpers it is not safe.** In one process, each session can open the folder of every other one.
+- **`dsh` stands behind a wall of its own**, without the folders of the agents. If a session loses its helper, `dsh` runs its tools in its own process. There they must find nothing.
+- **Tools that run in `dsh` itself** are off, such as `run_code`, unless we have looked at them.
+- **Stop** cancels the session and ends all behind the wall of its helper. The others go on.
+- **Limits:** the proxy counts by the session that each call names.
+
+**What it gives:** by the measured numbers, ten agents at once need about 0.85 GB in place of 2.5 GB, and a session begins in 0.1 s in place of 1.6 s. Agents that wait cost nothing today either, so one or two agents gain little.
+
+**What it costs:** a fault in `dsh` stops all agents, and `dsh` holds the talks and logins of all of them.
+
+**First step:** a trial with two agents. Neither may read the folder of the other, also after its helper was killed, and Stop of one leaves the other at work. If this fails, each agent keeps its own `dsh`.
+
 ## Later, if it is needed: a plugin inside dsh
 
 It could turn a message into a change of course in the middle of a turn, and refuse single tools before they run. `dsh` has the places for both. It would run with the rights of the agent, so it is a help and never a wall. It is worth it if people often use "Stop and say this" and lose work by it.

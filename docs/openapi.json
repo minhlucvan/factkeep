@@ -25277,6 +25277,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "failing": {
+            "description": "So many calls to its model failed that it does nothing until tomorrow in UTC.",
+            "type": "boolean"
+          },
           "hosts": {
             "description": "The hosts that it may reach, besides Factkeep and its model.",
             "items": {

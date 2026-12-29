@@ -13,7 +13,7 @@ use factkeep_contract::{
 };
 
 pub use client::Client;
-pub use forward::{Forward, May, Passed};
+pub use forward::{Forward, Lost, May, Passed};
 
 /// The facts of the workspace that a key opens.
 #[derive(Clone, Debug)]

@@ -42,6 +42,8 @@ pub struct Used {
     pub day: String,
     /// The tokens of this day.
     pub tokens: u64,
+    /// The calls of this day that failed at the model before an answer began.
+    pub failed: u32,
 }
 
 /// What was set aside for one call.
@@ -59,6 +61,7 @@ impl Used {
         let after = before.checked_add(most).filter(|after| *after <= limit)?;
         if today > self.day.as_str() {
             today.clone_into(&mut self.day);
+            self.failed = 0;
         }
         self.tokens = after;
         Some(Aside { day: self.day.clone(), tokens: most })
@@ -71,6 +74,14 @@ impl Used {
             && aside.day == self.day
         {
             self.tokens = self.tokens.saturating_sub(aside.tokens).saturating_add(counted);
+        }
+    }
+
+    /// Gives back what was set aside for a call that failed at the model before an answer began, and counts the failure.
+    pub fn fail(&mut self, aside: &Aside) {
+        if aside.day == self.day {
+            self.tokens = self.tokens.saturating_sub(aside.tokens);
+            self.failed = self.failed.saturating_add(1);
         }
     }
 }
@@ -156,6 +167,19 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_call_gives_its_tokens_back_and_is_counted() {
+        let mut used = Used::default();
+        let (one, two) = (used.set_aside(DAY, 60, 100).unwrap(), used.set_aside(DAY, 30, 100).unwrap());
+        used.fail(&one);
+        assert_eq!((used.tokens, used.failed), (30, 1));
+        // The next day begins with nothing, and a late failure of the day before changes nothing there.
+        assert!(used.set_aside("2026-12-29", 10, 100).is_some());
+        assert_eq!((used.tokens, used.failed), (10, 0));
+        used.fail(&two);
+        assert_eq!((used.tokens, used.failed), (10, 0));
+    }
+
+    #[test]
     fn without_a_count_all_that_was_set_aside_is_used() {
         let mut used = Used::default();
         let aside = used.set_aside(DAY, 60, 100).unwrap();
@@ -182,7 +206,7 @@ mod tests {
 
     #[test]
     fn numbers_without_end_do_not_come_round() {
-        let mut used = Used { day: DAY.into(), tokens: 5 };
+        let mut used = Used { day: DAY.into(), tokens: 5, failed: 0 };
         assert_eq!(used.set_aside(DAY, u64::MAX, u64::MAX - 1), None);
         assert_eq!(most_tokens(10, u64::MAX), u64::MAX);
         assert_eq!(most_tokens(1000, 32_000), 33_000);

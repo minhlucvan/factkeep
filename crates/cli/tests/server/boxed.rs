@@ -85,7 +85,7 @@ pub struct World {
     pub shop: Shop,
     pub at: TempDir,
     model: Receiver<String>,
-    model_at: String,
+    pub model_at: String,
 }
 
 impl World {
@@ -207,6 +207,11 @@ impl World {
 
 /// A model that counts 70 tokens for each call, and gives the calls on.
 fn model() -> (String, Receiver<String>) {
+    model_that("200 X")
+}
+
+/// A model that answers each call with this status.
+pub fn model_that(status: &'static str) -> (String, Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}", listener.local_addr().unwrap());
     let (tell, told) = channel();
@@ -230,7 +235,7 @@ fn model() -> (String, Receiver<String>) {
             let says = r#"{"usage": {"input_tokens": 50, "output_tokens": 20}}"#;
             write!(
                 &caller,
-                "HTTP/1.1 200 X\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{says}"
+                "HTTP/1.1 {status}\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{says}"
             )
             .ok();
         }
