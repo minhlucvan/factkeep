@@ -18,6 +18,7 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ kind: "folder", key: "sys/folders/shop", version: 1, by: "agents/admin" })).toEqual(["The folder shop", "admin suggested what comes in", "/w/sys/folders/shop"]);
   expect(says({ kind: "folder", key: "sys/folders/shop" })).toEqual(["The folder shop", "writer changed what comes in", "/w/sys/folders/shop"]);
   expect(says({ kind: "playbook", key: "playbooks/month", version: 1, title: "Each month" })).toEqual(["Each month", "writer wrote this playbook", "/pages/playbooks/month"]);
+  expect(says({ kind: "rule", key: "policies/travel", version: 1, title: "Travel" })).toEqual(["Travel", "writer wrote this for all agents. Is it right?", "/pages/policies/travel"]);
   expect(says({})).toEqual(["Zhu", "writer changed it after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop" })).toEqual(["Zhu", "It changed in the folder shop, after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop", trashed: true })).toEqual(["Zhu", "It went to the trash, as in the folder shop", "/pages/teas/zhu"]);

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Steps, Version};
-use factkeep_core::is_stuck;
+use factkeep_core::{is_asked_for, is_stuck};
 
 use super::{Draft, Entry, Index, Page};
 use crate::members::is_an_agent;
@@ -12,7 +12,8 @@ use crate::shapes::{NeedsYes, News, SeenBy, Wants};
 impl Index {
     /// Everything that a person must approve before something goes on. Each fact is there once.
     ///
-    /// A proposal alone needs no yes, or each page of a folder and each fact of an agent would wait for one.
+    /// A proposal alone needs no yes, or each page of a folder and each fact of an agent would wait for one. The pages that
+    /// all agents work by are the exception, unless a folder brought them.
     pub fn needs_a_person(&self) -> BTreeMap<Key, NeedsYes> {
         let mut all = BTreeMap::new();
         let tasks: BTreeSet<&Key> = self.promised.values().flatten().collect();
@@ -174,8 +175,11 @@ impl Index {
             Some(Wants::Agent)
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
+        } else if was_approved() {
+            Some(Wants::Page)
         } else {
-            was_approved().then_some(Wants::Page)
+            let page = self.pages.get(key).filter(|_| is_asked_for(key))?;
+            self.came_from(page).is_none().then_some(Wants::Rule)
         }
     }
 
