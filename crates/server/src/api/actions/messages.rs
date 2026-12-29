@@ -4,12 +4,13 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_contract::Dependency;
+use factkeep_contract::{Dependency, Message};
 use factkeep_team::shapes::{HearMessage, TellWork, WriteMessage};
 use pollster::block_on;
 
 use crate::Server;
-use crate::api::actions::{Did, It, act, act_as};
+use crate::api::actions::{Did, It, act_as};
+use crate::api::reads::messages::is_open;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::Answered;
@@ -23,8 +24,9 @@ pub(crate) async fn write(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<Dependency>> {
-    act(&server, &caller, request, |space, who, ask: WriteMessage| {
-        block_on(space.team.write_message(who, &ask))
+    act_as(&server, &caller, request, |caller, ask: WriteMessage| {
+        is_open(caller, &ask.agent)?;
+        Ok(block_on(caller.workspace.team.write_message(&caller.who, &ask))?)
     })
     .await
 }
@@ -34,8 +36,11 @@ pub(crate) async fn hear(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<Dependency>> {
-    act(&server, &caller, request, |space, who, ask: HearMessage| {
-        block_on(space.team.hear_message(who, &ask))
+    act_as(&server, &caller, request, |caller, ask: HearMessage| {
+        if let Some(agent) = Message::to(&ask.message) {
+            is_open(caller, &agent)?;
+        }
+        Ok(block_on(caller.workspace.team.hear_message(&caller.who, &ask))?)
     })
     .await
 }

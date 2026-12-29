@@ -37,15 +37,19 @@ elif words[0] == "create":
     image = next(n for n, word in enumerate(words) if word in IMAGES)
     json.dump({"image": words[image], "run": words[image + 1:], "mounts": dict(m.split(":")[1::-1] for m in after("-v"))}, open(place(after("--name")[0]), "w"))
 elif words[0] == "rm":
+    if os.path.exists(os.path.join(AT, "stuck")): sys.exit("the daemon is stuck")
     for name in words[2:]:
         if os.path.exists(place(name)): os.remove(place(name))
+        elif os.path.exists(os.path.join(AT, name)): os.remove(os.path.join(AT, name))
 elif words[0] == "ps":
-    pass
+    # A container that a killed runner left behind.
+    if os.path.exists(os.path.join(AT, "left-behind")): print("left-behind")
 elif words[0] == "start":
     box = json.load(open(place(words[-1])))
     run = box["run"]
     if run[-1] == "proxy":
         plan = json.loads(sys.stdin.readline())
+        open(os.path.join(AT, "listens"), "w").write(plan["listen"])
         plan["place"], plan["listen"] = box["mounts"][plan["place"]], "127.0.0.1:0"
         plan["facts"] = plan["facts"].replace("host.docker.internal", "127.0.0.1")
         plan["model"] = plan["model"].replace("host.docker.internal", "127.0.0.1")
@@ -151,7 +155,8 @@ impl World {
         fs::write(
             place.join("plugin.toml"),
             "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\n\
-             image = \"Containerfile\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n",
+             image = \"Containerfile\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
+             keeps = [\"sessions.json\"]\n",
         )
         .unwrap();
         shop.asks.json(&["artifact", "put", HARNESS, "box"]);
@@ -246,7 +251,7 @@ impl World {
     }
 
     /// Why the question still waits.
-    fn left(&self) -> String {
+    pub fn left(&self) -> String {
         let (ran, _) = self.run();
         assert!(self.lines("seen").is_empty(), "it was started");
         ran["left"][0]["why"].as_str().unwrap_or_else(|| panic!("{ran}")).to_owned()
@@ -348,6 +353,11 @@ fn the_box_has_all_its_walls() {
         "--memory 2048m --memory-swap 2048m",
         "--pids-limit 256",
         "http_proxy=http://proxy:8080",
+        // What the container program would add from its own settings.
+        "ALL_PROXY=http://proxy:8080",
+        "FTP_PROXY=http://proxy:8080",
+        "--log-driver none",
+        "--dns 127.0.0.1",
     ] {
         assert!(all.contains(part), "{part}: {all}");
     }
@@ -356,6 +366,15 @@ fn the_box_has_all_its_walls() {
         "{all}"
     );
     assert_eq!(agent.iter().filter(|word| *word == "-v").count(), 2, "{all}");
+    let proxy = calls.iter().find(|words| words[0] == "create" && words.last().unwrap() == "proxy").unwrap();
+    let words = proxy.join(" ");
+    for part in
+        ["--read-only", "--memory 1g --memory-swap 1g", "--cpus 1", "--log-driver none", "ALL_PROXY= "]
+    {
+        assert!(words.contains(part), "{part}: {words}");
+    }
+    // Only in the closed network. In the open one, others on this computer could use the keys.
+    assert_eq!(fs::read_to_string(world.at.path().join("listens")).unwrap(), "proxy:8080");
     // The walls were tried in others before.
     let closed = calls
         .iter()
@@ -391,6 +410,24 @@ fn a_harness_needs_two_words_and_a_limit() {
     assert!(why.contains(&other), "{why}");
     fs::write(world.shop.settings(), good).unwrap();
     assert_eq!(world.run().0["answered"], 1);
+}
+
+/// Scenario: agent-container: The disk is almost full
+#[test]
+fn nothing_starts_on_a_full_disk_or_past_the_count() {
+    let world = World::ready("push('Done')");
+    world.ask();
+    world.settings("tokens_per_day = 1000\nfree_mb = 900_000_000_000");
+    let why = world.left();
+    assert!(why.contains("free_mb") && why.contains("are missing"), "{why}");
+    world.settings("tokens_per_day = 1000\nhosts = [\"model.example\"]");
+    let good = fs::read_to_string(world.shop.settings()).unwrap();
+    fs::write(world.shop.settings(), good.replace(&world.model_at, "https://model.example/anthropic"))
+        .unwrap();
+    let why = world.left();
+    assert!(why.contains("`model.example`") && why.contains("tokens_per_day"), "{why}");
+    let creates = world.lines("calls").iter().filter(|words| words[0] == "create").count();
+    assert_eq!(creates, 0, "a container was made");
 }
 
 /// Scenario: agent-container: The bundle wants more hosts

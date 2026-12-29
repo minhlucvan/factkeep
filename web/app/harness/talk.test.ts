@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { HarnessAgents, MessageLine } from "../../client/shapes.ts";
-import { inboxOf, limitsOf, outboxOf, standOf, tokensOf, unreadIn, whyStopped } from "./talk.ts";
+import { inboxOf, limitsOf, notYet, outboxOf, standOf, tokensOf, unreadIn, whyStopped } from "./talk.ts";
 
 const NOW = Date.parse("2026-12-29T10:30:00Z");
 type Line = HarnessAgents["agents"][number];
@@ -25,8 +25,25 @@ test("a stop says who said it, and that it goes on until the runner did it", () 
   expect(words({})).toBe("Stopped by you");
   expect(words({ by: "people/tom" })).toBe("Stopped by Tom");
   expect(words({ by: STOCK, why: "it used its tokens" })).toBe("Stopped by itself");
-  expect(words({ arrived: false })).toBe("Stopping");
+  // Nobody reads "stopped" or "off" before its runner said that all of it is gone.
+  expect(words({ arrived: false })).toBe("Has not stopped yet");
+  expect(words({ arrived: false, off: true })).toBe("Has not stopped yet");
+  expect(words({ arrived: false, by: STOCK })).toBe("Has not stopped yet");
   expect(words({ off: true })).toBe("Turned off");
+});
+
+test("an order that nobody confirmed is only told, and a silent computer is no proof", () => {
+  const halted = { by: "people/ana", at: "2026-12-29T10:00:00Z", arrived: false };
+  expect(notYet(line({ halted }), NOW)).toBe("It is ending all that it started");
+  expect(notYet(line({ halted, heard_at: "2026-12-29T09:00:00Z" }), NOW)).toBe("Its computer does not answer, so it may still work");
+  expect(notYet({ agent: STOCK, halted, work: { runs: false, steps: [] } }, NOW)).toBe("Its computer does not answer, so it may still work");
+  expect(notYet(line({ halted: { ...halted, arrived: true } }), NOW)).toBeUndefined();
+  const order = (state: MessageLine["state"], says: MessageLine["says"] = { stop: {} }) => inboxOf([said("a", { says, state })], STOCK)[0]?.order;
+  expect(order({ waits: {} })).toBe("told it to stop");
+  expect(order({ lost: { at: "2026-12-29T09:02:00Z", why: "its computer went off" } })).toBe("told it to stop");
+  expect(order({ done: { at: "2026-12-29T09:02:00Z" } })).toBe("stopped it");
+  expect(order({ waits: {} }, { off: {} })).toBe("told it to turn off");
+  expect(order({ done: { at: "2026-12-29T09:02:00Z" } }, { off: {} })).toBe("turned it off");
 });
 
 /// Scenario: bundle-pages: An agent stopped by itself

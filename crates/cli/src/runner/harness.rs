@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use factkeep_store_remote::THIS_COMPUTER;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::Uses;
 use factkeep_team::workspace::From;
-use factkeep_team::{approved_version, folder_of, is_approved};
+use factkeep_team::{approved_version, folder_of, is_approved, may_reach};
 use serde_json::Value;
 
 use super::container::{self, Limits, Place, clear};
@@ -29,9 +30,13 @@ pub struct Harnessed {
     pub place: Place,
     pub image: String,
     pub run: Vec<String>,
+    /// What stays of its home folder.
+    keeps: Vec<String>,
     pub limits: Limits,
     /// So many bytes may its folder hold.
     pub disk: u64,
+    /// So many bytes must be free on the disk before it starts.
+    free: u64,
     pub model: String,
     /// So long may it work on one task or one message.
     pub longest: Duration,
@@ -146,6 +151,15 @@ impl Harnessed {
                 "an agent with a harness needs a Factkeep server, and this is a store on a disk".into()
             ));
         };
+        // The proxy counts only what goes to the model through its own door.
+        let host = host_of(model_at).unwrap_or_default();
+        if may_reach(host, 443, &start.hosts) {
+            return Ok(Err(format!(
+                "`hosts` of `[agents.\"{name}\"]` in {} names `{host}`, where its model is: take it out. The agent reaches \
+                 its model without it, and could use more than `tokens_per_day` with it",
+                file.display()
+            )));
+        }
         let model_near = from_a_container(model_at).unwrap_or_else(|| model_at.clone());
         let (label, folder) = box_of(name, counted)?;
         let Some(seen) = uses(start, &folder) else { return Ok(Err(missing(name, file, "tokens_per_day"))) };
@@ -155,20 +169,24 @@ impl Harnessed {
             place: Place { agent: label, folder, proxy_image: proxy_image.clone() },
             image: image.clone(),
             run: harness.run,
+            keeps: harness.keeps,
             limits: Limits {
                 processors: start.processors,
                 memory_mb: start.memory_mb,
                 processes: start.processes,
             },
             disk: start.disk_mb.saturating_mul(1024 * 1024),
+            free: start.free_mb.saturating_mul(1024 * 1024),
             model: model.clone(),
             longest: Duration::from_secs_f64(start.hours * 3600.0),
             plan: proxy::Plan {
-                listen: "0.0.0.0:8080".into(),
+                // Its name in the closed network, where only this agent is. In the open one nobody finds it.
+                listen: "proxy:8080".into(),
                 place: PathBuf::from(proxy::STATE),
                 hosts: start.hosts.clone(),
                 is_near: model_near.starts_with("http://"),
                 model: model_near,
+                model_name: model.clone(),
                 model_key: model_key.clone(),
                 facts,
                 login,
@@ -194,6 +212,9 @@ impl Harnessed {
     /// Whether it can start here now: the images are there, and no wall is open. Once they held, they are not tried
     /// again before the next start of the runner.
     pub fn problem(&self) -> Option<String> {
+        if let Some(why) = self.is_disk_full() {
+            return Some(why);
+        }
         static HELD: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
         if let Some(why) =
             [&self.image, &self.place.proxy_image].into_iter().find_map(|image| container::has(image).err())
@@ -239,25 +260,107 @@ impl Harnessed {
         Ok(file)
     }
 
-    pub fn is_too_large(&self) -> bool {
-        let mut left = vec![self.place.work(), self.place.folder.join("home")];
-        let mut size = 0;
-        while let Some(folder) = left.pop() {
-            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-                // The entry itself, so no link is followed.
-                let Ok(data) = entry.metadata() else { continue };
-                if data.is_dir() {
-                    left.push(entry.path());
-                } else {
-                    size += data.len();
-                }
+    /// Why its folder is too large, if so. `is_done` ends the look early.
+    pub fn is_too_large(&self, is_done: &AtomicBool) -> Option<String> {
+        too_large(vec![self.place.work(), self.home()], self.disk, is_done)
+    }
+
+    fn home(&self) -> PathBuf {
+        self.place.folder.join("home")
+    }
+
+    /// Empties its home folder, except for what the bundle keeps. Nothing runs in its container meanwhile.
+    pub fn renew_home(&self) -> Result<(), String> {
+        renew_home(&self.home(), &self.place.folder.join("home.new"), &self.keeps)
+    }
+
+    /// Why nothing starts on this disk now, if so.
+    fn is_disk_full(&self) -> Option<String> {
+        let left = free_at(self.place.folder.ancestors().find(|folder| folder.is_dir())?)?;
+        let mb = |bytes: u64| bytes / (1024 * 1024);
+        (left < self.free).then(|| {
+            format!(
+                "the disk of this computer has {} MB left, and `free_mb` of this agent wants {}: {} MB are missing",
+                mb(left),
+                mb(self.free),
+                mb(self.free - left) + 1
+            )
+        })
+    }
+}
+
+#[cfg(unix)]
+fn free_at(folder: &Path) -> Option<u64> {
+    let disk = rustix::fs::statvfs(folder).ok()?;
+    Some(disk.f_bavail.saturating_mul(disk.f_frsize))
+}
+
+#[cfg(not(unix))]
+fn free_at(_folder: &Path) -> Option<u64> {
+    None
+}
+
+/// The agent could write all that is here, so a place that cannot be measured is as bad as one that is too large.
+fn too_large(mut left: Vec<PathBuf>, most: u64, is_done: &AtomicBool) -> Option<String> {
+    let is_gone = |error: &std::io::Error| error.kind() == std::io::ErrorKind::NotFound;
+    let hidden = |place: &Path| {
+        Some(format!("its folder cannot be measured, because `{}` cannot be read", place.display()))
+    };
+    let mut size = 0_u64;
+    while let Some(folder) = left.pop() {
+        let entries = match std::fs::read_dir(&folder) {
+            Ok(entries) => entries,
+            Err(error) if is_gone(&error) => continue,
+            Err(_) => return hidden(&folder),
+        };
+        for entry in entries {
+            if is_done.load(Ordering::SeqCst) {
+                return None;
             }
-            if size > self.disk {
-                return true;
+            let Ok(entry) = entry else { return hidden(&folder) };
+            // The entry itself, so no link is followed.
+            match entry.metadata() {
+                Ok(data) if data.is_dir() => left.push(entry.path()),
+                Ok(data) => size = size.saturating_add(data.len()),
+                Err(error) if is_gone(&error) => {}
+                Err(_) => return hidden(&entry.path()),
+            }
+            if size > most {
+                return Some(format!("its folder is larger than its `disk_mb`, {} MB", most / (1024 * 1024)));
             }
         }
-        false
     }
+    None
+}
+
+/// Moves what stays into a new folder, which then takes the place of the old one. The agent wrote the old one, so no
+/// link in the way to a place is followed. If this ends in the middle, the next time goes on with it.
+fn renew_home(home: &Path, new: &Path, keeps: &[String]) -> Result<(), String> {
+    let lost = |error: std::io::Error| format!("{} cannot be emptied: {error}", home.display());
+    std::fs::create_dir_all(new).map_err(lost)?;
+    for kept in keeps {
+        let (from, to) = (home.join(kept), new.join(kept));
+        let mut ways: Vec<&Path> = from.ancestors().take_while(|way| *way != home).collect();
+        ways.push(home);
+        let is_real = ways.iter().enumerate().all(|(steps, way)| {
+            let found = std::fs::symlink_metadata(way).map(|data| data.file_type());
+            found.is_ok_and(|kind| kind.is_dir() || steps == 0 && kind.is_file())
+        });
+        if !is_real || to.exists() {
+            continue;
+        }
+        std::fs::create_dir_all(to.parent().unwrap_or(new)).map_err(lost)?;
+        std::fs::rename(&from, &to).map_err(lost)?;
+    }
+    shift::remove(home)?;
+    std::fs::rename(new, home).map_err(lost)
+}
+
+/// The host in the address of a server.
+fn host_of(address: &str) -> Option<&str> {
+    let rest = address.split_once("://")?.1;
+    let host = rest.split('/').next()?;
+    Some(host.split_once(':').map_or(host, |(host, _)| host))
 }
 
 /// Whether the proxy refused a call for the limit of the day since then.
@@ -319,5 +422,68 @@ mod tests {
             assert_eq!(from_a_container(here).as_deref(), Some(there));
         }
         assert_eq!(from_a_container("vault:///notes"), None);
+        assert_eq!(host_of("https://api.model.example:443/anthropic"), Some("api.model.example"));
+    }
+
+    /// Only what the bundle keeps comes into the next session, and no link leads out of the folder.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_leaves_only_what_is_kept() {
+        let place = tempfile::tempdir().unwrap();
+        let (home, new) = (place.path().join("home"), place.path().join("home.new"));
+        let put = |path: &str, text: &str| {
+            let path = home.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let keeps = [".dsh/sessions".to_owned(), "one.json".to_owned(), "out/there".to_owned()];
+        let begin = || renew_home(&home, &new, &keeps).unwrap();
+        begin();
+        assert!(home.is_dir(), "the first time there is nothing");
+        put(".dsh/sessions/a/talk", "kept");
+        put("one.json", "kept");
+        put(".dsh/profiles/acp/cordis.patch.yml", "bad");
+        put(".bashrc", "bad");
+        let other = place.path().join("other");
+        std::fs::create_dir_all(other.join("there")).unwrap();
+        std::fs::write(other.join("there/mine"), "").unwrap();
+        std::os::unix::fs::symlink(&other, home.join("out")).unwrap();
+        begin();
+        assert_eq!(std::fs::read_to_string(home.join(".dsh/sessions/a/talk")).unwrap(), "kept");
+        assert_eq!(std::fs::read_to_string(home.join("one.json")).unwrap(), "kept");
+        for gone in [".dsh/profiles", ".bashrc", "out"] {
+            assert!(std::fs::symlink_metadata(home.join(gone)).is_err(), "{gone}");
+        }
+        assert!(other.join("there/mine").exists() && !new.exists());
+        // The runner was killed after it had moved one of them.
+        std::fs::create_dir_all(new.join(".dsh")).unwrap();
+        std::fs::rename(home.join(".dsh/sessions"), new.join(".dsh/sessions")).unwrap();
+        begin();
+        assert!(home.join(".dsh/sessions/a/talk").exists() && home.join("one.json").exists());
+    }
+
+    /// Scenario: agent-container: Too much on the disk
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cannot_be_read_is_not_a_small_one() {
+        use std::os::unix::fs::PermissionsExt;
+        let place = tempfile::tempdir().unwrap();
+        let inner = place.path().join("work/hidden");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::write(inner.join("large"), vec![0; 2000]).unwrap();
+        let ask = |most, is_done| {
+            too_large(
+                vec![place.path().join("work"), place.path().join("home")],
+                most,
+                &AtomicBool::new(is_done),
+            )
+        };
+        assert_eq!(ask(3000, false), None, "a folder that is not there is empty");
+        assert!(ask(1000, false).unwrap().contains("disk_mb"));
+        assert_eq!(ask(1000, true), None, "the work is over");
+        std::fs::set_permissions(&inner, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let why = ask(3000, false);
+        std::fs::set_permissions(&inner, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(why.unwrap().contains("cannot be read"));
     }
 }

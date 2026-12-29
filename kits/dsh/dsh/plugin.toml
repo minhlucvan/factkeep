@@ -6,7 +6,7 @@ protocol = 1
 about = "Runs agents with the DeepSeek Harness"
 image = "Containerfile"
 run = ["dsh", "--profile", "acp"]
-hosts = ["api.deepseek.com"]
+keeps = [".dsh/sessions", ".dsh/storages"]
 
 [pages.agents]
 title = "DeepAgent"

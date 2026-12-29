@@ -5,7 +5,7 @@ import { LOOKS } from "../looks.ts";
 import { harnessOf } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
 import { ago, nameOf } from "../words.ts";
-import { pageAddressOf, standOf, useAskingAgain, useHarnessed, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand } from "../harness/index.ts";
+import { notYet, pageAddressOf, standOf, useAskingAgain, useHarnessed, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand } from "../harness/index.ts";
 import { State, Tokens } from "./state.tsx";
 import "./harness.css";
 
@@ -92,6 +92,7 @@ function Line({ line }: { line: Harnessed }) {
 function more(line: Harnessed, { is }: Stand, now: number): string {
   const { heard_at } = line;
   if (is === "itself") return whyStopped(line, now) ?? "";
+  if (is === "stopping" || is === "closing") return notYet(line, now) ?? "";
   if (is === "away" && heard_at) return `Last seen ${ago(Date.parse(heard_at), now)}`;
-  return { ready: "Waits for work", off: "Only somebody at its computer turns it on", stopping: "Ends all that it started", stopped: "Takes no work until it may go on" }[is as string] ?? "";
+  return { ready: "Waits for work", off: "Only somebody at its computer turns it on", stopped: "Takes no work until it may go on" }[is as string] ?? "";
 }

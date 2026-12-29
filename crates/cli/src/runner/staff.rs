@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::visible;
 use factkeep_contract::{CommitId, Key, Saying};
-use factkeep_team::shapes::{TellWork, Uses, WriteMessage};
+use factkeep_team::shapes::{Messages, TellWork, Uses, WriteMessage};
 use serde_json::json;
 
 use super::agent::{Agent, counted_as};
+use super::container::clear;
 use super::harness::{box_of, uses};
 use super::rules::Rules;
 use super::{Busy, Job, Left, Look, Runner, shift};
@@ -65,6 +66,36 @@ fn alone(folder: &Path) -> Result<Option<File>, Problem> {
     Ok(file.try_lock().is_ok().then_some(file))
 }
 
+/// How an agent is that has a harness and does nothing here now.
+pub enum Rests {
+    /// Another runner on this computer has it.
+    AtWork,
+    /// It must not start, for this reason.
+    Not(String),
+    /// With its messages that wait.
+    Yes(Option<Messages>),
+}
+
+/// Does what people ordered of an agent, and ends what a killed runner left behind of it. This comes before each start,
+/// whatever it is for. `label` is what its containers are called.
+pub fn rests(office: &Office, name: &Key, label: &str, folder: &Path) -> Result<Rests, Problem> {
+    /// Those of whom this runner knows that nothing was left when it began.
+    static ENDED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+    let Some(_alone) = alone(folder)? else { return Ok(Rests::AtWork) };
+    let is_known = ENDED.lock().unwrap_or_else(PoisonError::into_inner).contains(label);
+    // Also when the server is away.
+    let ended = if is_known { Ok(()) } else { clear(label) };
+    if ended.is_ok() {
+        ENDED.lock().unwrap_or_else(PoisonError::into_inner).insert(label.to_owned());
+    }
+    match (shift::settle(office, name, folder, || clear(label)), ended) {
+        (Err(problem), _) if problem.code == "network" => Err(problem),
+        (Err(problem), _) => Ok(Rests::Not(problem.message)),
+        (Ok(_), Err(why)) => Ok(Rests::Not(why)),
+        (Ok(talk), Ok(())) => Ok(Rests::Yes(talk)),
+    }
+}
+
 impl Runner<'_> {
     /// Does what people ordered, and starts each agent with a harness for which something waits. `tried` holds what was
     /// started before, if each thing shall start only once.
@@ -86,9 +117,13 @@ impl Runner<'_> {
         // Before the tasks are read, so that one which goes back is among them.
         for (name, _) in &staff {
             if !busy.values().flatten().any(|works| works == *name) {
-                let (_, folder) = box_of(name, &counted_as(me, name))?;
+                let (label, folder) = box_of(name, &counted_as(me, name))?;
                 if let Some(_held) = alone(&folder)? {
-                    shift::give_back(self.desktop, name, &folder)?;
+                    match shift::give_back(self.desktop, name, &folder, || clear(&label)) {
+                        // It stays held here, and is tried again.
+                        Err(problem) if problem.code == "io" => eprintln!("{}", visible(&problem.message)),
+                        done => done?,
+                    }
                 }
             }
         }
@@ -125,21 +160,19 @@ impl Runner<'_> {
                 }
                 continue;
             };
-            let (_, folder) = box_of(name, &counted_as(me, name))?;
-            let Some(held) = alone(&folder)? else {
-                holds_back = true;
-                continue;
-            };
-            let talk = match shift::settle(&office, name, &folder) {
-                Ok(talk) => talk,
-                // The others go on without it.
-                Err(problem) if problem.code != "network" => {
-                    leave(name, problem.message);
+            let (label, folder) = box_of(name, &counted_as(me, name))?;
+            let talk = match rests(&office, name, &label, &folder)? {
+                Rests::Yes(talk) => talk,
+                Rests::AtWork => {
+                    holds_back = true;
                     continue;
                 }
-                Err(problem) => return Err(problem),
+                // The others go on without it.
+                Rests::Not(why) => {
+                    leave(name, why);
+                    continue;
+                }
             };
-            drop(held);
             if let Some(uses) = uses(start_of, &folder) {
                 tell_limits(&office, name, uses);
             }

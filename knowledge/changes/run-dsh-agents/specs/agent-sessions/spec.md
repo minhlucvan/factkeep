@@ -94,6 +94,20 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 - **WHEN** a person presses Stop
 - **THEN** within 30 seconds the command is gone and the task is given back, and nothing starts before a message or "Go on"
 
+#### Scenario: Stop and a question to a tool
+- **GIVEN** an agent that a person stopped or turned off
+- **WHEN** a question to its tool waits
+- **THEN** it does not start for that either, and the question stays open
+
+#### Scenario: Stop is not proven
+- **GIVEN** a container that cannot be ended
+- **WHEN** a person presses Stop
+- **THEN** the page does not say that it arrived, until nothing of the agent is left
+
+#### Scenario: Nobody can be heard
+- **WHEN** the runner hears nothing from the server for an hour, or its login ends
+- **THEN** the work of the agent ends, also if it only answers a message
+
 #### Scenario: The turn ended and a command goes on
 - **GIVEN** an agent that started a program and ended its turn
 - **WHEN** its task is handed in or given back, or the container was idle for ten minutes

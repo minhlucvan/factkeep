@@ -3,13 +3,15 @@ import { isSilent } from "../coming.ts";
 import { large, many, nameOf, sentence } from "../words.ts";
 
 export type Harnessed = HarnessAgents["agents"][number];
-type Is = "work" | "ready" | "stopping" | "stopped" | "itself" | "off" | "away" | "never";
+/** `stopping` and `closing` were told to stop or to be off, and their runner did not say yet that it is done. */
+type Is = "work" | "ready" | "stopping" | "closing" | "stopped" | "itself" | "off" | "away" | "never";
 export type Stand = { is: Is; words: string };
 
 /** How an agent stands that a plugin runs. What a person said to it counts more than what its computer tells. */
 export function standOf({ agent, halted, heard_at, work }: Harnessed, me: string, now: number): Stand {
+  // Until its runner says that all of it is gone, it may still work.
+  if (halted && !halted.arrived) return { is: halted.off ? "closing" : "stopping", words: "Has not stopped yet" };
   if (halted?.off) return { is: "off", words: "Turned off" };
-  if (halted && !halted.arrived) return { is: "stopping", words: "Stopping" };
   if (halted?.by === agent) return { is: "itself", words: "Stopped by itself" };
   if (halted) return { is: "stopped", words: `Stopped by ${halted.by === me ? "you" : nameOf(halted.by)}` };
   if (!heard_at) return { is: "never", words: "No computer runs it yet" };
@@ -24,6 +26,11 @@ export function whyStopped(line: Harnessed, now: number): string | undefined {
   if (standOf(line, "", now).is !== "itself") return undefined;
   return line.halted ? sentence(line.halted.why || "it did not say why") : "It used its tokens of today, and goes on tomorrow.";
 }
+/** What is known of an agent that was told to stop and did not confirm it. A computer that is silent proves nothing. */
+export const notYet = ({ halted, heard_at }: Harnessed, now: number): string | undefined =>
+  !halted || halted.arrived ? undefined : heard_at && !isSilent(heard_at, now) ? "It is ending all that it started" : "Its computer does not answer, so it may still work";
+/** Whether only somebody at its computer lets it work again. */
+export const isOff = ({ is }: Stand): boolean => is === "off" || is === "closing";
 export const isHalted = ({ is }: Stand): boolean => is === "stopped" || is === "itself" || is === "off";
 
 const short = (count: number): string => {
@@ -54,7 +61,8 @@ type How = "waits" | "reads" | "answered" | "did" | "lost";
 export type Received = { key: string; by: string; at: string; text: string | undefined; order: string | undefined; isNow: boolean; stands: How; since: string | undefined; why: string | undefined };
 export type Sent = { key: string; at: string; text: string; to: { by: string; text: string } | undefined; isStop: boolean };
 
-const orderIn = ({ says }: MessageLine): string | undefined => ("words" in says ? undefined : "stop" in says ? "stopped it" : "go_on" in says ? "let it go on" : "off" in says ? "turned it off" : "turned it on");
+/** Until the agent did it, a stop was only told. */
+const orderIn = ({ says, state }: MessageLine): string | undefined => ("words" in says ? undefined : "stop" in says ? ("done" in state ? "stopped it" : "told it to stop") : "go_on" in says ? "let it go on" : "off" in says ? ("done" in state ? "turned it off" : "told it to turn off") : "turned it on");
 const wordsIn = ({ says }: MessageLine): string | undefined => ("words" in says ? says.words.text : undefined);
 
 /** What people wrote or ordered, with what became of each. */

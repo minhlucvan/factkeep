@@ -64,6 +64,10 @@ pub struct Harness {
     /// The hosts that it cannot do without, such as that of its model. They count only if the computer allows them.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// What stays of the home folder of an agent until it starts again, such as the folder with its sessions. All else
+    /// there is gone each time, so one bad session cannot change the settings of the next one.
+    #[serde(default)]
+    pub keeps: Vec<String>,
 }
 
 /// Asks a tool when something happens.

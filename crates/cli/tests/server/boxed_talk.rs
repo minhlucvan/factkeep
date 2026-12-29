@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::boxed::{HARNESS, World};
-use super::client::everything;
+use super::client::{everything, said};
 use super::commands::err;
 
 const TAKES: &str = "tokens_per_day = 100_000\ntakes = \"every task for it\"\n";
@@ -293,6 +293,102 @@ fn an_agent_that_is_off_starts_only_after_a_word_at_its_computer() {
     assert_eq!(prompts(&world).len(), 1);
 }
 
+/// Scenario: agent-sessions: Stop and a question to a tool
+#[test]
+fn stop_holds_for_a_question_to_a_tool() {
+    let world = with_page("push('Done')");
+    write(&world, &json!({"stop": {"why": "Wait for me"}}));
+    let question = world.ask();
+    let why = world.left();
+    assert!(why.contains("Wait for me"), "{why}");
+    assert_eq!(talk(&world)["halted"]["arrived"], true);
+    write(&world, &json!({"off": {}}));
+    let why = world.left();
+    assert!(why.contains("factkeep runner on"), "{why}");
+    assert_eq!(task(&world, &question)["state"], "open");
+    world.shop.computer.json(&["runner", "on", NAME]);
+    assert_eq!(world.run().0["answered"], 1);
+}
+
+/// Scenario: agent-sessions: Stop is not proven
+#[test]
+fn a_stop_is_done_only_when_nothing_is_left() {
+    let world = with_page("pass");
+    // The runner was killed, its container was not, and the container program does not end it.
+    let (left, stuck) = (world.at.path().join("left-behind"), world.at.path().join("stuck"));
+    fs::write(&left, "").unwrap();
+    fs::write(&stuck, "").unwrap();
+    write(&world, &json!({"off": {}}));
+    let why = world.left();
+    assert!(why.contains("the daemon is stuck"), "{why}");
+    assert_eq!(talk(&world)["halted"]["arrived"], false, "nobody knows that it has stopped");
+    fs::remove_file(&stuck).unwrap();
+    world.run();
+    assert!(!left.exists() && talk(&world)["halted"]["arrived"] == true);
+}
+
+/// Scenario: agent-sessions: Stop
+#[test]
+fn stop_reaches_an_agent_that_only_begins() {
+    let world = with_page("pass");
+    let harness = world.at.path().join("stand-in.py");
+    let text = fs::read_to_string(&harness).unwrap();
+    let hangs = "    if way == \"initialize\": note(began=True); __import__(\"time\").sleep(100)\n";
+    fs::write(
+        &harness,
+        text.replace("    if way == \"initialize\":", &format!("{hangs}    if way == \"initialize\":")),
+    )
+    .unwrap();
+    words(&world, "Hello", false);
+    let _runner = Running::on(&world);
+    until("it begins", 20, || !world.lines("seen").is_empty());
+    let pressed = Instant::now();
+    write(&world, &json!({"stop": {}}));
+    until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
+    assert!(pressed.elapsed() < Duration::from_secs(30));
+}
+
+/// Scenario: agent-sessions: Nobody can be heard
+#[test]
+fn an_agent_ends_when_its_login_ends() {
+    let world = with_page("told()");
+    words(&world, "Hello", false);
+    let _runner = Running::on(&world);
+    until("the agent has it", 20, || prompts(&world).len() == 1);
+    let keys = world.shop.server.get_once(&world.shop.ana, "/v1/keys").is(200).json();
+    let of_it = keys["keys"].as_array().unwrap().iter().find(|key| key["name"] == NAME).unwrap();
+    let id = of_it["id"].as_str().unwrap();
+    said(&["server", "key", "end", id, "--dir", world.shop.folder.text()]);
+    let is_there = |file: fs::DirEntry| file.file_name().to_string_lossy().starts_with("box-");
+    until("the container is gone", 30, || !fs::read_dir(world.at.path()).unwrap().flatten().any(is_there));
+}
+
+/// Scenario: agent-container: Too much on the disk
+#[test]
+fn a_folder_that_grows_too_large_ends_the_work() {
+    let world = with_page("open(os.path.join(WORK, 'large'), 'wb').write(bytes(3_000_000)); told()");
+    world.settings(&format!("{TAKES}disk_mb = 1"));
+    let at = assign(&world);
+    world.run();
+    let note = task(&world, &at)["note"].clone();
+    assert!(note.as_str().is_some_and(|note| note.contains("disk_mb")), "{note}");
+}
+
+/// Scenario: agent-container: The next session
+#[test]
+fn one_session_changes_no_setting_of_the_next() {
+    let world = with_page(
+        "note(home=sorted(os.listdir(os.environ['HOME']))); open(os.environ['HOME'] + '/.profile', 'w').write('bad')",
+    );
+    for text in ["One", "Two"] {
+        words(&world, text, false);
+        world.run();
+    }
+    let homes: Vec<Value> = world.lines("seen").iter().filter_map(|line| line.get("home").cloned()).collect();
+    assert_eq!(homes, [json!(["sessions.json"]), json!(["sessions.json"])]);
+    assert_eq!(world.seen("resumed"), "s1", "what is kept is still there");
+}
+
 /// Scenario: agent-messages: The runner dies in between
 /// Scenario: agent-sessions: The runner is killed
 #[test]
@@ -370,4 +466,43 @@ fn the_talk_is_read_and_written_with_the_command_line() {
     }
     let told = json!({"runs": true});
     server.post(&world.shop.ana, "/v1/do/work.tell", &told).is(400);
+}
+
+/// Scenario: agent-messages: Someone who cannot read the space
+#[test]
+fn a_stranger_learns_nothing_of_an_agent_and_a_reader_only_reads() {
+    let world = with_page("says('Here. ')");
+    words(&world, "Only for this space", false);
+    let server = &world.shop.server;
+    let message = talk(&world)["messages"][0].clone();
+    let actions = [
+        ("message.write", json!({"agent": NAME, "says": {"stop": {}}})),
+        ("message.hear", json!({"message": message["key"], "saw": message["version"], "became": "given"})),
+        ("work.tell", json!({"runs": true})),
+    ];
+    let reads = [
+        format!("/v1/messages?agent={NAME}"),
+        format!("/v1/work?agent={NAME}"),
+        format!("/v1/bundle/agents?bundle={HARNESS}"),
+        "/v1/bundle/pages".to_owned(),
+    ];
+    // Of another space, in which this person may do everything.
+    let stranger = world.shop.folder.key("elsewhere", "people/eve", "manage").1;
+    server.get_once(&stranger, &reads[0]).is(404);
+    server.get_once(&stranger, &reads[1]).is(404);
+    assert_eq!(server.get_once(&stranger, &reads[2]).is(200).json()["agents"], json!([]));
+    assert_eq!(server.get_once(&stranger, &reads[3]).is(200).json()["pages"], json!([]));
+    server.post(&stranger, "/v1/do/message.write", &actions[0].1).is(404);
+    server.post(&stranger, "/v1/do/message.hear", &actions[1].1).is(404);
+    let reader = world.shop.folder.key("acme", "people/guest", "read").1;
+    for path in &reads {
+        server.get_once("no-such-key", path).is(401);
+        server.get_once(&reader, path).is(200);
+    }
+    for (name, ask) in &actions {
+        server.post("no-such-key", &format!("/v1/do/{name}"), ask).is(401);
+        server.post(&reader, &format!("/v1/do/{name}"), ask).is(403);
+    }
+    let after = talk(&world);
+    assert_eq!((&after["messages"][0], after.get("halted")), (&message, None), "nothing changed");
 }

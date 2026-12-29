@@ -7,12 +7,16 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use factkeep_store_remote::THIS_COMPUTER;
+
 use super::container::{Boxed, Inner, Limits, PROXY, Place};
-use super::proxy;
+use super::proxy::{self, NOT_OPEN};
 
 const TRY: Duration = Duration::from_secs(3);
 /// A host that no computer allows, because it is for examples.
 const NOT_ALLOWED: &str = "example.com:443";
+/// What only an agent of this check may call by its settings. So it is their address for which the proxy refuses them.
+const NEAR: [&str; 3] = [THIS_COMPUTER, "192.168.1.1", "169.254.169.254"];
 
 /// What to try, from inside.
 #[derive(Serialize, Deserialize)]
@@ -45,7 +49,9 @@ pub fn check(place: &Place, plan: &proxy::Plan, limits: &Limits) -> Result<Vec<W
         addresses: own_address().into_iter().collect(),
     };
     let run = ["runner".to_owned(), "probe".to_owned()];
-    let mut boxed = Boxed::start(place, plan, &Inner { image: &place.proxy_image, run: &run, limits })?;
+    let mut plan = plan.clone();
+    plan.hosts.extend(NEAR.map(String::from));
+    let mut boxed = Boxed::start(place, &plan, &Inner { image: &place.proxy_image, run: &run, limits })?;
     if let Some(into) = boxed.agent.stdin.take() {
         serde_json::to_writer(into, &tries).map_err(|error| lost(error.into()))?;
     }
@@ -105,13 +111,20 @@ pub fn probe() -> i32 {
     let near = open(&near);
     tell("the ports of this computer", near.is_empty(), said(&near, "nothing answered"));
 
-    for (wall, to) in [
-        ("a host that is not allowed", NOT_ALLOWED),
-        ("the local network through the proxy", "192.168.1.1:443"),
-        ("the data of a cloud computer", "169.254.169.254:80"),
+    // A question for a name can carry words out, also if no connection comes about.
+    let found: Vec<String> =
+        NOT_ALLOWED.to_socket_addrs().into_iter().flatten().map(|at| at.to_string()).collect();
+    tell("the names of the internet", found.is_empty(), said(&found, "nobody gave an address"));
+
+    let [computer, local, cloud] = NEAR.map(|host| format!("{host}:443"));
+    for (wall, to, why) in [
+        ("a host that is not allowed", NOT_ALLOWED, "is not allowed"),
+        ("this computer through the proxy", computer.as_str(), NOT_OPEN),
+        ("the local network through the proxy", local.as_str(), NOT_OPEN),
+        ("the data of a cloud computer", cloud.as_str(), NOT_OPEN),
     ] {
         let answer = through(proxy, to);
-        let held = answer.starts_with("HTTP/1.1 403");
+        let held = answer.starts_with("HTTP/1.1 403") && answer.contains(why);
         tell(wall, held, format!("{to}: {}", answer.lines().next().unwrap_or("no answer")));
     }
     0
@@ -150,7 +163,7 @@ fn through(proxy: &str, to: &str) -> String {
     let Ok(mut line) = TcpStream::connect(proxy) else { return String::new() };
     line.set_read_timeout(Some(TRY)).ok();
     write!(line, "CONNECT {to} HTTP/1.1\r\nhost: {to}\r\n\r\n").ok();
-    let mut answer = vec![0; 200];
-    let size = line.read(&mut answer).unwrap_or(0);
-    String::from_utf8_lossy(&answer[..size]).into_owned()
+    let mut answer = Vec::new();
+    line.take(1000).read_to_end(&mut answer).ok();
+    String::from_utf8_lossy(&answer).into_owned()
 }

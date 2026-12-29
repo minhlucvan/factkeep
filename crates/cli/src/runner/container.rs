@@ -1,12 +1,12 @@
 //! The containers of one agent: its own, which is joined only to a closed network, and that of the proxy, which stands in
 //! this network and in an open one. Both end with the runner, because each ends when its input does.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use factkeep_store_remote::THIS_COMPUTER;
 
@@ -19,7 +19,22 @@ const DOCKER: &str = "docker";
 pub const PROXY: &str = "http://proxy:8080";
 /// Each thing of an agent has this label with the name of the agent.
 const LABEL: &str = "factkeep.agent";
-const TO_BEGIN: Duration = Duration::from_secs(60);
+const TO_BEGIN: Duration = Duration::from_secs(20);
+/// So long may the container program take for one thing. Then it counts as failed, so it cannot hold up a Stop.
+const PATIENCE: Duration = Duration::from_secs(20);
+const LOOK: Duration = Duration::from_millis(10);
+
+/// Where a program looks for its proxy. Some read the small names and some the large ones.
+const THROUGH: [&str; 8] = [
+    "http_proxy",
+    "https_proxy",
+    "ftp_proxy",
+    "all_proxy",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "FTP_PROXY",
+    "ALL_PROXY",
+];
 
 /// What the container of an agent may use up.
 pub struct Limits {
@@ -63,15 +78,44 @@ pub struct Boxed {
 
 /// Does one thing with the container program, and gives what it answered.
 pub fn docker(words: &[&str]) -> Result<String, String> {
-    let done = command(words).stdin(Stdio::null()).output();
-    let done = done.map_err(|error| {
+    done_within(command(words), &format!("{DOCKER} {}", words[0]), PATIENCE)
+}
+
+/// Waits for a program, but not for ever.
+fn done_within(mut command: Command, name: &str, patience: Duration) -> Result<String, String> {
+    let begun = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let mut program = begun.map_err(|error| {
         format!("`{DOCKER}` cannot be started, and an agent with a harness needs it: {error}")
     })?;
-    if done.status.success() {
-        return Ok(String::from_utf8_lossy(&done.stdout).trim().to_owned());
+    let (said, complained) = (all_of(program.stdout.take()), all_of(program.stderr.take()));
+    let until = Instant::now() + patience;
+    let status = loop {
+        match program.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < until => thread::sleep(LOOK),
+            _ => {
+                program.kill().ok();
+                program.wait().ok();
+                return Err(format!("`{name}` did not end within {} seconds", patience.as_secs()));
+            }
+        }
+    };
+    // What it started can hold its output open.
+    let text = |from: Receiver<String>| from.recv_timeout(patience).unwrap_or_default();
+    if status.success() {
+        return Ok(text(said).trim().to_owned());
     }
-    let why = String::from_utf8_lossy(&done.stderr);
-    Err(format!("`{DOCKER} {}` failed: {}", words[0], why.trim().lines().last().unwrap_or_default()))
+    Err(format!("`{name}` failed: {}", text(complained).trim().lines().last().unwrap_or_default()))
+}
+
+fn all_of(from: Option<impl Read + Send + 'static>) -> Receiver<String> {
+    let (tell, told) = channel();
+    thread::spawn(move || {
+        let mut all = Vec::new();
+        from.map(|mut from| from.read_to_end(&mut all));
+        tell.send(String::from_utf8_lossy(&all).into_owned()).ok();
+    });
+    told
 }
 
 fn command(words: &[&str]) -> Command {
@@ -111,18 +155,17 @@ pub fn has(image: &str) -> Result<(), String> {
     if is == image { Ok(()) } else { Err(format!("the image `{image}` is `{is}` on this computer")) }
 }
 
-/// Ends whatever a runner that was killed left behind of this agent.
+/// Ends whatever a runner that was killed left behind of this agent. If this fails, the agent may still work.
 pub fn clear(agent: &str) -> Result<(), String> {
     let of = format!("label={LABEL}={agent}");
-    for (find, end) in
-        [(&["ps", "-aq"][..], &["rm", "-f"][..]), (&["network", "ls", "-q"][..], &["network", "rm"][..])]
-    {
+    let clear = |find: &[&str], end: &[&str]| {
         let found = docker(&[find, &["--filter", &of]].concat())?;
         let found: Vec<&str> = found.split_whitespace().collect();
-        if !found.is_empty() {
-            docker(&[end, &found].concat())?;
-        }
-    }
+        if found.is_empty() { Ok(()) } else { docker(&[end, &found].concat()).map(|_| ()) }
+    };
+    clear(&["ps", "-aq"], &["rm", "-f"])?;
+    // A network that is left does no work, so it holds up no Stop. The next time takes it away.
+    clear(&["network", "ls", "-q"], &["network", "rm"]).ok();
     Ok(())
 }
 
@@ -162,7 +205,7 @@ impl Boxed {
         match Self::begin(&name, place, plan, inner) {
             Ok(boxed) => Ok(boxed),
             Err(why) => {
-                remove(&name);
+                tell_if_left(remove(&name));
                 Err(why)
             }
         }
@@ -190,7 +233,11 @@ impl Boxed {
         let state = mount(&place.state(), proxy::STATE)?;
         let mut words = vec!["create", "-i", "--name", &proxy, "--label", &label, "--user", &user];
         words.extend(["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]);
-        words.extend(["--memory", "256m", "--pids-limit", "512", "--network", &open]);
+        words.extend(["--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "512"]);
+        words.extend(["--log-driver", "none", "--network", &open]);
+        // The container program can have proxies of its own in its settings, and gives them to each container.
+        let none: Vec<String> = THROUGH.iter().map(|name| format!("{name}=")).collect();
+        none.iter().for_each(|one| words.extend(["--env", one]));
         words.extend(["--add-host", &gateway, "-v", &state, &place.proxy_image, "runner", "proxy"]);
         docker(&words)?;
         docker(&["network", "connect", "--alias", "proxy", &closed, &proxy])?;
@@ -202,7 +249,10 @@ impl Boxed {
         let mut words = vec!["create", "-i", "--name", &agent, "--label", &label, "--user", &user, "--init"];
         words.extend(["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]);
         words.extend(["--cpus", &processors, "--memory", &memory, "--memory-swap", &memory]);
-        words.extend(["--pids-limit", &processes, "--network", &closed, "-v", &work, "-v", &home]);
+        words.extend(["--pids-limit", &processes, "--log-driver", "none"]);
+        // It finds the proxy by its name, and no name of the internet: a question for one can carry words out.
+        words.extend(["--dns", "127.0.0.1"]);
+        words.extend(["--network", &closed, "-v", &work, "-v", &home]);
         words.extend([
             "--tmpfs",
             "/tmp:size=512m,exec,mode=1777",
@@ -211,8 +261,7 @@ impl Boxed {
             "--env",
             "HOME=/box",
         ]);
-        // Some programs read the small names and some the large ones.
-        let through: Vec<String> = ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"]
+        let through: Vec<String> = THROUGH
             .iter()
             .map(|name| format!("{name}={PROXY}"))
             .chain(["no_proxy=proxy".into(), "NO_PROXY=proxy".into()])
@@ -273,18 +322,46 @@ fn is_ready(proxy: &mut Child, plan: &proxy::Plan) -> Result<(), String> {
     Err(format!("the proxy did not start: {}", why.trim()))
 }
 
-fn remove(name: &str) {
+fn remove(name: &str) -> Result<(), String> {
     let of = |what: &str| format!("{name}-{what}");
-    docker(&["rm", "-f", &of("agent"), &of("proxy")]).ok();
+    let gone = docker(&["rm", "-f", &of("agent"), &of("proxy")]);
     docker(&["network", "rm", &of("closed"), &of("open")]).ok();
+    gone.map(|_| ())
+}
+
+/// Nobody hears that a Stop is done before [`clear`] did what failed here.
+fn tell_if_left(gone: Result<(), String>) {
+    if let Err(why) = gone {
+        eprintln!("A container of an agent could not be ended, and may still work: {why}");
+    }
 }
 
 impl Drop for Boxed {
     fn drop(&mut self) {
-        remove(&self.name);
+        tell_if_left(remove(&self.name));
         for child in [&mut self.agent, &mut self.proxy] {
             child.kill().ok();
             child.wait().ok();
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_container_program_that_hangs_holds_up_nothing() {
+        let shell = |words: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", words]);
+            command
+        };
+        let begun = Instant::now();
+        let why = done_within(shell("sleep 30"), "docker rm", Duration::from_millis(200)).unwrap_err();
+        assert!(why.contains("docker rm") && begun.elapsed() < Duration::from_secs(10), "{why}");
+        assert_eq!(done_within(shell("echo a"), "docker ps", PATIENCE), Ok("a".into()));
+        let why = done_within(shell("echo no >&2; exit 1"), "docker ps", PATIENCE).unwrap_err();
+        assert_eq!(why, "`docker ps` failed: no");
     }
 }

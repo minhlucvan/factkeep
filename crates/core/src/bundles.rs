@@ -20,6 +20,8 @@ const MOST_TOOLS: usize = 50;
 const MOST_WORDS: usize = 100;
 const MOST_READS: usize = 20;
 const MOST_FIRST: usize = 20;
+/// So many places stay of the home folder of an agent.
+const MOST_KEPT: usize = 8;
 const MOST_HOSTS: usize = 50;
 const MOST_PAGES: usize = 5;
 const LONGEST_TITLE: usize = 60;
@@ -114,6 +116,11 @@ fn harness_problem(harness: &Harness) -> Option<String> {
     if harness.hosts.len() > MOST_HOSTS {
         return Some(format!(
             "`hosts` names more than {MOST_HOSTS}: name only those that it cannot do without"
+        ));
+    }
+    if harness.keeps.len() > MOST_KEPT || !harness.keeps.iter().all(|kept| kept.split('/').all(is_inside)) {
+        return Some(format!(
+            "`keeps` names at most {MOST_KEPT} places inside the home folder of the agent, such as .dsh/sessions"
         ));
     }
     harness.hosts.iter().find_map(|host| host_problem(host)).map(|problem| format!("`hosts`: {problem}"))
@@ -426,10 +433,14 @@ mod tests {
         };
         assert_eq!(only(|_| ()), None);
         type Change = fn(&mut serde_json::Value);
-        let changes: [(Change, &str); 8] = [
+        let changes: [(Change, &str); 12] = [
             (|harness| harness["about"] = json!(" "), "`about`"),
             (|harness| harness["about"] = json!("a\nb"), "`about`"),
             (|harness| harness["image"] = json!("../Containerfile"), "`image`"),
+            (|harness| harness["keeps"] = json!([".dsh/../.."]), "`keeps`"),
+            (|harness| harness["keeps"] = json!(["/etc"]), "`keeps`"),
+            (|harness| harness["keeps"] = json!([""]), "`keeps`"),
+            (|harness| harness["keeps"] = json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]), "`keeps`"),
             (|harness| harness["run"] = json!([]), "`run`"),
             (|harness| harness["run"] = json!(["a\0"]), "`run`"),
             (|harness| harness["hosts"] = json!(["*.deepseek.com"]), "`*.deepseek.com`"),

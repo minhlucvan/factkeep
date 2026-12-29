@@ -1,6 +1,6 @@
 import { tokensOf, type Harnessed, type Stand } from "../harness/index.ts";
 
-const LIGHT = { work: "", ready: "", stopping: " waits", stopped: " red", itself: " red", off: " grey", away: " grey", never: " grey" } as const satisfies Record<Stand["is"], string>;
+const LIGHT = { work: "", ready: "", stopping: " waits", closing: " waits", stopped: " red", itself: " red", off: " grey", away: " grey", never: " grey" } as const satisfies Record<Stand["is"], string>;
 
 /** How an agent stands, with its light. The words say all of it. */
 export const State = ({ stand: { is, words } }: { stand: Stand }) => (

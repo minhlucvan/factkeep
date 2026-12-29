@@ -20,7 +20,7 @@ import { ByStage, Grows, rowOf, stageOf, TaskRowLine } from "../tasks/index.tsx"
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, daysAgo, large, many, nameOf, plainTitle, wayName, whyOf } from "../words.ts";
 import { knowledgeOf, skillsIn, tipFrom, type SkillFile } from "./folder.ts";
-import { pageAddressOf, placeAddress, PLACES, standOf, useJob, type BroughtPage, type Harnessed, type PlaceId } from "../harness/index.ts";
+import { isOff, pageAddressOf, placeAddress, PLACES, standOf, useJob, type BroughtPage, type Harnessed, type PlaceId } from "../harness/index.ts";
 import { withoutWho } from "./made.ts";
 
 type Line = Agents["agents"][number];
@@ -138,7 +138,7 @@ function Root(own: Own) {
           <b>{stand.words}.</b> <bdi>{job?.name}</bdi>
         </span>
         <a className="button line" href={write.href} onClick={write.onOpen}>
-          {me.role === "read" || stand.is === "off" ? `Open ${nameOf(agent)}` : "Write to it"}
+          {me.role === "read" || isOff(stand) ? `Open ${nameOf(agent)}` : "Write to it"}
         </a>
       </div>
       <Newer line={line} />

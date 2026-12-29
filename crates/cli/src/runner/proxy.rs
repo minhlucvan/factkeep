@@ -3,11 +3,14 @@
 //!
 //! It takes one call for each connection and writes each call anew, so nothing that the agent hides in one goes on.
 
+mod asked;
+mod hello;
+
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -27,6 +30,13 @@ const MOST_BODY: u64 = 20 * 1024 * 1024;
 /// So much of an answer is held to find the count in it.
 const MOST_LINE: usize = 4 * 1024 * 1024;
 const MOST_CONNECTIONS: usize = 128;
+/// A body is large from this size, and so many of them are held at the same time. This keeps the proxy in its memory.
+const LARGE: u64 = 1024 * 1024;
+const MOST_LARGE: usize = 8;
+/// So long may the log of the calls become, in one work and before it begins anew.
+const MOST_LOG: u64 = 10 * 1024 * 1024;
+/// The port of each host that may be called.
+const PORT: u16 = 443;
 /// So long may a caller take for its head and body, and a tunnel be silent in both directions.
 const SILENCE: Duration = Duration::from_secs(120);
 const CONNECT: Duration = Duration::from_secs(15);
@@ -35,12 +45,17 @@ const LAST_WORDS: Duration = Duration::from_secs(1);
 /// So many letters of what the agent asked for stand in the log.
 const SHOWN: usize = 200;
 
+/// What it says of an address that nobody may call from here.
+pub const NOT_OPEN: &str = "is not on the open internet";
+
 /// The folder of the proxy that outlives it.
 pub const STATE: &str = "/state";
 /// Its first word, when it listens. The address follows.
 pub const READY: &str = "ready ";
 /// The calls of an agent, in [`STATE`].
 pub const CALLS: &str = "calls.jsonl";
+/// Those before them.
+const OLD_CALLS: &str = "calls.old.jsonl";
 /// What it used today, beside them.
 const USED: &str = "used.json";
 /// So many tokens may the model write in one answer.
@@ -48,12 +63,15 @@ const MOST_WRITTEN: u64 = 64_000;
 
 /// What a proxy may do. It is the first line of its input, because anyone on the computer can read the words of a
 /// command. The input then stays open for as long as the runner wants the proxy.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
     pub listen: String,
     pub place: PathBuf,
     pub hosts: Vec<String>,
+    /// Where the model is.
     pub model: String,
+    /// The one model that this computer names. Each call goes to it.
+    pub model_name: String,
     /// The person named an address on this computer or its network for the model.
     pub is_near: bool,
     pub model_key: String,
@@ -96,6 +114,8 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
     let door = Door {
         hosts: plan.hosts,
         may: is_public,
+        port: PORT,
+        model_name: plan.model_name,
         model: Forward::new(&plan.model, may, vec![("x-api-key", plan.model_key)])?,
         // The person of this computer logged in there, so it may be near.
         facts: Forward::new(
@@ -108,10 +128,19 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
         used: plan.place.join(USED),
         today,
         log: Mutex::new(Box::new(log)),
-        counting: Mutex::new(()),
+        most_log: MOST_LOG,
+        inside: Inside::default(),
     };
     let listener = TcpListener::bind(&plan.listen);
     Ok((listener.map_err(|error| format!("{} cannot be used: {error}", plan.listen))?, door))
+}
+
+/// Puts a log of calls aside that has become long. Only while no proxy writes it.
+pub fn begin_log(place: &Path) {
+    let calls = place.join(CALLS);
+    if std::fs::metadata(&calls).is_ok_and(|data| data.len() > MOST_LOG) {
+        std::fs::rename(calls, place.join(OLD_CALLS)).ok();
+    }
 }
 
 /// The day in UTC. Without a clock it is always the same day, so the limit holds all the more.
@@ -126,6 +155,9 @@ pub struct Door {
     pub hosts: Vec<String>,
     /// Which addresses may be called.
     pub may: May,
+    /// Where a host is called.
+    pub port: u16,
+    pub model_name: String,
     /// The model, with its key.
     pub model: Forward,
     /// The space of the agent, with its login.
@@ -139,8 +171,31 @@ pub struct Door {
     pub today: fn() -> String,
     /// What happened, one line of JSON each. No key and no word of a prompt stands there.
     pub log: Mutex<Box<dyn Write + Send>>,
+    /// So many bytes are written there. After that only the end of the day's limit is, once.
+    pub most_log: u64,
+    pub inside: Inside,
+}
+
+/// What the calls share.
+#[derive(Default)]
+pub struct Inside {
     /// Held while the file with the count is read and written.
-    pub counting: Mutex<()>,
+    counting: Mutex<()>,
+    /// Held while a call is taken apart, which can need many times its size.
+    reading: Mutex<()>,
+    large: AtomicUsize,
+    logged: AtomicU64,
+    /// Whether the log says that the limit is reached.
+    is_over: AtomicBool,
+}
+
+/// The place of one large body, until it is not needed any more.
+struct Room<'a>(&'a AtomicUsize);
+
+impl Drop for Room<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// One call, as far as it matters here.
@@ -217,10 +272,19 @@ impl Door {
 
     fn note(&self, mut line: Value) {
         line["day"] = (self.today)().into();
-        writeln!(held(&self.log), "{line}").ok();
+        let is_limit = line["no"] == "limit";
+        let line = format!("{line}\n");
+        let size = line.len() as u64;
+        let is_full =
+            self.inside.logged.fetch_add(size, Ordering::SeqCst).saturating_add(size) > self.most_log;
+        // The runner looks for this one.
+        let is_first = is_limit && !self.inside.is_over.swap(true, Ordering::SeqCst);
+        if !is_full || is_first {
+            held(&self.log).write_all(line.as_bytes()).ok();
+        }
     }
 
-    /// Connects the agent with an allowed host. What they say is between them.
+    /// Connects the agent with an allowed host. After the first words, what they say is between them.
     fn tunnel(&self, to: &str, from: &mut BufReader<&TcpStream>, caller: &TcpStream) -> Result<(), No> {
         let (host, port) = to.rsplit_once(':').unwrap_or((to, ""));
         if !may_reach(host, port.parse().unwrap_or_default(), &self.hosts) {
@@ -228,18 +292,29 @@ impl Door {
         }
         let far = self.connect(host)?;
         self.note(json!({"host": host}));
-        if (&*caller).write_all(b"HTTP/1.1 200 OK\r\n\r\n").is_ok() {
-            join(from, caller, &far);
+        if (&*caller).write_all(b"HTTP/1.1 200 OK\r\n\r\n").is_err() {
+            return Ok(());
+        }
+        // The tunnel is open for the agent, so only the log can say why it ends.
+        match hello::to(host, from) {
+            Ok(first) => {
+                if (&far).write_all(&first).is_ok() {
+                    join(from, caller, &far);
+                }
+            }
+            Err(why) => self.note(json!({"no": "refused", "why": shown(&why)})),
         }
         Ok(())
     }
 
     /// A connection to a host whose every address may be called. It goes to the address that was looked at.
     fn connect(&self, host: &str) -> Result<TcpStream, No> {
-        let found: Vec<SocketAddr> =
-            (host, 443).to_socket_addrs().map_err(|_| no(502, format!("`{host}` has no address")))?.collect();
+        let found: Vec<SocketAddr> = (host, self.port)
+            .to_socket_addrs()
+            .map_err(|_| no(502, format!("`{host}` has no address")))?
+            .collect();
         if !found.iter().all(|address| (self.may)(address.ip())) {
-            return Err(no(403, format!("`{host}` leads to an address that is not on the open internet")));
+            return Err(no(403, format!("`{host}` leads to an address that {NOT_OPEN}")));
         }
         found
             .iter()
@@ -249,13 +324,33 @@ impl Door {
 
     fn pass(&self, call: &Call, from: &mut BufReader<&TcpStream>, caller: &TcpStream) -> Result<(), No> {
         match (call.method.as_str(), call.path.as_str()) {
-            ("POST", MODEL) => self.ask_model(call, &read_body(call, from)?, caller),
-            ("GET" | "POST" | "DELETE", FACTS) => self.ask_facts(call, &read_body(call, from)?, caller),
+            ("POST", MODEL) => {
+                let _room = self.room(call)?;
+                self.ask_model(call, &read_body(call, from)?, caller)
+            }
+            ("GET" | "POST" | "DELETE", FACTS) => {
+                let _room = self.room(call)?;
+                self.ask_facts(call, &read_body(call, from)?, caller)
+            }
             _ => {
                 let what = shown(&format!("{} {}", call.method, call.path));
                 Err(no(403, format!("`{what}` is not allowed: only the model and `{FACTS}` answer here")))
             }
         }
+    }
+
+    /// A place for the body of this call, if it is large.
+    fn room(&self, call: &Call) -> Result<Option<Room<'_>>, No> {
+        let size = call.headers.get("content-length").and_then(|size| size.parse::<u64>().ok());
+        if size.is_none_or(|size| size < LARGE) {
+            return Ok(None);
+        }
+        let before = self.inside.large.fetch_add(1, Ordering::SeqCst);
+        let room = Room(&self.inside.large);
+        if before >= MOST_LARGE {
+            return Err(no(503, "too many large calls at the same time: try again when one has ended"));
+        }
+        Ok(Some(room))
     }
 
     fn ask_facts(&self, call: &Call, body: &[u8], caller: &TcpStream) -> Result<(), No> {
@@ -274,12 +369,15 @@ impl Door {
     }
 
     fn ask_model(&self, call: &Call, body: &[u8], caller: &TcpStream) -> Result<(), No> {
-        let mut asked: Value = serde_json::from_slice(body).map_err(|_| no(400, "this is not JSON"))?;
-        let fields = asked.as_object_mut().ok_or_else(|| no(400, "this is not a call to a model"))?;
-        let wants = fields.get("max_tokens").and_then(Value::as_u64).unwrap_or(self.most_written);
-        let most_written = wants.min(self.most_written);
-        fields.insert("max_tokens".into(), most_written.into());
-        let body = asked.to_string();
+        let (body, most_written) = {
+            let _one = held(&self.inside.reading);
+            asked::checked(body, &self.model_name, self.most_written).map_err(|why| no(400, why))?
+        };
+        // This says something about the call and nothing about the day, so the agent can go on with a smaller one.
+        if body.len() as u64 > self.limit / 2 {
+            let limit = self.limit;
+            return Err(no(413, format!("this call alone could use half of the {limit} tokens for a day")));
+        }
         let most = most_tokens(body.len(), most_written);
         let mut aside = None;
         self.count(|used, today| aside = used.set_aside(today, most, self.limit))?;
@@ -287,7 +385,9 @@ impl Door {
             no(402, format!("the limit of {} tokens for today has no room for this call", self.limit))
         })?;
         // From here on every way out leaves the count standing, unless the model gives a better one.
-        let keeps = kept(call, &["accept", "content-type", "anthropic-version", "anthropic-beta"]);
+        let mut keeps = kept(call, &["accept", "content-type", "anthropic-version"]);
+        let new_things = call.headers.get("anthropic-beta").and_then(|asked| asked::new_things(asked));
+        keeps.extend(new_things.as_deref().map(|new| ("anthropic-beta", new)));
         let mut answer = self
             .model
             .pass("POST", "/v1/messages", &keeps, Some(body.as_bytes()))
@@ -326,7 +426,7 @@ impl Door {
     /// Reads the count, changes it and writes it, before anything else happens. A count that cannot be read is not
     /// taken for nothing.
     fn count(&self, change: impl FnOnce(&mut Used, &str)) -> Result<(), No> {
-        let _one = held(&self.counting);
+        let _one = held(&self.inside.counting);
         let wrong = |why: &str| no(503, format!("the count of today {why}, so no call goes out"));
         let mut used = match std::fs::read(&self.used) {
             Ok(text) => read_used(&text).ok_or_else(|| wrong("cannot be understood"))?,

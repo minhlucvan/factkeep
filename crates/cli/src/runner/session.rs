@@ -67,8 +67,9 @@ fn keep_end(text: &mut String, more: &str) {
 }
 
 impl Talk {
-    /// Takes over the input and output of a program. Its live work goes into `log`, which stays on this computer.
-    pub fn with(program: &mut Child, log: &Path) -> Result<Self, String> {
+    /// Takes over the input and output of a program. Its live work goes into `log`, which stays on this computer, and
+    /// into `steps`, for whoever tells others.
+    pub fn with(program: &mut Child, log: &Path, steps: Steps) -> Result<Self, String> {
         let log =
             File::create(log).map_err(|error| format!("{} cannot be written: {error}", log.display()))?;
         let (Some(mut input), Some(output)) = (program.stdin.take(), program.stdout.take()) else {
@@ -117,7 +118,7 @@ impl Talk {
             logged: 0,
             said: String::new(),
             answer: String::new(),
-            steps: Steps::default(),
+            steps,
             complained,
         })
     }

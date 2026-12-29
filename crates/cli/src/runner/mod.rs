@@ -390,7 +390,8 @@ impl Runner<'_> {
         let agent = match &tool.agent {
             None => None,
             Some(name) => match Agent::find(self.desktop, rules, me, name, self.file)? {
-                Ok(agent) => match agent.problem() {
+                // A Stop holds for a question as it does for a task.
+                Ok(agent) => match agent.is_held()?.or_else(|| agent.problem()) {
                     None => Some(agent),
                     Some(why) => return Ok(Err(why)),
                 },

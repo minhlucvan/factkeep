@@ -91,6 +91,9 @@ pub struct Start {
     /// So large may its folder become.
     #[serde(default = "disk")]
     pub disk_mb: u64,
+    /// It does not start if the disk of this computer has less room than this.
+    #[serde(default = "free")]
+    pub free_mb: u64,
 }
 
 /// Which tasks an agent with a harness does.
@@ -119,6 +122,10 @@ fn processes() -> u32 {
 
 fn disk() -> u64 {
     10_240
+}
+
+fn free() -> u64 {
+    5_120
 }
 
 fn one() -> usize {
@@ -458,6 +465,9 @@ fn harness_in_words(text: &mut String, harness: &Harness, before: Option<&Harnes
     for host in &harness.hosts {
         let is_new = before.is_some_and(|before| !before.hosts.contains(host));
         _ = writeln!(text, "  {}  {}", if is_new { "new host" } else { "wants host" }, visible(host));
+    }
+    for kept in &harness.keeps {
+        _ = writeln!(text, "  keeps  {}  of its home folder", visible(kept));
     }
     text.push_str("  It reaches a host only if `hosts` of its agent names it on this computer\n");
 }

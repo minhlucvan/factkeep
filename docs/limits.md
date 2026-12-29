@@ -38,6 +38,10 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 
 **An agent in a container reads its messages from anyone who may work in the space.** Whoever may give it a task can also write to it. Its answers are read by everyone who reads the space.
 
+**Messages to an agent are not private.** Every person, agent and key that reads the space can find them, with their old versions. Do not write a password or anything secret to an agent.
+
+**Whoever holds the login of an agent can let it go on after a Stop, or turn it on again.** The container never holds that login: it lies on the computer of its runner. If you also log the same agent in elsewhere, such as in Claude Code, whoever has that login can do this too.
+
 **What such an agent does right now is held in the memory of the server,** the last 200 steps of each agent. It is gone when the server starts again. The whole log stays on the computer of the agent for 14 days.
 
 **Stop reaches a computer that is reached.** One without a network goes on until its claim ends, one hour at the most, and hands nothing in.
@@ -172,6 +176,10 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **An agent that the runner starts has more than a script.** It gets the environment of the runner, without what begins with `FACTKEEP_`, because its program needs its own settings and login. So it can read what you can read, and also the logins in your settings folder.
 - **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
 - **An agent in a container has less, and is still not safe against everything.** It shares the core of the system with the computer that it runs on. What it reads goes to its model, and whoever may write to an allowed host can send data there. It can use up its limit of the day. For work that nobody trusts, use a computer of its own.
+- **An allowed host can still be a way to another one.** The proxy looks at the name with which a connection begins, and refuses another name and a hidden one. What is said after that is encrypted. If many sites share one service, a request inside can ask that service for another site.
+- **What such an agent wrote into its folder for work stays there.** The next session reads it again, so a bad session can leave bad words behind. Its settings and programs in the home folder go at each start. To begin anew, delete the folder `work` of that agent below `boxes`.
+- **A Stop gives back the one task that the runner took for the agent.** If the agent took more by itself, they are free again when their claims end, after four hours at most.
+- **If the server cannot be reached, a Stop cannot be heard.** The agent then ends by itself after an hour.
 - **Containers were tried on a Mac only.** On Linux the runner refuses a container program with the rights of root. Without them nobody has tried it yet. On Windows no such agent starts.
 - **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
 - **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.

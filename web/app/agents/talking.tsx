@@ -8,7 +8,7 @@ import { messagesOf } from "../questions.ts";
 import { until } from "../tasks/index.tsx";
 import { useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, large, nameOf, sentence, wholeTime, whyOf } from "../words.ts";
-import { inboxOf, isHalted, outboxOf, placeAddress, tokensOf, type Harnessed, type Received, type Stand } from "../harness/index.ts";
+import { inboxOf, isHalted, isOff, outboxOf, placeAddress, tokensOf, type Harnessed, type Received, type Stand } from "../harness/index.ts";
 
 const When = ({ at }: { at: string }) => (
   <time className="soft" dateTime={at} title={wholeTime(Date.parse(at))}>
@@ -47,7 +47,7 @@ export function useSaying(agent: string, touches: readonly string[]): { isSendin
 function waitsFor({ is }: Stand): string {
   if (is === "work") return "Waits until its turn is over";
   if (is === "away" || is === "never") return "Waits until its computer is on";
-  return is === "off" || is === "stopped" || is === "itself" ? "Waits until it may go on" : "On its way";
+  return is === "off" || is === "stopped" || is === "itself" || is === "closing" ? "Waits until it may go on" : "On its way";
 }
 
 type Own = { agent: string; stand: Stand; talk: Messages | undefined; why: unknown };
@@ -63,7 +63,7 @@ export function Inbox({ agent, stand, talk, why, line, work, onSay, isSending }:
       {all.length ? (
         <ol className="talk" aria-label="Inbox">
           {all.map((one) => (
-            <Got key={one.key} one={one} agent={agent} stand={stand} mayWrite={me.role !== "read" && stand.is !== "off"} isSending={isSending} onAgain={() => void onSay({ words: { text: one.text ?? "" } })} />
+            <Got key={one.key} one={one} agent={agent} stand={stand} mayWrite={me.role !== "read" && !isOff(stand)} isSending={isSending} onAgain={() => void onSay({ words: { text: one.text ?? "" } })} />
           ))}
         </ol>
       ) : (
@@ -166,10 +166,10 @@ export function Outbox({ agent, talk, why }: Omit<Own, "stand">) {
 function Write({ agent, stand, isSpent, onSay, isSending }: { agent: string; stand: Stand; isSpent: boolean; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
   const [words, type] = useWords(agent, "message");
   const name = nameOf(agent);
-  if (stand.is === "off")
+  if (isOff(stand))
     return (
       <p className="write soft small">
-        {large(name)} is turned off and reads nothing. Somebody at its computer turns it on with <code>{`factkeep runner on ${agent}`}</code>.
+        {large(name)} {stand.is === "closing" ? "is being turned off." : "is turned off and reads nothing."} Somebody at its computer turns it on again with <code>{`factkeep runner on ${agent}`}</code>.
       </p>
     );
   const send = async (now: boolean) => {
@@ -183,7 +183,9 @@ function Write({ agent, stand, isSpent, onSay, isSending }: { agent: string; sta
         ? "It reads this when its computer is on."
         : isHalted(stand)
           ? "Writing to it lets it go on."
-          : "It starts and answers.";
+          : stand.is === "stopping"
+            ? "It stops first, then reads this and goes on."
+            : "It starts and answers.";
   const press = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();

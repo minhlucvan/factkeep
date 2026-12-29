@@ -76,6 +76,10 @@ fn world(limit: u64, model_says: &str) -> World {
 }
 
 fn world_in(place: tempfile::TempDir, limit: u64, model_says: &str, may: May) -> World {
+    world_with(place, limit, model_says, may, PORT)
+}
+
+fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, port: u16) -> World {
     let (model_at, model) = far(model_says.into());
     let facts_say =
         "HTTP/1.1 200 X\r\nmcp-session-id: s1\r\nset-cookie: a=b\r\nconnection: close\r\n\r\nfacts";
@@ -87,12 +91,15 @@ fn world_in(place: tempfile::TempDir, limit: u64, model_says: &str, may: May) ->
         model: Forward::new(&format!("{model_at}/anthropic"), |_| true, vec![("x-api-key", KEY.into())])
             .unwrap(),
         facts: Forward::new(&facts_at, |_| true, vec![("authorization", LOGIN.into())]).unwrap(),
+        port,
+        model_name: "small".into(),
         limit,
         most_written: 100,
         used: place.path().join("used.json"),
         today: || "2026-12-28".into(),
         log: Mutex::new(Box::new(log.clone())),
-        counting: Mutex::new(()),
+        most_log: 2000,
+        inside: Inside::default(),
     };
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
@@ -138,8 +145,8 @@ impl World {
     }
 }
 
-/// `{"max_tokens":50}` has 17 bytes, and 50 tokens may be written.
-const ASIDE: u64 = 67;
+/// `{"max_tokens":50,"model":"small"}` has 33 bytes, and 50 tokens may be written.
+const ASIDE: u64 = 83;
 
 #[test]
 fn the_key_is_added_here_and_comes_back_nowhere() {
@@ -181,6 +188,11 @@ fn the_login_is_added_here_and_only_one_place_answers() {
         "POST /mcp?space=other",
         "POST /mcp/",
         "PUT /mcp",
+        // What only its runner says: that it is on again, or that an order was done.
+        "POST /v1/do/message.write",
+        "POST /v1/do/message.hear",
+        "POST /v1/do/work.tell",
+        "GET /v1/messages?agent=agents/builder",
         "GET http://a.example/",
         "POST http://proxy/mcp",
         "GET /model/v1/messages",
@@ -234,6 +246,119 @@ fn only_a_named_host_on_the_open_internet_is_connected() {
     }
     let log = String::from_utf8(held(&world.log.0).clone()).unwrap();
     assert!(log.contains("b.example:443"), "a refused host is named in the log: {log}");
+}
+
+/// Scenario: agent-container: Another host at the same address
+#[test]
+fn a_tunnel_asks_for_no_other_host_at_the_same_address() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let place = tempfile::tempdir().unwrap();
+    let world = world_with(place, 1000, NOTHING, |_| true, port);
+    let say = |first: &[u8]| {
+        let mut agent = TcpStream::connect(world.at).unwrap();
+        agent.write_all(b"CONNECT localhost:443 HTTP/1.1\r\n\r\n").unwrap();
+        let mut answer = [0; 19];
+        agent.read_exact(&mut answer).unwrap();
+        assert!(answer.starts_with(b"HTTP/1.1 200"));
+        agent.write_all(first).unwrap();
+        agent.shutdown(Shutdown::Write).unwrap();
+        let (mut host, _) = listener.accept().unwrap();
+        let mut heard = Vec::new();
+        host.read_to_end(&mut heard).ok();
+        heard
+    };
+    let good = [hello::tests::for_host("localhost"), b"and more".to_vec()].concat();
+    assert_eq!(say(&good), good);
+    assert!(say(&hello::tests::for_host("b.example")).is_empty(), "another host was reached");
+    assert!(say(b"GET / HTTP/1.1\r\n\r\n").is_empty());
+    let log = String::from_utf8(held(&world.log.0).clone()).unwrap();
+    assert!(log.contains("b.example"), "{log}");
+}
+
+/// Scenario: agent-container: The model would fetch or run something
+#[test]
+fn what_the_model_would_fetch_or_run_does_not_go_out() {
+    let world = world(10_000, &said(200, "application/json", ANSWER));
+    let picture = r#"{"messages": [{"role": "user", "content": [{"type": "image", "source": {"type": "url", "url": "https://a.example/"}}]}]}"#;
+    let answer = world.call("POST /model/v1/messages", NOTHING, picture);
+    assert!(answer.starts_with("HTTP/1.1 400") && answer.contains("fetches nothing"), "{answer}");
+    assert!(world.model.try_recv().is_err());
+    let headers = "anthropic-beta: web-fetch-2025-09-10\r\n";
+    let search =
+        r#"{"model": "the-dearest", "tools": [{"type": "web_search_20250305"}], "mcp_servers": [{}]}"#;
+    world.call("POST /model/v1/messages", headers, search);
+    let got = next(&world.model);
+    assert!(got.contains(r#""model":"small""#), "{got}");
+    for word in ["dearest", "web_search", "mcp_servers", "anthropic-beta"] {
+        assert!(!got.contains(word), "{word}: {got}");
+    }
+}
+
+/// Scenario: agent-container: One call is too large
+#[test]
+fn one_call_that_is_too_large_does_not_end_the_day() {
+    let world = world(1000, &said(200, "application/json", ANSWER));
+    let call = json!({"max_tokens": 50, "system": "a".repeat(600)}).to_string();
+    let answer = world.call("POST /model/v1/messages", NOTHING, &call);
+    assert!(answer.starts_with("HTTP/1.1 413"), "{answer}");
+    let log = String::from_utf8(held(&world.log.0).clone()).unwrap();
+    assert!(!log.contains(r#""no":"limit""#) && world.model.try_recv().is_err(), "{log}");
+    assert!(world.ask().starts_with("HTTP/1.1 200"), "a smaller one goes on");
+}
+
+#[test]
+fn the_log_of_the_calls_ends_and_still_says_that_the_limit_is_reached() {
+    let world = world(ASIDE - 1, NOTHING);
+    for _ in 0..40 {
+        world.call("GET /", NOTHING, NOTHING);
+    }
+    let log = || String::from_utf8(held(&world.log.0).clone()).unwrap();
+    assert!((1000..2100).contains(&log().len()), "{}", log().len());
+    world.ask();
+    world.ask();
+    assert_eq!(log().matches(r#""no":"limit""#).count(), 1);
+
+    let place = tempfile::tempdir().unwrap();
+    let calls = place.path().join(CALLS);
+    std::fs::write(&calls, "a").unwrap();
+    begin_log(place.path());
+    assert!(calls.exists());
+    std::fs::File::options().write(true).open(&calls).unwrap().set_len(MOST_LOG + 1).unwrap();
+    begin_log(place.path());
+    assert!(!calls.exists() && place.path().join(OLD_CALLS).exists());
+}
+
+#[test]
+fn only_a_few_large_bodies_are_held_at_the_same_time() {
+    let world = world(1000, NOTHING);
+    let head = format!("POST /mcp HTTP/1.1\r\ncontent-length: {LARGE}\r\n\r\n");
+    let open: Vec<_> = (0..MOST_LARGE)
+        .map(|_| {
+            let mut one = TcpStream::connect(world.at).unwrap();
+            one.write_all(head.as_bytes()).unwrap();
+            one
+        })
+        .collect();
+    // One that gets a place hears nothing, because its body never comes.
+    let is_refused = || {
+        let mut one = TcpStream::connect(world.at).unwrap();
+        one.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        one.write_all(head.as_bytes()).unwrap();
+        let mut answer = [0; 12];
+        one.read_exact(&mut answer).is_ok() && &answer == b"HTTP/1.1 503"
+    };
+    let until = Instant::now() + Duration::from_secs(5);
+    while !is_refused() {
+        assert!(Instant::now() < until, "each one is held");
+    }
+    assert!(world.call("POST /mcp", NOTHING, "{}").ends_with("facts"), "a small one goes on");
+    drop(open);
+    let until = Instant::now() + Duration::from_secs(5);
+    let whole = written("POST /mcp", NOTHING, &"a".repeat(LARGE as usize));
+    while !world.say(&whole).ends_with("facts") {
+        assert!(Instant::now() < until, "a place was not given back");
+    }
 }
 
 #[test]
@@ -321,7 +446,8 @@ fn the_most_that_a_model_writes_is_held_here() {
     ] {
         world.call("POST /model/v1/messages", NOTHING, body);
         let got = next(&world.model);
-        assert!(got.ends_with(r#"{"max_tokens":100}"#), "{got}");
+        let body: Value = serde_json::from_str(got.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        assert_eq!(body, json!({"max_tokens": 100, "model": "small"}), "{got}");
     }
 }
 

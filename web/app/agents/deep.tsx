@@ -13,7 +13,7 @@ import { harnessOf, messagesOf, workOf } from "../questions.ts";
 import { GiveWork } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { nameOf } from "../words.ts";
-import { isHalted, isPlace, limitsOf, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
+import { isHalted, isOff, isPlace, limitsOf, notYet, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
 import { AgentSpace, InItsSpace, ItsJournal } from "./space.tsx";
 import { State, Tokens } from "./state.tsx";
 import { Inbox, Outbox, useSaying } from "./talking.tsx";
@@ -50,6 +50,7 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
   const harnessed: Harnessed = { ...rest, ...(halted && { halted }), work: work.value ?? listed.work };
   const stand = standOf(harnessed, me.name, Date.now());
   const job = useJob(harnessed, stand);
+  const open = notYet(harnessed, Date.now());
   const { isSending, say } = useSaying(agent, [harnessOf(page.bundle), workOf(agent)]);
   const unread = unreadIn(talk.value?.messages ?? [], agent);
   const mayWork = me.role !== "read";
@@ -82,6 +83,11 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
           {harnessed.work.computer && <bdi>{harnessed.work.computer}</bdi>}
           <span>{harnessed.work.uses ? `${tokensOf(harnessed.work.uses).words} tokens today` : "Tokens of today are not known yet"}</span>
         </p>
+        {open && (
+          <Note>
+            <b>{name} has not stopped yet.</b> {open}.
+          </Note>
+        )}
         {stand.is === "itself" && (
           <Note>
             <b>{name} stopped by itself.</b> <bdi>{whyStopped(harnessed, Date.now())}</bdi>
@@ -118,7 +124,7 @@ type Says = (says: Saying) => Promise<boolean>;
 
 /** The one button that ends its work, or lets it go on. */
 function Halting({ stand, needsWord, isSending, onSay }: { stand: Stand; needsWord: boolean; isSending: boolean; onSay: Says }) {
-  if (stand.is === "stopping")
+  if (stand.is === "stopping" || stand.is === "closing")
     return (
       <button type="button" className="button line stops" disabled>
         <Sign name="stop" />
@@ -157,7 +163,7 @@ function Tools({ agent, stand, computer, decides, placing, onSay }: { agent: str
   const button = useRef<HTMLButtonElement>(null);
   const [isAsking, setAsking] = useState(false);
   const name = nameOf(agent);
-  const items = [...placing, ...(decides && stand.is !== "off" ? [{ id: "off", name: "Turn off", says: "Only somebody at its computer turns it on again", sign: "stop" as const, isLeading: true, does: () => setAsking(true) }] : [])];
+  const items = [...placing, ...(decides && !isOff(stand) ? [{ id: "off", name: "Turn off", says: "Only somebody at its computer turns it on again", sign: "stop" as const, isLeading: true, does: () => setAsking(true) }] : [])];
   return (
     <>
       <Star place={agent} />

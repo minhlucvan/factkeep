@@ -40,6 +40,11 @@ The container SHALL hold the image, read-only, and the one folder of the agent. 
 - **WHEN** one agent looks for the folder of another
 - **THEN** it does not find it
 
+#### Scenario: The next session
+- **GIVEN** a session that changed the settings in its home folder
+- **WHEN** the next one begins
+- **THEN** only what the bundle keeps is still there
+
 ### Requirement: All traffic goes through the proxy
 The container SHALL reach the network only through the proxy of the runner. The proxy MUST refuse a host that the settings of the computer do not name, and every private or local address, also if an allowed name leads there.
 
@@ -62,6 +67,11 @@ The container SHALL reach the network only through the proxy of the runner. The 
 - **WHEN** a person approves it and the computer has not allowed it
 - **THEN** that host is not reached, and `runner allow` shows it as new
 
+#### Scenario: Another host at the same address
+- **GIVEN** an allowed host that shares its address with others
+- **WHEN** the agent opens a connection to it and asks for another host inside
+- **THEN** the connection ends, and the log of the runner names both
+
 ### Requirement: The agent never holds a key
 The key for the model and the login for Factkeep SHALL be added by the proxy. They MUST NOT be in the container, in a message, in the live work or in a log. Over the proxy an agent SHALL reach only its own space, with its own login.
 
@@ -72,6 +82,10 @@ The key for the model and the login for Factkeep SHALL be added by the proxy. Th
 #### Scenario: The agent asks for another space
 - **WHEN** the agent asks the server for another space, or for a route other than `/mcp`
 - **THEN** the proxy refuses
+
+#### Scenario: The model would fetch or run something
+- **WHEN** the agent asks for another model, for a tool that the model runs by itself, or for a picture at an address
+- **THEN** the call goes to the model that the computer names, without that tool, and the one with the address is refused
 
 ### Requirement: The limit of the day is held outside
 Before each call to the model the proxy SHALL set aside the most tokens that it can use, and MUST refuse the call if the sum of the day would be over the limit. The count SHALL last through a new start of the runner.
@@ -90,6 +104,10 @@ Before each call to the model the proxy SHALL set aside the most tokens that it 
 - **GIVEN** an agent that used its limit today
 - **WHEN** the runner starts again on the same day
 - **THEN** the limit is still used up
+
+#### Scenario: One call is too large
+- **WHEN** a single call could use more than half of the limit of the day
+- **THEN** that call is refused, and the agent goes on with smaller ones
 
 #### Scenario: The model gives no count
 - **WHEN** an answer of the model comes without a count, or breaks off

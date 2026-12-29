@@ -64,11 +64,12 @@ END
 | Hosts that it may reach, by their exact names | `hosts = ["registry.npmjs.org"]` | none |
 | Processors, memory, processes | `processors`, `memory_mb`, `processes` | 2, 2048, 256 |
 | Size of its folder | `disk_mb` | 10240 |
+| Room that must stay free on the disk of this computer | `free_mb` | 5120 |
 | Tasks beside the questions to tools | `takes = "every task for it"` | it does no tasks |
 | Hours for one task or one message | `hours` | 4 |
 | Starts in a day | `per_day` | 50 |
 
-**Whoever may write to a host can send data there.** Name only hosts that you would trust with what the agent reads.
+**Whoever may write to a host can send data there.** Name only hosts that you would trust with what the agent reads. The host of the model is refused there: past the proxy, nobody would count its tokens.
 
 ### 4. Try the walls, then run
 
@@ -96,5 +97,6 @@ The limits can only be read there. They stand in the file on its computer. If a 
 
 - **What the agent does** stands in the `instructions` of its tool, not here. A person approves them with that bundle.
 - **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change `Containerfile` and `run`. `[pages.agents]` in `plugin.toml` names its page in the app.
+- **What stays between two sessions** is the folder of the work, and in the home folder only what `keeps` in `plugin.toml` names. All else in the home folder is empty at each start, so one bad session cannot change the settings of the next.
 - **A new version of `dsh`** is a new `package.json` with its lock file. That is a new version of the bundle, so both people say yes again.
 - **What it did** lies in the folder `boxes` beside your settings: `logs` with each session of the last 14 days, and `state/calls.jsonl` for each call and its tokens. No key stands there.

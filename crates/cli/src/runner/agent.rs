@@ -17,6 +17,7 @@ use super::harness::Harnessed;
 use super::rules::{Rules, Start, how_to_start};
 use super::script::{Ended, tail, watch};
 use super::shift::{self, Shift, Work};
+use super::staff::{self, Rests};
 use super::walls::Wall;
 use crate::problem::Problem;
 use crate::settings;
@@ -107,6 +108,19 @@ impl Agent {
                 "`{}` used its {limit} tokens for today: it goes on tomorrow in UTC, or with a larger `tokens_per_day`",
                 self.name
             )
+        })
+    }
+
+    /// Does what people ordered of it, and says why it must not start for anything now, if so.
+    pub fn is_held(&self) -> Result<Option<String>, Problem> {
+        let Some(boxed) = &self.boxed else { return Ok(None) };
+        let place = &boxed.place;
+        Ok(match staff::rests(&self.office, &self.name, &place.agent, &place.folder)? {
+            Rests::AtWork => Some("another runner on this computer has this agent at work".into()),
+            Rests::Not(why) => Some(why),
+            Rests::Yes(talk) => {
+                shift::halted(talk.as_ref(), &place.folder, &self.name).or_else(|| self.is_spent())
+            }
         })
     }
 
