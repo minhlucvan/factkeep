@@ -52,7 +52,7 @@ Each is done three times by each, so 36 runs. Three are too few to see a small d
 2. **One real run of job 4 with each,** to see what a run costs.
 3. **The rest,** inside the amount that the owner named for both together.
 
-**The amount:** a round took about 1 million tokens and 2 cents in the trial. At that rate, 36 runs cost about 0.70 USD, and it is a guess for the own agent. The proposal is to ask for **3 USD for both together.** Each agent gets half, as a limit of tokens at the dearest price, so it stops by itself before it can cost more. The key is typed by the owner. It goes into no file of this repository, no message and no command.
+**The amount:** a round took about 1 million tokens and 2 cents in the trial. At that rate, 36 runs cost about 0.70 USD, and it is a guess for the own agent. The proposal is to ask for **at most 6 USD for both together,** 3 for each, although about 1 is likely. The amount holds because of the way it is counted: one run may use 2 million tokens, which is 2.40 USD if each were the dearest one. A run begins only if that still fits into what is left of the 3 USD, and what it really cost is counted after it. The key is typed by the owner. It goes into no file of this repository, no message and no command.
 
 ## Then
 
