@@ -43,6 +43,7 @@ fn press(tab: &mut Tab, name: &str) {
 /// Scenario: web-pages: Nobody said where the pages go
 /// Scenario: web-pages: An agent suggests pages
 /// Scenario: web-pages: The words of a brief are changed
+/// Scenario: web-frame: What waits for an answer
 #[test]
 #[ignore = "it needs a browser"]
 fn pages_are_asked_for_without_a_place() {
@@ -76,6 +77,15 @@ fn pages_are_asked_for_without_a_place() {
     super::writing::can_be_read(&mut tab);
     let nothing = tab.post("/v1/store/get", &json!({"keys": [place], "at": "latest"}));
     assert_eq!(nothing["records"], json!([null]), "a page is there before anyone said yes");
+
+    // Whoever closes the window finds it among what waits in Today, and it opens again there.
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('.dialog')");
+    let row = "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.innerText.includes('writer would make 2 pages'))";
+    tab.until(&format!("{row}?.innerText.includes('Faro in May, with the train')"));
+    tab.run(&format!("{row}.querySelector('button').focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("{WINDOW}.includes('writer would make this')"));
 
     press(&mut tab, "Write these 2");
     tab.until("!document.querySelector('.dialog') && document.querySelector('.toast')?.innerText.includes('writer writes')");

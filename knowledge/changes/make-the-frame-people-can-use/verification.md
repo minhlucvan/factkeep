@@ -89,6 +89,17 @@ openspec validate --strict         Change 'make-the-frame-people-can-use' is val
 The first load was 162,964 bytes of 200,000. Later, yesterday, a task for today and "Not today" with its way back were pressed in the
 browser against that server.
 
+**Small changes together, what waits for an answer, and a task for a day.** The walk `day::small_changes_come_with_a_tick_each` was
+written after the code, so it has no red run for a missing part. Its first run was red because the walk counted wrong: the handbook of
+the builder waits in that shop too.
+
+```text
+assert!(day.contains("4 things wait for you"))   the page says: 5 things wait for you
+```
+
+The older walks `agents::someone_new_comes_in`, `agents::the_page_of_an_agent_begins_with_what_comes_next` and `what_others_wrote_does_nothing`
+were red, because they looked for the menu "New", for another name of the box for a task, and for the old list at `/artifacts`.
+
 ## Not run
 
 - `cargo xtask verify` as a whole, and the walks of others.
