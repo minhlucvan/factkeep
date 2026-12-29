@@ -63,6 +63,14 @@ test what_waits_for_it_and_where_it_is_from::sqlite ... FAILED
 test small_changes_come_together::sqlite ... FAILED
 ```
 
+`a_clock_ahead_or_behind_is_read` in `crates/server/src/api/reads/asked.rs`: an address with `offset=420` was refused, because its reader knew no number with a sign. The frame session met this against a real server. The file ran with its test in a small crate of its own, without the rest of the server.
+
+```text
+test api::reads::asked::tests::a_clock_ahead_or_behind_is_read ... FAILED
+  left: None
+ right: Some(Some(420))
+```
+
 **Over HTTP, MCP and the command line.** These tests were written beside the code, and compiled together with it for the first time. So their first red run mostly says what the tests got wrong. It also found real faults, before anything was changed for them:
 
 - `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.
