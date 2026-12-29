@@ -69,6 +69,10 @@
   color: var(--soft);
   font-size: 0.78125rem;
 }
+/* Grey letters on the grey of the chosen day are too faint. */
+.week [aria-pressed="true"] small {
+  color: inherit;
+}
 .week b {
   font-weight: 500;
 }

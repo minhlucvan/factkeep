@@ -96,6 +96,11 @@ The web app SHALL have one window to invite a person or an agent, and SHALL show
 - **WHEN** a person looks at the plugins
 - **THEN** its card says what it does and that it is connected, and its page says that a version waits
 
+#### Scenario: A plugin that stopped by itself
+- **GIVEN** a plugin that asks by itself, and whose last five questions failed
+- **WHEN** a person who may approve opens it in the settings
+- **THEN** it says why it stopped and how its last questions ended, and one press starts it again
+
 ### Requirement: One thing after the other
 Today SHALL lead a person through all that waits for them, one thing after the other, and SHALL show what a yes changes before it can be said. A yes MUST name the version that is shown.
 
@@ -138,6 +143,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a result that was made with a tip, and a person who refused that tip later
 - **WHEN** a person who may approve looks at Today
 - **THEN** the result stands there once with the name of the tip, and its page asks whether that version still holds
+
+#### Scenario: A value that nobody decided on
+- **GIVEN** twelve values that an agent proposed, and that nobody approved or refused
+- **WHEN** a person who may approve looks at Today
+- **THEN** one quiet line below what waits says that there are twelve, opens to all of them, and each is gone after a decision
 
 #### Scenario: The day before
 - **GIVEN** a day on which this person said yes and no, and a mandate accepted a change

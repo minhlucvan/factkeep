@@ -766,6 +766,9 @@ export type TipLine = {
   /** A newer version that waits for a person. */
   newer: { version: number; by: string | null; tip: Tip } | null;
 };
+/** The part of `GET /v1/inbox` that says which values nobody approved or refused: the oldest, and how many there are.
+ * Only who may approve is told. */
+export type Undecided = { person?: { facts: { key: string; version: number }[]; facts_total: number } };
 /** `GET /api/doubts`: results to look at again, each with the tip that its task used and that a person refused. */
 export type Doubt = { key: string; version: number; because: { key: string; version: number } };
 export type Doubts = { doubted: Doubt[] };
@@ -855,6 +858,12 @@ export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; r
 
 /** One tool of a plugin: what it answers, and the places whose pages it gets. */
 export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
+/** When a plugin asks by itself: each day at `at` in UTC, or when something in `scope` changed or got its yes. */
+export type PluginTrigger = { on: string; at?: string; scope?: string; question?: string };
+/** One question to a plugin, and how it ended. */
+export type PluginAsked = { task: string; title: string; asked_by: string; asked_at: string; stage: Stage; why?: string; refused?: boolean };
+/** What it asked by itself today, and why it does not any more. Only a new yes ends too many failures. */
+export type PluginAsks = { asked: number; most: number; last: PluginAsked[]; stopped: { by: "failures" | "day" | "depth"; why: string } | null };
 export type PluginVersion = {
   version: number;
   state: "approved" | "let_on" | "refused" | "waiting";
@@ -862,11 +871,11 @@ export type PluginVersion = {
   at: string;
   decided_by?: string;
   decided_at?: string;
-  bundle?: { name: string; version: string; tools: Record<string, PluginTool>; triggers: Record<string, unknown> };
+  bundle?: { name: string; version: string; tools: Record<string, PluginTool>; triggers: Record<string, PluginTrigger> };
   problem?: string;
 };
 /** `GET /v1/plugins`: the tools that the team added. The version that answers stands first, and then a newer one. */
-export type PluginLine = { key: string; versions: PluginVersion[]; problem?: string; answered: number; failed: number; open: number; last: { asked_by: string; asked_at: string }[]; seen: { by: string; at: string } | null };
+export type PluginLine = { key: string; versions: PluginVersion[]; problem?: string; answered: number; failed: number; open: number; last: PluginAsked[]; triggers?: Record<string, PluginAsks>; seen: { by: string; at: string } | null };
 export type PluginList = { plugins: PluginLine[] };
 
 /** `/v1/my-tasks`: the tasks of this person, each once. */

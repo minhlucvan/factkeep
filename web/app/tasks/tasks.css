@@ -336,6 +336,9 @@
   color: var(--soft);
   font-size: 0.84375rem;
 }
+.tl .asks-you {
+  color: inherit;
+}
 .tr {
   display: flex;
   flex: none;

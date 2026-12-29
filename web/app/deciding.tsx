@@ -5,6 +5,13 @@ import { Refusal } from "../client/wire.ts";
 import { useSpace, useTelling, useWords } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
+/** What a person reads stays there when a newer version comes, because a yes is for what was shown. The same version told
+ * again may replace it. */
+export function whatIsShown<One extends { version: number }>(before: One | undefined, now: One | undefined): { shown: One | undefined; isOlder: boolean } {
+  if (!before || !now || before.version === now.version) return { shown: now ?? before, isOlder: false };
+  return { shown: before, isOlder: true };
+}
+
 /** What a person writes in the box below something, if it is no question to an agent. `quote` has the words that a
  * comment is about, and `send` says whether it worked. */
 export type Pen = { what: "no" | "comment"; quote?: string; send: (words: string) => Promise<boolean>; onEnd: () => void };

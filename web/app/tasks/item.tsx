@@ -6,7 +6,7 @@ import { Avatar } from "../../design/controls.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { useGoing, useSpace } from "../using.tsx";
-import { isAgent, nameOf, plainTitle } from "../words.ts";
+import { askedIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
 import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, underOf, whereIs } from "./people.ts";
@@ -76,6 +76,7 @@ export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
   const way = useTaskWay({ line, onOpen });
   const stands = STANDS[whereIs(line)];
   const who = doerOf(line);
+  const asks = askedIn(line);
   const under = underOf(line, me.name, called, here);
   return (
     <li className="tl">
@@ -86,6 +87,11 @@ export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
             <Written words={line.title} />
           </b>
         </a>
+        {asks !== undefined && (
+          <small className="asks-you">
+            <Written words={asks} />
+          </small>
+        )}
         {under && (
           <small>
             <bdi>{under}</bdi>
@@ -105,7 +111,7 @@ export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
           onChoose={(to) => void acts.move(line, to)}
           trigger={
             <button type="button" className={`tag tone-${stands.tone}`}>
-              {stands.words}
+              {asks === undefined ? stands.words : "Waits for an answer"}
             </button>
           }
         />

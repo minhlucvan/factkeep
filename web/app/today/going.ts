@@ -1,4 +1,4 @@
-import type { AgentAsks, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
@@ -23,6 +23,14 @@ export function allThatWaits(day: Today, decides: boolean, few: Few<Both | Waits
 export const doubtsBeside = (doubted: readonly Doubt[], things: readonly OneThing[]): Doubt[] =>
   doubted.filter(({ key, version }) => !things.some((thing) => thing.is === "yes" && thing.one.key === key && thing.one.version === version));
 
+/** The values that nobody said yes or no to, without those that stand above for another reason. */
+export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number } {
+  const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => (thing.is === "yes" ? [thing.one.key] : []))]);
+  const all = person?.facts ?? [];
+  const list = all.filter(({ key }) => !above.has(key));
+  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length) };
+}
+
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on
  * a page of their own, where all that they allow stands. */
 export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps";
@@ -46,13 +54,6 @@ export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said 
 export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {
   const place = ids.indexOf(at);
   return [...ids.slice(place + 1), ...ids.slice(0, place)].find((id) => !chosen.has(id));
-}
-
-/** What a person reads stays there when a newer version comes, because a yes is for what was shown. The same version told
- * again may replace it. */
-export function whatIsShown<One extends { version: number }>(before: One | undefined, now: One | undefined): { shown: One | undefined; isOlder: boolean } {
-  if (!before || !now || before.version === now.version) return { shown: now ?? before, isOlder: false };
-  return { shown: before, isOlder: true };
 }
 
 const words = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", how);
