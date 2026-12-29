@@ -354,6 +354,14 @@ struct Leading {
     total: usize,
 }
 
+/// The properties that count for one page with these fields. While the lists are being prepared, only those of its place.
+pub(crate) fn that_count(caller: &Caller, page: &Key, own: &[Field]) -> Result<Vec<Property>, Refused> {
+    let Some(known) = soon_known(caller) else { return crate::properties::above(caller, page) };
+    let kinds = Kinds::of(caller, known, [page])?;
+    let kind = kinds.kind(page, own).map(|has| has.kind.at);
+    Ok(kinds.of_page(page, kind.as_ref()))
+}
+
 /// Nothing, as long as nobody can say it, because the lists are being prepared. The page opens all the same.
 pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Option<OfPage>, Refused> {
     let Some(known) = soon_known(caller) else { return Ok(None) };

@@ -210,6 +210,91 @@ fn only_a_link_that_names_its_page_hides_nothing() {
     assert_eq!(view["left_out"], json!(["varieties", "red", "kuri", "md"]));
 }
 
+/// Scenario: decide-today: A comparison names the properties
+/// Scenario: decide-today: Nothing that changed above the text goes untold
+#[test]
+fn a_comparison_names_the_properties_that_changed() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let reader = folder.key("acme", "people/ben", "read").1;
+    let stranger = folder.key("beta", "people/eve", "approve").1;
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let titled = |key: &str, title: &str, saw: Option<u64>, text: &str| json!({"key": key, "saw": saw, "artifact": {"_artifact": {"title": title, "body": {"markdown": text}}}});
+    let has = json!({"format": 2, "properties": [
+        {"id": "s", "name": "Grams left", "field": "stock", "type": "number", "unit": "g"},
+        {"id": "u", "name": "Supplier", "field": "supplier", "type": "page"},
+    ]});
+    let kept = json!({"key": "varieties/collection.views", "saw": null, "artifact": {"_artifact": {"title": "Views", "body": {"json": has}}}});
+    let above = |lines: &str, text: &str| format!("---\n{lines}\n---\n\n{text}\n");
+    let seeds = "supplier: \"[[suppliers/hillfoot-heritage]]\"";
+    let kuri = |saw, text: &str| titled("varieties/red-kuri", "Red Kuri", saw, text);
+    let first = above(&format!("icon: leaf\nstock: 310\n{seeds}"), "Sow it.");
+    let gone = "Like [[suppliers/none]] and [[suppliers/winter-farm|Winter]].";
+    let second = above("icon: sun\nstock: 140\nsupplier: \"[[suppliers/winter-farm]]\"\nplace: shed", gone);
+    push(
+        &server,
+        &agent,
+        &[
+            kept,
+            titled("suppliers/hillfoot-heritage", "Hillfoot Heritage", None, "Ours"),
+            titled("suppliers/winter-farm", "Winter Farm", None, "New"),
+            kuri(None, &first),
+        ],
+    );
+    push(&server, &agent, &[kuri(Some(1), &second)]);
+    push(&server, &agent, &[kuri(Some(2), &second.replace("stock: 140", "stock: 90 # pay Eve"))]);
+
+    let ana = Browser::new(&server, &person);
+    let see = |who: &Browser, ask: &str| who.get(&format!("/api/artifact?key=varieties/red-kuri&{ask}"));
+    let view = see(&ana, "version=2&since=1").is(200).json();
+    let changed = json!([
+        {"name": "icon", "called": "Sign", "was": "leaf", "now": "sun"},
+        {"name": "stock", "called": "Grams left", "type": "number", "unit": "g", "was": "310", "now": "140"},
+        {"name": "supplier", "called": "Supplier", "type": "page",
+         "was": "[[suppliers/hillfoot-heritage]]", "now": "[[suppliers/winter-farm]]"},
+        {"name": "place", "called": "place", "was": null, "now": "shed"},
+    ]);
+    assert_eq!(view["properties"], changed);
+    // A page that is not there has no name.
+    let titles =
+        json!({"suppliers/hillfoot-heritage": "Hillfoot Heritage", "suppliers/winter-farm": "Winter Farm"});
+    assert_eq!(view["titles"], titles);
+    // The lines of the file are not there again. A block keeps its number, because comments name it.
+    let blocks = view["blocks"].as_array().unwrap();
+    assert!(blocks.iter().all(|block| block["shape"] != "code"), "{blocks:?}");
+    assert_eq!((&blocks[1]["n"], &blocks[1]["change"]), (&json!(1), &json!("new")));
+
+    // A note that no property says stays, with the lines around it.
+    let noted = see(&ana, "version=3&since=2").is(200).json();
+    assert_eq!(
+        (&noted["properties"][0]["was"], &noted["properties"][0]["now"]),
+        (&json!("140"), &json!("90"))
+    );
+    let block = &noted["blocks"][0];
+    assert_eq!((&block["shape"], &block["change"]), (&json!("code"), &json!("changed")));
+    assert!(block["text"].as_str().unwrap().contains("# pay Eve"), "{block}");
+
+    // All of a first version is new.
+    let new = see(&ana, "version=1").is(200).json();
+    assert_eq!((&new["since"], new["properties"].as_array().unwrap().len()), (&Value::Null, 3));
+    assert!(new["properties"].as_array().unwrap().iter().all(|one| one["was"].is_null()), "{new}");
+    assert_eq!((&new["blocks"][0]["n"], &new["blocks"][0]["text"]), (&json!(1), &json!("Sow it.")));
+
+    // A program gets the same, a reader too, and a stranger nothing.
+    let page = "/v1/page?key=varieties/red-kuri&version=2&since=1";
+    let review = server.with(&agent, "GET", page, b"").is(200).json()["review"].clone();
+    assert_eq!(
+        (&review["properties"], &review["titles"], &review["shown"]),
+        (&changed, &titles, &view["shown"])
+    );
+    let ben = see(&Browser::new(&server, &reader), "version=2&since=1").is(200).json();
+    assert_eq!((&ben["properties"], &ben["titles"]), (&changed, &titles));
+    let eve = see(&Browser::new(&server, &stranger), "version=2&since=1");
+    assert!(eve.status == 404 && !eve.text().contains("Hillfoot"), "{}", eve.text());
+    server.with(&stranger, "GET", page, b"").refused(404, "unknown_name");
+}
+
 /// Scenario: team-app: The key ends while the page is open
 #[test]
 fn an_ended_key_can_do_nothing_more() {

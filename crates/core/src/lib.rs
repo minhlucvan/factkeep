@@ -52,8 +52,8 @@ mod walls;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, PageChange, Problem, Shape, Spot, Stand, Standing, Style,
-    about, approval, artifacts, blocks, by_a_person, find, is_all_their_own, left_out, left_out_but, number,
-    page_changes, problems, standing, that_stand, verdicts, weight,
+    about, approval, artifacts, blocks, by_a_person, find, has_fields_above, is_all_their_own, left_out,
+    left_out_but, number, page_changes, problems, standing, that_stand, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use collections::{
@@ -66,8 +66,8 @@ pub use editing::{
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
-    Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
-    with_fields_of,
+    Field, FieldChange, FieldValue, Said, Unwritten, beside_fields, field_changes, fields, fits,
+    is_same_value, said_of, with_field, with_fields_of,
 };
 pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};

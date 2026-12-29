@@ -172,6 +172,12 @@ pub(super) fn fields_above(markdown: &str) -> (Option<&str>, &str) {
     (Some(fields).filter(|fields| !fields.trim().is_empty()), &markdown[at.end..])
 }
 
+/// Whether the first block of this body is the fields above its text.
+#[must_use]
+pub fn has_fields_above(body: &Body) -> bool {
+    matches!(body, Body::Markdown(text) if fields_above(text).0.is_some())
+}
+
 /// The number that a list item is written with.
 pub(super) fn item_number(item: &str) -> &str {
     let end = item.find(|c: char| !c.is_ascii_digit()).unwrap_or(item.len());

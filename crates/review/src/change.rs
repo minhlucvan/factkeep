@@ -30,6 +30,26 @@ const PATIENCE: Duration = Duration::from_secs(1);
 /// Above this many bytes, words are not compared.
 const LONG: usize = 40_000;
 
+/// What differs between two documents. The fields above a text are compared only with those of the other, and always come
+/// first, in one line.
+pub fn lines_apart((old, had): (&[Block], bool), (new, has): (&[Block], bool)) -> Vec<Line> {
+    let first = match (had, has) {
+        (true, true) if old[0] == new[0] => Some(Line::Same { old: 0, new: 0 }),
+        (true, true) => Some(Line::Changed { old: 0, new: 0 }),
+        (true, false) => Some(Line::Gone(0)),
+        (false, true) => Some(Line::New(0)),
+        (false, false) => None,
+    };
+    let (before, after) = (usize::from(had), usize::from(has));
+    let rest = lines(&old[before..], &new[after..]).into_iter().map(|line| match line {
+        Line::Same { old, new } => Line::Same { old: old + before, new: new + after },
+        Line::Changed { old, new } => Line::Changed { old: old + before, new: new + after },
+        Line::Gone(old) => Line::Gone(old + before),
+        Line::New(new) => Line::New(new + after),
+    });
+    first.into_iter().chain(rest).collect()
+}
+
 pub fn lines(old: &[Block], new: &[Block]) -> Vec<Line> {
     let deadline = Instant::now() + PATIENCE;
     let (before, after) = (names(old), names(new));
@@ -439,6 +459,18 @@ mod tests {
 
     fn compare(old: &str, new: &str) -> Vec<Line> {
         lines(&blocks(&Body::Markdown(old.into())), &blocks(&Body::Markdown(new.into())))
+    }
+
+    /// Lines that go from above the text into the text are gone there and new here.
+    #[test]
+    fn the_fields_above_a_text_are_compared_apart() {
+        let blocks = |text: &str| factkeep_core::blocks(&Body::Markdown(text.into()));
+        let (old, new) = (blocks("---\na: 1\n---\n\nText.\n"), blocks("Text.\n\n```\na: 1\n```\n"));
+        let wanted = [Line::Gone(0), Line::Same { old: 1, new: 0 }, Line::New(1)];
+        assert_eq!(lines_apart((&old, true), (&new, false)), wanted);
+        let back = [Line::New(0), Line::Same { old: 0, new: 1 }, Line::Gone(1)];
+        assert_eq!(lines_apart((&new, false), (&old, true)), back);
+        assert_eq!(lines_apart((&old, true), (&old, true))[0], Line::Same { old: 0, new: 0 });
     }
 
     #[test]

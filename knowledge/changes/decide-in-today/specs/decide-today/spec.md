@@ -213,6 +213,22 @@ Before a yes, a page SHALL list the words of its source that it does not show. T
 - **WHEN** a person reads the page before a yes
 - **THEN** the words of each such address are listed as not shown
 
+### Requirement: A comparison names what changed as the page does
+
+A comparison of two versions of a page SHALL list each property that changed with the name that its page shows, what it was and what it is, and with its kind and its unit if somebody described them. It SHALL give the title of each page that the two versions link to, and none for a page that is not there or that the reader may not see. The lines above the text SHALL NOT be among the blocks then, unless something changed there that no property says. Then they MUST be. What a yes covers stays the same.
+
+#### Scenario: A comparison names the properties
+
+- **GIVEN** a variety whose stock went from 310 to 140 and whose supplier is another one
+- **WHEN** a person or an agent compares the two versions
+- **THEN** the answer has "Grams left" with 310, 140 and "g", and "Supplier" with both links and the titles of both pages
+- **AND** no block has the lines of the file, and the other blocks keep their numbers
+
+#### Scenario: Nothing that changed above the text goes untold
+
+- **WHEN** a comment, a note behind a value, the order of the lines, the way a value is written, or a line that is no property changed above the text
+- **THEN** the comparison has the lines above the text as a block, with what changed in them, and the properties too
+
 ### Requirement: A yes covers what moved below only if it was seen
 
 A page that is out of date SHALL get a yes only together with what changed below it, old and new, beside its text. That yes SHALL also say that the page is still right, for exactly the versions that the person was shown and for no others. The program MUST NOT say on its own that a page is up to date.

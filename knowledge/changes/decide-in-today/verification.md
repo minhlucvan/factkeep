@@ -173,6 +173,10 @@ Green: the small crates together, 2476 passed, 0 failed, 772 ignored. The app: 8
 
 **A link that names its page is no hidden word.** Somebody who had never seen the app was told "The source of this text holds words that are not shown: varieties little gem md". Red in the rules: `a_link_that_names_its_page_hides_nothing`, `left: ["varieties", "little", "gem", "md"], right: []`. The guard, red with "any page will do" in the server: `only_a_link_that_names_its_page_hides_nothing`, `[Little Gem](../varieties/red-kuri.md)`, `left: [], right: ["varieties", "red", "kuri", "md"]`. Both green with the rule. The test also holds a page that is not there, two pages with one name, a page of another workspace, and more words in the address after `?`, after `#` and in a folder that `..` leaves again.
 
+**A comparison names the properties.** The person who had never seen the app read "stock: 310" where the page says "Grams left". Red with the names left out: `a_comparison_names_the_properties_that_changed`, `left: Null, right: Array [Object {"called": String("Sign"), …`. Green with them, for the app and for `GET /v1/page`, for a reader too, and a stranger gets nothing. `what_no_property_says_is_not_all` holds eleven ways to change the lines above a text without a property that says it. It was written with the code, so the rule was switched off afterwards: `"a: 1\n" to "# pay Eve\na: 1\n"` failed there, and on the server the changed lines were missing, `left: (String("paragraph"), Null), right: (String("code"), String("changed"))`.
+
+The sample of a real answer in `web/client/shapes.test.ts` found one more: a new page with an empty property, `left:`, still showed the lines of the file. A property without a value that comes or goes is told now.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag

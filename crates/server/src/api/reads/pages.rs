@@ -7,7 +7,7 @@ use axum::extract::{RawQuery, Request, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
-use factkeep_review::{ArtifactShown, FileShown, Form, Home, Saved};
+use factkeep_review::{FileShown, Form, Home, Saved};
 use factkeep_team::shapes::{Outbox, ValueAsk, ValueStory, address};
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -22,6 +22,7 @@ use crate::api::reads::on;
 use crate::api::unknown;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
+use crate::comparing::{Compared, named};
 use crate::editor::{self, Opened, TRIES, Versions};
 use crate::favourites::{self, Favourites};
 use crate::refused::Refused;
@@ -199,7 +200,7 @@ pub(crate) struct PageRead {
     /// The text, if the page is in Markdown.
     text: Option<PageText>,
     /// What a person needs to judge this version.
-    review: ArtifactShown,
+    review: Compared,
 }
 
 /// A page in Markdown, open to be read and changed.
@@ -242,6 +243,7 @@ pub(crate) async fn page(
             } else {
                 None
             };
+            let review = named(caller, review)?;
             return Ok(PageRead { page: stands, version, newest, text, review });
         }
         Err(Refused::busy("many people change this page at this moment: read it again"))

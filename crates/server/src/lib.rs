@@ -10,6 +10,7 @@ mod asking;
 mod body;
 mod caller;
 mod collection;
+mod comparing;
 mod day;
 mod door;
 mod editor;
