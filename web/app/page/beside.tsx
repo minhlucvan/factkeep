@@ -15,6 +15,7 @@ import { CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
 import { calling } from "./calling.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
+import { firstKeys, type Typed } from "./first-keys.ts";
 import { usePolicy } from "./holding.tsx";
 import { useJudged } from "./judged.tsx";
 import { useOfWork } from "./of-work.tsx";
@@ -34,12 +35,12 @@ export function PageBeside({ place }: { place: string }) {
   useLooked(place, page && !waits && !page.trashed ? page.version : undefined, isFresh ? upto : undefined);
   const part = useRef<HTMLElement>(null);
   /** Somebody made it a moment ago, and it has no title yet. */
-  const [isBegun, setBegun] = useState(false);
+  const [begun, setBegun] = useState<Typed>();
   // Whoever opened it goes on in it, and is back at the row after it. An address that opens it takes no keyboard.
   useLayoutEffect(() => {
     const [aside, back] = [part.current, opener.now];
     opener.now = undefined;
-    if (wasBegun(place)) setBegun(true);
+    if (wasBegun(place)) setBegun(firstKeys.take());
     else if (back) aside?.focus({ preventScroll: true });
     return () => {
       if (!aside?.contains(document.activeElement)) return;
@@ -63,8 +64,8 @@ export function PageBeside({ place }: { place: string }) {
         </a>
         <SignButton sign="close" name="Close" onClick={close} />
       </div>
-      {isBegun ? (
-        <FirstTitle place={place} version={page?.version} onDone={() => part.current?.querySelector<HTMLElement>(`[aria-label="Properties"] button`)?.focus()} />
+      {begun ? (
+        <FirstTitle place={place} typed={begun} version={page?.version} onDone={() => part.current?.querySelector<HTMLElement>(`[aria-label="Properties"] button`)?.focus()} />
       ) : (
         <h2 className="name">
           <bdi>{title}</bdi>
@@ -78,11 +79,12 @@ export function PageBeside({ place }: { place: string }) {
 /** So long nobody typed a letter, before the title is saved. */
 const PAUSE = 600;
 
-/** The title of a page that was made a moment ago. It is there before the page has come, so that no letter is lost. */
-function FirstTitle({ place, version, onDone }: { place: string; version: number | undefined; onDone: () => void }) {
+/** The title of a page that was made a moment ago. It is there before the page has come, and `typed` is what
+ * was written before that, so that no letter is lost. */
+function FirstTitle({ place, typed, version, onDone }: { place: string; typed: Typed; version: number | undefined; onDone: () => void }) {
   const space = useSpace();
   const { tell } = useTelling();
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(() => typed.words.split("\n")[0] ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
   const [title] = useState(() =>
     calling(
@@ -95,7 +97,14 @@ function FirstTitle({ place, version, onDone }: { place: string; version: number
       (why) => tell(whyOf(why)),
     ),
   );
-  useLayoutEffect(() => box.current?.focus({ preventScroll: true }), []);
+  const start = useRef(words);
+  useLayoutEffect(() => {
+    title.type(start.current);
+    // Whoever went on to something else meanwhile keeps the keyboard there.
+    if (!typed.isHere) return;
+    box.current?.focus({ preventScroll: true });
+    box.current?.setSelectionRange(start.current.length, start.current.length);
+  }, [title, typed]);
   useEffect(() => {
     if (version !== undefined) title.stands(version);
     const timer = setTimeout(title.now, PAUSE);
