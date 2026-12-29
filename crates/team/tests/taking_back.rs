@@ -14,6 +14,7 @@ use factkeep_team::shapes::{
     TookBack, Waiting, WaitingAsk, Who,
 };
 use factkeep_team::{Error, Team, is_approved};
+use serde_json::json;
 
 over_both! {
     a_changed_page_waits
@@ -34,6 +35,10 @@ over_both! {
     the_view_of_an_earlier_day
     two_proposed_pages_that_nobody_approved
     a_new_team_says_the_same
+    a_no_to_a_change_outside_a_task
+    the_agent_hands_in_something_better
+    a_no_that_opened_a_task_again
+    an_agent_wrote_down_a_tip
 }
 
 fn page<S: Store>(world: &World<S>, who: &Who, name: &str, saw: Option<u64>, text: &str) {
@@ -389,4 +394,96 @@ fn a_new_team_says_the_same<S: Store>(world: World<S>) {
     let day = |team: &Team<S>| block_on(team.whole_day(&ana(), &SeenBy::default())).unwrap();
     let fresh = Team::new(Arc::clone(&world.store), world.clock.clone());
     assert_eq!(day(&world.team), day(&fresh));
+}
+
+/// What the inbox tells an agent of the no of a person.
+fn told<S: Store>(world: &World<S>, name: &str) -> Vec<(String, u64, String, String)> {
+    let inbox = block_on(world.team.inbox(&agent(name))).unwrap();
+    let one =
+        |no: factkeep_team::shapes::SaidNo| (no.what.key.to_string(), no.what.version.0, no.by, no.words);
+    inbox.refused.into_iter().map(one).collect()
+}
+
+fn no_to_the_launch() -> Vec<(String, u64, String, String)> {
+    vec![("shop/launch".into(), 2, "people/ana".into(), "June is missing".into())]
+}
+
+/// Scenario: decide-today: A no to a change outside a task
+fn a_no_to_a_change_outside_a_task<S: Store>(world: World<S>) {
+    page(&world, &agent("writer"), "shop/launch", None, "In May");
+    decide(&world, &ana(), &at("shop/launch", 1), Act::Approve).unwrap();
+    page(&world, &agent("writer"), "shop/launch", Some(1), "In July");
+    assert_eq!(told(&world, "writer"), [], "nobody said anything yet");
+    decide(&world, &ana(), &at("shop/launch", 2), Act::Refuse).unwrap();
+    assert_eq!(told(&world, "writer"), no_to_the_launch());
+    assert_eq!(told(&world, "reader"), [], "it is not for another agent");
+    let inbox = block_on(world.team.inbox(&agent("writer"))).unwrap();
+    assert_eq!((inbox.ready_total, inbox.holds.len()), (0, 0), "it is no task");
+    let fresh = Team::new(Arc::clone(&world.store), world.clock.clone());
+    assert_eq!(block_on(fresh.inbox(&agent("writer"))).unwrap().refused, inbox.refused);
+}
+
+/// Scenario: decide-today: The agent hands in something better
+fn the_agent_hands_in_something_better<S: Store>(world: World<S>) {
+    let refused = || {
+        let of = at("shop/launch", 2);
+        decide(&world, &ana(), &of, Act::Refuse).unwrap().at.version.0
+    };
+    page(&world, &agent("writer"), "shop/launch", None, "In May");
+    page(&world, &agent("writer"), "shop/launch", Some(1), "In July");
+    let no = refused();
+    back(&world, &ana(), &key("shop/launch"), no).unwrap();
+    assert_eq!(told(&world, "writer"), [], "the no was taken back");
+    refused();
+    assert_eq!(told(&world, "writer"), no_to_the_launch());
+    world.later(7 * 24 * 60 - 1);
+    assert_eq!(told(&world, "writer"), no_to_the_launch());
+    world.later(2);
+    assert_eq!(told(&world, "writer"), [], "a week is over");
+    page(&world, &agent("writer"), "shop/launch", Some(2), "In June");
+    decide(&world, &ana(), &at("shop/launch", 3), Act::Refuse).unwrap();
+    assert_eq!(told(&world, "writer").len(), 1);
+    page(&world, &agent("writer"), "shop/launch", Some(3), "In June, on the 3rd");
+    assert_eq!(told(&world, "writer"), [], "there is something newer");
+    // Another run of the same agent, that did nothing before, hears of the newest and how many there are.
+    for at in 0..22 {
+        page(&world, &agent("writer"), &format!("shop/n{at}"), None, "Tea");
+        decide(&world, &ana(), &common::at(&format!("shop/n{at}"), 1), Act::Refuse).unwrap();
+    }
+    let other = who("agents/writer", Role::Work, "another run");
+    let inbox = block_on(world.team.inbox(&other)).unwrap();
+    assert_eq!((inbox.refused.len(), inbox.refused_total), (20, 22));
+    assert_eq!(inbox.refused[0].what, common::at("shop/n21", 1));
+}
+
+/// Scenario: decide-today: A no that opened a task again
+fn a_no_that_opened_a_task_again<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let decided = decide(&world, &ana(), &draft, Act::Refuse).unwrap();
+    assert_eq!(decided.opened_tasks, tasks[..1]);
+    let inbox = block_on(world.team.inbox(&agent("writer"))).unwrap();
+    assert_eq!((inbox.ready_total, inbox.refused), (1, Vec::new()));
+}
+
+/// Scenario: decide-today: An agent wrote down a tip
+fn an_agent_wrote_down_a_tip<S: Store>(world: World<S>) {
+    // More older proposals than are listed, so the list alone does not tell of the tip.
+    for at in 0..25 {
+        let price =
+            factkeep_contract::Fact::new(json!(at), factkeep_contract::Kind::Asserted, Status::Proposed);
+        world.put(&format!("prices/{at}"), price);
+    }
+    let tips = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap().tips_total;
+    assert_eq!(tips(), 0);
+    let tip = json!({"title": "Ask", "when": "A price", "do": "Look twice", "why": "It was wrong once",
+        "ends_if": "It is right ten times"});
+    let tip =
+        factkeep_team::shapes::Made { key: key("shop/tips/ask"), saw: None, artifact: json!({"_tip": tip}) };
+    world.push(&agent("writer"), &Push { artifacts: vec![tip], ..nothing(None) }).unwrap();
+    assert_eq!((tips(), waits(&world).len()), (1, 0));
+    let person = block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
+    assert_eq!((person.facts.len(), person.facts_total), (20, 26));
+    assert!(person.facts.iter().all(|one| one.key != key("shop/tips/ask")));
+    decide(&world, &ana(), &at("shop/tips/ask", 1), Act::Approve).unwrap();
+    assert_eq!(tips(), 0);
 }

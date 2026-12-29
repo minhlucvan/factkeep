@@ -55,7 +55,7 @@ const samples = /* samples */ {
     "history": [
       { "version": 1, "fr\u006fm": 1, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } }
     ],
-    "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
+    "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "below": [], "rests_on": [],
     "upto": 1
   },
   "reviewed": {

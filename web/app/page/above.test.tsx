@@ -172,3 +172,23 @@ test("what moved under a page is called by its title", () => {
   // Nobody says what it is called if this person may not read it, or if the answer is not here yet.
   expect(plain(drawn({ page: moved }))).toContain("Black krim, which it rests on, has changed.");
 });
+
+// Scenario: decide-today: A corrected page that is out of date gets its yes
+test("a page that is out of date gets its yes beside what changed below it", () => {
+  const below = [{ key: "prices/milk", used: 1, version: 2, was: 1.2, now: 1.5, by: { person: "people/ben" }, at: null }];
+  const moved = [{ key: "prices/milk", version: 2 }];
+  const old = { ...review, moved: ["prices/milk"] } as unknown as Reviewed;
+  const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
+  // As it was approved, corrected since, and never approved.
+  for (const [one, name] of [[page({ approved: yes, moved, below }), "Still right"], [page({ moved, below }), "Yes, take it"], [never({ moved, below }), "Yes, take it"]] as const) {
+    const html = drawn({ page: one, review: { ...old, version: one.version } });
+    expect(plain(html)).toMatch(/Milk was: 1\.2 now: 1\.5/);
+    expect(button(html, name), name).not.toContain("disabled");
+    // Scenario: decide-today: What moved is not on the screen yet
+    expect(button(drawn({ page: one, review: old, hasBelow: false }), name), name).toContain("disabled");
+    expect(button(drawn({ page: one, review: old, isSeen: false }), name), name).toContain("disabled");
+  }
+  expect(plain(drawn({ page: never({ moved, below }), review: old }))).toContain("Your yes also says that this page is still right with what changed below it.");
+  // What moved further down has to be mended there first.
+  expect(plain(drawn({ page: never(), review: old, isReady: false }))).toContain("It can be approved when what it rests on is up to date.");
+});

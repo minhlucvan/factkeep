@@ -128,6 +128,11 @@ pub struct DecidePage {
     /// the newest and nothing that was shown has changed. Send it if a person decides on what they see.
     #[serde(default)]
     pub shown: Option<String>,
+    /// Only with a yes to a page that is out of date: what moved below it, each at the version that was shown, as
+    /// `moved` of the page says. The yes then also says that the page is still right. It is refused if anything else
+    /// moved. Without it, such a page stays out of date.
+    #[serde(default)]
+    pub moved: Option<Vec<Dependency>>,
     /// Where a draft goes with this yes. Without it, where its agent suggested.
     #[serde(default)]
     pub place: Option<Key>,

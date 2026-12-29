@@ -76,6 +76,59 @@ test api::reads::asked::tests::a_clock_ahead_or_behind_is_read ... FAILED
 - `mandates::a_mandate_goes_on_when_the_file_of_keys_is_updated`, `kept::what_an_older_program_kept_leads_on` and `keys::tests::a_file_of_format_9_keeps_its_keys_and_their_rights`: the file of the keys has format 11 now, with a table for what someone put aside. The three tests make a file of before and expect the new number.
 - `cargo xtask check`, "page links": the reach of a yes and a day that is over went by the address of a link, which another page can have after a move. Both now ask which page is meant, and `a_changed_page_waits` moves the page.
 
+**A no, a tip and what moved below.** `cargo test -p factkeep-team --no-fail-fast --test taking_back`, with the shapes there and always empty:
+
+```text
+test a_no_to_a_change_outside_a_task::memory ... FAILED
+test a_no_to_a_change_outside_a_task::sqlite ... FAILED
+test the_agent_hands_in_something_better::memory ... FAILED
+test the_agent_hands_in_something_better::sqlite ... FAILED
+test an_agent_wrote_down_a_tip::memory ... FAILED
+test an_agent_wrote_down_a_tip::sqlite ... FAILED
+test result: FAILED. 38 passed; 6 failed; 22 ignored; 0 measured; 0 filtered out
+```
+
+`a_no_that_opened_a_task_again` was green from the start. With its rule switched off by hand, it was red over both stores.
+
+The test for the tip first had 25 older pages, and passed for a wrong reason: a tip counts among the plain facts. The list has only the 20 oldest of them, so a new tip was lost behind them. The test now has 25 older facts and says that the list does not have the tip.
+
+`cargo test -p factkeep-core renewed`, for words that say the new value already:
+
+```text
+test renewed::tests::words_that_say_the_new_value_already_are_right ... FAILED
+  left: "unclear"
+ right: "same"
+```
+
+`vitest run --root web`, for the app:
+
+```text
+FAIL  app/page/below.test.tsx [ app/page/below.test.tsx ]
+Error: Cannot find module './below.tsx'
+FAIL  app/today/going.test.ts > values that nobody decided on are counted without those that stand above
+FAIL  app/page/above.test.tsx > a page that is out of date gets its yes beside what changed below it
+AssertionError: expected 'Out of date. Milk, which it rests on,…' to match /Milk was: 1\.2 now: 1\.5/
+```
+
+With the server's part of 1.9 switched off by hand, `holds` over HTTP:
+
+```text
+test holds::a_yes_covers_what_moved_below_as_it_was_shown ... FAILED
+test holds::a_yes_without_what_was_seen_leaves_the_sign ... FAILED
+  left: Array [Object {"key": String("prices/milk"), "version": Number(2)}]
+ right: Array []
+test holds::a_first_yes_covers_what_moved_too ... FAILED
+  left: 409
+ right: 200
+test holds::what_changed_after_the_screen_is_not_covered ... FAILED
+  left: (409, "conflict")
+ right: (409, "not_right")
+test holds::a_page_between_has_to_be_right_first ... FAILED
+test result: FAILED. 17 passed; 5 failed
+```
+
+The first of them also expected a wrong code for someone of another space, and that was corrected in the test.
+
 ## Green
 
 - `cargo test -p factkeep-team --test taking_back`: 30 passed, 0 failed, over memory and SQLite.
@@ -90,6 +143,15 @@ test api::reads::asked::tests::a_clock_ahead_or_behind_is_read ... FAILED
 - `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` passed with `docs/openapi.json` written, and the file was put back.
 
 Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed.
+
+**The three faults of the played stories (1.9 to 1.11), joined with the other parts.**
+
+- `cargo test -p factkeep-server -p factkeep`, in parts beside each other: 1048 passed, 3 failed, 183 ignored. One was a mistake in a test of 1.9 (a space that is not there). The other two compare `docs/openapi.json`, as below.
+- After that, `holds`, `taking_back`, `index` and `kept` alone: 43 passed, 0 failed.
+- The app: 831 passed, and its types are clean.
+- The small crates: 2470 passed, 2 failed, and neither comes from this change. `each_code_is_explained` misses `does_not_fit` in `docs/manual/errors.md`. `a_file_has_its_kind_and_no_other_name_gives_one` stops at `beside-yes`, a built file so small that packing makes it larger.
+- With `docs/openapi.json` written for one run, `it_is_the_stored_one` and `described::a_program_without_a_key_reads_it` were green, and the file was put back. Clippy is clean on the whole workspace.
+- By hand in the real program: a page with two changes below it showed both, old and new. The price changed again while it was open, and the yes went off until the person had read it. After the yes, the sign was gone. A tip beside 26 older values was named in Today.
 
 ## Not run
 

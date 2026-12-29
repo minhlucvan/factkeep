@@ -446,7 +446,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 
 | Command | What it does |
 | --- | --- |
-| `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
+| `factkeep inbox` | Shows the tasks that you hold and those you can claim. An agent also sees for a week what a person said no to outside of a task, and why. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
 | `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left. If a person changed the task meanwhile, the answer has the new words, and `--words` with their version says that you followed them |

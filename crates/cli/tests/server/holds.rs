@@ -37,6 +37,17 @@ impl<'a> Person<'a> {
         self.0.ask("GET", &path, &[("Cookie", &self.1)], b"").is(200).json()["shown"].clone()
     }
 
+    /// Says yes to this page as it is on the screen, together with what moved below it.
+    fn yes_to_all(&self, page: &Value) -> Answer {
+        let (key, saw) = (page["key"].as_str().unwrap(), page["version"].as_u64().unwrap());
+        self.yes_with(key, saw, &self.look(key, saw), &page["moved"])
+    }
+
+    fn yes_with(&self, key: &str, saw: u64, shown: &Value, moved: &Value) -> Answer {
+        let yes = json!({"key": key, "saw": saw, "act": "approve", "shown": shown, "moved": moved});
+        self.post("/v1/do/page.decide", &yes)
+    }
+
     /// Says that a page is still right, just as this person has it open.
     fn still(&self, page: &Value) -> Answer {
         let moved = &page["moved"];
@@ -647,4 +658,133 @@ fn a_page_says_whether_it_needs_a_yes() {
     let no = json!({"key": SHOP, "saw": 2, "act": "refuse", "text": "Not so"});
     world.server.post(&world.ana, "/v1/team/review", &no).is(200);
     assert_eq!(says(&ana, SHOP), (json!("refused"), json!(false)));
+}
+
+/// The page with the new price in its words, by someone who may not say yes, and still with the old link.
+fn corrected(world: &World) {
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    let mut page = shop(&TEXT.replace("1.20", "1.50"), "prices/milk");
+    page["_artifact"]["cites"][0]["at"]["passage"]["quote"] = json!("1.50");
+    world.write(SHOP, Some(1), &page, "proposed", &json!([source("prices/milk", 1)]));
+}
+
+/// Scenario: decide-today: A corrected page that is out of date gets its yes
+#[test]
+fn a_yes_covers_what_moved_below_as_it_was_shown() {
+    let world = World::new();
+    let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
+    let cy = world.folder.key("acme", "people/cy", "read").1;
+    let cy = Person::new(&world.server, &cy);
+    let stranger = Person::new(&world.server, &world.folder.key("beta", "people/eve", "approve").1);
+    corrected(&world);
+    let page = ana.open(SHOP);
+    let below = &page["below"][0];
+    assert_eq!(
+        (&below["key"], &below["used"], &below["version"], &below["was"], &below["now"]),
+        (&json!("prices/milk"), &json!(1), &json!(2), &json!(1.2), &json!(1.5)),
+        "both values are there to be read: {page}"
+    );
+    assert_eq!(page["values"], json!([]), "the words say the new one already");
+    bo.yes_to_all(&page).refused(403, "forbidden");
+    cy.yes_to_all(&page).refused(403, "forbidden");
+    let shown = ana.look(SHOP, 2);
+    stranger.yes_with(SHOP, 2, &shown, &page["moved"]).refused(404, "unknown_name");
+    assert_eq!((world.history(SHOP).len(), world.decisions()), (2, vec![json!(1)]));
+
+    let done = ana.yes_to_all(&page).is(200).json();
+    assert_eq!((&done["version"], done["decision"].is_object()), (&json!(3), true), "{done}");
+    let now = ana.open(SHOP);
+    assert_eq!((&now["standing"], &now["waits"]), (&json!("approved"), &json!(false)));
+    assert_eq!((&now["moved"], &now["below"]), (&json!([]), &json!([])));
+    let versions = world.history(SHOP);
+    assert_eq!((text(&versions[0]), text(&versions[1])), (TEXT, text(&versions[2])), "all versions stay");
+    assert_eq!(versions[2]["fact"]["rests_on"], json!([source("prices/milk", 2)]));
+    assert_eq!(world.decisions(), [1, 3]);
+    // The same yes a second time finds something newer.
+    ana.yes_with(SHOP, 2, &shown, &page["moved"]).refused(409, "conflict");
+}
+
+/// Scenario: decide-today: Something below changes after it was shown
+#[test]
+fn what_changed_after_the_screen_is_not_covered() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    corrected(&world);
+    let (page, shown) = (ana.open(SHOP), ana.look(SHOP, 2));
+    world.set("prices/milk", Some(2), &json!(9), "proposed");
+    let refused = |answer: Answer, code: &str| {
+        answer.refused(409, code);
+        assert_eq!((world.history(SHOP).len(), world.decisions()), (2, vec![json!(1)]), "nothing is written");
+        assert_eq!(
+            ana.open(SHOP)["moved"],
+            json!([source("prices/milk", world.history("prices/milk").len() as u64)])
+        );
+    };
+    refused(ana.yes_with(SHOP, 2, &shown, &page["moved"]), "conflict");
+    // The versions of before with the screen of now, and a screen that shows none of it.
+    refused(ana.yes_with(SHOP, 2, &ana.look(SHOP, 2), &page["moved"]), "conflict");
+    refused(ana.yes_with(SHOP, 2, &ana.look(SHOP, 2), &json!([])), "conflict");
+    // The words say neither the value of then nor the one of now.
+    refused(ana.yes_to_all(&ana.open(SHOP)), "not_right");
+    world.set("prices/milk", Some(3), &json!(1.5), "wrong");
+    refused(ana.yes_to_all(&ana.open(SHOP)), "not_right");
+}
+
+/// Scenario: decide-today: A yes that does not say what was seen
+#[test]
+fn a_yes_without_what_was_seen_leaves_the_sign() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    corrected(&world);
+    world.approve(SHOP, 2);
+    let page = ana.open(SHOP);
+    assert_eq!(
+        (&page["moved"], &page["approved"]["look"]),
+        (&json!([source("prices/milk", 2)]), &json!(true))
+    );
+    // With what was seen, also after that.
+    ana.yes_to_all(&page).is(200);
+    assert_eq!(ana.open(SHOP)["moved"], json!([]));
+    let no = json!({"key": SHOP, "saw": 3, "act": "refuse", "text": "No", "moved": []});
+    world.server.post(&world.ana, "/v1/do/page.decide", &no).refused(400, "invalid");
+}
+
+/// A first yes, and one after a no, can cover what moved too: whoever says it has seen both.
+#[test]
+fn a_first_yes_covers_what_moved_too() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let links = json!([source("prices/milk", 1)]);
+    world.write("notes/two", None, &shop(TEXT, "prices/milk"), "proposed", &links);
+    world.set("prices/milk", Some(1), &json!(1.5), "proposed");
+    let page = ana.open("notes/two");
+    assert_eq!(page["approved"], Value::Null);
+    let done = ana.yes_to_all(&page).is(200).json();
+    assert_eq!(done["version"], 2);
+    assert_eq!(text(&world.history("notes/two")[1]), TEXT.replace("1.20", "1.50"));
+
+    world.set("prices/milk", Some(2), &json!(1.6), "proposed");
+    let no = json!({"key": "notes/two", "saw": 2, "act": "refuse", "text": "It is old"});
+    world.server.post(&world.ana, "/v1/do/page.decide", &no).is(200);
+    let done = ana.yes_to_all(&ana.open("notes/two")).is(200).json();
+    assert_eq!((&done["version"], &ana.open("notes/two")["standing"]), (&json!(3), &json!("approved")));
+}
+
+/// What stands between is out of date itself: nobody was shown what is further down, so nothing is written.
+#[test]
+fn a_page_between_has_to_be_right_first() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let page = |words: &str| json!({"_artifact": {"title": "All", "body": {"markdown": words}}});
+    world.write("notes/all", None, &page("One\n"), "proposed", &json!([source(SHOP, 1)]));
+    world.approve("notes/all", 1);
+    corrected(&world);
+    let open = ana.open("notes/all");
+    assert_eq!(open["moved"], json!([source(SHOP, 2)]));
+    assert_eq!((&open["below"][0]["title"], &open["below"][0]["was"]), (&json!("The shop"), &Value::Null));
+    ana.yes_to_all(&open).refused(409, "not_right");
+    assert_eq!(world.history("notes/all").len(), 1);
+    ana.yes_to_all(&ana.open(SHOP)).is(200);
+    ana.yes_to_all(&ana.open("notes/all")).is(200);
+    assert_eq!(ana.open("notes/all")["moved"], json!([]));
 }
