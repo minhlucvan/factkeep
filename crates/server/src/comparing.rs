@@ -3,11 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Artifact, Body, Face, FieldKind, Key, Record};
+use factkeep_contract::{Artifact, Body, Face, FieldKind, Key, Property, Record};
 use factkeep_review::{
     ArtifactShown, Desk, Field, FieldChange, FieldValue, Leads, field, field_changes, fields,
     link_as_written, links,
 };
+use factkeep_team::shapes::Waiting;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -39,7 +40,7 @@ pub(crate) struct Compared {
 
 /// One property that two versions of a page do not share.
 #[derive(JsonSchema, Serialize)]
-struct PropertyChanged {
+pub(crate) struct PropertyChanged {
     /// The word that the page has for it.
     name: String,
     /// What people call it.
@@ -109,14 +110,30 @@ fn properties(
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    let (old, own) = (fields(before), fields(text));
-    let described = that_count(caller, page, &own)?;
-    let above = Collections::of(caller, page)?;
-    let mut look: BTreeSet<&str> = look_of(caller, &above, page, &own)?.1;
-    look.extend(look_of(caller, &above, page, &old)?.1);
-    let one = |FieldChange { name, was, now }| {
-        let Some(property) = meant(&described, &name) else {
-            let called = if look.contains(&*name) { face_name(&name) } else { &name }.to_owned();
+    let names = PropertyNames::of(caller, page, [before, text])?;
+    Ok(changes.into_iter().map(|one| names.changed(one)).collect())
+}
+
+/// What a page calls its properties.
+pub(crate) struct PropertyNames {
+    described: Vec<Property>,
+    look: BTreeSet<String>,
+}
+
+impl PropertyNames {
+    /// Of two versions of a page, by their text.
+    pub(crate) fn of(caller: &Caller, page: &Key, [before, text]: [&str; 2]) -> Result<Self, Refused> {
+        let (old, own) = (fields(before), fields(text));
+        let described = that_count(caller, page, &own)?;
+        let above = Collections::of(caller, page)?;
+        let mut look: BTreeSet<&str> = look_of(caller, &above, page, &own)?.1;
+        look.extend(look_of(caller, &above, page, &old)?.1);
+        Ok(Self { described, look: look.into_iter().map(str::to_owned).collect() })
+    }
+
+    pub(crate) fn changed(&self, FieldChange { name, was, now }: FieldChange) -> PropertyChanged {
+        let Some(property) = meant(&self.described, &name) else {
+            let called = if self.look.contains(&name) { face_name(&name) } else { &name }.to_owned();
             return PropertyChanged {
                 name,
                 called,
@@ -137,8 +154,32 @@ fn properties(
             was: told(&from),
             now: told(&to),
         }
-    };
-    Ok(changes.into_iter().map(one).collect())
+    }
+}
+
+/// Gives each property of what waits the name that its page shows.
+pub(crate) fn name_changes(caller: &Caller, waiting: &mut Waiting) -> Result<(), Refused> {
+    if waiting.changes.iter().all(|one| one.property.is_none()) {
+        return Ok(());
+    }
+    let page = &waiting.one.what;
+    let versions = history(caller, &page.key)?;
+    let text = |version| Ok::<_, Refused>(text_of(at(&versions, version)?).unwrap_or_default());
+    let before = waiting.before.map(text).transpose()?.unwrap_or_default();
+    let names = PropertyNames::of(caller, &page.key, [&before, &text(page.version)?])?;
+    for change in &mut waiting.changes {
+        let Some(name) = change.property.clone() else { continue };
+        let held = |word: &Option<String>| word.clone().map_or(FieldValue::Nothing, FieldValue::One);
+        let one = FieldChange { name, was: held(&change.before), now: held(&change.after) };
+        let word = |held: PropertyValue| match held {
+            PropertyValue::One(word) => Some(word),
+            _ => None,
+        };
+        let PropertyChanged { called, kind, unit, was, now, .. } = names.changed(one);
+        (change.called, change.kind, change.unit) = (Some(called), kind, unit);
+        (change.before, change.after) = (word(was), word(now));
+    }
+    Ok(())
 }
 
 /// What the app calls a word that only says how a page looks.

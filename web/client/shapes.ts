@@ -451,8 +451,10 @@ export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
 
+/** What the page calls a property, and the kind and the unit of its values, if somebody said them. */
+export type NamedByPage = { called?: string; type?: string; unit?: string };
 /** What changed in one page: at most three values, how many more, and whether the title or the text is another. */
-export type ChangedPage = { values: { name: string; was: Held; now: Held }[]; more: number; text: boolean };
+export type ChangedPage = { values: ({ name: string; was: Held; now: Held } & NamedByPage)[]; more: number; text: boolean };
 
 export type NewsLine = Named & { at: string } & (
     | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean; changed?: ChangedPage }
@@ -955,7 +957,7 @@ export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: s
 export type OpenedTask = { line: TaskLine; page: PageAt };
 
 /** `/v1/today/one`: what a yes to this changes since `before`, the approved version. Without it, a yes is for all of it. */
-export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; from?: PageAt[]; holds_up?: { task: string; title: string; for?: string | null }[]; shown?: string };
+export type WaitingOne = NeedsYes & { before?: number; changes?: ({ property?: string; before?: string; after?: string } & NamedByPage)[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; from?: PageAt[]; holds_up?: { task: string; title: string; for?: string | null }[]; shown?: string };
 /** `/v1/today/alike`: small changes of the same properties by one agent. Each has a yes of its own. */
 export type Alike = { by: string; properties: string[]; of: WaitingOne[] };
 export type AllAlike = { groups: Alike[] };

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
 import { inSentences, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
@@ -138,6 +138,13 @@ test("a row says in short what a yes changes", () => {
   expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
   expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
   expect(changeInShort({ before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("Other words");
+  // The name and the unit are those that the page shows.
+  const stock = { property: "stock", called: "Grams left", type: "number", unit: "g" };
+  expect(changeInShort({ before: 1, changes: [{ ...stock, before: "310", after: "140" }], more: 0 })).toBe("310 → 140 g");
+  expect(changeInShort({ before: 1, changes: [{ ...stock, after: "140" }], more: 0 })).toBe("Grams left: 140 g");
+  expect(changeInShort({ before: 1, changes: [{ ...stock, before: "310" }], more: 0 })).toBe("Grams left goes away");
+  expect([valueRead("310", stock), valueRead("true", { type: "check" }), valueRead(undefined, stock)]).toEqual(["310 g", "Yes", undefined]);
+  expect(changeInShort({ before: 1, changes: [{ property: "price", called: "price", after: "13.20" }], more: 0 })).toBe("Price: 13.20");
   expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
 });
 

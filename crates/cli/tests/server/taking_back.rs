@@ -209,3 +209,38 @@ fn the_agent_hears_of_a_no_and_nobody_else_does() {
         assert!(inbox(other).get("refused").is_none());
     }
 }
+
+/// Scenario: decide-today: Today names a property as its page does
+#[test]
+fn what_changed_has_the_names_of_the_page() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let stock = folder.key("acme", "agents/stock", "work").1;
+    let server = folder.serve();
+    let has = json!({"format": 2, "properties": [
+        {"id": "s", "name": "Grams left", "field": "stock", "type": "number", "unit": "g"},
+    ]});
+    let views = json!({"_artifact": {"title": "Views", "body": {"json": has}}});
+    server.write(&ana, "varieties/collection.views", &views, "proposed").is(200);
+    let page = "varieties/red-kuri";
+    let text = json!({"_artifact": {"title": "Red Kuri", "body": {"markdown": "---\nstock: 310\nplace: shed\n---\n\nSow it.\n"}}});
+    server.write(&ana, page, &text, "proposed").is(200);
+    act(&server, &ana, "page.decide", &json!({"key": page, "saw": 1, "act": "approve"})).is(200);
+    for (name, was, now) in [("stock", "310", "140"), ("place", "shed", "cold room")] {
+        let set = json!({"key": page, "name": name, "was": was, "now": now});
+        act(&server, &stock, "page.set", &set).is(200);
+    }
+
+    let one = look(&server, &ana, "today/one?key=varieties%2Fred-kuri").is(200).json();
+    let named = json!([
+        {"property": "stock", "called": "Grams left", "type": "number", "unit": "g", "before": "310", "after": "140"},
+        // Nobody described this one, so it has the word of the page.
+        {"property": "place", "called": "place", "before": "shed", "after": "cold room"},
+    ]);
+    assert_eq!(one["changes"], named, "{one}");
+
+    let journal = look(&server, &ana, "journal").is(200).json().to_string();
+    let value =
+        r#"{"called":"Grams left","name":"stock","now":"140","type":"number","unit":"g","was":"310"}"#;
+    assert!(journal.contains(value), "{journal}");
+}

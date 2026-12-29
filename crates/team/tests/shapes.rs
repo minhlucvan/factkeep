@@ -501,7 +501,7 @@ fn deciding_with_what_changes() {
     agrees::<WaitingAsk>(&[json!({"key": "a"})]);
     agrees::<Waiting>(&[json!({
         "kind": "page", "key": "a", "version": 2, "title": "t", "by": "agents/writer", "at": AT, "before": 1,
-        "changes": [{"property": "Shops", "before": "42", "after": "40"}], "more": 1, "reason": "r",
+        "changes": [{"property": "shops", "called": "Shops", "type": "number", "unit": "m", "before": "42", "after": "40"}], "more": 1, "reason": "r",
         "from": [at()], "holds_up": [{"task": "sys/tasks/1", "title": "t", "for": "agents/writer"}],
         "reaches": [at()], "reaches_total": 1, "shown": HASH,
     })]);

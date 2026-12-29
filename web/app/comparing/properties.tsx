@@ -1,5 +1,6 @@
 import type { Comparison, Held } from "../../client/shapes.ts";
 import { said } from "../folder/index.tsx";
+import { calledAs, withUnit } from "../words.ts";
 
 type Kind = Parameters<typeof said>[1];
 const KINDS: readonly string[] = ["number", "date", "check", "choice", "many", "page", "status", "date_time", "who"] satisfies Kind[];
@@ -14,7 +15,7 @@ export function valueWords(value: Held | undefined, type: string | undefined, ti
 
 /** What one property was and what it is now. */
 export type Change = { name?: string; was: string; now: string };
-export const changesOf = ({ properties = [], titles }: Comparison): Change[] => properties.map(({ called, type, was, now }) => ({ name: called, was: valueWords(was, type, titles), now: valueWords(now, type, titles) }));
+export const changesOf = ({ properties = [], titles }: Comparison): Change[] => properties.map(({ name, called, type, unit, was, now }) => ({ name: calledAs(name, called), was: withUnit(valueWords(was, type, titles), unit), now: withUnit(valueWords(now, type, titles), unit) }));
 
 /** Whether its properties are all that changed. If not, there is something to read. */
 export const isToldByProperties = ({ properties, blocks, not_compared, left_out, also, source, too_large }: Comparison): boolean =>

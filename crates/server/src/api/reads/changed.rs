@@ -4,13 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use factkeep_contract::{Artifact, At, Body, CommitId, Dependency, Key, Record, Store, StoreError};
+use factkeep_review::FieldChange;
 use factkeep_team::shapes::SeenBy;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::caller::Caller;
-use crate::holds::{ValueChange, body, changes, is_own};
+use crate::comparing::{PropertyChanged, PropertyNames};
+use crate::holds::{body, changes, is_own};
 use crate::kept;
 use crate::refused::Refused;
 
@@ -21,7 +23,7 @@ const SHOWN: usize = 3;
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct ChangedPage {
     /// The properties that hold something else, by name, at most three.
-    values: Vec<ValueChange>,
+    values: Vec<PropertyChanged>,
     /// How many more there are.
     more: usize,
     /// Whether the title or the text changed. If no value did, only that did.
@@ -71,9 +73,9 @@ pub(crate) fn what_changed(
     let changed = lines.iter().map(|line| {
         let wrote = (*line)?;
         let (before, now) = both(caller, wrote, versions.get(&wrote.page.key)?)?;
-        compare(before, now)
+        compare(caller, before, now).transpose()
     });
-    Ok(changed.collect())
+    changed.map(Option::transpose).collect()
 }
 
 /// Every version of these pages. It asks a second time only if something is damaged, and then without that.
@@ -115,9 +117,10 @@ fn is_made_for(record: &Record, task: &Key) -> bool {
     record.fact.evidence.iter().any(|from| from.source == task.as_str())
 }
 
-fn compare(before: &Record, now: &Record) -> Option<ChangedPage> {
+fn compare(caller: &Caller, before: &Record, now: &Record) -> Result<Option<ChangedPage>, Refused> {
+    let page = &now.key;
     let read = |record: &Record| Artifact::read(&record.fact)?.ok();
-    let (before, now) = (read(before)?, read(now)?);
+    let Some((before, now)) = read(before).zip(read(now)) else { return Ok(None) };
     let (mut values, is_other) = match (&before.body, &now.body) {
         (Body::Markdown(before), Body::Markdown(now)) => {
             let values = changes(before, now);
@@ -131,8 +134,15 @@ fn compare(before: &Record, now: &Record) -> Option<ChangedPage> {
     let text = is_other || before.title != now.title;
     let more = values.len().saturating_sub(SHOWN);
     values.truncate(SHOWN);
-    let values: Vec<ValueChange> = values.into_iter().map(ValueChange::from).collect();
-    (text || !values.is_empty()).then_some(ChangedPage { values, more, text })
+    let values: Vec<PropertyChanged> = match (&before.body, &now.body) {
+        (Body::Markdown(before), Body::Markdown(now)) if !values.is_empty() => {
+            let names = PropertyNames::of(caller, page, [before, now])?;
+            let one = |(name, was, now)| names.changed(FieldChange { name, was, now });
+            values.into_iter().map(one).collect()
+        }
+        _ => Vec::new(),
+    };
+    Ok((text || !values.is_empty()).then_some(ChangedPage { values, more, text }))
 }
 
 #[cfg(test)]

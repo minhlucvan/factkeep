@@ -163,3 +163,42 @@ fn a_person_decides_in_the_browser() {
     let page = ana.artifact(PAGE);
     assert_eq!(page["version"], 1, "{page}");
 }
+
+/// Scenario: decide-today: A link in a draft says the name of its page
+///
+/// A draft is kept with its task, so the way to a page beside it starts where a yes puts it.
+#[test]
+fn a_link_in_a_draft_leads_from_its_place() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let page = |title: &str| json!({"_artifact": {"title": title, "body": {"markdown": "Ours"}}});
+    server.write(&ana, "varieties/little-gem", &page("Little Gem"), "proposed").is(200);
+    server.write(&ana, "varieties/red-kuri", &page("Red Kuri"), "proposed").is(200);
+    let browser = Browser::new(&server, &ana);
+    let hidden = |name: &str, link: &str| {
+        let place = format!("newsletter/{name}");
+        let task = json!({"name": name, "title": "Write", "goal": "One story", "for": "agents/writer", "needs_yes": true, "gives": [{"key": place}]});
+        server.tool(&ana, "assign", &json!({"tasks": [task]})).unwrap();
+        let claimed = server.tool(&writer, "claim", &json!({})).unwrap();
+        let text = format!(
+            "One lettuce, one person, one plate. That is the whole idea of Little Gem.\n\n**The variety of the month** is {link}.\n"
+        );
+        let document = json!({"key": place, "title": "Seed that sleeps", "markdown": text});
+        let push = json!({"held": claimed["held"], "note": "x", "done": true, "documents": [document]});
+        let pushed = server.tool(&writer, "push", &push).unwrap();
+        assert_eq!(pushed["drafts"][0]["place"], json!(place), "{pushed}");
+        let draft = pushed["written"][0]["key"].as_str().unwrap();
+        let view = browser.artifact(draft);
+        let one = crate::reads::look(&server, &ana, &format!("today/one?key={draft}")).is(200).json();
+        assert_eq!(one["shown"], view["shown"], "a yes is about what was shown");
+        view["left_out"].clone()
+    };
+    assert_eq!(hidden("seed-that-sleeps", "[Little Gem](../varieties/little-gem.md)"), json!([]));
+    // The words name another page, or the way leads nowhere from there.
+    let told = hidden("other", "[Little Gem](../varieties/red-kuri.md)");
+    assert_eq!(told, json!(["varieties", "red", "kuri", "md"]));
+    let told = hidden("nowhere", "[Little Gem](varieties/little-gem.md)");
+    assert_eq!(told, json!(["varieties", "little", "gem", "md"]));
+}

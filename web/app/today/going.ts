@@ -1,7 +1,7 @@
 import type { AgentAsks, Alike, BriefShown, Comparison, Doubt, Few, Graph, GraphThing, JournalEntry, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, Reviewed, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayId, mandateAddress, mandateName, many, plainTitle, sentence, withTitles } from "../words.ts";
+import { calledAs, dayId, dayWords, mandateAddress, mandateName, many, plainTitle, sentence, withTitles, withUnit } from "../words.ts";
 import { inSentences, isDraft, type Both, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
@@ -85,14 +85,25 @@ export const allIsNew = (one: PageAt): string =>
  * words of its own do not hide that. */
 export const linksRead = (value: string | undefined): string | undefined => (value === undefined ? undefined : withTitles(value, {}));
 
+/** The value of a property as its page shows it, with its unit. */
+export function valueRead(value: string | undefined, { type, unit }: { type?: string; unit?: string }): string | undefined {
+  if (type === "check" && (value === "true" || value === "false")) return value === "true" ? "Yes" : "No";
+  if (type === "date" && value !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(value)) return dayWords(value);
+  const read = linksRead(value);
+  return read === undefined ? undefined : withUnit(read, unit);
+}
+
 /** The first thing that is not as it was approved, short enough for one line. Nothing if no version was. */
 export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {
   const [first] = changes;
   if (before === undefined || !first) return undefined;
   const rest = changes.length - 1 + more;
-  const [was, after] = [linksRead(first.before), linksRead(first.after)];
-  const said = first.property === undefined ? "Other words" : was === undefined ? `${first.property}: ${after ?? ""}` : after === undefined ? `${first.property} goes away` : `${was} → ${after}`;
-  const short = [...said].length > 60 ? `${first.property ?? "The text"} is another` : said;
+  const name = first.property === undefined ? undefined : calledAs(first.property, first.called);
+  const after = valueRead(first.after, first);
+  // The unit stands once, after the last of the two.
+  const was = valueRead(first.before, after === undefined ? first : { ...first, unit: undefined });
+  const said = name === undefined ? "Other words" : was === undefined ? `${name}: ${after ?? ""}` : after === undefined ? `${name} goes away` : `${was} → ${after}`;
+  const short = [...said].length > 60 ? `${name ?? "The text"} is another` : said;
   return rest ? `${short}, and ${rest} more` : short;
 }
 

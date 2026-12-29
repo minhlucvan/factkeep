@@ -46,7 +46,7 @@ fn journal(server: &Server, key: &str) -> Vec<Value> {
 }
 
 fn one(name: &str, was: &str, now: &str) -> Value {
-    json!({"values": [{"name": name, "was": was, "now": now}], "more": 0, "text": false})
+    json!({"values": [{"name": name, "called": name, "was": was, "now": now}], "more": 0, "text": false})
 }
 
 struct World {
@@ -149,7 +149,7 @@ fn a_line_names_three_values_and_says_whether_the_text_changed() {
         all.sees(&all.ana, None);
     };
     write(&front(&five(2), "Dry it"), 1);
-    let value = |name: &str| json!({"name": name, "was": "1", "now": "2"});
+    let value = |name: &str| json!({"name": name, "called": name, "was": "1", "now": "2"});
     check("five values", &json!({"values": [value("a"), value("b"), value("c")], "more": 2, "text": false}));
 
     write(&front(&five(2), "Dry it well"), 2);
@@ -164,8 +164,8 @@ fn a_line_names_three_values_and_says_whether_the_text_changed() {
     let left = front(&five(2).replace("a: 2\n", "tags: [x, y]\n"), "Dry it again");
     write(&left, 4);
     let values = json!([
-        {"name": "a", "was": "2", "now": null},
-        {"name": "tags", "was": null, "now": ["x", "y"]}
+        {"name": "a", "called": "a", "was": "2", "now": null},
+        {"name": "tags", "called": "tags", "was": null, "now": ["x", "y"]}
     ]);
     check(
         "a value that went, one that came, the title and the text",

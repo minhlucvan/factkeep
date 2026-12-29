@@ -179,6 +179,10 @@ The sample of a real answer in `web/client/shapes.test.ts` found one more: a new
 
 Core, review, server and command line together, with `docs/openapi.json` written for one run: 1636 passed, 0 failed, 187 ignored. The app: 868 passed. In a browser with the new screens, the walks `ways`, `work`, `holding` and `day` ran twice: 29 passed, then 28 passed and 1 failed. The one was `what_one_types_at_once_is_the_title_and_then_the_text`: " all" went into the next heading. `day` and `holding` were repeated 16 times with this change and 16 times without it, and it did not fail again. Its cause is not known.
 
+**A link in a draft, and the names of the page in Today (1.16, 1.17).** A second person who tried the demo company was still told "varieties little gem md" in the draft "Seed that sleeps", and read "stock" and "value" in Today. A draft is kept with its task, and its links were followed from there. They are followed from the place where a yes puts it now. Red: `a_link_in_a_draft_leads_from_its_place`, `left: ["varieties", "little", "gem", "md"], right: []`, and `what_changed_has_the_names_of_the_page`, where `called`, `type` and `unit` were missing. In the app: `expected '310 → 140' to be '310 → 140 g'`, `'Stock 140, was 310'` for "Grams left 140 g, was 310 g", `'Also changed value gone: 50 new: 70'` for the value alone, and `'price: 13.20'` for "Price". The first test also holds a link whose words name another page, and one whose way leads nowhere from the place of the draft.
+
+Team, server and command line, with `docs/openapi.json` written for one run: 2713 passed, 7 failed, 954 ignored. The 7 compare whole answers, and did not know `called` yet. With it they were green, and only those tests, the two new ones and `described` ran again. The app: 888 passed, and the types are clean. Nobody looked at the new screens in a browser.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag

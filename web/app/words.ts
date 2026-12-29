@@ -17,6 +17,9 @@ const part = (name: string): string => large(/--|-$/.test(name) ? name : name.re
 /** The name of a property, as it stands in a file, in words. */
 export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
 
+/** What the page calls a property. One that nobody named has the word of the file. */
+export const calledAs = (name: string, called = name): string => (called === name ? nameInWords(name) : called);
+
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 
 /** What people call someone. Names for programs have no capitals and no spaces, so two that differ never look the same. */
@@ -169,3 +172,6 @@ export function manyOf(name: string): string {
   if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
   return /s$/i.test(name) ? name : `${name}s`;
 }
+
+/** A number with its unit, as "310 g". */
+export const withUnit = (value: string, unit: string | undefined): string => (value && unit ? `${value} ${unit}` : value);
