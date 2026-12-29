@@ -102,7 +102,18 @@ fn said_no(SaidNo { what, title, by, words, .. }: &SaidNo) -> String {
 }
 
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, person, decide_at, new_words: words, refused, .. } = inbox;
+    let Inbox {
+        you,
+        holds,
+        ready,
+        ready_total,
+        person,
+        decide_at,
+        new_words: words,
+        refused,
+        refused_total,
+        ..
+    } = inbox;
     let mut text = format!("You are {}\n", you.name);
     if let Some(person) = person {
         text += &waiting(person, decide_at.as_deref());
@@ -114,6 +125,9 @@ pub fn inbox(inbox: &Inbox) -> String {
     if !refused.is_empty() {
         text += "\nA person said no to these. It is no task. What stands behind `>` is what they wrote about it:\n";
         text.extend(refused.iter().map(said_no));
+        if *refused_total > refused.len() {
+            text += &format!("and {} more\n", refused_total - refused.len());
+        }
     }
     if ready.is_empty() {
         return text + "\n" + &nothing_ready();

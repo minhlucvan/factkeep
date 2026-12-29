@@ -316,9 +316,12 @@ pub struct Inbox {
     /// What a person changed about those since they were claimed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub new_words: BTreeMap<Key, NewWords>,
-    /// To what of yours a person said no, outside of a task. The newest stands first.
+    /// To what of yours a person said no, outside of a task. The newest stands first, and there are at most 20.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused: Vec<SaidNo>,
+    /// How many there are. Each goes after a week, or as soon as there is something newer.
+    #[serde(default, skip_serializing_if = "none")]
+    pub refused_total: usize,
     /// The oldest tasks that it can claim now.
     pub ready: Vec<Line>,
     /// How many are ready in all.

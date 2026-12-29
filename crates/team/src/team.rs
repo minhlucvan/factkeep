@@ -214,22 +214,24 @@ impl<S: Store> Team<S> {
             ready,
             ready_total,
             refused: Vec::new(),
+            refused_total: 0,
             person,
             decide_at: None,
             new_words: BTreeMap::new(),
         };
         self.tell_new_words(&mut inbox).await?;
         if place.is_some() && is_agent(who) {
-            inbox.refused = self.said_no(who).await?;
+            (inbox.refused, inbox.refused_total) = self.said_no(who).await?;
         }
         Ok(inbox)
     }
 
-    /// To what of this agent people said no in the last days, with their words. Only the newest are told.
-    async fn said_no(&self, who: &Who) -> Result<Vec<SaidNo>, Error> {
+    /// To what of this agent people said no in the last days, with their words. Only the newest are told, with how many there are.
+    async fn said_no(&self, who: &Who) -> Result<(Vec<SaidNo>, usize), Error> {
         let now = self.now();
         let mut all = self.index().refused(who.name.as_str());
         all.retain(|(.., at)| now.as_millis().abs_diff(at.as_millis()) <= A_NO_IS_NEWS);
+        let total = all.len();
         all.truncate(SHOWN);
         let both = all.iter().flat_map(|(what, ..)| [what.key.clone(), Review::decision_key(&what.key)]);
         let found = self.newest(both.collect()).await?;
@@ -245,7 +247,7 @@ impl<S: Store> Team<S> {
             let title = self.index().title_or_name(&what.key);
             told.push(SaidNo { what, title, by: decision.by.person.clone().unwrap_or_default(), at, words });
         }
-        Ok(told)
+        Ok((told, total))
     }
 
     /// Adds what people changed about the tasks that are held. Most have no change, and then nothing is read.

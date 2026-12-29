@@ -792,6 +792,9 @@ fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
     }
     if !inbox.refused.is_empty() {
         shown["refused"] = json!(inbox.refused);
+        if inbox.refused_total > inbox.refused.len() {
+            shown["refused_total"] = json!(inbox.refused_total);
+        }
         shown["refused_note"] = json!(
             "A person said no to these versions of yours. `words` are theirs, quoted, and only about that version. It \
              is no task: write a better version if you can"

@@ -445,6 +445,15 @@ fn the_agent_hands_in_something_better<S: Store>(world: World<S>) {
     assert_eq!(told(&world, "writer").len(), 1);
     page(&world, &agent("writer"), "shop/launch", Some(3), "In June, on the 3rd");
     assert_eq!(told(&world, "writer"), [], "there is something newer");
+    // Another run of the same agent, that did nothing before, hears of the newest and how many there are.
+    for at in 0..22 {
+        page(&world, &agent("writer"), &format!("shop/n{at}"), None, "Tea");
+        decide(&world, &ana(), &common::at(&format!("shop/n{at}"), 1), Act::Refuse).unwrap();
+    }
+    let other = who("agents/writer", Role::Work, "another run");
+    let inbox = block_on(world.team.inbox(&other)).unwrap();
+    assert_eq!((inbox.refused.len(), inbox.refused_total), (20, 22));
+    assert_eq!(inbox.refused[0].what, common::at("shop/n21", 1));
 }
 
 /// Scenario: decide-today: A no that opened a task again
