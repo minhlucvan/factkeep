@@ -1,0 +1,16 @@
+name = "care"
+version = "0.1.0"
+protocol = 1
+
+[tools.round]
+about = "Looks through the whole space, and says what needs care and what was handed in"
+agent = "agents/admin"
+instructions = "round.md"
+time_limit = 900
+
+[triggers.each-morning]
+on = "time"
+at = "06:00"
+ask = "round"
+question = "What needs care this morning?"
+per_day = 1

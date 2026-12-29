@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::boxed::{HARNESS, World};
+use super::boxed::{HARNESS, World, model_that};
 use super::client::{everything, said};
 use super::commands::err;
 
@@ -206,6 +206,92 @@ fn an_agent_without_tokens_says_so_and_waits_for_no_word() {
     world.settings(&TAKES.replace("100_000", "900_000"));
     world.run();
     assert_eq!(uses().get("spent"), None, "a larger limit counts at once");
+}
+
+/// Scenario: agent-wall: Too many calls failed today
+#[test]
+fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
+    let mut world = with_page("note(calls=[model()[0], model()[0]])");
+    let (model_at, _calls) = model_that("500 X");
+    world.model_at = model_at;
+    world.settings(TAKES);
+    let calls = || -> Vec<Value> {
+        world.lines("seen").iter().filter_map(|line| line.get("calls").cloned()).collect()
+    };
+    words(&world, "Hello", false);
+    let (ran, said) = world.run();
+    assert_eq!(calls(), [json!([500, 500])], "{ran} {said}");
+    let count = world.seat().join("state/used.json");
+    let mut used: Value = serde_json::from_slice(&fs::read(&count).unwrap()).unwrap();
+    assert_eq!((&used["tokens"], &used["failed"]), (&json!(0), &json!(2)));
+    used["failed"] = 99.into();
+    fs::write(&count, used.to_string()).unwrap();
+    let at = assign(&world);
+    let (ran, said) = world.run();
+    assert_eq!(calls().last(), Some(&json!([500, 402])), "{ran} {said}");
+    let given = task(&world, &at);
+    assert_eq!(given["state"], "open", "{given}");
+    assert!(given["note"].as_str().unwrap().contains("100 calls to its model failed today"), "{given}");
+    world.run();
+    let path = format!("/v1/work?agent={NAME}");
+    let uses = world.shop.server.get_once(&world.shop.ana, &path).is(200).json()["uses"].clone();
+    assert_eq!(
+        (&uses["failing"], &uses["tokens"], uses.get("spent")),
+        (&json!(true), &json!(0), None),
+        "{uses}"
+    );
+    assert_eq!(calls().len(), 2, "it began again");
+}
+
+/// Scenario: agent-wall: The key is refused or the money is gone
+#[test]
+fn an_agent_without_a_good_account_stops_until_a_person_lets_it_go_on() {
+    for (status, words) in [("402 X", "no money left"), ("401 X", "does not take the key")] {
+        let mut world = with_page("note(calls=[model()[0] for _ in range(3)])");
+        let (model_at, calls) = model_that(status);
+        world.model_at = model_at;
+        world.settings(TAKES);
+        let at = assign(&world);
+        let (ran, said) = world.run();
+        assert_eq!(calls.try_iter().count(), 1, "{ran} {said}");
+        let (given, halted) = (task(&world, &at), talk(&world)["halted"].clone());
+        assert_eq!((&given["state"], &halted["by"]), (&json!("open"), &json!(NAME)), "{halted}");
+        for why in [&given["note"], &halted["why"]] {
+            assert!(why.as_str().unwrap().contains(words), "{why}");
+        }
+        world.run();
+        assert_eq!(prompts(&world).len(), 1, "it began again by itself");
+        write(&world, &json!({"go_on": {}}));
+        world.run();
+        assert_eq!((prompts(&world).len(), calls.try_iter().count()), (2, 1));
+    }
+}
+
+/// Three calls go out at once, the fourth after 5 seconds and the fifth after 10 more. The sixth waits for 20, and in
+/// that time the stop has to arrive.
+///
+/// Scenario: agent-wall: Stop while a call waits
+#[test]
+fn stop_does_not_wait_for_a_call_that_waits() {
+    let mut world = with_page("note(calls=[model()[0] for _ in range(20)])");
+    let (model_at, calls) = model_that("500 X");
+    world.model_at = model_at;
+    world.settings(TAKES);
+    let at = assign(&world);
+    let _runner = Running::on(&world);
+    for number in 1..=5 {
+        assert!(calls.recv_timeout(Duration::from_secs(40)).is_ok(), "call {number} did not come");
+    }
+    let waits = Instant::now();
+    sleep(Duration::from_secs(1));
+    assert!(calls.try_recv().is_err(), "the sixth call does not wait");
+    write(&world, &json!({"stop": {"why": "The model is ill"}}));
+    until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
+    assert!(waits.elapsed() < Duration::from_secs(15), "it waited for the call");
+    until("it is given back", 10, || task(&world, &at)["state"] == "open");
+    // Past the time at which the sixth call would have gone out.
+    sleep(Duration::from_secs(24).saturating_sub(waits.elapsed()));
+    assert!(calls.try_recv().is_err(), "a call went out after the stop");
 }
 
 /// Scenario: agent-messages: Stop and say this

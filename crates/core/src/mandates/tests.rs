@@ -585,3 +585,69 @@ fn a_mandate_is_told_from_what_it_says() {
     );
     assert!(words.ends_with("That includes new versions of what people wrote or approved."), "{words}");
 }
+
+/// Everything that asks which version counts asks this: the page, what waits, and a file outside.
+#[test]
+fn one_rule_says_which_version_has_a_yes() {
+    let market = || agent("agents/market");
+    let versions = [price(TEA, 1, 4, market()), price(TEA, 2, 5, market()), price(TEA, 3, 6, market())];
+    let is = |number| Approval::Version(Version(number));
+    let (yes, no) = (Act::Approve, Act::Refuse);
+    let at = |commit, record: Record| Record { commit: factkeep_contract::CommitId(commit), ..record };
+    let forged = |about| Record { by: market(), ..ana(1, yes, about) };
+    for (decisions, rulings, expected) in [
+        (vec![], vec![], Approval::Never),
+        (vec![ana(1, yes, 1)], vec![], is(1)),
+        (vec![ana(1, yes, 1)], vec![ruling(2, true, None)], is(2)),
+        (vec![ana(1, yes, 3)], vec![ruling(2, true, None)], is(3)),
+        (vec![], vec![ruling(2, true, None)], is(2)),
+        (vec![], vec![ruling(2, false, None)], Approval::Never),
+        (vec![ana(1, yes, 1), at(4, ana(2, no, 2))], vec![ruling(2, true, None)], is(1)),
+        (vec![at(4, ana(1, no, 2))], vec![ruling(2, true, None)], Approval::TakenBack),
+        (vec![ana(1, no, 3)], vec![], Approval::Never),
+        (vec![ana(1, yes, 1), ana(2, Act::LetOn, 2)], vec![], is(1)),
+        // It is not as if nobody had ever said yes.
+        (vec![ana(1, yes, 1), ana(2, Act::TakeBack, 1)], vec![], Approval::TakenBack),
+        (vec![ana(1, yes, 1), ana(2, yes, 2), at(3, ana(3, Act::TakeBack, 2))], vec![], is(1)),
+        (vec![forged(3)], vec![], Approval::Never),
+        (vec![ana(1, yes, 1), forged(3)], vec![], is(1)),
+    ] {
+        let past = Past { versions: &versions, decisions: &decisions, rulings: &rulings };
+        assert_eq!(past.approval(), expected, "{decisions:?} {rulings:?}");
+        let newest = versions.iter().rev().find(|one| past.has_a_yes(one.version));
+        let named = if let Approval::Version(version) = expected { Some(version) } else { None };
+        assert_eq!(newest.map(|one| one.version), named);
+    }
+    assert_eq!(Past::default().approval(), Approval::Never);
+}
+
+/// Where agents work by a page, neither a yes from before nor a mandate counts. But it had one.
+#[test]
+fn an_old_yes_is_no_yes_where_a_page_came_to() {
+    let at = |to: &str, by_mandate: bool| {
+        let versions = [moved(1, price(to, 1, 4, agent("agents/market")), &[(TEA, 1, 5)])];
+        let rulings = [Record { key: Ruling::key(&key(to)), ..ruling(1, true, None) }];
+        let decisions = [ana(1, Act::Approve, 1)];
+        let past = Past { versions: &versions, decisions: &[], rulings: &[] };
+        if by_mandate {
+            Past { rulings: &rulings, ..past }.approval()
+        } else {
+            Past { decisions: &decisions, ..past }.approval()
+        }
+    };
+    for by_mandate in [false, true] {
+        assert_eq!(at("shop/old/tea", by_mandate), Approval::Version(Version(1)));
+        assert_eq!(at("handbook/tea", by_mandate), Approval::TakenBack);
+    }
+}
+
+/// A yes to the trash is one too, and the file goes there with it.
+#[test]
+fn a_yes_to_the_trash_names_that_version() {
+    let versions = [page("notes/tea", 1, false), page("notes/tea", 2, true), page("notes/tea", 3, false)];
+    let decisions = [yes("notes/tea", 1), yes("notes/tea", 2)];
+    let which = |versions, decisions| Past { versions, decisions, rulings: &[] }.approval();
+    assert_eq!(which(&versions[..2], &decisions[..1]), Approval::Version(Version(1)));
+    assert_eq!(which(&versions[..2], &decisions), Approval::Version(Version(2)));
+    assert_eq!(which(&versions, &decisions), Approval::Version(Version(2)), "it came back and waits");
+}

@@ -1,42 +1,12 @@
 # Verification
 
-Each task adds its own `###` below these headings.
-
 Tasks 2.1 and 2.2a so far: the formula, the sum over many pages, and the worked-out values and checks of a kind, as pure rules.
+
+Each task adds its own `###` below these headings.
 
 ## Red
 
-### What is wrong with a view, 3.2
-
-The tests ran against the new types with an empty rule.
-
-```text
-$ cargo test -p factkeep-core --lib views
-test result: FAILED. 4 passed; 17 failed; 0 ignored; 0 measured; 396 filtered out
-```
-
-Two of the four are older tests that share the word. The other two, `the_views_of_the_design_have_no_fault` and `odd_words_are_answered`, ask for no fault and no crash. **An empty rule passes them, so nobody saw them red.**
-
-Later one more was seen red: a sum of something that is no number was told twice, once at the sum and once where it is shown.
-
-### The shape, 3.1
-
-**No red run.** The types and their three tests were written together.
-
-### The review of the first code, 3.1 and 3.2
-
-A reviewer read b5389162 and named six faults and some smaller ones. All were seen red against the old rules before anything was mended:
-
-```text
-$ cargo test -p factkeep-core --lib views
-test result: FAILED. 19 passed; 16 failed; 0 ignored; 0 measured; 396 filtered out; finished in 67.05s
-```
-
-- 13 of the 16 are new tests. Three older ones failed because the message about `{this}` names `on` now.
-- **Most of the 67 seconds was one view with 3,000 reads.** The same tests take about a second now.
-- Of the new tests, four had expectations of mine that were wrong, and not the rule. Three looked for `on` in other quotes, and one said that `{this.a{b}` cannot be read, which it can.
-- Found while mending, and also seen red: a property with the id `title` on the other page would have taken the place of the title there.
-- **Not seen red:** `the_load_of_each_person_stands_beside_their_hours`. It asks for no fault, and was written after the mending.
+### Values that are worked out
 
 The tests were written first and ran against stand-ins that take every formula and give nothing. `cargo test -p factkeep-core --lib formula`:
 
@@ -91,7 +61,86 @@ test result: FAILED. 420 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out
 
 The shapes in the contract were written before their test, so `what_is_worked_out_needs_the_fourth_format` was never seen red. The test of an unknown newer format took 4 as its example. That one is known now, so it takes 5.
 
+### Views
+
+### What is wrong with a view, 3.2
+
+The tests ran against the new types with an empty rule.
+
+```text
+$ cargo test -p factkeep-core --lib views
+test result: FAILED. 4 passed; 17 failed; 0 ignored; 0 measured; 396 filtered out
+```
+
+Two of the four are older tests that share the word. The other two, `the_views_of_the_design_have_no_fault` and `odd_words_are_answered`, ask for no fault and no crash. **An empty rule passes them, so nobody saw them red.**
+
+Later one more was seen red: a sum of something that is no number was told twice, once at the sum and once where it is shown.
+
+### The shape, 3.1
+
+**No red run.** The types and their three tests were written together.
+
+### The review of the first code, 3.1 and 3.2
+
+A reviewer read b5389162 and named six faults and some smaller ones. All were seen red against the old rules before anything was mended:
+
+```text
+$ cargo test -p factkeep-core --lib views
+test result: FAILED. 19 passed; 16 failed; 0 ignored; 0 measured; 396 filtered out; finished in 67.05s
+```
+
+- 13 of the 16 are new tests. Three older ones failed because the message about `{this}` names `on` now.
+- **Most of the 67 seconds was one view with 3,000 reads.** The same tests take about a second now.
+- Of the new tests, four had expectations of mine that were wrong, and not the rule. Three looked for `on` in other quotes, and one said that `{this.a{b}` cannot be read, which it can.
+- Found while mending, and also seen red: a property with the id `title` on the other page would have taken the place of the title there.
+- **Not seen red:** `the_load_of_each_person_stands_beside_their_hours`. It asks for no fault, and was written after the mending.
+
 ## Green
+
+### Values that are worked out
+
+`cargo test -p factkeep-core`, the tests of the formula and the line of the crate:
+
+```text
+test formula::tests::a_circle_is_refused_and_named ... ok
+test formula::tests::a_formula_goes_on_after_a_new_name ... ok
+test formula::tests::a_formula_is_worked_out ... ok
+test formula::tests::any_reckoning_is_exact ... ok
+test formula::tests::days_and_times_are_reckoned_with ... ok
+test formula::tests::five_companies ... ok
+test formula::tests::numbers_are_exact ... ok
+test formula::tests::the_last_day_of_many_is_found_and_days_are_not_added ... ok
+test formula::tests::the_longest_formulas_end ... ok
+test formula::tests::the_values_of_many_pages_become_one ... ok
+test formula::tests::units_are_never_mixed ... ok
+test formula::tests::what_cannot_be_says_why ... ok
+test formula::tests::what_is_missing_is_never_zero ... ok
+test formula::tests::any_words_end_in_an_answer ... ok
+test result: ok. 412 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.43s
+```
+
+`cargo test -p factkeep-contract`, the first line:
+
+```text
+test result: ok. 92 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+```
+
+One line of the tests was wrong and not the rule: it added g and a number of pieces, which is refused.
+
+### After 2.2a
+
+`cargo test -p factkeep-core` and `cargo test -p factkeep-contract`, the first line of each:
+
+```text
+test result: ok. 429 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.86s
+test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+```
+
+### Sums of sums
+
+`a_sum_adds_up_sums_of_sums_and_refuses_a_circle_through_them` was green at once, because the rule was there before it. With the search for circles through other kinds switched off, it failed, and so did `a_circle_is_found_also_through_other_pages`. Switched on again, all 430 tests of `cargo test -p factkeep-core --lib` and the other tests of that crate passed.
+
+### Views
 
 ```text
 $ cargo test -p factkeep-core -p factkeep-contract
@@ -168,54 +217,18 @@ Green: contract 96 passed, core 482 passed, none failed.
 - **Screen 7 changed after that.** Its new form was asked as a test in `core`, and not read as TOML.
 - "No fault" means that a file can be, and not that its screen shows the right thing. Nothing reads or draws yet.
 
-`cargo test -p factkeep-core`, the tests of the formula and the line of the crate:
-
-```text
-test formula::tests::a_circle_is_refused_and_named ... ok
-test formula::tests::a_formula_goes_on_after_a_new_name ... ok
-test formula::tests::a_formula_is_worked_out ... ok
-test formula::tests::any_reckoning_is_exact ... ok
-test formula::tests::days_and_times_are_reckoned_with ... ok
-test formula::tests::five_companies ... ok
-test formula::tests::numbers_are_exact ... ok
-test formula::tests::the_last_day_of_many_is_found_and_days_are_not_added ... ok
-test formula::tests::the_longest_formulas_end ... ok
-test formula::tests::the_values_of_many_pages_become_one ... ok
-test formula::tests::units_are_never_mixed ... ok
-test formula::tests::what_cannot_be_says_why ... ok
-test formula::tests::what_is_missing_is_never_zero ... ok
-test formula::tests::any_words_end_in_an_answer ... ok
-test result: ok. 412 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.43s
-```
-
-`cargo test -p factkeep-contract`, the first line:
-
-```text
-test result: ok. 92 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-```
-
-One line of the tests was wrong and not the rule: it added g and a number of pieces, which is refused.
-
-### After 2.2a
-
-`cargo test -p factkeep-core` and `cargo test -p factkeep-contract`, the first line of each:
-
-```text
-test result: ok. 429 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.86s
-test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-```
-
-### Sums of sums
-
-`a_sum_adds_up_sums_of_sums_and_refuses_a_circle_through_them` was green at once, because the rule was there before it. With the search for circles through other kinds switched off, it failed, and so did `a_circle_is_found_also_through_other_pages`. Switched on again, all 430 tests of `cargo test -p factkeep-core --lib` and the other tests of that crate passed.
-
 ## Not run
 
-- `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
-- **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
-- 3.4 and all after it are not built.
+### Values that are worked out
 
 - `cargo xtask verify` and `cargo clippy`. No other crate was built with this.
 - Nothing calls these rules yet: not the ways in, the index, the rules of a kind or the app. So the scenario "Below a limit" has no test, and "Written by hand" and the checks are only shown in the core.
 - How long it takes over 10,000 pages of a store. The sum of 10,000 rows alone is a part of the tests.
+
+### Views
+
+- `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
+- **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
+- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
+- `cargo clippy` over the rows and the sums of 3.3.
+- 3.4 and all after it are not built.

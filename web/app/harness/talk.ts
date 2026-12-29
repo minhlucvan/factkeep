@@ -21,14 +21,15 @@ export function standOf({ agent, halted, heard_at, work }: Harnessed, me: string
   if (!heard_at) return { is: "never", words: "No computer runs it yet" };
   if (!isOn(work, now)) return { is: "away", words: "Its computer is off" };
   if (work.runs) return { is: "work", words: "At work" };
-  return isSpent(work.uses) ? { is: "itself", words: "Stopped by itself" } : { is: "ready", words: "Ready" };
+  return isSpent(work.uses) || work.uses?.failing ? { is: "itself", words: "Stopped by itself" } : { is: "ready", words: "Ready" };
 }
 const isSpent = (uses: Uses | undefined): boolean => uses !== undefined && (uses.spent === true || uses.tokens >= uses.tokens_per_day);
 
 /** Why an agent stopped by itself, or nothing if it did not. */
 export function whyStopped(line: Harnessed, now: number): string | undefined {
   if (standOf(line, "", now).is !== "itself") return undefined;
-  return line.halted ? sentence(line.halted.why || "it did not say why") : "It used its tokens of today, and goes on tomorrow.";
+  if (line.halted) return sentence(line.halted.why || "it did not say why");
+  return line.work.uses?.failing ? "Its model failed too often today, so it goes on tomorrow. Failed calls are not in the tokens here, and may still cost money." : "It used its tokens of today, and goes on tomorrow.";
 }
 /** What is known of an agent that was told to stop and did not confirm it. A computer that is silent proves nothing. */
 export const notYet = ({ halted, work }: Harnessed, now: number): string | undefined =>

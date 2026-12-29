@@ -165,3 +165,8 @@ pub(crate) fn path_of(rule: &Key, fact: &Fact) -> Option<String> {
     let from = Artifact::read(fact)?.ok()?.from_file?;
     (from.folder == *rule).then_some(from.path)
 }
+
+/// The SHA-256 of the file that a page says is in it.
+pub(crate) fn says_of(fact: &Fact) -> Option<String> {
+    Some(Artifact::read(fact)?.ok()?.from_file?.sha256)
+}

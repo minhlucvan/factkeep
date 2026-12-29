@@ -2155,6 +2155,27 @@ mod tests {
         assert_eq!(without.map(|route| route.name).collect::<Vec<_>>(), ["key_end"]);
     }
 
+    /// A command of the app says which address does the same, so that an agent need not press keys. It must be there, ask for
+    /// the same role, and be marked if only people who approve may do it.
+    #[test]
+    fn each_command_of_the_app_names_an_address_with_its_role() {
+        let all = include_str!("../../../../web/app/commands.json");
+        let all: Vec<serde_json::Value> = serde_json::from_str(all).unwrap();
+        let mut called = 0;
+        for command in &all {
+            let Some(call) = command["call"].as_str() else { continue };
+            let route = ROUTES.iter().find(|route| route.name == call);
+            let route = route.unwrap_or_else(|| panic!("no address is called `{call}`, as {command} says"));
+            let Needs::Role(role) = route.needs else { panic!("`{call}` belongs to no space") };
+            let from = command.get("from").cloned().unwrap_or_else(|| "read".into());
+            assert_eq!(serde_json::to_value(role).unwrap(), from, "{command}");
+            let is_careful = command["careful"] == true;
+            assert!(is_careful || !matches!(role, Role::Approve | Role::Manage), "{command} is `careful`");
+            called += 1;
+        }
+        assert!(called > 3, "{called} of {} name an address", all.len());
+    }
+
     /// The list for people and the refusal come from the rule, and who is let through from the role. They must say the same.
     #[test]
     fn the_role_of_an_action_is_the_one_that_its_rule_names() {
