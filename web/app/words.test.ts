@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
+import { Refusal } from "../client/wire.ts";
 import { lookOf } from "./looks.ts";
-import { ago, daysAgo, isMandate, mandateAddress, mandateAt, mandateName, namesIn, nameInWords, nameOf, parents, placeName, runWith, sentence } from "./words.ts";
+import { ago, daysAgo, isMandate, mandateAddress, mandateAt, mandateName, namesIn, nameInWords, nameOf, parents, placeName, runWith, sentence, whyOf } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
   expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna Lee", "A / B", "people/you", "X--y"]);
@@ -62,4 +63,14 @@ test("a mandate has an address of its own, also with the pages that it is about"
 test("a task or a draft says to which work it belongs", () => {
   expect(["sys/tasks/2026-a/step-1", "sys/drafts/2026-a/step-12/3", "sys/drafts/2026-a/step-2-photo/1"].map(runWith)).toEqual(["sys/runs/2026-a", "sys/runs/2026-a", "sys/runs/2026-a"]);
   expect(["sys/tasks/buy", "sys/drafts/buy/1", "shop/step-1", "sys/drafts/a/steps/1"].map(runWith)).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+/// Scenario: web-frame: The server does not know a part yet
+test("nobody reads that a route is missing", () => {
+  const none = new Refusal(404, { code: "not_found", message: "there is no such route: see docs/server.md" });
+  const older = new Refusal(404, { code: "unknown_name", message: "there is no action `place.move`, and nothing here has a name like it" });
+  expect([older.isUnknown, whyOf(older)]).toEqual([true, "This server cannot do that yet."]);
+  expect([none.isUnknown, new Refusal(404, { code: "not_found", message: "there is no page `a`" }).isUnknown]).toEqual([true, false]);
+  expect(whyOf(none)).toBe("This server cannot do that yet.");
+  expect(whyOf(new Refusal(403, { code: "forbidden", message: "ask Ana" }))).toBe("Ask Ana.");
 });

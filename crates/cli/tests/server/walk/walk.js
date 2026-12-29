@@ -76,6 +76,12 @@ const text = (what = "#main") => one(what)?.textContent ?? "";
 const writtenName = (it) => (it.querySelector("[title]")?.title ?? it.textContent).trim();
 /** The names of the properties below the title, and the value of one. */
 const propertyNames = () => all(`${PROPERTIES} .prop > button`).map((it) => it.textContent.trim());
+/** The value without who wrote it, which stands at the end of the same line. */
+const valueText = (name) => {
+  const it = property(name).cloneNode(true);
+  it.querySelector(".wrote")?.remove();
+  return it.textContent.trim();
+};
 const property = (name) => all(`${PROPERTIES} :is(.prop > button, dt)`).find((it) => it.textContent.trim() === name || writtenName(it) === name)?.nextElementSibling;
 /** The names of the columns of a folder. */
 const columns_ = () => all("#main .coll thead th").map((it) => it.textContent.trim());
@@ -115,7 +121,7 @@ const toSpace = async () => {
 /** The box in which a person looks for a page, and what it stands in. */
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
-const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
+const lookedFor = async (words) => { await click("Find"); type(await until("the box", findBox), words); };
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -1479,9 +1485,9 @@ async function look(step) {
     is("the headings", all("#side h2").filter((it) => it.checkVisibility()).map((it) => it.textContent).join() === "Spaces,Company,Team");
     const at = (words) => all("#side .row").find((it) => it.textContent.trim() === words);
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
-    is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
+    is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["Members", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
+    const signs = ["Notes", "Handbook", "Members", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
     is("four signs", new Set(signs).size === 4);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
@@ -1505,12 +1511,12 @@ async function look(step) {
   });
   await step("the side of each older page has the entries of the app, and no two of them lie on each other", async () => {
     // Which places are open differs, and so do the pages in them.
-    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|People and agents|Skills|Tasks|Journal|Trash.*)$/;
+    const OWN = /^(Find|New page|Today|Spaces|Company|Handbook|Policies|Mandates|Team|Members|Skills|Tasks|Journal|Trash.*)$/;
     const entries = () => all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".top, .menu")).map((it) => it.textContent.trim()).filter((it) => OWN.test(it));
     await load("/today");
     await until("all of the side", () => entries().includes("Handbook") && entries().at(-1).startsWith("Trash"));
     const wanted = entries();
-    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,People and agents,Tasks,Journal");
+    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find,New page,Today,Spaces,Company,Handbook,Policies,Mandates,Team,Members,Tasks,Journal");
     for (const path of ["/w/agents/buyer", "/start", "/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/trash"]) {
       await load(path);
       for (const height of ["900px", "640px", "500px", "300px"]) {
@@ -1650,7 +1656,7 @@ async function spaces(step) {
 
   await step("people and agents stand in one list, in plain words", async () => {
     await load("/pages");
-    await click("People and agents");
+    await click("Members");
     await until("the list", () => lines().length === 6);
     is("what they may do", text().includes("looks after it") && row("people/bo").textContent.includes("sees"));
     is("an agent has no choice here", !right("agents/writer"));
@@ -1693,7 +1699,7 @@ async function spaces(step) {
     is("nowhere else", !page.documentElement.outerHTML.includes(secret) && !all("input").some((box) => box.value === secret));
   });
   await step("the page that is open goes on in its own space", async () => {
-    await click("People and agents");
+    await click("Members");
     await until("still the first space", () => lines().length === 7 && page.location.pathname.startsWith("/s/"));
     is("a new tab of the browser opens this space too", all("#side a").every((it) => it.getAttribute("href").startsWith("/s/")));
     await toSpace();
@@ -1887,8 +1893,9 @@ async function today(step) {
     round()[0].querySelector("a").click();
     await until("the folder", () => page.location.pathname === "/w/sys/folders/shop");
     await load("/pages/lists/a");
-    await click("Versions");
-    await until(`the versions name the folder, and no person: ${text("#hist")}`, () => /folder.*shop/i.test(text("#hist .v")));
+    await click("Show or hide the panel");
+    await click("History");
+    await until(`the versions name the folder, and no person: ${text("#pan")}`, () => /folder.*shop/i.test(text("#pan .v")));
   });
   await step("a change that the folder carried says so, and not that an agent wrote it", async () => {
     await as("people/cy", "/v1/team/review", { key: "lists/a", saw: 1, act: "approve" });
@@ -2103,7 +2110,7 @@ async function attacks(step) {
   const openAll = async () => {
     all("details").forEach((it) => { it.open = true; });
     for (const it of all(".new-value")) it.click();
-    for (const name of ["History", "Versions"]) named(name)?.click();
+    for (const name of ["Show or hide the panel", "History", "Versions"]) named(name)?.click();
     for (const it of all("a, button, td, li").slice(0, 80)) it.dispatchEvent(new view.MouseEvent("mouseover", { bubbles: true }));
     await pause(30);
   };
@@ -2157,7 +2164,7 @@ async function attacks(step) {
     await click(/^Look at \d+ changes$/);
     await openAll();
     is(`nothing can act in what it covers: ${couldAct()[0]}`, !couldAct().length && !ran);
-    await click("Still right");
+    await click("Yes, take it");
     await until("an answer", () => told.length || !asked());
     await openAll();
     is(`nothing can act: ${couldAct()[0]}`, !couldAct().length && !ran);
@@ -2635,21 +2642,17 @@ async function calm(step) {
     await load("/pages/plants/p99/krim");
     await until("all of them", () => property("Supplier")?.textContent.includes("Stonecrop Nursery"));
     is("no box to open, and no code", !one(`${PROPERTIES} details, ${PROPERTIES} pre`));
-    const values = Object.fromEntries(propertyNames().map((name) => [name, property(name).textContent.trim().replaceAll("\u00a0", " ")]));
+    const values = Object.fromEntries(propertyNames().map((name) => [name, valueText(name).replaceAll("\u00a0", " ")]));
     is(JSON.stringify(values), ["340", "6 Feb 2026", "Stonecrop Nursery", "No"].join() === ["Stock g", "Tested", "Supplier", "Old"].map((name) => values[name]).join() && "Empty" in values);
     is(`each of several: ${values.Tags}`, ["red", "early, big"].every((words) => hasExactly(`${PROPERTIES} .prop`, words)));
     is("two levels, as they are written", values.Size === "height: 2 m");
     is("notes too", ["stock_g: 340 # counted by hand", "# keep the seed dry"].every((words) => text(PROPERTIES).includes(words)));
     is("words stay words", values.Odd.includes("<img") && !ran && !one(`${PROPERTIES} img`));
-    // A press on a value changes it, so the way stands in the menu of its name.
-    const opens = async (name) => {
-      all(`${PROPERTIES} .prop > button`).find((it) => it.textContent.trim() === name).click();
-      return until(`the menu of ${name}`, () => all("[role=menuitem]").find((it) => it.textContent.startsWith("Open ")));
-    };
-    is("an address outside waits for a press", (await opens("Shop")).href === "https://example.com/krim");
-    await press("Escape");
-    await until("no menu", () => !one("[role=menu]"));
-    (await opens("Supplier")).click();
+    // The value itself is the way.
+    const way = (name) => property(name).querySelector("a");
+    is("an address outside waits for a press", way("Shop").href === "https://example.com/krim" && way("Shop").target === "_blank");
+    is("and what only looks like one leads nowhere", !way("Odd"));
+    way("Supplier").click();
     await until("that page", () => text("h1") === "Stonecrop Nursery");
   });
   await step("people have names, an agent has a mark, and a press says the name for programs", async () => {

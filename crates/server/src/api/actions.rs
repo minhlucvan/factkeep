@@ -24,6 +24,7 @@ pub(crate) mod following;
 pub(crate) mod messages;
 pub(crate) mod pages;
 pub(crate) mod people;
+pub(crate) mod places;
 pub(crate) mod questions;
 pub(crate) mod suggestions;
 pub(crate) mod work;

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Agents, AtWork } from "../../client/shapes.ts";
-import { again, takeTasks, taskFor } from "./asked.ts";
+import { again, takeTasks, taskFor, taskOfWords } from "./asked.ts";
 
 test("one line is a task, and it ends with the yes of a person", () => {
   expect(taskFor("agents/writer", "  Three lines \n for the poster ")).toEqual({ name: "work", title: "Three lines for the poster", goal: "Three lines for the poster", after: [], for: "agents/writer", needs_yes: true });
@@ -31,4 +31,12 @@ test("a task can be given to an agent that may come in, or that was made by hand
   ];
   const pages = agents.map(({ agent: key }) => ({ key, ...(key !== "agents/by-hand" && { version: 1 }) })) as AtWork["agents"];
   expect(takeTasks(agents, pages)).toEqual(["agents/approved", "agents/better", "agents/by-hand"]);
+});
+
+/// Scenario: web-frame: Giving work in one's own words
+test("the first line is the title, and a person needs no yes for their own work", () => {
+  expect(taskOfWords("Weigh the peas.\nAll beds, in grams.", { who: "people/tom", page: "trials", until: "2026-12-31" })).toEqual({ name: "work", title: "Weigh the peas", goal: "Weigh the peas.\nAll beds, in grams.", after: [], for: "people/tom", page: "trials", until: "2026-12-31" });
+  expect(taskOfWords("Compare the stock", { who: "agents/stock", page: null, until: null })).toEqual({ name: "work", title: "Compare the stock", goal: "Compare the stock", after: [], for: "agents/stock", needs_yes: true });
+  expect(taskOfWords("Compare the stock", { who: null, page: null, until: null })).toMatchObject({ needs_yes: true });
+  expect([...taskOfWords("a".repeat(300), { who: null, page: null, until: null }).title]).toHaveLength(120);
 });

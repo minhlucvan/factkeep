@@ -116,7 +116,7 @@ export type Page = {
   /** How it is shown to everybody. It is that of now, also for an old version. */
   frame: Frame;
   locked?: LockedPage;
-  properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
+  properties: { list: OneProperty[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -143,6 +143,17 @@ export type Page = {
   /** Up to where this person has seen the page. */
   upto?: Commit;
 };
+
+/** One property of a page. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
+export type OneProperty = { name: string; held: Held; choice?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** From what a value comes. Without it somebody wrote it on the page. */
+export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
+/** A value as it stood from one version on. */
+export type ValueThen = { held: Held; by: Author; at: string; version: number; from?: ValueFrom };
+/** A value that waits for a yes. `what` is the draft or the suggestion, for `/v1/do/value.take`. */
+export type ValueWaits = ValueThen & { what: string };
+/** `GET /v1/page/value`: `before` has the newest first, and `more` says that there is more of it. */
+export type ValueStory = { name: string; called: string; now: ValueThen; before: ValueThen[]; more?: true; used_in?: { key: string; title: string }[]; waits?: ValueWaits[] };
 
 /** A comment on a page. `then` is what stood at its place, and `lost` says that it does not stand there any more. */
 export type Comment = {
@@ -392,6 +403,12 @@ export type SpaceMade = { address: string; name: string; you: string; secret: st
 
 /** The exact version of a page or a fact. */
 export type PageAt = { id?: string; key: string; version: number };
+/** What `place.move` moved. None of the pages has a new version, and `needs_yes` are those whose yes does not count there.
+ * The others are left out if there are none: open tasks that still belong at the old address, mandates that work there now
+ * or do not any more, files of a folder outside that go along, and pages that somebody wrote at the old address meanwhile. */
+export type MovedPlace = { moved: PageAt[]; needs_yes: string[]; tasks?: string[]; mandates_new?: string[]; mandates_gone?: string[]; files?: string[]; stayed?: string[] };
+/** What went to the trash with `place.trash`, or came out of it with `place.restore`. */
+export type TurnedPlace = { pages: PageAt[] };
 /** What a page says of its own sign. Only a page that says something is named. */
 export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
@@ -611,8 +628,14 @@ export type Claimed = { by: string; instance: string; until: string; agent?: Pag
 export type TaskState = "open" | { claimed: Claimed } | { waiting: string } | "done" | { dropped: string };
 export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "dropped";
 
+/** Where a task stands, in one word for people. */
+export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
+/** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
+ * it. A server of before says none of it. */
+export type TaskForPeople = { is?: TaskIs; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
+
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
-export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown };
+export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;
 
 /** `/v1/tasks`: a part of them, the newest first. Only the first part has the names, with how many tasks each has. */
 export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
@@ -656,7 +679,7 @@ export type TaskStep = { version: number; at: string; by: Author; state: TaskSta
 export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: TaskStep[]; above: TaskLine[]; below: TaskLine[]; beside: TaskLine[]; beside_more: number; arrows: { from: string; to: string; asked: boolean }[]; cut: boolean };
 
 /** `POST /v1/do/task.assign` takes several of these, and makes all or none. */
-export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
+export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; page?: string; until?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
 export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; held?: unknown };
 
 /** What the values of a property are. */
@@ -776,6 +799,9 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
 
+/** One kind of pages, as the list at the side needs it. The server says more, which the page of the kinds reads. */
+export type KindAtSide = { key: string; name: string; icon?: string; color?: string; from: "factkeep" | object; pages: number };
+
 /** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
 export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };
 
@@ -796,3 +822,33 @@ export type Heard = { waits: Record<string, never> } | { given: { at: string } }
 export type MessageLine = PageAt & { says: Saying; by: string; at: string; state: Heard };
 /** `GET /v1/messages`: the talk with one agent, the newest hundred, the oldest of them first. */
 export type Messages = { agent: string; halted?: Halt; messages: MessageLine[]; more?: boolean; heard_at?: string; quiet?: boolean };
+/** One tool of a plugin: what it answers, and the places whose pages it gets. */
+export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
+export type PluginVersion = {
+  version: number;
+  state: "approved" | "let_on" | "refused" | "waiting";
+  by: string | null;
+  at: string;
+  decided_by?: string;
+  decided_at?: string;
+  bundle?: { name: string; version: string; tools: Record<string, PluginTool>; triggers: Record<string, unknown> };
+  problem?: string;
+};
+/** `GET /v1/plugins`: the tools that the team added. The version that answers stands first, and then a newer one. */
+export type PluginLine = { key: string; versions: PluginVersion[]; problem?: string; answered: number; failed: number; open: number; last: { asked_by: string; asked_at: string }[]; seen: { by: string; at: string } | null };
+export type PluginList = { plugins: PluginLine[] };
+
+/** `/v1/my-tasks`: the tasks of this person, each once. */
+export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: TaskLine[]; later_total: number; asked: TaskLine[]; asked_total: number; done: TaskLine[]; done_total: number };
+/** `/v1/do/task.move`. `undo` is the request that takes it back. */
+export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean };
+export type MovedTask = { line: TaskLine; undo?: MoveTask };
+/** `/v1/do/task.change`: only what is named changes, and `null` takes it away. */
+export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null };
+export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: string };
+export type OpenedTask = { line: TaskLine; page: PageAt };
+
+/** `/v1/today/one`: what a yes to this changes. Without `before`, all of it is new. */
+export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; shown?: string };
+/** `/v1/do/page.decide`. `decision` names what can be taken back. */
+export type DecidedPage = PageAt & { decision?: PageAt; stands?: PageAt };

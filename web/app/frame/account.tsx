@@ -6,93 +6,69 @@ import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Secret } from "../../design/secret.tsx";
+import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { LOOKS } from "../looks.ts";
 import { SPACES } from "../questions.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { MAY, nameOf, whyOf } from "../words.ts";
+import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
+import { MAY, whyOf } from "../words.ts";
 
-/** What a person seldom goes to. */
-const SELDOM = [
-  ["/pages", "All pages"],
-  ["/start", "Start"],
-  ["/", "Board"],
-  ["/artifacts", "Artifacts"],
-  ["/agents", "Logins and keys"],
-  ["/tips", "Tips"],
-  ["/plugins", "Plugins"],
-  ["/activity", "Activity"],
-] as const;
-
-/** The name of the space, and behind it who one is, the other places and the other spaces. */
+/** The name of the space, and behind it the other spaces and what belongs to this one. */
 export function Account() {
   const space = useSpace();
   const { me } = space;
-  const { link } = useGoing();
-  const { tell } = useTelling();
-  const [asks, setAsks] = useState<"nothing" | "new space" | "sign out">("nothing");
+  const { settings } = useOpening();
+  const [isNew, setNew] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   // Known before it opens: a row that comes in above the marked one leaves two of them marked.
   const { value } = useAnswer<Spaces>(SPACES);
-
-  const signOut = async () => {
-    // Whatever the server says, this tab forgets.
-    await space.act("/sign-out", {}, []).catch(() => undefined);
-    space.access.leave("signed out");
-    location.assign("/");
-  };
-  const askFirst = async () => ((await space.access.unsaved()) ? setAsks("sign out") : signOut());
-
   const groups: MenuGroup[] = [
     {
-      name: "Spaces",
+      name: "Your spaces",
+      // Another space is another page: nothing of this one may stay in memory.
+      items: (value?.spaces ?? []).map(({ address, name, role }) => ({ id: `/s/${address}`, name, sign: "home" as const, says: MAY[role], href: `/s/${address}/today`, isChosen: address === me.workspace })),
+    },
+    {
       items: [
-        // Another space is another page: nothing of this one may stay in memory.
-        ...(value?.spaces ?? []).map(({ address, name, role }) => ({ id: `/s/${address}`, name, says: MAY[role], href: `/s/${address}/pages`, isChosen: address === me.workspace })),
-        ...(me.role === "manage" ? [{ id: "new space", name: "New space", sign: "plus" as const }] : []),
-        { id: "key", name: "Add a space with a key", sign: "key" as const, href: "/sign-in" },
+        { id: "settings", name: "Settings of this space", sign: "settings", isLeading: true },
+        ...(me.role === "manage" ? [{ id: "members", name: "Invite", sign: "people" as const, isLeading: true }] : []),
       ],
     },
-    { items: SELDOM.map(([to, name]) => ({ id: to, name, href: link(to).href })) },
-    // It is the last one, so that nobody presses it by mistake.
-    { name: `${nameOf(me.name)} in ${me.title}`, items: [{ id: "sign out", name: "Sign out" }] },
+    {
+      items: [
+        ...(me.role === "manage" ? [{ id: "new", name: "New space", sign: "plus" as const }] : []),
+        { id: "key", name: "Add one with a key", sign: "key", href: "/sign-in" },
+      ],
+    },
   ];
   return (
     <>
       <Menu
         trigger={
-          <button ref={button} type="button" className="space" title="Your account, and other places and spaces">
+          <button ref={button} type="button" className="nav space" title="This space, and your other spaces">
             <Tile look={LOOKS.space} />
-            <span>{me.title}</span>
+            <b>{me.title}</b>
+            <span className="soft">
+              <Sign name="open" />
+            </span>
           </button>
         }
         groups={groups}
         onOpen={(isOpen) => {
           if (!isOpen) space.answers.again(SPACES);
         }}
-        onChoose={(id, event) => {
-          if (id === "new space") setAsks("new space");
-          else if (id === "sign out") void askFirst().catch((error: unknown) => tell(whyOf(error)));
-          else if (SELDOM.some(([to]) => to === id)) link(id).onOpen(event);
+        onChoose={(id) => {
+          if (id === "new") setNew(true);
+          else if (id === "settings") settings("space");
+          else if (id === "members") settings("members");
         }}
       />
-      <NewSpace isOpen={asks === "new space"} onClose={() => setAsks("nothing")} back={button} />
-      <Dialog
-        back={button}
-        name="Sign out?"
-        says="Something that you typed is not saved, here or in another tab. It is lost when you sign out."
-        isOpen={asks === "sign out"}
-        onOpen={() => setAsks("nothing")}
-      >
-        <Button kind="main" onClick={() => void signOut()}>
-          Sign out
-        </Button>
-      </Dialog>
+      <NewSpace isOpen={isNew} onClose={() => setNew(false)} back={button} />
     </>
   );
 }
 
-function NewSpace({ isOpen, onClose, back }: { isOpen: boolean; onClose: () => void; back: RefObject<HTMLButtonElement | null> }) {
+export function NewSpace({ isOpen, onClose, back }: { isOpen: boolean; onClose: () => void; back: RefObject<HTMLButtonElement | null> }) {
   const space = useSpace();
   const { settle } = useGoing();
   const [name, setName] = useState("");

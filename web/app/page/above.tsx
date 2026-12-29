@@ -4,7 +4,7 @@ import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
-import { mandateAddress, mandateName, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
+import { many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
 import { isPolicy, StillHolds } from "./holding.tsx";
@@ -24,6 +24,26 @@ export const Press = ({ children, kind = "line", ...own }: { children: ReactNode
   </button>
 );
 
+/** Something that waits for an answer: what it is, who wrote it, and the buttons below. */
+export const Box = ({ title, by, at, label, children, ref }: { title: ReactNode; by?: Page["by"] | undefined; at?: string | undefined; label: string; children: ReactNode; ref?: Ref<HTMLElement> }) => {
+  const who = by?.agent ?? by?.person;
+  return (
+    <section ref={ref} className="asks" role="note" aria-label={label} tabIndex={ref ? -1 : undefined}>
+      <header>
+        <b>{title}</b>
+        {who && (
+          <span className="soft">
+            <bdi>{nameOf(who)}</bdi>
+            {at && <>, <When at={at} /></>}
+          </span>
+        )}
+      </header>
+      {children}
+    </section>
+  );
+};
+const Acts = ({ children }: { children: ReactNode }) => <div className="acts">{children}</div>;
+
 /** What came while the page was open. It has a line of its own, between what changed and the answers. */
 const Late = ({ children }: { children: ReactNode }) => <div className="late">{children}</div>;
 
@@ -33,8 +53,6 @@ type Own = {
   me: string;
   /** The approved version, if the page is a policy. */
   policy?: Policy | undefined;
-  /** What people call these, by key. */
-  called?: Readonly<Record<string, string>> | undefined;
   covers: readonly Covered[];
   /** Whether this person decides here. */
   decides: boolean;
@@ -49,37 +67,35 @@ type Own = {
   /** Whether the version on the screen is the one that the server has, with nothing that waits. */
   isCurrent: boolean;
   onRefuse: () => void;
+  /** Where this person writes what is wrong, if they said no. */
+  note?: ReactNode;
 } & Pick<AsksOwn, "isReady" | "hasRead" | "news" | "onYes">;
 
-/** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one. That a
- * person approved exactly this stands in the line below the title. */
-export function Above({ page, review, me, policy, called = {}, covers, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, onSeen, onYes, onRead, onStill, onRefuse }: Own) {
+/** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one.
+ * How it stands is said in the line below the title. */
+export function Above({ page, review, me, policy, covers, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, onSeen, onYes, onRead, onStill, onRefuse, note }: Own) {
   const { approved: yes } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
   const stands = standsNow(page, known);
   const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
-  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks page={page} note={note} says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
   if (page.trashed && page.waits) return asks("Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back.");
   if (isWanted && stands !== "look again" && stands !== "approved" && stands !== "own") return asks("Yes means that people and agents can rely on this text as it stands now. When someone changes it, the new version needs its own yes.");
   // What is wrong with it is said also where nobody asks for a yes.
-  const warned = known && decides && <Warnings review={known} />;
+  const warned = (
+    <>
+      {note && <Box label="What is wrong?" title="What is wrong?">{note}</Box>}
+      {known && decides && <Warnings review={known} />}
+    </>
+  );
   switch (stands) {
     case "look again":
       return (
         <>
-          <LookAgain page={page} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />
+          <LookAgain page={page} note={note} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />
           {/* That something moved stands in that line already. */}
           {known && decides && <Warnings review={{ ...known, moved: [] }} />}
-        </>
-      );
-    case "accepted":
-      return (
-        <>
-          <p className="soft small approved">
-            Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}><bdi>{mandateName(page.accepted!.mandate.key, called[page.accepted!.mandate.key])}</bdi></To>, and approved by nobody
-          </p>
-          {warned}
         </>
       );
     case "own":
@@ -93,10 +109,12 @@ export function Above({ page, review, me, policy, called = {}, covers, decides, 
     case "refused":
       return (
         <>
-          <Banner>
-            <p>{whom(known?.decision?.by)} said no to this version. {still}</p>
-            <Press onClick={onRead}>Read why</Press>
-          </Banner>
+          <Box label="A no" title={<>{whom(known?.decision?.by)} said no to this version.</>}>
+            {still && <p>{still}</p>}
+            <Acts>
+              <Press onClick={onRead}>Read why</Press>
+            </Acts>
+          </Box>
           {warned}
         </>
       );
@@ -112,6 +130,8 @@ export function Above({ page, review, me, policy, called = {}, covers, decides, 
 }
 
 type AsksOwn = {
+  page: Page;
+  note: ReactNode;
   says: ReactNode;
   review: Reviewed;
   covers: readonly Covered[];
@@ -130,7 +150,7 @@ type AsksOwn = {
 
 /** The yellow line of a page that waits for a yes, with the yes in it. What the yes covers and the text does not show
  * stands beside it, always open. */
-function Asks({ says, review, covers, decides, isLed, isReady, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
+function Asks({ page, note, says, review, covers, decides, isLed, isReady, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
   const [isShown, setShown] = useState(false);
   const own = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -139,20 +159,21 @@ function Asks({ says, review, covers, decides, isLed, isReady, hasRead, news, on
     own.current?.scrollIntoView({ block: "center" });
   }, [isLed]);
   const { since, unchecked, moved, made } = review;
+  const box = { title: page.version === 1 ? "A new page" : "What is new", by: page.by, at: page.at };
   if (!decides)
     return (
-      <Banner>
+      <Box label="It waits for a yes" {...box}>
         <p>{says}</p>
-      </Banner>
+      </Box>
     );
   return (
     <>
-      <Banner ref={own} label="Is this right?">
+      <Box ref={own} label="Is this right?" {...box}>
         <p>{says}</p>
-        {since != null && (
-          <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
-            {isShown ? "Hide the text" : "See the text"}
-          </Press>
+        {isShown && since != null && (
+          <div className="diff">
+            <Compared told={review} />
+          </div>
         )}
         {!hasRead && (
           <Late>
@@ -160,25 +181,29 @@ function Asks({ says, review, covers, decides, isLed, isReady, hasRead, news, on
             {news && <Press onClick={onSeen}>I read it</Press>}
           </Late>
         )}
-        <Press disabled={!isReady} onClick={onYes}>
-          Yes, this is right
-        </Press>
-        {onRefuse && <Press onClick={onRefuse}>No</Press>}
-        {unchecked && <p className="diff">It can be approved when everything under it can be read.</p>}
-        {!unchecked && moved.length > 0 && <p className="diff">It can be approved when it is brought up to date with what it rests on.</p>}
         {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
-        {isShown && since != null && (
-          <div className="diff">
-            <Compared told={review} />
-          </div>
-        )}
+        {unchecked && <p>It can be approved when everything under it can be read.</p>}
+        {!unchecked && moved.length > 0 && <p>It can be approved when it is brought up to date with what it rests on.</p>}
         {(covers.length > 0 || made) && (
           <div className="diff">
             {covers.length > 0 && <CoversBox all={covers} />}
             <Made review={review} />
           </div>
         )}
-      </Banner>
+        {note || (
+          <Acts>
+            <Press kind="solid" disabled={!isReady} onClick={onYes}>
+              Yes, take it
+            </Press>
+            {onRefuse && <Press onClick={onRefuse}>No</Press>}
+            {since != null && (
+              <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
+                {isShown ? "Hide the text" : "See the text"}
+              </Press>
+            )}
+          </Acts>
+        )}
+      </Box>
       <Warnings review={review} />
     </>
   );
@@ -210,7 +235,7 @@ function One({ one }: { one: Differs }) {
 /** Whether nobody can tell what some of its words say now. */
 const isLost = ({ values = [], moved = [] }: Page): boolean => values.some((one) => one.now === null) || moved.some((one) => one.version === null);
 
-function LookAgain({ page, still, review, covers, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "review" | "covers" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode }) {
+function LookAgain({ page, note, still, review, covers, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "review" | "covers" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode; note: ReactNode }) {
   const [isShown, setShown] = useState(false);
   /** The version whose changes this person opened. */
   const [opened, setOpened] = useState<number>();
@@ -223,50 +248,118 @@ function LookAgain({ page, still, review, covers, isCurrent, isSeen, onSeen, onS
   const isOpened = !hasMore || isShown || opened === page.version;
   // Without a comparison with exactly the version that was approved, nobody may read it as one.
   const isCompared = review?.since === yes.version;
+  if (!isNew) {
+    // The page is as it was approved, and something below it is not.
+    return (
+      <div className="old" role="note" aria-label="Look again">
+        <div>
+          <p>
+            <b>Out of date.</b> {all.map((one, at) => <Fragment key={at}>{at > 0 && " "}<Behind one={one} /></Fragment>)}
+          </p>
+          {still && <p>{still}</p>}
+          {isLost(page) && <p>{LOST}</p>}
+          {isSure && !isSeen && <Late><p>{MEANWHILE}</p><Press onClick={onSeen}>I read it</Press></Late>}
+          {note}
+        </div>
+        {!note && isSure && <Press disabled={!isSeen || !isCurrent || !review} onClick={onStill}>Still right</Press>}
+        {!note && decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}
+      </div>
+    );
+  }
+  const pairs = all.filter(isPair);
+  const others = all.filter((one) => !isPair(one));
+  const [first] = pairs;
   return (
-    <Banner label="Look again">
-      <p>
-        Changed since {yes.by ? nameOf(yes.by) : "a person"} approved it, <When at={yes.at} />:{" "}
-        {all.map((one, at) => (
-          <Fragment key={at}>
-            {at > 0 && "; "}
-            <One one={one} />
-          </Fragment>
-        ))}
+    <Box label="Look again" title={pairs.length === 1 && !others.length ? <What one={first!} title={page.title} /> : "What is new"} by={page.by} at={page.at}>
+      {pairs.slice(0, isShown ? undefined : FEW).map((one) => (
+        <Fragment key={`${"key" in one ? one.key : ""} ${one.name}`}>
+          {all.length > 1 && (
+            <p className="of">
+              <What one={one} isLink />
+            </p>
+          )}
+          <NowAndNew now={words(one.was)} next={words(one.now)} />
+        </Fragment>
+      ))}
+      {!isShown && pairs.length > FEW && <p className="soft">And {many(pairs.length - FEW, "more value")}.</p>}
+      {others.length > 0 && (
+        <p>
+          {pairs.length ? "Also new: " : "Changed: "}
+          {others.map((one, at) => (
+            <Fragment key={at}>
+              {at > 0 && "; "}
+              <One one={one} />
+            </Fragment>
+          ))}
+        </p>
+      )}
+      <p className="soft">
+        {yes.by ? nameOf(yes.by) : "A person"} approved it before that, <When at={yes.at} />. {still}
       </p>
-      {still && <p>{still}</p>}
       {hasMore && <p>Your yes also covers something that the text does not show.</p>}
-      {isNew && (
-        <Press
-          aria-expanded={isShown}
-          onClick={() => {
-            setShown(!isShown);
-            setOpened(page.version);
-          }}
-        >
-          {isShown ? "Hide the text" : isOpened ? "See the text" : `Look at ${many(all.length + covers.length, "change")}`}
-        </Press>
-      )}
-      {isSure && !isSeen && (
-        <Late>
-          <p>This changed while you had it open. Read what is new before you say yes.</p>
-          <Press onClick={onSeen}>I read it</Press>
-        </Late>
-      )}
-      {isSure && isOpened && <Press disabled={!isSeen || !isCurrent || !review} onClick={onStill}>Still right</Press>}
-      {decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}
-      {isNew && <To to={`/w/${page.key}?since=${yes.version}&side=1`}>Both versions side by side</To>}
-      {isLost(page) && <p className="diff">Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.</p>}
-      {isNew && isShown && (
+      {isLost(page) && <p>{LOST}</p>}
+      {isShown && (
         <div className="diff">
           {isCompared ? <Compared told={review} /> : <p>{review ? sentence("the version that was approved cannot be compared with this one: read all of it") : "The comparison is not here yet."}</p>}
+          {hasMore && <CoversBox all={covers} />}
         </div>
       )}
-      {hasMore && isShown && (
-        <div className="diff">
-          <CoversBox all={covers} />
-        </div>
+      {isSure && !isSeen && <Late><p>{MEANWHILE}</p><Press onClick={onSeen}>I read it</Press></Late>}
+      {note || (
+        <Acts>
+          {isSure && isOpened && <Press kind="solid" disabled={!isSeen || !isCurrent || !review} onClick={onStill}>Yes, take it</Press>}
+          {decides && review && <Press onClick={onRefuse}>No</Press>}
+          <Press
+            aria-expanded={isShown}
+            onClick={() => {
+              setShown(!isShown);
+              setOpened(page.version);
+            }}
+          >
+            {isShown ? "Hide the text" : isOpened ? "See the text" : `Look at ${many(all.length + covers.length, "change")}`}
+          </Press>
+          <To to={`/w/${page.key}?since=${yes.version}&side=1`}>Both versions side by side</To>
+        </Acts>
       )}
-    </Banner>
+    </Box>
   );
+}
+
+/** So many values stand side by side at once. */
+const FEW = 3;
+const LOST = "Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.";
+const MEANWHILE = "This changed while you had it open. Read what is new before you say yes.";
+type Pair = Extract<Differs, { was?: Held; now?: Held }>;
+/** A value that was one thing and is another now. Of all else only the name can be told. */
+const isPair = (one: Differs): one is Pair & { now: Held } => "now" in one && one.now !== undefined;
+/** What has this value: a property of this page or of another, or all of a page. */
+const What = ({ one, title, isLink = false }: { one: Pair; title?: string; isLink?: boolean }) => {
+  const name = one.name !== undefined && <bdi title={one.name}>{nameInWords(one.name)}</bdi>;
+  const words = "key" in one ? <bdi>{one.of ?? placeName(one.key)}</bdi> : title && <bdi>{title}</bdi>;
+  const page = "key" in one && isLink ? <To to={addressOf(one.key, { opens: true })}>{words}</To> : words;
+  return <>{name}{name && page && " of "}{page}</>;
+};
+
+const NowAndNew = ({ now, next }: { now: string; next: string }) => (
+  <dl className="pair">
+    <div>
+      <dt>Now</dt>
+      <dd>
+        <bdi>{now}</bdi>
+      </dd>
+    </div>
+    <div>
+      <dt>New</dt>
+      <dd>
+        <bdi>{next}</bdi>
+      </dd>
+    </div>
+  </dl>
+);
+
+/** What stands below a page and moved on without it. */
+function Behind({ one }: { one: Differs }) {
+  if (!("key" in one)) return <>It says <One one={one} />.</>;
+  if (!isPair(one)) return <><To to={addressOf(one.key, { opens: true })}><bdi>{one.of ?? placeName(one.key)}</bdi></To>, which it rests on, has changed.</>;
+  return <>It says <bdi>{words(one.was)}</bdi> for <What one={one} isLink />. The newest is <b><bdi>{words(one.now)}</bdi></b>.</>;
 }

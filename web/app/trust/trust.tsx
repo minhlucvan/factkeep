@@ -5,61 +5,79 @@ import { Table, type TableColumn } from "../../design/table.tsx";
 import { Label } from "../../design/label.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Views } from "../../design/views.tsx";
-import { Page, Waiting } from "../frame/index.tsx";
+import { Page, Star, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { folderAddress, MANDATES, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
 import { Bar, Chosen } from "./bar.tsx";
-import { Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
+import { MandatesMenu, Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
 import { Part } from "./part.tsx";
 import { Saying } from "./saying.tsx";
 import { addressOf, ALWAYS, approversIn, dayOf, fitting, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor, wantedIn, type Wanted } from "./words.ts";
 import "./trust.css";
 
-/** What people want from agents here, and what always needs a person. */
+/** The page of the policies, and the one of the mandates. Both are told by the same answer. */
 export function Trust({ query }: { query: URLSearchParams }) {
-  return query.has("new") ? <Saying /> : <Both query={query} />;
+  return query.has("new") ? <Saying /> : query.has("mandates") ? <Mandates /> : <AllPolicies query={query} />;
 }
 
-function Both({ query }: { query: URLSearchParams }) {
+/** What people want from agents here. */
+function AllPolicies({ query }: { query: URLSearchParams }) {
   const { value, why } = useAnswer<Answer>(TRUST);
   return (
-    <Page look={LOOKS.trust} title="Policies and mandates">
+    <Page look={LOOKS.trust} title="Policies" tools={<Star key="policies" place="policies" none="There is no policy yet. This page can be kept at hand as soon as there is one." />}>
       <div className="tiptap">
-        <p className="soft">Policies say what we want. A mandate lets agents make some changes without asking you.</p>
-        {value ? <Parts all={value} wanted={wantedIn(query)} /> : <Waiting why={why} />}
+        <p className="soft">What we want. Agents get these with their work. No program checks them.</p>
+        {value ? <PolicyParts all={value} wanted={wantedIn(query)} /> : <Waiting why={why} />}
       </div>
     </Page>
   );
 }
 
-function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = [] }, wanted }: { all: Answer; wanted: Wanted }) {
-  // Such as one that a person refused, or that waits for somebody else. Nothing at the side leads there.
-  const rest = useGoing().link(folderAddress("policies"));
+/** What agents may do without asking, and what always needs a person. */
+function Mandates() {
+  const { value, why } = useAnswer<Answer>(TRUST);
+  const { value: list, why: whyNoList } = useAnswer<MandateList>(MANDATES);
   const { me } = useSpace();
-  const { value: list, why } = useAnswer<MandateList>(MANDATES);
   const mandates = list?.mandates ?? [];
   const suggested = me.role === "approve" || me.role === "manage" ? mandates.filter((one) => one.waits !== undefined) : [];
   return (
-    <div className="news trust">
-      {waiting.length + suggested.length > 0 && (
-        <Part name="Waits for you">
-          <Tree name="Waits for you" all={suggested}>
-            {(one, inner) => <WaitingMandate key={one.mandate} one={one} inner={inner} />}
-          </Tree>
-          {waiting.length > 0 && (
-            <ul aria-label="Policies that wait for you">
-              {waiting.map((one) => (
-                <Open key={one.key} one={one} />
-              ))}
-            </ul>
+    <Page look={LOOKS.mandates} title="Mandates" tools={<><Star key="mandates" place="mandates" none="There is no mandate yet. This page can be kept at hand as soon as there is one." /><MandatesMenu all={mandates} /></>}>
+      <div className="tiptap">
+        <p className="soft">What agents may do without asking. Each one is a page, and can hold smaller ones.</p>
+        <div className="news trust">
+          {suggested.length > 0 && (
+            <Part name="Waits for you">
+              <Tree name="Waits for you" all={suggested}>
+                {(one, inner) => <WaitingMandate key={one.mandate} one={one} inner={inner} />}
+              </Tree>
+            </Part>
           )}
+          <WithoutAsking all={list && mandates} why={whyNoList} />
+          {value ? <Always rules={value.rules} approvers={value.approvers} /> : <Waiting why={why} />}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function PolicyParts({ all: { policies, waiting, more, unreadable = [] }, wanted }: { all: Answer; wanted: Wanted }) {
+  // Such as one that a person refused, or that waits for somebody else. Nothing at the side leads there.
+  const rest = useGoing().link(folderAddress("policies"));
+  return (
+    <div className="news trust">
+      {waiting.length > 0 && (
+        <Part name="Waits for you">
+          <ul aria-label="Policies that wait for you">
+            {waiting.map((one) => (
+              <Open key={one.key} one={one} />
+            ))}
+          </ul>
         </Part>
       )}
-      <Part name="Our policies">
-        <p className="soft">Agents get them with their work. No program checks them.</p>
+      <section aria-label="Policies">
         <Policies all={policies} wanted={wanted} />
         {more > 0 && (
           <p className="soft small">
@@ -67,9 +85,7 @@ function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = 
           </p>
         )}
         {unreadable.length > 0 && <p className="soft small">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
-      </Part>
-      <WithoutAsking all={list && mandates} why={why} />
-      <Always rules={rules} approvers={approvers} />
+      </section>
     </div>
   );
 }
@@ -101,7 +117,7 @@ function Policies({ all, wanted }: { all: readonly Policy[]; wanted: Wanted }) {
   const { link } = useGoing();
   const shown = viewOf(all, wanted.view);
   const list = fitting(shown.list, wanted);
-  const none = !all.length ? "There are none yet. A page below policies becomes one with the yes of a person." : shown.list.length ? "No policy fits this choice." : shown.none;
+  const none = !all.length ? "No policies yet. Write what you want in your own words, and it counts once a person says yes." : shown.list.length ? "No policy fits this choice." : shown.none;
   // Its newest version can still wait for a yes. This leads to the one that holds.
   const wayTo = ({ key, version, newer_waits: waits }: Policy) => link(pageAddress(key, waits ? version : undefined));
   const begins: TableColumn[] = shown.id ? [{ id: "begins", name: "From", sign: "calendar" }] : [];

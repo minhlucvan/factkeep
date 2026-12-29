@@ -9,7 +9,7 @@ import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
-import { toldOf } from "./moved.ts";
+import { toldOf } from "../moved.ts";
 
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
 type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; values?: readonly NewValue[] | undefined };

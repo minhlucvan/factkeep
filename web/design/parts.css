@@ -323,6 +323,17 @@ a.button.line {
 .finder input:focus + .inside > ul:first-child > li:first-child > a {
   background: var(--hover);
 }
+.finder .inside h3 {
+  margin: 0;
+  padding: 8px 10px 2px;
+  color: var(--soft);
+  font-size: 0.78125rem;
+  font-weight: 500;
+}
+.finder input:focus + .inside > h3:first-child + ul > li:first-child > a,
+.finder input:focus + .inside > h3:first-child + button {
+  background: var(--hover);
+}
 .finder ul {
   margin: 0;
   padding: 0;

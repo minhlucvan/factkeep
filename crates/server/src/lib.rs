@@ -35,6 +35,7 @@ mod members;
 mod news;
 mod own;
 mod page;
+mod places;
 mod properties;
 mod protocol;
 mod refused;

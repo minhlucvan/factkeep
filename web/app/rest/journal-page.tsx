@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 
 import type { Members } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { Avatar } from "../../design/controls.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Board, Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
-import { rowsOf, Said, TONES, type JournalRow } from "../journal/index.tsx";
+import { byDay, rowsOf, Said, TONES, type JournalRow } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
@@ -22,6 +23,7 @@ export function Journal({ by, isByKind }: { by: string | null; isByKind: boolean
   return (
     <Page look={LOOKS.journal} title="Journal" isWide>
       <div className="coll">
+        <p className="soft under">Everything that happened, the newest first</p>
         <Views
           all={[
             { name: "All", sign: "list", isShown: !isByKind, ...link(addressOf(by, false)) },
@@ -70,7 +72,7 @@ function Acts({ by, isByKind }: { by: string | null; isByKind: boolean }) {
   const from = useRef<number>(undefined);
   useEffect(() => {
     if (from.current === undefined || isAsking) return;
-    const lines = list.current?.querySelector("ul")?.children;
+    const lines = list.current?.querySelectorAll("section > ul > li");
     if (!isByKind) lines?.[Math.min(from.current, rows.length - 1)]?.querySelector("a")?.focus({ preventScroll: true });
     from.current = undefined;
   });
@@ -82,11 +84,16 @@ function Acts({ by, isByKind }: { by: string | null; isByKind: boolean }) {
       {isByKind ? (
         <ByKind rows={rows} isWhole={!more} />
       ) : (
-        <Lines label="What everyone did, the newest first">
-          {rows.map((row) => (
-            <Act key={row.id} row={row} />
-          ))}
-        </Lines>
+        byDay(rows, new Date()).map(({ name, rows }) => (
+          <section key={name} aria-label={name}>
+            <h2 className="s">{name}</h2>
+            <Lines label={`What everyone did, ${name}`}>
+              {rows.map((row) => (
+                <Act key={row.id} row={row} />
+              ))}
+            </Lines>
+          </section>
+        ))
       )}
       {more && (
         <Button
@@ -131,12 +138,13 @@ function Act({ row }: { row: JournalRow }) {
   });
   return (
     <Line
-      look={{ ...LOOKS.journal, tone: TONES[row.kind] }}
+      look={row.who === null ? { sign: "folder", tone: "grey" } : { ...LOOKS.journal, tone: TONES[row.kind] }}
+      face={row.who !== null && <Avatar name={nameOf(row.who)} isAgent={isAgent(row.who)} />}
       name={<Said words={row.sentence} />}
       {...link(row.to)}
       beside={
         <>
-          <Label tone={TONES[row.kind]}>{row.kind}</Label>
+          {row.kind !== "Did" && <Label tone={TONES[row.kind]}>{row.kind}</Label>}
           {row.place && <span className="soft">{row.place}</span>}
           <time className="soft" dateTime={row.at} title={wholeTime(at)}>
             {ago(at, Date.now())}

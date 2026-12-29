@@ -101,7 +101,7 @@ impl Tab {
         // What the menu has comes with the answer about the yes.
         self.until("document.querySelector('#under') !== null");
         for _ in 0..20 {
-            if self.run("[...document.querySelectorAll('.banner button')].some((it) => it.innerText === 'Yes, this is right')") == true {
+            if self.run("[...document.querySelectorAll('.asks button')].some((it) => it.innerText === 'Yes, take it')") == true {
                 return;
             }
             self.run("document.querySelector('#bar button[aria-label=More]').focus()");
@@ -109,7 +109,7 @@ impl Tab {
             self.until("document.querySelector('[role=menuitem]') !== null");
             if self.run("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.innerText.startsWith('Say yes to this page'))") == true {
                 self.presses("Say yes to this page");
-                self.sees("Yes, this is right");
+                self.sees("Yes, take it");
                 return;
             }
             self.browser.press(&["Escape"]);
@@ -148,7 +148,7 @@ fn a_person_writes_where_they_read() {
         "region \"Properties\"",
         "button \"Price of Green tea: 3.20\"",
         "button \"Favourite\"",
-        "button \"Versions\" expanded=false",
+        "button \"Show or hide the panel\" expanded=false",
         "button \"More\" hasPopup=\"menu\" expanded=false",
     ] {
         has(&heard, wanted);
@@ -236,7 +236,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     // As high as in the design, and the sign stands half over its edge.
     let at = "(() => { const [picture, sign] = ['.cover', '#page .pic'].map((it) => document.querySelector(it).getBoundingClientRect()); return [picture.height, picture.bottom - sign.top].map(Math.round) })()";
     sized(&mut tab.browser, 1130, 900);
-    assert_eq!(tab.run(at), json!([178, 34]));
+    assert_eq!(tab.run(at), json!([170, 32]));
     can_be_read(&mut tab);
     // Escape changes nothing, and the keyboard is back on the button.
     tab.browser.press(&["Enter"]);
@@ -244,8 +244,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('.menu') && document.activeElement.innerText === 'Change cover'");
     assert_eq!(version_of(&tab, "teas/green"), 2);
-    tab.browser.press(&["Enter"]);
-    tab.presses("No cover");
+    tab.presses("Remove");
     tab.until("!document.querySelector('.cover') && document.activeElement.innerText === 'Add a cover'");
     assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\ncover:\n"));
     tab.ends_clean();
@@ -359,7 +358,7 @@ fn a_page_is_shown_another_way_and_locked() {
 fn a_new_property_gets_a_kind_a_name_and_a_value() {
     let mut tab = a_tea();
     tab.opens("teas/green");
-    tab.presses("+ Add a property");
+    tab.presses("Add a property");
     has(&tab.browser.heard(), "menuitem \"Number\"");
     tab.presses("Number");
     tab.until("document.activeElement.ariaLabel === 'Name of the new property' && document.activeElement.value === 'Number'");
@@ -393,12 +392,12 @@ fn a_new_property_gets_a_kind_a_name_and_a_value() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     // Escape makes nothing.
-    tab.presses("+ Add a property");
+    tab.presses("Add a property");
     tab.presses("Text");
     tab.until("document.activeElement.ariaLabel === 'Name of the new property'");
     tab.browser.press(&["Escape"]);
     tab.until(
-        "!document.querySelector('.prop input') && document.activeElement.innerText === '+ Add a property'",
+        "!document.querySelector('.prop input') && document.activeElement.innerText === 'Add a property'",
     );
     tab.ends_clean();
 }
@@ -432,17 +431,17 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     };
     said(&tab, "approve", 1);
     tab.opens("teas/green");
-    tab.sees("said yes, ");
+    tab.sees("Approved by Ana");
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong").replace("3.20", "9.90"));
-    tab.sees("Changed since");
+    tab.sees("approved it before that");
     has(&tab.browser.heard(), "note \"Look again\"");
     tab.presses("See the text");
-    tab.until("document.querySelector('.banner .diff').innerText.includes('Strong')");
-    let same = "document.querySelector('.banner .diff').innerText.includes('Keep it dry')";
+    tab.until("document.querySelector('.asks .diff').innerText.includes('Strong')");
+    let same = "document.querySelector('.asks .diff').innerText.includes('Keep it dry')";
     assert_eq!(tab.run(same), false, "only what changed stands there");
     tab.sees("was 3.20, changed");
     can_be_read(&mut tab);
-    tab.presses("No, something is wrong");
+    tab.presses("No");
     tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
     // Without a reason nobody can mend it.
     tab.presses("Say no");
@@ -460,11 +459,11 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     // Now a yes, to the version that stands there. Ben wrote it while the page was open, so it has to be read first.
     // Nobody asks for one after a no, so it is in the menu.
     tab.wants_to_say_yes();
-    assert_eq!(tab.run("[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Yes, this is right')?.disabled ?? true"), true);
+    assert_eq!(tab.run("[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'Yes, take it')?.disabled ?? true"), true);
     tab.presses("I read it");
-    tab.presses("Yes, this is right");
-    tab.sees("said yes, ");
-    assert_eq!(tab.run("document.querySelector('.banner')"), Value::Null);
+    tab.presses("Yes, take it");
+    tab.sees("Approved by Ana");
+    assert_eq!(tab.run("document.querySelector('.asks')"), Value::Null);
     // A comment is about the words that were chosen.
     tab.run(&format!(
         "(() => {{ const words = [...{TEXT}.children].find((it) => it.textContent.startsWith('Strong')).firstChild; getSelection().setBaseAndExtent(words, 0, words, 6); }})()"
@@ -490,20 +489,21 @@ fn an_older_version_and_a_page_in_the_trash_come_back() {
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong"));
     // One press on a line of the history leads there, and the way back to the page of now.
     tab.opens("teas/green");
-    tab.run("document.querySelector('#bar [aria-label=Versions]').focus()");
+    tab.run("document.querySelector('#bar [aria-controls=pan]').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelectorAll('#hist a.v').length === 2 && document.querySelector('#hist time').title !== ''");
-    tab.run("[...document.querySelectorAll('#hist a.v')].at(-1).focus()");
+    tab.presses("History");
+    tab.until("document.querySelectorAll('#pan a.v').length === 2 && document.querySelector('#pan time').title !== ''");
+    tab.run("[...document.querySelectorAll('#pan a.v')].at(-1).focus()");
     tab.browser.press(&["Enter"]);
     tab.sees("This is how the page was then.");
     tab.sees("Mild and light.");
     tab.run("history.back()");
     tab.until(&format!("{TEXT}?.innerText.includes('Strong')"));
-    tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.banner') !== null");
+    tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.old') !== null");
     tab.sees("This is how the page was then.");
     tab.sees("Mild and light.");
     assert_eq!(tab.run(TEXT), Value::Null, "nobody writes in the past");
-    tab.presses("Bring it back");
+    tab.presses("Bring this one back");
     tab.until(&format!("{TEXT}?.innerText.includes('Mild')"));
     // All of its parts are written anew, so the line between two of them is the usual one.
     let anew = PAGE.replace("---\n# ", "---\n\n# ");
@@ -531,7 +531,7 @@ fn who_only_reads_gets_the_same_page_without_a_box() {
     tab.door.sign_in_with(&reader);
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#doc') !== null");
     tab.sees("Mild and light.");
-    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop .value button').length]"), json!([0, true, 0]));
+    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop .value .held').length]"), json!([0, true, 0]));
     tab.ends_clean();
 }
 
@@ -632,12 +632,12 @@ fn without_the_editor_the_page_is_read_and_gets_its_yes() {
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#main [role=alert]') !== null");
     tab.sees("This page can only be read now.");
     tab.sees("Strong and light.");
-    tab.sees("Changed since");
+    tab.sees("approved it before that");
     assert_eq!(tab.run(TEXT), Value::Null);
     tab.presses("See the text");
     tab.sees("Mild");
-    tab.presses("Still right");
-    tab.sees("said yes, ");
+    tab.presses("Yes, take it");
+    tab.sees("Approved by Ana");
     tab.ends_clean();
 }
 
@@ -687,7 +687,7 @@ fn pictures_of_a_page() {
     all(
         &mut tab,
         "page-look-again",
-        "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'See the text')?.click()",
+        "[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'See the text')?.click()",
     );
 }
 

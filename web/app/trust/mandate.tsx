@@ -50,7 +50,7 @@ export function Mandate({ name }: { name: string }) {
   const toWords = () => document.getElementById("own-words")?.focus();
   const box = newest && <Title title={draft?.title ?? newest.title} writes={writes} onTitle={(title) => setTyped({ ...(draft ?? { from: newest, typed: {} }), title })} onEnter={toWords} />;
   return (
-    <Page look={LOOKS.trust} title={mandateName(key, story?.title)} heading={box} way={[BACK]}>
+    <Page look={LOOKS.mandate} title={mandateName(key, story?.title)} heading={box} way={[BACK]}>
       <div className="tiptap">
         <div className="news trust one-mandate">
           {isGone ? (
@@ -173,7 +173,7 @@ function Nested({ one }: { one: MandateStory }) {
     <ul>
       {some.map((other) => (
         <li key={other.mandate}>
-          <Tile look={LOOKS.trust} />
+          <Tile look={LOOKS.mandate} />
           <b>
             <Way to={mandateAddress(other.mandate)}>
               <bdi>{mandateName(other.mandate, other.title)}</bdi>
@@ -214,7 +214,7 @@ function Next({ one, next, decides, ...own }: { one: MandateStory; next: NonNull
   const { me } = space;
   const { say, tell } = useTelling();
   const { go, link } = useGoing();
-  const leave = link("/trust");
+  const leave = link(BACK.to);
   /** The version of which they say what should be different. */
   const [changing, setChanging] = useState<number>();
   const isChanging = changing === next.version;
@@ -228,7 +228,7 @@ function Next({ one, next, decides, ...own }: { one: MandateStory; next: NonNull
     try {
       await space.act("/v1/do/page.decide", { key: one.mandate, saw: next.version, act: "approve", shown: one.shown }, [MANDATES, TODAY]);
       say({ says: "You gave this mandate." });
-      go("/trust");
+      go(BACK.to);
     } catch (error) {
       tell(whyOf(error));
       setBusy(false);

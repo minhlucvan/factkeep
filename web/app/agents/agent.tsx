@@ -48,7 +48,7 @@ export function Agent({ name, query }: { name: string; query: URLSearchParams })
   // One that a plugin runs has pages of its own. It has them too while its computer is off.
   if (run && one?.line) return <Run key={name} one={one} line={one.line} run={run} title={title} query={query} />;
   return (
-    <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]} tools={one?.line && <Tools line={one.line} title={title} />}>
+    <Page look={LOOKS.agent} title={title} way={[{ name: "Members", to: "/people" }]} tools={one?.line && <Tools line={one.line} title={title} />}>
       {!all || !isKnown ? (
         <Waiting why={why} />
       ) : one?.line ? (

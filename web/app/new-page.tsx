@@ -1,18 +1,12 @@
-import { useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { Followable, FollowableList, Places } from "../client/shapes.ts";
 import type { Space } from "../client/space.ts";
-import { Menu, type MenuGroup, type MenuItem } from "../design/menu.tsx";
-import { Sign, type SignName } from "../design/signs.tsx";
-import type { Look } from "../design/tile.tsx";
+import { Sign } from "../design/signs.tsx";
 import { isApart } from "./frame/index.tsx";
-import { lookOf } from "./looks.ts";
-import { beginPage, KINDS, makePage, type KindOfPage } from "./page/index.tsx";
-import { usePlace } from "./place.ts";
-import { FOLLOWABLE, folderAddress, placeIn, placesIn } from "./questions.ts";
-import { StartWork } from "./starting.tsx";
-import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "./using.tsx";
-import { many, parents, placeName, whyOf } from "./words.ts";
+import { beginPage, coming, makePage, type KindOfPage } from "./page/index.tsx";
+import { folderAddress, placeIn } from "./questions.ts";
+import { useGoing, useSpace, useTelling } from "./using.tsx";
+import { whyOf } from "./words.ts";
 
 /** The place at the top in which a new page lies: the one that is read. Everything that has a place of its own at the side
  * takes no page this way, and then the new one lies beside the first places. */
@@ -26,80 +20,66 @@ export async function makeNamed(space: Pick<Space, "act">, here: string | null, 
   return folderAddress((await makePage(space, title, placeFor(here))).key);
 }
 
-const entry = (id: KindOfPage): MenuItem => {
-  const { name, sign, says }: { name: string; sign: SignName; says?: string } = KINDS[id];
-  return { id, name, sign, isLeading: true, ...(says && { says }) };
-};
+/** Begins a page in this place: `""` is beside the first places, and without one it goes where the reader is. `isAtOnce`,
+ * for the alt key, opens an empty one without a question. */
+export type NewPage = (below?: string, how?: { isAtOnce?: boolean }) => void;
 
-/** What can be made. Without a page that work can follow, none can start. */
-export function entriesFor(name: string, hasWays: boolean): MenuGroup[] {
-  const work: MenuItem = { id: "work", name: "Start work", says: "It follows a page of the handbook", sign: "list", isStay: true };
-  return [
-    { name, items: [entry("page"), ...(hasWays ? [work] : []), entry("collection")] },
-    { name: "From a template", items: [entry("decision"), entry("how"), entry("meeting")] },
-  ];
-}
+const NewPageContext = createContext<NewPage | undefined>(undefined);
+/** What each plus and each "New page" calls. Nothing for whoever may only read: they see no such button. */
+export const useNewPage = (): NewPage | undefined => useContext(NewPageContext);
 
-/** "New page" at the side: an empty one, work that follows a page, or one that begins with something in it. */
-export function NewPage() {
+export const opened =
+  (here: string | null, { show, make }: Record<"show" | "make", (below: string) => void>): NewPage =>
+  (below = placeFor(here), { isAtOnce = false } = {}) =>
+    (isAtOnce ? make : show)(below);
+
+const useWindow = coming(() => import("./new-page-window.tsx"));
+
+/** Holds the one window, so that each button of the app opens the same. */
+export function NewPageWindow({ children }: { children: ReactNode }) {
   const space = useSpace();
-  const { tell } = useTelling();
   const { place, go } = useGoing();
-  const below = placeFor(placeIn(place.path, place.query));
-  const { one } = usePlace(below || null);
-  const isWriting = space.me.role !== "read";
-  const { value } = useAnswer<FollowableList>(isWriting ? FOLLOWABLE : null);
-  const button = useRef<HTMLButtonElement>(null);
-  const [step, setStep] = useState("");
-  const [opens, setOpens] = useState("");
-  const ways = value?.pages ?? [];
-  const lookAt = useLooks(step === "work" ? ways : []);
-  if (!isWriting) return null;
-  const way = ways.find(({ page }) => page.key === opens);
-  const groups: MenuGroup[] =
-    step === "work"
-      ? [{ name: "Which way of working?", items: ways.map(({ page: { key }, title, steps }) => ({ id: key, name: title, look: lookAt(key), says: many(steps, "step"), isLeading: true })) }]
-      : entriesFor(below ? `New in ${one?.page?.title ?? placeName(below, one?.written)}` : "New page", ways.length > 0);
-  const begin = async (kind: KindOfPage) => {
+  const { tell } = useTelling();
+  const [below, setBelow] = useState<string>();
+  const isMaking = useRef(false);
+  const { part, why } = useWindow(below !== undefined);
+  useEffect(() => {
+    if (why === undefined) return;
+    setBelow(undefined);
+    tell("The window for a new page did not come. Load the page again, or hold the alt key while you press the plus.");
+  }, [why, tell]);
+  /** Two quick presses make one page. */
+  const make = async (kind: KindOfPage, below: string) => {
+    if (isMaking.current) return;
+    isMaking.current = true;
     try {
       const { key, why } = await beginPage(space, kind, below);
+      setBelow(undefined);
       go(folderAddress(key));
       if (why !== undefined) tell(whyOf(why));
-    } catch (error) {
-      tell(whyOf(error));
+    } finally {
+      isMaking.current = false;
     }
   };
-  const choose = (id: string) => {
-    if (step === "work") setOpens(id);
-    else if (id === "work") setStep(id);
-    else void begin(id as KindOfPage);
-  };
+  const here = placeIn(place.path, place.query);
+  const isWriting = space.me.role !== "read";
+  const open = useMemo(() => (isWriting ? opened(here, { show: setBelow, make: (below) => void make("page", below).catch((error: unknown) => tell(whyOf(error))) }) : undefined), [here, isWriting, space, go]);
   return (
-    <>
-      <Menu
-        trigger={
-          <button ref={button} type="button" className="nav">
-            <Sign name="plus" />
-            New page
-          </button>
-        }
-        step={step}
-        groups={groups}
-        onChoose={choose}
-        onOpen={(isOpen) => isOpen && setStep("")}
-      />
-      {way && <StartWork key={opens} page={opens} title={way.title} at={() => button.current} isOpen onClose={() => setOpens("")} />}
-    </>
+    <NewPageContext value={open}>
+      {children}
+      {below !== undefined && part && <part.Window below={below} onPlace={setBelow} onBegin={(kind) => make(kind, below)} onClose={() => setBelow(undefined)} />}
+    </NewPageContext>
   );
 }
 
-/** How these pages look at the side, which says it best. */
-function useLooks(ways: readonly Followable[]): (key: string) => Look {
-  const { answers } = useSpace();
-  const listIn = (key: string) => placesIn(parents(key).at(-1) ?? "");
-  useWatching([...new Set(ways.map(({ page }) => listIn(page.key)))].sort());
-  return (key) => {
-    const list = answers.read(listIn(key)).answer?.value as Places | undefined;
-    return lookOf(key, list?.places.find((one) => one.key === key)?.page ?? {});
-  };
+/** "New page" at the side. */
+export function NewPageButton() {
+  const open = useNewPage();
+  if (!open) return null;
+  return (
+    <button type="button" className="nav" aria-haspopup="dialog" onClick={(event: MouseEvent) => open(undefined, { isAtOnce: event.altKey })}>
+      <Sign name="plus" />
+      New page
+    </button>
+  );
 }

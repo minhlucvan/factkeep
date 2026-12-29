@@ -20,12 +20,13 @@ use factkeep_team::shapes::{
     ChangedMandate, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
     DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp,
     HarnessAgents, HarnessAsk, HearMessage, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork,
-    MandateAsk, MandateList, Messages, MessagesAsk, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult,
-    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, ReadFrom, ReadSteps,
-    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SendBack,
-    SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
-    StillRight, Stop, TellWork, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate, TurnPage, Under,
-    UndoMandate, Undone, Way, WayAsk, WithdrawTry, Work, WriteMessage,
+    MandateAsk, MandateList, Messages, MessagesAsk, MovePlace, MovedPlace, NameResult, PageAt, PageSteps,
+    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried,
+    Query, ReadFrom, ReadSteps, Reply, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory,
+    RunsAsk, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
+    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, TellWork, TipsAsk, ToolList,
+    TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnedPlace, Under, UndoMandate, Undone, Way,
+    WayAsk, WithdrawTry, Work, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -957,6 +958,42 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_restore",
             "Takes a page out of the trash, as a new version.",
             || post(actions::pages::restore),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<MovePlace>(),
+        gives: json::<Did<MovedPlace>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/place.move",
+            "place_move",
+            "Moves a page or a folder with all that lies below it.",
+            || post(actions::places::go),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TrashPlace>(),
+        gives: json::<Did<TurnedPlace>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/place.trash",
+            "place_trash",
+            "Puts a page or a folder with all that lies below it into the trash.",
+            || post(actions::places::trash),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<RestorePlace>(),
+        gives: json::<Did<TurnedPlace>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/place.restore",
+            "place_restore",
+            "Takes pages out of the trash together, as new versions.",
+            || post(actions::places::restore),
         )
     },
     Route {

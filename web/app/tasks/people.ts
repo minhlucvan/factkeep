@@ -1,0 +1,73 @@
+import type { Me, TaskIs, TaskLine } from "../../client/shapes.ts";
+import type { Tone } from "../../design/tile.tsx";
+import { isAgent, nameOf } from "../words.ts";
+
+/** Where a task stands, as people say it. The first four are the columns of the board. */
+export const STANDS = {
+  to_do: { words: "To do", tone: "grey" },
+  in_work: { words: "In work", tone: "blue" },
+  waits: { words: "Waits for a yes", tone: "yellow" },
+  done: { words: "Done", tone: "green" },
+  dropped: { words: "Dropped", tone: "grey" },
+} as const satisfies Record<TaskIs, { words: string; tone: Tone }>;
+export const COLUMNS = ["to_do", "in_work", "waits", "done"] as const satisfies readonly TaskIs[];
+
+/** The server says it in one word. One of before does not, and then it follows from the state. */
+export function whereIs({ is, state, decide }: TaskLine): TaskIs {
+  if (is) return is;
+  if (state === "open") return "to_do";
+  if (state === "done") return decide?.length ? "waits" : "done";
+  return "claimed" in state ? "in_work" : "waiting" in state ? "waits" : "dropped";
+}
+
+/** Who does it, or `null` as long as nobody does. */
+export const doerOf = ({ state, for: who }: TaskLine): string | null => (typeof state === "object" && "claimed" in state ? state.claimed.by : (who ?? null));
+export const doerName = (who: string | null, me: string): string => (who === null ? "Nobody yet" : who === me ? "You" : nameOf(who));
+
+function grouped<One, Name>(all: readonly One[], of: (one: One) => Name): [Name, One[]][] {
+  const groups = new Map<Name, One[]>();
+  for (const one of all) groups.set(of(one), [...(groups.get(of(one)) ?? []), one]);
+  return [...groups];
+}
+
+export type OfPerson = { who: string | null; name: string; lines: TaskLine[] };
+/** The tasks of each person and agent. This person comes first, and what nobody does yet last. */
+export function byPerson(lines: readonly TaskLine[], me: string): OfPerson[] {
+  const rank = (who: string | null) => (who === me ? 0 : who === null ? 2 : 1);
+  return grouped(lines, doerOf).map(([who, lines]) => ({ who, name: doerName(who, me), lines })).toSorted((one, other) => rank(one.who) - rank(other.who) || one.name.localeCompare(other.name, "en-GB"));
+}
+
+export type OfPage = { page: string | null; lines: TaskLine[] };
+/** The tasks of each page, by its place. Those that stand on none come last. */
+export const byPage = (lines: readonly TaskLine[]): OfPage[] =>
+  grouped(lines, ({ page }) => page ?? null).map(([page, lines]) => ({ page, lines })).toSorted((one, other) => (one.page === null ? 1 : other.page === null ? -1 : one.page.localeCompare(other.page, "en-GB")));
+
+/** Whether this person may move and change a task: it is theirs, they asked for it, or nobody does it. Whoever may say yes
+ * may move any. The server decides, and this only keeps the app from offering what it would refuse. */
+export const mayMove = (line: TaskLine, { name, role }: Pick<Me, "name" | "role">): boolean => role !== "read" && (role !== "work" || !line.for || line.for === name || line.asked_by === name);
+
+/** Whether an agent works on it now. Then only that agent moves it. */
+export const isHeld = ({ state }: TaskLine): boolean => typeof state === "object" && "claimed" in state && isAgent(state.claimed.by);
+
+/** Where a person can move it by hand. A task waits for a yes when whoever does it asks for one, and never by hand. */
+export function movesOf(line: TaskLine, me: Pick<Me, "name" | "role">): TaskIs[] {
+  const now = whereIs(line);
+  if (!mayMove(line, me)) return [];
+  // What it gave waits for a yes, and only a yes or a no moves that.
+  if (now === "waits" && line.state === "done") return [];
+  if (isHeld(line) || now === "waits") return ["dropped"];
+  return (["to_do", "in_work", "done", "dropped"] as const).filter((to) => to !== now && !(to === "in_work" && line.for && isAgent(line.for)));
+}
+
+/** What stands below its title. `here` is the page whose list this is, which needs not say its own name. */
+export function underOf({ page, asked_by, ...line }: TaskLine, me: string, called: (key: string) => string, here?: string): string {
+  const isOwn = asked_by === me && (line.for === me || here !== undefined);
+  return [page && page !== here ? called(page) : "", !isOwn && asked_by !== line.for ? `asked by ${asked_by === me ? "you" : nameOf(asked_by)}` : ""].filter(Boolean).join(", ");
+}
+
+const [week, date] = [new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }), new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })];
+/** "Thu 31 Dec". A day has no hour, so it is the same one everywhere. */
+export function dayName(day: string): string {
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return Number.isNaN(at) ? day : `${week.format(at)} ${date.format(at)}`;
+}

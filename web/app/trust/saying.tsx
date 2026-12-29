@@ -9,7 +9,7 @@ import { AT_WORK, MANDATES, TODAY } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
 
-export const BACK = { name: "Policies and mandates", to: "/trust" };
+export const BACK = { name: "Mandates", to: "/trust?mandates" };
 /** So long a wish may be. */
 const MOST = 1_000;
 
@@ -83,7 +83,7 @@ function TaskOf({ made }: { made: MandateAsked }) {
 export function Saying() {
   const title = "What may happen without asking you?";
   return (
-    <Page look={LOOKS.trust} title={title} short="New mandate" way={[BACK]}>
+    <Page look={LOOKS.mandate} title={title} short="New mandate" way={[BACK]}>
       <div className="tiptap">
         <p className="soft">Say it in your own words. An agent makes a mandate of it. Nothing happens before your yes.</p>
         <Wish name={title} hint="Such as: take over prices from our suppliers, if they move by less than a fifth" isFirst>

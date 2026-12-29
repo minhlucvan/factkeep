@@ -32,6 +32,27 @@ export type Telling = {
   tell: (words: string) => void;
 };
 
+/** The parts of the settings: first those of this person, and then those of the space. */
+export type SettingsPart = "look" | "account" | "computers" | "space" | "members" | "agents" | "plugins" | "safety";
+
+/** What more than one part of the app opens. `app.tsx` says how, so that none of them has to know the others. */
+export type Opening = {
+  /** Begins a new page in this place: `""` is beside the first places, and without one it goes where the reader is.
+   * `isAtOnce`, for the alt key, asks nothing. */
+  newPage: (at?: string, how?: { isAtOnce?: boolean }) => void;
+  /** Makes another page beside this one with the same words, and goes to it. */
+  copy: (key: string) => void;
+  /** The one window with all that can be set. */
+  settings: (at?: SettingsPart) => void;
+  /** Brings in someone new, a person or an agent. */
+  invite: () => void;
+  /** Keeps another page at hand, in a tab of the app. */
+  tab?: (to: string, name: string) => void;
+  /** Shows a page beside the one that is read. */
+  beside?: (key: string) => void;
+};
+
+export const OpeningContext = createContext<Opening | null>(null);
 export const SpaceContext = createContext<Space | null>(null);
 export const GoingContext = createContext<Going | null>(null);
 export const TellingContext = createContext<Telling | null>(null);
@@ -42,6 +63,7 @@ function given<Value>(value: Value | null): Value {
 }
 export const useSpace = (): Space => given(useContext(SpaceContext));
 export const useGoing = (): Going => given(useContext(GoingContext));
+export const useOpening = (): Opening => given(useContext(OpeningContext));
 export const useTelling = (): Telling => given(useContext(TellingContext));
 
 /** Draws anew when one of these gets another answer than it has now. */

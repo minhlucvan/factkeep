@@ -4,6 +4,7 @@ import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { useGoing } from "../using.tsx";
 import { SideContext } from "./side.tsx";
+import { useTabName } from "./tab-strip.tsx";
 import { Saved } from "./tools.tsx";
 
 /** One part of the way to a page. The last one is the page itself, and has no address. */
@@ -20,6 +21,8 @@ type Own = {
   way?: readonly Step[];
   /** Stands at the end of the bar: `Star`, `Versions` and `PageMenu`, in this order. */
   tools?: ReactNode;
+  /** Stands beside the page, and over it where there is less room. */
+  side?: ReactNode;
   /** Stands in the place of the large tile, where someone may choose another one. */
   tile?: ReactNode;
   /** The picture above the page, with what changes it. */
@@ -31,20 +34,25 @@ type Own = {
   /** The font of the page, if it is not that of the app. */
   font?: "serif" | "mono" | undefined;
   isSmall?: boolean | undefined;
+  /** Only what stands in it, from side to side, without the tile and the title. */
+  isBare?: boolean;
   children: ReactNode;
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, short = title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
+export function Page({ look, title, short = title, heading, way = [], tools, side, tile, cover, adds, isWide = false, font, isSmall = false, isBare = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
+  useTabName(title, look.sign);
   const { isShown, isAbove, turn, button } = useContext(SideContext);
   const { link } = useGoing();
   return (
     <>
       <div id="bar" inert={isAbove}>
         <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
+        <SignButton sign="back" name="Back" onClick={() => history.back()} />
+        <SignButton sign="forward" name="Forward" onClick={() => history.forward()} />
         <nav className="crumbs" aria-label="Where you are">
           {way.map(({ name, to = "" }) => {
             const { href, onOpen } = link(to);
@@ -66,17 +74,22 @@ export function Page({ look, title, short = title, heading, way = [], tools, til
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}
-        <div id="page" className={[isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
-          {tile ?? <Tile look={look} isLarge />}
-          <div className="adds">{adds}</div>
-          {heading ?? (
-            <h1 id="title">
-              <bdi>{title}</bdi>
-            </h1>
+        <div id="page" className={[isBare && "bare", isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
+          {!isBare && (
+            <>
+              {tile ?? <Tile look={look} isLarge />}
+              <div className="adds">{adds}</div>
+              {heading ?? (
+                <h1 id="title">
+                  <bdi>{title}</bdi>
+                </h1>
+              )}
+            </>
           )}
           {children}
         </div>
       </div>
+      {side}
     </>
   );
 }

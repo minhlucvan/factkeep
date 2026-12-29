@@ -1,5 +1,9 @@
-export { GiveWork } from "./giving.tsx";
+export { GiveWork, NewWork } from "./giving.tsx";
+export { TaskCard, TaskItem } from "./item.tsx";
+export { useTaskActs } from "./moving.ts";
+export { useNames } from "./names.ts";
+export { TaskWindow } from "./window.tsx";
+export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
-export { labelOf, rowOf, stageOf, until, type TaskRow } from "./says.ts";
-export { ByStage, Row as TaskRowLine } from "./tasks.tsx";
+export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "./says.ts";
 export { Tasks } from "./tasks.tsx";

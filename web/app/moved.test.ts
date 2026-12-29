@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { NewValue } from "../../client/shapes.ts";
+import type { NewValue } from "../client/shapes.ts";
 import { toldOf } from "./moved.ts";
 
 const NOW = Date.parse("2026-03-05T12:00:00Z");

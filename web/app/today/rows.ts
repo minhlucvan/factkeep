@@ -1,4 +1,4 @@
-import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, Today, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -28,21 +28,11 @@ const QUESTION: Look = { sign: "pen", tone: "yellow" };
 const LONGEST = 400;
 
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
-const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.trust : lookOf(key, known?.[key] ?? {}));
+const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.mandate : lookOf(key, known?.[key] ?? {}));
 /** What has no title of its own gets the end of its address for one, so it is written as the side writes it. */
 const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title !== lastPart(key) ? title : isMandate(key) ? mandateName(key) : placeName(key));
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
 const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
-
-/** What needs this person, the oldest first: what waits for a yes, and the steps of work that are theirs. */
-export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | WaitsForMe> {
-  const both = [decides ? yes : undefined, mine].filter((few) => few !== undefined);
-  const list = both.flatMap((few): (NeedsYes | WaitsForMe)[] => few.list).sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
-  return { list, total: both.reduce((sum, { total }) => sum + total, 0), complete: both.every(({ complete }) => complete) };
-}
-
-/** Whether nothing is new, and nothing waits for this person. */
-export const isCalm = (day: Today, decides: boolean): boolean => !needed(day, decides).total && !(decides && day.stopped?.total) && !day.questions?.total && !day.news?.total;
 
 /** A step of work that waits for this person. */
 export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe): DayRow {

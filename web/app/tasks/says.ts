@@ -46,28 +46,6 @@ export const droppedIn = ({ state }: Pick<TaskLine, "state">): string | undefine
 /** What stands between two backticks is code. */
 export const codeIn = (text: string): (string | { code: string })[] => text.split(CODE).map((part, at) => (at % 2 ? { code: part } : part)).filter((part) => part !== "");
 
-export type TaskRow = { id: string; name: string; label: Said; says: string[]; asks: string; at: string };
-
-/** One task in the list. */
-export function rowOf(line: TaskLine, me: string): TaskRow {
-  const holder = holderOf(line);
-  const by = whoDid(line.asked_by, me);
-  const before = stageOf(line) === "blocked" ? (line.blocked_by?.length ?? 0) : 0;
-  return {
-    id: line.key,
-    name: line.title,
-    label: labelOf(line),
-    says: [
-      holder ? `${nameOf(holder.by)} works on it` : `for ${line.for ? nameOf(line.for) : "anyone"}`,
-      line.scope ? `in ${wayName(line.scope)}` : "",
-      before ? `after ${many(before, "task")}` : "",
-      `asked by ${by === "You" ? "you" : by}`,
-    ].filter(Boolean),
-    asks: askedIn(line) ?? "",
-    at: line.changed_at,
-  };
-}
-
 export type Happened = { id: number; who: string; did: string; words: string; at: string; window: string };
 
 /** An answer is stored behind the words that were there before it, with the name of whoever gave it. */

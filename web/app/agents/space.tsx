@@ -16,12 +16,14 @@ import { useAll, useParts } from "../parts.ts";
 import type { One } from "../people/index.tsx";
 import { calledOf, fileOf, journalOf, reviewOf, taskOf, tasksOf, tipsOf } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
-import { ByStage, Grows, rowOf, stageOf, TaskRowLine } from "../tasks/index.tsx";
+import { Grows, stageOf } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, daysAgo, large, many, nameOf, plainTitle, wayName, whyOf } from "../words.ts";
 import { knowledgeOf, skillsIn, tipFrom, type SkillFile } from "./folder.ts";
 import { isOff, pageAddressOf, placeAddress, PLACES, standOf, useJob, type BroughtPage, type Harnessed, type PlaceId } from "../harness/index.ts";
+import { ByStage, TaskRowLine } from "./its-tasks.tsx";
 import { withoutWho } from "./made.ts";
+import { rowOf } from "./rows.ts";
 
 type Line = Agents["agents"][number];
 type Own = { agent: string; line: Line; one: One; harnessed: Harnessed; page: BroughtPage };

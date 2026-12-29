@@ -40,7 +40,7 @@ export function Trash() {
   };
   const groups = linesOf(value, { before: part.before, mayWrite: space.me.role !== "read", ...(why !== undefined && { why: whyOf(why) }) });
   const trigger = (
-    <button type="button" className="nav last">
+    <button type="button" className="nav">
       <Sign name="trash" />
       Trash{newest?.total ? ` (${newest.total.toLocaleString("en-GB")})` : ""}
     </button>

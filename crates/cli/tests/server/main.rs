@@ -51,6 +51,7 @@ mod people;
 mod people_actions;
 mod people_first;
 mod place;
+mod places;
 mod placing;
 mod playbooks;
 mod plugins;

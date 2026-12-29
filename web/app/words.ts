@@ -1,4 +1,5 @@
 import type { Role, TaskLine } from "../client/shapes.ts";
+import { Refusal } from "../client/wire.ts";
 
 const AGENTS = "agents/";
 const PERSONS = "people/";
@@ -76,7 +77,9 @@ export function namesIn(all: readonly { key: string; page: { title: string } | n
 export const many = (count: number, one: string, more = `${one}s`): string => `${count.toLocaleString("en-GB")} ${count === 1 ? one : more}`;
 
 export const sentence = (text: string): string => large(text) + (/[.!?]$/.test(text) ? "" : ".");
-export const whyOf = (error: unknown): string => sentence(error instanceof Error ? error.message : "this did not work");
+export const whyOf = (error: unknown): string => (isUnknown(error) ? "This server cannot do that yet." : sentence(error instanceof Error ? error.message : "this did not work"));
+/** Whether the server does not know this part of the app yet. Then the part is not there, and nobody reads why. */
+export const isUnknown = (why: unknown): boolean => why instanceof Refusal && why.isUnknown;
 
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
 const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
@@ -141,3 +144,7 @@ export const pageRead = (steps: string): string | undefined => (steps.startsWith
 
 /** What an agent asks a person, as long as its task waits for that. */
 export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
+
+const two = (part: number) => String(part).padStart(2, "0");
+/** The day of this person, as the server writes one. */
+export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
