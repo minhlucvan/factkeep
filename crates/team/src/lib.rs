@@ -30,6 +30,7 @@ pub mod shapes;
 mod standing;
 mod steps;
 mod suggesting;
+mod talking;
 mod team;
 mod tips;
 mod today;

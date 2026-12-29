@@ -68,8 +68,9 @@ Whoever began a thread SHALL resolve it and open it again, and so SHALL one who 
 #### Scenario: A reply opens a thread
 
 - **GIVEN** a resolved thread
-- **WHEN** someone replies
+- **WHEN** a person replies
 - **THEN** it is open
+- **AND** the reply of an agent is refused, and says that only a person opens it again
 
 #### Scenario: Someone resolves the thread of another
 

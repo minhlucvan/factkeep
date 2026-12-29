@@ -231,7 +231,7 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: ask.needs_yes,
             gives: Vec::new(),
-            page: None,
+            page: Some(under.page.key.clone()),
             until: None,
             reason: None,
         };
@@ -350,7 +350,7 @@ pub fn answer_in_words(fact: &Fact) -> Option<String> {
     Some(text)
 }
 
-fn a_person(who: &Who, does: &str) -> Result<(), Error> {
+pub(crate) fn a_person(who: &Who, does: &str) -> Result<(), Error> {
     if is_agent(who) {
         return Err(Error::Invalid(format!("only a person {does}, and `{}` is an agent", who.name)));
     }
@@ -370,7 +370,7 @@ fn at(one: &Dependency) -> Input {
 }
 
 /// The start of a question as one line.
-fn in_a_line(words: &str) -> String {
+pub(crate) fn in_a_line(words: &str) -> String {
     let clean = words.split(|c: char| c.is_whitespace() || c.is_control()).filter(|word| !word.is_empty());
     let line = clean.collect::<Vec<_>>().join(" ");
     if line.chars().count() <= TITLE {

@@ -12,7 +12,7 @@ use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
     Answer, DecideTry, GiveStep, Judge, MoveTask, PauseMandate, PlaceResult, Push, ResumeMandate, Role,
-    SetMember, Skip, StepDone, Stop, TaskIs, UndoMandate, Who,
+    SetMember, Skip, StepDone, Stop, TaskIs, TurnThread, UndoMandate, Who,
 };
 use serde_json::json;
 
@@ -74,6 +74,10 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         OnlyPeople::Answer => {
             let answer = Answer { task, saw: Version(1), text: why, drop: false };
             block_on(team.answer(me, &answer)).map(drop)
+        }
+        OnlyPeople::ResolveThread => {
+            let thread = TurnThread { thread: key("sys/reviews/report/c1") };
+            block_on(team.resolve_thread(me, &thread)).map(drop)
         }
         OnlyPeople::MoveTask => {
             block_on(team.move_task(me, &MoveTask::to(&task, Version(1), TaskIs::Done))).map(drop)

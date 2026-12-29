@@ -514,7 +514,9 @@ fn decided<'a>(
 ) -> BTreeMap<Key, Decision> {
     let mut said: BTreeMap<&Dependency, Vec<&Record>> = BTreeMap::new();
     for review in shown.iter().filter(|record| Review::is_review_key(&record.key)) {
-        if let (Some(Act::Comment), Some(about)) = (act(review), review.fact.rests_on.first()) {
+        // A reply goes on with a thread, and is no reason by itself.
+        let begins = Review::read(&review.fact).and_then(Result::ok).is_some_and(|said| said.to.is_none());
+        if let (Some(Act::Comment), Some(about), true) = (act(review), review.fact.rests_on.first(), begins) {
             said.entry(about).or_default().push(review);
         }
     }

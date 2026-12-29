@@ -290,6 +290,22 @@ fn settling_never_signs_an_agents_words() {
     );
 }
 
+/// Scenario: page-threads: A reply holds nothing back
+#[test]
+fn a_reply_is_never_open_by_itself() {
+    let desk = desk();
+    desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    let first = format!("sys/reviews/{REPORT}/c1");
+    let mut reply = comment(REPORT, "bot", "Not at all");
+    let review = Review::read(&reply).unwrap().unwrap();
+    reply.value = Review { to: Some(key(&first)), ..review }.to_value();
+    put(&*desk.store, &format!("sys/reviews/{REPORT}/c2"), reply);
+    let open = || desk.get("/api/home").json()["artifacts"][0]["open"].clone();
+    assert_eq!(open(), json!(1));
+    assert_eq!(desk.post("/api/settle", json!({"key": first})).status, 200);
+    assert_eq!(open(), json!(0));
+}
+
 /// An agent can write on top of a comment or an artifact, but it cannot make either disappear.
 #[test]
 fn nothing_the_person_asked_leaves_the_home_page() {

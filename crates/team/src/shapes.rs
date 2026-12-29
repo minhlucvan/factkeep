@@ -809,14 +809,16 @@ pub struct BoardAsk {
     /// Only tasks this far. Without it, all of them.
     pub stage: Option<Stage>,
     /// Only tasks that stand here for people.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub is: Option<TaskIs>,
     /// Only tasks for this agent or this person.
     #[serde(rename = "for")]
     pub agent: Option<Key>,
     /// Only tasks for nobody yet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub for_nobody: bool,
     /// Only tasks that stand on this page, or on one below it.
-    #[serde(deserialize_with = "place")]
+    #[serde(deserialize_with = "place", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<Scope>")]
     pub page: Option<Key>,
     /// Only tasks with this scope, or with one below it.

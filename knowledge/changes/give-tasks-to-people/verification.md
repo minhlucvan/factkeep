@@ -27,6 +27,14 @@ test the_page_of_a_task_moves::memory ... FAILED
 test result: FAILED. 20 passed; 4 failed; 0 ignored; 0 measured; 48 filtered out
 ```
 
+**One title after a restart.** A fault in 5b5fd198: only a task that changed once more was known by its page, so after a restart a new title of the page did not reach the task.
+
+```text
+test one_title_for_both::memory ... FAILED
+  left: ("Two", "do-call")
+ right: ("do-call", "do-call")
+```
+
 "A space from before" was green at its first run: it says that nothing changed for tasks of 0.1.
 
 ## Green

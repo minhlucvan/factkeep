@@ -311,6 +311,14 @@ impl Review {
         below(of, Some(&format!("c{number}")))
     }
 
+    /// The fact that a key holds a comment about, and the number of the comment. `None` if it is no key of a comment.
+    pub fn comments_on(key: &Key) -> Option<(Key, u64)> {
+        let (of, number) = key.as_str().strip_prefix(REVIEWS)?.strip_prefix('/')?.rsplit_once("/c")?;
+        let (of, number) = (Key::parse(of).ok()?, number.parse().ok()?);
+        // Such as `c01`, which nobody gives.
+        (Self::comment_key(&of, number) == *key).then_some((of, number))
+    }
+
     /// Where every review is kept.
     pub fn place() -> Key {
         Key::known(REVIEWS.into())

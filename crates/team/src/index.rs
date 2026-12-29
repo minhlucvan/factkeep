@@ -36,6 +36,7 @@ pub(crate) mod names;
 mod runs;
 mod standing;
 mod suggestions;
+pub(crate) mod talks;
 
 use names::Names;
 pub(crate) use suggestions::TryAt;
@@ -298,6 +299,8 @@ pub(crate) struct Index {
     keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
     /// What agents try, each with the page as it was named.
     tries: HashMap<Key, (Dependency, TryAt)>,
+    /// What was said about pages, by the key of each comment.
+    talks: BTreeMap<Key, talks::Talk>,
     /// What lies there and is no whole suggestion, with what is wrong.
     broken_tries: HashMap<Key, String>,
 }
@@ -386,6 +389,10 @@ impl Index {
         if key == now {
             return;
         }
+        if Review::comments_on(key).is_some() {
+            self.talks.remove(key);
+            return;
+        }
         if let Some(of) = Ruling::about(key) {
             if self.ruled.get(&of).is_some_and(|ruled| ruled.version <= *last) {
                 self.ruled.remove(&of);
@@ -461,6 +468,7 @@ impl Index {
         } else if Review::is_review_key(&record.key) {
             match Ruling::about(&record.key) {
                 Some(of) => self.take_ruling(of, &record),
+                None if Review::comments_on(&record.key).is_some() => self.take_talk(&record),
                 None => self.take_decision(&record),
             }
         } else if is_below(&record.key, Run::SCOPE) {
@@ -526,9 +534,6 @@ impl Index {
         }
         if let Some(steps) = entry.step.as_ref().and_then(|step| self.steps.get_mut(&step.run)) {
             steps.remove(&age);
-        }
-        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
-            self.opened.insert(own, key.clone());
         }
         for artifact in entry.promised() {
             if let Some(promised) = self.promised.get_mut(artifact) {
@@ -644,6 +649,9 @@ impl Index {
             changed_at: recorded_at,
             held_by: task.held_by,
         };
+        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
+            self.opened.insert(own, key.clone());
+        }
         for artifact in entry.promised() {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
         }

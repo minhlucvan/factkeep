@@ -16,7 +16,7 @@ use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
-use crate::shapes::{Held, LockedPage, Made, NewTask, Push};
+use crate::shapes::{Held, LockedPage, Made, NewTask, NewWords, Push};
 
 /// The folder for what an agent keeps for itself. A push never looks into it.
 pub(super) const SCRATCH: &str = "scratch";
@@ -65,6 +65,9 @@ pub struct Sent {
     pub locked: Vec<LockedPage>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
+    /// What a person changed about the task since it was claimed, if the work does not follow it yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_words: Option<NewWords>,
     /// Whether the task is finished.
     pub finished: bool,
 }
@@ -165,6 +168,7 @@ impl Workspace {
             drafts: Vec::new(),
             locked: Vec::new(),
             tasks: Vec::new(),
+            new_words: None,
             finished: self.list.finished,
         };
         if self.list.finished && !look.is_empty() {
@@ -214,6 +218,7 @@ impl Workspace {
         sent.locked = pushed.locked;
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
+        sent.new_words = pushed.new_words;
         sent.finished = done;
         Ok(sent)
     }
@@ -598,7 +603,7 @@ impl Workspace {
             note: note.to_owned(),
             stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
-            words: None,
+            words: self.words,
             dry_run: false,
         };
         Ok((push, Sending { entries, told, done }))

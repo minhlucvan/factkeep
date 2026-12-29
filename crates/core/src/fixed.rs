@@ -90,6 +90,8 @@ listed! {
         Answer,
         /// Moving a task by hand, or changing what it asks for.
         MoveTask,
+        /// Resolving a thread, or opening it again.
+        ResolveThread,
         /// Skipping a step of a run.
         SkipStep,
         /// Stopping a run.
@@ -137,6 +139,7 @@ impl OnlyPeople {
             Self::MoveTask => {
                 "moving or changing a task by hand, where an agent must claim it and hand it in"
             }
+            Self::ResolveThread => "resolving a thread, or opening it again",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
             Self::ChooseWho => "saying who does a step",
@@ -172,6 +175,7 @@ impl OnlyPeople {
             | Self::UndoMandate => About::Decided,
             Self::Answer
             | Self::MoveTask
+            | Self::ResolveThread
             | Self::SkipStep
             | Self::StopRun
             | Self::ChooseWho
@@ -205,6 +209,7 @@ impl OnlyPeople {
             | Self::ResumeMandate
             | Self::UndoMandate => Person::Approves,
             Self::MoveTask
+            | Self::ResolveThread
             | Self::StopRun
             | Self::ChooseWho
             | Self::HandIn

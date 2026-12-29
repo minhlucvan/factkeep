@@ -534,6 +534,12 @@ fn one_title_for_both<S: Store>(world: World<S>) {
     assert_eq!(wrote.versions.len(), 1, "whoever writes hears of their own writes");
     assert_eq!(titles(), ("Two".into(), "Two".into()));
 
+    // A server that has just started knows it too.
+    let again = Team::new(Arc::clone(&world.store), world.clock.clone());
+    let push = Push { artifacts: vec![made(own.as_str(), Some(3), "Text")], ..nothing(None) };
+    block_on(again.push(&tom(), &push)).unwrap();
+    assert_eq!(titles(), (own.to_string(), own.to_string()));
+
     // By an agent that works on it, whose push writes the task too.
     let work = world.assign(vec![new("work")]).remove(0);
     let own = open(&world, &ana(), &work).unwrap().page.key;

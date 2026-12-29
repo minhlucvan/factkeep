@@ -42,6 +42,6 @@
 
 `POST /v1/do/task.add_result` with `{"task", "saw", "page": {"key", "version"}}` says that a page came out of a task of a person.
 
-`task.make` takes `page` and `until` for each new task, and a person as `for`.
+`task.assign` takes `page` and `until` for each new task, and a person as `for`.
 
 An agent that holds a task gets `new_words` with `version`, `by`, `title` and `goal` when it renews, asks for its inbox or hands in. It names that version as `words` in its push if it followed them.
