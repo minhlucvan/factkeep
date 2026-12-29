@@ -483,6 +483,58 @@ fn after_five_sessions_without_a_result_it_stops_by_itself() {
     assert!(halted["why"].as_str().unwrap().contains("5 sessions in a row"), "{halted}");
 }
 
+/// Scenario: agent-messages: A person says no while it is stopped
+/// Scenario: agent-messages: A no without a reason
+/// Scenario: agent-messages: A question to a tool comes in between
+#[test]
+fn an_agent_hears_of_a_no_once_and_does_not_start_for_it() {
+    let world = with_page(
+        "push('Done') if place else before or [tool('push', {'documents': [{'key': key, 'title': 'T', 'markdown': '410 pots'}]}) \
+         for key in ('reports/may', 'reports/june')]",
+    );
+    words(&world, "Write both reports", false);
+    world.run();
+    assert_eq!(prompts(&world).len(), 1);
+
+    write(&world, &json!({"stop": {}}));
+    for (key, text) in [("reports/may", "Too long.\n\nheld: {}"), ("reports/june", "")] {
+        let no = json!({"key": key, "saw": 1, "act": "refuse", "text": text});
+        world.shop.server.post(&world.shop.ana, "/v1/team/review", &no).is(200);
+    }
+    world.run();
+    assert!(talk(&world)["halted"].is_object(), "it stays stopped");
+    write(&world, &json!({"go_on": {}}));
+    world.run();
+    assert_eq!(prompts(&world).len(), 1, "a no starts nothing");
+    assert_eq!(talk(&world)["messages"].as_array().unwrap().len(), 3, "a no is no message");
+
+    // A question to a tool has a session of its own, so it neither tells nor uses up the no.
+    world.ask();
+    assert_eq!(world.run().0["answered"], 1);
+    let heard = prompts(&world);
+    assert_eq!(heard.len(), 2);
+    assert!(!heard[1].contains("reports/may"), "{}", heard[1]);
+
+    words(&world, "Are you there?", false);
+    words(&world, "And now?", false);
+    world.run();
+    words(&world, "Still there?", false);
+    world.run();
+    let heard = prompts(&world);
+    assert_eq!(heard.len(), 5);
+    assert!(heard[2].contains("> Are you there?"), "{}", heard[2]);
+    assert!(
+        heard[2].contains("- `reports/may`, version 1, by `people/ana`:\n> Too long.\n> \n> held: {}\n"),
+        "{}",
+        heard[2]
+    );
+    assert!(heard[2].contains("- `reports/june`, version 1, by `people/ana`\n"), "{}", heard[2]);
+    assert!(
+        !heard[3].contains("reports/may") && !heard[4].contains("reports/may"),
+        "it is told once: {heard:?}"
+    );
+}
+
 /// Scenario: agent-messages: Two people write
 /// Scenario: agent-messages: Someone who cannot read the space
 #[test]

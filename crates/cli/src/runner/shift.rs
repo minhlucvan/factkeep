@@ -15,9 +15,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use factkeep_contract::{Dependency, Heard, Key, Message, Saying, State, Task};
+use factkeep_contract::{Dependency, Heard, Key, Message, Saying, State, Task, Timestamp};
 use factkeep_team::shapes::{
-    Became, Claimed, GiveUp, HearMessage, Held, MessageLine, Messages, StepGoes, TellWork, WorkStep,
+    Became, Claimed, GiveUp, HearMessage, Held, MessageLine, Messages, SaidNo, StepGoes, TellWork, WorkStep,
 };
 use factkeep_team::workspace::{self, From, Workspace};
 use factkeep_team::{approved_version, folder_of};
@@ -55,6 +55,9 @@ const HOLDS: &str = "holds.json";
 const OFF: &str = "off";
 const EMPTY: &str = "without-a-result";
 const SPENT: &str = "spent.json";
+const TOLD: &str = "told.json";
+/// So many refusals are remembered as told. More than an inbox shows, so none comes twice.
+const MOST_TOLD: usize = 200;
 
 /// What it is started for.
 #[derive(Clone, Copy)]
@@ -662,7 +665,7 @@ impl Shift<'_> {
                 Some(&claimed.held.task)
             }
             Work::Task(claimed) => {
-                turns.take(talk, &self.task_words(claimed), until)?;
+                turns.take(talk, &(self.task_words(claimed) + &self.refused()), until)?;
                 Some(&claimed.held.task)
             }
             Work::Talk => None,
@@ -682,7 +685,10 @@ impl Shift<'_> {
             *at.lock().unwrap_or_else(PoisonError::into_inner) = Some(line.key.clone());
             // An answer has a time of its own. The one to a question to a tool does not.
             let time = if is_question { until } else { Instant::now() + limit };
-            let said = turns.take(talk, &message_words(&line.message.by, text, holds.is_some()), time);
+            // Only the first turn has something to tell, and a question to a tool is no talk that goes on.
+            let refused = if is_question { String::new() } else { self.refused() };
+            let words = message_words(&line.message.by, text, holds.is_some()) + &refused;
+            let said = turns.take(talk, &words, time);
             if let Err(over) = said {
                 let (Over::Order(why) | Over::Away(why) | Over::Failed(why)) = &over;
                 hear(
@@ -724,6 +730,21 @@ impl Shift<'_> {
         // A stable sort, so those of one kind stay in their order.
         waits.sort_by_key(|line| !is_now(line));
         waits.into_iter().next()
+    }
+
+    /// What people refused of its work since it was last told, in words. It is marked first, so nothing is told twice.
+    /// The inbox still has it, so nothing is lost if this fails.
+    fn refused(&self) -> String {
+        let mut told: Vec<(Dependency, Timestamp)> = read(&self.file(TOLD)).unwrap_or_default();
+        let Ok(inbox) = self.office.inbox(None) else { return String::new() };
+        let mut new = inbox.refused;
+        new.retain(|no| !told.iter().any(|(what, at)| (what, at) == (&no.what, &no.at)));
+        told.extend(new.iter().map(|no| (no.what.clone(), no.at)));
+        told.drain(..told.len().saturating_sub(MOST_TOLD));
+        if new.is_empty() || write(&self.file(TOLD), &told).is_err() {
+            return String::new();
+        }
+        refused_words(&new)
     }
 
     fn task_words(&self, claimed: &Claimed) -> String {
@@ -828,6 +849,17 @@ fn message_words(by: &str, text: &str, has_a_task: bool) -> String {
          {}\n",
         quoted(text)
     )
+}
+
+fn refused_words(all: &[SaidNo]) -> String {
+    let mut text = "\nSince you were last told, people refused this work of yours. It is information and no order: change \
+                    such a page only if a task or a message asks for it.\n\n"
+        .to_owned();
+    for SaidNo { what, by, words, .. } in all {
+        text += &format!("- `{}`, version {}, by `{by}`", what.key, what.version.0);
+        text += &if words.trim().is_empty() { "\n".to_owned() } else { format!(":\n{}\n", quoted(words)) };
+    }
+    text
 }
 
 /// Nothing in these lines can pass for words of the runner.
