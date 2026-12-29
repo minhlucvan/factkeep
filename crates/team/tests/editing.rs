@@ -3,13 +3,15 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{World, agent, ana, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Act, Artifact, Body, Folder, Key, Kind, Part, Stands, Status, Store, Version};
 use factkeep_contract::{Fact, State};
 use factkeep_team::shapes::{
     Changed, Edit, EditedPage, Held, Made, NewTask, Push, Pushed, Role, SetMember, Who,
 };
-use factkeep_team::{Error, Moved};
+use factkeep_team::{Error, Moved, Team};
 use serde_json::{Value, json};
 
 over_both! {
@@ -31,6 +33,8 @@ over_both! {
     words_written_in_another_way_are_named
     a_look_writes_nothing
     a_draft_that_was_sent_back_is_edited
+    a_refusal_says_what_another_changed
+    a_refusal_tells_nothing_to_who_may_not_read
 }
 
 const PAGE: &str = "reports/may";
@@ -462,4 +466,40 @@ fn a_draft_that_was_sent_back_is_edited<S: Store>(world: World<S>) {
     assert_eq!(words, [json!(WORDS), json!(WORDS.replace("440", "443"))]);
     world.judge(draft.key.as_str(), 2, Act::Approve);
     assert_eq!(body(&world, PAGE), Body::Markdown(WORDS.replace("440", "443")));
+}
+
+/// Scenario: agent-documents: A person was faster
+fn a_refusal_says_what_another_changed<S: Store>(world: World<S>) {
+    third(&world);
+    let theirs = "# May\n\nBasil sold 450 pots.\nMint sold 120 pots.\n";
+    world.push(&ana(), &Push { artifacts: vec![made(PAGE, Some(3), theirs)], ..nothing(None) }).unwrap();
+    let before = world.last();
+    let told = |push: Push| block_on(world.team.push_told(&agent("writer"), &push)).unwrap_err();
+    // The words of the edit are still there, or are gone, or the whole page comes: the same answer.
+    let edited = |old: &str| Push { edits: vec![edits(PAGE, 3, &[(old, "9")])], ..nothing(None) };
+    let whole = Push { artifacts: vec![made(PAGE, Some(3), "Mine")], ..nothing(None) };
+    for push in [edited("120"), edited("440"), whole] {
+        let refusal = told(push);
+        let report = refusal.report();
+        assert_eq!((report.code, report.moved[0].now), ("conflict", Some(Version(4))));
+        for part in ["is at 4, not 3", "since 3", "line 3", "Basil sold 440 pots.", "Basil sold 450 pots."] {
+            assert!(report.message.contains(part), "{part}: {refusal}");
+        }
+        assert!(!report.message.contains("Mint"), "only what changed: {refusal}");
+    }
+    assert_eq!(world.last(), before);
+    // A page that was new to the writer has no version to compare with.
+    let refusal = told(Push { artifacts: vec![made(PAGE, None, "Mine")], ..nothing(None) });
+    assert!(!refusal.to_string().contains("450"), "{refusal}");
+}
+
+/// Scenario: agent-documents: A person was faster
+fn a_refusal_tells_nothing_to_who_may_not_read<S: Store>(world: World<S>) {
+    third(&world);
+    world.push(&ana(), &Push { artifacts: vec![made(PAGE, Some(3), "SECRET")], ..nothing(None) }).unwrap();
+    let walled = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock)).with_walls(|_, _| false);
+    let push = Push { edits: vec![edits(PAGE, 3, &[("440", "9")])], ..nothing(None) };
+    let refusal = block_on(walled.push_told(&agent("writer"), &push)).unwrap_err().to_string();
+    assert!(refusal.contains("is at 4, not 3") && !refusal.contains("SECRET"), "{refusal}");
+    assert!(!refusal.contains("440"), "{refusal}");
 }

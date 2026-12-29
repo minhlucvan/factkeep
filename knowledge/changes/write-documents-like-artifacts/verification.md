@@ -224,6 +224,10 @@ Green with the tests of `factkeep-core`, `factkeep-sync` and `factkeep`: 1,603 p
 
 **In a browser,** the walk `a_rule_says_that_office_files_come_in` opens the page at 1130 and 375 pixels, light and dark. The line stands above the yes, nothing is wider than the screen, and it can be read well. This walk ran with the web part that the lead had built from `ce1c53fa`, put in place for the look only. It fails with the built app of this commit, which does not have the line yet, and passes once the app is built anew.
 
+## 2.0 A refused push says what another one changed
+
+Red with `cargo test -p factkeep-team --test editing`: `no method named push_told found for struct Team<S>`. Green with the tests of `factkeep-team`, `factkeep-server` and `factkeep`: 2,773 passed, none failed. The words come only after the refusal, for at most three pages, and only to whoever may read them: a team whose walls let nobody read says the two versions and nothing else.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

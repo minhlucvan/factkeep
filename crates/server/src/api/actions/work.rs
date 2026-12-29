@@ -146,7 +146,7 @@ pub(crate) fn take_in(space: &Workspace, who: &Who, push: &Push) -> Result<Pushe
         ))
         .into());
     }
-    block_on(space.team.push(who, push))
+    block_on(space.team.push_told(who, push))
 }
 
 pub(crate) async fn hand_in(

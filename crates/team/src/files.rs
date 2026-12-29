@@ -103,6 +103,8 @@ impl Coming {
 const COMING: &str = "coming";
 /// The largest file that is read whole to understand it.
 const SMALL: u64 = 64 * 1024;
+/// The largest file of a document that is opened, as in `factkeep_app::change_document`.
+const DOCUMENT: u64 = 64_000_000;
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 impl Hash {
@@ -264,14 +266,23 @@ impl Files {
 
     /// Reads a file that must be small, such as one with settings.
     pub fn small(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        self.read(sha256, SMALL)
+    }
+
+    /// Reads a file of a document, to show or to change a part of it.
+    pub fn whole(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        self.read(sha256, DOCUMENT)
+    }
+
+    fn read(&self, sha256: &str, most: u64) -> Result<Vec<u8>, String> {
         let hash = sha256.parse().map_err(|error: InvalidHash| error.to_string())?;
         let found = self.get(&hash).map_err(|error| error.to_string())?;
         let (file, size) = found.ok_or_else(|| format!("the file {sha256} is not here"))?;
-        if size > SMALL {
-            return Err(format!("it has {size} bytes, and at most {SMALL} are read: make it shorter"));
+        if size > most {
+            return Err(format!("it has {size} bytes, and at most {most} are read: make it shorter"));
         }
         let mut bytes = Vec::new();
-        file.take(SMALL).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+        file.take(most).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
         // Someone may have changed the folder by hand.
         if Hash::of(&bytes) != hash {
             return Err(format!("the file {sha256} was changed on the disk: send it again"));

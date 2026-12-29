@@ -23,7 +23,7 @@ put   shop/terms   terms.docx  rests on policies/shipping@4
 
 - **No new tool in MCP.** `read` and `push` are known, and the words of a third and a fourth tool have no room below 10,000 characters. This takes back the three calls named in the proposal. The trial of task 3.1 shows whether agents find it.
 - **One route is new,** `read`. `push` stays the only way to write, so that rights, scopes, locks, mandates and drafts are checked in one place.
-- **A refusal because somebody was faster** carries what `what_differs` says, for each page that moved. It is made only for whoever may read both versions, and only after the push was refused, because it can open two files.
+- **A refusal because somebody was faster** carries what `what_differs` says, for each page that moved. It is made only for whoever may read both versions, and only after the push was refused, because it can open two files. It stands in the words of the refusal, so that every door shows it, and names at most three pages.
 - **What nobody can look into** (macros, a PDF, a file with a password): put in by a person, it is kept and carries a clear mark. Put in by an agent, it is kept too, waits for a yes as always, and the mark says why to look twice. Kept in step from a folder, it stays in the folder.
 - **Office files are read on a thread that may wait,** and "busy" is an answer to try again in some seconds.
 

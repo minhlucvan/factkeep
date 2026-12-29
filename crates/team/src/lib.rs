@@ -10,6 +10,7 @@ mod by_hand;
 mod claiming;
 mod control;
 mod day;
+mod differing;
 mod editing;
 mod error;
 pub mod files;

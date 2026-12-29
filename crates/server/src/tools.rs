@@ -530,7 +530,7 @@ pub(crate) async fn call(
                 let trial = Trial::read(&given)?;
                 let push = push(given, held, writes)?;
                 few_parts(&push)?;
-                let pushed = block_on(space.team.push(&who, &push))?;
+                let pushed = block_on(space.team.push_told(&who, &push))?;
                 let mut shown = json!({"written": pushed.written});
                 trial.go_on(space, &who, &push, &pushed.written, &mut shown);
                 if !pushed.drafts.is_empty() {

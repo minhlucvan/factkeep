@@ -206,10 +206,12 @@ impl Office {
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
         let small = Files::seen(&files);
+        let whole = Files::seen(&files);
         let made = files.clone();
         let team = Team::new(Arc::clone(&store), clock)
             .with_files(move |_, value| seen.check(value))
             .with_reader(move |sha256| small.small(sha256))
+            .with_opener(move |sha256| whole.whole(sha256))
             .with_keeper(move |mut bytes| {
                 let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
                 let kept = Files::open(&made).and_then(|files| files.put(&mut bytes, None, size));
@@ -1010,7 +1012,9 @@ impl Desk for Office {
 
     fn push(&self, push: &Push) -> Answered<Pushed> {
         match &self.side {
-            Side::Here { team, who, .. } => block_on(team.push(who, push)).map_err(|error| refused(&error)),
+            Side::Here { team, who, .. } => {
+                block_on(team.push_told(who, push)).map_err(|error| refused(&error))
+            }
             Side::There(client) => Self::ask_there(client, "push", push),
         }
     }

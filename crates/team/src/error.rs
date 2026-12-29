@@ -108,6 +108,16 @@ pub enum Error {
     /// Something moved since it was read. Nothing was written.
     #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
     Conflict(Vec<Moved>),
+    /// The same, for whoever reads it: it also says what another one changed.
+    #[error(
+        "{}: nothing was written. Put your changes on the newest version, and push again.{changed}", moved(.pages)
+    )]
+    ConflictWith {
+        /// What moved.
+        pages: Vec<Moved>,
+        /// What they changed, in lines that each begin a new one.
+        changed: String,
+    },
     /// The request makes no sense.
     #[error("{0}")]
     Invalid(String),
@@ -160,7 +170,10 @@ pub struct Report {
 impl Error {
     /// The error as data.
     pub fn report(&self) -> Report {
-        let moved = if let Self::Conflict(moved) = self { moved.clone() } else { Vec::new() };
+        let moved = match self {
+            Self::Conflict(pages) | Self::ConflictWith { pages, .. } => pages.clone(),
+            _ => Vec::new(),
+        };
         let taken = if let Self::NameTaken(there) = self { Some(there.clone()) } else { None };
         let values = if let Self::Facts(error) = self { error.report().values } else { Vec::new() };
         Report { code: self.code(), message: self.to_string(), moved, taken, values }
@@ -180,7 +193,7 @@ impl Error {
             Self::PlaceTaken(_) => "place_taken",
             Self::NameTaken(_) => "name_taken",
             Self::WordsGone(_) => "words_gone",
-            Self::Conflict(_) => "conflict",
+            Self::Conflict(_) | Self::ConflictWith { .. } => "conflict",
             Self::Invalid(_) => "invalid",
             Self::Busy => "busy",
             Self::Facts(error) => error.report().code,

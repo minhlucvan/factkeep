@@ -6,7 +6,7 @@
 - [x] 1.4 The look for keys in a new document and in an edit, and what differs since a version. File: `crates/app/src/documents`. Test: `cargo test -p factkeep-app --test document_checks`
 - [x] 1.5 A folder that is kept in step takes Office files without macros. File: `crates/sync`. Test: `cargo test -p factkeep-sync`
 - [x] 1.6 `factkeep folder suggest --office`, what the page of the folder says of it before the yes, `docs/folder.md`, `docs/server.md` and the changelog. Files: `crates/sync/src/begin.rs`, `crates/cli`, `web/app/thing/folder.tsx`
-- [ ] 2.0 A push that is refused because somebody was faster says what differs. File: `crates/team`. Test: `cargo test -p factkeep-team --test editing`
+- [x] 2.0 A push that is refused because somebody was faster says what differs. File: `crates/team`. Test: `cargo test -p factkeep-team --test editing`
 - [ ] 2.1 HTTP and the command line. Test: `cargo test -p factkeep --test server documents::`
 - [ ] 2.2 MCP, below the limit of 10,000 characters, with the guide. Test: `cargo test -p factkeep --test server tools::`
 - [ ] 2.3 The address for bytes. **Stop:** somebody else tries to misuse it
