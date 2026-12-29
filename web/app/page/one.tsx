@@ -28,7 +28,7 @@ import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
 import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
 import { isResult, useJudged } from "./judged.tsx";
-import { coming } from "./coming.ts";
+import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";

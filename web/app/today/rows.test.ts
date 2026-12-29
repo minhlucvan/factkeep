@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { AgentAsks, Few, NeedsYes, NewsLine, Today, WaitsForMe } from "../../client/shapes.ts";
-import { askRow, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, waitsForMe, yesRow } from "./rows.ts";
+import { askRow, mandateSays, mineRow, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow } from "./rows.ts";
+import { needed, waitsForMe } from "../waits.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";

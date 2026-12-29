@@ -28,6 +28,7 @@ const KNOWN = new Map<string, Look>([
   ["people", { sign: "people", tone: "blue" }],
   ["policies", { sign: "shield", tone: "green" }],
   ["mandates", { sign: "seal", tone: "yellow" }],
+  ["types", { sign: "data", tone: "teal" }],
   ["skills", { sign: "star", tone: "green" }],
   ["playbooks", { sign: "list", tone: "grey" }],
   ["plugins", { sign: "box", tone: "orange" }],

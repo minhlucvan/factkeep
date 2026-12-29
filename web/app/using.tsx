@@ -37,8 +37,9 @@ export type SettingsPart = "look" | "account" | "computers" | "space" | "members
 
 /** What more than one part of the app opens. `app.tsx` says how, so that none of them has to know the others. */
 export type Opening = {
-  /** Begins a new page in this place. `""` is the first of all. */
-  newPage: (at: string) => void;
+  /** Begins a new page in this place: `""` is beside the first places, and without one it goes where the reader is.
+   * `isAtOnce`, for the alt key, asks nothing. */
+  newPage: (at?: string, how?: { isAtOnce?: boolean }) => void;
   /** Makes another page beside this one with the same words, and goes to it. */
   copy: (key: string) => void;
   /** The one window with all that can be set. */

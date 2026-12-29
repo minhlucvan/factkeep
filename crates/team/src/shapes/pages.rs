@@ -262,6 +262,22 @@ pub struct MovedPlace {
     pub moved: Vec<PageAt>,
     /// Those whose yes does not count at the new address, because agents work by what stands there.
     pub needs_yes: Vec<Key>,
+    /// Open tasks that belong at the old address or below it. The place of a task never follows, so whoever does one
+    /// writes there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks: Vec<Key>,
+    /// Mandates that work for one of these pages now and did not before: agents may do more with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates_new: Vec<Key>,
+    /// Mandates that worked for one of these pages before and do not now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates_gone: Vec<Key>,
+    /// The files of a folder outside that some of these pages are. They move too, when that folder is next in step.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+    /// Pages that somebody wrote at the old address while this went on. They are there still.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stayed: Vec<Key>,
 }
 
 /// Puts a page or a folder with all that lies below it into the trash.

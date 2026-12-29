@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, nextOf, tasksOn, type Choice } from "./going.ts";
+import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, nextOf, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -24,14 +24,23 @@ test("whoever may not say yes sees nothing that waits for one", () => {
   expect(allThatWaits(day, false).map(({ id }) => id)).toEqual(["sys/tasks/1"]);
 });
 
-test("after each answer the next one comes, what was put off comes last, and then it is over", () => {
+test("after each answer the next one that is open comes, and then it is over", () => {
   const ids = ["a", "b", "c"];
-  const none = new Map<string, Choice>();
-  expect(nextOf(ids, "a", none, [])).toBe("b");
-  expect(nextOf(ids, "c", new Map([["c", "yes"]]), [])).toBe("a");
-  expect(nextOf(ids, "a", new Map([["b", "yes"]]), ["a"])).toBe("c");
-  expect(nextOf(ids, "c", new Map([["b", "yes"], ["c", "no"]]), ["a"])).toBe("a");
-  expect(nextOf(ids, "a", new Map([["a", "yes"], ["b", "yes"], ["c", "no"]]), [])).toBeUndefined();
+  expect(nextOf(ids, "a", new Map<string, Choice>())).toBe("b");
+  expect(nextOf(ids, "c", new Map([["c", "yes"]]))).toBe("a");
+  expect(nextOf(ids, "a", new Map([["b", "yes"]]))).toBe("c");
+  expect(nextOf(ids, "a", new Map([["a", "yes"], ["b", "yes"], ["c", "no"]]))).toBeUndefined();
+});
+
+/// Scenario: web-frame: A newer version comes while someone reads
+test("a yes is for the version that was shown, and a newer one is told of", () => {
+  const [first, newer] = [{ key: "a", version: 2 }, { key: "a", version: 3 }];
+  expect(whatIsShown(undefined, first)).toEqual({ shown: first, isOlder: false });
+  expect(whatIsShown(first, newer)).toEqual({ shown: first, isOlder: true });
+  // The same version again can bring more, such as another page that rests on it.
+  const again = { ...first, reaches_total: 1 };
+  expect(whatIsShown(first, again)).toEqual({ shown: again, isOlder: false });
+  expect(whatIsShown(first, undefined)).toEqual({ shown: first, isOlder: false });
 });
 
 /// Scenario: web-frame: The days of a week
@@ -65,4 +74,10 @@ test("a row says in short what a yes changes", () => {
 test("what allows something is decided where all of it stands", () => {
   expect((["agent", "folder", "mandate", "steps"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
   expect((["page", "result", "playbook", "stopped"] as const).some((kind) => isElsewhere({ kind }))).toBe(false);
+});
+
+test("a reason that both of them say stands there once", () => {
+  const [short, long] = ["It is far below last year.", "From the test of today. It is far below last year, so I ask."];
+  expect([reasonOnce(long, short), reasonOnce(short, long), reasonOnce(short, undefined)]).toEqual([long, long, short]);
+  expect(reasonOnce("I weighed them.", short)).toBe("I weighed them. It is far below last year.");
 });

@@ -10,18 +10,14 @@ import { whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { useAll } from "../parts.ts";
 import { acceptedBy, BEGINNING, myTasks, oneWaiting, stepsWith, TODAY } from "../questions.ts";
-import { NewWork } from "../tasks/giving.tsx";
-import { TaskItem } from "../tasks/item.tsx";
-import { useTaskActs } from "../tasks/moving.ts";
-import { useNames } from "../tasks/names.ts";
-import { TaskWindow } from "../tasks/window.tsx";
+import { NewWork, TaskItem, TaskWindow, useNames, useTaskActs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
-import { daysAgo, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, dayId, daysFrom, doneToday, greeting, isElsewhere, tasksOn, type Day, type OneThing } from "./going.ts";
+import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
+import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, tasksOn, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
-import { acceptedRow, mandateSays, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { needed } from "../waits.ts";
 import { useRowOf } from "./thing.ts";
-import "../tasks/tasks.css";
 import "./today.css";
 
 /** So much news stands there before a press. What waits for this person is never behind one. */
@@ -52,12 +48,12 @@ export function Today({ query }: { query: URLSearchParams }) {
           <>
             {decides && <Beginning />}
             {value && isReady ? <Waits things={things} total={total} decides={decides} /> : <Waiting why={why} />}
-            <YourDay mine={mine.value} why={mine.why} />
+            {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
           </>
         ) : (
-          <OneDay mine={mine.value} why={mine.why} day={shown.id} />
+          !isUnknown(mine.why) && <OneDay mine={mine.value} why={mine.why} day={shown.id} />
         )}
       </div>
     </Page>

@@ -1,9 +1,8 @@
 import type { ChangedTask, ChangeTask, MovedTask, MoveTask, OpenedTask, TaskIs, TaskLine } from "../../client/shapes.ts";
 import { pageAddress } from "../journal/index.tsx";
 import { myTasks, taskOf, TODAY } from "../questions.ts";
-import { dayId } from "../today/going.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
-import { plainTitle, whyOf } from "../words.ts";
+import { dayId, plainTitle, whyOf } from "../words.ts";
 import { STANDS, whereIs } from "./people.ts";
 
 export type TaskChange = Omit<ChangeTask, "task" | "saw">;

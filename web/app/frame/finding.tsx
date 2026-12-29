@@ -1,7 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import type { Called, FollowableList, Found } from "../../client/shapes.ts";
-import type { Space } from "../../client/space.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
@@ -9,16 +8,10 @@ import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { many, parents, placeName, whyOf } from "../words.ts";
-import { doable } from "./doable.ts";
+import type { Makes } from "./finder.ts";
+import { doable, isMeant } from "./doable.ts";
 import { Hits } from "./found-lines.tsx";
 import { useRecentPages } from "./tab-strip.tsx";
-
-/** Opens the box to look for something, with words in it if there are some. */
-export const FinderContext = createContext<(words?: string) => void>(() => undefined);
-export const useFinder = () => useContext(FinderContext);
-
-/** Makes a page with this title, where one lies for whoever reads `here`, and gives its address. */
-export type Makes = (space: Pick<Space, "act">, here: string | null, title: string) => Promise<string>;
 
 /** So many are shown while someone types. All of them have a page of their own. */
 const MOST = 7;
@@ -61,7 +54,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
   const opening = useOpening();
   const { value: called } = useAnswer<Called>(isOpen && !asked ? calledOf([...new Set(recent.flatMap(({ to }) => parents(keyIn(to)).at(-1) ?? []))]) : null);
   const does: Record<string, () => void> = {
-    page: () => opening.newPage(""),
+    page: () => opening.newPage(),
     task: () => go("/tasks?new"),
     invite: opening.invite,
     settings: () => opening.settings(),
@@ -70,7 +63,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     today: () => go("/today"),
     mandate: () => go("/trust?new"),
   };
-  const commands = doable(words, space.me.role).map(({ id, name, sign }) => (
+  const [meant, others] = [true, false].map((first) => doable(words, space.me.role).filter(({ name }) => isMeant(words, name) === first)).map((all) => all.map(({ id, name, sign }) => (
     <button
       key={id}
       type="button"
@@ -83,7 +76,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
       <Sign name={sign} />
       {name}
     </button>
-  ));
+  )));
   const page = useAskable();
   const ask = () => {
     onOpen(false);
@@ -126,6 +119,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
               </ul>
             </>
           )}
+          {meant}
           {startsFor(ways?.pages ?? [], words).map((one) => (
             <button key={one.page.key} type="button" data-careful="" onClick={() => void begin(() => startWork(space, one.page.key, words.trim()))}>
               <Sign name="list" />
@@ -136,8 +130,8 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
             </button>
           ))}
           {shown && <Hits found={shown.found.slice(0, MOST - drafts.length)} drafts={drafts} onOpen={away} />}
-          {commands.length > 0 && <h3>Do</h3>}
-          {commands}
+          {others!.length > 0 && <h3>Do</h3>}
+          {others}
           {asked && <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
             {!shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
           </p>}

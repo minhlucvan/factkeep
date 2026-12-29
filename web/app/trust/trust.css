@@ -132,3 +132,7 @@
 .one-mandate .under {
   display: block;
 }
+.trust-new {
+  display: flex;
+  justify-content: flex-end;
+}

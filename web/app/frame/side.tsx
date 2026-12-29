@@ -7,7 +7,7 @@ import { Sign, type SignName } from "../../design/signs.tsx";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES, TODAY } from "../questions.ts";
-import { waitsForMe } from "../today/index.tsx";
+import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
@@ -62,7 +62,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
             <Kept />
             <h2>
               Spaces
-              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={() => newPage("")} />}
+              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
             </h2>
             <Places place="" depth={0} />
             <Company />

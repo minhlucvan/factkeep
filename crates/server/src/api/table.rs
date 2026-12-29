@@ -19,12 +19,13 @@ use factkeep_team::shapes::{
     Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
     ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
     FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
-    LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace, MovedPlace, NameResult, PageAt, PageSteps, PauseMandate,
-    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
-    ReadFrom, ReadSteps, Reply, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
-    SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
-    Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered,
-    TrashPlace, TryMandate, TurnPage, TurnedPlace, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace, MovedPlace, NameResult, PageAt, PageSteps,
+    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried,
+    Query, ReadFrom, ReadSteps, Reply, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory,
+    RunsAsk, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
+    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TrashPlace,
+    TriggerAsk, Triggered, TryMandate, TurnPage, TurnedPlace, Under, UndoMandate, Undone, Way, WayAsk,
+    WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 

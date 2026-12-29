@@ -19,6 +19,11 @@ export class Refusal extends Error {
   get isPassing(): boolean {
     return this.status >= 500 || this.status === 429;
   }
+
+  /** Whether this server is older than the app and does not know what was asked. What needs it is then not there. */
+  get isUnknown(): boolean {
+    return this.status === 404 && /^there is no (such route|action )/.test(this.message);
+  }
 }
 
 /** No answer came. */

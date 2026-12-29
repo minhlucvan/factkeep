@@ -13,6 +13,8 @@ export type JournalRow = {
   id: string;
   sentence: Words;
   kind: "Did" | "Learned" | "Not sure";
+  /** Whose face stands there. Nobody's, if a folder outside brought it. */
+  who: string | null;
   place: string;
   at: string;
   to: string;
@@ -80,6 +82,7 @@ export function rowsOf(entries: readonly JournalEntry[], me: string, isAll: bool
       id: `${name} ${before}`,
       sentence: sentenceOf(one, pages, me),
       kind: KINDS[one.act],
+      who: one.folder ? null : (one.by ?? null),
       place: about && !about.startsWith("sys/") ? placeOf(about) : "",
       at: one.at,
       to: addressOf(one, first),

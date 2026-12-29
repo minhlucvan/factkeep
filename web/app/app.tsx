@@ -10,30 +10,30 @@ import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPageButton, NewPageWindow } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
-import { OnePage } from "./page/index.tsx";
-import { People } from "./people/index.tsx";
+import { fetchPage, OnePage } from "./page/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
 import { asksToLeave } from "./leaving.ts";
 import { newAddress, placeIn } from "./questions.ts";
-import { SpacePage } from "./space/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
-const TODAY = new Part(() => import("./today/today.tsx"));
+const SPACE = new Part(() => import("./space/index.tsx"));
+const PEOPLE = new Part(() => import("./people/index.tsx"));
+const TODAY = new Part(() => import("./today/index.tsx"));
 /** It comes only when somebody opens it. */
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/graph" ? GRAPH : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
   const folder = placeIn(path, query);
   if (folder) return <OnePage key={folder} place={folder} query={query} />;
-  if (path === "/pages") return <SpacePage />;
-  if (path === "/people") return <People isTable={query.get("view") === "table"} />;
+  if (path === "/pages") return <Later part={SPACE}>{({ SpacePage }) => <SpacePage />}</Later>;
+  if (path === "/people") return <Later part={PEOPLE}>{({ People }) => <People isTable={query.get("view") === "table"} />}</Later>;
   if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;
   if (path === "/graph") return <Later part={GRAPH}>{({ GraphPage }) => <GraphPage query={query} />}</Later>;
   if (path === "/journal") return <Later part={REST}>{({ Journal }) => <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />}</Later>;
@@ -76,6 +76,8 @@ export function App() {
     let isOver = false;
     const begin = async () => {
       const wire = new Wire(here().before);
+      // The frame does not wait for the part of a page, but it is on its way.
+      if (placeIn(here().path, here().query)) fetchPage();
       try {
         // A part that does not come says so itself, on its own page.
         const part = partOf(here())?.get().catch(() => undefined);
@@ -83,7 +85,8 @@ export function App() {
         if (isOver) return;
         setSpace(new Space(me, at, wire, thisTab()));
         // The others come now, while nobody waits for them.
-        for (const one of [TODAY, AGENTS, REST]) one.get().catch(() => undefined);
+        fetchPage();
+        for (const one of [TODAY, SPACE, PEOPLE, AGENTS, REST]) one.get().catch(() => undefined);
       } catch (error) {
         if (isOver) return;
         // The server knows which page a person sees who is not signed in.
@@ -159,15 +162,11 @@ function Inside({ space }: { space: Space }) {
     <SpaceContext value={space}>
       <GoingContext value={going}>
         <TellingContext value={telling}>
-          <TabsHolder value={tabs}>
-            <Openings onTab={onTab}>
-              <NewPageWindow>
-                <Frame at={at} adds={<NewPageButton />} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
-                  {drawn(place)}
-                </Frame>
-              </NewPageWindow>
-            </Openings>
-          </TabsHolder>
+          <NewPageWindow><TabsHolder value={tabs}><Openings onTab={onTab}>
+          <Frame at={at} adds={<NewPageButton />} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
+            {drawn(place)}
+          </Frame>
+          </Openings></TabsHolder></NewPageWindow>
           <Toast said={said} onEnd={() => setSaid(undefined)} />
         </TellingContext>
       </GoingContext>

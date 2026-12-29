@@ -12,7 +12,7 @@ import { folderAddress, MANDATES, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
 import { Bar, Chosen } from "./bar.tsx";
-import { Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
+import { MandatesMenu, Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
 import { Part } from "./part.tsx";
 import { Saying } from "./saying.tsx";
 import { addressOf, ALWAYS, approversIn, dayOf, fitting, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor, wantedIn, type Wanted } from "./words.ts";
@@ -44,7 +44,7 @@ function Mandates() {
   const mandates = list?.mandates ?? [];
   const suggested = me.role === "approve" || me.role === "manage" ? mandates.filter((one) => one.waits !== undefined) : [];
   return (
-    <Page look={LOOKS.mandates} title="Mandates" tools={<Star key="mandates" place="mandates" none="There is no mandate yet. This page can be kept at hand as soon as there is one." />}>
+    <Page look={LOOKS.mandates} title="Mandates" tools={<><Star key="mandates" place="mandates" none="There is no mandate yet. This page can be kept at hand as soon as there is one." /><MandatesMenu all={mandates} /></>}>
       <div className="tiptap">
         <p className="soft">What agents may do without asking. Each one is a page, and can hold smaller ones.</p>
         <div className="news trust">
@@ -77,7 +77,7 @@ function PolicyParts({ all: { policies, waiting, more, unreadable = [] }, wanted
           </ul>
         </Part>
       )}
-      <Part name="Our policies">
+      <section aria-label="Policies">
         <Policies all={policies} wanted={wanted} />
         {more > 0 && (
           <p className="soft small">
@@ -85,7 +85,7 @@ function PolicyParts({ all: { policies, waiting, more, unreadable = [] }, wanted
           </p>
         )}
         {unreadable.length > 0 && <p className="soft small">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
-      </Part>
+      </section>
     </div>
   );
 }
@@ -117,7 +117,7 @@ function Policies({ all, wanted }: { all: readonly Policy[]; wanted: Wanted }) {
   const { link } = useGoing();
   const shown = viewOf(all, wanted.view);
   const list = fitting(shown.list, wanted);
-  const none = !all.length ? "There are none yet. A page below policies becomes one with the yes of a person." : shown.list.length ? "No policy fits this choice." : shown.none;
+  const none = !all.length ? "No policies yet. Write what you want in your own words, and it counts once a person says yes." : shown.list.length ? "No policy fits this choice." : shown.none;
   // Its newest version can still wait for a yes. This leads to the one that holds.
   const wayTo = ({ key, version, newer_waits: waits }: Policy) => link(pageAddress(key, waits ? version : undefined));
   const begins: TableColumn[] = shown.id ? [{ id: "begins", name: "From", sign: "calendar" }] : [];

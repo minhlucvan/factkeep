@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { addressIn, footOf, placeItems, targetsFor, type OnePlace, type WhatFor } from "./place-items.ts";
+import { addressIn, footOf, movedSays, placeItems, targetsFor, type OnePlace, type WhatFor } from "./place-items.ts";
 
 const now = Date.parse("2026-12-29T10:00:00Z");
 const page = { writes: true, trashed: false, by: { person: "people/ana" }, at: "2026-12-29T09:26:00Z", from_file: null };
@@ -52,4 +52,12 @@ test("a page can go to every first place but its own, and not into itself", () =
   expect(targetsFor("varieties", first).map(({ name }) => name)).toEqual(["Trials"]);
   expect(addressIn("trials", "varieties/black-krim", 1)).toBe("trials/black-krim");
   expect(addressIn("", "varieties/black-krim", 3)).toBe("black-krim-3");
+});
+
+/// Scenario: page-places: What names the old place is told
+test("a person hears what a move changed for agents, and nothing else", () => {
+  const moved = { moved: [], needs_yes: [] };
+  expect(movedSays("Teas", moved)).toBe("Teas is moved. All links still work.");
+  expect(movedSays("Teas", { ...moved, needs_yes: ["a"], mandates_new: ["mandates/shop-prices"], tasks: ["sys/tasks/1", "sys/tasks/2"] })).toBe("Teas is moved. All links still work. 1 page there needs a new yes. The mandate Shop prices now works there too. 2 open tasks still name the old place.");
+  expect(movedSays("Teas", { ...moved, mandates_gone: ["mandates/a", "mandates/b"], stayed: ["teas/new"] })).toBe("Teas is moved. All links still work. 2 mandates no longer cover it. 1 new page came meanwhile and stayed in the old place.");
 });

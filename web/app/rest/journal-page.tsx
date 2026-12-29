@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { Members } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { Avatar } from "../../design/controls.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
@@ -137,7 +138,8 @@ function Act({ row }: { row: JournalRow }) {
   });
   return (
     <Line
-      look={{ ...LOOKS.journal, tone: TONES[row.kind] }}
+      look={row.who === null ? { sign: "folder", tone: "grey" } : { ...LOOKS.journal, tone: TONES[row.kind] }}
+      face={row.who !== null && <Avatar name={nameOf(row.who)} isAgent={isAgent(row.who)} />}
       name={<Said words={row.sentence} />}
       {...link(row.to)}
       beside={

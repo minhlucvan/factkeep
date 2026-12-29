@@ -52,8 +52,6 @@ export const touchedBy = (key: string): string[] => {
 };
 /** All work, also what is over. */
 export const ALL_WORK = "/v1/runs";
-/** The kinds of pages. */
-export const KINDS = "/v1/kinds";
 /** All work that goes on. */
 export const GOING_ON = "/v1/runs?going=true";
 /** The things of a space and the lines between them, or those of one place. */
@@ -67,6 +65,8 @@ export const KEYS = "/v1/keys";
 export const belowOf = (key: string): string => rowsOf({ in: key });
 /** The policies, and what always needs a person. */
 export const TRUST = "/v1/trust";
+/** The kinds of pages, each with its look. */
+export const KINDS = "/v1/kinds";
 /** What a person approved ahead of time. */
 export const MANDATES = "/v1/mandates";
 const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;

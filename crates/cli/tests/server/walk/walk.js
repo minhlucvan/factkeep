@@ -121,7 +121,7 @@ const toSpace = async () => {
 /** The box in which a person looks for a page, and what it stands in. */
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
-const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
+const lookedFor = async (words) => { await click("Find"); type(await until("the box", findBox), words); };
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -1509,12 +1509,12 @@ async function look(step) {
   });
   await step("the side of each older page has the entries of the app, and no two of them lie on each other", async () => {
     // Which places are open differs, and so do the pages in them.
-    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|Members|Skills|Tasks|Journal|Trash.*)$/;
+    const OWN = /^(Find|New page|Today|Spaces|Company|Handbook|Policies|Mandates|Team|Members|Skills|Tasks|Journal|Trash.*)$/;
     const entries = () => all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".top, .menu")).map((it) => it.textContent.trim()).filter((it) => OWN.test(it));
     await load("/today");
     await until("all of the side", () => entries().includes("Handbook") && entries().at(-1).startsWith("Trash"));
     const wanted = entries();
-    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,Members,Tasks,Journal");
+    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find,New page,Today,Spaces,Company,Handbook,Policies,Mandates,Team,Members,Tasks,Journal");
     for (const path of ["/w/agents/buyer", "/start", "/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/trash"]) {
       await load(path);
       for (const height of ["900px", "640px", "500px", "300px"]) {

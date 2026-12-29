@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { DecidedPage, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
@@ -9,11 +9,10 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { oneWaiting, taskOf, TODAY } from "../questions.ts";
-import { useNames } from "../tasks/names.ts";
-import { Written } from "../tasks/words.tsx";
+import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
-import { DID, isElsewhere, nextOf, type Choice, type OneThing } from "./going.ts";
+import { DID, isElsewhere, nextOf, reasonOnce, whatIsShown, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 
 const END = "";
@@ -27,7 +26,6 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
   const { say, tell } = useTelling();
   const [at, setAt] = useState(start);
   const [done, setDone] = useState<ReadonlyMap<string, Done>>(new Map());
-  const [later, setLater] = useState<readonly string[]>([]);
   const [all, setAll] = useState(things);
   /** What was taken back waits again, also before Today knows it. */
   const [taken, setTaken] = useState<readonly string[]>([]);
@@ -40,7 +38,7 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
   /** Whether somebody else has decided it in the meantime. */
   const isGone = thing !== undefined && !done.has(at) && !taken.includes(at) && !things.some(({ id }) => id === at);
 
-  const goOn = (from: string, now: ReadonlyMap<string, Choice>, put = later) => setAt(nextOf(ids, from, now, put) ?? END);
+  const goOn = (from: string, now: ReadonlyMap<string, Choice>) => setAt(nextOf(ids, from, now) ?? END);
   const settled = (id: string, what: Done, name: string) => {
     setDone((before) => new Map(before).set(id, what));
     goOn(id, new Map(chosen).set(id, what.choice));
@@ -57,11 +55,6 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
       tell(whyOf(error));
     }
   };
-  const putOff = () => {
-    const put = [...later.filter((id) => id !== at), at];
-    setLater(put);
-    goOn(at, chosen, put);
-  };
   const move = (by: number) => setAt(ids[(place + by + ids.length) % ids.length] ?? END);
   const now = done.get(at);
   return (
@@ -70,7 +63,7 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
         <nav aria-label="What waits">
           <ul>
             {all.map((one) => (
-              <SideRow key={one.id} thing={one} done={done.get(one.id)} isLater={later.includes(one.id)} isHere={one.id === at} onOpen={() => setAt(one.id)} />
+              <SideRow key={one.id} thing={one} done={done.get(one.id)} isHere={one.id === at} onOpen={() => setAt(one.id)} />
             ))}
           </ul>
         </nav>
@@ -87,9 +80,8 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
               isGone={isGone}
               onDone={(what, name) => settled(at, what, name)}
               onBack={() => now && void takeBack(at, now)}
-              onLater={putOff}
               onNext={() => goOn(at, chosen)}
-              hasNext={nextOf(ids, at, chosen, later) !== undefined}
+              next={nextOf(ids, at, chosen)}
             />
           </section>
         ) : (
@@ -100,7 +92,7 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
   );
 }
 
-function SideRow({ thing, done, isLater, isHere, onOpen }: { thing: OneThing; done: Done | undefined; isLater: boolean; isHere: boolean; onOpen: () => void }) {
+function SideRow({ thing, done, isHere, onOpen }: { thing: OneThing; done: Done | undefined; isHere: boolean; onOpen: () => void }) {
   const { name, look, says } = useRowOf(thing);
   return (
     <li>
@@ -110,20 +102,20 @@ function SideRow({ thing, done, isLater, isHere, onOpen }: { thing: OneThing; do
           <b>
             <bdi>{name}</bdi>
           </b>
-          <small>{done ? DID[done.choice] : isLater ? "Later" : says}</small>
+          <small>{done ? DID[done.choice] : says}</small>
         </span>
       </button>
     </li>
   );
 }
 
-type Own = { thing: OneThing; done: Done | undefined; isGone: boolean; hasNext: boolean; onDone: (what: Done, name: string) => void; onBack: () => void; onLater: () => void; onNext: () => void };
+type Own = { thing: OneThing; done: Done | undefined; isGone: boolean; next: string | undefined; onDone: (what: Done, name: string) => void; onBack: () => void; onNext: () => void };
 
 /** One of them: what it is, who made it and when, what changes, why, what it touches, and the answers. */
 function One(own: Own) {
   const { me } = useSpace();
-  const { link } = useGoing();
-  const { thing, done, isGone, hasNext, onNext, onBack } = own;
+  const { link, go } = useGoing();
+  const { thing, done, isGone, next, onNext, onBack } = own;
   const row = useRowOf(thing);
   const at = Date.parse(thing.at);
   const whole = row.to === undefined ? undefined : link(row.to);
@@ -152,9 +144,14 @@ function One(own: Own) {
       </p>
     </>
   );
+  /** Whoever decides on its page comes back to the next one. */
+  const leave = (event: MouseEvent) => {
+    if (isOnItsPage(thing) && next !== undefined && !(event.metaKey || event.ctrlKey || event.shiftKey)) go(`/today?go=${encodeURIComponent(next)}`, "instead");
+    whole?.onOpen(event);
+  };
   const open = whole && (
-    <a className={isOnItsPage(thing) ? "button main" : "button line"} href={whole.href} onClick={whole.onOpen}>
-      {isOnItsPage(thing) ? "Read it and decide" : "Open all of it"}
+    <a className={isOnItsPage(thing) ? "button main" : "button line"} href={whole.href} onClick={leave}>
+      {isOnItsPage(thing) ? "Open" : "Open all of it"}
     </a>
   );
   if (done || isGone) {
@@ -175,7 +172,7 @@ function One(own: Own) {
         </div>
         <Answers keys={{ z: done?.undo ? onBack : undefined }}>
           <Button kind="main" onClick={onNext}>
-            {hasNext ? "Next one" : "Finish"}
+            {next === undefined ? "Finish" : "Next one"}
           </Button>
           {open}
         </Answers>
@@ -191,24 +188,13 @@ function One(own: Own) {
           <p className="review-ask">{row.says}</p>
           {thing.is === "mine" && thing.one.why && <p>{thing.one.why}</p>}
         </div>
-        <Answers keys={{ l: own.onLater }}>
-          {open}
-          <span className="room" />
-          <LaterButton onLater={own.onLater} />
-        </Answers>
+        <Answers keys={{}}>{open}</Answers>
       </>
     );
   }
   return <Wanted {...own} head={head} name={row.name} open={open} says={row.says} who={whoDid(row.who, me.name)} />;
 }
 const isOnItsPage = (thing: OneThing): boolean => thing.is === "mine" || (thing.is === "yes" && isElsewhere(thing.one));
-
-const LaterButton = ({ onLater }: { onLater: () => void }) => (
-  <Button onClick={onLater} title="It comes again at the end">
-    <Sign name="clock" />
-    Later <kbd>L</kbd>
-  </Button>
-);
 
 /** The answers stand below the text, and the letters on them do the same. Whoever writes only writes. */
 function Answers({ keys, children }: { keys: Record<string, (() => void) | undefined>; children: ReactNode }) {
@@ -234,12 +220,12 @@ function Answers({ keys, children }: { keys: Record<string, (() => void) | undef
 type WithHead = Own & { head: ReactNode; name: string; open: ReactNode };
 
 /** A question of an agent, which is answered right here. */
-function Asked({ thing, head, name, open, onDone, onLater }: WithHead) {
+function Asked({ thing, head, name, open, onDone }: WithHead) {
   const space = useSpace();
   const { tell } = useTelling();
   const [words, type] = useWords(thing.id, "answer");
   const [isSending, setSending] = useState(false);
-  // Whoever answers begins to write, and the first letter must not press "Later". On a phone the keys would hide the question.
+  // Whoever answers begins to write. On a phone the keys would hide the question.
   const hasKeys = useMedia("(hover: hover)");
   if (thing.is !== "ask") return null;
   const { one } = thing;
@@ -264,28 +250,30 @@ function Asked({ thing, head, name, open, onDone, onLater }: WithHead) {
         </p>
         <p>{open}</p>
       </div>
-      <Answers keys={{ l: onLater }}>
+      <Answers keys={{}}>
         <Note label="Your answer" hint="Answer in your own words" words={words} type={type} onSend={() => void send()} isFirst={hasKeys} />
         <Button kind="main" disabled={isSending} onClick={() => void send()}>
           Answer
         </Button>
-        <LaterButton onLater={onLater} />
       </Answers>
     </>
   );
 }
 
 /** A page that waits for a yes. Nobody can say yes before all that it changes stands there. */
-function Wanted({ thing, head, name, open, says, who, onDone, onLater }: WithHead & { says: string; who: string }) {
+function Wanted({ thing, head, name, open, says, who, onDone }: WithHead & { says: string; who: string }) {
   const space = useSpace();
   const { tell } = useTelling();
   const question = oneWaiting(thing.id);
-  const { value, why, isFresh } = useAnswer<WaitingOne>(question);
+  const { value: newest, why, isFresh } = useAnswer<WaitingOne>(question);
+  const [seen, setSeen] = useState(newest);
+  const { shown: value, isOlder } = whatIsShown(seen, newest);
+  if (value !== seen) setSeen(value);
   const [isBack, setBack] = useState(false);
   const [words, type] = useWords(thing.id, "note");
   const [isSending, setSending] = useState(false);
   const decide = async (act: "approve" | "refuse") => {
-    if (!value || isSending) return;
+    if (!value || isOlder || isSending) return;
     if (act === "refuse" && !words.trim()) return tell(`Say what ${who === "You" ? "is wrong" : `${who} should do differently`}.`);
     setSending(true);
     try {
@@ -307,19 +295,21 @@ function Wanted({ thing, head, name, open, says, who, onDone, onLater }: WithHea
           <p className="review-ask">{says}</p>
           <Waiting why={why} />
         </div>
-        <Answers keys={{ l: onLater }}>
-          {open}
-          <span className="room" />
-          <LaterButton onLater={onLater} />
-        </Answers>
+        <Answers keys={{}}>{open}</Answers>
       </>
     );
   }
-  const canSay = isFresh && !isSending;
+  const canSay = isFresh && !isOlder && !isSending;
   return (
     <>
       <div className="review-text">
         {head}
+        {isOlder && (
+          <p className="review-newer" role="alert">
+            A newer version came while you read. This is the one before it.
+            <Button onClick={() => setSeen(newest)}>Show the newer one</Button>
+          </p>
+        )}
         <Changes one={value} />
         <Why one={value} says={says} />
         <p>{open}</p>
@@ -333,15 +323,13 @@ function Wanted({ thing, head, name, open, says, who, onDone, onLater }: WithHea
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers keys={{ y: canSay ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true), l: onLater }}>
+        <Answers keys={{ y: canSay ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
           <Button kind="main" disabled={!canSay} onClick={() => void decide("approve")}>
             Yes <kbd>Y</kbd>
           </Button>
           <Button onClick={() => setBack(true)}>
-            No, send it back <kbd>N</kbd>
+            No, and say why <kbd>N</kbd>
           </Button>
-          <span className="room" />
-          <LaterButton onLater={onLater} />
         </Answers>
       )}
     </>
@@ -406,8 +394,7 @@ function Why({ one: { reason, reaches = [], reaches_total, why, place }, says }:
     <dl className="why">
       <dt>Why</dt>
       <dd>
-        {reason ? <Written words={reason} /> : says}
-        {why && !reason?.includes(why.replace(/\.$/, "")) && ` ${why}`}
+        <Written words={reasonOnce(reason ?? says, why)} />
       </dd>
       {place && (
         <>
@@ -443,7 +430,7 @@ function End({ done, left, more }: { done: readonly Done[]; left: number; more: 
   const { link } = useGoing();
   const day = link("/today");
   const count = (choice: Choice) => done.filter((one) => one.choice === choice).length;
-  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [left, "for later"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
+  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
   return (
     <section className="review-end">
       <Tile look={{ sign: "check", tone: "green" }} isLarge />

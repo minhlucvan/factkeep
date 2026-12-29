@@ -6,12 +6,11 @@ import { Button } from "../../design/button.tsx";
 import { Setting } from "../../design/controls.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Secret } from "../../design/secret.tsx";
+import { ADMIN, keyOfPerson, useEveryone, type One } from "../people/index.tsx";
 import { AT_WORK, MEMBERS, TODAY } from "../questions.ts";
-import { agentLine } from "../settings/lines.ts";
+import { agentLine } from "./lines.ts";
 import { useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
-import { ADMIN, useEveryone, type One } from "./everyone.ts";
-import { keyOfPerson } from "./names.ts";
 
 /** Someone new, whoever it is, in one window: a person, an agent that is still to be described, or one that is there. */
 export function Invite({ onClose }: { onClose: () => void }) {

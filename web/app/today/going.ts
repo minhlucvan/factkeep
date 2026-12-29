@@ -1,5 +1,7 @@
 import type { AgentAsks, Few, MyTasks, NeedsYes, TaskLine, Today, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
-import { needed, type Both } from "./rows.ts";
+import { dayId } from "../words.ts";
+import { type Both } from "./rows.ts";
+import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, or a step of work that is theirs. */
 export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe });
@@ -34,18 +36,21 @@ export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "
 export type Choice = "yes" | "no" | "back" | "said";
 export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered" };
 
-/** What comes after this one: the next that is open, from here on and then from the top. What was put off comes last. */
-export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>, later: readonly string[]): string | undefined {
+/** What comes after this one: the next that is open, from here on and then from the top. */
+export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {
   const place = ids.indexOf(at);
-  const open = [...ids.slice(place + 1), ...ids.slice(0, place + 1)].filter((id) => !chosen.has(id));
-  return open.find((id) => id !== at && !later.includes(id)) ?? later.find((id) => open.includes(id)) ?? open.find((id) => id !== at);
+  return [...ids.slice(place + 1), ...ids.slice(0, place)].find((id) => !chosen.has(id));
+}
+
+/** What a person reads stays there when a newer version comes, because a yes is for what was shown. The same version told
+ * again may replace it. */
+export function whatIsShown<One extends { version: number }>(before: One | undefined, now: One | undefined): { shown: One | undefined; isOlder: boolean } {
+  if (!before || !now || before.version === now.version) return { shown: now ?? before, isOlder: false };
+  return { shown: before, isOlder: true };
 }
 
 const words = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", how);
 const [short, long] = [words({ weekday: "short" }), words({ weekday: "long", day: "numeric", month: "long" })];
-const two = (part: number) => String(part).padStart(2, "0");
-/** The day of this person, as the server writes one. */
-export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 export type Day = { id: string; short: string; number: string; long: string };
 /** Seven days, and the first of them is this one. Some browsers put a comma after the name of the day. */
 export const daysFrom = (now: Date): Day[] =>
@@ -61,3 +66,11 @@ export const tasksOn = ({ this_week, later }: Pick<MyTasks, "this_week" | "later
 export const doneToday = (done: readonly TaskLine[], now: Date): TaskLine[] => done.filter(({ changed_at }) => new Date(changed_at).toDateString() === now.toDateString());
 
 export const greeting = (hour: number, name: string): string => `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}`;
+
+/** The reason of whoever made it, and why it waits. What both of them say stands there once. */
+export function reasonOnce(reason: string, why: string | undefined): string {
+  const bare = (text: string) => text.trim().replace(/[.!?]+$/, "").toLowerCase();
+  if (!why || bare(reason).includes(bare(why))) return reason;
+  if (bare(why).includes(bare(reason))) return why;
+  return `${reason.trim()} ${why}`;
+}

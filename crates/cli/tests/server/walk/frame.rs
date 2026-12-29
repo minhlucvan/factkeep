@@ -208,7 +208,7 @@ fn the_frame_says_what_each_thing_is() {
         "navigation \"This space\"",
         "button \"acme\" hasPopup=\"menu\" expanded=false",
         "button \"Hide this list\"",
-        "button \"Find or ask\"",
+        "button \"Find\"",
         "button \"New page\" hasPopup=\"dialog\"",
         "link \"Today\"",
         "link \"Graph\"",
@@ -268,7 +268,7 @@ fn the_keyboard_never_gets_lost() {
     let wanted = [
         "acme",
         "Hide this list",
-        "Find or ask",
+        "Find",
         "New page",
         "Today",
         "Graph",
@@ -277,7 +277,8 @@ fn the_keyboard_never_gets_lost() {
         "More for Teas",
         "Zhu",
         "More for Zhu",
-        "Policies and mandates",
+        "Policies",
+        "Mandates",
         "Members",
         "Tasks",
         "Journal",
@@ -418,10 +419,10 @@ fn a_page_is_found_from_anywhere() {
     }
     tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
     tab.browser.press(&["Tab", "Tab", "Tab"]);
-    assert_eq!(tab.here(), "Find or ask");
+    assert_eq!(tab.here(), "Find");
     tab.browser.press(&["Mod+k"]);
-    has(&tab.browser.heard(), "dialog \"Find a page, or ask\"");
-    has(&tab.browser.heard(), "searchbox \"Find a page, or ask\" focused=true");
+    has(&tab.browser.heard(), "dialog \"Find a page, do something, or ask\"");
+    has(&tab.browser.heard(), "searchbox \"Find a page, do something, or ask\" focused=true");
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
     assert_eq!(tab.run("document.querySelectorAll('.finder ul > li').length"), 7);
@@ -437,7 +438,7 @@ fn a_page_is_found_from_anywhere() {
     assert_eq!(tab.here(), "Show all 12", "all that was found stands above it");
     assert_eq!(tab.run("document.activeElement.offsetHeight >= 34"), true, "who comes to it sees it");
     tab.browser.press(&["Escape"]);
-    assert_eq!(tab.here(), "Find or ask", "the keyboard is back");
+    assert_eq!(tab.here(), "Find", "the keyboard is back");
     tab.browser.press(&["Enter"]);
     tab.browser.write("nothing-has-this");
     tab.until(
@@ -1098,7 +1099,7 @@ fn forty_agents_push_nothing_away() {
     // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
     let first = "[...document.querySelectorAll('#tree .row:not(:has(.deep)) a')].map((it) => it.innerText)";
     tab.go("/pages", &format!("{first}.length === 3 && document.querySelector('#tree .deep')"));
-    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies and mandates"]));
+    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies", "Mandates"]));
     tab.tab_to("Pages in Buying");
     has(&tab.browser.heard(), "button \"Pages in Buying\" focused=true expanded=true");
     let rows = tab.run("document.querySelectorAll('#tree .row').length").as_u64().unwrap();

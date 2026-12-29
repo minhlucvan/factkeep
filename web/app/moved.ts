@@ -1,5 +1,5 @@
-import type { NewValue } from "../../client/shapes.ts";
-import { ago, large, lastPart, nameOf, placeName } from "../words.ts";
+import type { NewValue } from "../client/shapes.ts";
+import { ago, large, lastPart, nameOf, placeName } from "./words.ts";
 
 /** What a value of another page is, what it was, and who changed it and when. Nobody knows who changed a file on a
  * computer, so then the folder stands there. */

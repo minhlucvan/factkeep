@@ -206,6 +206,23 @@ impl<S: Store> Team<S> {
         Ok(named.map(|one| (one.key.clone(), one.title.clone())).collect())
     }
 
+    /// The approved mandates that work for at least one of these pages, where it stands. Needs `read`.
+    pub async fn mandates_over(&self, who: &Who, pages: &[Key]) -> Result<BTreeSet<Key>, Error> {
+        self.may(who, Role::Read, "looking at the mandates")?;
+        self.refresh().await?;
+        let open: Vec<&Key> = pages.iter().filter(|page| !needs_a_person_always(page)).collect();
+        let mut over = BTreeSet::new();
+        for given in self.mandates_given().await? {
+            // One that nobody can read lets nothing count.
+            let Ok(files) = &given.says else { continue };
+            let place = works_at(&given.key, files.mandate.clone()).covers.scope;
+            if open.iter().any(|page| place.as_ref().is_none_or(|place| page.is_within(place))) {
+                over.insert(given.key.clone());
+            }
+        }
+        Ok(over)
+    }
+
     async fn mandate_line(
         &self,
         key: Key,

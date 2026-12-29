@@ -131,6 +131,9 @@ kbd {
   box-shadow: 0 10px 34px var(--shadow);
   translate: -50% -50%;
 }
+.window:focus {
+  outline: none;
+}
 .window > nav {
   padding: 12px 8px;
   overflow-y: auto;

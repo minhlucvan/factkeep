@@ -10,7 +10,7 @@ import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
-import { toldOf } from "./moved.ts";
+import { toldOf } from "../moved.ts";
 import { partIn, SHOWS, type PartOf } from "./shown.ts";
 
 /** Draws a part that shows other pages. Without it only its title stands there, such as where two versions are compared. */

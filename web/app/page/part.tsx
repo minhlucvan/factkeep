@@ -13,7 +13,7 @@ import { usePlace } from "../place.ts";
 import { folderAddress, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, parents, placeName, whyOf } from "../words.ts";
-import { coming } from "./coming.ts";
+import { coming } from "../on-need.ts";
 import { ownPage } from "./making.ts";
 
 /** What a person can do with a part where they may write. Each says whether it did something. */

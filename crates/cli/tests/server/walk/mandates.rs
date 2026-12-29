@@ -241,18 +241,21 @@ const IS_TOLD: &str = "document.querySelector('.one-mandate details')";
 #[ignore = "it needs a browser"]
 fn all_are_paused_and_one_goes_on() {
     let mut shop = Prices::new();
-    shop.tab.go(
-        "/trust",
-        "document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li').length === 2",
-    );
-    has(&shop.tab.browser.heard(), "heading \"What agents may do without asking\" level=2");
+    shop.tab
+        .go("/trust?mandates", "document.querySelectorAll('ul[aria-label=\"Mandates\"] li').length === 2");
+    has(&shop.tab.browser.heard(), "heading \"Mandates\" level=1");
     assert!(shop.words().contains("3 accepted, 4 left to you"), "{}", shop.words());
-    shop.press("Pause all");
+    shop.press("More");
+    shop.tab.until("document.querySelector('[role=menuitem]')");
+    shop.tab.browser.write("pause");
+    shop.tab.browser.press(&["Enter"]);
     let paused =
         "[...document.querySelectorAll('#page .tag')].filter((it) => it.textContent === 'Paused').length";
     shop.tab.until(&format!("{paused} === 2"));
     shop.shows("by you, today");
-    assert!(!shop.words().contains("Pause all"), "nothing is left to pause");
+    shop.press("More");
+    shop.tab.until("document.querySelector('[role=menuitem]')?.textContent === 'Let them go on'");
+    shop.tab.browser.press(&["Escape"]);
     shop.write("shop/prices/green", Some(2), &json!(4.3));
 
     shop.press("Tea prices");
@@ -262,7 +265,7 @@ fn all_are_paused_and_one_goes_on() {
     shop.tab.until("!document.querySelector('.one-mandate .banner')");
     shop.write("shop/prices/black", Some(2), &json!(4.3));
     shop.shows("4 accepted, 4 of them today");
-    shop.tab.go("/trust", &format!("{paused} === 1"));
+    shop.tab.go("/trust?mandates", &format!("{paused} === 1"));
     let other = "[...document.querySelectorAll('li')].find((it) => it.textContent.includes('Paused')).textContent.includes('New pages')";
     assert_eq!(shop.tab.run(other), true, "letting one go on starts no other");
     shop.tab.ends_clean();
@@ -332,8 +335,8 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
         shop.write(&key, Some(1), &json!(2.1));
         shop.tab.post("/v1/team/review", &json!({"key": key, "saw": 2, "act": act, "text": "So."}));
     }
-    shop.tab.go("/trust", "document.querySelector('a[href=\"/trust?new\"]')");
-    shop.press("Let something happen without asking");
+    shop.tab.go("/trust?mandates", "document.querySelector('a[href=\"/trust?new\"]')");
+    shop.press("New mandate");
     shop.tab.until("document.activeElement.ariaLabel === 'What may happen without asking you?'");
     shop.tab.browser.write("Take over the prices of cups.");
     shop.tab.browser.key("Enter");
@@ -628,7 +631,7 @@ fn each_way_to_a_mandate_leads_to_its_page() {
         shop.tab.run(&format!("{link}.click()"));
         shop.tab.until(IS_TOLD);
     }
-    // The list at the side has those that a space has for itself. Those for everybody stand under "Policies and mandates".
+    // The list at the side has those that a space has for itself. Those for everybody stand under "Mandates".
     shop.write(
         "shop/mandates/green",
         None,
