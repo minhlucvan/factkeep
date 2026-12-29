@@ -315,3 +315,43 @@ What Today costs, with the same measure as for 2.3a, in ms: 2 before, 3 with thr
 The suites with 2.3c: core 529 passed, app 170, review 124, sync 114, team 1723, server 147 and `--test server` 793, and none failed. For this run `docs/openapi.json` was written anew. The change does not hold that file, so without the join two tests fail on it. All 929 web tests, the type check, clippy with `--all-targets`, and `cargo xtask check` found nothing.
 
 Walks in the browser: all 8 of `walk::kinds`, 10 of `walk::folder` and 18 of `walk::mandates` passed. Of `walk::day` 9 passed and 1 failed: in `what_one_types_at_once_is_the_title_and_then_the_text` the words " all" went to a line of their own. Alone it then passed 10 times of 10, so it fails only sometimes. The cause is not known. `cargo xtask verify` and the other walks did not run.
+
+### Task 2.3b
+
+Red first, with a rule that waits for a sum and the code of before:
+
+```text
+$ cargo test -p factkeep-team --test kind_rules worked
+worked::a_sum_falls_below_a_limit   KindsActed { made: [], stopped: [], quiet: {} }
+worked::one_change_moves_many_sums   left: (0, 0)   right: (100, 1)
+worked::a_worked_out_day_comes   left: []   right: [(people/tom, varieties/krim)]
+test result: FAILED. 2 passed; 16 failed
+```
+
+The two that passed hold that a right that comes or goes wakes nothing. Before this change nothing woke a rule, so they could not fail. With a fault put in on purpose, each of these fails:
+
+| Fault | Fails |
+| --- | --- |
+| Every page counts, whatever the approver may read | `pages_that_the_approver_may_not_read`, `a_right_comes_and_goes` |
+| The work on the task of a rule wakes rules | `the_work_on_the_task_of_a_rule` |
+| A move counts as the work of whoever wrote the page | `the_work_on_the_task_of_a_rule` |
+| All commits of a look are one step | three tests |
+
+Over the server, `a_rule_goes_by_what_the_page_shows` holds the rule against the number on the page: with a link by address, by title, and by the address that a page left. The two work it out in different places, so this is the guard against a difference.
+
+What it costs, with 10,000 pages that lead to 100, over SQLite. A look runs beside the saves, once a second at most and only after a write:
+
+| | Time |
+| --- | --- |
+| Save a seed over HTTP, without such a rule | 3 ms |
+| Save a seed over HTTP, with one | 4 ms |
+| The first look after a start | 210 ms |
+| A look after one change, without the commit itself | 42 ms |
+| A look after a change that no value depends on, with its commit | 0.2 ms |
+| A look after 40 commits at once | 370 ms |
+
+They come from `cargo test --release -p factkeep-team --test kind_rules what_a_look_costs -- --ignored --nocapture` and from the measure named under 2.3a. A space without such a rule reads and keeps nothing more than before.
+
+The suites: core 529 passed, app 170, review 124, sync 114, team 1743, server 147 and `--test server` 794, and none failed. The new tests also passed over a vault. Clippy with `--all-targets` and `cargo xtask check` found nothing. `cargo xtask verify` did not run.
+
+Not built: a mandate that uses a worked-out value. The requirement names it, and no task does.

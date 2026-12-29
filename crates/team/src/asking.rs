@@ -37,6 +37,7 @@ pub(crate) struct Making {
 }
 
 /// The task that new ones follow from.
+#[derive(Clone)]
 pub(crate) struct Origin {
     /// Not known if the agent does not say it. A guess would look like the truth.
     pub key: Option<Key>,

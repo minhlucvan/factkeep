@@ -14,6 +14,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
 use crate::journal::Log;
+use crate::ruling::SeenByRules;
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, SaidNo, Stage, Step, Story,
     Who,
@@ -66,6 +67,8 @@ pub struct Team<S> {
     reading: tokio::sync::Mutex<u64>,
     /// What everyone did, as far as someone asked for it.
     pub(crate) log: tokio::sync::Mutex<Log>,
+    /// What the rules of kinds know of all pages, once one of them waits for a value that is worked out.
+    pub(crate) seen: tokio::sync::Mutex<SeenByRules>,
     /// Counts the requests, so that two in one moment get different keys.
     requests: AtomicU64,
 }
@@ -88,6 +91,7 @@ impl<S: Store> Team<S> {
             wanted: AtomicU64::new(0),
             reading: tokio::sync::Mutex::new(0),
             log: tokio::sync::Mutex::default(),
+            seen: tokio::sync::Mutex::default(),
             requests: AtomicU64::new(0),
         }
     }
