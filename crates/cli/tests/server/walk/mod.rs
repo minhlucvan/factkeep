@@ -11,6 +11,7 @@ mod agents;
 mod asked;
 mod browser;
 mod day;
+mod demo;
 mod door;
 mod folder;
 mod frame;

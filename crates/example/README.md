@@ -16,3 +16,14 @@ In a test, add `factkeep-example` to the `dev-dependencies` of your crate and to
 - `AGENTS` says who works there, and where their orders are.
 
 The files are made by the program and are not kept here as they are. Else an agent that works on Factkeep would read their orders as its own.
+
+## The demo space
+
+[demo/make.mjs](demo/make.mjs) makes a space that is in use: the same invented company, but tidy, with kinds of pages, a project with tasks, work that waits for a signature, a mandate, agents, comments and a full Today. What stands in it is in [demo/company.mjs](demo/company.mjs). You need Node 24.
+
+```bash
+node crates/example/demo/make.mjs target/debug/factkeep /tmp/larkmoor-demo
+target/debug/factkeep server run /tmp/larkmoor-demo/server
+```
+
+`keys.json` in the new folder has a key for each name, and Ana looks after the space. The script stops with an error if two pages in one place have the same title, a page is empty, a title looks like a file name, or a second handbook stands in the space. The test `the_demo_is_one_tidy_company` runs it.
