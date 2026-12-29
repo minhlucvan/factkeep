@@ -57,7 +57,8 @@ impl<S: Store> Team<S> {
                     ask.task
                 )));
             }
-            match (&task.state, line.is) {
+            let is = line.is.ok_or_else(|| Error::NotFound(ask.task.clone()))?;
+            match (&task.state, is) {
                 (State::Done, TaskIs::Waits) => {
                     return Err(Error::Invalid(format!(
                         "what `{}` gave waits for a yes: say yes or no to that",
@@ -72,12 +73,12 @@ impl<S: Store> Team<S> {
                 }
                 _ => {}
             }
-            if line.is == ask.to && !ask.for_nobody {
+            if is == ask.to && !ask.for_nobody {
                 return Ok(MovedTask { line, undo: None });
             }
             // What waited cannot wait again, and a claim that was ended is over.
-            let mut undo = (line.is != TaskIs::Waits).then(|| MoveTask::to(&ask.task, ask.saw, line.is));
-            if let (Some(undo), true) = (&mut undo, matches!(line.is, TaskIs::Done | TaskIs::Dropped)) {
+            let mut undo = (is != TaskIs::Waits).then(|| MoveTask::to(&ask.task, ask.saw, is));
+            if let (Some(undo), true) = (&mut undo, matches!(is, TaskIs::Done | TaskIs::Dropped)) {
                 undo.note.clone_from(&task.note);
             }
             if matches!(&task.state, State::Claimed(claim) if holds(claim.until, now)) {

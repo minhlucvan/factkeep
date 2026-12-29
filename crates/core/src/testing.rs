@@ -39,6 +39,10 @@ pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
 pub fn decision(of: &str, version: u64, act: Act, about: u64) -> Record {
     let mut decision = record("x", version, &[(of, about)]);
     decision.key = Review::decision_key(&key(of));
+    if act == Act::TakeBack {
+        decision.fact = Review::taken_back("Mai", &decision.fact.rests_on[0], None);
+        return decision;
+    }
     decision.fact.kind = Kind::Asserted;
     decision.fact.status = if act == Act::Refuse { Status::Disputed } else { Status::Supported };
     decision.fact.value = Review::new(act, "Mai").to_value();

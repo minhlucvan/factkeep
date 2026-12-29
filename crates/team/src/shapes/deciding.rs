@@ -4,8 +4,8 @@ use factkeep_contract::{Dependency, FactId, Key, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::NeedsYes;
 use super::pages::{PageAt, address};
+use super::{JournalEntry, NeedsYes};
 
 /// Asks what a yes to this would change.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -39,6 +39,9 @@ pub struct Waiting {
     /// How many there are. Those that this person may not read are not counted.
     #[serde(default)]
     pub reaches_total: usize,
+    /// What was shown, for `page.decide`: a yes that names it counts only for that. Only a server gives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
 }
 
 /// One place where two versions of a page differ.
@@ -54,6 +57,80 @@ pub struct Change {
     /// What would stand there. Without it, it goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
+}
+
+/// Puts something that waits aside, for this person alone. For everyone else it waits as before. It comes back on that day,
+/// or at once if there is a new version of it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PutAside {
+    /// What waits, as Today names it.
+    pub key: Key,
+    /// The version that waits.
+    pub version: Version,
+    /// The day on which it comes back, such as `2026-12-31`, in UTC. Without one it comes back now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+}
+
+/// What was put aside, or came back.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct WasPutAside {
+    /// What it is now.
+    #[serde(flatten)]
+    pub now: PutAside,
+    /// The request that takes it back.
+    pub undo: PutAside,
+}
+
+/// Something that this person put aside.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Aside {
+    /// What it is.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// What a person calls it.
+    pub title: String,
+    /// The day on which it comes back.
+    pub until: String,
+}
+
+/// Asks for a day that is over.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DayAsk {
+    /// The day, such as `2026-12-28`, in UTC.
+    pub day: String,
+}
+
+/// What a person did on a day, and what went without a person. Nothing that came later changes it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PastDay {
+    /// The day.
+    pub day: String,
+    /// What this person decided, the newest first, at most 100. Also what they took back later.
+    pub decided: Vec<JournalEntry>,
+    /// How many there are.
+    pub decided_total: usize,
+    /// The tasks that this person finished, the newest first, at most 100.
+    pub finished: Vec<JournalEntry>,
+    /// How many there are.
+    pub finished_total: usize,
+    /// What each mandate accepted on that day, by its title.
+    pub without: Vec<WithoutThem>,
+}
+
+/// What one mandate accepted on a day.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct WithoutThem {
+    /// The mandate.
+    pub mandate: Key,
+    /// What it was called then.
+    pub title: String,
+    /// How many versions it accepted that this person may read.
+    pub accepted: usize,
+    /// Some of them, the newest first, at most 3.
+    pub some: Vec<Dependency>,
 }
 
 /// Takes back a yes or a no of one's own, as if it had not been said. Needs `approve`, and the person who said it.

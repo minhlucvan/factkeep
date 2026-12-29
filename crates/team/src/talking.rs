@@ -9,7 +9,7 @@ use factkeep_contract::{
     Act, At, Closed, Dependency, Expected, Fact, Input, Key, Kind, PageQuestion, Place, Record, Review,
     State, Status, Store, StoreError, Task, Version, Write,
 };
-use factkeep_core::OnlyPeople;
+use factkeep_core::{OnlyPeople, day_of};
 
 use crate::Error;
 use crate::asking::{for_someone, is_agent};
@@ -29,6 +29,8 @@ use crate::under::in_a_line;
 const SHOWN: usize = 100;
 /// How many one comment may name.
 const MOST_NAMED: usize = 10;
+/// In how many threads one agent may name people on one day, in UTC.
+const NAMED_A_DAY: usize = 20;
 
 /// What began a thread.
 enum Began {
@@ -99,7 +101,7 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Goes on with a thread, and opens it if it was resolved. Needs `work`.
+    /// Goes on with a thread. If it was resolved, a person opens it by that, and an agent does not. Needs `work`.
     pub async fn reply_in_thread(&self, who: &Who, ask: &ReplyInThread) -> Result<SaidInThread, Error> {
         self.may_work(who, "replying in a thread").await?;
         let text = needed(&ask.text, "the text")?;
@@ -107,13 +109,8 @@ impl<S: Store> Team<S> {
             let thread = self.thread(who, &ask.thread).await?;
             let named = self.names(who, &thread.page.key, &ask.mentions)?;
             let mut writes = Vec::new();
-            if !thread.is_open {
-                if is_agent(who) {
-                    return Err(Error::Invalid(format!(
-                        "`{}` is resolved, and only a person opens it again: begin a new thread if there is more to say",
-                        thread.key
-                    )));
-                }
+            // What an agent says there leaves it resolved. Else two agents could keep a page open for ever.
+            if !thread.is_open && !is_agent(who) {
                 writes = self.turning(who, &thread, true).await?.0;
             }
             // Whoever resolves it now has not read this.
@@ -218,6 +215,7 @@ impl<S: Store> Team<S> {
         mut expected: Vec<Expected>,
     ) -> Result<Option<SaidInThread>, Error> {
         let Words { page, to, text, at, named, so_far } = words;
+        self.may_name_more(who, to, named)?;
         let said = self.free_comment(&page.key).await?;
         let thread = to.unwrap_or(&said).clone();
         let review = Review {
@@ -390,6 +388,22 @@ impl<S: Store> Team<S> {
         Ok(names)
     }
 
+    /// Whoever is named finds it in their day, so an agent names people in only so many threads a day.
+    fn may_name_more(&self, who: &Who, thread: Option<&Key>, named: &Names) -> Result<(), Error> {
+        if !is_agent(who) || named.all.is_empty() {
+            return Ok(());
+        }
+        let threads = self.index().threads_naming_people(&who.name, &day_of(self.now()));
+        if threads.len() < NAMED_A_DAY || thread.is_some_and(|thread| threads.contains(thread)) {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "`{}` has named people in {NAMED_A_DAY} threads today, and more would bury what matters: say it without \
+             `mentions`, or in one of those threads",
+            who.name
+        )))
+    }
+
     /// What was said in a thread, for an agent that is asked there.
     async fn so_far(&self, who: &Who, thread: &Standing) -> Result<String, Error> {
         let all = self.threads_on(who, &thread.page.key).await?;
@@ -449,6 +463,9 @@ impl<S: Store> Team<S> {
                 is_answer: false,
                 rests_on: Vec::new(),
                 work: Vec::new(),
+                kept: None,
+                doc: None,
+                links: None,
             };
             if let Some(to) = &said.to {
                 later.push((thread_on(page, to), words));
@@ -486,6 +503,9 @@ impl<S: Store> Team<S> {
                     is_answer: false,
                     rests_on: Vec::new(),
                     work: Vec::new(),
+                    kept: None,
+                    doc: None,
+                    links: None,
                 };
                 let one = Thread {
                     thread: key.clone(),
@@ -509,6 +529,9 @@ impl<S: Store> Team<S> {
                     is_answer: true,
                     rests_on: answer.rests_on.clone(),
                     work: self.index().asked_from(key),
+                    kept: None,
+                    doc: None,
+                    links: None,
                 };
                 later.push((thread, said));
             } else if let (Some(agent), false) = (&task.agent, matches!(task.state, State::Dropped(_))) {

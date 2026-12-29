@@ -75,6 +75,13 @@ pub struct BriefAsk {
     pub brief: Key,
 }
 
+/// The briefs of whoever asks that are not let go yet, the newest first, at most 20.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Briefs {
+    /// Each is `asked`, `thinks` or `suggested`.
+    pub briefs: Vec<BriefShown>,
+}
+
 /// How far a brief is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

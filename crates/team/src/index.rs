@@ -818,7 +818,7 @@ impl Index {
         let (is, decide) = (self.is(entry, stage), self.to_decide(entry));
         let hand = entry.by_hand.as_deref();
         let line = Line {
-            is,
+            is: Some(is),
             page: entry.stands_on().cloned(),
             own_page: hand.and_then(|hand| hand.own_page.clone()),
             until: hand.and_then(|hand| hand.until.clone()),
@@ -999,6 +999,16 @@ impl Index {
     pub fn asked(&self, name: &str) -> (usize, impl Iterator<Item = &Key>) {
         let asked = self.asked_by.get(name);
         (asked.map_or(0, BTreeSet::len), asked.into_iter().flatten().map(|(.., key)| key))
+    }
+
+    /// The briefs that this name gave and whose pages are not chosen yet, the newest first.
+    pub fn briefs_of(&self, name: &str) -> Vec<Key> {
+        let is_open = |key: &&Key| {
+            self.part_of_brief(key) == Some(BriefPart::Suggests)
+                && self.entry(key).is_some_and(|entry| !matches!(entry.state(), State::Dropped(_)))
+                && self.led_on_from(key)[0].is_none()
+        };
+        self.asked(name).1.filter(is_open).cloned().collect()
     }
 
     /// The questions that stand under a page, the newest first.

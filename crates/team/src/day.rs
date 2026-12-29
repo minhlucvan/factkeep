@@ -8,15 +8,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use factkeep_contract::{
-    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp, Version,
+    Artifact, At, Body, Bytes, CommitId, Dependency, FactId, Key, Store, StoreError, Tally, Timestamp,
+    Version,
 };
 use factkeep_core::day_of;
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
+use crate::index::Index;
 use crate::mandates::name_in_words;
-use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
+use crate::shapes::{
+    Aside, Beginning, BriefIs, FolderSoFar, MandateDay, NeedsYes, News, PutAside, Role, Sampled, SeenBy,
+    Today, WasPutAside, Who,
+};
 use crate::team::{Team, role};
 
 /// How many things that need a yes, and how many questions, one answer shows.
@@ -43,6 +48,7 @@ impl<S: Store> Team<S> {
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
         today.mentions.truncate(SHOWN);
+        today.aside.truncate(SHOWN);
         today.news.truncate(NEWS);
         Ok(today)
     }
@@ -70,6 +76,8 @@ impl<S: Store> Team<S> {
         // Before the index is held below.
         let asked = self.tries_that_ask(who);
         let mentions = self.mentions(who).await?;
+        let mut briefs = self.briefs(who).await?.briefs;
+        briefs.retain(|one| one.is == BriefIs::Suggested);
         let index = self.index();
         let (mine, said_there) = index.waits_for(&who.name, now);
         // Today says already that it waits for them.
@@ -88,6 +96,10 @@ impl<S: Store> Team<S> {
             _ => None,
         }));
         yes.extend(asked);
+        // Whoever may not read a page hears nothing of what waits there, and it is not counted.
+        let may = |one: &NeedsYes| self.sees_place(who, &index, one.place.as_ref().unwrap_or(&one.what.key));
+        yes.retain(|_, one| may(one));
+        stopped.retain(may);
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
@@ -102,8 +114,27 @@ impl<S: Store> Team<S> {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
         let questions = index.questions(now).filter(|key| !said_there.contains(*key));
-        let questions = questions.filter_map(|key| index.asks_people(key, now));
-        let questions: Vec<_> = questions.collect();
+        let may_ask = |key: &&Key| index.entry(key).is_none_or(|entry| self.sees(who, &index, entry));
+        let questions = questions.filter(may_ask).filter_map(|key| index.asks_people(key, now));
+        let mut questions: Vec<_> = questions.collect();
+        let mut aside = Vec::new();
+        let today = day_of(now);
+        let mut put = |key: &Key, version: Version, title: &str| {
+            let kept = seen.aside.get(&kept_as(&index, key));
+            let kept = kept.filter(|kept| kept.version == version);
+            let until = kept.and_then(|kept| kept.until.clone()).filter(|until| *until > today);
+            let is_aside = until.is_some();
+            aside.extend(until.map(|until| {
+                let what = Dependency::new(key.clone(), version);
+                Aside { what, title: title.to_owned(), until }
+            }));
+            is_aside
+        };
+        for all in [&mut own, &mut yes, &mut stopped] {
+            all.retain(|one| !put(&one.what.key, one.what.version, &one.title));
+        }
+        questions.retain(|one| !put(&one.key, one.version, &one.title));
+        aside.sort_by(|one, other| (&one.until, &one.what).cmp(&(&other.until, &other.what)));
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
         let questions_total = questions.len();
         Ok(Today {
@@ -122,10 +153,47 @@ impl<S: Store> Team<S> {
             questions_total,
             mentions_total: mentions.len(),
             mentions,
+            aside_total: aside.len(),
+            aside,
+            briefs,
             news,
             news_total,
             upto: upto.min(index.upto),
         })
+    }
+
+    /// Puts aside something that waits for this person, or lets it wait again. Nothing is written: whoever keeps what a
+    /// person has seen keeps this too, by the name that comes with it. Needs `read`, and a person.
+    pub async fn put_aside(
+        &self,
+        who: &Who,
+        seen: &SeenBy,
+        ask: &PutAside,
+    ) -> Result<(Key, WasPutAside), Error> {
+        let day = self.whole_day(who, seen).await?;
+        let today = day_of(self.now());
+        let PutAside { key, version, until } = ask;
+        let earlier = day.aside.iter().find(|one| one.what.key == *key && one.what.version == *version);
+        if let Some(until) = until {
+            let is_a_day = Timestamp::end_of_day(until, 0).is_ok_and(|end| day_of(end) == *until);
+            if !is_a_day || *until <= today {
+                return Err(Error::Invalid(format!(
+                    "`{until}` is no day to come: give one after {today}, such as 2027-01-04"
+                )));
+            }
+            let mut waits = day.own.iter().chain(&day.yes).chain(&day.stopped).map(|one| &one.what);
+            let is_it = |one: &Dependency| one.key == *key && one.version == *version;
+            let asks = day.questions.iter().any(|one| one.key == *key && one.version == *version);
+            if earlier.is_none() && !asks && !waits.any(is_it) {
+                return Err(Error::Invalid(format!(
+                    "version {} of `{key}` does not wait for you: look at Today again",
+                    version.0
+                )));
+            }
+        }
+        let undo = PutAside { until: earlier.map(|one| one.until.clone()), ..ask.clone() };
+        let name = kept_as(&self.index(), key);
+        Ok((name, WasPutAside { now: ask.clone(), undo }))
     }
 
     /// One line for each mandate that did something since yesterday, is stopped or ends soon, and the sample of the last 30
@@ -266,6 +334,11 @@ impl SeenBy {
         let all = [Some(self.upto), page.copied()].into_iter().flatten();
         all.filter(|upto| *upto <= newest).max().unwrap_or_default()
     }
+}
+
+/// What something is called where it stands what a person put aside: a page by what it is, so that it can move.
+fn kept_as(index: &Index, key: &Key) -> Key {
+    index.id(key).map_or_else(|| key.clone(), FactId::address)
 }
 
 /// The folder outside whose file this version holds, byte for byte. Anyone can write the same bytes again, so it came

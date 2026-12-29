@@ -28,6 +28,7 @@ over_both! {
     it_is_no_task_to_move
     it_asks_in_the_draft
     a_new_team_says_the_same
+    the_person_comes_back_later
 }
 
 const WORDS: &str = "We open a shop in Porto. I need all that the team must know.";
@@ -120,7 +121,7 @@ fn refused<S: Store, T: std::fmt::Debug>(
 }
 
 fn is<S: Store>(world: &World<S>, task: &Key) -> TaskIs {
-    block_on(world.team.task(&ana(), task)).unwrap().line.line.is
+    block_on(world.team.task(&ana(), task)).unwrap().line.line.is.unwrap()
 }
 
 /// What Today says that waits for a yes.
@@ -349,7 +350,7 @@ fn a_brief_is_dropped<S: Store>(world: World<S>) {
     }
     assert_eq!(waits(&world), Vec::<Key>::new(), "its draft goes nowhere");
     assert!(world.get("shop/porto/plan").is_none());
-    refused(&world, "", || world.push(&writer(), &done(&held)));
+    refused(&world, "it was dropped", || world.push(&writer(), &done(&held)));
     assert!(world.claim(&writer()).is_none());
     refused(&world, "dropped", || lets(&world, &ana(), &shows(&world, &brief.brief), three()));
 }
@@ -372,7 +373,7 @@ fn a_closed_place<S: Store>(world: World<S>) {
     assert_eq!(read(&brief), read(&key("sys/tasks/none")));
 }
 
-/// Scenario: write-from-brief: The person chooses what is written
+/// Scenario: write-from-brief: The person changes the list
 fn it_is_no_task_to_move<S: Store>(world: World<S>) {
     let (brief, held) = writes(&world);
     for task in [&brief.brief, &held.task] {
@@ -422,4 +423,26 @@ fn a_new_team_says_the_same<S: Store>(world: World<S>) {
     let named = ClaimAsk { task: Some(brief.brief), minutes: None, runner: false };
     assert!(block_on(new.claim(&writer(), &named)).is_err(), "it is over");
     let _ = at("shop/porto", 1);
+}
+
+/// Scenario: write-from-brief: The person comes back later
+fn the_person_comes_back_later<S: Store>(world: World<S>) {
+    let brief = suggested(&world);
+    world.later(1);
+    let dropped = asks(&world, &ana(), "shop/porto").unwrap();
+    let ask = DropBrief { brief: dropped.brief, saw: dropped.version };
+    block_on(world.team.drop_brief(&ana(), &ask)).unwrap();
+    let theirs = asks(&world, &tom(), "shop/porto").unwrap().brief;
+    world.later(1);
+    let new = asks(&world, &ana(), "shop/porto").unwrap().brief;
+    let of = |who: &Who| -> Vec<Key> {
+        let all = block_on(world.team.briefs(who)).unwrap().briefs;
+        all.into_iter().map(|one| one.brief).collect()
+    };
+    assert_eq!((of(&ana()), of(&tom())), (vec![new, brief.brief.clone()], vec![theirs]));
+    let day = |who: &Who| block_on(world.team.today(who, &SeenBy::default())).unwrap().briefs;
+    assert_eq!(day(&ana()).iter().map(|one| &one.brief).collect::<Vec<_>>(), [&brief.brief]);
+    assert!(day(&tom()).is_empty(), "its pages are not there yet");
+    lets(&world, &ana(), &brief, three()).unwrap();
+    assert_eq!((of(&ana()).len(), day(&ana()).len()), (1, 0));
 }

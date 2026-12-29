@@ -2,8 +2,8 @@
 
 use factkeep_app::Search;
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, Fact, FactId, Key, Kind,
-    Record, Review, Run, State, Status, Store, StoreError, Task, Version, Write,
+    Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, FactId, Key, Meant, Record,
+    Review, Ruling, Run, State, Status, Store, StoreError, Tally, Task, Version, Write,
 };
 use factkeep_core::{Approval, OnlyPeople, about, approval, artifacts, page_changes};
 
@@ -79,7 +79,8 @@ impl<S: Store> Team<S> {
             Some(task) => self.read_task(task).await?.1.note,
             None => String::new(),
         };
-        let mut reaches = self.older_than(who, &one.what).await?;
+        let mut reaches =
+            self.older_than(who, versions.last().ok_or_else(missing)?, one.what.version).await?;
         let reaches_total = reaches.len();
         reaches.truncate(SHOWN);
         Ok(Waiting {
@@ -89,17 +90,19 @@ impl<S: Store> Team<S> {
             reason,
             reaches,
             reaches_total,
+            shown: None,
             one,
         })
     }
 
-    /// The pages that this person may read and that rest on an older version of this one.
-    async fn older_than(&self, who: &Who, what: &Dependency) -> Result<Vec<Dependency>, Error> {
+    /// The pages that this person may read and that rest on a version of this one before `version`.
+    async fn older_than(&self, who: &Who, page: &Record, version: Version) -> Result<Vec<Dependency>, Error> {
         let found = self.facts().find(&Search::default(), usize::MAX).await?;
         let index = self.index();
         let rests = |record: &Record| {
-            let mut links = record.fact.rests_on.iter().map(|link| index.names.link(link));
-            record.key != what.key && links.any(|link| link.key == what.key && link.version < what.version)
+            let is_older = |link: &Dependency| link.version < version && page.meant_by(link) == Meant::This;
+            let is_another = record.key != page.key;
+            is_another && record.fact.rests_on.iter().any(is_older)
         };
         let is_open = |key: &Key| index.id(key).is_none_or(|id| self.reads_page(who, id));
         let records = found.facts.into_iter().map(|seen| seen.record);
@@ -141,7 +144,7 @@ impl<S: Store> Team<S> {
                 Approval::Version(version) => Some(version),
                 Approval::Never | Approval::TakenBack => None,
             };
-            let fact = taken_back(who, &said.about, left);
+            let fact = Review::taken_back(who.name.to_string(), &said.about, left);
             let anew = !newest.before.is_empty();
             let mut writes = vec![Write { anew, ..Write::new(decision.clone(), fact) }];
             let mut expected = vec![
@@ -257,7 +260,9 @@ impl<S: Store> Team<S> {
         undone.expected.extend(self.unlocked(std::slice::from_ref(&stands.key), None).await?);
         if let Some(decision) = decision {
             let key = Review::decision_key(&stands.key);
-            undone.writes.push(Write::new(key.clone(), taken_back(who, &stands, None)));
+            undone
+                .writes
+                .push(Write::new(key.clone(), Review::taken_back(who.name.to_string(), &stands, None)));
             undone.expected.push(Expected { key, version: Some(decision.version) });
         }
         for output in task.outputs.iter_mut().filter(|output| **output == stands) {
@@ -271,11 +276,31 @@ impl<S: Store> Team<S> {
 
     /// Who has worked with this version since that commit, in words. `None` if nobody has.
     async fn used_since(&self, what: &Dependency, since: CommitId) -> Result<Option<String>, Error> {
-        let is_later = |record: &Record| record.commit > since && !Review::is_review_key(&record.key);
+        // A ruling stands among the reviews.
+        let is_later = |record: &Record| {
+            record.commit > since
+                && (!Review::is_review_key(&record.key) || Ruling::about(&record.key).is_some())
+        };
         let (news, _) = self.news(since, is_later).await?;
         let index = self.index();
         let is_it = |link: &Dependency| index.names.link(link) == *what;
+        let settled =
+            |record: &&Record| Ruling::read(&record.fact).is_some_and(|ruling| ruling.accepting().any(is_it));
+        let settled = news.iter().filter(settled).count();
+        if settled > 0 {
+            let changes = if settled == 1 { "1 change".to_owned() } else { format!("{settled} changes") };
+            return Err(Error::Invalid(format!(
+                "`{}` has accepted {changes} since your yes, so that yes stays. Nothing changed. Stop the mandate \
+                 instead: then it accepts nothing more, and you can take back what it accepted",
+                what.key
+            )));
+        }
         for record in &news {
+            let is_another = record.key != what.key;
+            // What a mandate left for a person, and what it counted.
+            if Ruling::read(&record.fact).is_some() || Tally::read(&record.fact).is_some() {
+                continue;
+            }
             if let Some(task) = Task::read(&record.fact).filter(|_| is_below(&record.key, Task::SCOPE)) {
                 let has_begun = matches!(task.state, State::Claimed(_) | State::Done);
                 let mut inputs = task.inputs.iter();
@@ -289,7 +314,7 @@ impl<S: Store> Team<S> {
                     return Ok(Some(format!("`{}` works with it", record.key)));
                 }
             } else if Run::read(&record.fact).is_some_and(|run| is_it(&run.playbook))
-                || record.key != what.key && record.fact.rests_on.iter().any(is_it)
+                || is_another && record.fact.rests_on.iter().any(is_it)
             {
                 return Ok(Some(format!("`{}` rests on it since", record.key)));
             }
@@ -389,7 +414,8 @@ fn to_take_back<'a>(
 /// Whether the one after a decision took it back.
 fn takes_back(last: &Record, record: &Record) -> bool {
     let said = Review::read(&last.fact).and_then(Result::ok);
-    said.is_some_and(|said| said.act == Act::TakeBack) && last.fact.rests_on == record.fact.rests_on
+    said.is_some_and(|said| said.act == Act::TakeBack)
+        && last.fact.rests_on.first() == record.fact.rests_on.first()
 }
 
 fn followed(about: &Dependency, what: &str) -> Error {
@@ -398,11 +424,4 @@ fn followed(about: &Dependency, what: &str) -> Error {
          version instead",
         about.key
     ))
-}
-
-fn taken_back(who: &Who, about: &Dependency, left: Option<Version>) -> Fact {
-    let said = Review { left, ..Review::new(Act::TakeBack, who.name.to_string()) };
-    let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
-    fact.rests_on = vec![about.clone()];
-    fact
 }

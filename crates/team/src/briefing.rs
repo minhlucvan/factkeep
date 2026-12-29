@@ -16,14 +16,16 @@ use crate::error::{Error, Moved};
 use crate::index::is_below;
 use crate::placing::is_draft;
 use crate::shapes::{
-    AskBrief, BriefAsk, BriefIs, BriefShown, ChangeBrief, DropBrief, NewTask, Push, Role, SuggestPages, Who,
-    WriteBrief,
+    AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, NewTask, Push, Role,
+    SuggestPages, Who, WriteBrief,
 };
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::under::in_a_line;
 
 /// So many pages come out of one brief.
 const MOST_PAGES: usize = 30;
+/// So many briefs one list has.
+const LISTED: usize = 20;
 
 /// A brief with the tasks that came from it.
 struct Whole {
@@ -72,6 +74,28 @@ impl<S: Store> Team<S> {
     pub async fn brief(&self, who: &Who, ask: &BriefAsk) -> Result<BriefShown, Error> {
         self.may(who, Role::Read, "looking at a brief")?;
         self.shown(who, &ask.brief).await
+    }
+
+    /// The briefs of whoever asks whose pages are not chosen yet, the newest first. Needs `read`.
+    pub async fn briefs(&self, who: &Who) -> Result<Briefs, Error> {
+        self.may(who, Role::Read, "looking at briefs")?;
+        self.refresh().await?;
+        let own = self.index().briefs_of(who.name.as_str());
+        let mut briefs = Vec::new();
+        for key in own {
+            match self.shown(who, &key).await {
+                Ok(one) if matches!(one.is, BriefIs::Asked | BriefIs::Thinks | BriefIs::Suggested) => {
+                    briefs.push(one);
+                }
+                // One at a place that closed since, or that ended just now.
+                Ok(_) | Err(Error::NotFound(_)) => continue,
+                Err(error) => return Err(error),
+            }
+            if briefs.len() == LISTED {
+                break;
+            }
+        }
+        Ok(Briefs { briefs })
     }
 
     /// Suggests the pages of a brief that the caller holds, and ends the claim. Needs `work`.

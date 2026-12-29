@@ -114,6 +114,10 @@ fn a_changed_page_waits<S: Store>(world: World<S>) {
     );
     assert_eq!((found.more, found.reason.as_str()), (0, "Two shops closed"));
     assert_eq!((found.reaches, found.reaches_total), (vec![at("shop/plan", 2)], 1));
+    // What rests on it names it by its old address, and still does after it moved.
+    world.move_page("shop/launch", "shop/old/launch");
+    let moved = waiting(&world, &ana(), "shop/old/launch").unwrap();
+    assert_eq!(moved.reaches, [at("shop/plan", 2)]);
     refuses(waiting(&world, &ana(), "shop/plan"), "waits for a yes");
     assert!(matches!(waiting(&world, &ana(), "shop/none"), Err(Error::NotFound(_))));
 }

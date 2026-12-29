@@ -34,6 +34,7 @@ over_both! {
     a_page_that_the_person_may_not_read
     a_task_is_opened_as_a_page
     one_title_for_both
+    a_new_title_for_an_approved_page
     its_own_page_goes_along
     the_tasks_of_a_page
     the_tasks_of_a_person
@@ -83,7 +84,7 @@ fn change<S: Store>(
 
 fn is<S: Store>(world: &World<S>, task: &Key) -> TaskIs {
     let board = block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap();
-    board.lines.into_iter().find(|line| line.line.key == *task).unwrap().line.is
+    board.lines.into_iter().find(|line| line.line.key == *task).unwrap().line.is.unwrap()
 }
 
 fn keys<S: Store>(world: &World<S>, who: &Who, ask: &BoardAsk) -> Vec<Key> {
@@ -114,13 +115,13 @@ fn page<S: Store>(world: &World<S>, name: &str) {
 fn a_person_begins_and_finishes<S: Store>(world: World<S>) {
     let task = world.assign(vec![for_tom("call")]).remove(0);
     let line = go(&world, &tom(), &task, TaskIs::InWork).unwrap().line;
-    assert_eq!((line.is, &line.state), (TaskIs::InWork, &State::Open));
+    assert_eq!((line.is, &line.state), (Some(TaskIs::InWork), &State::Open));
     let begun = line.begun.unwrap();
     assert_eq!(begun.by, "people/tom");
     world.later(60 * 24 * 30);
     assert_eq!(is(&world, &task), TaskIs::InWork, "it does not end by itself");
     let line = say(&world, &tom(), &task, TaskIs::Done, "Two were wrong").unwrap().line;
-    assert_eq!((line.is, line.state), (TaskIs::Done, State::Done));
+    assert_eq!((line.is, line.state), (Some(TaskIs::Done), State::Done));
     assert_eq!(world.task(&task).note, "Two were wrong");
 }
 
@@ -133,7 +134,7 @@ fn a_move_is_taken_back<S: Store>(world: World<S>) {
     {
         let undo = go(&world, &tom(), &task, to).unwrap().undo.unwrap();
         assert_eq!(is(&world, &task), to);
-        assert_eq!(block_on(world.team.move_task(&tom(), &undo)).unwrap().line.is, back);
+        assert_eq!(block_on(world.team.move_task(&tom(), &undo)).unwrap().line.is, Some(back));
     }
     let undo = go(&world, &tom(), &task, TaskIs::Done).unwrap().undo.unwrap();
     change(&world, &ana(), &task, |ask| ask.title = Some("Call them".into())).unwrap();
@@ -150,7 +151,7 @@ fn a_task_for_nobody_is_begun<S: Store>(world: World<S>) {
     assert_eq!(moved.line.agent, Some(key("people/tom")));
     assert!(world.claim(&agent("any")).is_none(), "no agent gets it now");
     let back = block_on(world.team.move_task(&tom(), &moved.undo.unwrap())).unwrap().line;
-    assert_eq!((back.is, back.agent), (TaskIs::ToDo, None), "it is for nobody again");
+    assert_eq!((back.is, back.agent), (Some(TaskIs::ToDo), None), "it is for nobody again");
     assert_eq!(world.claim(&agent("any")).unwrap().held.task, task);
 }
 
@@ -176,7 +177,7 @@ fn what_an_agent_works_on<S: Store>(world: World<S>) {
         refused(&world, "moves it when it is done", || go(&world, &ana(), &task, to));
     }
     go(&world, &ana(), &task, TaskIs::Dropped).unwrap();
-    assert!(matches!(world.push(&agent("writer"), &done(&held)), Err(Error::Lost { .. })));
+    refused(&world, "it was dropped", || world.push(&agent("writer"), &done(&held)));
     let next = world.assign(vec![NewTask { locks: vec![key("a")], ..new("again") }]).remove(0);
     assert_eq!(world.claim(&agent("other")).unwrap().held.task, next, "its lock is free");
 }
@@ -241,7 +242,11 @@ fn the_words_change_while_an_agent_works<S: Store>(world: World<S>) {
     assert!(pushed.new_words.is_some());
     world.push(&me, &done(&pushed.held.unwrap())).unwrap();
     let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
-    assert_eq!((line.is, line.by_words), (TaskIs::Done, Some(Version(2))), "it followed the older words");
+    assert_eq!(
+        (line.is, line.by_words),
+        (Some(TaskIs::Done), Some(Version(2))),
+        "it followed the older words"
+    );
 }
 
 /// Scenario: tasks-for-people: The agent follows the new words
@@ -254,7 +259,7 @@ fn the_agent_follows_the_new_words<S: Store>(world: World<S>) {
     refused(&world, "words", || world.push(&me, &Push { words: Some(Version(90)), ..done(&held) }));
     world.push(&me, &Push { words: Some(words), ..done(&held) }).unwrap();
     let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
-    assert_eq!((line.is, line.by_words), (TaskIs::Done, None));
+    assert_eq!((line.is, line.by_words), (Some(TaskIs::Done), None));
     assert_eq!(line.changed.unwrap().by, "people/ana");
 }
 
@@ -554,6 +559,21 @@ fn one_title_for_both<S: Store>(world: World<S>) {
     world.push(&me, &done(&held)).unwrap();
 }
 
+/// Scenario: tasks-for-people: A new title for an approved page
+fn a_new_title_for_an_approved_page<S: Store>(world: World<S>) {
+    let task = world.assign(vec![for_tom("call")]).remove(0);
+    let own = open(&world, &tom(), &task).unwrap().page.key;
+    world.judge(own.as_str(), 1, factkeep_contract::Act::Approve);
+    change(&world, &tom(), &task, |ask| ask.title = Some("Else".into())).unwrap();
+    let now = world.get(own.as_str()).unwrap();
+    assert_eq!((now.version, artifact(&world, &own).title.as_str()), (Version(2), "Else"));
+    let both = [own.clone(), factkeep_contract::Review::decision_key(&own)];
+    let histories = block_on(world.store.history(&both, factkeep_contract::At::Latest)).unwrap();
+    assert_eq!(factkeep_team::approved_version(&histories[0], &histories[1]), Some(Version(1)));
+    let today = block_on(world.team.today(&ana(), &factkeep_team::shapes::SeenBy::default())).unwrap();
+    assert_eq!(today.yes.iter().map(|one| &one.what.key).collect::<Vec<_>>(), [&own]);
+}
+
 /// Its own page moves with the task, and with all that belongs to that page.
 fn its_own_page_goes_along<S: Store>(world: World<S>) {
     for name in ["shop", "plan"] {
@@ -613,7 +633,7 @@ fn a_space_from_before<S: Store>(world: World<S>) {
     assert_eq!(board.total, 5);
     for (key, value, is) in stored {
         let line = board.lines.iter().find(|line| line.line.key == key).unwrap();
-        assert_eq!((line.line.is, &line.line.page), (is, &line.line.scope), "{key}");
+        assert_eq!((line.line.is, &line.line.page), (Some(is), &line.line.scope), "{key}");
         assert_eq!(world.task(&key).fact().value, value, "it is written as it was");
     }
     assert_eq!(world.last(), before, "nothing was written");
