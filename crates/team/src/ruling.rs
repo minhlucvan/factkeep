@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::{has_of_kind, kinds_of_pages, text_of};
 use factkeep_contract::{
     At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes, Sentence,
-    Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, views_of,
+    Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views, views_of,
 };
 use factkeep_core::{
     Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
@@ -61,6 +61,28 @@ impl Kept {
         let at = if is_older { yes.at } else { first.recorded_at };
         let after = if is_older { mark.upto } else { first.commit.max(mark.upto) };
         Some((sentence, Since { at: at.max(yes.at), after }))
+    }
+}
+
+/// What people said yes to in one kind, wherever it stood when they did.
+#[derive(Default)]
+struct Yeses {
+    marks: Marks,
+    /// The version of the fact at the address of now, also if it is about another kind that stood there before.
+    version: Option<Version>,
+    /// Those that only stand at an address that the kind left. Nobody acted by them since.
+    left: BTreeSet<String>,
+}
+
+impl Yeses {
+    /// Lets those that were left behind go on with what comes after this commit, and with nothing before it.
+    fn go_on(&mut self, upto: CommitId, today: &str) {
+        for id in std::mem::take(&mut self.left) {
+            if let Some(mark) = self.marks.0.get_mut(&id) {
+                mark.upto = upto.max(mark.upto);
+                mark.time = Some(today.to_owned());
+            }
+        }
     }
 }
 
@@ -141,12 +163,13 @@ impl<S: Store> Team<S> {
                 return Err(Error::Invalid(problem));
             }
             let at = Marks::key(kind);
-            let old = self.newest([at.clone()].into()).await?.remove(&at);
-            let mut marks = old.as_ref().and_then(|one| Marks::read(&one.fact)).unwrap_or_default();
+            let mut yeses = self.yeses(kind).await?;
             // What stands there already is no news.
             let (_, upto) = self.news(record.commit, |_| false).await?;
             let now = self.now();
             let today = day_of(now);
+            yeses.go_on(upto, &today);
+            let Yeses { mut marks, version, .. } = yeses;
             let asked = marks.0.get(id).filter(|mark| mark.day == today).map_or(0, |mark| mark.asked);
             let mark = Mark {
                 upto,
@@ -164,7 +187,7 @@ impl<S: Store> Team<S> {
             });
             let expected = vec![
                 Expected { key: record.key.clone(), version: Some(*saw) },
-                Expected { key: at.clone(), version: old.map(|one| one.version) },
+                Expected { key: at.clone(), version },
             ];
             if self.commit(who, vec![Write::new(at, marks.fact())], expected).await?.is_some() {
                 return Ok(());
@@ -179,11 +202,10 @@ impl<S: Store> Team<S> {
         &self,
         kinds: &[Key],
     ) -> Result<BTreeMap<Key, BTreeMap<String, Option<Key>>>, Error> {
-        let known = self.newest(kinds.iter().map(Marks::key).collect()).await?;
         let mut all = BTreeMap::new();
         for kind in kinds {
-            let marks = known.get(&Marks::key(kind)).and_then(|one| Marks::read(&one.fact));
-            let Some((marks, kept)) = marks.zip(self.kind(kind).await?) else { continue };
+            let marks = self.yeses(kind).await?.marks;
+            let Some(kept) = self.kind(kind).await?.filter(|_| !marks.0.is_empty()) else { continue };
             let Some((_, now)) = kept.newest() else { continue };
             let mut now = now.clone();
             now.kind.does.iter_mut().for_each(|one| one.on = true);
@@ -205,10 +227,27 @@ impl<S: Store> Team<S> {
     /// never two of them in one commit.
     pub async fn act_for_kinds(&self) -> Result<KindsActed, Error> {
         let mut done = KindsActed::default();
+        self.refresh().await?;
+        let mut kinds = BTreeSet::new();
         for key in self.all_below(Marks::SCOPE).await? {
             let kind = key.as_str().strip_prefix(Marks::SCOPE);
             let kind = kind.and_then(|key| Key::parse(key.trim_start_matches('/')).ok());
             let Some(kind) = kind.filter(is_type) else { continue };
+            let went = self.index().names.all_that_left(&views_of(Some(&kind)));
+            kinds.extend(went.iter().filter_map(place_of_views));
+            kinds.insert(kind);
+        }
+        for kind in kinds {
+            if !is_type(&kind) {
+                for id in self.yeses(&kind).await?.marks.0.into_keys() {
+                    let why = format!(
+                        "its page is at `{kind}` now, and a kind stands right below `types`: move it back there"
+                    );
+                    done.quiet.insert(format!("{kind} {id}"), why);
+                }
+                continue;
+            }
+            self.take_up(&kind).await?;
             for giver in self.givers(&kind).await? {
                 let plan = self.act_for(&kind, &giver).await?;
                 done.made.extend(plan.made);
@@ -221,9 +260,107 @@ impl<S: Store> Team<S> {
 
     /// Who said yes to a rule of this kind.
     async fn givers(&self, kind: &Key) -> Result<BTreeSet<Key>, Error> {
-        let marks = self.newest([Marks::key(kind)].into()).await?.pop_first();
-        let marks = marks.and_then(|(_, record)| Marks::read(&record.fact)).unwrap_or_default();
+        let marks = self.yeses(kind).await?.marks;
         Ok(marks.0.into_values().filter_map(|mark| Some(mark.yes?.by)).collect())
+    }
+
+    /// What people said yes to in the kind that stands here now.
+    ///
+    /// The fact about it is named by the address of the kind, and a kind can get another one. So each version of that fact
+    /// belongs to the kind that stood there when it was written, and to no other that came later.
+    async fn yeses(&self, kind: &Key) -> Result<Yeses, Error> {
+        let views = self.history(&[views_of(Some(kind))]).await?.pop().unwrap_or_default();
+        let Some((first, newest)) = views.first().zip(views.last()) else { return Ok(Yeses::default()) };
+        let (mut stood, mut since) = (Vec::new(), first.commit);
+        for left in &newest.addresses {
+            stood.extend(place_of_views(&left.key).map(|place| (Marks::key(&place), since, left.commit)));
+            since = left.commit;
+        }
+        let here = Marks::key(kind);
+        stood.push((here.clone(), since, CommitId(u64::MAX)));
+        let known = self.newest(stood.iter().map(|(at, ..)| at.clone()).collect()).await?;
+        let mut all = Yeses { version: known.get(&here).map(|one| one.version), ..Yeses::default() };
+        for (place, (at, since, until)) in stood.iter().enumerate() {
+            let Some(there) = known.get(at) else { continue };
+            // The commit that moves a kind away can bring another one here.
+            let found = if there.commit < *until {
+                Some(there.clone())
+            } else {
+                let versions = self.history(std::slice::from_ref(at)).await?.pop().unwrap_or_default();
+                versions.into_iter().rev().find(|one| one.commit < *until)
+            };
+            let marks = found.filter(|one| one.commit >= *since).and_then(|one| Marks::read(&one.fact));
+            let is_here = place + 1 == stood.len();
+            for (id, mark) in marks.unwrap_or_default().0 {
+                if is_here {
+                    all.left.remove(&id);
+                } else {
+                    all.left.insert(id.clone());
+                }
+                all.marks.0.insert(id, mark);
+            }
+        }
+        if !all.left.is_empty() {
+            let now = Collection::read(&newest.fact).and_then(Result::ok).unwrap_or_default();
+            let is_there = |id: &String| now.kind.does.iter().any(|one| one.id == *id);
+            let left = &all.left;
+            all.marks.0.retain(|id, _| !left.contains(id) || is_there(id));
+            all.left.retain(is_there);
+        }
+        Ok(all)
+    }
+
+    /// What people said yes to in the kinds that these writes move, for their new addresses. It goes into the same commit,
+    /// so nothing that happens after it is missed.
+    pub(crate) async fn yes_along(&self, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (mut along, mut unmoved) = (Vec::new(), BTreeMap::new());
+        for write in writes {
+            let from = write.from.as_ref().and_then(place_of_views);
+            let to = place_of_views(&write.key).filter(is_type);
+            let Some((from, to)) = from.zip(to) else { continue };
+            let mut yeses = self.yeses(&from).await?;
+            if yeses.marks.0.is_empty() {
+                continue;
+            }
+            if !yeses.left.is_empty() {
+                let (upto, today) = (self.last_commit(&yeses.marks).await?, day_of(self.now()));
+                yeses.go_on(upto, &today);
+            }
+            let at = Marks::key(&to);
+            let there = self.newest([at.clone()].into()).await?.remove(&at).map(|one| one.version);
+            unmoved.insert(Marks::key(&from), yeses.version);
+            unmoved.insert(at.clone(), there);
+            along.push(Write::new(at, yeses.marks.fact()));
+        }
+        let unmoved = unmoved.into_iter().map(|(key, version)| Expected { key, version });
+        Ok((along, unmoved.collect()))
+    }
+
+    /// Takes up what people said yes to before the kind came here, if the move itself did not bring it, as in 0.2.
+    ///
+    /// Nobody did anything by it since, and nobody was told. So it goes on with what happens from now on: else a person
+    /// would get a heap of tasks about days that are long over.
+    async fn take_up(&self, kind: &Key) -> Result<(), Error> {
+        for _ in 0..ROUNDS {
+            let mut yeses = self.yeses(kind).await?;
+            let by = yeses.left.iter().find_map(|id| Some(yeses.marks.0.get(id)?.yes.as_ref()?.by.clone()));
+            let Some(by) = by else { return Ok(()) };
+            let upto = self.last_commit(&yeses.marks).await?;
+            yeses.go_on(upto, &day_of(self.now()));
+            let at = Marks::key(kind);
+            let expected = vec![Expected { key: at.clone(), version: yeses.version }];
+            let writes = vec![Write::new(at, yeses.marks.fact())];
+            if self.commit(&as_giver(&by, "the rules of a kind"), writes, expected).await?.is_some() {
+                return Ok(());
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// The newest commit there is.
+    async fn last_commit(&self, marks: &Marks) -> Result<CommitId, Error> {
+        let known = marks.0.values().map(|mark| mark.upto).max().unwrap_or(CommitId(0));
+        Ok(self.news(known, |_| false).await?.1)
     }
 
     async fn act_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
@@ -244,10 +381,8 @@ impl<S: Store> Team<S> {
     async fn plan_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
         let mut plan = Plan::default();
         let at = Marks::key(kind);
-        let Some(old) = self.newest([at.clone()].into()).await?.remove(&at) else { return Ok(plan) };
-        let (Some(mut marks), Some(kept)) = (Marks::read(&old.fact), self.kind(kind).await?) else {
-            return Ok(plan);
-        };
+        let Yeses { mut marks, version, .. } = self.yeses(kind).await?;
+        let Some(kept) = self.kind(kind).await? else { return Ok(plan) };
         let Some((views, now)) = kept.newest() else { return Ok(plan) };
         let mut rules = Vec::new();
         for (id, mark) in &marks.0 {
@@ -308,7 +443,7 @@ impl<S: Store> Team<S> {
             mark.upto = upto.max(mark.upto);
         }
         if plan.moved {
-            plan.expected.push(Expected { key: at.clone(), version: Some(old.version) });
+            plan.expected.push(Expected { key: at.clone(), version });
             plan.expected.push(Expected { key: views.key.clone(), version: Some(views.version) });
             plan.writes.push(Write::new(at, marks.fact()));
         }

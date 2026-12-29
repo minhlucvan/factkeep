@@ -32,6 +32,14 @@ over_both! {
     a_kind_that_comes_with_factkeep
     words_of_others_are_quoted
     a_stopped_agent_gets_the_task_and_stays_stopped
+    a_yes_goes_along_with_its_kind
+    a_new_kind_at_an_old_address_has_no_yes
+    a_yes_that_an_old_move_left_behind
+    a_kind_goes_away_and_another_one_takes_its_place
+    a_kind_goes_away_and_comes_back
+    a_move_says_yes_to_nothing_new
+    an_agent_moves_no_kind
+    a_kind_moves_to_a_place_of_ordinary_pages
 }
 
 const KIND: &str = "types/variety";
@@ -452,4 +460,139 @@ fn a_stopped_agent_gets_the_task_and_stays_stopped<S: Store>(world: World<S>) {
     let talk = block_on(world.team.messages(&ana(), &MessagesAsk { agent: key(name), open: false })).unwrap();
     assert!(talk.halted.is_some(), "only a person lets it go on, and its runner asks this before each task");
     assert_eq!(talk.messages.len(), 1, "a task is no message to it");
+}
+
+/// Scenario: kind-actions: A kind gets another address
+fn a_yes_goes_along_with_its_kind<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    assert_eq!(acts(&world), KindsActed::default());
+    world.move_page(KIND, "types/sort");
+    let approved = block_on(world.team.approved_rules(&[key("types/sort")])).unwrap();
+    assert_eq!(approved.values().map(std::collections::BTreeMap::len).sum::<usize>(), 1, "the yes is gone");
+    // The page still says `variety`, and that address leads on.
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world).made.len(), 1, "the rule stopped, and nobody is told");
+    assert_eq!(acts(&world), KindsActed::default(), "one case acts once");
+}
+
+/// Scenario: kind-actions: A new kind stands at the old address
+fn a_new_kind_at_an_old_address_has_no_yes<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    let views = world.get(VIEWS).unwrap().fact;
+    world.move_page(KIND, "types/sort");
+    let text = Fact::new(made(KIND, None, "Another one.\n").artifact, Kind::Asserted, Status::Proposed);
+    let writes = [(KIND, text), (VIEWS, views)];
+    let expected =
+        writes.iter().map(|(name, _)| factkeep_contract::Expected { key: key(name), version: None });
+    let expected = expected.collect();
+    let writes = writes
+        .into_iter()
+        .map(|(name, fact)| factkeep_contract::Write::new(key(name), fact).anew())
+        .collect();
+    block_on(world.team.write(&ana(), writes, expected)).unwrap();
+    page(&world, "varieties/krim", "stock: 120");
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world), KindsActed::default(), "nobody said yes to this kind");
+}
+
+/// Scenario: kind-actions: A move by a version that took no yes along
+fn a_yes_that_an_old_move_left_behind<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    page(&world, "varieties/roma", "stock: 120");
+    assert_eq!(acts(&world), KindsActed::default());
+    // This is what a program of before wrote: the kind alone.
+    let (writes, expected) = world.plan(KIND, "types/sort");
+    block_on(world.store.commit(writes, expected, factkeep_contract::Author::default())).unwrap();
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world), KindsActed::default(), "it tells nobody of the time when it was silent");
+    page(&world, "varieties/roma", "stock: 90");
+    assert_eq!(acts(&world).made.len(), 1, "the rule goes on");
+    assert_eq!(acts(&world), KindsActed::default(), "one case acts once");
+}
+
+/// Scenario: kind-actions: A new kind stands at the old address
+fn a_kind_goes_away_and_another_one_takes_its_place<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    let views = world.get(VIEWS).unwrap().fact;
+    world.move_page(KIND, "types/sort");
+    let text = Fact::new(made(KIND, None, "Another one.\n").artifact, Kind::Asserted, Status::Proposed);
+    let writes = [(KIND, text), (VIEWS, views)];
+    let writes = writes.map(|(name, fact)| factkeep_contract::Write::new(key(name), fact).anew());
+    let expected = [KIND, VIEWS].map(|name| factkeep_contract::Expected { key: key(name), version: None });
+    block_on(world.team.write(&ana(), writes.into(), expected.into())).unwrap();
+    let approved = |kind: &str| {
+        let all = block_on(world.team.approved_rules(&[key(kind)])).unwrap();
+        all.values().map(std::collections::BTreeMap::len).sum::<usize>()
+    };
+    assert_eq!((approved(KIND), approved("types/sort")), (0, 1));
+    // A yes to the new one leaves that of the other alone.
+    yes(&world, "order", world.get(VIEWS).unwrap().version).unwrap();
+    assert_eq!((approved(KIND), approved("types/sort")), (1, 1));
+}
+
+/// Scenario: kind-actions: A kind gets another address
+fn a_kind_goes_away_and_comes_back<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    world.move_page(KIND, "types/sort");
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world).made.len(), 1);
+    world.move_page("types/sort", KIND);
+    assert_eq!(acts(&world), KindsActed::default(), "the same case does not act at the old address again");
+    page(&world, "varieties/krim", "stock: 120");
+    page(&world, "varieties/krim", "stock: 80");
+    assert_eq!(acts(&world).made.len(), 1);
+}
+
+/// The marks of a kind as they are stored.
+fn yes_at<S: Store>(world: &World<S>, kind: &str) -> Option<factkeep_contract::Mark> {
+    let marks = factkeep_contract::Marks::key(&key(kind));
+    factkeep_contract::Marks::read(&world.get(marks.as_str())?.fact)?.0.remove("order")
+}
+
+/// Scenario: kind-actions: A version that waits is moved
+fn a_move_says_yes_to_nothing_new<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    let before = yes_at(&world, KIND).unwrap();
+    // The rule says something else now, and nobody said yes to that.
+    let mut other = order();
+    other["rule"]["then"]["task"]["words"] = json!("Throw all of it away");
+    does(&world, &json!([other]));
+    world.later(24 * 60);
+    world.move_page(KIND, "types/sort");
+    let after = yes_at(&world, "types/sort").unwrap();
+    assert_eq!((after.yes, after.approval), (before.yes, before.approval), "who, when and for which version");
+    page(&world, "varieties/krim", "stock: 90");
+    assert_eq!(acts(&world), KindsActed::default(), "nobody approved this version");
+}
+
+/// Scenario: kind-actions: An agent moves a kind
+fn an_agent_moves_no_kind<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    let before = world.last();
+    let (writes, expected) = world.plan(KIND, "types/sort");
+    let refused = block_on(world.team.write(&agent("writer"), writes, expected)).unwrap_err().to_string();
+    assert!(refused.contains("moving a type"), "{refused}");
+    assert_eq!(world.last(), before);
+}
+
+/// Scenario: kind-actions: A kind goes where no kind can be
+fn a_kind_moves_to_a_place_of_ordinary_pages<S: Store>(world: World<S>) {
+    with_yes(&world, &order());
+    page(&world, "varieties/krim", "stock: 120");
+    world.move_page(KIND, "notes/variety");
+    page(&world, "varieties/krim", "stock: 90");
+    let did = acts(&world);
+    assert!(did.made.is_empty(), "it is no kind any more");
+    assert!(did.quiet.values().any(|why| why.contains("notes/variety")), "silence is wrong: {did:?}");
+    // It comes back, and goes on from there.
+    world.move_page("notes/variety", KIND);
+    assert_eq!(acts(&world), KindsActed::default());
+    page(&world, "varieties/krim", "stock: 120");
+    page(&world, "varieties/krim", "stock: 80");
+    assert_eq!(acts(&world).made.len(), 1);
 }
