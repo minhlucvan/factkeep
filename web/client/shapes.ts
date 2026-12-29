@@ -351,6 +351,33 @@ export type Found = { found: (Listed & { key: string; line: string | null })[]; 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
 export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
 
+/** How far one can rely on a thing: a person said yes, nobody looked yet, it waits for a yes, or what it rests on is newer. */
+export type GraphStanding = "approved" | "nobody" | "waits" | "refused";
+export type GraphThing = {
+  key: string;
+  id?: Id;
+  title: string;
+  kind: "page" | "value" | "task" | "agent" | "person" | "mandate";
+  /** The first part of its key. */
+  place: string;
+  icon?: string;
+  /** Tasks and people have none. */
+  standing?: GraphStanding;
+  /** Something below it has a newer version, through all levels. An approved page can be out of date too. */
+  out_of_date?: boolean;
+  /** The newest one, of which `standing` and `waits_value` speak. */
+  version?: number;
+  /** Only a value has these: what counts now, and what waits for a yes. */
+  value?: string;
+  waits_value?: string;
+};
+/** `from` and `to` are places in `things`: the first rests on the second, links to it, was made by it or approved by it.
+ * A line that is `behind` holds an older version than the newest. */
+export type GraphLine = { from: number; to: number; kind: "rests" | "links" | "made" | "approved"; behind?: boolean };
+/** `GET /v1/graph`: what this reader may see of a space, or of one place in it, and the lines between that. If there is too
+ * much, there are no things, or only those of the place without what they are tied to elsewhere. */
+export type Graph = { things: GraphThing[]; lines: GraphLine[]; total: number; complete: boolean; upto: Commit };
+
 /** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 

@@ -37,6 +37,7 @@ const PAGES = {
 /** For what can be pressed, for the kinds of properties, and for the ways to draw a view. */
 const TOOLS = {
   table: PAGES.sheet,
+  graph: "M12 9a3 3 0 100-6 3 3 0 000 6zM5 21a2 2 0 100-4 2 2 0 000 4zM19 21a2 2 0 100-4 2 2 0 000 4zM10.5 8.5L6 17M13.5 8.5L18 17M7 19h10",
   check: "M5 12l5 5 9-10",
   open: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",
@@ -66,6 +67,9 @@ export type SignName = keyof typeof SIGNS;
 export type PageSign = keyof typeof PAGES;
 
 export const isPageSign = (name: string): name is PageSign => Object.hasOwn(PAGES, name);
+
+/** The line of a sign, for a drawing that is no page. */
+export const lineOf = (name: SignName): string => SIGNS[name];
 
 /** It is never the only word for something, so a screen reader passes over it. */
 export function Sign({ name }: { name: SignName }) {

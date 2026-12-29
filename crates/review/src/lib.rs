@@ -38,8 +38,8 @@ pub use factkeep_core::{
     NeedsPerson, Newest, OnlyPeople, PageRow, Part, Past, Renewed, RuleAbout, Said, Seen, Stands,
     accepted_by, answered, approval, artifacts, below, beside_fields, by_a_person, covers_in_words, days,
     face, face_columns, face_words, fields, first_sentence, fits, fixed_rules, for_whom, gone, holds_now,
-    in_one_line, in_order, is_all_their_own, is_rule_for, joined, links, page_key, parts, put_after, renewed,
-    repeats, said_of, seen, verdicts, with_face, with_field, without,
+    in_one_line, in_order, is_all_their_own, is_rule_for, joined, link_as_written, links, page_key, parts,
+    put_after, renewed, repeats, said_of, seen, stale_through, verdicts, with_face, with_field, without,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;
@@ -48,7 +48,7 @@ pub use seal::SealError;
 use seal::{Seal, Trust};
 use server::Door;
 pub use shapes::{ArtifactShown, BlockShown, FileShown, Form, Home, Standings, Stood};
-pub use view::words_shown;
+pub use view::{short as value_in_words, words_shown};
 
 /// How to start the app.
 #[derive(Clone, Debug)]

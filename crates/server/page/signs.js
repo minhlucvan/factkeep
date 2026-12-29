@@ -56,6 +56,7 @@ const TOOLS = {
   select: "M12 21a9 9 0 100-18 9 9 0 000 18zM9 11l3 3 3-3",
   date: "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4",
   link: "M7 17L17 7M9 7h8v8",
+  graph: "M12 9a3 3 0 100-6 3 3 0 000 6zM5 21a2 2 0 100-4 2 2 0 000 4zM19 21a2 2 0 100-4 2 2 0 000 4zM10.5 8.5L6 17M13.5 8.5L18 17M7 19h10",
 };
 /** Quiet colours. None of them is red: that one would look like a warning. */
 const TONES = ["grey", "orange", "yellow", "green", "teal", "blue", "pink"];
@@ -87,7 +88,7 @@ const PLACE_LOOKS = {
   space: { icon: "people", tone: "teal" }, today: { icon: "sun", tone: "yellow" }, journal: { icon: "pen", tone: "grey" }, people: { icon: "people", tone: "blue" },
   task: { icon: "list", tone: "grey" }, board: { icon: "board", tone: "blue" }, start: { icon: "flag", tone: "green" }, artifacts: { icon: "doc", tone: "grey" },
   agents: { icon: "agent", tone: "teal" }, tips: { icon: "bulb", tone: "yellow" }, plugins: { icon: "box", tone: "orange" }, activity: { icon: "clock", tone: "grey" },
-  trash: { icon: "trash", tone: "grey" }, trust: { icon: "tick", tone: "green" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
+  graph: { icon: "graph", tone: "teal" }, trash: { icon: "trash", tone: "grey" }, trust: { icon: "tick", tone: "green" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
 };
 
 const tile = (looks, { sign, icon: drawn_, tone }) => h("span", { class: `${looks} tone-${tone}`, "aria-hidden": "true" }, sign ? h("span", { class: "sign" }, sign) : icon(drawn_));

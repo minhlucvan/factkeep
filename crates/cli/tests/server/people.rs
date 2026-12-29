@@ -31,9 +31,18 @@ fn a_person_signs_in_and_out() {
     let page = server.ask("GET", "/", &[HTML], b"").is(200);
     assert!(page.text().contains("name=\"key\"") && !page.text().contains("acme"));
     assert!(page.header("content-security-policy").unwrap().contains("default-src 'none'"));
+    assert!(!page.text().contains("<script") && !page.text().contains("aria-describedby"));
     server.ask("GET", "/some/page", &[HTML], b"").is(303);
     let wrong = server.ask("POST", "/sign-in", &origin(&server.address), b"key=fk_0").is(401);
     assert!(wrong.text().contains("not good") && wrong.header("set-cookie").is_none());
+    // The reason stands below the field, and the field names it for whoever hears the page.
+    let (above, below) = wrong
+        .text()
+        .split_once("aria-describedby=\"why\"")
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .unwrap();
+    assert!(!above.contains("role=\"alert\"") && below.contains("<p id=\"why\" role=\"alert\">"), "{below}");
+    assert!(!wrong.text().contains("fk_0"));
 
     let cookie = format!("other=1; {}", sign_in(&server, &key));
     let home = get(&server, &cookie, "/").is(200);

@@ -133,6 +133,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
+- [[changes/show-the-graph/proposal|show-the-graph]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 - [[changes/try-something-better/proposal|try-something-better]]
 

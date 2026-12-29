@@ -44,6 +44,8 @@ export const touchedBy = (key: string): string[] => {
 export const ALL_WORK = "/v1/runs";
 /** All work that goes on. */
 export const GOING_ON = "/v1/runs?going=true";
+/** The things of a space and the lines between them, or those of one place. */
+export const graphOf = (place?: string | null): string => `/v1/graph${place ? `?${new URLSearchParams({ in: place })}` : ""}`;
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";

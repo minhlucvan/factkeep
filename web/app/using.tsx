@@ -82,6 +82,7 @@ export function useMedia(rule: string): boolean {
       return () => list.removeEventListener("change", tell);
     },
     () => matchMedia(rule).matches,
+    () => false,
   );
 }
 /** There is no room for a list at the side. The styles have the same number. */

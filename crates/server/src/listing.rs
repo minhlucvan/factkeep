@@ -212,6 +212,15 @@ pub(crate) fn if_known(caller: &Caller) -> Option<Arc<Known>> {
     space.index.wait(space.store.last(), patience(caller)).ok()
 }
 
+/// The same, with an answer from the file of the index of that moment. `ask` may be called again.
+pub(crate) fn asked<T>(
+    caller: &Caller,
+    ask: impl Fn(&Index) -> rusqlite::Result<T>,
+) -> Result<(Arc<Known>, T), Refused> {
+    let space = &caller.workspace;
+    Ok(space.index.ask(space.store.last(), patience(caller), ask)?)
+}
+
 /// Answers from the pages of this space.
 pub(crate) fn look<T>(caller: &Caller, answer: impl FnOnce(&BTreeMap<Key, Line>) -> T) -> Result<T, Refused> {
     Ok(answer(&known(caller)?.pages))

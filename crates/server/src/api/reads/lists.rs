@@ -23,6 +23,7 @@ use crate::api::reads::{on, search};
 use crate::api::unknown;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
+use crate::graph::{self, Graph, GraphAsk};
 use crate::listing::{self, FindAsk, FoundPages, PageLook, Places, PlacesAsk, called, looks};
 use crate::map::{self, Map, MapAsk};
 use crate::refused::Refused;
@@ -110,6 +111,14 @@ pub(crate) async fn find(
 
 pub(crate) async fn map(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<Map> {
     on(server, &caller, query, |server, caller, ask: &MapAsk| map::map(caller, ask, (server.clock())())).await
+}
+
+pub(crate) async fn graph(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Graph>> {
+    search(server, &caller, query, |caller, ask: &GraphAsk| graph::graph(caller, ask)).await
 }
 
 pub(crate) async fn trash(

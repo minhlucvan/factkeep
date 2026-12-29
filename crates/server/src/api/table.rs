@@ -47,6 +47,7 @@ use crate::caller::{Caller, WHO_IT_IS};
 use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
+use crate::graph::{Graph, GraphAsk};
 use crate::join::Typed;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
@@ -631,6 +632,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "map",
             "Says what is in a space or a place, how much of it is approved, and which rules hold there.",
             || get(read_lists::map),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<GraphAsk>),
+        gives: json::<Part<Graph>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name"), (503, "behind")],
+        ..Route::read(
+            "/v1/graph",
+            "graph",
+            "Gives the pages, values and mandates of a space or a place, with the lines between them and to who made and approved them.",
+            || get(read_lists::graph),
         )
     },
     Route {

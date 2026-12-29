@@ -10,10 +10,10 @@ import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { joined, offer } from "../asking.ts";
+import { PenBox, type Pen } from "../deciding.tsx";
 import { Press } from "./above.tsx";
 import { answerers, askedAt, mayPut, named, underOf, waitsFor, withoutAt, workFrom } from "./asked.ts";
 import { To, When } from "./parts.tsx";
-import { PenBox, type Pen } from "./pen.tsx";
 
 type Question = UnderShown["questions"][number];
 /** Does it, says so, and gives whether it worked. */

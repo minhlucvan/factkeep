@@ -1,4 +1,3 @@
-import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork, Under } from "../../client/shapes.ts";
 import { isSilent, whoCanCome } from "../coming.ts";
 
@@ -66,6 +65,3 @@ export function workFrom({ question, version }: Pick<Under["questions"][number],
 
 /** Whether an answer can go into the page. The server refuses nothing for a lock and leaves it to the app. */
 export const mayPut = (frame: { locked?: true }, { answer, kept }: { answer?: unknown; kept: unknown }): boolean => !!answer && kept === null && !frame.locked;
-
-/** Whether the server said that something changed meanwhile. If no answer came, nobody told the person of anything new. */
-export const isMoved = (why: unknown): boolean => why instanceof Refusal && why.status === 409;

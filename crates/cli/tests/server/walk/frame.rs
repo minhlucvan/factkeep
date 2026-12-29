@@ -211,6 +211,7 @@ fn the_frame_says_what_each_thing_is() {
         "button \"Find or ask\"",
         "button \"New page\" hasPopup=\"menu\" expanded=false",
         "link \"Today\"",
+        "link \"Graph\"",
         "heading \"Spaces\" level=2",
         "button \"Pages in Teas\" expanded=true",
         "heading \"Team\" level=2",
@@ -270,6 +271,7 @@ fn the_keyboard_never_gets_lost() {
         "Find or ask",
         "New page",
         "Today",
+        "Graph",
         "Pages in Teas",
         "Teas",
         "More for Teas",
@@ -285,7 +287,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 16]);
+    tab.browser.press(&["Shift+Tab"; 17]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
@@ -307,7 +309,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(tab.here(), "Zhu");
 
     // Hidden and shown again.
-    tab.browser.press(&["Shift+Tab"; 7]);
+    tab.browser.press(&["Shift+Tab"; 8]);
     assert_eq!(tab.here(), "Hide this list");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Show or hide the list of pages' && !document.getElementById('side')");

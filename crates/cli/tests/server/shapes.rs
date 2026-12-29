@@ -171,7 +171,18 @@ fn of_a_day() -> Value {
     let task = post(&ana, "/v1/team/assign", &json!({"tasks": [work]}))["tasks"][0].clone();
     let held = post(&writer, "/v1/team/claim", &json!({"task": task}))["held"].clone();
     post(&writer, "/v1/team/ask", &json!({"held": held, "question": "Which ones?"}));
-    json!({"day": get("/v1/today"), "journal": get("/v1/journal?limit=2")})
+    let (day, journal) = (get("/v1/today"), get("/v1/journal?limit=2"));
+    // A value that waits while an older one counts, and what rests on the older one.
+    let write = |one: Value| server.post(&writer, "/v1/store/commit", &one).is(200);
+    write(commit("prices/zhu", &json!(4.0), "proposed"));
+    approve("prices/zhu");
+    let mut offer = commit("prices/offer", &json!(4.2), "proposed");
+    offer["writes"][0]["fact"]["rests_on"] = json!([{"key": "prices/zhu", "version": 1}]);
+    write(offer);
+    let mut newer = commit("prices/zhu", &json!(9), "proposed");
+    newer["expected"][0]["version"] = json!(1);
+    write(newer);
+    json!({"day": day, "journal": journal, "graph": get("/v1/graph")})
 }
 
 /// One act in the journal that changed a value.

@@ -243,7 +243,7 @@ impl Index {
     }
 
     /// What a mandate covers and did not accept, and nobody decided about.
-    fn held_changes(&self) -> impl Iterator<Item = (&Key, &Ruled, StoppedBy)> {
+    pub(super) fn held_changes(&self) -> impl Iterator<Item = (&Key, &Ruled, StoppedBy)> {
         self.ruled.iter().filter_map(|(key, ruled)| {
             let by = ruled.ruling.stopped.as_ref()?.by;
             let draft = self.drafts.get(key).filter(|draft| ruled.about == Some(draft.version))?;

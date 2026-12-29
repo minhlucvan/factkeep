@@ -877,7 +877,8 @@ fn shown_value(fact: &Fact) -> String {
     title(fact).unwrap_or_else(|| short(&fact.value))
 }
 
-fn short(value: &Value) -> String {
+/// A value in words, cut if it is long.
+pub fn short(value: &Value) -> String {
     cut(&full(value))
 }
 

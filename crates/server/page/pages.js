@@ -86,6 +86,7 @@ function showSide(here) {
       h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find or ask"),
       me.role !== "read" && h("button", { type: "button", class: "nav", onclick: beginPage }, icon("plus"), "New page"),
       row("/today", PLACE_LOOKS.today, "Today"),
+      row("/graph", PLACE_LOOKS.graph, "Graph"),
       h("div", { id: "favourites" }),
       h("div", { id: "tree" }, h("h2", {}, "Spaces"), h("div", { id: "spaces" }), h("h2", {}, "Company"), h("div", { id: "company" }), row("/trust", PLACE_LOOKS.trust, "Policies and mandates", "/trust/")),
       h("h2", {}, "Team"), row(TEAM[0][0], TEAM[0][2], TEAM[0][1], TEAM[0][3]), h("div", { id: "skills" }), TEAM.slice(1).map(([href, name, look, ...more]) => row(href, look, name, ...more)),

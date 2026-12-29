@@ -35,6 +35,7 @@ const NEW: &[&str] = &[
     "/activity",
     "/agents",
     "/agents/",
+    "/graph",
     "/journal",
     "/new",
     "/pages",
@@ -241,6 +242,7 @@ fn is_page(path: &str) -> bool {
         "/" | "/pages"
             | "/people"
             | "/today"
+            | "/graph"
             | "/journal"
             | "/trash"
             | "/artifacts"

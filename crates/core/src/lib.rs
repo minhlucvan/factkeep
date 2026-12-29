@@ -55,7 +55,7 @@ pub use collections::{
 };
 pub use editing::{
     Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved,
-    Word, below, boxed, joined, links, parts, saved, tone,
+    Word, below, boxed, joined, link_as_written, links, parts, saved, tone,
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
@@ -97,7 +97,7 @@ pub use runs::{
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
-pub use staleness::stale;
+pub use staleness::{stale, stale_through};
 pub use steps::{
     LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
     opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
