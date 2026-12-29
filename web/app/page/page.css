@@ -806,6 +806,11 @@ main:has(> #pan) > :is(#bar, #news) {
     opacity: 1;
   }
 }
+/* The sign beside the name of an answer. Its line is lower than a finger needs. */
+.th .ib {
+  min-height: 24px;
+  padding-block: 4px;
+}
 .th .lk {
   color: var(--act);
   padding: 4px 6px;

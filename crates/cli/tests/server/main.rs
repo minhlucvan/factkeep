@@ -35,6 +35,7 @@ mod links;
 mod lists;
 mod logins;
 mod looks;
+mod made_by_0_1;
 mod mandates;
 mod manual;
 mod map;

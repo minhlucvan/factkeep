@@ -576,7 +576,9 @@ async function warnings(step) {
       const value = { _artifact: { title: "Doubt", body: { markdown: "Words" } } };
       await store(`reports/${status}`, { value, kind: "observed", status });
       await load(`/w/reports/${status}`);
-      is("its status at the top", text(".terms").includes(status));
+      // It stands above the words, for whoever only reads too.
+      const line = await until("its status at the top", () => all('#main [role="note"]').find((it) => it.textContent.startsWith(`Its writer marked this as ${status}.`)));
+      is("above the text", line.compareDocumentPosition(one("#doc")) & 4);
     });
   }
 }

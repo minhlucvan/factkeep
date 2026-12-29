@@ -306,3 +306,11 @@ If a page has a kind, the line below its title SHALL begin with it, and a press 
 #### Scenario: Pages that lead to this one by their kind
 - **WHEN** Ana opens Saltwater Farm, which two varieties name as their supplier
 - **THEN** below its text stands "Varieties" with these two, and a press opens one
+
+### Requirement: A space from before opens as it was
+A space that an earlier release made SHALL open with all its pages, versions, comments, answers, tasks and its trash. To open it MUST NOT store anything, and people SHALL go on where they stopped.
+
+#### Scenario: A space from before
+- **GIVEN** a space made by 0.1 with a page that was approved and changed, a comment on marked words, a no with a reason, a page in the trash, and a task
+- **WHEN** Ana opens it with the new program
+- **THEN** all of it is there, the comment is a thread that she can answer and resolve, and no version was added by looking

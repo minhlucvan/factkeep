@@ -219,7 +219,9 @@ fn a_yes_says_what_it_covers() {
     tab.sees("This changed while you had it open.");
     assert_eq!(tab.run(still), true, "it is there, and grey until this person read what is new");
     tab.presses("I read it");
-    tab.until("document.querySelector('.asks .diff').innerText.includes('Ask')");
+    tab.until(
+        "[...document.querySelectorAll('.asks .diff')].some((it) => it.innerText.includes('Ask first.'))",
+    );
     assert_eq!(
         tab.run("document.querySelector('.asks a[href*=\"side=1\"]').innerText"),
         "Both versions side by side"
