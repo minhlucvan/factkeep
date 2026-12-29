@@ -943,7 +943,7 @@ mod tests {
         let could = |name: &str| keys.approves_since("acme", &Key::parse(name).unwrap(), yes).unwrap();
         assert_eq!((could("people/ana"), could("people/ben")), (true, false));
         let format = keys.lock().pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
-        assert_eq!(format, Ok(11));
+        assert_eq!(format, Ok(12));
     }
 
     /// The server looks at a key a moment before this, and a person may end it in that moment.

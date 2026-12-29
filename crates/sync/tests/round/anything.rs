@@ -124,11 +124,22 @@ fn asks_about_many(round: &Round) -> bool {
     round.many_gone.is_some() || round.many_changed.is_some()
 }
 
+/// The words of pages that came in as a second one with the same name: a file was typed or written first where its page
+/// had just left. Nobody ever says yes to them here, so all of them go into files.
+fn words_of_doubles(world: &World, pages: &BTreeMap<&str, Told>) -> BTreeSet<String> {
+    let changed = block_on(world.space.store.changed(CommitId(0), usize::MAX)).unwrap();
+    let mut keys: Vec<Key> = changed.records.into_iter().map(|record| record.key).collect();
+    keys.retain(|at| at.is_within(&key("wiki")) && pages.values().all(|told| told.at != at.as_str()));
+    keys.iter().flat_map(|at| world.versions(at.as_str())).flat_map(|version| words_of(&version)).collect()
+}
+
 /// What must hold at every moment, also after a round that was killed.
 fn holds(worlds: &[World; 2], pages: &mut BTreeMap<&str, Told>, what: &str) {
+    let doubles = words_of_doubles(&worlds[0], pages);
     for (name, told) in pages {
         let versions = worlds[0].versions(&told.at);
         let in_page: BTreeSet<String> = versions.iter().flat_map(words_of).collect();
+        told.counted.extend(doubles.iter().cloned());
         if !told.is_approved {
             // Until the first yes, everything in the space goes into the files.
             told.counted.extend(in_page.iter().cloned());
@@ -147,7 +158,10 @@ fn holds(worlds: &[World; 2], pages: &mut BTreeMap<&str, Told>, what: &str) {
             }
             let in_trash: BTreeSet<String> = world.trash().values().flat_map(|text| words(text)).collect();
             for word in &told.typed[number] {
-                let is_kept = there.contains(word) || in_page.contains(word) || in_trash.contains(word);
+                let is_kept = there.contains(word)
+                    || in_page.contains(word)
+                    || doubles.contains(word)
+                    || in_trash.contains(word);
                 assert!(is_kept, "{what}: {word}, typed in {name} on computer {number}, is lost");
             }
         }
@@ -268,7 +282,11 @@ fn whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in() {
         for (name, told) in &pages {
             for world in &worlds {
                 let round = world.assert_quiet();
-                if round.apart.contains(&key(&told.at)) || asks_about_many(&round) {
+                // A round that was killed after it wrote a file for the first time did not write that down. If the page
+                // moved before the next one, nobody can say whose the file is. So it stays, as a page of its own.
+                let end = format!("/{name}.md");
+                let is_double = world.paths().iter().filter(|path| path.ends_with(&end)).count() > 1;
+                if is_double || round.apart.contains(&key(&told.at)) || asks_about_many(&round) {
                     continue;
                 }
                 let page = (!world.is_trashed(&told.at)).then(|| world.page(&told.at).unwrap());
