@@ -8,13 +8,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use factkeep_app::{Error, visible};
-use factkeep_contract::{Clock, Key, State, Task, Tool};
-use factkeep_team::shapes::{Claimed, GiveUp, Held};
+use factkeep_contract::{Clock, Key, Saying, State, Task, Tool};
+use factkeep_team::shapes::{ClaimAsk, Claimed, GiveUp, Held, WriteMessage};
 use factkeep_team::workspace::{From, Workspace};
 
 use super::guard::Plan;
+use super::harness::Harnessed;
 use super::rules::{Rules, Start, how_to_start};
 use super::script::{Ended, tail, watch};
+use super::shift::{self, Shift, Work};
+use super::staff::{self, Rests};
+use super::walls::Wall;
 use crate::problem::Problem;
 use crate::settings;
 use crate::team::{Desktop, Me, Office};
@@ -39,9 +43,19 @@ pub struct Agent {
     pub office: Office,
     from: From,
     start: Start,
+    /// What runs it in a container, if that is no program of this computer.
+    boxed: Option<Harnessed>,
     /// Under which name its starts are counted.
     counted: String,
     clock: Clock,
+}
+
+/// After so many sessions in a row that brought nothing, it stops until a person looks.
+const MOST_EMPTY: u32 = 5;
+
+/// Under which name an agent is counted and has its folder on this computer.
+pub fn counted_as(me: &Me, name: &Key) -> String {
+    [&*me.store, me.workspace.as_deref().unwrap_or_default(), name.as_str()].join(" ")
 }
 
 impl Agent {
@@ -69,8 +83,50 @@ impl Agent {
             Err(refusal) if refusal.code == "no_key" => return Ok(Err(login())),
             Err(refusal) => return Err(refusal.into()),
         }
-        let counted = [&*me.store, me.workspace.as_deref().unwrap_or_default(), name.as_str()].join(" ");
-        Ok(Ok(Self { name: name.clone(), office, from, start, counted, clock: desktop.clock.clone() }))
+        let counted = counted_as(me, name);
+        let boxed = match rules.filter(|_| start.harness.is_some()) {
+            None => None,
+            Some(rules) => match Harnessed::find(&office, rules, file, name, &counted, &from)? {
+                Ok(boxed) => Some(boxed),
+                Err(why) => return Ok(Err(why)),
+            },
+        };
+        Ok(Ok(Self { name: name.clone(), office, from, start, boxed, counted, clock: desktop.clock.clone() }))
+    }
+
+    /// Why it cannot start now, if so.
+    pub fn problem(&self) -> Option<String> {
+        self.boxed.as_ref()?.problem()
+    }
+
+    /// Why it has no tokens left today, if so.
+    pub fn is_spent(&self) -> Option<String> {
+        let boxed = self.boxed.as_ref()?;
+        let limit = boxed.plan.limit;
+        shift::is_spent(&boxed.place.folder, &self.day(), limit).then(|| {
+            format!(
+                "`{}` used its {limit} tokens for today: it goes on tomorrow in UTC, or with a larger `tokens_per_day`",
+                self.name
+            )
+        })
+    }
+
+    /// Does what people ordered of it, and says why it must not start for anything now, if so.
+    pub fn is_held(&self) -> Result<Option<String>, Problem> {
+        let Some(boxed) = &self.boxed else { return Ok(None) };
+        let place = &boxed.place;
+        Ok(match staff::rests(&self.office, &self.name, &place.agent, &place.folder)? {
+            Rests::AtWork => Some("another runner on this computer has this agent at work".into()),
+            Rests::Not(why) => Some(why),
+            Rests::Yes(talk) => {
+                shift::halted(talk.as_ref(), &place.folder, &self.name).or_else(|| self.is_spent())
+            }
+        })
+    }
+
+    /// Tries the walls around it.
+    pub fn check(&self) -> Result<Vec<Wall>, String> {
+        self.boxed.as_ref().map_or_else(|| Ok(Vec::new()), Harnessed::check)
     }
 
     /// Counts one more start, or says why there is none today.
@@ -95,34 +151,100 @@ impl Agent {
         (self.clock)().to_string().chars().take_while(|letter| *letter != 'T').collect()
     }
 
-    /// Starts the program in a new folder with the task, and says what became of it.
-    pub fn answer(&self, tool: &Tool, claimed: &Claimed, loud: bool) -> End {
-        let task = &claimed.held.task;
-        let (why, last) = match self.run(tool, claimed) {
-            Ok(Ended { wrong, code, last, .. }) => (
-                wrong.unwrap_or_else(|| format!("the agent ended with code {code}, without an answer")),
-                last,
-            ),
-            Err(why) => (why, String::new()),
+    /// Claims a task for it, for as long as it may work or for an hour, which is then renewed.
+    pub fn claim(&self, task: &Key) -> Result<Option<Claimed>, Problem> {
+        let longest = self.boxed.as_ref().map(|boxed| boxed.longest).unwrap_or_default();
+        let minutes = Some(shift::claim_minutes(longest));
+        Ok(self.office.claim(&ClaimAsk { task: Some(task.clone()), minutes, runner: false })?)
+    }
+
+    /// Does a task that is no question, or answers the messages that wait if there is none.
+    pub fn work(&self, claimed: Option<&Claimed>, loud: bool) -> End {
+        let Some(boxed) = &self.boxed else { return End::Failed };
+        let shift = self.shift(boxed);
+        let ran = shift.go(claimed.map_or(Work::Talk, Work::Task));
+        let (why, last, answered, counts) = match ran {
+            Ok(ended) => {
+                self.remember(boxed, &ended);
+                (ended.why, ended.last, ended.answered, ended.counts)
+            }
+            Err(why) => (why, String::new(), 0, true),
         };
-        let (end, said) = self.look(task, &why);
-        match end {
-            End::Answered if loud => eprintln!("answered  {task}"),
-            End::Asked if loud => eprintln!("asked     {task}\n  {}", visible(&said)),
-            End::Answered | End::Asked => {}
-            End::Failed => {
-                eprintln!("failed    {task}\n  {}", visible(&said));
-                // They can hold whatever it read here, so nobody else gets them.
-                if !last.trim().is_empty() {
-                    eprintln!("  Its last words, which stay on this computer:");
-                    tail(last.trim_end()).lines().for_each(|line| eprintln!("  {}", visible(line)));
-                }
+        let (end, said) = match claimed {
+            Some(claimed) => self.look(&claimed.held.task, &why, false),
+            None if answered > 0 => (End::Answered, String::new()),
+            None => (End::Failed, why),
+        };
+        self.give_rest_back(&shift, &said);
+        let at = claimed.map_or(&self.name, |claimed| &claimed.held.task);
+        if loud || end == End::Failed {
+            say_end(end, at, &said, &last);
+        }
+        let folder = &boxed.place.folder;
+        if end != End::Failed || answered > 0 {
+            shift::without_a_result(folder, false);
+        } else if counts && shift::without_a_result(folder, true) >= MOST_EMPTY {
+            shift::without_a_result(folder, false);
+            let why = format!("{MOST_EMPTY} sessions in a row brought nothing. The last one: {said}");
+            let stop = WriteMessage { agent: self.name.clone(), says: Saying::Stop { why } };
+            if let Err(refusal) = self.office.write_message(&stop) {
+                eprintln!("{} could not be stopped: {}", self.name, visible(&refusal.message));
             }
         }
         end
     }
 
-    fn run(&self, tool: &Tool, claimed: &Claimed) -> Result<Ended, String> {
+    /// What the agent took by itself goes back too, because its container is gone.
+    fn give_rest_back(&self, shift: &Shift<'_>, why: &str) {
+        let why = if why.is_empty() { "the agent ended before it was done" } else { why };
+        // If nobody could be told, it goes back when the server is there again.
+        if shift::give_all_back(&self.office, why).is_ok() {
+            shift.let_go();
+        }
+    }
+
+    /// Does not start it again today if a call was over the limit.
+    fn remember(&self, boxed: &Harnessed, ended: &shift::Ended) {
+        if ended.is_spent {
+            shift::spend(&boxed.place.folder, &self.day(), boxed.plan.limit);
+        }
+    }
+
+    fn shift<'a>(&'a self, boxed: &'a Harnessed) -> Shift<'a> {
+        Shift { name: &self.name, boxed, office: &self.office, from: &self.from }
+    }
+
+    /// Starts the program in a new folder with the task, and says what became of it.
+    pub fn answer(&self, tool: &Tool, claimed: &Claimed, loud: bool) -> End {
+        let task = &claimed.held.task;
+        let limit = Duration::from_secs(tool.seconds().into());
+        let ran = match &self.boxed {
+            Some(boxed) => {
+                let ended = self.shift(boxed).go(Work::Question(claimed, limit));
+                ended.map(|ended| {
+                    self.remember(boxed, &ended);
+                    (ended.why, ended.last)
+                })
+            }
+            None => self.run(claimed, limit).map(|Ended { wrong, code, last, .. }| {
+                (
+                    wrong.unwrap_or_else(|| format!("the agent ended with code {code}, without an answer")),
+                    last,
+                )
+            }),
+        };
+        let (why, last) = ran.unwrap_or_else(|why| (why, String::new()));
+        let (end, said) = self.look(task, &why, true);
+        if let Some(boxed) = &self.boxed {
+            self.give_rest_back(&self.shift(boxed), &said);
+        }
+        if loud || end == End::Failed {
+            say_end(end, task, &said, &last);
+        }
+        end
+    }
+
+    fn run(&self, claimed: &Claimed, limit: Duration) -> Result<Ended, String> {
         // Each run has a new folder, which is gone with it.
         let place = tempfile::Builder::new().prefix("factkeep-task-").tempdir();
         let place = place.map_err(|error| format!("this computer has no place for the task: {error}"))?;
@@ -137,7 +259,7 @@ impl Agent {
             folder: root,
             input: String::new(),
         };
-        watch("the agent", &plan, Duration::from_secs(tool.seconds().into()), false)
+        watch("the agent", &plan, limit, false)
     }
 
     /// The environment of the runner, because an agent program needs its own login and settings, but without a key, a
@@ -152,7 +274,8 @@ impl Agent {
     }
 
     /// What became of the task. One that the agent still holds ends here, or it would wait for nobody.
-    fn look(&self, task: &Key, why: &str) -> (End, String) {
+    /// A question to a tool is then over, and any other task is given back.
+    fn look(&self, task: &Key, why: &str, is_over: bool) -> (End, String) {
         let untold = |problem: &str| (End::Failed, format!("{why}\n  Nobody could be told: {problem}"));
         let record = match self.office.record(task, None) {
             Ok(record) => record,
@@ -164,12 +287,27 @@ impl Agent {
             Some(State::Dropped(why)) => (End::Failed, why),
             Some(State::Claimed(claim)) if claim.instance == self.from.instance => {
                 let held = Held { task: task.clone(), claim: record.version };
-                match self.office.give_up(&GiveUp { held, note: why.to_owned(), drop: true }) {
+                match self.office.give_up(&GiveUp { held, note: why.to_owned(), drop: is_over }) {
                     Ok(_) => (End::Failed, why.to_owned()),
                     Err(refusal) => untold(&refusal.message),
                 }
             }
             _ => (End::Failed, format!("{why}. Someone else has the task now")),
+        }
+    }
+}
+
+fn say_end(end: End, at: &Key, said: &str, last: &str) {
+    match end {
+        End::Answered => eprintln!("answered  {at}"),
+        End::Asked => eprintln!("asked     {at}\n  {}", visible(said)),
+        End::Failed => {
+            eprintln!("failed    {at}\n  {}", visible(said));
+            // They can hold whatever it read here, so nobody else gets them.
+            if !last.trim().is_empty() {
+                eprintln!("  Its last words, which stay on this computer:");
+                tail(last.trim_end()).lines().for_each(|line| eprintln!("  {}", visible(line)));
+            }
         }
     }
 }

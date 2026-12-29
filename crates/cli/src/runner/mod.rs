@@ -4,11 +4,19 @@
 //! settings of this computer name exactly its files. An agent starts under the same two conditions, and only with the
 //! program that those settings name for it.
 
+mod addresses;
 mod agent;
+mod container;
 pub mod guard;
+mod harness;
+pub mod proxy;
 mod rules;
 mod script;
+mod session;
+mod shift;
+mod staff;
 pub mod trial;
+pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem::replace;
@@ -39,6 +47,8 @@ use crate::team::{Desktop, Office, RunnerCommand, Waits};
 const MORE: u32 = 2;
 /// After a failure of the network it is tried again so soon.
 const AGAIN: Duration = Duration::from_secs(5);
+/// After each more failure in a row it waits twice as long, up to this.
+const LONGEST_PAUSE: Duration = Duration::from_secs(60);
 /// So many characters of a question are in the title of its answer.
 const TITLE: usize = 100;
 
@@ -54,9 +64,47 @@ pub fn run(
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
-        Some(RunnerCommand::Guard) => Err(Problem::new("usage", "only `factkeep runner` starts this")),
+        Some(RunnerCommand::Check) => check(desktop, &file),
+        Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
+        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Probe) => {
+            Err(Problem::new("usage", "only `factkeep runner` starts this"))
+        }
         None => Runner { office: &desktop.office_of_runner()?, file: &file, desktop }.go_on(once),
     }
+}
+
+/// Tries the walls around each agent in a container, and says what held.
+fn check(desktop: &Desktop, file: &Path) -> Result<Said, Problem> {
+    let me = desktop.office_of_runner()?.me()?;
+    let rules = Rules::read(file, &me)?;
+    let boxed = rules.iter().flat_map(|rules| &rules.agents).filter(|(_, start)| start.harness.is_some());
+    let (mut text, mut all, mut is_open) = (String::new(), Vec::new(), false);
+    for (name, _) in boxed {
+        text += &format!("{name}\n");
+        let found = match Agent::find(desktop, rules.as_ref(), &me, name, file)? {
+            Ok(agent) => agent.check(),
+            Err(why) => Err(why),
+        };
+        match found {
+            Ok(walls) => {
+                for wall in &walls {
+                    let word = if wall.held { "held" } else { "OPEN" };
+                    text += &format!("  {word}  {}: {}\n", visible(&wall.wall), visible(&wall.seen));
+                    is_open |= !wall.held;
+                }
+                all.push(json!({"agent": name, "walls": walls}));
+            }
+            Err(why) => {
+                text += &format!("  not tried: {}\n", visible(&why));
+                is_open = true;
+                all.push(json!({"agent": name, "problem": why}));
+            }
+        }
+    }
+    if all.is_empty() {
+        text = "No agent on this computer has a harness, so there are no walls to try.\n".into();
+    }
+    Ok(Said { found_problems: is_open, ..Said::new(text, json!({"agents": all})) })
 }
 
 struct Runner<'a> {
@@ -74,10 +122,29 @@ struct Ready {
     agent: Option<Agent>,
 }
 
-/// Why a question stays for others, or for later.
+/// Why something stays for others, or for later.
 struct Left {
+    /// The tool that is asked, or the agent that a task or a message is for.
     tool: Key,
     why: String,
+    is_question: bool,
+}
+
+/// What starts in a thread of its own.
+enum Job {
+    Question(Box<Ready>, Box<Claimed>),
+    Task(Box<Agent>, Box<Claimed>),
+    Messages(Box<Agent>),
+}
+
+impl Job {
+    /// Under which key it is busy.
+    fn key(&self) -> &Key {
+        match self {
+            Self::Question(_, claimed) | Self::Task(_, claimed) => &claimed.held.task,
+            Self::Messages(agent) => &agent.name,
+        }
+    }
 }
 
 impl Runner<'_> {
@@ -108,6 +175,8 @@ impl Runner<'_> {
             let mut busy = Busy::new();
             // Up to where the look before this one saw everything.
             let mut seen = CommitId(0);
+            let mut tried = BTreeSet::new();
+            let mut pause = AGAIN;
             let mut end = |busy: &mut Busy, (task, end): (Key, End)| {
                 busy.remove(&task);
                 *match end {
@@ -121,26 +190,46 @@ impl Runner<'_> {
                     end(&mut busy, ended);
                 }
                 self.trigger(&me, &mut quiet, !once);
-                let looked = self.look(&me, &mut busy, &mut left, !once, |ready, claimed| {
-                    let (tell, task) = (tell.clone(), claimed.held.task.clone());
+                let start = |job: Job| {
+                    let (tell, key) = (tell.clone(), job.key().clone());
                     scope.spawn(move || {
-                        let end = match &ready.agent {
-                            Some(agent) => agent.answer(&ready.tool, &claimed, !once),
-                            None => self.answer(&ready, &claimed, !once),
+                        let end = match &job {
+                            Job::Question(ready, claimed) => match &ready.agent {
+                                Some(agent) => agent.answer(&ready.tool, claimed, !once),
+                                None => self.answer(ready, claimed, !once),
+                            },
+                            Job::Task(agent, claimed) => agent.work(Some(claimed), !once),
+                            Job::Messages(agent) => agent.work(None, !once),
                         };
-                        tell.send((task, end)).ok();
+                        tell.send((key, end)).ok();
                     });
+                };
+                let looked = self.look(&me, &mut busy, &mut left, !once, |ready, claimed| {
+                    start(Job::Question(Box::new(ready), Box::new(claimed)));
+                });
+                let looked = looked.and_then(|look| {
+                    if look.is_full {
+                        return Ok(look);
+                    }
+                    // One time each is enough if it shall end.
+                    let tried = once.then_some(&mut tried);
+                    let more = self.look_for_agents(&me, &mut busy, &mut left, tried, start)?;
+                    Ok(Look { is_full: more.is_full, holds_back: look.holds_back || more.holds_back, ..look })
                 });
                 let look = match looked {
-                    Ok(look) => look,
+                    Ok(look) => {
+                        pause = AGAIN;
+                        look
+                    }
                     Err(problem) if once => return Err(problem),
                     Err(problem) => {
                         eprintln!("{}", visible(&problem.message));
-                        thread::sleep(AGAIN);
+                        thread::sleep(pause);
+                        pause = (pause * 2).min(LONGEST_PAUSE);
                         continue;
                     }
                 };
-                if !busy.is_empty() && look.holds_back && !once {
+                if look.holds_back && !once {
                     // Others may come meanwhile that can run at once.
                     if let Ok(ended) = told.recv_timeout(AGAIN) {
                         end(&mut busy, ended);
@@ -164,7 +253,7 @@ impl Runner<'_> {
         if asked > 0 {
             text += &format!("{asked} waiting for a person: factkeep inbox\n");
         }
-        for (task, Left { tool, why }) in &left {
+        for (task, Left { tool, why, .. }) in &left {
             text += &format!("{task}  {tool}\n  {}\n", visible(why));
         }
         let left: Vec<Value> = left
@@ -213,7 +302,7 @@ impl Runner<'_> {
         let rules = Rules::read(self.file, me)?;
         let at_once = rules.as_ref().map_or(1, |rules| rules.at_once);
         let (waiting, upto) = self.office.waiting()?;
-        left.retain(|task, _| waiting.iter().any(|waits| waits.task == *task));
+        left.retain(|task, old| !old.is_question || waiting.iter().any(|waits| waits.task == *task));
         let mut holds_back = false;
         for Waits { task, question, agent } in waiting {
             if busy.contains_key(&task) {
@@ -234,7 +323,7 @@ impl Runner<'_> {
                 if loud && is_new {
                     eprintln!("left      {task}  {}\n  {}", question.key(), visible(&why));
                 }
-                left.insert(task.clone(), Left { tool: question.key(), why });
+                left.insert(task.clone(), Left { tool: question.key(), why, is_question: true });
             };
             let ready = match self.ready(rules.as_ref(), me, &question)? {
                 Ok(ready) => ready,
@@ -301,7 +390,11 @@ impl Runner<'_> {
         let agent = match &tool.agent {
             None => None,
             Some(name) => match Agent::find(self.desktop, rules, me, name, self.file)? {
-                Ok(agent) => Some(agent),
+                // A Stop holds for a question as it does for a task.
+                Ok(agent) => match agent.is_held()?.or_else(|| agent.problem()) {
+                    None => Some(agent),
+                    Some(why) => return Ok(Err(why)),
+                },
                 Err(why) => return Ok(Err(why)),
             },
         };

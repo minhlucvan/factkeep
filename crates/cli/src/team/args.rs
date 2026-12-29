@@ -278,9 +278,23 @@ Examples:
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
     },
+    /// Try the walls around each agent in a container, without starting it
+    Check,
+    /// Turn on an agent on this computer that was turned off, or that stopped by itself
+    #[command(after_help = "Example: factkeep runner on agents/builder")]
+    On {
+        #[arg(value_parser = Key::parse)]
+        agent: Key,
+    },
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
+    /// Stands between an agent in a container and everything else
+    #[command(hide = true)]
+    Proxy,
+    /// Tries to get out of a container
+    #[command(hide = true)]
+    Probe,
 }
 
 #[derive(Debug, Subcommand)]
@@ -720,6 +734,41 @@ pub enum AgentCommand {
         #[arg(long, value_name = "FOLDER")]
         into: Option<PathBuf>,
     },
+    /// Write to an agent that a harness runs. It answers below: see `agent talk`
+    #[command(after_help = "\
+Examples:
+  factkeep agent say builder 'Which files do you have?'
+  factkeep agent say builder 'Use the prices of May' --now")]
+    Say {
+        /// Its name: `builder` means agents/builder
+        name: String,
+        words: String,
+        /// Stop what it does now, and say this at once. It keeps its task
+        #[arg(long)]
+        now: bool,
+    },
+    /// Show what was said to an agent, and what it answered
+    #[command(after_help = "Example: factkeep agent talk builder")]
+    Talk { name: String },
+    /// Show what an agent does right now. This is never stored
+    #[command(after_help = "Example: factkeep agent work builder")]
+    Work { name: String },
+    /// Stop an agent, with all that it started, and give its task back
+    #[command(after_help = "\
+Example: factkeep agent stop builder 'The prices are wrong'
+It goes on when someone writes to it, or with `factkeep agent go-on`.")]
+    Stop {
+        name: String,
+        /// Why, for the others
+        #[arg(default_value = "")]
+        why: String,
+    },
+    /// Let an agent work again that was stopped
+    #[command(after_help = "Example: factkeep agent go-on builder")]
+    GoOn { name: String },
+    /// Stop an agent until someone at its computer types `factkeep runner on`. Only for who may approve
+    #[command(after_help = "Example: factkeep agent off builder")]
+    Off { name: String },
 }
 
 #[derive(Debug, Subcommand)]

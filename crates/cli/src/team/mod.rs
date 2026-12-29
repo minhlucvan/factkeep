@@ -7,6 +7,7 @@ mod office;
 mod playbooks;
 mod show;
 mod suggestions;
+mod talks;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -130,8 +131,16 @@ impl Desktop {
 
     /// The same as an agent that the runner starts, with the login of that agent, or `None` if it has none here.
     pub fn office_of_agent(&self, agent: &Key) -> Result<Option<(Office, From)>, Problem> {
+        self.office_of_agent_as(agent, settings::new_instance("runner"))
+    }
+
+    /// The same under the name of an earlier running copy, to end what that one began.
+    pub fn office_of_agent_as(
+        &self,
+        agent: &Key,
+        instance: String,
+    ) -> Result<Option<(Office, From)>, Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
-        let instance = settings::new_instance("runner");
         let office = Office::open_as(agent, &address, &self.here, &instance, self.clock.clone())?;
         let from = From { store: address.to_string(), instance, agent: Some(agent.clone()) };
         Ok(office.map(|office| (office, from)))
@@ -526,6 +535,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
         }
+        TeamCommand::Agent { command } => talks::run(command, desktop)?,
         TeamCommand::Artifact { command: ArtifactCommand::Get { key: Source { key, version }, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.record(&key, version)?, into)?

@@ -9,7 +9,8 @@ use axum::{Extension, Router};
 use factkeep_contract::{Key, Timestamp};
 use factkeep_team::is_quiet;
 use factkeep_team::shapes::{
-    AgentLine, AgentList, BriefShown, SetMember, Threads, ThreadsAsk, Under, UnderAsk,
+    AgentLine, AgentList, BriefShown, HarnessAgents, Messages, SetMember, Threads, ThreadsAsk, Under,
+    UnderAsk,
 };
 use pollster::block_on;
 
@@ -81,6 +82,26 @@ async fn member(
 pub(crate) fn placed(server: &Server, caller: &Caller, ask: &SetMember) -> Result<AgentLine, Refused> {
     let line = block_on(caller.workspace.team.set_member(&caller.who, ask))?;
     Ok(Heard::of(server, caller)?.line(line))
+}
+
+/// The talk with an agent, with when its runner was last heard from.
+pub(crate) fn heard(server: &Server, caller: &Caller, mut talk: Messages) -> Result<Messages, Refused> {
+    Heard::of(server, caller)?.say(&talk.agent, &mut talk.heard_at, &mut talk.quiet);
+    Ok(talk)
+}
+
+/// The agents of a harness, with what their runners told.
+pub(crate) fn heard_all(
+    server: &Server,
+    caller: &Caller,
+    mut found: HarnessAgents,
+) -> Result<HarnessAgents, Refused> {
+    let (heard, now) = (Heard::of(server, caller)?, server.clock()());
+    for one in &mut found.agents {
+        heard.say(&one.agent, &mut one.heard_at, &mut false);
+        one.work = server.works.of(&caller.key.workspace, &one.agent, now);
+    }
+    Ok(found)
 }
 
 /// The questions under a page. Each says whether its agent is there, because nobody else may answer.

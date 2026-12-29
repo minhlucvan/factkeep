@@ -17,9 +17,11 @@ mod kind_rules;
 mod kind_sets;
 mod kind_words;
 mod mandates;
+mod messages;
 mod nearest;
 mod numbers;
 mod order;
+mod outlet;
 mod page_kinds;
 mod passages;
 mod past;
@@ -86,9 +88,11 @@ pub use mandates::{
     in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
     needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
 };
+pub use messages::halted;
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
+pub use outlet::{Aside, Used, host_problem, may_reach, most_tokens};
 pub use page_kinds::{
     Fixed, Standard, beyond_an_agent, counting, is_standard, kind_by_place, standard, standard_page_problem,
     with_standard, word_for,

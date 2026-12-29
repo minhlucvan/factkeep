@@ -19,6 +19,7 @@ use crate::page::page;
 use crate::problem::Problem;
 use crate::review::{Review, review};
 use crate::runner::guard::guard;
+use crate::runner::{proxy, walls};
 use crate::settings::Agents;
 use crate::setup::setup;
 use crate::start::{learn_tools, start};
@@ -27,9 +28,14 @@ use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
 pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
-    if let Command::Team(TeamCommand::Runner { command: Some(RunnerCommand::Guard), .. }) = cli.command {
-        // It has no settings and no place of its own, only what the runner tells it.
-        std::process::exit(guard());
+    // These have no settings and no place of their own, only what the runner tells them.
+    if let Command::Team(TeamCommand::Runner { command: Some(inner), .. }) = &cli.command {
+        match inner {
+            RunnerCommand::Guard => std::process::exit(guard()),
+            RunnerCommand::Proxy => std::process::exit(proxy::stand()),
+            RunnerCommand::Probe => std::process::exit(walls::probe()),
+            RunnerCommand::Allow { .. } | RunnerCommand::Check | RunnerCommand::On { .. } => {}
+        }
     }
     let here = std::env::current_dir()
         .map_err(|error| Error::Invalid(format!("this folder cannot be used: {error}")))?;

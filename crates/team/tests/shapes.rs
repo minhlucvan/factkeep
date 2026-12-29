@@ -65,6 +65,30 @@ fn trying_something_better() {
     ]);
 }
 
+#[test]
+fn the_talk_with_an_agent() {
+    let words = json!({"words": {"text": "x", "now": true}});
+    let message = json!({
+        "key": "sys/messages/agents/a/1", "version": 2, "says": words, "by": "people/ana", "at": AT,
+        "state": {"done": {"at": AT, "text": "t"}},
+    });
+    agrees::<WriteMessage>(&[json!({"agent": "agents/a", "says": words})]);
+    agrees::<HearMessage>(&[
+        json!({"message": "sys/messages/agents/a/1", "saw": 1, "became": "given"}),
+        json!({"message": "sys/messages/agents/a/1", "saw": 1, "became": "done", "text": "t"}),
+        json!({"message": "sys/messages/agents/a/1", "saw": 1, "became": "lost", "text": "t"}),
+    ]);
+    agrees::<MessagesAsk>(&[json!({"agent": "agents/a", "open": true})]);
+    agrees::<Messages>(&[json!({
+        "agent": "agents/a", "messages": [message], "more": true, "heard_at": AT, "quiet": true,
+        "halted": {"off": true, "by": "people/ana", "at": AT, "why": "w", "arrived": true},
+    })]);
+    let step = |is: &str| json!({"id": "1", "what": "bash: ls", "is": is});
+    let steps = json!([step("runs"), step("done"), step("failed")]);
+    agrees::<TellWork>(&[json!({"runs": true, "at": "sys/tasks/1", "steps": steps})]);
+    agrees::<Work>(&[json!({"runs": true, "at": "sys/tasks/1", "told_at": AT, "steps": steps})]);
+}
+
 fn by_ana() -> Value {
     json!({"by": "people/ana", "at": AT})
 }

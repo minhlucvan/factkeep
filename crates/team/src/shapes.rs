@@ -21,6 +21,7 @@ mod deciding;
 mod following;
 mod kinds;
 mod mandates;
+mod messages;
 mod pages;
 mod playbooks;
 mod spaces;
@@ -55,6 +56,10 @@ pub use mandates::{
     ChangeMandate, ChangedMandate, Changing, KeptBack, LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay,
     MandateInWords, MandateLine, MandateList, MandateStory, Moved, PauseMandate, ResumeMandate, Sampled,
     TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
+};
+pub use messages::{
+    Became, BundlePageLine, BundlePages, HarnessAgent, HarnessAgents, HarnessAsk, HearMessage, MessageLine,
+    Messages, MessagesAsk, StepGoes, TellWork, Uses, Work, WorkStep, WriteMessage,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

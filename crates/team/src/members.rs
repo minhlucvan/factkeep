@@ -39,6 +39,11 @@ pub(crate) struct Handbook {
 }
 
 impl Handbook {
+    /// The bundle that runs it, by the version that counts.
+    pub fn harness(&self) -> Option<&Key> {
+        self.held.as_ref()?.runs.as_ref()
+    }
+
     /// Whether a person gave it a place in which it does no tasks.
     pub fn only_sees(&self) -> bool {
         self.held.as_ref().is_some_and(|seat| seat.place == Sees::Sees)

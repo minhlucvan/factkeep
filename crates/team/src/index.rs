@@ -9,8 +9,8 @@ use std::sync::Arc;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
-    Holder, Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State,
-    StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
+    Holder, Key, Lock, Mandate, Marks, Member, Message, Playbook, Question, Record, Review, Ruling, Run,
+    Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -32,6 +32,7 @@ mod day;
 mod following;
 pub(crate) use following::{Signer, Touched};
 mod mandates;
+mod messages;
 pub(crate) mod names;
 mod runs;
 mod standing;
@@ -317,6 +318,8 @@ pub(crate) struct Index {
     talks: BTreeMap<Key, talks::Talk>,
     /// What lies there and is no whole suggestion, with what is wrong.
     broken_tries: HashMap<Key, String>,
+    /// What was said to agents with a harness, without the words.
+    messages: BTreeMap<Key, Message>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -492,6 +495,8 @@ impl Index {
             if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
                 self.members.insert(agent, (record.version, member));
             }
+        } else if is_below(&record.key, Message::SCOPE) {
+            self.take_message(&record);
         } else if is_below(&record.key, Suggestion::SCOPE) {
             self.take_try(record);
         } else if ![Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place)) {
@@ -509,6 +514,7 @@ impl Index {
         self.rests_on_drafts.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
+        self.messages.remove(key);
         self.tries.remove(key);
         self.broken_tries.remove(key);
         if let Some(page) = self.pages.remove(key) {

@@ -87,6 +87,16 @@ A rule MUST NOT act on what the work on its own tasks changes. It SHALL stop aft
 - **WHEN** somebody does the task of the first one
 - **THEN** no other rule is set off by that work, nor by any task below it. What a person writes afterwards counts again
 
+#### Scenario: Words that nobody approved
+- **GIVEN** a rule with a yes, and somebody who then gives the kind a name that holds an order for agents
+- **WHEN** the rule makes a task
+- **THEN** the words of the rule stand first, and the name of the kind and its sentence stand below them in one quoted line
+
+#### Scenario: The agent was stopped
+- **GIVEN** a rule that makes tasks for an agent with a harness
+- **WHEN** a person stopped that agent, and the rule makes a task for it
+- **THEN** the task waits, and the agent is still stopped until a person lets it go on
+
 #### Scenario: A rule that goes wrong
 - **WHEN** five of its tasks in a row were dropped
 - **THEN** it makes no more, whoever said yes hears why, and a new yes begins anew

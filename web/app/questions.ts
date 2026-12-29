@@ -115,6 +115,13 @@ export const FOLLOWABLE = "/v1/steps";
 export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
 export const runOf = (run: string): string => `/v1/run?${new URLSearchParams({ run })}`;
 
+/** The pages that approved plugins bring. */
+export const BROUGHT = "/v1/bundle/pages";
+/** The agents that a plugin runs. */
+export const harnessOf = (bundle: string): string => `/v1/bundle/agents?${new URLSearchParams({ bundle })}`;
+export const messagesOf = (agent: string): string => `/v1/messages?${new URLSearchParams({ agent })}`;
+export const workOf = (agent: string): string => `/v1/work?${new URLSearchParams({ agent })}`;
+
 const [PAGES, BELOW] = ["/pages", "/pages/"];
 /** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */
 const KEY = /^[^/?#%.\\][^/?#%\\]*(\/[^/?#%.\\][^/?#%\\]*)*$/;

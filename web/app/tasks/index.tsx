@@ -6,5 +6,6 @@ export { dayName, mayMove, whereIs } from "./people.ts";
 export { TaskWindow } from "./window.tsx";
 export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
+export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "./says.ts";
 export { Tasks } from "./tasks.tsx";
 export { TasksHere } from "./here.tsx";

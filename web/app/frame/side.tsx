@@ -11,6 +11,7 @@ import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
+import { SideAgents } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
@@ -69,6 +70,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           </PlaceMenu>
           <h2>Team</h2>
           <Team to="/people" name="Members" look={LOOKS.people} />
+          <SideAgents />
           <Team to="/tasks" name="Tasks" look={LOOKS.tasks} />
           <Team to="/journal" name="Journal" look={LOOKS.journal} />
         </div>

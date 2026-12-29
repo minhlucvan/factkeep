@@ -28,7 +28,7 @@ const TODAY = new Part(() => import("./today/index.tsx"));
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
@@ -49,7 +49,8 @@ function drawn({ path, query }: Place): ReactNode {
   // A task has no page before it is made. An address of before still leads to where one makes it.
   if (path === "/tasks" || path === "/new") return <Later part={REST}>{({ Tasks }) => <Tasks query={path === "/new" ? new URLSearchParams() : query} />}</Later>;
   if (path.startsWith("/t/")) return <Later part={REST}>{({ OneTask }) => <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />}</Later>;
-  if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} />}</Later>;
+  if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} query={query} />}</Later>;
+  if (path.startsWith("/plugins/")) return <Later part={AGENTS}>{({ Brought }) => <Brought key={path} address={path} />}</Later>;
   if (path === "/start") return <Later part={SPACE}>{({ Start }) => <Start />}</Later>;
   if (path.startsWith("/w/")) return <Later part={THING}>{({ Thing }) => <Thing key={path} name={path.slice("/w/".length)} query={query} />}</Later>;
   return <Nothing />;

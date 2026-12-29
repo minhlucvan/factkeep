@@ -44,6 +44,8 @@ One word for each thing, in code, specs and talk.
 | Bundle | A folder with a `plugin.toml` and its tools and triggers. It is an artifact, so a person approves each version | package |
 | Trigger | What makes a tool of its bundle answer by itself: a change, an approval or a time of day | hook, automation |
 | Runner | The program that answers questions to tools on the computer of a person who allows it | worker, executor |
+| Harness | A program from a bundle that runs an agent in a container | engine, runtime |
+| Proxy | The only way out for an agent in a container. It adds the keys, holds the hosts and counts the tokens | gateway |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Connector | A plugin that fills a folder from a source | sync, importer |
@@ -61,6 +63,8 @@ One word for each thing, in code, specs and talk.
 | Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
 | Tip | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, playbook, note |
 | Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome | workflow, team play, routine |
+| Message | Words of a person to an agent that a harness runs, or Stop, with what became of it | chat, prompt |
+| Live work | What an agent in a container does right now. A server holds it in memory and never stores it | log, trace |
 | Suggestion | Other words for a page, which one agent tries in its own work while the page stays as it is. A person decides whether they count for everybody | proposal, experiment, test |
 | Result of a suggestion | A page or a draft that the agent made with the words of its suggestion. A person judges it as always | trial run, sample |
 | Run | One use of a playbook in one scope | instance, process |

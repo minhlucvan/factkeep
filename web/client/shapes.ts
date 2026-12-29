@@ -891,6 +891,23 @@ export type KindAtSide = { key: string; name: string; icon?: string; color?: str
 /** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
 export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };
 
+/** `GET /v1/bundle/pages`: the pages that approved plugins bring. `shows` is a part of this app. */
+export type BundlePages = { pages: { bundle: string; name: string; title: string; shows: "agents" }[]; complete: boolean; upto: Commit };
+
+/** Why an agent takes no work. If it has not `arrived`, the agent may still work. */
+export type Halt = { off?: boolean; by: string; at: string; why?: string; arrived: boolean };
+/** What an agent used today, and its limits, which are set at its computer. */
+export type Uses = { tokens: number; tokens_per_day: number; spent?: boolean; minutes: number; starts_per_day: number; processors: number; memory_mb: number; disk_mb: number; hosts?: string[] };
+/** `GET /v1/work`: what an agent does right now. The server holds it in memory, and forgets it when it starts anew. */
+export type Work = { runs: boolean; at?: string; told_at?: string; steps: { id: string; what: string; is: "runs" | "done" | "failed" }[]; uses?: Uses; computer?: string };
+/** `GET /v1/bundle/agents`: the agents that a plugin runs. */
+export type HarnessAgents = { bundle: string; agents: { agent: string; halted?: Halt; heard_at?: string; work: Work }[] };
+
+export type Saying = { words: { text: string; now?: boolean } } | { stop: { why?: string } } | { go_on: Record<string, never> } | { off: Record<string, never> } | { on: Record<string, never> };
+export type Heard = { waits: Record<string, never> } | { given: { at: string } } | { done: { at: string; text?: string } } | { lost: { at: string; why: string } };
+export type MessageLine = PageAt & { says: Saying; by: string; at: string; state: Heard };
+/** `GET /v1/messages`: the talk with one agent, the newest hundred, the oldest of them first. */
+export type Messages = { agent: string; halted?: Halt; messages: MessageLine[]; more?: boolean; heard_at?: string; quiet?: boolean };
 /** One tool of a plugin: what it answers, and the places whose pages it gets. */
 export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
 /** When a plugin asks by itself: each day at `at` in UTC, or when something in `scope` changed or got its yes. */

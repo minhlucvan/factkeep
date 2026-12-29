@@ -34,12 +34,22 @@ two_rules_feed_each_other::memory: the work on the first task sets off nothing: 
 two_rules_feed_each_other::sqlite: the same
 ```
 
+The name of a kind could hold an order, and it stood unquoted in the task. Before the fix, for both stores:
+
+```text
+words_of_others_are_quoted: Order again / It comes from “When Stock falls below 100, order again”, which the kind Variety
+/ ## Who you are
+```
+
+`a_stopped_agent_gets_the_task_and_stays_stopped` was green at once: the runner asks whether an agent is stopped, and no task
+changes that.
+
 ## Green
 
 - `cargo test -p factkeep-core --lib`: 380 passed
 - `cargo test -p factkeep-team --test kind_rules`: 32 passed, 16 ignored (a vault)
 
-- Core and team after it, all tests: 1,985 passed, 725 ignored (most of them for a vault)
+- All small crates, joined with DeepAgent: 2,523 passed, 766 ignored (most of them for a vault)
 - Web: 762 passed. In the browser, with the server before these rules: only the map, the tab of what a kind has and the phone
   were looked at, not a rule that waits or works
 

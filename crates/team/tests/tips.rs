@@ -33,6 +33,8 @@ over_both! {
     a_plain_fact_hides_no_tip
     one_that_cannot_help_stops_nobody
     the_list_says_who_used_it
+    a_person_writes_for_one_agent
+    no_agent_writes_for_another
 }
 
 fn learned(name: &str, saw: Option<u64>, when: &str) -> Made {
@@ -468,4 +470,30 @@ fn one_that_cannot_help_stops_nobody<S: Store>(world: World<S>) {
     world.put(HERE, factkeep_contract::Fact::new(5, Kind::Observed, Status::Supported));
     assert_eq!(came(&claim(&world, &agent("writer"), "a")), []);
     assert!(list(&world.team, &ana()).is_empty());
+}
+
+const FOR_WRITER: &str = "agents/writer/tips/a";
+
+/// Scenario: bundle-pages: Knowledge from a person
+fn a_person_writes_for_one_agent<S: Store>(world: World<S>) {
+    learn(&world, &ana(), vec![learned(FOR_WRITER, None, "Always")]);
+    assert_eq!(came(&claim(&world, &agent("writer"), "a")), [(FOR_WRITER, 1, false)]);
+    let elsewhere = world.assign(vec![NewTask { scope: Some(key("stock")), ..new("b") }]).remove(0);
+    let elsewhere = world.claim_named(&agent("writer"), &elsewhere).unwrap();
+    assert_eq!(came(&elsewhere), [(FOR_WRITER, 1, false)], "it comes in any scope");
+    assert_eq!(came(&claim(&world, &agent("reader"), "c")), []);
+    assert_eq!(came(&claim(&world, &agent("writers"), "d")), [], "a longer name is another agent");
+    world.judge(FOR_WRITER, 1, Act::Refuse);
+    assert_eq!(came(&claim(&world, &agent("writer"), "e")), [], "a no ends it");
+}
+
+/// Scenario: bundle-pages: Knowledge from another agent
+fn no_agent_writes_for_another<S: Store>(world: World<S>) {
+    let before = world.last();
+    let push = Push { artifacts: vec![learned(FOR_WRITER, None, "Always")], ..nothing(None) };
+    let refused = world.push(&agent("reader"), &push).unwrap_err().to_string();
+    assert!(refused.contains("agents/writer") && refused.contains("person"), "{refused}");
+    assert_eq!(world.last(), before);
+    learn(&world, &agent("writer"), vec![learned(FOR_WRITER, None, "Always")]);
+    assert_eq!(came(&claim(&world, &agent("writer"), "a")), [(FOR_WRITER, 1, false)], "its own it may");
 }

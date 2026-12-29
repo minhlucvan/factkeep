@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,11 +15,12 @@ use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, Answer, Ask, AskBrief, Assign, Assigned, BeginThread, BeginTry, Board,
     BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, Changes, ClaimAsk, Claimed, DecideTry, Decided,
-    DropBrief, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox, PauseMandate, PlaybookLine,
-    PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply, ReplyInThread, ResumeMandate, Role,
-    RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start, Started, Stop, SuggestPages, TakeBack,
-    Thread, Threads, ThreadsAsk, TipList, TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk,
-    Triggered, TryMandate, TryShown, TurnThread, UndoMandate, Undone, Who, WithdrawTry, WriteBrief,
+    DropBrief, GiveUp, HearMessage, Held, Inbox, Judge, Line, MandateList, Messages, MessagesAsk, NameResult,
+    Outbox, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
+    ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start,
+    Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads, ThreadsAsk, TipList, TipsAsk, TookBack,
+    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, TurnThread, UndoMandate,
+    Undone, Who, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version, folder_of};
@@ -601,6 +602,80 @@ impl Office {
                 found.reverse();
                 return Ok((found, upto));
             }
+        }
+    }
+
+    /// The tasks that are ready for one of these agents and ask no tool, the oldest first.
+    pub fn tasks_for(&self, agents: &BTreeSet<Key>) -> Answered<Vec<(Key, Key)>> {
+        let mut found = Vec::new();
+        if agents.is_empty() {
+            return Ok(found);
+        }
+        let mut ask = BoardAsk { stage: Some(Stage::Ready), limit: Some(200), ..BoardAsk::default() };
+        loop {
+            let board: Board = match &self.side {
+                Side::Here { team, who, .. } => {
+                    block_on(team.board(who, &ask)).map_err(|error| refused(&error))?
+                }
+                Side::There(client) => client.ask("/v1/team/board", &ask)?,
+            };
+            found.extend(board.lines.into_iter().filter_map(|BoardLine { line, .. }| {
+                let agent = line.agent.filter(|agent| agents.contains(agent) && line.question.is_none())?;
+                // One that did another step of the same run may not do this one.
+                (!line.not_for.iter().any(|name| name == agent.as_str())).then_some((line.key, agent))
+            }));
+            ask.after = board.next;
+            if ask.after.is_none() {
+                found.reverse();
+                return Ok(found);
+            }
+        }
+    }
+
+    /// Says something to an agent that a harness runs.
+    pub fn write_message(&self, ask: &WriteMessage) -> Answered<Dependency> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.write_message(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/message.write", ask),
+        }
+    }
+
+    pub fn hear_message(&self, ask: &HearMessage) -> Answered<Dependency> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.hear_message(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/message.hear", ask),
+        }
+    }
+
+    pub fn messages(&self, agent: &Key, open: bool) -> Answered<Messages> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                let ask = MessagesAsk { agent: agent.clone(), open };
+                block_on(team.messages(who, &ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.get(&format!("/v1/messages?agent={agent}&open={open}")),
+        }
+    }
+
+    /// Tells what this agent does right now. Without a server nobody could look.
+    pub fn tell_work(&self, told: &TellWork) -> Answered<()> {
+        match &self.side {
+            Side::Here { .. } => Ok(()),
+            Side::There(client) => client.tell::<_, Value>("/v1/do/work.tell", told).map(drop),
+        }
+    }
+
+    pub fn work(&self, agent: &Key) -> Answered<Work> {
+        match &self.side {
+            Side::Here { .. } => Err(refusal(
+                "invalid",
+                "only a server knows what an agent does right now, and this is a store on a disk".into(),
+            )),
+            Side::There(client) => client.get(&format!("/v1/work?agent={agent}")),
         }
     }
 

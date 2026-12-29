@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 
 use factkeep_app::fits_their_kinds;
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Record,
-    Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
+    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Message,
+    Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version,
+    Write, Wrote,
 };
 use factkeep_core::{
     Approval, NotNow, OnlyPeople, approval, artifacts, asks, asks_the_same, can, judged, verdicts,
@@ -52,6 +53,9 @@ pub(crate) fn only_through(key: &Key) -> String {
             "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person decides \
              about them with `factkeep suggestion yes`"
         );
+    }
+    if is_below(key, Message::SCOPE) {
+        return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
     }
     format!("`{key}` changes only when someone claims, pushes or answers")
 }

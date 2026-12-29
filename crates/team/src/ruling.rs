@@ -16,7 +16,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
-    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop,
+    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
 };
 use serde_json::{Value, json};
 
@@ -504,16 +504,12 @@ impl<S: Store> Team<S> {
             }
             None => ("", None, false),
         };
-        let from = format!(
-            "It comes from “{}”, which the kind {} says.",
-            works.sentence.words.trim(),
-            works.kept.name
-        );
-        let ends = if is_told { " It only tells you: move it to done when you have read it." } else { "" };
+        let ends = if is_told { "It only tells you: move it to done when you have read it.\n\n" } else { "" };
+        let from = quoted(&format!("{}: {}", works.kept.name, works.sentence.words));
         NewTask {
             name: "rule".into(),
             title: words.to_owned(),
-            goal: format!("{words}\n\n{from}{ends}"),
+            goal: format!("{words}\n\n{ends}It comes from what the kind of the page says:\n\n{from}"),
             agent,
             page: Some(case.record.key.clone()),
             inputs: vec![Input {
@@ -537,13 +533,11 @@ impl<S: Store> Team<S> {
     ) -> Result<(), Error> {
         let (of, words) = match stopped {
             Stop::Failures => {
-                let why: String = why.chars().filter(|c| !c.is_control()).take(TOLD).collect();
                 let of = mark.yes.as_ref().map(|yes| yes.at.to_string());
                 (
                     json!(["failures", of]),
                     format!(
-                        "its last {MOST_FAILURES} tasks were dropped. The last time: {why}. It does nothing more until you say \
-                     yes again"
+                        "its last {MOST_FAILURES} tasks were dropped. It does nothing more until you say yes again"
                     ),
                 )
             }
@@ -562,13 +556,19 @@ impl<S: Store> Team<S> {
                 ),
             ),
         };
+        let last = match stopped {
+            Stop::Failures => {
+                format!("\n\nThe last time:\n\n{}", quoted(&why.chars().take(TOLD).collect::<String>()))
+            }
+            Stop::Day | Stop::Depth => String::new(),
+        };
         let new = NewTask {
             name: "rule-stopped".into(),
             title: "A rule stopped".into(),
             goal: format!(
-                "“{}”, which the kind {} says, stopped: {words}. This only tells you: move it to done when you have read it.",
-                works.sentence.words.trim(),
-                works.kept.name
+                "A rule of a kind stopped: {words}. This only tells you: move it to done when you have read it.\n\n\
+                 What the kind says:\n\n{}{last}",
+                quoted(&format!("{}: {}", works.kept.name, works.sentence.words)),
             ),
             agent: Some(works.giver.name.clone()),
             reason: Some(works.reason(&of)),
@@ -650,6 +650,11 @@ impl Works<'_> {
     fn reason(&self, case: &Value) -> String {
         event_reason(&json!(["kind", self.kept.kind, self.sentence.id, case]))
     }
+}
+
+/// Words that nobody approved, or that others wrote, as one quoted line. So none of them can pass for the task itself.
+fn quoted(words: &str) -> String {
+    format!("> {}", words.split_whitespace().map(visible).collect::<Vec<_>>().join(" "))
 }
 
 /// Whoever said yes, with the right that this needed.

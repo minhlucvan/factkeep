@@ -60,6 +60,8 @@ const TOOLS = {
   quote: "M6 5v14M10 8h9M10 12h9M10 16h5",
   code: "M9 8l-4 4 4 4M15 8l4 4-4 4",
   line: "M4 12h16",
+  stop: "M7 7h10v10H7z",
+  cap: "M12 5L2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5M22 10v6",
   dots: "M5 12h.01M12 12h.01M19 12h.01",
   back: "M15 5l-7 7 7 7",
   forward: "M9 5l7 7-7 7",

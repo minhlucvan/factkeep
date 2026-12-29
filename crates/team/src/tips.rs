@@ -8,8 +8,8 @@ use factkeep_contract::{
 use factkeep_core::{FADES_AFTER, Fitting, MOST_TIPS, Outcome, fades, tip_places, version_for, words};
 
 use crate::Error;
-use crate::asking::count;
-use crate::index::{Index, Known, Seen};
+use crate::asking::{count, is_agent};
+use crate::index::{Index, Known, Seen, is_below};
 use crate::shapes::{Count, Doubt, Given, Reach, Role, TipLine, TipList, TipsAsk, Who};
 use crate::team::Team;
 
@@ -35,14 +35,22 @@ impl<S: Store> Team<S> {
         who: &Who,
         task: &Task,
     ) -> Result<(Vec<Given>, u32, Vec<Expected>), Error> {
-        let keys = self.index().books_in(&tip_places(task.scope.as_ref()));
+        // What lies in its own folder comes with each task, whatever its scope is.
+        let own = is_agent(who).then(|| Tip::place(Some(&who.name)));
+        let mut places = tip_places(task.scope.as_ref());
+        places.extend(own.clone().filter(|own| !places.contains(own)));
+        let keys = self.index().books_in(&places);
         let keys = self.read_books(keys).await?;
         let index = self.index();
         let wanted = words(&format!("{} {}", task.title, task.goal));
         let mut fitting = Vec::new();
         for key in keys {
             let Some((seen, known)) = index.known(&key) else { continue };
-            let is_own = |by: &Option<String>| by.as_deref() == Some(who.name.as_str());
+            let is_for_it = own.as_ref().is_some_and(|own| is_below(&key, own.as_str()));
+            let is_own = |by: &Option<String>| {
+                let by = by.as_deref().unwrap_or_default();
+                by == who.name.as_str() || is_for_it && by.starts_with("people/")
+            };
             let versions: Vec<_> =
                 known.books.iter().map(|(version, by, _)| (*version, is_own(by))).collect();
             let Some((version, approved)) = version_for(&versions, &known.said) else { continue };
@@ -162,6 +170,21 @@ impl<S: Store> Team<S> {
         // What was read before, and cannot be read now, must not be taken for the truth.
         self.index().forget_read(&lost);
         Ok(lost)
+    }
+}
+
+/// Refuses knowledge that an agent writes into the folder of another one, which would get it without a yes.
+pub(crate) fn no_tip_for_another(who: &Who, key: &Key) -> Result<(), Error> {
+    let folder = key.as_str().strip_suffix(key.as_str().rsplit('/').next().unwrap_or_default());
+    let agent = folder.and_then(|folder| folder.strip_suffix("/tips/"));
+    match agent {
+        Some(agent) if is_agent(who) && agent.starts_with("agents/") && agent != who.name.as_str() => {
+            Err(Error::Invalid(format!(
+                "`{key}` lies in the folder of `{agent}`, and only that agent and people write there: write what you \
+                 learned below the scope of your task, and suggest to a person that `{agent}` gets it"
+            )))
+        }
+        _ => Ok(()),
     }
 }
 

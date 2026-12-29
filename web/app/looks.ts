@@ -78,6 +78,9 @@ export const LOOKS = {
   mandate: { sign: "seal", tone: "yellow" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
+  skills: { sign: "bulb", tone: "yellow" },
+  knowledge: { sign: "cap", tone: "blue" },
+  drafts: { sign: "doc", tone: "grey" },
   plugin: { sign: "plug", tone: "orange" },
 } as const satisfies Record<string, Look>;
 

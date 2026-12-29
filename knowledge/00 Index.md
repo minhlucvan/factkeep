@@ -60,6 +60,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
+- [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
@@ -130,6 +131,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/make-the-frame-people-can-use/proposal|make-the-frame-people-can-use]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
+- [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
+- [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
