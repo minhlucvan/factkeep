@@ -44,6 +44,10 @@ A change MUST name the version that was read. If there is a newer one, nothing S
 - **WHEN** a person wrote another price, took a line out and gave the page a new title
 - **THEN** the answer names each line with the old and the new words, and the new title
 
+#### Scenario: A title with a line break
+- **WHEN** a title or the name of a file holds a line break, or a letter that turns the text around
+- **THEN** a refusal shows it written out on one line, so that no page can write a line of its own there
+
 #### Scenario: What a person changed in an Office file
 - **WHEN** a person changed a cell, and a formula has another result because of it
 - **THEN** the answer names the cell first and the formula last. In a Word file, a new first paragraph does not make all others look changed
@@ -78,7 +82,7 @@ A document or an edit in which something looks like a key or a password MUST be 
 
 #### Scenario: A person decides about a file that nobody can look into
 - **WHEN** a person who may approve opens such a folder
-- **THEN** one line where the person says yes names both files. Whoever may not approve is not asked to look
+- **THEN** one quiet line right above what the yes means names both files, on the page and in Today, until the yes is given. Whoever may not approve is not asked to look
 
 ### Requirement: Office files leave a folder only with a yes that says so
 A folder that is kept in step SHALL hold Office files back unless its rule says that they come in, and a person approved that version. One with a key, with macros, or with a part that nobody can look into SHALL stay in the folder under every rule. A page SHALL never write an Office file.
@@ -175,6 +179,11 @@ A new document without a task SHALL say what it rests on, or that it rests on no
 #### Scenario: Nothing is said
 - **WHEN** an agent puts in a report and names no source
 - **THEN** it is refused, and the answer says how to name one or none
+
+#### Scenario: A source that moved
+- **WHEN** a source moved, and the push names it by its old address, with or without its version, for a task or not
+- **THEN** the document rests on the page at its address of now, and once, also if the task gave the same page
+- **AND** if the task gave it, another page stands there now and no version is named, the push is refused and asks which one is meant
 
 ### Requirement: A person can put a file in
 A person who may write there SHALL be able to put a file in with the browser.

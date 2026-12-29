@@ -15,6 +15,7 @@ import { whatIsShown } from "../deciding.tsx";
 import { useNewPage } from "../new-page.tsx";
 import { threadsOf, useTalk } from "../page/index.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
+import { UnsearchedIn } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { calledAs, daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
 import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing } from "./going.ts";
@@ -462,6 +463,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dt>Touches</dt>
           <dd>No other page rests on these.</dd>
         </dl>
+        {chosen.map((one) => <UnsearchedIn key={one.key} one={one} />)}
         <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
@@ -572,6 +574,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <Changes one={value} />
         </Whole>
         <Why one={value} />
+        <UnsearchedIn one={value} />
         {!value.trashed && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>

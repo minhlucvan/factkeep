@@ -295,7 +295,7 @@ fn a_check_asks_only_its_own_page() {
 fn a_kind_that_was_wrong_before_can_still_be_changed() {
     let (variety, batch) = (key("types/variety"), key("types/batch"));
     let kept = json!({"id": "v-6", "name": "Kept", "field": "kept", "from": kept(json!({}))});
-    let was = varieties(&[kept.clone()]);
+    let was = varieties(std::slice::from_ref(&kept));
     fn kind<'a>(key: &'a Key, called: &'a str, properties: &'a [Property]) -> KindOf<'a> {
         KindOf { key, called, properties, checks: &[] }
     }

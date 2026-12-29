@@ -96,19 +96,24 @@ impl<S: Store> Team<S> {
         let index = self.index();
         let task = held.and_then(|record| Some((Task::read(&record.fact)?, record.commit)));
         let task = task.map(|(task, commit)| (index.task_now(task.clone(), commit), task));
+        // The task speaks of the page that left this address, so nobody can tell which of the two is meant.
+        let is_clear = |key: &Key| match &task {
+            Some((now, then)) if index.newest(key).is_some() && names(then, key) && !names(now, key) => {
+                Err(Error::Invalid(format!(
+                    "the page that this task is about left `{key}`, and another one stands there now: nothing was \
+                     written. Read the task again, and name the page that you mean by its address of now"
+                )))
+            }
+            _ => Ok(()),
+        };
         let now = |key: &Key| -> Result<Key, Error> {
-            if let Some((now, then)) = &task {
+            if let Some((now, _)) = &task {
                 let is_place = |draft: &Drafted| draft.stands.is_none() && draft.place == *key;
                 if now.drafts.iter().any(is_place) {
                     return Ok(key.clone());
                 }
-                if index.newest(key).is_some() && names(then, key) && !names(now, key) {
-                    return Err(Error::Invalid(format!(
-                        "the page that this task is about left `{key}`, and another one stands there now: nothing was \
-                         written. Read the task again, and name the page that you mean by its address of now"
-                    )));
-                }
             }
+            is_clear(key)?;
             match index.went(key) {
                 None => Ok(key.clone()),
                 Some(to) if task.as_ref().is_some_and(|(now, _)| names(now, to)) => Ok(to.clone()),
@@ -131,16 +136,18 @@ impl<S: Store> Team<S> {
             *used = index.names.link(used);
         }
         let named = std::mem::take(&mut push.rests_on).into_iter();
-        // A source without a version is what stands at that address now. One with a version can have moved since.
-        let source = |input: Input| match input.version {
-            Some(version) => {
-                let link = index.names.link(&Dependency::new(input.key, version));
-                Input { key: link.key, ..input }
-            }
-            None => input,
+        // Each source at its address of now. Only a version tells which page is meant if another one stands there.
+        let source = |input: Input| -> Result<Input, Error> {
+            let key = if let Some(version) = input.version {
+                index.names.link(&Dependency::new(input.key, version)).key
+            } else {
+                is_clear(&input.key)?;
+                index.went(&input.key).cloned().unwrap_or(input.key)
+            };
+            Ok(Input { key, ..input })
         };
         push.rests_on = named
-            .map(|(key, on)| Ok((now(&key)?, on.into_iter().map(source).collect())))
+            .map(|(key, on)| Ok((now(&key)?, on.into_iter().map(source).collect::<Result<_, Error>>()?)))
             .collect::<Result<_, Error>>()?;
         let stays = std::mem::take(&mut push.stays).into_iter();
         push.stays = stays.map(|(key, why)| Ok((now(&key)?, why))).collect::<Result<_, Error>>()?;

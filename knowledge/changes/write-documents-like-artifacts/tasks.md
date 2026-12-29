@@ -13,3 +13,5 @@
 - [ ] 2.4 Putting a file in with the browser
 - [ ] 3.1 Ten jobs, done by the same agent with our calls and with Claude artifacts: a report, five edits, a page of three files, a workbook, a conflict. Count right results, calls and tokens. The owner allows the cost first
 - [ ] 3.2 Everything. Test: `cargo xtask verify`
+
+An idea for later, not planned: `--rests-on KEY` for `factkeep artifact put`.
