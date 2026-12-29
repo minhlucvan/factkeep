@@ -36,16 +36,33 @@ pnpm test frame/places, for the kinds: 1 failed, `/kinds` was no place and a kin
 
 `changeInShort` and `isElsewhere` in `today/going.ts` got their tests after the code.
 
+The addresses of before, and what is stored:
+
+```text
+vitest app/questions.test.ts app/thing   Error: Cannot find module './rules.ts'
+                                         expected undefined to be '/today'
+```
+
 For the tests of part 1 no red run was kept: they were written beside the code.
 
 ## Green
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 120 passed (120), Tests 703 passed (703)
+pnpm test    Test Files 122 passed (122), Tests 712 passed (712)
 ```
 
+In the browser, with the demo space and the server of 0.1, and with a small program before it that gives the new app at every
+address: `/`, `/?state=ready`, `/trash`, `/plugins`, `/artifacts`, `/start`, `/settings`, `/w/` of a handbook, a folder, a value,
+a page and nothing, two versions side by side, an older version, a yes to a value, and the folder on a dark phone.
+The first load was 161,191 bytes of 200,000.
+
 ## Not run
+
+- The Rust part of this step: one app at every address, the page for an address that leads nowhere, and values by their words.
+  It is written with its tests and was not compiled yet.
+- The walks in `walk.js`, `mandates.rs` and `frame.rs` that wait for the pages of before. Those pages are gone, so they will fail
+  until they are written anew.
 
 - `cargo xtask verify`, and the walks in the browser. They still expect the names of before.
 - A plugin in the running app: the space that was looked at has none.
