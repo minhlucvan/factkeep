@@ -117,7 +117,8 @@ function Kept({ page }: { page: Page }) {
   const folder = lastPart(page.from_file!.folder);
   const now = Date.now();
   const isWrong = round !== undefined && stepOf(round, folder, now).next !== undefined && (round.is === "apart" || now - Date.parse(round.at) > DAY);
-  const says = !isWrong ? `Saved in the folder ${folder}` : round.is !== "apart" ? <>The folder {folder} was last looked at <When at={round.at} /></> : "Not the same as its file";
+  const well = round?.is === "kept_back" ? `The folder ${folder} keeps the approved text` : round?.is === "not_approved" ? `The folder ${folder} has a text that nobody approved` : `Saved in the folder ${folder}`;
+  const says = !isWrong ? well : round.is !== "apart" ? <>The folder {folder} was last looked at <When at={round.at} /></> : "Not the same as its file";
   return (
     <Small
       name="Its file"

@@ -49,6 +49,41 @@ Three passed before too, and they should: a person who goes back to the approved
 
 Two then failed for a wrong reason. The test moved a page without its decision, and a server refuses that. Now it moves both.
 
+### Stopped rounds and any order of changes, from 1.8
+
+`whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in` plays people and an agent at random on two computers with one space, and stops rounds at random calls. After each step it looks for three things: a waiting word in a file, a typed word that is nowhere any more, and a typed word that left its file without a yes. It found no fault in the program, so the program was broken on purpose:
+
+```text
+each file follows the newest version:    s1t1 waits, and it is in a on computer 0
+a typed text counts as the program's:    seed 2, turn 32: a word left its file without a yes
+```
+
+A longer run found one thing beside these rules. While a round asks whether many files may go, 0.2.0 called the files that are gone in step. Now such a page would even say that its file has the approved text.
+
+```text
+$ cargo test -p factkeep-sync --test round files_that_are_gone_have_no_text
+  left: (Some(30), 5)
+ right: (Some(30), 35)
+```
+
+### What the server and the command say, from 1.9
+
+```text
+$ cargo test -p factkeep --test server folders::in_step
+a_page_says_that_its_file_has_the_approved_text: left: "same", right: "kept_back"
+the_command_and_the_page_say_what_the_file_has: left: (Null, Null, []), right: the two pages
+all_three_lists_together_name_no_more_than_a_thousand: 1,001 pages were taken
+test result: FAILED. 12 passed; 3 failed
+```
+
+### The words on the page, from 1.10
+
+```text
+$ vitest run --root web app/folder/lives.test.tsx app/page/state.test.tsx
+a page with a change that waits says which text its file has: expected 'in step'
+a page from a folder says only its folder: expected 'Saved in t…' to contain 'The folder larkmoor keeps the approve…'
+```
+
 ## Green
 
 ### One rule for what is approved, from 1.2

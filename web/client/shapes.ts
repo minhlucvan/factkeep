@@ -94,8 +94,10 @@ export type Ruled = {
   also?: { mandate: { key: string; version: number }; stopped: { why: string } }[];
 };
 
-/** Whether a page was the same as its file when a round of its folder ended. `silent`: that is more than an hour ago. */
-export type PageRound = { at: string; is: "same" | "apart" | "changed"; silent?: true };
+/** Whether a page was the same as its file when a round of its folder ended. `silent`: that is more than an hour ago.
+ * `kept_back`: the file has the approved text, and this page a newer one without a yes. `not_approved`: a person typed a
+ * text into the file, and nobody approved it. */
+export type PageRound = { at: string; is: "same" | "kept_back" | "not_approved" | "apart" | "changed"; silent?: true };
 /** Who locked a page, and when. The server refuses nothing for it. */
 export type LockedPage = { key: string; by: Author; at: string };
 /** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
