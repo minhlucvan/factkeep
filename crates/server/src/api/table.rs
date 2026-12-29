@@ -15,17 +15,20 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
-    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
-    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
-    LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace, MovedPlace, NameResult, PageAt, PageSteps,
-    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried,
-    Query, ReadFrom, ReadSteps, Reply, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory,
-    RunsAsk, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
-    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TrashPlace,
-    TriggerAsk, Triggered, TryMandate, TurnPage, TurnedPlace, Under, UndoMandate, Undone, Way, WayAsk,
-    WithdrawTry,
+    AcceptedAsk, AddResult, AgentLine, Answer, Ask, AskBrief, AskForMandate, AskPage, AskedForMandate,
+    AskedPage, Assign, Assigned, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, ChangeBrief,
+    ChangeCollection, ChangeMandate, ChangeTask, ChangedCollection, ChangedMandate, ChangedTask, ClaimAsk,
+    CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage,
+    DropBrief, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer,
+    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, MovePlace, MoveTask, MovedPlace, MovedTask,
+    MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate,
+    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, Queried,
+    Query, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList,
+    RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty,
+    SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack,
+    Thread, Threads, ThreadsAsk, TipsAsk, TookBack, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate,
+    TurnPage, TurnThread, TurnedPlace, Under, UndoMandate, Undone, Waiting, WaitingAsk, WasPutAside, Way,
+    WayAsk, WithdrawTry, WriteBrief,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -399,6 +402,30 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read("/v1/tasks", "tasks", "Lists tasks, the newest first.", || get(read_lists::tasks))
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<BriefAsk>),
+        gives: json::<BriefShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read("/v1/brief", "brief", "Gives a brief with its pages, by any of its tasks.", || {
+            get(read_work::brief)
+        })
+    },
+    Route {
+        gives: json::<Briefs>(),
+        ..Route::read("/v1/briefs", "briefs", "Lists your briefs whose pages are not chosen yet.", || {
+            get(read_work::briefs)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<MyTasksAsk>),
+        gives: json::<MyTasks>(),
+        ..Route::read(
+            "/v1/my-tasks",
+            "my_tasks",
+            "Gives your own tasks: this week, later, done, and what you asked others for.",
+            || get(read_work::my_tasks),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<TaskAsk>),
         gives: json::<read_work::TaskStory>(),
         refuses: &[(404, "not_found")],
@@ -583,6 +610,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<ThreadsAsk>),
+        gives: json::<Threads>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/threads",
+            "page_threads",
+            "Lists what people and agents say about a page, thread by thread.",
+            || get(read_work::threads),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::PageAsk>),
         gives: json::<pages::PageRead>(),
         refuses: &[(404, "not_found"), (404, "unknown_name")],
@@ -711,6 +749,29 @@ pub(crate) const ROUTES: &[Route] = &[
             "today",
             "Gives what a person has to look at. Only a person can ask.",
             || get(read_lists::today),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<DayAsk>),
+        gives: json::<PastDay>(),
+        ..Route::read(
+            "/v1/today/past",
+            "today_past",
+            "Gives what you decided and finished on a day that is over, and what mandates accepted then.",
+            || get(read_work::past_day),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        asks: Some(SchemaGenerator::subschema_for::<WaitingAsk>),
+        gives: json::<Waiting>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/today/one",
+            "today_one",
+            "Gives what a yes to one thing would change, why it was made, and what rests on it.",
+            || get(read_work::today_one),
         )
     },
     Route {
@@ -856,6 +917,29 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_decide",
             "Says yes or no to one version of a page. A yes to a draft puts it in its place.",
             || post(actions::pages::decide),
+        )
+    },
+    Route {
+        takes: json::<PutAside>(),
+        gives: json::<Did<WasPutAside>>(),
+        ..Route::action(
+            "/v1/do/today.later",
+            "today_later",
+            "Puts something that waits for you aside until a day, for you alone.",
+            || post(actions::people::later),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<TakeBack>(),
+        gives: json::<Did<TookBack>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.take_back",
+            "page_take_back",
+            "Takes back your own yes or no, while nothing has followed from it.",
+            || post(actions::pages::take_back),
         )
     },
     Route {
@@ -1266,6 +1350,114 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<BeginThread>(),
+        gives: json::<Did<SaidInThread>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/thread.begin",
+            "thread_begin",
+            "Says something about a page or marked words on it. To name an agent asks it.",
+            || post(actions::threads::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ReplyInThread>(),
+        gives: json::<Did<SaidInThread>>(),
+        refuses: PAGE,
+        ..Route::action("/v1/do/thread.reply", "thread_reply", "Goes on with a thread.", || {
+            post(actions::threads::reply)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::ResolveThread),
+        takes: json::<TurnThread>(),
+        gives: json::<Did<Thread>>(),
+        refuses: PAGE,
+        ..Route::action("/v1/do/thread.resolve", "thread_resolve", "Resolves a thread.", || {
+            post(actions::threads::resolve)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::ResolveThread),
+        takes: json::<TurnThread>(),
+        gives: json::<Did<Thread>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/thread.open_again",
+            "thread_open_again",
+            "Opens a resolved thread again.",
+            || post(actions::threads::open_again),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::GiveBrief),
+        takes: json::<AskBrief>(),
+        gives: json::<Did<BriefShown>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/brief.ask",
+            "brief_ask",
+            "Asks an agent which pages it would write. Nothing is written yet.",
+            || post(actions::briefs::ask),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SuggestPages>(),
+        gives: json::<Did<BriefShown>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/brief.suggest",
+            "brief_suggest",
+            "Suggests the pages of a brief, and ends its claim. Only the agent that holds it.",
+            || post(actions::briefs::suggest),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::GiveBrief),
+        takes: json::<ChangeBrief>(),
+        gives: json::<Did<BriefShown>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/brief.change",
+            "brief_change",
+            "Says a brief in other words, and asks for the pages again.",
+            || post(actions::briefs::change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::GiveBrief),
+        takes: json::<WriteBrief>(),
+        gives: json::<Did<BriefShown>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/brief.write",
+            "brief_write",
+            "Lets the agent write the chosen pages, each as a draft.",
+            || post(actions::briefs::write),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::GiveBrief),
+        takes: json::<DropBrief>(),
+        gives: json::<Did<BriefShown>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/brief.drop",
+            "brief_drop",
+            "Takes a brief away, with the work that came from it.",
+            || post(actions::briefs::drop),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<BeginTry>(),
         gives: json::<Did<Dependency>>(),
         refuses: TRY,
@@ -1382,6 +1574,54 @@ pub(crate) const ROUTES: &[Route] = &[
             "task_answer",
             "Answers such a question, or drops the task.",
             || post(work::answer),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::MoveTask),
+        takes: json::<MoveTask>(),
+        gives: json::<Did<MovedTask>>(),
+        ..Route::action(
+            "/v1/do/task.move",
+            "task_move",
+            "Begins, finishes, opens again or drops a task by hand.",
+            || post(work::move_task),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::MoveTask),
+        takes: json::<ChangeTask>(),
+        gives: json::<Did<ChangedTask>>(),
+        ..Route::action(
+            "/v1/do/task.change",
+            "task_change",
+            "Changes what a task asks for, whom it is for, until when, or where it stands.",
+            || post(work::change_task),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::MoveTask),
+        takes: json::<OpenTask>(),
+        gives: json::<Did<OpenedTask>>(),
+        ..Route::action(
+            "/v1/do/task.open_page",
+            "task_open_page",
+            "Makes a page of a task, or gives the one that it has.",
+            || post(work::open_task),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::MoveTask),
+        takes: json::<AddResult>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.add_result",
+            "task_add_result",
+            "Says that a page came out of a task that a person does.",
+            || post(work::add_result),
         )
     },
     Route {

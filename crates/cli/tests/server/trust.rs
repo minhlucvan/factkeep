@@ -195,6 +195,21 @@ fn the_rules_that_the_server_holds_are_in_the_list() {
             "deciding who is in the team",
         ),
         ("/v1/do/task.answer", json!({"task": "a"}), "answering for a task"),
+        (
+            "/v1/do/task.move",
+            json!({"task": "sys/tasks/a", "saw": 1, "to": "done"}),
+            "moving or changing a task by hand",
+        ),
+        (
+            "/v1/do/thread.resolve",
+            json!({"thread": "sys/reviews/a/c1"}),
+            "resolving a thread, or opening it again",
+        ),
+        (
+            "/v1/do/brief.ask",
+            json!({"text": "a", "place": "a", "for": "agents/scout"}),
+            "giving a brief, or choosing which of its pages are written",
+        ),
         ("/v1/do/run.skip", json!({"run": "a"}), "skipping a step"),
         ("/v1/do/run.stop", json!({"run": "a"}), "stopping a run"),
         ("/v1/do/mandate.pause", json!({}), "pausing a mandate"),

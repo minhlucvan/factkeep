@@ -85,6 +85,11 @@ impl Caller {
         true
     }
 
+    /// Refuses what this reader may not see, in the same words as what does not exist.
+    pub(crate) fn must_see(&self, key: &Key) -> Result<(), Refused> {
+        if self.may_see(key) { Ok(()) } else { Err(factkeep_team::Error::NotFound(key.clone()).into()) }
+    }
+
     /// Does work that may block. The key must still be good, now that the whole request is here.
     ///
     /// The work keeps its places until it is done, even if the client has left, so nobody can start more than a key

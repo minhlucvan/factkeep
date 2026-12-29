@@ -53,6 +53,9 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         /// What was done, or what is left
         #[arg(long, default_value = "", hide_default_value = true)]
         note: String,
+        /// The version of the task that the work follows, if a person changed it since the claim
+        #[arg(long)]
+        words: Option<u64>,
         /// Show what would be sent, but send nothing
         #[arg(long = "dry-run")]
         dry: bool,
@@ -167,6 +170,25 @@ A person approves one with `approve`, and then every agent gets it. Until then o
     Suggestion {
         #[command(subcommand)]
         command: SuggestionCommand,
+    },
+    /// Say what you need, let an agent suggest the pages, choose them, and let it write the drafts
+    Brief {
+        #[command(subcommand)]
+        command: BriefCommand,
+    },
+    /// Talk about a page: one thread for comments and for questions to agents
+    Thread {
+        #[command(subcommand)]
+        command: ThreadCommand,
+    },
+    /// Take back your own yes or no, while nothing has followed from it. Only for a person who may approve
+    #[command(after_help = "Example: factkeep take-back reports/weekly --decision 2")]
+    TakeBack {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// The version of the decision, as `factkeep approve` gave it with --json
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        decision: Version,
     },
     /// Approve a kind of change ahead of time: see each mandate, try one, stop it, and take back what it did
     Mandate {
@@ -427,6 +449,125 @@ The nearest playbook with this name is used: that of the scope, or of the next o
         run: Key,
         /// The reason, which everyone can read
         why: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BriefCommand {
+    /// Ask an agent which pages it would write. Nothing is written yet. Only for a person
+    #[command(after_help = "\
+Example: factkeep brief ask shop/porto 'We open a shop in Porto. I need all that the team must know.' --for agents/writer")]
+    Ask {
+        /// The page below which all of them come
+        #[arg(value_parser = Key::parse)]
+        place: Key,
+        /// What you need, in your words
+        text: String,
+        #[arg(long = "for", value_name = "AGENT", value_parser = Key::parse)]
+        agent: Key,
+    },
+    /// Show how far a brief is, and its pages
+    #[command(after_help = "Example: factkeep brief show sys/tasks/2026-12-26-1f0c/brief")]
+    Show {
+        #[arg(value_parser = Key::parse)]
+        brief: Key,
+    },
+    /// Suggest the pages of a brief that you hold, which ends your claim. Only for the agent
+    #[command(after_help = "\
+Example: factkeep brief suggest scratch/pages.json --note 'The rent is a guess'
+The file holds [{\"key\": \"shop/porto/plan\", \"title\": \"Plan\", \"about\": \"Who does what\"}].")]
+    Suggest {
+        /// The list as JSON, or - for standard input
+        file: PathBuf,
+        /// What a person should know about them
+        #[arg(long, default_value = "")]
+        note: String,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Say it in other words, and ask for the pages again. Only for whoever asked
+    #[command(after_help = "\
+Example: factkeep brief change sys/tasks/2026-12-26-1f0c/brief 'Only the rent.' --saw 3")]
+    Change {
+        #[arg(value_parser = Key::parse)]
+        brief: Key,
+        text: String,
+        /// The version you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+    },
+    /// Let the agent write the pages, each as a draft. Only for whoever asked
+    #[command(after_help = "\
+Example: factkeep brief write sys/tasks/2026-12-26-1f0c/brief --saw 3 --pages pages.json")]
+    Write {
+        #[arg(value_parser = Key::parse)]
+        brief: Key,
+        /// The version you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The pages that you want, as JSON. Without it, those that the agent suggested
+        #[arg(long, value_name = "FILE")]
+        pages: Option<PathBuf>,
+    },
+    /// Take a brief away, with its work. Pages that have a yes stay. Only for whoever asked
+    #[command(after_help = "Example: factkeep brief drop sys/tasks/2026-12-26-1f0c/brief --saw 3")]
+    Drop {
+        #[arg(value_parser = Key::parse)]
+        brief: Key,
+        /// The version you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ThreadCommand {
+    /// Show what was said about a page
+    #[command(after_help = "Example: factkeep thread list shop/launch")]
+    List {
+        #[arg(value_parser = Key::parse)]
+        page: Key,
+        /// Those that are resolved, and not the open ones
+        #[arg(long)]
+        resolved: bool,
+    },
+    /// Say something about a page. To name an agent asks it
+    #[command(after_help = "\
+Example: factkeep thread begin shop/launch@7 'Is this still right?' --quote '42 shops' --name agents/stock")]
+    Begin {
+        /// The page and the version that you read
+        page: Source,
+        text: String,
+        /// The words on the page that it is about
+        #[arg(long, value_name = "WORDS")]
+        quote: Option<String>,
+        /// Whom it is for. Give it once for each
+        #[arg(long = "name", value_name = "NAME", value_parser = Key::parse)]
+        names: Vec<Key>,
+    },
+    /// Go on with a thread
+    #[command(
+        after_help = "Example: factkeep thread reply sys/reviews/shop/launch/c1 'No, 40.' --name people/ana"
+    )]
+    Reply {
+        #[arg(value_parser = Key::parse)]
+        thread: Key,
+        text: String,
+        /// Whom it is for. Give it once for each
+        #[arg(long = "name", value_name = "NAME", value_parser = Key::parse)]
+        names: Vec<Key>,
+    },
+    /// Resolve a thread. Only for a person
+    #[command(after_help = "Example: factkeep thread resolve sys/reviews/shop/launch/c1")]
+    Resolve {
+        #[arg(value_parser = Key::parse)]
+        thread: Key,
+    },
+    /// Open a resolved thread again. Only for a person
+    #[command(after_help = "Example: factkeep thread open-again sys/reviews/shop/launch/c1")]
+    OpenAgain {
+        #[arg(value_parser = Key::parse)]
+        thread: Key,
     },
 }
 

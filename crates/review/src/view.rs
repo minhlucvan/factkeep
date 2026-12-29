@@ -11,7 +11,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
-    blocks, find, in_words, left_out, problems, review, weight,
+    blocks, find, in_words, left_out, problems, review, that_stand, weight,
 };
 use serde_json::json;
 
@@ -652,15 +652,9 @@ impl<S: Store> Desk<S> {
 
     /// The versions that a person really decided on, oldest first, and who it was.
     fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
-        let decided = |decision: &Record| {
-            let act = Review::read(&decision.fact)?.ok()?.act;
-            self.decided_by_person(decision, reviewed).then_some((
-                about(decision, reviewed.versions.last()?)?,
-                act,
-                self.room.trust.by(decision),
-            ))
-        };
-        reviewed.decisions.iter().filter_map(decided).collect()
+        let Some(newest) = reviewed.versions.last() else { return Vec::new() };
+        let said = that_stand(&reviewed.decisions, newest, |one| self.decided_by_person(one, reviewed));
+        said.into_iter().map(|(one, act, version)| (version, act, self.room.trust.by(one))).collect()
     }
 
     /// One fact with all its versions. There is always at least one.

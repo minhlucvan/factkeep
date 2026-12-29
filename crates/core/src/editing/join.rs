@@ -8,9 +8,9 @@ const MOST_PAIRS: usize = 4_000_000;
 
 /// Parts that someone changed: which old ones, and which new ones stand there now. Without old ones, something was added.
 #[derive(Clone)]
-struct Change {
-    old: Range<usize>,
-    new: Range<usize>,
+pub(crate) struct Change {
+    pub old: Range<usize>,
+    pub new: Range<usize>,
 }
 
 /// Joins what two people did to the same page, part by part.
@@ -95,7 +95,7 @@ pub fn joined(base: &str, mine: &str, theirs: &str) -> Result<String, Vec<Clash>
 }
 
 /// What someone changed, in order. If there are as many parts as before, each stands for the one that was there.
-fn changes(stayed: &[Option<usize>], new: usize) -> Vec<Change> {
+pub(crate) fn changes(stayed: &[Option<usize>], new: usize) -> Vec<Change> {
     let mut found = Vec::new();
     let (mut old_from, mut new_from) = (0, 0);
     let anchors = stayed.iter().enumerate().filter_map(|(old, now)| Some((old, (*now)?)));
@@ -113,7 +113,7 @@ fn changes(stayed: &[Option<usize>], new: usize) -> Vec<Change> {
 }
 
 /// For each old part, where it stands now if it stayed the same. In order, so a part that moved is a change.
-fn stayed(old: &[String], new: &[String]) -> Vec<Option<usize>> {
+pub(crate) fn stayed(old: &[String], new: &[String]) -> Vec<Option<usize>> {
     let start = old.iter().zip(new).take_while(|(old, new)| old == new).count();
     let end =
         old[start..].iter().rev().zip(new[start..].iter().rev()).take_while(|(old, new)| old == new).count();

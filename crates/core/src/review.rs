@@ -87,10 +87,11 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
 fn is_accepted(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
     let is_about = |one: &&&Record| about(one, record) == Some(record.version);
     let decision = current.get(&Review::decision_key(&record.key)).filter(is_about);
-    let act = decision.and_then(|one| Some((Review::read(&one.fact)?.ok()?.act, one.commit)));
-    match act {
-        Some((Act::Approve, commit)) if counts(record, commit) => true,
-        Some((Act::Refuse, _)) => false,
+    let said = decision.and_then(|one| Some((Review::read(&one.fact)?.ok()?, one.commit)));
+    match said {
+        Some((Review { act: Act::Approve, .. }, commit)) if counts(record, commit) => true,
+        Some((Review { act: Act::TakeBack, left, .. }, _)) if left == Some(record.version) => true,
+        Some((Review { act: Act::Refuse, .. }, _)) => false,
         _ => {
             let ruling = current.get(&Ruling::key(&record.key)).filter(is_about);
             ruling

@@ -173,7 +173,14 @@ mod tests {
     }
 
     fn claimed(until: i64) -> State {
-        State::Claimed(Claim { by: "a".into(), instance: "1".into(), agent: None, until: time(until) })
+        State::Claimed(Claim {
+            by: "a".into(),
+            instance: "1".into(),
+            agent: None,
+            until: time(until),
+            claim: None,
+            words: None,
+        })
     }
 
     fn lock(task: Option<&str>, until: i64) -> Lock {

@@ -173,7 +173,14 @@ mod tests {
     #[test]
     fn a_step_begins_with_a_claim_that_holds_or_with_a_result() {
         let claimed = |until| {
-            State::Claimed(Claim { by: "a".into(), instance: "1".into(), agent: None, until: time(until) })
+            State::Claimed(Claim {
+                by: "a".into(),
+                instance: "1".into(),
+                agent: None,
+                until: time(until),
+                claim: None,
+                words: None,
+            })
         };
         assert!(has_begun(&claimed(11), false, time(10)));
         assert!(!has_begun(&claimed(10), false, time(10)), "it ran out");

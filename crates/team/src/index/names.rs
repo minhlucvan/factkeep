@@ -93,6 +93,8 @@ impl Names {
         }
         task.gives.iter_mut().for_each(|wanted| page(&mut wanted.key));
         task.given.iter_mut().chain(&mut task.locks).for_each(page);
+        // Its own page and the one where it stands are pages, and go where people move them. The scope does not.
+        task.page.iter_mut().chain(&mut task.own_page).for_each(page);
         let links = task.outputs.iter_mut().chain(&mut task.earlier);
         let links = links.chain(&mut task.tips.used).chain(&mut task.tips.learned);
         links.chain(task.drafts.iter_mut().filter_map(|draft| draft.stands.as_mut())).for_each(link);

@@ -74,7 +74,9 @@ impl<S: Store> Team<S> {
                 let put = self.put_at(who, record, place, page.as_ref()).await?;
                 writes.extend(put.writes);
                 unmoved_too(put.expected);
-                stand(made, &Dependency::new(at.clone(), record.version), place);
+                if let Some(stands) = &put.stands {
+                    stand(made, &Dependency::new(at.clone(), record.version), stands);
+                }
                 changed.insert(maker.clone());
             }
             writes.extend(
@@ -279,12 +281,11 @@ fn open_draft<'a>(task: &'a Task, key: &Key) -> Option<&'a Drafted> {
 }
 
 /// Lets a task name the page instead of its draft.
-pub(crate) fn stand(task: &mut Task, draft: &Dependency, place: &Key) {
-    let stands = Dependency::new(place.clone(), Version(1));
+pub(crate) fn stand(task: &mut Task, draft: &Dependency, stands: &Dependency) {
     task.outputs
         .iter_mut()
         .filter(|output| output.key == draft.key)
-        .for_each(|output| output.clone_from(&stands));
+        .for_each(|output| output.clone_from(stands));
     task.drafts
         .iter_mut()
         .filter(|one| one.key == draft.key)

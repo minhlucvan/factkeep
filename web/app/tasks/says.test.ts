@@ -5,7 +5,7 @@ import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, st
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
-const line: TaskLine = { key: "sys/tasks/a", version: 1, title: "North", asked_by: ME, for: "agents/writer", changed_at: at, state: "open" };
+const line: TaskLine = { key: "sys/tasks/a", version: 1, title: "North", asked_by: ME, for: "agents/writer", changed_at: at, is: "to_do", state: "open" };
 const claimed = { claimed: { by: "agents/writer", instance: "run-1", until: at } };
 
 test("how far a task is", () => {

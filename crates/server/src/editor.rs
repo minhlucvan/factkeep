@@ -430,6 +430,7 @@ pub(crate) fn write(
         note: String::new(),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        words: None,
         dry_run: false,
     };
     match block_on(caller.workspace.team.push(&caller.who, &push)) {
