@@ -7,6 +7,7 @@ import { apart, calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereT
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
+import { comesFrom, leftOut } from "../kinds/words.ts";
 import { useGoing, useTelling } from "../using.tsx";
 import { nameOf, lastPart, nameInWords, plainly, whyOf } from "../words.ts";
 import type { ItsKind } from "./kind.tsx";
@@ -127,7 +128,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   const { beside } = page.properties;
   const writes = page.writes && page.version === page.newest && !page.trashed;
   if (!rows.length && !beside.length && !apart.length && !adding) return null;
-  const isEmpty = ({ column, value, changed }: Row) => column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
+  const isEmpty = ({ column, value, changed, own }: Row) => !own?.has?.says && column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
   const empty = rows.filter(isEmpty);
   // Many empty ones say nothing, and take the room of the text.
   const isFolded = !isAll && empty.length > 1;
@@ -221,7 +222,9 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
   }, [isFresh]);
   const [isOpen, setOpen] = useState(false);
   const decides = page.may_approve === true && page.version === page.newest && !page.trashed;
-  const end = own && endOf(own, column, me, decides);
+  /** Nobody wrote it, so nobody types it, and what the page itself says of it does not count. */
+  const isWorkedOut = !!own?.has?.says;
+  const end = own && !isWorkedOut && endOf(own, column, me, decides);
   // Where all of a value leads somewhere, the value is the way. Else the menu of its name has it.
   const isLink = leads.length > 0 && leads.length === [value].flat().length;
   const ways = (isLink ? [] : leads).map(({ name, to, isOutside }) => ({ name, isOutside, ...(isOutside ? { href: to, onOpen: () => undefined } : link(to)) }));
@@ -239,8 +242,8 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
     }
   };
   const links = isLink ? <Leads all={leads} /> : undefined;
-  const drawn = links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
-  const was = changed && <Was one={changed} kind={column.kind} />;
+  const drawn = isWorkedOut ? <WorkedOut own={own} /> : links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
+  const was = changed && !isWorkedOut && <Was one={changed} kind={column.kind} />;
   const name = calledIn(column);
   return (
     <div className="prop" ref={line}>
@@ -290,8 +293,8 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
         />
       </Small>
       <span className="value">
-        {value === null && !writes ? <span className="soft">Empty</span> : drawn}
-        {own?.fits && <span className="soft fits">{plainly(own.fits)}</span>}
+        {value === null && !writes && !isWorkedOut ? <span className="soft">Empty</span> : drawn}
+        {own?.fits && !isWorkedOut && <span className="soft fits">{plainly(own.fits)}</span>}
         {own && end ? (
           <Small
             name={`Where ${name} comes from`}
@@ -311,6 +314,16 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
         {seen}
       </span>
     </div>
+  );
+}
+
+/** A value that is worked out, with where it comes from. An older version of a page has none, because it is worked out from what is there now. */
+function WorkedOut({ own: { has, worked } }: { own: OneProperty }) {
+  const value = worked && (worked.value === undefined ? <span className="soft">{worked.why}</span> : <bdi>{[worked.value, worked.unit].filter(Boolean).join(" ")}</bdi>);
+  return (
+    <>
+      {value} <span className="soft fits">{`${comesFrom({ says: has?.says })}.${leftOut(worked?.left_out)}${worked?.rounded ? " It is rounded." : ""}`}</span>
+    </>
   );
 }
 

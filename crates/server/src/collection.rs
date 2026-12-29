@@ -23,7 +23,7 @@ use crate::editor::Property as OnPage;
 use crate::editor::{TRIES, stands, write_from};
 use crate::faces::Collections;
 use crate::index::Line;
-use crate::kinds::{Kinds, OfPage};
+use crate::kinds::{Kinds, OfPage, with_worked};
 use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
 use crate::properties::{
     GoneShown, Kept, above, by_now, faster, in_words, is_unfit, joined, kept, meant, names, others, row,
@@ -310,6 +310,9 @@ pub(crate) struct ColumnShown {
     /// How many pages have a value that is not of this kind.
     #[serde(skip_serializing_if = "is_none_unfit")]
     unfit: usize,
+    /// Whether its values are worked out, so that nobody writes them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    worked_out: bool,
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
@@ -519,7 +522,13 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
             .iter()
             .filter(|(key, line)| is_row(key, line, wanted.place, viewed.of_kind.as_ref()))
             .collect();
-        let rows: Vec<PageRow<'_>> = all.iter().map(|(key, line)| row(key, line)).collect();
+        // What is worked out stands in its row as if somebody had written it, so it is shown, sorted and filtered too.
+        let worked = with_worked(caller, &known, all.iter().map(|(key, _)| *key))?;
+        let as_shown = |(key, line): &(&'_ Key, &'_ Line)| PageRow {
+            fields: worked.get(*key).map_or(&line.fields[..], |fields| &fields[..]),
+            ..row(key, line)
+        };
+        let rows: Vec<PageRow<'_>> = all.iter().map(as_shown).collect();
         let mut seen = seen(&rows, &now.properties);
         for one in &mut seen {
             if let Some(kind) = last.and_then(|last| last.kinds.get(&one.property.id)) {
@@ -747,6 +756,7 @@ impl<'a> Shown<'a> {
             values: values.clone(),
             choices: property.choices.iter().filter(|one| !one.removed).cloned().collect(),
             unfit: *unfit,
+            worked_out: property.is_worked_out(),
         };
         self.seen.iter().enumerate().map(told).collect()
     }
@@ -835,6 +845,7 @@ pub(crate) fn on_page(
             by: None,
             at: None,
             waits: None,
+            worked: None,
         };
         let Some(property) = meant(&properties, &field.name) else { return told_field };
         told_field.held = told(&by_now(property, &field.held));
@@ -865,6 +876,7 @@ pub(crate) fn on_page(
         by: None,
         at: None,
         waits: None,
+        worked: None,
     }));
     Ok(all)
 }

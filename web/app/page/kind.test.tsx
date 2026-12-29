@@ -92,3 +92,17 @@ test("each of several links stands in one piece, with the comma behind it", () =
     expect(html).toMatch(/<span class="value"><span class="leads"><span><a [^>]*><bdi>Ardent Cells<\/bdi><\/a>,<\/span> <span><a [^>]*><bdi>Lowfield Sensors<\/bdi><\/a><\/span><\/span>/);
   }
 });
+
+// Scenario: computed-values: Shown where it stands
+test("a worked-out value stands there with where it comes from, and nobody can type it", () => {
+  const says = "the sum of Weight of each Batch that leads here in Variety";
+  const has: KindProperty = { id: "p-9", name: "Kept", field: "kept", type: "number", unit: "g", says };
+  const row = (worked: OneProperty["worked"]) => shown(<Properties page={page([{ name: "kept", called: "Kept", held: "5000", has, ...(worked && { worked }) }])} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+  const html = row({ value: "450", unit: "g", left_out: [{ name: "Weight", empty: 2, unread: 1 }] });
+  expect(plain(html)).toContain(`Kept 450 g Worked out: ${says}. Without 2 pages that have no Weight, and 1 page where it cannot be read.`);
+  expect(html.split('class="value"')[1], "there is nothing to press").not.toMatch(/^[^]*?<(button|input)[^]*?<\/span><\/div>/);
+  expect(plain(html), "what the page itself says does not count").not.toContain("5000");
+  expect(plain(row({ why: "Weight is missing" }))).toContain(`Kept Weight is missing Worked out: ${says}.`);
+  expect(plain(row({ value: "33.3", unit: "g", rounded: true }))).toContain("33.3 g Worked out: " + says + ". It is rounded.");
+  expect(plain(row(undefined)), "an older version of the page").toContain(`Kept Worked out: ${says}.`);
+});

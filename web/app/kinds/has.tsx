@@ -12,7 +12,7 @@ import { folderAddress } from "../questions.ts";
 import { useGoing, useTelling } from "../using.tsx";
 import { many } from "../words.ts";
 import type { KindActs } from "./acts.ts";
-import { allowed, kindName, limitsIn, limitWords } from "./words.ts";
+import { allowed, comesFrom, kindName, limitsIn, limitWords } from "./words.ts";
 
 type Own = { kind: KindShown; all: readonly KindShown[]; acts: KindActs; writes: boolean };
 
@@ -91,6 +91,8 @@ function May({ one, kind, all, acts, writes, onOff }: Own & { one: KindProperty;
   };
   const says = allowed(one, called);
   const unfit = one.unfit ? <small>{many(one.unfit, "page does not fit", "pages do not fit")}</small> : undefined;
+  const from = comesFrom(one);
+  if (from) return <span className="kind-may soft">{from}</span>;
   if (!writes) return <span className="kind-may soft">{says} {unfit}</span>;
   const property = one.id;
   const change = async (what: unknown) => {

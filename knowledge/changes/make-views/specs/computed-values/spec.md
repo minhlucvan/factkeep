@@ -33,6 +33,11 @@ A property SHALL be able to have a formula of other properties of the same page,
 - **THEN** the sum says that 1 page has none, and so does each value that is worked out from the sum
 - **AND** a sum of which no page has a value is empty, and a sum over no pages is 0
 
+#### Scenario: Shown where it stands
+- **GIVEN** a Variety with a worked-out property
+- **WHEN** somebody opens its page, or the page of its kind
+- **THEN** the page shows the value and both say where it comes from, with no field to type in. What the page itself says of it is not shown as the value, and an older version of the page shows none
+
 ### Requirement: Worked-out numbers are exact and keep their units
 A formula SHALL be worked out without rounding, and only `round` and what people read is rounded. It MUST never add or compare two units, and never convert one.
 

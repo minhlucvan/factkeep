@@ -387,7 +387,11 @@ fn sorted<'a, 's>(
 }
 
 /// Whether the page is in the view. `None` means that it depends on two fields that say different things.
-fn is_in<'s>(row: &PageRow<'_>, only: &Condition, find: &impl Fn(&str) -> Option<&'s Seen>) -> Option<bool> {
+pub(crate) fn is_in<'s>(
+    row: &PageRow<'_>,
+    only: &Condition,
+    find: &impl Fn(&str) -> Option<&'s Seen>,
+) -> Option<bool> {
     // One that decides alone makes it clear, whatever the others are.
     let decided = |inner: &[Condition], decides: bool| {
         let all: Vec<Option<bool>> = inner.iter().map(|one| is_in(row, one, find)).collect();

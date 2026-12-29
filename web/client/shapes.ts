@@ -158,8 +158,10 @@ export type Page = {
   upto?: Commit;
 };
 
-/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
-export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: KindProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. `worked` is what is worked out for whoever reads: what the page itself says of such a property does not count. */
+export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: KindProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits; worked?: WorkedValue };
+/** A worked-out value, or `why` there is none. `left_out` says on how many pages a property has nothing or cannot be read. */
+export type WorkedValue = { value?: string; unit?: string; why?: string; left_out?: { name: string; empty?: number; unread?: number }[]; rounded?: true };
 /** From what a value comes. Without it somebody wrote it on the page. */
 export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
 /** A value as it stood from one version on. */
@@ -734,7 +736,7 @@ export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; hel
 /** What the values of a property are. */
 export type Kind = "words" | "number" | "date" | "check" | "choice" | "many" | "page" | "status" | "date_time" | "who" | "file";
 /** A property in a collection. `name` is its word in the pages, and `called` what people call it. */
-export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number };
+export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number; worked_out?: true };
 /** Who approved a page. `look` says that something changed since. */
 export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
 /** A page in a collection. `both` has the properties for which it has two words that say different things. */

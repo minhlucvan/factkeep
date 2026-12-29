@@ -241,3 +241,9 @@ The suites on ff983108, with 2.2c, 2.2d and 2.2e together:
 | `factkeep`, `--test server` | 789 | 1 | 193 |
 
 Both failures say that `docs/openapi.json` is not what the server does. It is written anew at the join. `cargo clippy --all-targets` of these crates without sync, and `cargo xtask check`, found nothing. `cargo xtask verify` did not run, and neither did the tests that are ignored, such as those over a vault.
+
+### Task 2.3a
+
+**No server test can show two readers in 0.3.** `Caller::may_see` answers yes to everything, because folder rights come with the one tree. So the tests for two readers, for two worlds and for a right that is taken away run on the function itself, `worked_values`, with only the pages that each reader may read. The test over the server is task 5.4b of `keep-one-tree`, before the first closed page.
+
+Nothing is kept between two questions, so no copy can reach another reader.

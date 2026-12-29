@@ -187,6 +187,133 @@ impl World {
     }
 }
 
+/// Scenario: computed-values: A formula
+/// Scenario: computed-values: Over a relation
+/// Scenario: computed-values: Something is missing
+/// Scenario: computed-values: Some pages say nothing
+/// Scenario: computed-values: Shown where it stands
+#[test]
+fn the_values_stand_on_the_page_and_in_the_table() {
+    let all = World::new();
+    all.save("bean", "stock: 200\ngermination: 90\nkept: 5");
+    all.save("pea", "stock: 10");
+    let add = |name: &str, how: &Value| json!({"add_worked_out": {"name": name, "how": how}});
+    all.change(&all.ana, SEED, &add("Kept", &kept("sum", &json!("w")))).is(200);
+    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination")).is(200);
+    let batch = |name: &str, fields: &str| {
+        let text = format!("---\ntype: batch\n{fields}\n---\n");
+        let ask = json!({"key": format!("in/{name}"), "title": name, "text": text});
+        act(&all.server, &all.agent, "page.save", &ask).is(200);
+    };
+    batch("one", "seed: \"[[seeds/bean]]\"\nweight: 100");
+    batch("two", "seed: \"[[seeds/bean]]\"");
+    let read = |ask: &str| look(&all.server, &all.agent, ask).is(200).json();
+    let value = |page: &str, name: &str| {
+        let page = read(&format!("page?key=seeds/{page}"));
+        let list = &page["text"]["properties"]["list"];
+        let list = list.as_array().unwrap_or_else(|| panic!("{page}"));
+        list.iter().find(|one| one["name"] == name).unwrap_or_else(|| panic!("no {name}: {page}")).clone()
+    };
+    let bean = value("bean", "kept");
+    let left = json!([{"name": "Weight", "empty": 1, "unread": 0}]);
+    assert_eq!(
+        bean["worked"],
+        json!({"value": "100", "unit": "g", "left_out": left}),
+        "not the 5 of the page"
+    );
+    assert_eq!(value("bean", "good")["worked"], json!({"value": "180", "unit": "g"}));
+    assert_eq!(value("pea", "good")["worked"], json!({"why": "Germination is missing"}));
+    assert_eq!(value("pea", "kept")["worked"], json!({"value": "0", "unit": "g"}));
+
+    // One more batch, and the page of the seed has no new version.
+    let version = read("page?key=seeds/bean")["version"].clone();
+    batch("three", "seed: \"[[seeds/bean]]\"\nweight: 50.5");
+    assert_eq!(value("bean", "kept")["worked"]["value"], "150.5");
+    assert_eq!(read("page?key=seeds/bean")["version"], version);
+
+    let table = read("rows?in=seeds");
+    let column = |name: &str| {
+        let all = table["columns"].as_array().unwrap();
+        all.iter().find(|one| one["name"] == name).unwrap_or_else(|| panic!("no {name}: {table}")).clone()
+    };
+    assert_eq!((&column("kept")["worked_out"], &column("stock")["worked_out"]), (&json!(true), &Value::Null));
+    let rows = table["groups"][0]["rows"].as_array().unwrap();
+    let of = |at: usize| (&rows[at]["fields"]["kept"], &rows[at]["fields"]["good"]);
+    assert_eq!((of(0), of(1)), ((&json!("150.5"), &json!("180")), (&json!("0"), &Value::Null)));
+}
+
+/// What a sum over 10,000 pages costs, and one save in a kind with three approved checks and a long history.
+#[test]
+#[ignore = "it only measures, and takes minutes"]
+fn worked_out_among_10000_pages() {
+    let all = World::new();
+    let push = |pages: &[Value]| {
+        all.server.post(&all.ana, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    };
+    let seeds: Vec<Value> = (0..100)
+        .map(|at| {
+            page(&format!("seeds/s{at}"), &format!("Seed {at}"), "---\nstock: 5\ngermination: 90\n---\n")
+        })
+        .collect();
+    push(&seeds);
+    let batches: Vec<Value> = (0..10_000)
+        .map(|at| {
+            let text = format!("---\ntype: batch\nweight: {at}.5\nseed: \"[[seeds/s{}]]\"\n---\n", at % 100);
+            page(&format!("in/b{at}"), &format!("Batch {at}"), &text)
+        })
+        .collect();
+    batches.chunks(250).for_each(push);
+    let measure = |what: &str, ask: &dyn Fn(usize)| {
+        ask(0);
+        let mut took: Vec<u128> = (1..=9)
+            .map(|at| {
+                let start = std::time::Instant::now();
+                ask(at);
+                start.elapsed().as_millis()
+            })
+            .collect();
+        took.sort_unstable();
+        println!("{what}: {} ms", took[4]);
+    };
+    let (many, before) = (std::cell::Cell::new(0), std::cell::Cell::new("before"));
+    let looks = || {
+        let when = before.get();
+        measure(&format!("{when}: open a seed"), &|_| {
+            drop(look(&all.server, &all.ana, "page?key=seeds/s3").is(200));
+        });
+        measure(&format!("{when}: the table of 100 seeds"), &|_| {
+            drop(look(&all.server, &all.ana, "rows?in=seeds").is(200));
+        });
+        measure(&format!("{when}: save a seed"), &|_| {
+            many.set(many.get() + 1);
+            drop(all.save(&format!("new{}", many.get()), "sown: 2026-04-01\nharvest: 2026-07-01\nstock: 5"));
+        });
+    };
+    looks();
+    let add = |name: &str, how: &Value| json!({"add_worked_out": {"name": name, "how": how}});
+    all.change(&all.ana, SEED, &add("Kept", &kept("sum", &json!("w")))).is(200);
+    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination")).is(200);
+    before.set("with a sum and a formula");
+    looks();
+    for (words, holds) in [
+        ("A harvest comes later.", "Harvest > Sown"),
+        ("Some is there.", "Stock > 0"),
+        ("It is no wonder.", "Germination <= 100"),
+    ] {
+        let now = all.does(&all.ana, &json!({"check": {"words": words, "holds": holds}})).is(200).json();
+        let id = now["kind"]["checks"].as_array().unwrap().last().unwrap()["id"].clone();
+        let yes = json!({"key": SEED, "saw": now["kind"]["saw"], "id": id});
+        act(&all.server, &all.ana, "kind.approve_check", &yes).is(200);
+    }
+    before.set("with three checks");
+    looks();
+    for at in 0..1_000 {
+        all.does(&all.ana, &json!({"at": [at, 1]})).is(200);
+    }
+    before.set("with three checks and 1,000 more versions of the kind");
+    looks();
+}
+
 /// Scenario: computed-values: A check that nobody approved
 /// Scenario: computed-values: The end before the beginning
 /// Scenario: computed-values: A check over other pages

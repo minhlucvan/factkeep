@@ -1,4 +1,4 @@
-import type { KindCheckShown, KindDoes, KindFrom, KindProperty } from "../../client/shapes.ts";
+import type { KindCheckShown, KindDoes, KindFrom, KindProperty, WorkedValue } from "../../client/shapes.ts";
 import { KIND } from "../folder/index.tsx";
 import { lastPart, many, nameOf, placeName } from "../words.ts";
 
@@ -64,3 +64,15 @@ export function changedCheck({ words, says, stands, meanwhile, rests }: KindChec
   if (stands !== "waits" || !meanwhile) return undefined;
   return `“${words}” was changed to ${says}, and waits for a yes. Until then the approved one holds: ${meanwhile.says}.`;
 }
+
+/** Where the values of a worked-out property come from. Nobody writes them. */
+export const comesFrom = ({ says, unit }: Pick<KindProperty, "says" | "unit">): string | undefined => (says ? `Worked out: ${says}${unit ? ` · in ${unit}` : ""}` : undefined);
+
+/** The pages without which a value was worked out, in one sentence for each property. */
+export const leftOut = (all: WorkedValue["left_out"] = []): string =>
+  all
+    .map(({ name, empty = 0, unread = 0 }) => {
+      const parts = [empty && `${many(empty, "page that has", "pages that have")} no ${name}`, unread && `${many(unread, "page")} where ${empty ? "it" : name} cannot be read`].filter(Boolean);
+      return parts.length ? ` Without ${parts.join(", and ")}.` : "";
+    })
+    .join("");

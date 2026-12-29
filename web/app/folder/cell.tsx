@@ -76,7 +76,7 @@ type CellOwn = { row: RowOf; column: Column; writes: boolean; onPut: Put; onEdit
 
 /** A value in a table. */
 export function Cell({ row, column, writes, onPut, onEdit }: CellOwn) {
-  return <OneValue title={row.title} value={held(row.fields, column.name) ?? null} column={column} writes={writes && row.opens} onPut={(was, now) => onPut(row, column, was, now)} onEdit={onEdit} />;
+  return <OneValue title={row.title} value={held(row.fields, column.name) ?? null} column={column} writes={writes && row.opens && !column.worked_out} onPut={(was, now) => onPut(row, column, was, now)} onEdit={onEdit} />;
 }
 
 type Own = {
