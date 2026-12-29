@@ -25,6 +25,16 @@ An agent SHALL be able to write a plan as a page below the page of its task. Peo
 - **THEN** it can start, and it says in plain words what was not found and that the place of the job counts
 - **AND** nobody writes at a place that she did not see before her yes
 
+#### Scenario: A plan that nobody asked for
+- **GIVEN** a job that Ana gave without asking for a plan, in a space whose handbook wants one
+- **WHEN** the agent hands in a plan
+- **THEN** it waits for a yes like any other, and nothing starts before
+
+#### Scenario: A reply in a comment
+- **GIVEN** a plan that waits, and an open comment on it that an agent answered with a question
+- **WHEN** Ana answers there, and says that the plan is to change by it
+- **THEN** her words stand in that comment, and the agent has the job again, with what was said there before
+
 ### Requirement: A yes starts exactly that plan
 Only a person who may approve SHALL start a plan. The yes MUST name the version that was on the screen, and the tasks MUST follow that version.
 
@@ -75,6 +85,10 @@ A person SHALL be able to give work without naming an agent. An agent SHALL be a
 #### Scenario: No agent is named
 - **WHEN** Ana sends a message without a name
 - **THEN** any agent that may work there can take it, and only one does
+
+#### Scenario: A brief without an agent
+- **WHEN** Ana asks which pages would be written, and names no agent
+- **THEN** any agent that may work there can suggest them, and whoever takes it is shown
 
 #### Scenario: Ana names one
 - **WHEN** her words begin with `@penna`

@@ -8,7 +8,7 @@ use factkeep_core::{MOST_DEPTH, Turn};
 use super::following::below_people;
 use super::{BriefPart, Entry, Index};
 use crate::planning::PLAN_WAITS;
-use crate::shapes::{Line, NeedsYes, Wants};
+use crate::shapes::{Line, NeedsYes, PartOfJob, Wants};
 
 /// After so long, Today says that nobody took a task.
 const TOO_LONG: i64 = 60 * 60 * 1_000;
@@ -40,6 +40,14 @@ impl Index {
     /// Whether this page holds the plan of a job.
     pub fn is_plan(&self, page: &Key) -> bool {
         self.plans.contains_key(page)
+    }
+
+    /// The job of which this is the page or the plan, also if it is over.
+    pub fn job_with_page(&self, page: &Key) -> Option<(&Key, PartOfJob)> {
+        let own =
+            || self.opened.get(page).filter(|task| self.entry(task).is_some_and(|one| one.job.is_some()));
+        let plan = self.plans.get(page).map(|job| (job, PartOfJob::Plan));
+        plan.or_else(|| own().map(|job| (job, PartOfJob::Task)))
     }
 
     /// The job whose plan this page holds, while it is not over.
@@ -75,6 +83,8 @@ impl Index {
             trashed: false,
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         })
     }
 
@@ -82,7 +92,9 @@ impl Index {
     /// taken.
     pub fn nobody_took(&self, now: Timestamp) -> Vec<Line> {
         let waits = self.live().filter(|(key, entry)| {
-            let is_told = entry.job.is_some() || entry.planned.is_some();
+            let is_told = entry.job.is_some()
+                || entry.planned.is_some()
+                || (entry.brief.is_some() && entry.agent.is_none());
             let before = entry.after.iter().filter_map(|key| Some(self.entry(key)?.changed_at));
             let since = before.fold(entry.changed_at, Ord::max);
             is_told

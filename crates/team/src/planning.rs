@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Artifact, Body, Closed, Dependency, Expected, Fact, Handed, Input, Key, Kind, Plan, PlanAnswer, PlanYes,
-    Planned, Record, State, Status, Store, Task, Version, Write,
+    Planned, Record, State, Status, Store, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     MOST_TRIES, OldStep, OnlyPeople, PlanDoubt, PlanRead, has_power, holds, read_plan, same_plan_words,
@@ -21,13 +21,14 @@ use crate::briefing::named;
 use crate::by_hand::{keep_the_claim, name_for};
 use crate::claiming::{Holding, needed, the_end};
 use crate::following::words;
+use crate::index::Index;
 use crate::members::is_an_agent;
 use crate::placing::is_draft;
 use crate::reviewing::stands;
 use crate::shapes::{
     AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobIs, JobShown, JobTask, Line,
-    NewTask, PageAt, PlanPlace, PlanQuestion, PlanShown, PlanStep, PlanWill, Push, Role, StartPlan, StepGoes,
-    UnsureStep, Who,
+    NeedsYes, NewTask, PageAt, PageOfJob, PlanGoes, PlanPlace, PlanQuestion, PlanSaidYes, PlanShown,
+    PlanStep, PlanWill, Push, Role, StartPlan, UnsureStep, Wants, Who,
 };
 use crate::talking::{Beside, marked, said_by};
 use crate::team::{ROUNDS, Team, is_ours, role};
@@ -113,8 +114,29 @@ fn is_over(state: &State) -> bool {
     matches!(state, State::Done | State::Dropped(_))
 }
 
+fn how_far(task: &Task, index: &Index, now: Timestamp) -> JobIs {
+    let ended = |key: &Key| index.entry(key).is_none_or(|entry| is_over(entry.state()));
+    // While it is planned again, its tasks go on and it does not wait for them.
+    let is_started = task.plan.as_ref().is_some_and(|plan| plan.approved.is_some()) && !task.after.is_empty();
+    let is_held = matches!(&task.state, State::Claimed(claim) if holds(claim.until, now));
+    match &task.state {
+        State::Done => JobIs::Done,
+        State::Dropped(_) => JobIs::Dropped,
+        _ if plan_waits(task) => JobIs::PlanWaits,
+        _ if is_started && task.after.iter().all(ended) => JobIs::LastLook,
+        _ if is_started => JobIs::Works,
+        _ if is_held => JobIs::Plans,
+        _ => JobIs::Asked,
+    }
+}
+
+/// Whether the yes of this caller could count for the plan of this job.
+fn may_start(who: &Who, task: &Task) -> bool {
+    !is_agent(who) && role(who) >= Role::Approve && !is_over(&task.state)
+}
+
 /// Whoever worked on a task last.
-fn last_holder(task: &Task) -> Option<Key> {
+pub(crate) fn last_holder(task: &Task) -> Option<Key> {
     let last = task.held_by.iter().max_by_key(|holder| holder.at)?;
     Key::parse(&last.by).ok()
 }
@@ -275,12 +297,27 @@ impl<S: Store> Team<S> {
                 Error::Invalid(format!("`{page}` has no version {}: name the version you read", ask.saw.0))
             })?;
             if let Some(at) = &ask.at {
+                if ask.thread.is_some() {
+                    return Err(Error::Invalid(
+                        "a thread stands on its own words: send either `thread` or `at`".into(),
+                    ));
+                }
                 stands(seen, at)?;
             }
-            let wish = Beside { about: Some(ask.saw), to: None, text: text.clone(), at: ask.at.clone() };
+            // What it is an answer to, so that the agent understands it.
+            let so_far = match &ask.thread {
+                Some(thread) => self.said_so_far(who, thread, &page).await?,
+                None => String::new(),
+            };
+            let wish = Beside {
+                about: Some(ask.saw).filter(|_| ask.thread.is_none()),
+                to: ask.thread.clone(),
+                text: text.clone(),
+                at: ask.at.clone(),
+            };
             let (mut writes, mut expected) = self.comments_beside(who, &page, vec![wish]).await?;
 
-            let about = ask.at.as_ref().map(marked).unwrap_or_default();
+            let about = ask.at.as_ref().map(marked).unwrap_or(so_far);
             let wish = format!("{} wants the plan different: {about}{text}", called(who.name.as_str()));
             task.note = joined([&task.note, &wish]);
             task.changed = Some(Closed { by: who.name.to_string(), at: self.now() });
@@ -524,7 +561,7 @@ impl<S: Store> Team<S> {
             let has_its_own_way = if task.step.is_some() {
                 Some("a step of work that follows a page, and the page says who does it")
             } else if task.brief.is_some() {
-                Some("a part of a brief, and whoever gave that chose the agent")
+                Some("a part of a brief")
             } else if task.under.is_some() || task.question.is_some() {
                 Some("a question to one agent")
             } else {
@@ -757,25 +794,12 @@ impl<S: Store> Team<S> {
                 line,
             });
         }
-        let ended = |key: &Key| index.entry(key).is_none_or(|entry| is_over(entry.state()));
-        // While it is planned again, its tasks go on and it does not wait for them.
-        let is_started =
-            task.plan.as_ref().is_some_and(|plan| plan.approved.is_some()) && !task.after.is_empty();
-        let is_held = matches!(&task.state, State::Claimed(claim) if holds(claim.until, now));
-        let is = match &task.state {
-            State::Done => JobIs::Done,
-            State::Dropped(_) => JobIs::Dropped,
-            _ if plan_waits(&task) => JobIs::PlanWaits,
-            _ if is_started && task.after.iter().all(ended) => JobIs::LastLook,
-            _ if is_started => JobIs::Works,
-            _ if is_held => JobIs::Plans,
-            _ => JobIs::Asked,
-        };
+        let is = how_far(&task, &index, now);
         let note = match &task.state {
             State::Waiting(why) if !plan_waits(&task) => why.clone(),
             _ => task.note.clone(),
         };
-        let may_say_yes = !is_agent(who) && role(who) >= Role::Approve && !is_over(&task.state);
+        let may_say_yes = may_start(who, &task);
         let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
         let answers = task.plan.as_ref().map(|plan| plan.answers.as_slice()).unwrap_or_default();
         let plan = plan.map(|plan| {
@@ -791,7 +815,7 @@ impl<S: Store> Team<S> {
                 State::Claimed(claim) if holds(claim.until, now) => Key::parse(&claim.by).ok(),
                 _ => None,
             };
-            let goes = |old: &Old| StepGoes {
+            let goes = |old: &Old| PlanGoes {
                 task: old.key.clone(),
                 title: old.task.title.clone(),
                 in_work: in_work(old),
@@ -831,6 +855,53 @@ impl<S: Store> Team<S> {
             plan,
             tasks,
         })
+    }
+
+    /// The job of which this is the page or the plan, if this caller may know of it. Needs `read`.
+    pub async fn job_of_page(&self, who: &Who, page: &Key) -> Result<Option<PageOfJob>, Error> {
+        self.may(who, Role::Read, "looking at a page")?;
+        self.refresh().await?;
+        let found = {
+            let index = self.index();
+            let found = index
+                .job_with_page(page)
+                .filter(|(job, _)| index.entry(job).is_some_and(|entry| self.sees(who, &index, entry)));
+            found.map(|(job, part)| (job.clone(), part))
+        };
+        let Some((job, part)) = found else { return Ok(None) };
+        let (_, task) = self.read_task(&job).await?;
+        let index = self.index();
+        let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
+        let plan = task.plan.as_ref().and_then(|plan| plan.page.as_ref());
+        let newest = plan.and_then(|plan| index.newest(plan));
+        let is_new = newest.is_some_and(|now| approved.as_ref().is_none_or(|yes| yes.page.version != now));
+        Ok(Some(PageOfJob {
+            title: task.title.clone(),
+            part,
+            is: how_far(&task, &index, self.now()),
+            may_start: is_new && may_start(who, &task),
+            approved: approved.map(|yes| PlanSaidYes { version: yes.page.version, by: yes.by, at: yes.at }),
+            task: job,
+        }))
+    }
+
+    /// Says of each plan in a list how many steps it has, and how many questions nobody answered.
+    pub async fn count_plans(&self, list: &mut [NeedsYes]) -> Result<(), Error> {
+        for one in list.iter_mut().filter(|one| one.kind == Wants::Plan) {
+            let Some(job) = &one.task else { continue };
+            let found = self.newest([one.what.key.clone(), job.clone()].into()).await?;
+            let Some(text) = found.get(&one.what.key).and_then(|record| words(record).ok()) else { continue };
+            // Whom a step is for and where a link leads changes neither number.
+            let Ok(read) = read_plan(&text, &[], &BTreeMap::new()) else { continue };
+            let task = found.get(job).and_then(|record| self.task_in(record));
+            let answers = task.and_then(|task| task.plan).map(|plan| plan.answers).unwrap_or_default();
+            let is_open = |question: &&factkeep_core::PlannedQuestion| {
+                !answers.iter().any(|one| same_plan_words(&one.question, &question.text))
+            };
+            one.steps = Some(read.steps.len());
+            one.questions = Some(read.questions.iter().filter(is_open).count());
+        }
+        Ok(())
     }
 
     /// Reads the plan of a job from its page, and what a yes would do. `None` if there is none yet.

@@ -38,7 +38,7 @@ On the page of the task each step says quietly who did it, and a hand-over is a 
 
 A plan says, in this order: the steps, which of them a person must do, what is still a question, and **what a yes allows**. Reading it must take a few minutes. So it names pages, and does not write them.
 
-**When an agent writes one:** if a job makes or changes more than ten pages, adds an agent, or a person asks for it. A small change waits in Today as it does now. Ten is a guess, and a space can say another number in its handbook.
+**When an agent writes one:** when a person asks for it with the job, or when the handbook of the space says so: always, never, or only for some folders. If it says nothing, the agent makes one when the job is bigger than one task. The server has no rule for this, because people shape how they work and not we. It only holds a plan once there is one.
 
 ## What a yes holds
 

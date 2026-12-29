@@ -70,6 +70,9 @@ pub struct ChangePlan {
     /// The marked words, if it is about some.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<Place>,
+    /// The open thread on the plan that this goes on with. Without one it begins a thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<Key>,
 }
 
 /// Answers a question of a plan. Needs `approve`, and a person.
@@ -139,6 +142,45 @@ pub enum JobIs {
     Dropped,
 }
 
+/// What a page is for a job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartOfJob {
+    /// It is the page of the job.
+    Task,
+    /// It is the plan.
+    Plan,
+}
+
+/// The job that a page belongs to.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PageOfJob {
+    /// The task.
+    pub task: Key,
+    /// What people call it.
+    pub title: String,
+    /// What the page is for it.
+    pub part: PartOfJob,
+    /// How far the job is.
+    pub is: JobIs,
+    /// The yes that counts now. It can be one to an earlier version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<PlanSaidYes>,
+    /// Whether there is a plan without a yes, and this caller may give it.
+    pub may_start: bool,
+}
+
+/// The yes to a plan.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PlanSaidYes {
+    /// The version of the plan.
+    pub version: Version,
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
 /// A job as a whole.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct JobShown {
@@ -199,7 +241,7 @@ pub struct PlanShown {
     pub steps: Vec<PlanStep>,
     /// The tasks that a yes to this version takes away.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub goes: Vec<StepGoes>,
+    pub goes: Vec<PlanGoes>,
     /// What its writer needs to know.
     pub questions: Vec<PlanQuestion>,
     /// The agents that a yes adds, each with its handbook at this version.
@@ -268,7 +310,7 @@ pub enum PlanWill {
 
 /// A task that a yes takes away, because its step is no longer in the plan.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-pub struct StepGoes {
+pub struct PlanGoes {
     /// The task.
     pub task: Key,
     /// What people call it.

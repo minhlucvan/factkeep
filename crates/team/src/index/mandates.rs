@@ -200,6 +200,8 @@ impl Index {
                 trashed: self.is_trashed(key),
                 why: ruled.ruling.stopped.as_ref().map(|stopped| stopped.why.clone()),
                 checks: Vec::new(),
+                steps: None,
+                questions: None,
             })
         };
         stopped.filter_map(one).collect()

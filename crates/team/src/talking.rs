@@ -459,6 +459,25 @@ impl<S: Store> Team<S> {
         )))
     }
 
+    /// What was said in an open thread of this page, for whoever gets one more answer in it as their work.
+    pub(crate) async fn said_so_far(&self, who: &Who, thread: &Key, page: &Key) -> Result<String, Error> {
+        let thread = self.thread(who, thread).await?;
+        if thread.page.key != *page {
+            return Err(Error::Invalid(format!(
+                "`{}` is no thread on `{page}`: name one of its own",
+                thread.key
+            )));
+        }
+        if !thread.is_open {
+            return Err(Error::Invalid(format!(
+                "`{}` is resolved: open it again first, or send your words without `thread`",
+                thread.key
+            )));
+        }
+        let said = self.so_far(who, &thread).await?;
+        Ok(format!("it is an answer to this:\n\n{said}\n\nThe answer: "))
+    }
+
     /// What was said in a thread, for an agent that is asked there.
     async fn so_far(&self, who: &Who, thread: &Standing) -> Result<String, Error> {
         let all = self.threads_on(who, &thread.page.key).await?;

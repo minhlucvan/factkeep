@@ -2,6 +2,7 @@
 
 mod args;
 mod briefs;
+mod jobs;
 mod mandates;
 mod office;
 mod playbooks;
@@ -20,8 +21,8 @@ use factkeep_contract::{
 use factkeep_server::offered;
 use factkeep_team::folder_of;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
-    Query, ReadDocument, Reply, Stage, TakeBack, TipsAsk,
+    Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, HandOver, Held, Inbox, Judge, Made, NewTask,
+    Push, Pushed, Query, ReadDocument, Reply, Stage, TakeBack, TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -486,6 +487,11 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let line = office.give_up(&GiveUp { held: grip.held(), note, drop })?;
             Said::new(show::line(&line), json!(line))
         }
+        TeamCommand::HandOver { to, why, claim } => {
+            let (office, grip) = desktop.grip(claim)?;
+            let line = office.hand_over(&HandOver { held: grip.held(), to, why })?;
+            Said::new(show::line(&line), json!(line))
+        }
         TeamCommand::Reply { file, rests_on, claim } => {
             let text = input(&file)?;
             let rests_on = rests_on.into_iter().map(|Source { key, version }| {
@@ -528,6 +534,8 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
         TeamCommand::Suggestion { command } => suggestions::run(command, desktop)?,
         TeamCommand::Brief { command } => briefs::run(command, desktop)?,
+        TeamCommand::Job { command } => jobs::job(command, desktop)?,
+        TeamCommand::Plan { command } => jobs::plan(command, desktop)?,
         TeamCommand::Thread { command } => briefs::thread(command, desktop)?,
         TeamCommand::TakeBack { key, decision } => {
             let ask = TakeBack { id: None, key: Some(key.clone()), decision };

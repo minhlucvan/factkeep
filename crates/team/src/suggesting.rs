@@ -821,6 +821,8 @@ impl<S: Store> Team<S> {
             trashed: false,
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         };
         waits.map(|one| (one.key.clone(), line(one))).collect()
     }

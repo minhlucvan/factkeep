@@ -88,6 +88,8 @@ impl Index {
             trashed: self.is_trashed(key),
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         })
     }
 
@@ -148,6 +150,8 @@ impl Index {
             trashed: page.is_some_and(|page| page.trashed),
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         })
     }
 

@@ -41,9 +41,12 @@ For a team. Each --help has more:
   approve  KEY --saw N
   refuse   KEY WHY --saw N
   give-up  Give it back
+  hand-over Give it to another
   reply    Answer on a page
   thread   Talk on a page
   brief    Ask for pages
+  job      Give a job
+  plan     The plan of a job
   take-back Undo a yes
   assign   Give tasks
   outbox   What you asked for

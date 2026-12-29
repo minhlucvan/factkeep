@@ -107,6 +107,8 @@ impl Kept {
             trashed: false,
             why: None,
             checks: waiting.iter().map(|check| check.words.clone()).collect(),
+            steps: None,
+            questions: None,
         })
     }
 }

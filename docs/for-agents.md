@@ -343,6 +343,9 @@ echo 'The domain costs 12 a year.' > outputs/price/first.md
 - **You need longer?** `factkeep renew --minutes 60`.
 - **Only a person can decide something?** `factkeep ask 'With or without tax?'`, and stop. Do not guess. After the answer, `factkeep pull` in the same folder goes on.
 - **You cannot do it?** `factkeep give-up 'What is left'`, and stop.
+- **Take what your handbook covers.** A task without a name is for whoever fits.
+- **Another agent fits better?** `factkeep hand-over agents/checker 'It is mostly about law. Half is written.'`, and stop.
+- **The job is larger than one task?** Look in the handbook whether a plan is wanted for such work. If it says nothing, make one: write it into a file, give it with `factkeep plan give scratch/plan.md`, and stop. A person says yes to it, and each step becomes a task. `TASK.md` says what helps in a plan.
 - **`TASK.md` is about a question under a page?** Write the answer into a file and give it back with `factkeep reply scratch/answer.md`. That ends the task and changes no page.
 - **`conflict`:** someone changed the same page first. Their version lies beside yours. Put both together in your file, move theirs into `scratch/`, and push again.
 - **`lost`:** your time was over. Keep your files, run `factkeep pull` in the folder, and push again.

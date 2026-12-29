@@ -16,6 +16,7 @@ use crate::error::{Error, Moved};
 use crate::following::{MOST_ALIKE, name_for};
 use crate::index::is_below;
 use crate::placing::is_draft;
+use crate::planning::last_holder;
 use crate::shapes::{
     AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, NewTask, Push, Role,
     SuggestPages, Who, WriteBrief,
@@ -46,13 +47,12 @@ impl<S: Store> Team<S> {
         self.may_as_a_person(who, OnlyPeople::GiveBrief)?;
         self.may_work(who, "giving a brief").await?;
         let words = needed(&ask.text, "the brief")?;
-        if !is_below(&ask.agent, "agents") {
+        if let Some(other) = ask.agent.as_ref().filter(|agent| !is_below(agent, "agents")) {
             return Err(Error::Invalid(format!(
-                "`{}` is no agent: name the one that shall write, such as `agents/writer`",
-                ask.agent
+                "`{other}` is no agent: name the one that shall write, such as `agents/writer`, or name none"
             )));
         }
-        self.can_do_tasks(std::iter::once(&ask.agent)).await?;
+        self.can_do_tasks(ask.agent.iter()).await?;
         let place = match &ask.place {
             Some(place) => self.a_place_for(who, place)?,
             None => self.a_new_place(&words)?,
@@ -60,7 +60,7 @@ impl<S: Store> Team<S> {
         let new = NewTask {
             title: in_a_line(&words),
             goal: words,
-            agent: Some(ask.agent.clone()),
+            agent: ask.agent.clone(),
             scope: Some(place.clone()),
             ..named("brief")
         };
@@ -354,7 +354,10 @@ impl<S: Store> Team<S> {
             _ => task.note.clone(),
         };
         let second = writes.as_ref().map(|one| why(&one.task)).filter(|note| !note.is_empty());
+        // If the person named nobody, it is whoever took it.
+        let writer = writes.as_ref().and_then(|one| last_holder(&one.task));
         let chosen = writes.as_ref().and_then(|one| one.task.brief.as_ref()).map(|brief| brief.pages.clone());
+        let agent = task.agent.clone().or(writer).or_else(|| last_holder(&task));
         Ok(BriefShown {
             brief: key,
             version,
@@ -362,7 +365,7 @@ impl<S: Store> Team<S> {
             note: second.unwrap_or_else(|| why(&task)),
             text: task.goal,
             place: brief.place,
-            agent: task.agent.ok_or_else(|| Error::Invalid("the brief names no agent".into()))?,
+            agent,
             heard_at: None,
             quiet: false,
             pages: chosen.unwrap_or(brief.pages),

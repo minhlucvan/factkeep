@@ -165,6 +165,23 @@ fn a_job_on_the_command_line() {
     assert_eq!(started["tasks"].as_array().unwrap().len(), 2, "{started}");
 }
 
+/// Scenario: task-plans: A plan that nobody asked for
+#[test]
+fn an_agent_hears_where_it_stands_whether_a_plan_is_wanted() {
+    let office = office();
+    let job = act(&office.server, &office.ana, "job.begin", &json!({"text": WORDS})).is(200).json();
+    let claimed = office.server.tool(&office.admin, "claim", &json!({})).unwrap();
+    let how = claimed["hand_in"].as_str().unwrap();
+    assert!(how.contains("look in the handbook whether a plan is wanted"), "{how}");
+    assert!(how.contains("call `push`"), "it may also just do it: {how}");
+    let give =
+        json!({"held": claimed["held"], "do": "plan", "text": "I read all of them and write one page."});
+    let told = office.server.tool(&office.admin, "hold", &give).unwrap();
+    assert!(told["not_understood"].to_string().contains("page of this job"), "{told}");
+    let job = office.job(&job["task"]);
+    assert_eq!((&job["is"], &job["plan"]["may_start"]), (&json!("plan_waits"), &json!(true)));
+}
+
 /// Scenario: task-plans: Another one fits better
 #[test]
 fn an_agent_hands_a_job_over_mcp() {

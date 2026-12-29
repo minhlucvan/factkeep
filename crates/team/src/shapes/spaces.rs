@@ -333,6 +333,12 @@ pub struct NeedsYes {
     /// The sentences of the checks of a kind that wait. A person says yes to each on the page of the kind.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<String>,
+    /// How many steps it has, if it is a plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<usize>,
+    /// How many of its questions have no answer yet, if it is a plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub questions: Option<usize>,
 }
 
 /// Why something needs a yes.

@@ -10,7 +10,7 @@ use factkeep_team::Error;
 use factkeep_team::shapes::{
     Answer, AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, Held, JobAsk, JobIs, JobShown,
     Judge, Line, Made, NewTask, PlanWill, Push, Role, SeenBy, StartPlan, TaskIs, ThreadAnswer, ThreadsAsk,
-    Wants, Who,
+    TurnThread, Wants, Who,
 };
 
 over_both! {
@@ -30,6 +30,8 @@ over_both! {
     a_plan_that_came_from_a_page
     a_line_that_points_nowhere
     a_plan_in_plain_sentences
+    a_plan_nobody_asked_for
+    a_reply_is_a_wish
     a_step_gets_another_title
     a_step_in_work_would_go
     several_wishes_come_together
@@ -141,7 +143,7 @@ fn start<S: Store>(world: &World<S>, by: &Who, yes: &StartPlan) -> Result<JobSho
 
 fn change<S: Store>(world: &World<S>, job: &JobShown, text: &str) -> JobShown {
     let saw = job.plan.as_ref().unwrap().page.version;
-    let ask = ChangePlan { task: job.task.clone(), saw, text: text.into(), at: None };
+    let ask = ChangePlan { task: job.task.clone(), saw, text: text.into(), at: None, thread: None };
     block_on(world.team.change_plan(&ana(), &ask, &around())).unwrap()
 }
 
@@ -470,6 +472,65 @@ fn a_plan_in_plain_sentences<S: Store>(world: World<S>) {
     // It found nothing to write, says so, and needs no page for that.
     world.push(&agent("writer"), &done(&held)).unwrap();
     assert_eq!(world.state(&shown.tasks[0].line.key), State::Done);
+}
+
+/// Scenario: task-plans: A plan that nobody asked for
+fn a_plan_nobody_asked_for<S: Store>(world: World<S>) {
+    let job = asks(&world, WORDS, false);
+    let held = world.claim(&admin()).unwrap().held;
+    let shown = gives(&world, &held, PLAN, None);
+    assert_eq!((shown.is, shown.tasks.len()), (JobIs::PlanWaits, 0));
+    for by in ["admin", "writer", "checker"] {
+        assert!(world.claim(&agent(by)).is_none(), "{by} has something to do before the yes");
+    }
+    refused(&world, || start(&world, &admin(), &yes_to(&shown)));
+    let today = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap();
+    assert_eq!(today.yes.iter().filter(|one| one.kind == Wants::Plan).count(), 1);
+    assert_eq!(start(&world, &ana(), &yes_to(&shown)).unwrap().tasks.len(), 3);
+    assert_eq!(shown.task, job.task);
+}
+
+/// Scenario: task-plans: A reply in a comment
+fn a_reply_is_a_wish<S: Store>(world: World<S>) {
+    let first = planned(&world, PLAN);
+    let page = first.plan.as_ref().unwrap().page.key.clone();
+    change(&world, &first, "Call the page Leave.");
+    let threads = || {
+        let ask = ThreadsAsk { page: page.clone(), resolved: false };
+        block_on(world.team.threads(&ana(), &ask)).unwrap().threads
+    };
+    let thread = threads().remove(0).thread;
+    let held = world.claim(&admin()).unwrap().held;
+    let give = GivePlan {
+        held,
+        text: PLAN.replace("holidays.**", "leave.**"),
+        saw: Some(Version(1)),
+        answers: vec![ThreadAnswer { thread: thread.clone(), text: "Leave or Holidays?".into() }],
+        note: String::new(),
+    };
+    let second = block_on(world.team.give_plan(&admin(), &give, &around())).unwrap();
+    assert_eq!(second.is, JobIs::PlanWaits);
+
+    let ask = ChangePlan {
+        task: second.task.clone(),
+        saw: Version(2),
+        text: "The first one.".into(),
+        at: None,
+        thread: Some(thread.clone()),
+    };
+    let elsewhere = ChangePlan { thread: Some(key("sys/reviews/people/pay/c1")), ..ask.clone() };
+    refused(&world, || block_on(world.team.change_plan(&ana(), &elsewhere, &around())));
+    let now = block_on(world.team.change_plan(&ana(), &ask, &around())).unwrap();
+    assert_eq!(now.is, JobIs::Asked, "the plan goes back");
+    let all = threads();
+    assert_eq!((all.len(), all[0].said.len()), (1, 3), "it stands in the same thread");
+    // Alone, "the first one" would say nothing.
+    let note = world.claim(&admin()).unwrap().task.note;
+    assert!(note.contains("Leave or Holidays?") && note.contains("The first one."), "{note}");
+
+    // A thread that someone resolved is over.
+    block_on(world.team.resolve_thread(&ana(), &TurnThread { thread })).unwrap();
+    refused(&world, || block_on(world.team.change_plan(&ana(), &ask, &around())));
 }
 
 fn a_step_gets_another_title<S: Store>(world: World<S>) {

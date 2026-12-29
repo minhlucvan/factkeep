@@ -87,6 +87,17 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         #[command(flatten)]
         claim: ClaimArg,
     },
+    /// Give a task that you hold to an agent that fits better, with why and what is done so far
+    #[command(
+        after_help = "Example: factkeep hand-over agents/checker 'It is mostly about law. Half is written.'"
+    )]
+    HandOver {
+        #[arg(value_name = "AGENT", value_parser = Key::parse)]
+        to: Key,
+        why: String,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
     /// Answer a question about a page, which ends its task. It changes no page
     #[command(after_help = "Example: factkeep reply scratch/answer.md --rests-on notes/weekly@3")]
     Reply {
@@ -176,6 +187,16 @@ A person approves one with `approve`, and then every agent gets it. Until then o
     Brief {
         #[command(subcommand)]
         command: BriefCommand,
+    },
+    /// Say what you need and let the team do it. It becomes a task with a page of its own
+    Job {
+        #[command(subcommand)]
+        command: JobCommand,
+    },
+    /// The plan of a job: an agent writes it, a person changes it and says yes, and its steps become tasks
+    Plan {
+        #[command(subcommand)]
+        command: PlanCommand,
     },
     /// Talk about a page: one thread for comments and for questions to agents
     Thread {
@@ -490,7 +511,7 @@ The nearest playbook with this name is used: that of the scope, or of the next o
 
 #[derive(Debug, Subcommand)]
 pub enum BriefCommand {
-    /// Ask an agent which pages it would write. Nothing is written yet. Only for a person
+    /// Ask which pages an agent would write. Nothing is written yet. Only for a person
     #[command(after_help = "\
 Example: factkeep brief ask shop/porto 'We open a shop in Porto. I need all that the team must know.' --for agents/writer")]
     Ask {
@@ -498,8 +519,9 @@ Example: factkeep brief ask shop/porto 'We open a shop in Porto. I need all that
         place: String,
         /// What you need, in your words
         text: String,
+        /// Without it, any agent can take it
         #[arg(long = "for", value_name = "AGENT", value_parser = Key::parse)]
-        agent: Key,
+        agent: Option<Key>,
     },
     /// Show how far a brief is, and its pages
     #[command(after_help = "Example: factkeep brief show sys/tasks/2026-12-26-1f0c/brief")]
@@ -552,6 +574,98 @@ Example: factkeep brief write sys/tasks/2026-12-26-1f0c/brief --saw 3 --pages pa
         /// The version you read
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Version,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum JobCommand {
+    /// Give a job. Only for a person
+    #[command(after_help = "\
+Example: factkeep job begin 'Our holiday rules are in nine files. Make one page of them.' --plan
+Begin with a name such as @penna if it must be this agent. Else whoever fits takes it.")]
+    Begin {
+        /// What you need, in your words
+        text: String,
+        /// When it is done. Give it once for each line
+        #[arg(long = "done-when", value_name = "TEXT")]
+        done_when: Vec<String>,
+        /// The page below which its page comes. Without it, at the top
+        #[arg(long, value_name = "KEY", value_parser = Key::parse)]
+        below: Option<Key>,
+        /// A page or file to work from. Give it once for each
+        #[arg(long = "input", value_name = "KEY", value_parser = Key::parse)]
+        inputs: Vec<Key>,
+        /// Nothing is written before you have said yes to a plan
+        #[arg(long)]
+        plan: bool,
+    },
+    /// Show a job with its plan and its tasks
+    #[command(after_help = "Example: factkeep job show sys/tasks/2026-12-30-7c1e/job")]
+    Show {
+        /// The job, or any task from its plan
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PlanCommand {
+    /// Hand in the plan of a job that you hold, which ends your claim. Only for the agent
+    #[command(after_help = "Example: factkeep plan give scratch/plan.md")]
+    Give {
+        /// The plan in Markdown, or - for standard input
+        file: PathBuf,
+        /// The version that you changed, if there is a plan already
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+        /// What you say to comments, as JSON: [{\"thread\": \"sys/reviews/...\", \"text\": \"...\"}]
+        #[arg(long, value_name = "FILE")]
+        answers: Option<PathBuf>,
+        /// What a person should know about it
+        #[arg(long, default_value = "")]
+        note: String,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
+    /// Say what should be different, and let it be planned again. Only for a person
+    #[command(after_help = "\
+Example: factkeep plan change sys/tasks/2026-12-30-7c1e/job 'Call the page Leave.' --saw 1")]
+    Change {
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+        text: String,
+        /// The version of the plan that you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The open thread on the plan that this goes on with
+        #[arg(long, value_name = "THREAD", value_parser = Key::parse)]
+        thread: Option<Key>,
+    },
+    /// Answer a question of the plan. Only for a person who may approve
+    #[command(after_help = "\
+Example: factkeep plan answer sys/tasks/2026-12-30-7c1e/job 'How many days does a new colleague have?' '28 days'")]
+    Answer {
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+        /// The question, in the words of the plan
+        question: String,
+        answer: String,
+    },
+    /// Say yes to the plan that you read. Its steps become tasks. Only for a person who may approve
+    #[command(after_help = "\
+Example: factkeep plan start sys/tasks/2026-12-30-7c1e/job --saw 2 --seal 9f2c")]
+    Start {
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+        /// The version of the plan that you read
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The seal that `factkeep job show` gave, so that it is a yes to exactly that
+        #[arg(long)]
+        seal: String,
+        /// The handbook of an agent that the plan adds, such as agents/archivist@1. Give it once for each
+        #[arg(long = "agent", value_name = "KEY@VERSION")]
+        agents: Vec<Source>,
     },
 }
 
