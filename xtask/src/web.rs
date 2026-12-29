@@ -327,6 +327,43 @@ fn wrong_words(source: &Source) -> Vec<Finding> {
     found.into_iter().map(|(at, problem, fix)| source.finding(at, problem, &fix)).collect()
 }
 
+/// Where the names of these events may stand, and why it is no key of a command.
+const HEARS_KEYS: &[(&str, &str)] = &[
+    ("app/keys.ts", "it is the one that hears them"),
+    ("app/page/marks.ts", "it opens a comment from inside a text, before the editor uses the key"),
+    ("app/page/comments.tsx", "it looks which words are chosen after any key"),
+    ("app/page/first-keys.ts", "it keeps the letters that are typed before a new page is there"),
+    ("app/heights.ts", "any key says that a person took over, whichever it is"),
+    ("app/page/aim.ts", "any key says that a person took over, whichever it is"),
+];
+
+/// One place hears the keys of the whole page. The others would not know when someone writes or has a menu open.
+pub fn keys(root: &Path) -> io::Result<Vec<Finding>> {
+    Ok(sources(root)?.iter().flat_map(wrong_keys).collect())
+}
+
+fn wrong_keys(source: &Source) -> Vec<Finding> {
+    let is_ours = ["app", "design", "client", "views"].contains(&source.folder()) && !source.is_test();
+    if !is_ours || HEARS_KEYS.iter().any(|(file, _)| *file == source.path) {
+        return Vec::new();
+    }
+    let events = ["keydown", "keyup", "keypress", "onkeydown", "onkeyup", "onkeypress"];
+    let mut found: Vec<_> = events
+        .iter()
+        .flat_map(|word| places(&source.text, word).into_iter().map(move |at| (at, word)))
+        .collect();
+    found.sort_unstable();
+    let finding = |(at, word)| {
+        source.finding(
+            at,
+            format!("`{word}` hears the keys of the whole page"),
+            "name the command in web/app/commands.json and say with `useCommands` what it does; an element takes \
+             `onKeyDown`; if neither can be, add the file with its reason to `HEARS_KEYS` in xtask/src/web.rs",
+        )
+    };
+    found.into_iter().map(finding).collect()
+}
+
 /// Whether what a call asks for has a class, or cannot be read. `None` if this is no call.
 fn names_a_class(rest: &str) -> Option<bool> {
     let rest = rest.trim_start();
@@ -733,6 +770,19 @@ mod tests {
             "import x from \"../../../crates/x.json\";",
             "outside of `web`",
         );
+    }
+
+    #[test]
+    fn only_one_file_hears_the_keys_of_the_whole_page() {
+        let hears = "\ndocument.addEventListener(\"keydown\", hear);";
+        fails(keys, "web/app/tasks/index.tsx", 2, hears, "`keydown`");
+        fails(keys, "web/design/menu.tsx", 1, "const OWN = ['keyup'];", "`keyup`");
+        fails(keys, "web/app/tasks/index.tsx", 1, "window.onkeydown = hear;", "`onkeydown`");
+        passes(keys, "web/app/keys.ts", hears);
+        passes(keys, "web/app/page/marks.ts", hears);
+        // Part of a page has keys of its own, and a test may press some.
+        passes(keys, "web/app/tasks/index.tsx", "<ul onKeyDown={move}>");
+        passes(keys, "web/app/tasks/index.test.tsx", hears);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import type { Favourites, Today } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
@@ -25,8 +25,10 @@ type Side = {
   turn: () => void;
   /** The button that shows it again. */
   button: RefObject<HTMLButtonElement | null>;
+  /** Shows the keys to know. Afterwards `back` has the keyboard, or what had it before. */
+  showKeys: (back?: RefObject<HTMLElement | null>) => void;
 };
-export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null } });
+export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null }, showKeys: () => undefined });
 
 /** The list of everything, beside every page. The name of the space stands at its head and who one is at its foot, and only
  * what is between them moves. */
@@ -34,6 +36,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   const { place } = useGoing();
   const { role } = useSpace().me;
   const { newPage } = useOpening();
+  const { showKeys } = useContext(SideContext);
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   const here = hereOf(place) ?? place.path;
@@ -78,7 +81,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
       <div className="ft">
         <Trash />
-        <Me />
+        <Me onKeys={showKeys} />
       </div>
     </nav>
   );

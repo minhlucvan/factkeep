@@ -1,0 +1,17 @@
+[
+  { "id": "find", "name": "Find, or do something", "keys": ["mod+k"], "where": "everywhere" },
+  { "id": "side", "name": "Side list", "keys": ["mod+\\"], "where": "everywhere" },
+  { "id": "keys", "name": "Keys to know", "keys": ["?"], "where": "everywhere" },
+  { "id": "page", "name": "New page", "sign": "plus", "where": "everywhere", "from": "work", "call": "page_save" },
+  { "id": "task", "name": "New task", "sign": "list", "also": "give work agent", "where": "everywhere", "from": "work", "careful": true, "call": "task_assign" },
+  { "id": "invite", "name": "Invite somebody", "sign": "people", "also": "add person agent member key", "where": "everywhere", "from": "work", "careful": true },
+  { "id": "settings", "name": "Settings", "keys": ["mod+,"], "sign": "settings", "also": "look colours dark light account computers sign out", "where": "everywhere" },
+  { "id": "plugins", "name": "Connect a plugin", "sign": "plug", "also": "tools", "where": "everywhere", "from": "work", "careful": true },
+  { "id": "graph", "name": "Open the graph", "sign": "graph", "also": "map", "where": "everywhere" },
+  { "id": "yes", "name": "Yes", "keys": ["y"], "where": "today", "from": "approve", "careful": true, "call": "page_decide" },
+  { "id": "different", "name": "No, and say what should be different", "keys": ["n", "b"], "where": "today", "from": "approve", "careful": true, "call": "page_decide" },
+  { "id": "later", "name": "Later", "keys": ["l"], "where": "today", "call": "today_later" },
+  { "id": "undo", "name": "Undo", "keys": ["z"], "where": "today", "careful": true },
+  { "id": "graph-find", "name": "Find in the graph", "keys": ["/"], "where": "graph" },
+  { "id": "graph-back", "name": "Back to the whole graph", "keys": ["Escape"], "where": "graph" }
+]

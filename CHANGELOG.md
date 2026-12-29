@@ -13,6 +13,14 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 - While a round asks whether many files may go, the pages of the files that are gone are not called in step any more.
 - The app no longer goes blank when someone opens many pages quickly in Safari, which refuses more than 100 changes of its history in 10 seconds.
+- On a Mac only `⌘` begins the keys `⌘K`, `⌘\` and `⌘,`. With Control, these belong to the system again, such as Control K to cut the rest of a line. Elsewhere it is Ctrl, as before.
+- The keys work on keyboards without Latin letters, by their place.
+
+### Fixed
+
+- `?` shows the keys to know also while the side list is hidden.
+- AltGr with the key for `\` writes this sign, and does not hide the side list.
+- A key that is held down opens and closes nothing again and again.
 
 ## [0.2.0] - 2026-12-29
 

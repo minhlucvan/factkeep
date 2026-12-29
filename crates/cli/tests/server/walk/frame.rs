@@ -259,6 +259,33 @@ fn the_frame_says_what_each_thing_is() {
     tab.ends_clean();
 }
 
+/// Scenario: keyboard: The list of keys is right
+#[test]
+#[ignore = "it needs a browser"]
+fn the_list_of_keys_opens_with_the_side_hidden_too() {
+    let mut tab = Tab::new();
+    tab.go("/pages", LISTED);
+    let keys = "document.querySelector('[role=dialog]')?.textContent.includes('Keys to know') === true";
+    // First with the side list, then without it.
+    tab.browser.key("?");
+    tab.until(keys);
+    tab.browser.key("Escape");
+    tab.until(&format!("!({keys})"));
+    tab.browser.key("Mod+\\");
+    tab.until("!document.getElementById('side')");
+    tab.browser.key("?");
+    tab.until(keys);
+    tab.browser.key("Escape");
+    tab.until(&format!("!({keys})"));
+    // Whoever writes only writes.
+    tab.browser.key("Mod+k");
+    tab.until("document.activeElement?.matches('input')");
+    tab.browser.key("?");
+    assert_eq!(tab.run("document.activeElement.value"), "?");
+    assert_eq!(tab.run(keys), false);
+    tab.ends_clean();
+}
+
 /// The keyboard goes through the page in the order in which one sees it, and is back where it was after each thing that
 /// opened. On another page it begins at the top.
 #[test]

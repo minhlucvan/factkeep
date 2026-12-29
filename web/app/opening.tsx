@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { besideIn, withBeside } from "./beside.ts";
+import { useCommands } from "./keys.ts";
 import { coming } from "./on-need.ts";
 import { useNewPage } from "./new-page.tsx";
 import { copyPage } from "./page/index.tsx";
@@ -26,15 +27,7 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
     setInviting(false);
     tell("The settings did not come. Load the page again.");
   }, [why, tell]);
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => {
-      if (event.key !== "," || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      setPart((now) => (now ? undefined : "look"));
-    };
-    document.addEventListener("keydown", listen);
-    return () => document.removeEventListener("keydown", listen);
-  }, []);
+  useCommands({ settings: () => setPart((now) => (now ? undefined : "look")) });
   // An address of before leads to the plugins in this window.
   const isAsked = place.query.get("show") === "plugins";
   useEffect(() => {
