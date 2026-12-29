@@ -643,8 +643,11 @@ export type Aside = { key: string; version: number; title: string; until: string
 /** `/v1/today/past`: what this person decided and finished on a day that is over, and what mandates did then. */
 export type PastDay = { day: string; decided: JournalEntry[]; decided_total: number; finished: JournalEntry[]; finished_total: number; without: { mandate: string; title: string; accepted: number; some: PageAt[] }[] };
 
-/** What this person has put aside is in none of the other lists. A server that cannot do it does not name `aside`. */
-export type Today = { aside?: Aside[]; aside_total?: number; mentions_total?: number; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+/** An open thread in which somebody named this person, who has said nothing since. */
+export type Mentioned = { thread: string; page: PageAt; by: string; at: string; text: string };
+
+/** What this person has put aside is in none of the other lists. `briefs` are those whose pages wait for them. A server that cannot do it does not name `aside`. */
+export type Today = { aside?: Aside[]; aside_total?: number; mentions?: Mentioned[]; mentions_total?: number; briefs?: BriefShown[]; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
@@ -885,7 +888,9 @@ export type PluginLine = { key: string; versions: PluginVersion[]; problem?: str
 export type PluginList = { plugins: PluginLine[] };
 
 /** `/v1/my-tasks`: the tasks of this person, each once. */
-export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: TaskLine[]; later_total: number; asked: TaskLine[]; asked_total: number; done: TaskLine[]; done_total: number };
+export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: TaskLine[]; later_total: number; asked: TaskLine[]; asked_total: number; done: TaskLine[]; done_total: number; days?: TakeForDay[] };
+/** `/v1/do/today.take`: a task for a day, which only this person learns of. Without `day` it is taken for none. */
+export type TakeForDay = { task: string; day?: string };
 /** `/v1/do/task.move`. `undo` is the request that takes it back. */
 export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean };
 export type MovedTask = { line: TaskLine; undo?: MoveTask };
@@ -895,7 +900,10 @@ export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: s
 export type OpenedTask = { line: TaskLine; page: PageAt };
 
 /** `/v1/today/one`: what a yes to this changes. Without `before`, all of it is new. */
-export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; shown?: string };
+export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; from?: PageAt[]; holds_up?: { task: string; title: string; for?: string | null }[]; shown?: string };
+/** `/v1/today/alike`: small changes of the same properties by one agent. Each has a yes of its own. */
+export type Alike = { by: string; properties: string[]; of: WaitingOne[] };
+export type AllAlike = { groups: Alike[] };
 /** `/v1/do/page.decide`. `decision` names what can be taken back. */
 export type DecidedPage = PageAt & { decision?: PageAt; stands?: PageAt };
 
