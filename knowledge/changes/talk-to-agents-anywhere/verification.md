@@ -27,8 +27,8 @@ Some(("Is this right?", [Input { key: Key("shop/launch"), version: Some(Version(
 
 ## Green
 
-- `cargo test -p factkeep-team`: 1,656 passed, 0 failed, on the memory store and SQLite
-- The four new tests on the vault store: 4 passed
+- `cargo test -p factkeep-team`: 1,658 passed, 0 failed, on the memory store and SQLite
+- The four first tests on the vault store: 4 passed. And `a_question_under_a_plain_fact` there: 1 passed
 - `cargo clippy -p factkeep-team --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo xtask check`
 
 On the way `only_a_person_asks` failed, because a page that does not exist was refused with another kind of error than before. The code was changed, and not the test.
@@ -41,6 +41,14 @@ test result: FAILED. 0 passed; 1 failed
 ```
 
 Now `must_see` refuses what the index does not know, and the test passes.
+
+**A question under a plain fact.** The first version of this fix (`46b894cd`) refused it, which was a fault: `a_page_for` looks for the id of a page, and a plain fact has none. Two server tests of the join found it, `manual::each_example_is_taken` and `place::a_question_says_that_its_agent_is_not_there`. They were not run before. The new test `a_question_under_a_plain_fact` failed with that code on both stores:
+
+```text
+there is no page `shop/launch/count`: ask under one that you can read
+```
+
+Now `ask_page` and `may_be_named` ask `a_fact_for`: a fact that stands takes a question if the nearest page above it is open to the caller. One below a closed page, a page in the trash, the Today of somebody and a key that never was are refused in the same words. Threads, `assign` with a page and moving a task ask for a page as before, and those lines were not changed by this fix. So a thread on a plain fact is refused, as it was. With the wall above left out, the test fails.
 
 **Breaks on purpose.** Each made at least one of the four tests fail: a claim that is over counts again, the inbox without the filter, a claim without the check, and an agent that is not checked in a thread or under a page.
 
