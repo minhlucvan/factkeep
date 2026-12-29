@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Plays the agent in the film: it says what a real one would do, and does nothing. It has no model, no key and no cost.
+# The runner, the wall around it and Stop are the real ones.
+import json, sys, time
+STEPS = ["cat task/TASK.md", "rg 'price:' suppliers/", "rg 'days:' suppliers/"]
+LONG = "python3 compare.py --all"
+def say(**words): print(json.dumps({"jsonrpc": "2.0", **words}), flush=True)
+def update(**what): say(method="session/update", params={"update": what})
+def step(id, what, status): update(sessionUpdate="tool_call", toolCallId=id, title="bash", status=status, kind="execute", rawInput={"command": what})
+def words(text): update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
+OPTIONS = [{"id": "model", "currentValue": "[\"x\", \"small\"]", "options": [{"name": "x", "options": [{"value": "[\"x\", \"small\"]"}]}]}]
+for line in sys.stdin:
+    ask = json.loads(line)
+    way, id = ask.get("method"), ask.get("id")
+    if way == "initialize": say(id=id, result={"protocolVersion": 1, "agentCapabilities": {}})
+    elif way == "session/new": say(id=id, result={"sessionId": "s1", "configOptions": OPTIONS})
+    elif way == "session/resume": say(id=id, result={"configOptions": OPTIONS})
+    elif way == "session/set_config_option": say(id=id, result={})
+    elif way == "session/prompt":
+        if "new task" not in ask["params"]["prompt"][0]["text"]:
+            # What the page of Ardent Cells says.
+            step("m1", "cat suppliers/ardent-cells.md", "in_progress"); time.sleep(1.5); step("m1", "cat suppliers/ardent-cells.md", "completed")
+            words("Ardent Cells asks 11.40 for a battery pack, and needs 14 days."); say(id=id, result={"stopReason": "end_turn"}); continue
+        for n, what in enumerate(STEPS):
+            step(f"t{n}", what, "in_progress"); time.sleep(1.5); step(f"t{n}", what, "completed")
+        step("long", LONG, "in_progress")
+        # It works until somebody presses Stop.
+        sys.stdin.readline(); say(id=id, result={"stopReason": "cancelled"})
