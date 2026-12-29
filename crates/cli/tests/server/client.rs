@@ -375,7 +375,7 @@ impl Answer {
         serde_json::from_slice(&self.body).unwrap_or_else(|_| panic!("{}{}", self.head, self.text()))
     }
 
-    fn is_behind(&self) -> bool {
+    pub fn is_behind(&self) -> bool {
         self.status == 503
             && serde_json::from_slice::<Value>(&self.body).is_ok_and(|said| said["code"] == "behind")
     }
