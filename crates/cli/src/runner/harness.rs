@@ -6,17 +6,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use factkeep_contract::Key;
+use factkeep_contract::{Key, Version};
 use factkeep_store_remote::THIS_COMPUTER;
 use factkeep_team::files::Hash;
+use factkeep_team::shapes::Uses;
 use factkeep_team::workspace::From;
-use factkeep_team::{approved_version, folder_of};
+use factkeep_team::{approved_version, folder_of, is_approved};
 use serde_json::Value;
 
 use super::container::{self, Limits, Place, clear};
-use super::proxy;
 use super::rules::{self, Rules, Start};
 use super::walls::{self, Wall};
+use super::{proxy, shift};
 use crate::problem::Problem;
 use crate::settings::{self, Agents};
 use crate::team::Office;
@@ -36,6 +37,26 @@ pub struct Harnessed {
     pub longest: Duration,
     /// Holds the key and the login, so it is written nowhere.
     pub plan: proxy::Plan,
+    /// Its limits, as others may see them.
+    seen: Uses,
+    /// The harness, in the version that a person approved.
+    from: (Key, Version),
+}
+
+/// What an agent used today, and its limits. Nothing if it has no limit, because then it does not start.
+pub fn uses(start: &Start, folder: &Path) -> Option<Uses> {
+    Some(Uses {
+        tokens: proxy::used_today(&folder.join("state")),
+        spent: shift::is_spent(folder, &proxy::today(), start.tokens_per_day?),
+        tokens_per_day: start.tokens_per_day?,
+        // A number that is no time was refused with the settings.
+        minutes: (start.hours * 60.0).round() as u32,
+        starts_per_day: start.per_day,
+        processors: start.processors,
+        memory_mb: start.memory_mb,
+        disk_mb: start.disk_mb,
+        hosts: start.hosts.clone(),
+    })
 }
 
 /// How a person names what an agent with a harness needs.
@@ -75,7 +96,7 @@ impl Harnessed {
             .find(|record| Some(record.version) == approved)
             .and_then(|record| folder_of(&record.fact.value));
         let allow = format!("allow it with `factkeep runner allow {bundle}`");
-        let Some(files) = files else {
+        let (Some(files), Some(version)) = (files, approved) else {
             let is_allowed = rules.bundles.contains_key(bundle);
             let more = if is_allowed { String::new() } else { format!(", and then {allow}") };
             return Ok(Err(format!("no version of `{bundle}` is approved: a person must approve it{more}")));
@@ -127,7 +148,10 @@ impl Harnessed {
         };
         let model_near = from_a_container(model_at).unwrap_or_else(|| model_at.clone());
         let (label, folder) = box_of(name, counted)?;
+        let Some(seen) = uses(start, &folder) else { return Ok(Err(missing(name, file, "tokens_per_day"))) };
         Ok(Ok(Self {
+            seen,
+            from: (bundle.clone(), version),
             place: Place { agent: label, folder, proxy_image: proxy_image.clone() },
             image: image.clone(),
             run: harness.run,
@@ -152,6 +176,19 @@ impl Harnessed {
                 limit: *limit,
             },
         }))
+    }
+
+    /// Why it must not go on, if a person took back the yes to its harness. If nobody can be asked, it goes on.
+    pub fn taken_back(&self, office: &Office) -> Option<String> {
+        let (bundle, version) = &self.from;
+        let (versions, decisions) = office.history(bundle).ok()?;
+        (!is_approved(*version, &versions, &decisions))
+            .then(|| format!("a person took back the yes to `{bundle}`"))
+    }
+
+    /// What it used today, and its limits.
+    pub fn uses(&self) -> Uses {
+        Uses { tokens: proxy::used_today(&self.place.state()), ..self.seen.clone() }
     }
 
     /// Whether it can start here now: the images are there, and no wall is open. Once they held, they are not tried

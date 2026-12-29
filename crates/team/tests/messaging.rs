@@ -18,6 +18,9 @@ over_both! {
     a_stop_ends_with_words_and_an_off_does_not
     messages_have_an_end
     nobody_writes_one_by_hand
+    a_message_makes_no_task
+    an_approved_bundle_brings_its_page
+    a_harness_shows_only_its_own_agents
 }
 
 const TO: &str = "agents/builder";
@@ -203,4 +206,84 @@ fn nobody_writes_one_by_hand<S: Store>(world: World<S>) {
     let refused = block_on(world.team.write(&ana(), vec![write], vec![]));
     assert!(said(refused).contains("factkeep agent say"));
     assert!(Message::to(&one.key).is_some());
+}
+
+/// Scenario: bundle-pages: A message makes no task
+fn a_message_makes_no_task<S: Store>(world: World<S>) {
+    let world = with_agents(world);
+    let tasks = |world: &World<S>| {
+        let place = key("sys/tasks");
+        let all =
+            world.store.scan(Some(&place), factkeep_contract::Page::first(9), factkeep_contract::At::Latest);
+        block_on(all).unwrap().len()
+    };
+    let before = tasks(&world);
+    let one = says(&world, &ana(), TO, words("Please write the report")).unwrap();
+    hears(&world, &one, Became::Given, "").unwrap();
+    let one = talk(&world, &ana(), TO).unwrap().messages.remove(0);
+    hears(&world, &one, Became::Done, "I need a task for that").unwrap();
+    assert_eq!(tasks(&world), before);
+}
+
+const DSH: &str = r#"
+name = "dsh"
+version = "0.1.0"
+protocol = 1
+
+[harness]
+about = "Runs agents"
+image = "Containerfile"
+run = ["dsh"]
+
+[pages.agents]
+title = "<script>alert(1)</script>"
+shows = "agents"
+"#;
+
+fn put_folder<S: Store>(world: &World<S>, name: &str, files: &[(&str, &str)]) -> u64 {
+    let fact = factkeep_contract::Fact::new(
+        folder(name, files),
+        factkeep_contract::Kind::Asserted,
+        factkeep_contract::Status::Proposed,
+    );
+    world.put(name, fact).0
+}
+
+/// Scenario: bundle-pages: The bundle is approved
+fn an_approved_bundle_brings_its_page<S: Store>(world: World<S>) {
+    let pages = |who: &Who| block_on(world.team.bundle_pages(who)).unwrap().pages;
+    put_folder(&world, "plugins/dsh", &[("plugin.toml", DSH), ("Containerfile", "FROM scratch\n")]);
+    assert_eq!(pages(&ana()), [], "nobody approved it yet");
+    world.judge("plugins/dsh", 1, Act::Approve);
+    let shown = pages(&who("people/tom", Role::Read, "one"));
+    assert_eq!(shown.len(), 1);
+    assert_eq!((&shown[0].bundle, shown[0].name.as_str()), (&key("plugins/dsh"), "agents"));
+    assert_eq!(
+        shown[0].page.title, "<script>alert(1)</script>",
+        "the words as they are, and the app shows them"
+    );
+    // A newer version without a page counts only after a yes.
+    let without = DSH.split("[pages").next().unwrap();
+    put_folder(&world, "plugins/dsh", &[("plugin.toml", without), ("Containerfile", "FROM scratch\n")]);
+    assert_eq!(pages(&ana()).len(), 1);
+    world.judge("plugins/dsh", 1, Act::Refuse);
+    assert_eq!(pages(&ana()), [], "the yes was taken back");
+}
+
+fn a_harness_shows_only_its_own_agents<S: Store>(world: World<S>) {
+    let world = with_agents(world);
+    put_folder(
+        &world,
+        "agents/waits",
+        &[("AGENTS.md", "# One\n"), ("agent.toml", "runs = \"plugins/dsh\"\n")],
+    );
+    let listed = |who: &Who, bundle: &str| {
+        let found = block_on(world.team.harness_agents(who, &key(bundle))).unwrap();
+        found.agents.into_iter().map(|one| (one.agent.to_string(), one.halted.is_some())).collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&ana(), "plugins/dsh"), [(TO.to_owned(), false)], "not one that nobody approved");
+    assert_eq!(listed(&ana(), "plugins/other"), []);
+    says(&world, &ana(), TO, Saying::Stop { why: String::new() }).unwrap();
+    assert_eq!(listed(&ana(), "plugins/dsh"), [(TO.to_owned(), true)]);
+    assert_eq!(listed(&agent("writer"), "plugins/dsh"), [], "an agent does not see how another one does");
 }

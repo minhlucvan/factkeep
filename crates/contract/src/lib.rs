@@ -44,8 +44,8 @@ pub use artifact::{
 };
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
-    AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On, Question, Tool, ToolAnswer,
-    ToolRequest, Trigger,
+    AnswerFact, AppPart, Bundle, BundlePage, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On,
+    Question, Tool, ToolAnswer, ToolRequest, Trigger,
 };
 pub use collection::{
     Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,

@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -41,6 +41,8 @@ pub const STATE: &str = "/state";
 pub const READY: &str = "ready ";
 /// The calls of an agent, in [`STATE`].
 pub const CALLS: &str = "calls.jsonl";
+/// What it used today, beside them.
+const USED: &str = "used.json";
 /// So many tokens may the model write in one answer.
 const MOST_WRITTEN: u64 = 64_000;
 
@@ -103,7 +105,7 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
         )?,
         limit: plan.limit,
         most_written: MOST_WRITTEN,
-        used: plan.place.join("used.json"),
+        used: plan.place.join(USED),
         today,
         log: Mutex::new(Box::new(log)),
         counting: Mutex::new(()),
@@ -113,7 +115,7 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
 }
 
 /// The day in UTC. Without a clock it is always the same day, so the limit holds all the more.
-fn today() -> String {
+pub fn today() -> String {
     let now = factkeep_app::system_clock().map(|clock| clock().to_string()).unwrap_or_default();
     now.chars().take_while(|letter| *letter != 'T').collect()
 }
@@ -341,6 +343,12 @@ impl Door {
         };
         write().map_err(|_: io::Error| wrong("cannot be written"))
     }
+}
+
+/// How many tokens were used today, by the count that a proxy keeps in this folder.
+pub fn used_today(place: &Path) -> u64 {
+    let used = std::fs::read(place.join(USED)).ok().and_then(|text| read_used(&text));
+    used.filter(|used| used.day == today()).map_or(0, |used| used.tokens)
 }
 
 fn read_used(text: &[u8]) -> Option<Used> {

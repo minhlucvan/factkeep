@@ -139,7 +139,7 @@ function Chosen(own: Shown) {
 }
 
 /** The same tasks, a column for each state that one of them has. How many there are is said only when all are here. */
-function ByStage({ rows, isWhole }: { rows: readonly TaskRow[]; isWhole: boolean }) {
+export function ByStage({ rows, isWhole }: { rows: readonly TaskRow[]; isWhole: boolean }) {
   const { link } = useGoing();
   const states = [...new Map(rows.map(({ label }) => [label.words, label])).values()];
   const order = [...Object.values(STAGES).map(({ words }) => words as string)];
@@ -176,7 +176,7 @@ function Filter({ chosen, isBoard, first }: Shown & { first: Part | undefined })
       } groups={groups.filter((group) => group.items.length > 0)} onChoose={choose} />;
 }
 
-function Row({ row }: { row: TaskRow }) {
+export function Row({ row }: { row: TaskRow }) {
   const { link } = useGoing();
   const at = Date.parse(row.at);
   return (

@@ -185,3 +185,45 @@ The rule for addresses then moved from the core to the runner, because `cargo xt
 **Two mistakes were found on the way.** A task that a killed runner had held went back only after the runner had read what is ready, so it was missed in that round. And `dsh` calls a step only `bash`, so the live work did not say which command ran. The stand-in had been kinder than the real program, and now does the same.
 
 **All that `cargo xtask verify` runs, but for the step `app`:** the format, the lint and the 14 checks are good, and all 50 changes and specs are valid. The tests, run in two halves: 3,627 passed and 5 failed. The five are in `tests/review.rs` and look whether the app ends with its terminal. They were started with `nohup`, which holds back that signal. Started without it, all 7 of that file passed.
+
+## The pages
+
+29 December 2026, with invented agents and a stand-in for the model.
+
+### Red
+
+Before the code was there, each of these failed:
+
+| Test | How |
+| --- | --- |
+| `a_page_names_a_part…` in the core, for an unknown part and for a script | the field `pages` was unknown |
+| `a_person_writes_for_one_agent`, `no_agent_writes_for_another` in `crates/team/tests/tips.rs` | the knowledge reached nobody, or was not refused |
+| `an_approved_bundle_brings_its_page`, `a_harness_shows_only_its_own_agents` in `crates/team/tests/messaging.rs` | no answer had pages or agents |
+| `web/app/agents/talk.test.ts` and `folder.test.ts` | `Cannot find module './talk.ts'` and `'./folder.ts'` |
+
+`a_message_makes_no_task` was green from the start. It only keeps this so.
+
+Later on the same day, four more were red before their code:
+
+| Test | How |
+| --- | --- |
+| `an_agent_stops_when_its_harness_is_taken_back` | `not within 60 seconds: it stopped`. The agent worked on without the yes |
+| `an_agent_without_tokens_says_so_and_waits_for_no_word` | the runner told no `spent`, so nobody would have heard of it |
+| "an agent without tokens stopped by itself, and goes on tomorrow" in `talk.test.ts` | `expected 'ready' to be 'itself'` |
+| the check `web` | `it reaches into another feature`. What each page needs is now in `web/app/harness` |
+
+**The first form of the first test was green without any fix.** It looked for work in general, and had seen the short turn for a message. Now it waits for the command of the task.
+
+### Green
+
+| What | |
+| --- | --- |
+| `cargo test -p factkeep --test server boxed` | 27 tests: the runner, the proxy and the server, with a stand-in for the container and for the model |
+| `cargo test -p factkeep --test server walk::harness -- --ignored` | 3 walks through a real browser: the page of the plugin in one space and in no other, a title with a script, four agents, Today, Inbox and Outbox, the folder, a skill that waits, and knowledge from a person. Wide and as narrow as a phone, each word can be read |
+| The web tests | 633 |
+
+Seen beside the drawing, in light and dark, with invented answers of the server. Different from the drawing on purpose: no Files, no "Used" for a skill because nothing records that, and no button for a new agent, which belongs to `offer-built-in-agents`.
+
+**Not tried:** these pages with a real container and the real model, and a screen reader.
+
+**All that `cargo xtask verify` runs,** each step by itself, with the tests in groups beside each other: format, lint, the checks and the app are good, and all 51 changes and specs are valid. 108 test programs: 3,017 passed, 0 failed, 654 left out because they are slow or need a browser. Of those, 65 for the vault (`messaging`, `tips`, `bundles`) and 50 walks (the frame, the day, the news, agents, work and the three new ones) were run, and all passed. The other walks were not run.

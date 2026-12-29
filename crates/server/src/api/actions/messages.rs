@@ -56,7 +56,11 @@ pub(crate) async fn tell_work(
         if ask.steps.len() > AT_ONCE {
             return Err(Refused::invalid(format!("tell at most {AT_ONCE} steps at once")));
         }
-        own.works.told(&caller.key.workspace, who, ask, own.clock()());
+        // An agent cannot say whose computer it is on: its login came from there.
+        let parent =
+            caller.key.parent.as_ref().map(|parent| own.folder.keys().still_good(parent)).transpose()?;
+        let computer = parent.flatten().and_then(|line| line.computer);
+        own.works.told(&caller.key.workspace, who, ask, computer, own.clock()());
         Ok(It {})
     };
     act_as(&server, &caller, request, tell).await

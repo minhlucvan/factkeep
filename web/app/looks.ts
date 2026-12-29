@@ -69,6 +69,9 @@ export const LOOKS = {
   trust: { sign: "check", tone: "green" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
+  skills: { sign: "bulb", tone: "yellow" },
+  knowledge: { sign: "cap", tone: "blue" },
+  drafts: { sign: "doc", tone: "grey" },
 } as const satisfies Record<string, Look>;
 
 /** What a result looks like: as its page says, or else by what it is. The key of a draft is only a number. */

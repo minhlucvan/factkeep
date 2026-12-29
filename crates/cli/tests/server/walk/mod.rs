@@ -14,6 +14,7 @@ mod door;
 mod folder;
 mod frame;
 mod graph;
+mod harness;
 mod holding;
 mod journey;
 mod mandates;

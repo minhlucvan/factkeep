@@ -3,19 +3,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, create_dir_all};
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use factkeep_app::visible;
 use factkeep_contract::{CommitId, Key, Saying};
-use factkeep_team::shapes::WriteMessage;
+use factkeep_team::shapes::{TellWork, Uses, WriteMessage};
 use serde_json::json;
 
 use super::agent::{Agent, counted_as};
-use super::harness::box_of;
+use super::harness::{box_of, uses};
 use super::rules::Rules;
 use super::{Busy, Job, Left, Look, Runner, shift};
 use crate::Said;
 use crate::problem::Problem;
-use crate::team::{Desktop, Me};
+use crate::team::{Desktop, Me, Office};
+
+const AGAIN: Duration = Duration::from_secs(60);
 
 /// Turns an agent on again, at its own computer. No page and no server does this.
 pub fn turn_on(desktop: &Desktop, name: &Key) -> Result<Said, Problem> {
@@ -35,6 +39,21 @@ pub fn turn_on(desktop: &Desktop, name: &Key) -> Result<Said, Problem> {
     }
     let text = if was_off || is_halted { "is on again" } else { "was on already" };
     Ok(Said::new(format!("{name}  {text}\n"), json!({"agent": name, "was_off": was_off || is_halted})))
+}
+
+/// Tells the server what an agent that rests used today, and its limits: when that changes, and now and then because a
+/// server that began anew has forgotten it.
+fn tell_limits(office: &Office, name: &Key, uses: Uses) {
+    static TOLD: Mutex<BTreeMap<Key, (Uses, Instant)>> = Mutex::new(BTreeMap::new());
+    let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+    if told.get(name).is_some_and(|(old, at)| *old == uses && at.elapsed() < AGAIN) {
+        return;
+    }
+    let tells = TellWork { runs: false, at: None, steps: Vec::new(), uses: Some(uses.clone()) };
+    // Nobody waits for this, and it comes again.
+    if office.tell_work(&tells).is_ok() {
+        told.insert(name.clone(), (uses, Instant::now()));
+    }
 }
 
 /// Nobody else on this computer has the agent, as long as the file is open.
@@ -80,7 +99,7 @@ impl Runner<'_> {
         });
         let loud = tried.is_none();
         let mut holds_back = false;
-        for (name, _) in staff {
+        for (name, start_of) in staff {
             // A message can come while its container ends, and nothing else says so.
             if busy.values().flatten().any(|works| works == name) {
                 holds_back = true;
@@ -121,6 +140,9 @@ impl Runner<'_> {
                 Err(problem) => return Err(problem),
             };
             drop(held);
+            if let Some(uses) = uses(start_of, &folder) {
+                tell_limits(&office, name, uses);
+            }
             let has_words = is_new(name) && talk.as_ref().is_some_and(|talk| !talk.messages.is_empty());
             let Some(waits) = (if has_words { Some(name) } else { task }) else {
                 left.remove(name);

@@ -1,0 +1,83 @@
+import type { HarnessAgents, MessageLine, Messages, Uses } from "../../client/shapes.ts";
+import { isSilent } from "../coming.ts";
+import { large, many, nameOf, sentence } from "../words.ts";
+
+export type Harnessed = HarnessAgents["agents"][number];
+type Is = "work" | "ready" | "stopping" | "stopped" | "itself" | "off" | "away" | "never";
+export type Stand = { is: Is; words: string };
+
+/** How an agent stands that a plugin runs. What a person said to it counts more than what its computer tells. */
+export function standOf({ agent, halted, heard_at, work }: Harnessed, me: string, now: number): Stand {
+  if (halted?.off) return { is: "off", words: "Turned off" };
+  if (halted && !halted.arrived) return { is: "stopping", words: "Stopping" };
+  if (halted?.by === agent) return { is: "itself", words: "Stopped by itself" };
+  if (halted) return { is: "stopped", words: `Stopped by ${halted.by === me ? "you" : nameOf(halted.by)}` };
+  if (!heard_at) return { is: "never", words: "No computer runs it yet" };
+  if (isSilent(heard_at, now)) return { is: "away", words: "Its computer is off" };
+  if (work.runs) return { is: "work", words: "At work" };
+  return isSpent(work.uses) ? { is: "itself", words: "Stopped by itself" } : { is: "ready", words: "Ready" };
+}
+const isSpent = (uses: Uses | undefined): boolean => uses !== undefined && (uses.spent === true || uses.tokens >= uses.tokens_per_day);
+
+/** Why an agent stopped by itself, or nothing if it did not. */
+export function whyStopped(line: Harnessed, now: number): string | undefined {
+  if (standOf(line, "", now).is !== "itself") return undefined;
+  return line.halted ? sentence(line.halted.why || "it did not say why") : "It used its tokens of today, and goes on tomorrow.";
+}
+export const isHalted = ({ is }: Stand): boolean => is === "stopped" || is === "itself" || is === "off";
+
+const short = (count: number): string => {
+  const [size, sign] = count >= 1e6 ? [1e6, " M"] : count >= 10_000 ? [1000, " k"] : [1, ""];
+  return `${(count / size).toLocaleString("en-GB", { maximumFractionDigits: 1 })}${sign}`;
+};
+/** The tokens of today beside their limit. Until its computer told them, nobody knows them. */
+export const tokensOf = (uses: Uses | undefined): { words: string; part: number | undefined; isSpent: boolean } =>
+  uses
+    ? { words: `${short(uses.tokens)} of ${short(uses.tokens_per_day)}`, part: Math.min(100, Math.round((uses.tokens / Math.max(1, uses.tokens_per_day)) * 100)), isSpent: isSpent(uses) }
+    : { words: "Not known yet", part: undefined, isSpent: false };
+
+const size = (mb: number): string => (mb >= 1024 ? `${(mb / 1024).toLocaleString("en-GB", { maximumFractionDigits: 1 })} GB` : `${mb} MB`);
+const count = (all: number): string => (all >= 1e6 && all % 100_000 === 0 ? `${all / 1e6} million` : all.toLocaleString("en-GB"));
+export function limitsOf({ tokens_per_day, minutes, starts_per_day, processors, memory_mb, disk_mb, hosts = [] }: Uses): { name: string; value: string }[] {
+  return [
+    { name: "Tokens in a day", value: count(tokens_per_day) },
+    { name: "Time for one task", value: minutes % 60 ? many(minutes, "minute") : many(minutes / 60, "hour") },
+    { name: "Starts in a day", value: count(starts_per_day) },
+    { name: "Processors and memory", value: `${processors}, and ${size(memory_mb)}` },
+    { name: "Size of its folder", value: size(disk_mb) },
+    { name: "May reach on the network", value: hosts.length ? `Factkeep, its model, ${hosts.join(", ")}` : "Only Factkeep and its model" },
+  ];
+}
+
+/** `did` is an order that was done, and `answered` are words with an answer. */
+type How = "waits" | "reads" | "answered" | "did" | "lost";
+export type Received = { key: string; by: string; at: string; text: string | undefined; order: string | undefined; isNow: boolean; stands: How; since: string | undefined; why: string | undefined };
+export type Sent = { key: string; at: string; text: string; to: { by: string; text: string } | undefined; isStop: boolean };
+
+const orderIn = ({ says }: MessageLine): string | undefined => ("words" in says ? undefined : "stop" in says ? "stopped it" : "go_on" in says ? "let it go on" : "off" in says ? "turned it off" : "turned it on");
+const wordsIn = ({ says }: MessageLine): string | undefined => ("words" in says ? says.words.text : undefined);
+
+/** What people wrote or ordered, with what became of each. */
+export const inboxOf = (all: Messages["messages"], agent: string): Received[] =>
+  all.filter(({ by }) => by !== agent).map((one) => {
+    const { key, by, at, says, state } = one;
+    const text = wordsIn(one);
+    const stands: How = "waits" in state ? "waits" : "given" in state ? "reads" : "lost" in state ? "lost" : text === undefined ? "did" : "answered";
+    const since = "done" in state ? state.done.at : "lost" in state ? state.lost.at : undefined;
+    return { key, by, at, text, order: orderIn(one), isNow: "words" in says && says.words.now === true, stands, since, why: "lost" in state ? state.lost.why : undefined };
+  });
+
+/** What the agent wrote: each answer with the message that it is for, and why it stopped by itself. */
+export const outboxOf = (all: Messages["messages"], agent: string): Sent[] =>
+  all.flatMap((one): Sent[] => {
+    const { key, by, at, says, state } = one;
+    if (by === agent) {
+      const why = "stop" in says ? says.stop.why : undefined;
+      return [{ key, at, text: why || `${large(orderIn(one) ?? "wrote").replace(" it", "")} at its computer`, to: undefined, isStop: true }];
+    }
+    const text = wordsIn(one);
+    return text !== undefined && "done" in state && state.done.text ? [{ key, at: state.done.at, text: state.done.text, to: { by, text }, isStop: false }] : [];
+  });
+
+/** So many messages of people the agent has not read yet. */
+export const unreadIn = (all: Messages["messages"], agent: string): number => inboxOf(all, agent).filter(({ stands, text }) => stands === "waits" && text !== undefined).length;

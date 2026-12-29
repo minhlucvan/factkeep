@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Bundle, Harness, Key, Tool, ToolAnswer, Trigger};
+use factkeep_contract::{AppPart, Bundle, BundlePage, Harness, Key, Tool, ToolAnswer, Trigger};
 
 use crate::circle;
 use crate::outlet::host_problem;
@@ -21,6 +21,8 @@ const MOST_WORDS: usize = 100;
 const MOST_READS: usize = 20;
 const MOST_FIRST: usize = 20;
 const MOST_HOSTS: usize = 50;
+const MOST_PAGES: usize = 5;
+const LONGEST_TITLE: usize = 60;
 const AGENTS: &str = "agents/";
 /// The settings of the computer and those of ours. A bundle cannot ask for them.
 const OWN: [&str; 2] = ["PATH", "HOME"];
@@ -51,6 +53,12 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         let has = bundle.tools.len();
         return Some(format!("it has {has} tools, and needs 1 to {MOST_TOOLS}: add one as `[tools.NAME]`"));
     }
+    if bundle.pages.len() > MOST_PAGES {
+        return Some(format!("it brings more than {MOST_PAGES} pages: put some together"));
+    }
+    if let Some(problem) = bundle.pages.iter().find_map(|(name, page)| page_problem(name, page, bundle)) {
+        return Some(problem);
+    }
     let scope = Bundle::scope(key);
     let wrong = |(name, tool): (&String, &Tool)| {
         tool_problem(name, tool, scope.as_ref()).map(|problem| format!("`tools.{name}`: {problem}"))
@@ -72,6 +80,21 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         .find_map(wrong)
         .or_else(|| order_problem(&bundle.tools))
         .or_else(|| bundle.triggers.iter().find_map(wrong_trigger))
+}
+
+fn page_problem(name: &str, page: &BundlePage, bundle: &Bundle) -> Option<String> {
+    let title = page.title.trim();
+    let problem = if !is_name(name, LONGEST_NAME) {
+        format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`")
+    } else if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.chars().any(char::is_control)
+    {
+        format!("`title` must be one line of 1 to {LONGEST_TITLE} characters")
+    } else if page.shows == AppPart::Agents && bundle.harness.is_none() {
+        "it shows the agents of a harness, and this bundle has no `[harness]`".into()
+    } else {
+        return None;
+    };
+    Some(format!("`pages.{name}`: {problem}"))
 }
 
 fn harness_problem(harness: &Harness) -> Option<String> {
@@ -250,6 +273,34 @@ mod tests {
     #[test]
     fn a_whole_bundle_is_good() {
         assert_eq!(bundle(|_| ()), None);
+    }
+
+    /// Scenario: bundle-pages: A part that the app does not have
+    /// Scenario: bundle-pages: A page with a script
+    #[test]
+    fn a_page_names_a_part_and_holds_no_code() {
+        let harness = json!({"about": "Runs agents", "image": "Containerfile", "run": ["dsh"]});
+        let read = |page: serde_json::Value, harness: &serde_json::Value| {
+            let value = json!({"name": "dsh", "version": "1", "protocol": 1, "harness": harness, "pages": {"agents": page}});
+            let bundle: Bundle = serde_json::from_value(value).map_err(|error| error.to_string())?;
+            bundle_problem(&Key::parse("plugins/dsh").unwrap(), &bundle).map_or(Ok(()), Err)
+        };
+        let good = json!({"title": "DeepAgent", "shows": "agents"});
+        assert_eq!(read(good.clone(), &harness), Ok(()));
+        let unknown = read(json!({"title": "A", "shows": "map"}), &harness).unwrap_err();
+        assert!(unknown.contains("`map`") && unknown.contains("`agents`"), "{unknown}");
+        for field in ["script", "style", "html", "url"] {
+            let mut page = good.clone();
+            page[field] = json!("https://example.com/a.js");
+            let refused = read(page, &harness).unwrap_err();
+            assert!(refused.contains(&format!("`{field}`")), "{refused}");
+        }
+        for title in ["", " ", "a\nb", &"x".repeat(61)] {
+            let refused = read(json!({"title": title, "shows": "agents"}), &harness).unwrap_err();
+            assert!(refused.contains("`pages.agents`") && refused.contains("`title`"), "{refused}");
+        }
+        let none = read(good, &serde_json::Value::Null).unwrap_err();
+        assert!(none.contains("harness") || none.contains("tools"), "{none}");
     }
 
     #[test]

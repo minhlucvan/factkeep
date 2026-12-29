@@ -1,6 +1,6 @@
 //! What people and agents with a harness say to each other, and what such an agent does right now.
 
-use factkeep_contract::{Dependency, Halt, Heard, Key, Message, Saying, Timestamp, Version};
+use factkeep_contract::{BundlePage, Dependency, Halt, Heard, Key, Message, Saying, Timestamp, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +111,87 @@ pub struct TellWork {
     /// What is new. A step with a name that was told before takes the place of that one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<WorkStep>,
+    /// What it used today, and what it may use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uses: Option<Uses>,
+}
+
+/// What an agent with a harness used today, and its limits. They are set at its computer, and only read elsewhere.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Uses {
+    /// The tokens of this day, counted in UTC.
+    pub tokens: u64,
+    /// So many it may use in one day.
+    pub tokens_per_day: u64,
+    /// The next call would not fit into the day any more, so it does nothing until tomorrow in UTC.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spent: bool,
+    /// So many minutes may it work on one task or one message.
+    pub minutes: u32,
+    /// So often is it started in one day at the most.
+    pub starts_per_day: u32,
+    /// So many processors it has.
+    pub processors: u32,
+    /// So much memory.
+    pub memory_mb: u32,
+    /// So large may its folder become.
+    pub disk_mb: u64,
+    /// The hosts that it may reach, besides Factkeep and its model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hosts: Vec<String>,
+}
+
+/// The pages that approved bundles bring into the app.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct BundlePages {
+    /// Each page, by its bundle and its name.
+    pub pages: Vec<BundlePageLine>,
+}
+
+/// One page of an approved bundle.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct BundlePageLine {
+    /// The bundle, such as `plugins/dsh`.
+    pub bundle: Key,
+    /// The name of the page in it.
+    pub name: String,
+    /// The page.
+    #[serde(flatten)]
+    pub page: BundlePage,
+}
+
+/// Whose agents to list.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarnessAsk {
+    /// The bundle with the harness.
+    pub bundle: Key,
+}
+
+/// The agents that the harness of a bundle runs.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct HarnessAgents {
+    /// The bundle.
+    pub bundle: Key,
+    /// Each agent whose approved folder names it, by key.
+    pub agents: Vec<HarnessAgent>,
+}
+
+/// One agent that a harness runs, and how it stands now.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct HarnessAgent {
+    /// Its key.
+    pub agent: Key,
+    /// Why it takes no work, if so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub halted: Option<Halt>,
+    /// When its runner was last heard from. Only a server knows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard_at: Option<Timestamp>,
+    /// What it does right now. Only a server knows.
+    #[serde(default)]
+    pub work: Work,
 }
 
 /// What an agent with a harness does right now.
@@ -126,6 +207,12 @@ pub struct Work {
     pub told_at: Option<Timestamp>,
     /// The last two hundred steps, the oldest first.
     pub steps: Vec<WorkStep>,
+    /// What it used today, and what it may use. Nothing until its runner tells it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uses: Option<Uses>,
+    /// The computer of its runner, by the login of the agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub computer: Option<String>,
 }
 
 /// One tool that the agent used.

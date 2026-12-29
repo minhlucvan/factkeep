@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -1293,6 +1293,34 @@ const samples = /* samples */ {
     "records": [
       null
     ]
+  },
+  "bundle_pages": {
+    "pages": [{ "bundle": "plugins/box", "name": "agents", "title": "DeepAgent", "shows": "agents" }],
+    "complete": true, "upto": 9
+  },
+  "harness_agents": {
+    "bundle": "plugins/box",
+    "agents": [
+      {
+        "agent": "agents/analyst",
+        "halted": { "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "why": "it used its tokens", "arrived": false },
+        "heard_at": "2026-12-29T09:00:00Z",
+        "work": {
+          "runs": true, "at": "sys/messages/analyst/1", "told_at": "2026-12-29T09:00:00Z", "computer": "laptop",
+          "steps": [{ "id": "1", "what": "ls", "is": "done" }],
+          "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "processors": 2, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
+        }
+      }
+    ]
+  },
+  "talk": {
+    "agent": "agents/analyst",
+    "halted": { "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "why": "it used its tokens", "arrived": false },
+    "heard_at": "2026-12-29T09:00:00Z",
+    "messages": [
+      { "key": "sys/messages/analyst/1", "version": 3, "by": "people/ana", "at": "2026-12-29T09:00:00Z", "says": { "words": { "text": "Hello", "now": true } }, "state": { "done": { "at": "2026-12-29T09:00:00Z", "text": "Here." } } },
+      { "key": "sys/messages/analyst/2", "version": 1, "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "says": { "stop": { "why": "it used its tokens" } }, "state": { "waits": {} } }
+    ]
   }
 } /* end */ satisfies {
   graph: Graph;
@@ -1362,6 +1390,9 @@ const samples = /* samples */ {
   work_news: NewsLine[];
   run_changed: RunChanged;
   stored: StoredThere;
+  bundle_pages: BundlePages;
+  harness_agents: HarnessAgents;
+  talk: Messages;
 };
 
 test("the samples are JSON, as the server would send them", () => {

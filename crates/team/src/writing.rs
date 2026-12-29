@@ -19,6 +19,7 @@ use crate::placing::is_draft;
 use crate::shapes::{LockedPage, Role, Who};
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
+use crate::tips::no_tip_for_another;
 
 impl<S: Store> Team<S> {
     /// Commits facts that someone else has prepared, such as a server for a caller that is no team member of its own.
@@ -267,7 +268,7 @@ impl<S: Store> Team<S> {
         }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
             // Every store refuses one that is not whole.
-            return Ok(());
+            return if is_same { Ok(()) } else { no_tip_for_another(who, key) };
         }
         match Artifact::read(fact) {
             Some(Ok(_)) => {

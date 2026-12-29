@@ -14,7 +14,7 @@ use tempfile::TempDir;
 use super::bundles::{BEST, PYTHON, Shop};
 use super::commands::{Someone, err};
 
-const HARNESS: &str = "plugins/box";
+pub const HARNESS: &str = "plugins/box";
 const TOOL: &str = "shop/plugins/sales/report";
 const MODEL_KEY: &str = "invented-model-key";
 const IMAGE: &str = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
@@ -170,7 +170,7 @@ impl World {
         world
     }
 
-    fn judge(&self, act: &str) {
+    pub fn judge(&self, act: &str) {
         let ask = json!({"key": HARNESS, "saw": 1, "act": act, "text": "Read"});
         self.shop.server.post(&self.shop.ana, "/v1/team/review", &ask).is(200);
     }

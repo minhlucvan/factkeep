@@ -16,15 +16,16 @@ use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
-    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
-    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HearMessage, Inbox, KeepAnswer,
-    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, NameResult, PageAt,
-    PageSteps, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed,
-    Queried, Query, ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
-    SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign,
-    Skip, Start, Started, StepDone, StillRight, Stop, TellWork, TipsAsk, ToolList, TriggerAsk, Triggered,
-    TryMandate, TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry, Work, WriteMessage,
+    Assigned, BeginTry, Beginning, BundlePages, ChangeCollection, ChangeMandate, ChangedCollection,
+    ChangedMandate, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
+    DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp,
+    HarnessAgents, HarnessAsk, HearMessage, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork,
+    MandateAsk, MandateList, Messages, MessagesAsk, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult,
+    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, ReadFrom, ReadSteps,
+    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SendBack,
+    SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
+    StillRight, Stop, TellWork, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate, TurnPage, Under,
+    UndoMandate, Undone, Way, WayAsk, WithdrawTry, Work, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -804,6 +805,25 @@ pub(crate) const ROUTES: &[Route] = &[
             "work",
             "Says what an agent with a harness does right now. This is never stored.",
             || get(messages::work),
+        )
+    },
+    Route {
+        gives: json::<Part<BundlePages>>(),
+        ..Route::read(
+            "/v1/bundle/pages",
+            "bundle_pages",
+            "Lists the pages that approved bundles bring into the app.",
+            || get(messages::brought),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<HarnessAsk>),
+        gives: json::<HarnessAgents>(),
+        ..Route::read(
+            "/v1/bundle/agents",
+            "bundle_agents",
+            "Lists the agents that the harness of a bundle runs, with what each does now and the tokens it used today.",
+            || get(messages::harnessed),
         )
     },
     Route {

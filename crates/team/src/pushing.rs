@@ -21,6 +21,7 @@ use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, is_ours};
+use crate::tips::no_tip_for_another;
 use crate::{Error, Moved};
 
 /// How many facts and artifacts one push holds.
@@ -181,6 +182,7 @@ impl<S: Store> Team<S> {
             if Tip::read(&fact).is_some() {
                 // This is what every store refuses. Here it is refused before anything else is looked at.
                 Write::new(key.clone(), fact).check()?;
+                no_tip_for_another(who, key)?;
                 continue;
             }
             match Artifact::read(&fact) {

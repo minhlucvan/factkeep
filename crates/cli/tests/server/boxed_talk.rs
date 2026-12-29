@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::boxed::World;
+use super::boxed::{HARNESS, World};
 use super::client::everything;
 use super::commands::err;
 
@@ -131,6 +131,75 @@ fn a_session_that_is_gone_is_said() {
     assert_eq!(world.seen("resumed"), "s1");
     let answer = state(&world, 1)["done"]["text"].clone();
     assert!(answer.as_str().unwrap().contains("forgotten the talk before"), "{answer}");
+}
+
+/// Scenario: bundle-pages: Whose computer it is
+#[test]
+fn the_page_of_a_harness_shows_tokens_and_limits() {
+    let world = with_page("says('Here. ')");
+    let listed = || {
+        let path = format!("/v1/bundle/agents?bundle={HARNESS}");
+        world.shop.server.get_once(&world.shop.ana, &path).is(200).json()["agents"].clone()
+    };
+    let before = listed();
+    assert_eq!((&before[0]["agent"], before[0]["work"].get("uses")), (&json!(NAME), None), "nobody told yet");
+    words(&world, "Hello", false);
+    world.run();
+    let now = listed()[0]["work"].clone();
+    let uses = &now["uses"];
+    assert_eq!((&uses["tokens_per_day"], &uses["minutes"]), (&json!(100_000), &json!(240)), "{now}");
+    assert!(uses["tokens"].as_u64().is_some(), "{now}");
+    assert_eq!(now["runs"], false);
+    assert_eq!(now.get("computer"), None, "nobody gave this computer a name");
+    let login = |key: &str, path: &str, ask: Value| {
+        let made = world.shop.server.post(key, path, &ask).is(200).json();
+        made["secret"].as_str().unwrap().to_owned()
+    };
+    let office = login(&world.shop.ana, "/v1/login/computer", json!({"computer": "Office"}));
+    let agent = login(&office, "/v1/login/agent", json!({"as": NAME}));
+    world.shop.server.post(&agent, "/v1/do/work.tell", &json!({"runs": false})).is(200);
+    assert_eq!(listed()[0]["work"]["computer"], "Office");
+    let lies = json!({"runs": true, "computer": "The computer of Tom"});
+    let key = world.shop.folder.key("acme", NAME, "work").1;
+    world.shop.server.post(&key, "/v1/do/work.tell", &lies).is(400);
+}
+
+/// Scenario: bundle-pages: The bundle is taken back
+#[test]
+fn an_agent_stops_when_its_harness_is_taken_back() {
+    let world = with_page(WAITS);
+    let at = assign(&world);
+    words(&world, "Hello", false);
+    let _runner = Running::on(&world);
+    let get = |path: &str| world.shop.server.get_once(&world.shop.ana, path).is(200).json();
+    let work = || get(&format!("/v1/work?agent={NAME}"));
+    until("it works on the task", 30, || work()["steps"][0]["what"] == "bash: sleep 100");
+    let before = talk(&world)["messages"].clone();
+    world.judge("refuse");
+    until("it stopped", 60, || work()["runs"] == false);
+    until("the task is given back", 30, || task(&world, &at)["state"].get("claimed").is_none());
+    let after = talk(&world)["messages"].clone();
+    assert_eq!(after[0]["says"], before[0]["says"], "what was said is still there");
+}
+
+/// Scenario: bundle-pages: An agent stopped by itself
+#[test]
+fn an_agent_without_tokens_says_so_and_waits_for_no_word() {
+    let world = with_page("note(call=model(200_000)[0])");
+    world.settings(&TAKES.replace("100_000", "20_000"));
+    words(&world, "Hello", false);
+    let uses = || {
+        let path = format!("/v1/work?agent={NAME}");
+        world.shop.server.get_once(&world.shop.ana, &path).is(200).json()["uses"].clone()
+    };
+    let (ran, said) = world.run();
+    assert_eq!(world.seen("call"), 402, "{ran} {said}");
+    world.run();
+    assert_eq!(uses()["spent"], true, "{}", uses());
+    assert_eq!(talk(&world).get("halted"), None, "it goes on tomorrow, and nobody has to say so");
+    world.settings(&TAKES.replace("100_000", "900_000"));
+    world.run();
+    assert_eq!(uses().get("spent"), None, "a larger limit counts at once");
 }
 
 /// Scenario: agent-messages: Stop and say this

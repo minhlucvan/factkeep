@@ -4,6 +4,7 @@ import type { Accepted, Beginning as Space, Few, MandateDay, NeedsYes, PageAt, T
 import { Tile } from "../../design/tile.tsx";
 import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
+import { StoppedThemselves, useStopped } from "../harness/index.ts";
 import { LOOKS } from "../looks.ts";
 import { acceptedBy, BEGINNING, stepsWith, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
@@ -72,6 +73,7 @@ function Beginning() {
 function Parts({ day, decides }: { day: Answer; decides: boolean }) {
   const { me, answers } = useSpace();
   const needs = needed(day, decides);
+  const stoppedAgents = useStopped();
   useWatching(needs.list.flatMap((one) => ("run" in one ? [] : (pageOfSteps(one) ?? []))).map(stepsWith));
   const pageWith = (id: string) => (answers.read(stepsWith(id)).answer?.value as { page: PageAt } | undefined)?.page.key;
   const { stopped, mandates = [], sample = [], own, questions, news, upto, unreadable = [] } = day;
@@ -79,6 +81,7 @@ function Parts({ day, decides }: { day: Answer; decides: boolean }) {
     <>
       {decides && <Part name="Agents may not do this alone" few={stopped} row={(one) => yesRow(one, me.name)} />}
       <Part name="Needs your yes" few={oncePerPage(needs, pageWith)} row={(one) => ("run" in one ? mineRow(one) : yesRow(one, me.name))} draw={(one) => !("run" in one) && pageOfSteps(one) !== undefined && <StepsRow key={one.key} one={one} />} />
+      <StoppedThemselves all={stoppedAgents} />
       <OwnChanges own={own} />
       <Part name="Questions for you" few={questions} row={(one) => askRow(one, me.name)} />
       <Mandates all={mandates} />
@@ -86,7 +89,7 @@ function Parts({ day, decides }: { day: Answer; decides: boolean }) {
       <Part name="New since you last looked" few={news} row={(one) => newsRow(one, me.name)} first={FIRST}>
         <Seen upto={upto} />
       </Part>
-      {isCalm(day, decides) && <p className="calm">Nothing new, and nothing waits for you.</p>}
+      {isCalm(day, decides) && !stoppedAgents.length && <p className="calm">Nothing new, and nothing waits for you.</p>}
       {unreadable.length > 0 && <p className="soft small calm">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
     </>
   );

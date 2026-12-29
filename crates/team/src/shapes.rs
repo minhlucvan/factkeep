@@ -40,7 +40,8 @@ pub use mandates::{
     TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use messages::{
-    Became, HearMessage, MessageLine, Messages, MessagesAsk, StepGoes, TellWork, Work, WorkStep, WriteMessage,
+    Became, BundlePageLine, BundlePages, HarnessAgent, HarnessAgents, HarnessAsk, HearMessage, MessageLine,
+    Messages, MessagesAsk, StepGoes, TellWork, Uses, Work, WorkStep, WriteMessage,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

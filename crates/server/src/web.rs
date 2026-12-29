@@ -41,6 +41,7 @@ const NEW: &[&str] = &[
     "/pages",
     "/pages/",
     "/people",
+    "/plugins/",
     "/t/",
     "/tasks",
     "/tips",
@@ -257,6 +258,8 @@ fn is_page(path: &str) -> bool {
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")
+        // A page that a plugin brings, such as `/plugins/dsh/agents`.
+        || path.strip_prefix("/plugins/").is_some_and(|page| page.contains('/') && named("/plugins/"))
         // `/trust/shop/mandates/tea-prices` is one that a page has for itself.
         || named("/trust/")
         || path.strip_prefix("/agents/").is_some_and(|name| !name.contains('/') && named("/agents/"))

@@ -7,3 +7,7 @@ about = "Runs agents with the DeepSeek Harness"
 image = "Containerfile"
 run = ["dsh", "--profile", "acp"]
 hosts = ["api.deepseek.com"]
+
+[pages.agents]
+title = "DeepAgent"
+shows = "agents"

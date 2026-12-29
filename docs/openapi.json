@@ -502,6 +502,16 @@
         ],
         "type": "object"
       },
+      "AppPart": {
+        "description": "A part of the app that a bundle can show.",
+        "oneOf": [
+          {
+            "const": "agents",
+            "description": "The agents that the harness of the bundle runs.",
+            "type": "string"
+          }
+        ]
+      },
       "Applied": {
         "additionalProperties": false,
         "description": "A page or a tip that came with a task when it was claimed.",
@@ -2091,6 +2101,13 @@
             "description": "The last part of its key.",
             "type": "string"
           },
+          "pages": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BundlePage"
+            },
+            "description": "The pages that it brings into the app, each by its name.",
+            "type": "object"
+          },
           "protocol": {
             "description": "How a tool is spoken to. This is [`Bundle::PROTOCOL`].",
             "format": "uint32",
@@ -2124,6 +2141,93 @@
           "protocol",
           "tools",
           "triggers"
+        ],
+        "type": "object"
+      },
+      "BundlePage": {
+        "additionalProperties": false,
+        "description": "A page that a bundle brings into the app. It names a part that the app has already, and holds no code.",
+        "properties": {
+          "shows": {
+            "$ref": "#/components/schemas/AppPart",
+            "description": "The part of the app that it shows."
+          },
+          "title": {
+            "description": "What it is called at the side and on the page. It is shown as plain words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "shows"
+        ],
+        "type": "object"
+      },
+      "BundlePageLine": {
+        "description": "One page of an approved bundle.",
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The bundle, such as `plugins/dsh`."
+          },
+          "name": {
+            "description": "The name of the page in it.",
+            "type": "string"
+          },
+          "shows": {
+            "$ref": "#/components/schemas/AppPart",
+            "description": "The part of the app that it shows."
+          },
+          "title": {
+            "description": "What it is called at the side and on the page. It is shown as plain words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bundle",
+          "name",
+          "title",
+          "shows"
+        ],
+        "type": "object"
+      },
+      "BundlePagesPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pages": {
+            "description": "Each page, by its bundle and its name.",
+            "items": {
+              "$ref": "#/components/schemas/BundlePageLine"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          }
+        },
+        "required": [
+          "pages",
+          "complete",
+          "upto"
         ],
         "type": "object"
       },
@@ -8017,6 +8121,71 @@
           "image",
           "run",
           "hosts"
+        ],
+        "type": "object"
+      },
+      "HarnessAgent": {
+        "description": "One agent that a harness runs, and how it stands now.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key."
+          },
+          "halted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Halt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it takes no work, if so."
+          },
+          "heard_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its runner was last heard from. Only a server knows."
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work",
+            "default": {
+              "runs": false,
+              "steps": []
+            },
+            "description": "What it does right now. Only a server knows."
+          }
+        },
+        "required": [
+          "agent",
+          "work"
+        ],
+        "type": "object"
+      },
+      "HarnessAgents": {
+        "description": "The agents that the harness of a bundle runs.",
+        "properties": {
+          "agents": {
+            "description": "Each agent whose approved folder names it, by key.",
+            "items": {
+              "$ref": "#/components/schemas/HarnessAgent"
+            },
+            "type": "array"
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The bundle."
+          }
+        },
+        "required": [
+          "bundle",
+          "agents"
         ],
         "type": "object"
       },
@@ -19021,6 +19190,17 @@
               "$ref": "#/components/schemas/WorkStep"
             },
             "type": "array"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uses"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it used today, and what it may use."
           }
         },
         "required": [
@@ -20941,6 +21121,75 @@
         ],
         "type": "object"
       },
+      "Uses": {
+        "additionalProperties": false,
+        "description": "What an agent with a harness used today, and its limits. They are set at its computer, and only read elsewhere.",
+        "properties": {
+          "disk_mb": {
+            "description": "So large may its folder become.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hosts": {
+            "description": "The hosts that it may reach, besides Factkeep and its model.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memory_mb": {
+            "description": "So much memory.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "So many minutes may it work on one task or one message.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "processors": {
+            "description": "So many processors it has.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "spent": {
+            "description": "The next call would not fit into the day any more, so it does nothing until tomorrow in UTC.",
+            "type": "boolean"
+          },
+          "starts_per_day": {
+            "description": "So often is it started in one day at the most.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokens": {
+            "description": "The tokens of this day, counted in UTC.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokens_per_day": {
+            "description": "So many it may use in one day.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens",
+          "tokens_per_day",
+          "minutes",
+          "starts_per_day",
+          "processors",
+          "memory_mb",
+          "disk_mb"
+        ],
+        "type": "object"
+      },
       "ValueChange": {
         "description": "A property, with what it held before and what it holds after.",
         "properties": {
@@ -21783,6 +22032,13 @@
             ],
             "description": "The task or the message that it is at."
           },
+          "computer": {
+            "description": "The computer of its runner, by the login of the agent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "runs": {
             "description": "Whether it runs, as far as its runner told.",
             "type": "boolean"
@@ -21804,6 +22060,17 @@
               }
             ],
             "description": "When its runner told something last."
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uses"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it used today, and what it may use. Nothing until its runner tells it."
           }
         },
         "required": [
@@ -23174,6 +23441,285 @@
           }
         },
         "summary": "Says how far a new space is.",
+        "x-role": "read"
+      }
+    },
+    "/v1/bundle/agents": {
+      "get": {
+        "operationId": "bundle_agents",
+        "parameters": [
+          {
+            "description": "The bundle with the harness.",
+            "in": "query",
+            "name": "bundle",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessAgents"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the agents that the harness of a bundle runs, with what each does now and the tokens it used today.",
+        "x-role": "read"
+      }
+    },
+    "/v1/bundle/pages": {
+      "get": {
+        "operationId": "bundle_pages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundlePagesPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the pages that approved bundles bring into the app.",
         "x-role": "read"
       }
     },

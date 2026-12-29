@@ -22,6 +22,8 @@ import { GiveWork } from "../tasks/index.tsx";
 import { followed } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
+import { DeepAgent } from "./deep.tsx";
+import { useHarnessed, type BroughtPage, type Harnessed } from "../harness/index.ts";
 import { madeIn, withoutWho } from "./made.ts";
 import { worksFor } from "./turn.ts";
 import "./agents.css";
@@ -37,13 +39,17 @@ const SHOWN = 5;
 const ACTS = 50;
 
 /** One agent, in the order of the approved design: how it stands, its handbook, and below that how it works here. */
-export function Agent({ name }: { name: string }) {
+export function Agent({ name, query }: { name: string; query: URLSearchParams }) {
   const { all, hasAdmin, why } = useEveryone();
+  const { agents, isKnown } = useHarnessed();
   const one = all?.find((it) => it.name === name);
   const title = one?.works?.title || nameOf(name);
+  const run = agents.find(({ line }) => line.agent === name);
+  // One that a plugin runs has pages of its own. It has them too while its computer is off.
+  if (run && one?.line) return <Run key={name} one={one} line={one.line} run={run} title={title} query={query} />;
   return (
     <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]} tools={one?.line && <Tools line={one.line} title={title} />}>
-      {!all ? (
+      {!all || !isKnown ? (
         <Waiting why={why} />
       ) : one?.line ? (
         <About key={name} one={one} line={one.line} title={title} hasAdmin={hasAdmin} />
@@ -54,33 +60,44 @@ export function Agent({ name }: { name: string }) {
   );
 }
 
+function Run({ one, line, run: { page, line: harnessed }, title, query }: { one: One; line: Line; run: { page: BroughtPage; line: Harnessed }; title: string; query: URLSearchParams }) {
+  const { me } = useSpace();
+  const decides = me.role === "approve" || me.role === "manage";
+  const placing = usePlacingItems(line, title, decides);
+  return <DeepAgent one={one} line={line} harnessed={harnessed} page={page} decides={decides && isInTeam(line)} placing={placing} query={query} />;
+}
+
 const isInTeam = (line: Line): boolean => line.approved !== undefined && line.stands !== "out";
 /** One that only sees gets no tasks, and before a yes there is nobody to do one. */
 const takesWork = (line: Line): boolean => isInTeam(line) && line.seat.place === "writes";
 
 const ON_TRIAL: Stands = { trial: { results: RESULTS } };
 
+/** How a person puts an agent into the team or out of it. */
+function usePlacingItems(line: Line, title: string, decides: boolean): (MenuItem & { does: () => void })[] {
+  const { place } = usePlacing(line, title);
+  if (!decides || line.approved === undefined) return [];
+  if (line.stands === "out") return [{ id: "back", name: "Take it back into the team", sign: "tick", does: () => place("team") }];
+  return [
+    ...(line.trial ? [] : [{ id: "trial", name: "Put it on trial", says: "Its next five results wait for a yes", sign: "clock" as const, does: () => place(ON_TRIAL) }]),
+    { id: "out", name: "Let it go", says: "It gets no work and reads nothing here. All that it wrote stays", sign: "close", does: () => place("out") },
+  ];
+}
+
 /** What one seldom does with an agent is in "···", as in the design. */
 function Tools({ line, title }: { line: Line; title: string }) {
   const { me } = useSpace();
-  const { place } = usePlacing(line, title);
   const button = useRef<HTMLButtonElement>(null);
   const [isGiving, setGiving] = useState(false);
   const decides = me.role === "approve" || me.role === "manage";
-  const can: Record<string, MenuItem & { does?: () => void }> = {
-    work: { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) },
-    trial: { id: "trial", name: "Put it on trial", says: "Its next five results wait for a yes", sign: "clock", does: () => place(ON_TRIAL) },
-    out: { id: "out", name: "Let it go", says: "It gets no work and reads nothing here. All that it wrote stays", sign: "close", does: () => place("out") },
-    back: { id: "back", name: "Take it back into the team", sign: "tick", does: () => place("team") },
-  };
-  const isOut = line.stands === "out";
-  const which = !decides || line.approved === undefined ? [] : isOut ? ["back"] : [...(takesWork(line) ? ["work"] : []), ...(line.trial ? [] : ["trial"]), "out"];
-  const more = which.flatMap((id) => can[id] ?? []);
+  const placing = usePlacingItems(line, title, decides);
+  const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) };
+  const more = decides && takesWork(line) ? [work, ...placing] : placing;
   return (
     <>
       <Star place={line.agent} />
       <Versions place={line.agent} addressOf={(version) => `/w/${line.agent}?v=${version}`} />
-      {more.length ? <PageMenu button={button} more={more.map(({ does: _, ...item }) => item)} onMore={(id) => can[id]?.does?.()} /> : <span className="ib" />}
+      {more.length ? <PageMenu button={button} more={more.map(({ does: _, ...item }) => item)} onMore={(id) => more.find((one) => one.id === id)?.does()} /> : <span className="ib" />}
       <GiveWork agent={line.agent} at={() => button.current} isOpen={isGiving} onClose={() => setGiving(false)} />
     </>
   );

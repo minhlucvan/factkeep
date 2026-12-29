@@ -36,6 +36,8 @@ const TO_BEGIN: Duration = Duration::from_secs(120);
 const MEASURE: Duration = Duration::from_secs(60);
 /// Orders are asked for so often.
 const ORDERS: Duration = Duration::from_secs(3);
+/// So often it looks whether its harness is still approved.
+const APPROVAL: Duration = Duration::from_secs(15);
 /// No claim is longer, so that a computer that is gone holds up nobody for longer.
 const LONGEST_CLAIM: u32 = 60;
 /// Logs stay so long.
@@ -427,11 +429,12 @@ impl Shift<'_> {
     fn watch(&self, found: &Mutex<Found>, at: &Mutex<Option<Key>>, steps: &Steps, over: &Receiver<()>) {
         let half = self.claim() / 2;
         let mut renew = Instant::now() + half;
+        let mut look = Instant::now() + APPROVAL;
         let tell = |runs: bool| {
             let steps = std::mem::take(&mut *steps.lock().unwrap_or_else(PoisonError::into_inner));
             let at = at.lock().unwrap_or_else(PoisonError::into_inner).clone();
             // Nobody waits for this, so a word that is lost is lost.
-            self.office.tell_work(&TellWork { runs, at, steps }).ok();
+            self.office.tell_work(&TellWork { runs, at, steps, uses: Some(self.boxed.uses()) }).ok();
         };
         tell(true);
         while matches!(over.recv_timeout(ORDERS), Err(RecvTimeoutError::Timeout)) {
@@ -456,6 +459,12 @@ impl Shift<'_> {
                                 Some(format!("the task is not its own any more: {}", refusal.message));
                         }
                     }
+                }
+            }
+            if Instant::now() >= look {
+                look = Instant::now() + APPROVAL;
+                if let Some(why) = self.boxed.taken_back(self.office) {
+                    held(found).halt = Some(why);
                 }
             }
             if let Ok(talk) = self.office.messages(self.name, true) {

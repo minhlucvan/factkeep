@@ -151,14 +151,29 @@ A message is one record below `sys/messages/`, under the name `_message`: who, w
 
 ## Pages
 
-As few as possible, and as Notion has them. The owner looks at a drawing before anything is built.
+The owner saw a drawing on 29 December 2026 and said "Build it, Files later". The entry at the side is called **DeepAgent**, and so are the page and the way at the top.
 
-- **DeepSeek agents:** a table with name, what it does now, its runner, tokens today of its limit.
-- **The page of an agent,** which exists, gets three parts: the messages with one box to write in, the live work folded below, and the limits, which can only be read. "Stop" is at the top.
-- **Today** shows an agent that stopped by itself, with the reason.
-- **Runners** comes with `start-with-one-line` and gets the state of the container and what `runner check` found.
+- **DeepAgent:** a table with the agent, what it does now, its computer, and its tokens of today with the limit.
+- **The page of an agent:** Stop at the top, and the tabs Inbox, Outbox, Overview, When it starts and Rights. The live work is folded below the inbox. The limits stand at the end of Rights and can only be read.
+- **The space of an agent** is its folder. The handbook is its text. Tasks, Skills, Knowledge, Drafts and Journal lie in it.
+- **Today** shows an agent that stopped by itself, with the reason and the computer.
 
 If the bundle is taken back, its page goes and its agents stop. Their messages and work stay.
+
+**Tasks are formal, messages are talk.** A task has an owner, a state and a result. A message has none of them, and never becomes a task by itself.
+
+- **Inbox:** what people wrote to the agent, with what became of each.
+- **Outbox:** what the agent wrote: its answers, and why it stopped. Each answer names the message that it is for. An agent writes to nobody by itself: if it needs a person, it asks in its task, which waits then.
+- Both are the same stored messages, looked at from two sides, so there is nothing new to store. In the code `inbox` and `outbox` already name lists of tasks, so there it is `messages`.
+
+**Where the numbers come from.** The runner tells its tokens and limits together with the live work, and the server holds them in memory. After a new start the page says that it does not know them until the runner tells again. The name of the computer comes from the login, so an agent cannot claim another one. The runner also tells when the tokens of the day have no room left. The agent then counts as stopped by itself, and goes on the next day without a word of a person.
+
+**Knowledge for one agent** lies in `agents/NAME/tips/`. That agent gets it with every task, at once, and nobody else does. It has to be from a person or from the agent itself. A tip in the scope of a task stays as it is.
+
+**Not in this change:**
+
+- Files. They lie on the computer of the agent, and the server does not see them.
+- How often a skill was used and how often its result was taken. Nothing records which skill a task followed, and the page shows no number that nobody counted.
 
 ## The cost
 

@@ -37,9 +37,9 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 
 ## 5. Pages
 
-- [ ] 5.1 A drawing of the list and of the page of an agent. The owner looks at it before 5.2
-- [ ] 5.2 A failing test for each scenario of `bundle-pages`. `cargo test -p factkeep-server -p factkeep-review`
-- [ ] 5.3 Pages from a bundle, the list, the three parts on the page of an agent, and Today. `cargo test -p factkeep-review`, and a walk in a browser
+- [x] 5.1 A drawing of the list, of the page of an agent and of its space. The owner said "Build it, Files later" on 29 December 2026
+- [x] 5.2 A failing test for each scenario of `bundle-pages`. `cargo test -p factkeep-server -p factkeep-review`
+- [x] 5.3 Pages from a bundle, DeepAgent, Inbox and Outbox, the space as a folder, knowledge from a person, and Today. `cargo test -p factkeep-review`, and a walk in a browser
 
 ## 6. A computer far away, and the end
 

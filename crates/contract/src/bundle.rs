@@ -27,6 +27,27 @@ pub struct Bundle {
     /// A program that runs agents, if the bundle brings one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harness: Option<Harness>,
+    /// The pages that it brings into the app, each by its name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pages: BTreeMap<String, BundlePage>,
+}
+
+/// A page that a bundle brings into the app. It names a part that the app has already, and holds no code.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BundlePage {
+    /// What it is called at the side and on the page. It is shown as plain words.
+    pub title: String,
+    /// The part of the app that it shows.
+    pub shows: AppPart,
+}
+
+/// A part of the app that a bundle can show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppPart {
+    /// The agents that the harness of the bundle runs.
+    Agents,
 }
 
 /// A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and

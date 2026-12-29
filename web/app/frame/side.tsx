@@ -9,6 +9,7 @@ import { FAVOURITES, placeIn } from "../questions.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
+import { SideAgents } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { addressOf, Handbook, Places, Skills } from "./places.tsx";
 
@@ -62,6 +63,7 @@ export function SideList({ onHide, onFind, adds }: { onHide: () => void; onFind:
       </div>
       <h2>Team</h2>
       <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
+      <SideAgents />
       <Skills />
       <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
       <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />

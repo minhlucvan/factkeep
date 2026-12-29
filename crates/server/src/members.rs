@@ -8,7 +8,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_contract::{Key, Timestamp};
 use factkeep_team::is_quiet;
-use factkeep_team::shapes::{AgentLine, AgentList, Messages, SetMember, Under, UnderAsk};
+use factkeep_team::shapes::{AgentLine, AgentList, HarnessAgents, Messages, SetMember, Under, UnderAsk};
 use pollster::block_on;
 
 use crate::caller::Caller;
@@ -84,6 +84,20 @@ pub(crate) fn placed(server: &Server, caller: &Caller, ask: &SetMember) -> Resul
 pub(crate) fn heard(server: &Server, caller: &Caller, mut talk: Messages) -> Result<Messages, Refused> {
     Heard::of(server, caller)?.say(&talk.agent, &mut talk.heard_at, &mut talk.quiet);
     Ok(talk)
+}
+
+/// The agents of a harness, with what their runners told.
+pub(crate) fn heard_all(
+    server: &Server,
+    caller: &Caller,
+    mut found: HarnessAgents,
+) -> Result<HarnessAgents, Refused> {
+    let (heard, now) = (Heard::of(server, caller)?, server.clock()());
+    for one in &mut found.agents {
+        heard.say(&one.agent, &mut one.heard_at, &mut false);
+        one.work = server.works.of(&caller.key.workspace, &one.agent, now);
+    }
+    Ok(found)
 }
 
 /// The questions under a page. Each says whether its agent is there, because nobody else may answer.

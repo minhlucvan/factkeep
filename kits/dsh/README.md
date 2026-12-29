@@ -79,9 +79,22 @@ factkeep runner
 
 The check starts no agent and asks no model. It says for each wall what it tried and whether that held. If one is open, no agent starts.
 
+### 5. Look after them in the app
+
+Once the bundle is approved, **DeepAgent** stands at the side of the app. An agent stands there if its approved `agent.toml` says `runs = "plugins/dsh"`.
+
+| Where | What |
+| --- | --- |
+| DeepAgent | Each agent: what it does now, on which computer, and its tokens of today |
+| Inbox, Outbox | What people wrote to it, and what it wrote. A message never becomes a task by itself |
+| Its space | Its folder: the handbook, and in it its tasks, skills, knowledge, drafts and journal |
+| Today | An agent that stopped by itself, and why |
+
+The limits can only be read there. They stand in the file on its computer. If a person takes the approval back, the page goes, and its agents stop.
+
 ## Use your own
 
 - **What the agent does** stands in the `instructions` of its tool, not here. A person approves them with that bundle.
-- **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change `Containerfile` and `run`.
+- **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change `Containerfile` and `run`. `[pages.agents]` in `plugin.toml` names its page in the app.
 - **A new version of `dsh`** is a new `package.json` with its lock file. That is a new version of the bundle, so both people say yes again.
 - **What it did** lies in the folder `boxes` beside your settings: `logs` with each session of the last 14 days, and `state/calls.jsonl` for each call and its tokens. No key stands there.

@@ -500,6 +500,53 @@ fn of_work() -> Value {
     })
 }
 
+/// A plugin with a page, and its agent at work: it answered a message, and then stopped by itself.
+fn of_a_harness() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let plugin = "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\nimage = \"Containerfile\"\nrun = [\"box\"]\n\n[pages.agents]\ntitle = \"DeepAgent\"\nshows = \"agents\"\n";
+    let all = [
+        (
+            "plugins/box",
+            json!({"plugin.toml": keep(&server, &ana, plugin), "Containerfile": keep(&server, &ana, "FROM scratch\n")}),
+        ),
+        (
+            "agents/analyst",
+            json!({"AGENTS.md": keep(&server, &ana, "# Role\n"), "agent.toml": keep(&server, &ana, "runs = \"plugins/box\"\n")}),
+        ),
+    ];
+    for (key, files) in all {
+        let one = json!({"key": key, "artifact": {"_artifact": {"title": "One", "body": {"folder": files}}}});
+        server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+        server.post(&ana, "/v1/team/review", &json!({"key": key, "saw": 1, "act": "approve"})).is(200);
+    }
+    let secret = |answer: Value| answer["secret"].as_str().unwrap().to_owned();
+    let laptop = server.post(&ana, "/v1/login/computer", &json!({"computer": "laptop"})).is(200).json();
+    let login =
+        server.post(&secret(laptop), "/v1/login/agent", &json!({"as": "agents/analyst"})).is(200).json();
+    let login = secret(login);
+    let write = |key: &str, says: Value| {
+        server.post(key, "/v1/do/message.write", &json!({"agent": "agents/analyst", "says": says})).is(200);
+    };
+    let talk = || server.get_once(&ana, "/v1/messages?agent=agents/analyst").is(200).json();
+    write(&ana, json!({"words": {"text": "Hello", "now": true}}));
+    for (became, text) in [("given", ""), ("done", "Here.")] {
+        let one = talk()["messages"][0].clone();
+        let hear = json!({"message": one["key"], "saw": one["version"], "became": became, "text": text});
+        server.post(&login, "/v1/do/message.hear", &hear).is(200);
+    }
+    write(&login, json!({"stop": {"why": "it used its tokens"}}));
+    let uses = json!({"tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "processors": 2, "memory_mb": 2048, "disk_mb": 10_240, "hosts": ["shop.example"]});
+    let work = json!({"runs": true, "at": talk()["messages"][0]["key"], "steps": [{"id": "1", "what": "ls", "is": "done"}], "uses": uses});
+    server.post(&login, "/v1/do/work.tell", &work).is(200);
+    json!({
+        "bundle_pages": server.get_once(&ana, "/v1/bundle/pages").is(200).json(),
+        "harness_agents": server.get_once(&ana, "/v1/bundle/agents?bundle=plugins/box").is(200).json(),
+        "talk": talk(),
+    })
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -508,8 +555,16 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders(), of_mandates(), of_work()]
-    {
+    for more in [
+        of_a_day(),
+        of_a_change(),
+        of_the_rest(),
+        of_tasks(),
+        of_folders(),
+        of_mandates(),
+        of_work(),
+        of_a_harness(),
+    ] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     // All of them at once, as each run needs a build.
