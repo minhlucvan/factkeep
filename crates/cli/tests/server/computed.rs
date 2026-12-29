@@ -195,11 +195,11 @@ impl World {
 #[test]
 fn the_values_stand_on_the_page_and_in_the_table() {
     let all = World::new();
-    all.save("bean", "stock: 200\ngermination: 90\nkept: 5");
+    all.save("bean", "stock: 200\ngermination: 90");
     all.save("pea", "stock: 10");
     let add = |name: &str, how: &Value| json!({"add_worked_out": {"name": name, "how": how}});
     all.change(&all.ana, SEED, &add("Kept", &kept("sum", &json!("w")))).is(200);
-    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination")).is(200);
+    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination / 100")).is(200);
     let batch = |name: &str, fields: &str| {
         let text = format!("---\ntype: batch\n{fields}\n---\n");
         let ask = json!({"key": format!("in/{name}"), "title": name, "text": text});
@@ -292,7 +292,7 @@ fn worked_out_among_10000_pages() {
     looks();
     let add = |name: &str, how: &Value| json!({"add_worked_out": {"name": name, "how": how}});
     all.change(&all.ana, SEED, &add("Kept", &kept("sum", &json!("w")))).is(200);
-    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination")).is(200);
+    all.change(&all.ana, SEED, &formula("Good", "Stock * Germination / 100")).is(200);
     before.set("with a sum and a formula");
     looks();
     for (words, holds) in [

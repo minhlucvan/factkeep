@@ -88,7 +88,7 @@ impl<'a> Reckoning<'a> {
         let values = match (&property.formula, &property.from) {
             _ if property.removed => pages.iter().map(|page| written(property, page.fields)).collect(),
             (Some(formula), _) => self.by_formula(kind, property, formula, &pages),
-            (None, Some(from)) => self.from_others(property, from, &pages),
+            (None, Some(from)) => self.added_up(property, from, &pages),
             (None, None) => pages.iter().map(|page| written(property, page.fields)).collect(),
         };
         self.open.remove(&at);
@@ -118,7 +118,7 @@ impl<'a> Reckoning<'a> {
         pages.iter().enumerate().map(of_page).collect()
     }
 
-    fn from_others(&mut self, property: &Property, from: &FromPages, pages: &[KindPage<'_>]) -> Vec<Worked> {
+    fn added_up(&mut self, property: &Property, from: &FromPages, pages: &[KindPage<'_>]) -> Vec<Worked> {
         let of = &from.kind.key;
         let has = self.properties(of);
         let find = |id: &str| has.iter().find(|one| one.id == id && !one.removed);

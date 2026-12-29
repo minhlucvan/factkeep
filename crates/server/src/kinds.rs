@@ -290,7 +290,7 @@ impl Kinds {
     ///
     /// **They are for this reader alone.** All that these kinds know is what the reader may see, so nothing else counts
     /// in a sum, also two sums below. Nothing of it is kept for the next question. Ask only [`Self::all`].
-    pub(crate) fn worked(&self, kind: &Key) -> BTreeMap<Key, BTreeMap<String, Worked>> {
+    pub(crate) fn worked(&self, kind: &Key) -> WorkedByPage {
         let there: BTreeSet<&Key> =
             types(&self.known.pages).chain(self.standard.iter().map(|one| &one.key)).collect();
         let kinds: Vec<(&Key, Vec<Property>)> =
@@ -510,6 +510,9 @@ pub(crate) fn of_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Opti
     Ok(Some(OfPage { kinds, kind, led_here, worked }))
 }
 
+/// The worked-out values of each page, by the ids of the properties.
+type WorkedByPage = BTreeMap<Key, BTreeMap<String, Worked>>;
+
 /// The fields of these pages with what is worked out for this reader in place of what they say of it themselves. Only pages
 /// of a kind with such a property are there. Where nobody can work a value out, the reason stands there.
 pub(crate) fn with_worked<'a>(
@@ -524,7 +527,7 @@ pub(crate) fn with_worked<'a>(
         return Ok(BTreeMap::new());
     }
     let kinds = Kinds::of(caller, known.clone(), known.pages.keys())?;
-    let mut worked: BTreeMap<Key, (Vec<Property>, BTreeMap<Key, BTreeMap<String, Worked>>)> = BTreeMap::new();
+    let mut worked: BTreeMap<Key, (Vec<Property>, WorkedByPage)> = BTreeMap::new();
     let mut all = BTreeMap::new();
     for page in pages {
         let Some(line) = kinds.known.pages.get(page) else { continue };

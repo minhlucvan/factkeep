@@ -524,11 +524,13 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
             .collect();
         // What is worked out stands in its row as if somebody had written it, so it is shown, sorted and filtered too.
         let worked = with_worked(caller, &known, all.iter().map(|(key, _)| *key))?;
-        let as_shown = |(key, line): &(&'_ Key, &'_ Line)| PageRow {
-            fields: worked.get(*key).map_or(&line.fields[..], |fields| &fields[..]),
-            ..row(key, line)
-        };
-        let rows: Vec<PageRow<'_>> = all.iter().map(as_shown).collect();
+        let rows: Vec<PageRow<'_>> = all
+            .iter()
+            .map(|&(key, line)| PageRow {
+                fields: worked.get(key).map_or(&line.fields[..], |fields| &fields[..]),
+                ..row(key, line)
+            })
+            .collect();
         let mut seen = seen(&rows, &now.properties);
         for one in &mut seen {
             if let Some(kind) = last.and_then(|last| last.kinds.get(&one.property.id)) {
