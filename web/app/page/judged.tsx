@@ -6,7 +6,8 @@ import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { calledOf, reviewOf, runOf } from "../questions.ts";
-import { useAnswer, useSpace } from "../using.tsx";
+import { taskAddress } from "../journal/index.tsx";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
 import { runWith } from "../words.ts";
 import { Above, RulesRest } from "./above.tsx";
@@ -48,6 +49,7 @@ export type Judged = {
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
 export function useJudged({ page, policy, isBehind, writing, isPlain, isList = false, run, of, touched, does }: Own): Judged {
   const space = useSpace();
+  const { go } = useGoing();
   const asks = of?.asks;
   const { key, version, approved } = page;
   const me = space.me.name;
@@ -88,8 +90,10 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
+  const plan = page.plan?.task;
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
-  const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  // The line of a plan that waits says who wrote it, and once is enough.
+  const state = plan && page.waits ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
       {own && <Marked review={own} />}
@@ -112,7 +116,15 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
         hasRead={hasRead}
         news={news?.version === version && news.since === read ? news : undefined}
         onSeen={() => setSeen(seenOf(page))}
-        onYes={() => void yes().then((isDone) => isDone && setWanted(undefined))}
+        onYes={() =>
+          void yes().then((isDone) => {
+            if (!isDone) return;
+            setWanted(undefined);
+            // What begins now stands with the task.
+            if (plan) go(taskAddress(plan.key));
+          })
+        }
+        {...(plan && { onLater: () => go("/today") })}
         onRead={() => {
           part.current?.scrollIntoView({ block: "center" });
           part.current?.focus({ preventScroll: true });

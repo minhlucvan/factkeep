@@ -8,7 +8,7 @@ Say in one sentence what you need. An agent suggests the pages, writes the ones 
 
 1. Press **New page**, and say what you need: "What do we have for a dry summer?"
 2. Choose the agent below the text if you want another one. "in", at the top, says where the pages go. Without a place they stand on their own in the side list.
-3. Press **Suggest pages**. The agent answers with the pages that it would write. It writes nothing yet.
+3. Press **Send**. The agent answers with the pages that it would write. It writes nothing yet.
 4. Take some off, rename them, or add your own. If all of it is wrong, press **Change what I said**.
 5. Press **Write this page**, or **Write these 3**.
 

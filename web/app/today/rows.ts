@@ -116,7 +116,14 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, key, version, folder, trashed, why: reason, by, checks = [] }: NeedsYes, who: string): string {
+/** How much is in a plan, as far as the server counts it. */
+const inPlan = ({ steps, open_questions: asks }: NeedsYes): string => {
+  const parts = [steps ? many(steps, "step") : "", asks ? (asks === 1 ? "one question" : many(asks, "question")) : ""].filter(Boolean);
+  return parts.length ? `, ${parts.join(" and ")}` : "";
+};
+
+function why(one: NeedsYes, who: string): string {
+  const { kind, key, version, folder, trashed, why: reason, by, checks = [] } = one;
   if (kind === "check") {
     const all = checks.map((words) => `“${words}”`).join(", ");
     const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
@@ -136,6 +143,8 @@ function why({ kind, key, version, folder, trashed, why: reason, by, checks = []
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
     case "rule":
       return isNew ? `${who} wrote this for all agents. Is it right?` : `${who} changed this for all agents. Is it right?`;
+    case "plan":
+      return `${who} ${isNew ? "wrote" : "changed"} it${inPlan(one)}`;
     case "steps":
       return "New steps were read from the text. Are they right?";
     case "mandate":

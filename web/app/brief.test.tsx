@@ -3,7 +3,9 @@ import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
 import { changesIn, homeOf, isStill, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
-import { Suggested, Thinking } from "./brief-window.tsx";
+import { Need, Suggested, Thinking } from "./brief-window.tsx";
+import type { Space } from "../client/space.ts";
+import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
 
 const page = (key: string, title: string, about = "") => ({ key, title, about });
 const brief = (more: Partial<BriefShown> = {}): BriefShown => ({ brief: "sys/tasks/51d0", version: 2, is: "suggested", text: "An open day in June: who comes, what it costs", place: "open-day", for: "agents/reporter", quiet: false, pages: [page("open-day", "Open day", "The short version"), page("open-day/guests", "Guests"), page("open-day/costs", "Costs")], ...more });
@@ -77,4 +79,24 @@ test("an agent that is off begins later, and the window says so", () => {
   expect(plain(show(brief({ quiet: true })))).toContain("The computer of reporter is off, so it begins later.");
   // An agent gave it back, with a reason.
   expect(says({ is: "dropped", note: "I may not read that place." })).toContain("I may not read that place.");
+});
+
+// Scenario: web-pages: An agent suggests pages
+test("the box asks what a person needs, names the agent, and has nothing that does nothing", () => {
+  const agents = { agents: [{ agent: "agents/admin", stands: "in", quiet: false }, { agent: "agents/penna", stands: "in", quiet: false }] };
+  const space = { me: { name: "people/ana", role: "approve" }, answers: { read: (question: string) => (question.includes("agents") ? { answer: { at: 1, value: agents } } : {}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
+  const html = renderToStaticMarkup(
+    <SpaceContext value={space}>
+      <GoingContext value={{} as Going}>
+        <TellingContext value={{} as Telling}>
+          <Need below="" onAsked={() => undefined} />
+        </TellingContext>
+      </GoingContext>
+    </SpaceContext>,
+  );
+  expect(html).toContain('aria-label="What do you need?"');
+  expect(html).toContain('placeholder="Tell admin what you need. One page, or a bigger job."');
+  expect(plain(html)).toContain("|admin|Send|");
+  // Files come with the address for their bytes, and until then nobody is offered a button for them.
+  expect(html).not.toContain("Add files");
 });

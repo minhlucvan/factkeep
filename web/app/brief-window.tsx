@@ -12,7 +12,7 @@ import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
 /** Words to begin with. What stands before the colon is on the button. */
-const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
+const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "Two pages in order: they have different prices for the same supplier", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
 /** Where the words lie that nobody sent yet. */
 const BOX = ["new page", "brief"] as const;
 
@@ -74,9 +74,9 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
       <div className="need-box">
         <textarea
           rows={3}
-          aria-label="What is it for"
+          aria-label="What do you need?"
           aria-invalid={why !== "" || undefined}
-          placeholder="Say what you need, and an agent writes it. One page or several."
+          placeholder={`Tell ${who ? nameOf(who) : "an agent"} what you need. One page, or a bigger job.`}
           value={text}
           onChange={({ target }) => {
             setText(target.value);
@@ -101,7 +101,7 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
             onChoose={setChosen}
           />
           <Button kind="main" isSubmit disabled={isSending}>
-            Suggest pages
+            Send
           </Button>
         </div>
       </div>

@@ -59,9 +59,9 @@ export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], th
   return { list, total: Math.max(list.length, (person?.facts_total ?? 0) - (all.length - list.length) - unlisted - far), tips };
 }
 
-/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps and the checks of a kind are read and decided on
+/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps, a plan and the checks of a kind are read and decided on
  * a page of their own, where all that they allow stands. */
-export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check";
+export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check" || kind === "plan";
 
 /** Whether more is different than the short changes say: too many of them, or something that only the source has, like where
  * a link leads. */

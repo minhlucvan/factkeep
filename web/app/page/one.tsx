@@ -12,7 +12,8 @@ import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, st
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
-import { isKind, isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
+import { taskAddress } from "../journal/index.tsx";
+import { isKind, isMandate, nameOf, parents, placeName, plainTitle, whyOf } from "../words.ts";
 import { BEGIN, useAim } from "./aim.ts";
 import { PageBeside } from "./beside.tsx";
 import { Banner, Press } from "./above.tsx";
@@ -79,7 +80,8 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   // The page knows best how it looks, also one of before or in the trash.
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
   const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
-  const way = above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  // A plan lies in its task, and that has a page of its own.
+  const way = page?.plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(page.plan.task.title), to: taskAddress(page.plan.task.key) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -214,7 +216,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const [isMenuOpen, setMenuOpen] = useState(false);
   const { value: list } = useAnswer<MandateList>(isMenuOpen ? MANDATES : null);
   const more = [
-    ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
+    ...(mayWrite && !page.plan && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     ...judged.menu,
     ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
@@ -280,7 +282,8 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} comments={comments} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} isMid={inText.length > 0 || isKindOfPages} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
-      <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
+      {/* The steps of a plan get their yes with the plan, and nobody is asked twice. */}
+      {!page.plan && <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />}
       <div role="status">
         {waits && (
           <Banner>

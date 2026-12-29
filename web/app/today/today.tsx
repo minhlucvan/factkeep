@@ -355,8 +355,10 @@ function AsideLine({ all }: { all: readonly Aside[] }) {
 function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefined }) {
   const { me } = useSpace();
   const { link } = useGoing();
-  const { name, look, who, says } = useRowOf(thing);
-  const { href, onOpen } = link(`/today?go=${encodeURIComponent(thing.id)}`);
+  const { name, look, who, says, to } = useRowOf(thing);
+  // A plan is read on its own page, and the yes stands there.
+  const isPlan = thing.is === "yes" && thing.one.kind === "plan";
+  const { href, onOpen } = link(isPlan && to ? to : `/today?go=${encodeURIComponent(thing.id)}`);
   const at = Date.parse(thing.at);
   return (
     <li>

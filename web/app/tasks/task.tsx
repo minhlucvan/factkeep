@@ -15,6 +15,7 @@ import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.ts
 import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
+import { isJob, Job } from "./job.tsx";
 import { useTaskActs } from "./moving.ts";
 import { doerOf, movesOf } from "./people.ts";
 import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
@@ -40,9 +41,8 @@ export function OneTask({ name }: { name: string }) {
   return (
     <Page look={LOOKS.tasks} title={plainTitle(task.title)} heading={<h1><Written words={task.title} /></h1>} way={WAY}>
       <div className="task">
-        <Work story={value} decides={decides} />
-        <About story={value} />
-        {text && (
+        {isJob(value) ? <JobOf story={value} decides={decides} /> : <><Work story={value} decides={decides} /><About story={value} /></>}
+        {!isJob(value) && text && (
           <section aria-label="What to do" className="task-text">
             <Written words={text} />
           </section>
@@ -54,6 +54,20 @@ export function OneTask({ name }: { name: string }) {
         </details>
       </div>
     </Page>
+  );
+}
+
+/** A job with a plan. What an agent asks about it stands first, because the work waits for that. */
+function JobOf({ story, decides }: { story: TaskStory; decides: boolean }) {
+  const isAsked = askedIn(story.line) !== undefined;
+  return (
+    <>
+      {isAsked && <Stands story={story} />}
+      {isAsked && decides && <Answer story={story} />}
+      <Job story={story} />
+      <Made story={story} />
+      <Happenings story={story} isFolded />
+    </>
   );
 }
 
@@ -325,10 +339,10 @@ function Made({ story: { task, steps, line } }: { story: TaskStory }) {
   );
 }
 
-function Happenings({ story: { steps } }: { story: TaskStory }) {
+function Happenings({ story: { steps }, isFolded = false }: { story: TaskStory; isFolded?: boolean }) {
   const { me } = useSpace();
   return (
-    <details open className="happened">
+    <details open={!isFolded} className="happened">
       <summary>What happened</summary>
       <ol aria-label="What happened">
         {happened(steps, me.name).map((one) => (
