@@ -4,17 +4,27 @@
 
 ### Requirement: One list of commands
 
-The keys, the box to find, the menus and the list of keys SHALL come from one list. A key that the list does not name MUST do nothing.
+The keys, the box to find, the hint, the menus and the list of keys SHALL come from one list. A key that the list does not name MUST do nothing.
 
 #### Scenario: The list of keys is right
 
-- **WHEN** a person presses `?`
+- **WHEN** a person presses `?`, with the side list shown or hidden
 - **THEN** each key that works at this place stands there with what it does, and no other
 
 #### Scenario: Two commands want one key
 
-- **WHEN** two commands that can hold at one place have the same key
+- **WHEN** two commands that can hold at one place have the same key, or one has a key that begins the chain of the other
 - **THEN** a check fails and names both
+
+### Requirement: A beginner needs four keys
+
+A person SHALL be able to do each thing that the page in front can do with the box to find, the arrow keys, `Enter` and `Esc`. The box SHALL show the key of each command.
+
+#### Scenario: Renaming a page without knowing its key
+
+- **GIVEN** a person on a page who may change it
+- **WHEN** they open the box, type "ren" and press `Enter`
+- **THEN** the name of the page can be written, and the box had shown the key for it
 
 ### Requirement: Going, moving and doing
 
@@ -31,27 +41,63 @@ A person SHALL be able to go to each main place, move through each list and do t
 - **WHEN** the entry that has the keyboard leaves the list
 - **THEN** the next one has it, or the last one if there is no next
 
+### Requirement: A chain says what can come next
+
+After the first key of a chain, a hint SHALL show each key that can come next and what it does, unless the next key comes first. The hint MUST stay until a key or `Esc`.
+
+#### Scenario: Someone forgot the second key
+
+- **WHEN** a person presses `G`, waits for a minute, and then presses `T`
+- **THEN** the hint showed the places all the time, and Today opens
+
+#### Scenario: A key that leads nowhere
+
+- **WHEN** a person presses `G` and then a key that is not in the hint
+- **THEN** nothing is done, and the hint stays
+
 ### Requirement: Keys that stay out of the way
 
-A single letter MUST do nothing while someone writes, puts a letter together, or has a menu or a dialog open. Keys of the browser and the system MUST stay theirs. A person SHALL be able to turn single letters off.
+A single letter MUST do nothing while someone writes, puts a letter together, or has a menu or a dialog open. Keys of the browser, the system and a screen reader MUST stay theirs. A person SHALL be able to turn single letters off, and everything MUST still be possible then.
 
 #### Scenario: A word in Vietnamese
 
 - **WHEN** a person types "đường" into a page, a box or the title
 - **THEN** each letter is there once, and no command ran
 
-### Requirement: A yes needs two presses
+#### Scenario: Letters are off
 
-A key MUST NOT approve, refuse, remove or end anything by itself. It SHALL go to the button, and a second press does it.
+- **GIVEN** a person who turned single letters off
+- **WHEN** they press `G` and `T`
+- **THEN** nothing is done, and the box to find still goes to Today
 
-#### Scenario: A key is held down
+### Requirement: The same again
 
-- **WHEN** a person holds the key for the yes, or `Enter` after it
-- **THEN** nothing is decided before they let go and press again
+A person SHALL be able to do their last change again on the entry where the keyboard is. A yes, a no, and what gives something to others or takes it away MUST NOT be repeated so.
+
+#### Scenario: One property on several pages
+
+- **GIVEN** a person who set a property of one page in a list
+- **WHEN** they move to the next page and press `.`
+- **THEN** that page has the same value, as a version of its own by this person
+
+### Requirement: A macro stops before what matters
+
+A macro SHALL do the commands that one person recorded, with the rights of that person and no others. It MUST stop before it approves, refuses, gives or ends a task, shares, invites, gives a right, connects something or deletes, and MUST say where it stopped.
+
+#### Scenario: A yes in the middle
+
+- **GIVEN** a macro that was recorded while a person set a property, said yes and went on
+- **WHEN** they play it on another page
+- **THEN** the property is set, nothing is approved, and the app says that the yes is theirs to give
+
+#### Scenario: Another place
+
+- **WHEN** a macro comes to a command that this place does not have
+- **THEN** it stops, says which one, and does none of the rest
 
 ### Requirement: Agents read the same list
 
-Each control with a key SHALL say it to a program that reads the page. The list SHALL have an address, in Markdown and JSON, that names for each command its key, its place, the least role, and the call over MCP or in the terminal if there is one.
+Each control with a key SHALL say it to a program that reads the page. The list SHALL have an address, in Markdown and JSON, that names for each command its key, its place, the least role, and the call over MCP or in the terminal if there is one. The list MUST NOT give a right.
 
 #### Scenario: An agent in a browser
 

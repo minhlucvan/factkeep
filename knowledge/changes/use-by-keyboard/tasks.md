@@ -1,15 +1,35 @@
 # Tasks
 
-**Waits for the go of the owner.** `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window` touch the same files, so look at them first.
+**Waits for the go of the owner,** and for their three answers in the proposal. `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window` touch the same files, so look at them first. Each task begins with a failing test. Parts 1 to 4 can go out without part 5.
 
-- [ ] 1.1 The list with its fields, and a test that no two commands share a key at one place. Files: `web/app/frame/doable.ts`
-- [ ] 1.2 One listener, and when it does nothing, with tests for writing, Vietnamese and open menus. The five listeners move into it
-- [ ] 1.3 A check that refuses a listener outside of it
-- [ ] 2.1 Lists that one moves through: Today, pages, tasks, agents, search, the trash. Files: `web/design`
-- [ ] 2.2 Going to places, and the main things of a page
-- [ ] 2.3 The yes with two presses
-- [ ] 3.1 `⌘K` with all that the page in front can do, each with its key
-- [ ] 3.2 The sheet behind `?` from the list, and the setting that turns letters off
-- [ ] 4.1 `aria-keyshortcuts`, and `/keys` in Markdown and JSON
-- [ ] 5.1 A walk with keys only, in Chrome and in the web view of the Mac, in light and dark and at 375 pixels
-- [ ] 5.2 The film from this walk
+## 1. One list
+
+- [ ] 1.1 The list with its fields, read by the web app and the server, and the checks: no key twice at one place, each `call` is a route, each act that needs a yes is `careful`
+- [ ] 1.2 One listener, and when it does nothing: writing, menus, letters that are put together, letters turned off. The eight listeners move into it
+- [ ] 1.3 A check that refuses a listener outside of it without a reason
+- [ ] 1.4 `?` works while the side list is hidden. First a walk that shows whether it does not
+
+## 2. Begin, and one key
+
+- [ ] 2.1 `⌘K` with all that the page in front can do, each with its key
+- [ ] 2.2 Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
+- [ ] 2.3 The main things of a page, and `X` for several
+- [ ] 2.4 `Y`, as the owner decides
+- [ ] 2.5 The sheet behind `?` from the list, and the setting that turns letters off
+
+## 3. Chains
+
+- [ ] 3.1 `G`, `A`, `M` and `S`, with the hint
+- [ ] 3.2 The key that shows at the edge, and the one word about a key after the third use of a menu
+
+## 4. Agents and the film
+
+- [ ] 4.1 `aria-keyshortcuts`, `/keys` in Markdown and JSON, `factkeep keys`, and the link in `/llms.txt`
+- [ ] 4.2 A walk with keys only, in Chrome and in Safari's engine, in light and dark and at 375 pixels. Vietnamese and Japanese by hand in a real browser, and VoiceOver
+- [ ] 4.3 Five people who never saw the keys do three things without a mouse, and nobody helps. What stops two of them is changed
+- [ ] 4.4 `⌘`, arrows and Tab in `docs/film/film.mjs`, and the film
+
+## 5. Repeat
+
+- [ ] 5.1 `.` for the same again
+- [ ] 5.2 Macros: record, read, play, and stop before what is `careful`
