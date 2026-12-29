@@ -2,9 +2,9 @@
 
 use factkeep_contract::{Folder, Key, LeftOut, Part, Version, is_views};
 use factkeep_core::{
-    Counting, Held, LeftIn, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports,
-    is_page_of, joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step,
-    takes_its_file_along, too_many_gone, twins,
+    Counting, Held, KeyLines, LeftIn, Step, added_key, folder_problem, gives_orders, goes_back, held_content,
+    held_name, imports, is_page_of, joined_lines, looks_like_a_key, loose, page_key, page_path, part_of,
+    step, takes_its_file_along, too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
@@ -21,6 +21,7 @@ fn rule(parts: &[(&str, &str)], stays_out: &[&str]) -> Folder {
         parts: parts.iter().map(|(path, to)| part(path, to)).collect(),
         out: stays_out.iter().map(out).collect(),
         held: None,
+        office: false,
         kept_by: key("agents/admin"),
     }
 }
@@ -670,4 +671,49 @@ fn a_long_text_is_joined_quickly() {
     let (one, other) = (format!("first\n{}", text("a")), format!("{}last\n", text("a")));
     assert_eq!(joined_lines(&text("a"), &one, &other), Some(format!("first\n{}last\n", text("a"))));
     assert!(begun.elapsed().as_secs() < 20, "{:?}", begun.elapsed());
+}
+
+/// Scenario: agent-documents: A key in an edit
+#[test]
+fn a_key_that_was_there_does_not_hide_another() {
+    let token = "sk-ant-invented0invented0invented0";
+    let other = "sk-ant-another00another00another00";
+    let block = |body: &str| {
+        format!("a\n-----BEGIN RSA {}-----\n{body}\n-----END RSA {}-----\nz\n", "PRIVATE KEY", "PRIVATE KEY")
+    };
+    let parted = "-----BEGIN RSA\nPRIVATE KEY-----\nMIIE\n";
+    let putty = |lines: &str| format!("PuTTY-User-Key-File-3: ssh-rsa\nPrivate-Lines: 1\n{lines}\n");
+    for (old, new, line) in [
+        ("tea", format!("tea\n{token}"), Some(2)),
+        (token, format!("{token}\ntea"), None),
+        (token, format!("{token}\n{other}"), Some(2)),
+        (token, format!("{token} {other}"), Some(1)),
+        // One that is seen only over two lines.
+        ("tea", parted.into(), Some(1)),
+        (token, format!("{token}\n{parted}"), Some(2)),
+        (parted, format!("tea\n{parted}"), None),
+        // The same first line, and another key below it.
+        (&*block("MIIEold"), block("MIIEnew"), Some(2)),
+        (&*block("MIIEold"), block("MIIEold") + &block("MIIEnew"), Some(7)),
+        (&*block("MIIEold"), block("MIIEold").replace("z", "y"), None),
+        (&*putty("AAAAold"), putty("AAAAnew"), Some(1)),
+        ("tea", "milk".into(), None),
+    ] {
+        assert_eq!(added_key(old, &new), line, "{old:?} -> {new:?}");
+        // The lines alone say the same, and leave out what nobody needs.
+        let kept = |text: &str| {
+            let mut lines = KeyLines::default();
+            (0..300).for_each(|_| lines.see("a line of a long book"));
+            text.lines().for_each(|line| lines.see(line));
+            lines.text().to_owned()
+        };
+        let (old, new) = (kept(old), kept(&new));
+        assert_eq!(added_key(&old, &new).is_some(), line.is_some(), "{old:?} -> {new:?}");
+        assert!(!new.contains("book"));
+    }
+    // Many first lines and no last one take no long time.
+    let many = format!("-----BEGIN {}-----\n", "PRIVATE KEY").repeat(20_000);
+    let started = std::time::Instant::now();
+    assert_eq!(added_key(&many, &many), None);
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
 }

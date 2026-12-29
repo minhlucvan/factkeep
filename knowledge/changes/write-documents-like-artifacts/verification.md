@@ -183,6 +183,29 @@ test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 All tests of `factkeep-core` and `factkeep-app` ran: 684 passed, 0 failed, 5 ignored. `cargo clippy` for both: nothing found. **Not run:** the tests of `factkeep-team` and all above it, although `artifact edit` refuses more now.
 
+## 1.4 again, after the review of `85e4aa80`
+
+The review saw that a key which is only seen over two lines was missed if another key stood there before. That is so. A second gap was beside it: a block of a private key with the same first line and another body passed as the old one. `added_key` stands in `crates/core` now, beside `looks_like_a_key`, and compares whole blocks. Its test failed first:
+
+```text
+assertion `left == right` failed: "tea" -> "tea\nsk-ant-invented0invented0invented0"
+test result: FAILED. 20 passed; 1 failed
+```
+
+## 1.5 Office files in a folder that is kept in step
+
+`Folder` has `office`, which is written only when it is true. The test of the bytes of a rule passed at once, because the field came with it. The three tests of whole rounds failed first:
+
+```text
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 111 filtered out
+```
+
+An older program is played by this one with a word that it does not know. No program of 0.2.0 ran against such a rule.
+
+**Breaks on purpose** for both: 17. One was not noticed at first, that a newer program looks again, and has a case now.
+
+All tests of `factkeep-contract`, `factkeep-core`, `factkeep-app` and `factkeep-sync`: 939 passed, 0 failed, 5 ignored. `cargo clippy` for these four: nothing found. **Not run:** `factkeep-team`, whose tests got the new field and were not compiled, and all above it.
+
 ## Green
 
 After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.

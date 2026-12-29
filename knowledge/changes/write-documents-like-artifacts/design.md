@@ -27,14 +27,15 @@ put   shop/terms   terms.docx  rests on policies/shipping@4
 - **What nobody can look into** (macros, a PDF, a file with a password): put in by a person, it is kept and carries a clear mark. Put in by an agent, it is kept too, waits for a yes as always, and the mark says why to look twice. Kept in step from a folder, it stays in the folder.
 - **Office files are read on a thread that may wait,** and "busy" is an answer to try again in some seconds.
 
-## Office files in a folder that is kept in step: open
+## Office files in a folder that is kept in step
 
-Today such a folder holds them back, and the person who approved its rule was told so. If a new program let them in, files would leave that computer without a yes. Two ways:
+Until now such a folder held them back, and the person who approved its rule was told so. A file must never leave a computer under a yes that said it stays. So the rule says it: `Folder` has `office`, and a person approves that rule. Decided by the lead on 29 December 2026.
 
-1. **The rule says it.** `Folder` gets `office`, which is false if it is not there. Whoever wants the files hands in the rule again, and a person approves it. A program of an older version cannot read such a rule, because `Folder` refuses fields that it does not know. So all programs of a space must be new first.
-2. **They come in under the old rule.** It needs no new field, and breaks what the person was told.
+- **It is written only when it is true.** So every rule of before stays readable for an older program.
+- **An older program refuses a rule with it,** because `Folder` refuses words that it does not know. It stops keeping that folder in step and says why. So all programs come first.
+- **What was found in a file is remembered** by its hash and the version of the program, beside the index on that computer. A round reads every file each time, and to look into Office files takes long.
 
-The plan is the first. Whichever it is, a file with a key, with macros or with a part that nobody can look into stays in the folder. A round reads every file each time, so what was found in an Office file is remembered by its hash and the version of the program. A page never writes an Office file back.
+**Rejected:** letting them in under the old rule. It needs no new word, and breaks what the person was told.
 
 **Rejected:** a tool for each kind of file. An agent would pay for ten descriptions in each conversation, and choose the wrong one.
 

@@ -341,7 +341,13 @@ fn a_draft_claims_no_file_of_a_folder<S: Store>(world: World<S>) {
 /// to exactly this page all the same.
 fn a_yes_carries_the_file_of_a_draft_over<S: Store>(world: World<S>) {
     let part = Part { path: "Notes".into(), to: key("reports"), files: 1 };
-    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key("agents/writer") };
+    let rule = Folder {
+        parts: vec![part],
+        out: Vec::new(),
+        held: None,
+        office: false,
+        kept_by: key("agents/writer"),
+    };
     world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed));
     world.judge("sys/folders/shop", 1, Act::Approve);
     let bring = |place: &str| {

@@ -7,6 +7,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 ### Changed
 
 - **A file in a folder in step gets only approved text,** once its page was approved. A change that waits or was refused stays in the page, and the file keeps the approved text until a yes. What you type into a file yourself stays there. Pages that nobody ever approved work as before. [Which text a file has](docs/folder.md#which-text-a-file-has) says it all. **Update the server first, and then the program on each computer that keeps a folder in step:** an older one goes on writing text that waits. The first round after the update puts approved text back where the program had written another one, and asks a person first if that are many files.
+- `factkeep artifact edit` refuses new words that look like a key or a password. What stood on the page before does not stop an edit of other words.
 - `factkeep folder status`, each round and the page say which files have the approved text while a newer one waits, and which have a text that nobody approved.
 - On a Mac only `⌘` begins the keys `⌘K`, `⌘\` and `⌘,`. With Control, these belong to the system again, such as Control K to cut the rest of a line. Elsewhere it is Ctrl, as before.
 - The keys work on keyboards without Latin letters, by their place.

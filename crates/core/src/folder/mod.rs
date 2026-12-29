@@ -7,7 +7,7 @@ mod keys;
 mod names;
 
 pub use join::{joined_lines, other_lines};
-pub use keys::{looks_like_a_key, no_key_in_a_recipe};
+pub use keys::{KeyLines, added_key, looks_like_a_key, no_key_in_a_recipe};
 pub(crate) use names::fold;
 pub use names::{
     gives_orders, goes_back, held_content, held_name, imports, is_page_of, loose, moved_path, page_key,
@@ -68,6 +68,10 @@ pub enum Held {
     KeyInside,
     /// It is no text in UTF-8, and no picture.
     NoText,
+    /// It is an Office file, and the rule of the folder does not say that these come in.
+    Office,
+    /// Nobody can look for keys in all of this Office file. These are the words why.
+    Unseen(String),
     /// It has too many bytes.
     TooLarge,
     /// Not every computer can hold a file with this path.
@@ -90,6 +94,13 @@ impl fmt::Display for Held {
             Self::KeyFile => "its name is one for keys or logins",
             Self::KeyInside => {
                 "something in it looks like a key or a password: take that out, or leave it here"
+            }
+            Self::Office => {
+                "it is an Office file, and the rule does not say that these come in: a person has to approve a rule \
+                 that does"
+            }
+            Self::Unseen(why) => {
+                return write!(f, "it stays here, because {why}. Save it without that, as .xlsx, .docx or .pptx");
             }
             Self::NoText => "it is neither text in UTF-8 nor a picture",
             Self::TooLarge => "it is larger than a page can be: 2 MB of text, or 20 MB for a picture",

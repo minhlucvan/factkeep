@@ -12,6 +12,7 @@ use factkeep_core::{Held, folder_problem, held_name, page_key, part_of};
 use crate::disk::{Disk, hash};
 use crate::ignored::Ignored;
 use crate::index::{self, Kept};
+use crate::looked::Looked;
 use crate::round::{held_twins, may_write, orders, read_all};
 use crate::{Error, Place, rule_key};
 
@@ -61,14 +62,15 @@ fn whole() -> Result<Part, Error> {
 /// Looks at a whole folder and changes nothing in it. `state` is a folder for ourselves outside of it.
 pub fn look(root: &Path, state: &Path) -> Result<Look, Error> {
     let nobody = Key::parse("agents/nobody").map_err(|error| Error::Wrong(error.to_string()))?;
-    let rule = Folder { parts: vec![whole()?], out: Vec::new(), held: None, kept_by: nobody };
+    let rule = Folder { parts: vec![whole()?], out: Vec::new(), held: None, office: false, kept_by: nobody };
     look_at(&Disk::open(root, state.join("trash"))?, state, &rule)
 }
 
 fn look_at(disk: &Disk, state: &Path, rule: &Folder) -> Result<Look, Error> {
     let walk = disk.walk(rule, &Ignored::new(disk.root(), state))?;
     let mut look = Look { held: walk.held.clone(), ..Look::default() };
-    look.files = read_all(disk, &walk, &mut look.held).into_keys().collect();
+    look.files =
+        read_all(disk, &walk, rule.office, &mut Looked::default(), &mut look.held).into_keys().collect();
     look.held.extend(held_twins(look.files.iter().map(|path| &**path)));
     look.files.retain(|path| !look.held.contains_key(path));
     let orders = orders(disk, rule, &walk);
@@ -88,6 +90,7 @@ fn counted(held: &BTreeMap<String, String>) -> Vec<HeldBack> {
         (Held::Link, HeldFor::Link),
         (Held::TooLarge, HeldFor::TooLarge),
         (Held::NoText, HeldFor::NoText),
+        (Held::Office, HeldFor::NoText),
     ]
     .map(|(held, why)| (held.to_string(), why));
     let mut count: BTreeMap<HeldFor, u32> = BTreeMap::new();
@@ -117,7 +120,8 @@ pub async fn suggest<S: Store>(
                 .into(),
         )
     })?;
-    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out, held: None, kept_by };
+    let mut rule =
+        Folder { parts: parts.into_iter().map(part).collect(), out, held: None, office: false, kept_by };
     if let Some(problem) = folder_problem(&rule) {
         return Err(Error::Wrong(problem));
     }

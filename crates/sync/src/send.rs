@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use factkeep_app::{Error as AppError, fits_their_kinds, unlocked};
 use factkeep_contract::{At, Expected, Fact, FactId, FromFile, Key, Store, StoreError, Write};
-use factkeep_core::{held_content, page_key, part_of};
+use factkeep_core::{page_key, part_of};
 
 use crate::Error;
 use crate::disk::hash;
@@ -73,7 +73,11 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 let there = self.disk.read(path).map_err(failed(path))?;
                 // It may be another text than the one that was looked at, or a file that is there again.
                 let bytes = match (goes, there) {
-                    (Goes::New, Some(bytes)) if held_content(path, &bytes).is_none() => Some(bytes),
+                    (Goes::New, Some(bytes))
+                        if self.kept.index.looked.held(self.rule.office, path, &bytes).is_none() =>
+                    {
+                        Some(bytes)
+                    }
                     (Goes::Away, None) => None,
                     _ => {
                         self.round.again.extend(left.pop_front());

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use factkeep_contract::{Artifact, Body, Bytes, Cell, CellBlock, DocumentEdit, DocumentPart, FileRef, Span};
-use factkeep_core::{NoSuchPart, WordEdits, lines_of, near, nearly, sections, text_part};
+use factkeep_core::{NoSuchPart, WordEdits, added_key, lines_of, near, nearly, sections, text_part};
 use factkeep_office as office;
 use office::{Area, Place, Refusal};
 use serde::Serialize;
@@ -328,8 +328,8 @@ pub fn change_document(
                 let pairs: Vec<(&str, &str)> = pairs.collect::<Result<_, _>>()?;
                 let edited =
                     WordEdits::on(&text, &pairs).map_err(|(number, problem)| named(number - 1, problem))?;
-                if let Some(line) = keys::added_key(&text, &edited.text) {
-                    return Err(keys::refusal(file.or(name_of(artifact)), line));
+                if let Some(line) = added_key(&text, &edited.text) {
+                    return Err(keys::refusal(file.or(name_of(artifact)), Some(line)));
                 }
                 put_text(&mut done, file, &text, &edited)?;
                 let one = |((old, new), line): (&(&str, &str), usize)| {
@@ -476,6 +476,32 @@ fn with_a_hint(bytes: &[u8], refusal: Refusal) -> String {
     }
 }
 
+/// Whether the name is that of an Excel, Word or PowerPoint file. What is in it can still be something else.
+pub fn is_office(name: &str) -> bool {
+    let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
+    matches!(
+        ending.as_str(),
+        "xlsx"
+            | "xlsm"
+            | "xltx"
+            | "xltm"
+            | "xlsb"
+            | "xls"
+            | "docx"
+            | "docm"
+            | "dotx"
+            | "dotm"
+            | "doc"
+            | "pptx"
+            | "pptm"
+            | "potx"
+            | "potm"
+            | "ppsx"
+            | "ppsm"
+            | "ppt"
+    )
+}
+
 /// Finds the document or the file, and brings its bytes if it can be read here.
 fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Result<Held, DocumentError> {
     let text = |what, text: String, is_markdown| Ok(Held::Text { what, text, is_markdown });
@@ -518,8 +544,7 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
     }
     let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
     match ending.as_str() {
-        "xlsx" | "xlsm" | "xltx" | "xltm" | "xlsb" | "xls" | "docx" | "docm" | "dotx" | "dotm" | "doc"
-        | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" | "ppt" => return Ok(Held::Office(brought)),
+        _ if is_office(name) => return Ok(Held::Office(brought)),
         "pdf" => return other("a PDF", format!("`{name}`")),
         _ => {}
     }

@@ -70,10 +70,30 @@ A document or an edit in which something looks like a key or a password MUST be 
 #### Scenario: A key in an edit
 - **WHEN** an edit writes a key into a page, a file of a folder, a cell or a paragraph
 - **THEN** it is refused. A key that was there before does not stop an edit of other words
+- **AND** a block of a private key with the same first line and another body is another key
 
 #### Scenario: A file that nobody can look into
 - **WHEN** a folder has a PDF and a workbook with macros
 - **THEN** both are named as files in which nobody can look for keys, and pictures are not
+
+### Requirement: Office files leave a folder only with a yes that says so
+A folder that is kept in step SHALL hold Office files back unless its rule says that they come in, and a person approved that version. One with a key, with macros, or with a part that nobody can look into SHALL stay in the folder under every rule. A page SHALL never write an Office file.
+
+#### Scenario: A rule from before Office files
+- **WHEN** a person approved a rule that says nothing of Office files
+- **THEN** they stay in the folder, and the rule reads and is written as before, to the byte
+
+#### Scenario: Office files under a rule that says so
+- **WHEN** an agent hands in a rule that lets them in, and later a person approves it
+- **THEN** nothing comes in before the yes, and after it each file is a page with the same bytes. Under a rule without it again, the files and their pages stay as they are
+
+#### Scenario: An Office file that stays in the folder
+- **WHEN** a folder with such a rule has a workbook with a key in a comment, one with macros and an old `.xls`
+- **THEN** all three stay, each with its reason, and none says what the key is
+
+#### Scenario: A program that is older than the rule
+- **WHEN** a program reads an approved rule with a word that it does not know
+- **THEN** it does nothing in that folder and says that it has to be updated. It never goes on under an older version of the rule
 
 ### Requirement: Long documents are read in parts
 A read SHALL name the parts of a document first, and give a part by its address.

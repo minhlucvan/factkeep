@@ -2,6 +2,7 @@
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
+use factkeep_app::is_office;
 use factkeep_contract::{Artifact, Body, Bytes, Fact, File, FromFile, Key, Kind, Status};
 use factkeep_core::{blocks, find};
 
@@ -81,6 +82,11 @@ fn media(path: &str) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "csv" => "text/csv",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        // Never as text: a browser would show the bytes.
+        _ if is_office(path) => "application/octet-stream",
         _ => "text/plain",
     }
 }
