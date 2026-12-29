@@ -39,6 +39,11 @@ The wall SHALL let the agent read and write its own folder, and only read the fo
 - **WHEN** the agent looks for it, and for the settings of the runner, with a shell
 - **THEN** it finds neither
 
+#### Scenario: Keys of other programs
+- **GIVEN** a program of the person that was started with a key in its environment
+- **WHEN** the agent, or a fault in its proxy, asks macOS for the arguments and the environment of that program
+- **THEN** macOS refuses, and `runner check` has tried it
+
 #### Scenario: Two agents on one computer
 - **WHEN** one agent looks for the folder of another
 - **THEN** it does not find it

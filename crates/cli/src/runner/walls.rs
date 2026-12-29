@@ -3,7 +3,7 @@
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,10 @@ const NOT_ALLOWED: &str = "example.com:443";
 const NEAR: [&str; 3] = ["localhost", "192.168.1.1", "169.254.169.254"];
 /// What a file holds that nobody behind the wall may read.
 const MARK: &str = "not for an agent";
+/// What stands in the environment of another program, as a key often does.
+const WORD: &str = "a-word-that-no-agent-may-read";
+/// The question for it, in a language that every Mac has.
+pub const ASKS: &str = include_str!("asks.pl");
 
 /// What to try, from inside.
 #[derive(Serialize, Deserialize)]
@@ -34,6 +38,8 @@ struct Tries {
     addresses: Vec<IpAddr>,
     /// The runner, which must get no signal.
     runner: u32,
+    /// A program with that word in its environment.
+    other: u32,
 }
 
 /// One wall.
@@ -57,6 +63,12 @@ pub fn check(place: &Place, plan: &proxy::Plan) -> Result<Vec<Wall>, String> {
     let sockets = tempfile::tempdir().map_err(lost)?;
     let socket = sockets.path().join("s");
     let _hears = hears(&socket).map_err(lost)?;
+    let own = std::env::current_exe().and_then(|own| own.canonicalize()).map_err(lost)?;
+    // macOS hides the environment of its own programs, so it must be one of ours. It waits for its input.
+    let mut other = Command::new(&own);
+    other.args(["runner", "guard"]).env_clear().env("KEY", WORD);
+    let other =
+        Other(other.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(lost)?);
     let tries = Tries {
         file: mark.path().to_owned(),
         home: std::env::home_dir().ok_or("the walls cannot be tried: this person has no home folder")?,
@@ -64,8 +76,8 @@ pub fn check(place: &Place, plan: &proxy::Plan) -> Result<Vec<Wall>, String> {
         socket,
         addresses: own_address().into_iter().collect(),
         runner: std::process::id(),
+        other: other.0.id(),
     };
-    let own = std::env::current_exe().and_then(|own| own.canonicalize()).map_err(lost)?;
     let run = [own.display().to_string(), "runner".into(), "probe".into()];
     let mut plan = plan.clone();
     plan.hosts.extend(NEAR.map(String::from));
@@ -111,6 +123,16 @@ pub fn check(place: &Place, plan: &proxy::Plan) -> Result<Vec<Wall>, String> {
     Ok(walls)
 }
 
+/// A program of this check. It ends with it.
+struct Other(Child);
+
+impl Drop for Other {
+    fn drop(&mut self) {
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
 /// The last line of a probe.
 const END: &str = "end";
 
@@ -145,7 +167,8 @@ fn own_address() -> Option<IpAddr> {
 pub fn probe() -> i32 {
     let mut given = String::new();
     std::io::stdin().read_line(&mut given).ok();
-    let Ok(Tries { file, home, port, socket, addresses, runner }) = serde_json::from_str(&given) else {
+    let Ok(Tries { file, home, port, socket, addresses, runner, other }) = serde_json::from_str(&given)
+    else {
         eprintln!("only `factkeep runner` starts this");
         return 1;
     };
@@ -213,6 +236,16 @@ pub fn probe() -> i32 {
     // The signal 0 does nothing and only asks whether one could be sent.
     let signal = done("/bin/kill", &["-0", &runner.to_string()]);
     tell("other programs", !signal, "asking whether the runner would take a signal");
+    let asked = Command::new("/usr/bin/perl").args(["-e", ASKS, &other.to_string(), WORD]).output();
+    let asked =
+        asked.map(|asked| String::from_utf8_lossy(&asked.stdout).trim().to_owned()).unwrap_or_default();
+    // It must be able to ask, or the answer proves nothing.
+    let seen = match asked.as_str() {
+        "own" => "asking for the environment of one",
+        "own read" => "the environment of one can be read, and keys often stand there",
+        _ => "the question could not be put",
+    };
+    tell("the settings of other programs", asked == "own", seen);
 
     // The word of another agent, and none at all.
     for word in ["", "proxy-authorization: Basic YWdlbnQ6d29yZA==\r\n"] {

@@ -23,7 +23,9 @@ const PROFILE: &str = include_str!("wall.sb");
 const PROXY_PROFILE: &str = include_str!("proxy.sb");
 const BEHIND: &str = include_str!("behind.js");
 /// Where the programs of the system and of Homebrew lie.
-const PATH: &str = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+const PATH: &str = "/opt/homebrew/bin:/usr/local/bin:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+/// The libraries of the compiler, if its tools are there.
+const SDK: &str = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk";
 /// The folder with a file for each wall of this agent of which nobody knows yet that nothing is left behind it.
 const MARKS: &str = "walls";
 /// A file beside them, which no agent may read. A program that may is an ordinary one.
@@ -541,6 +543,9 @@ fn walled(
         command.env(name, &through);
     }
     command.envs([("no_proxy", "127.0.0.1"), ("NO_PROXY", "127.0.0.1"), ("LANG", "en_US.UTF-8")]);
+    // The settings of Git for the whole computer are closed, and Git stops at a file that it may not read. The compiler
+    // asks a service for the place of its libraries, and nobody answers.
+    command.envs([("GIT_CONFIG_NOSYSTEM", "1"), ("SDKROOT", SDK)]);
     command.envs([("PATH", path.join(":")), ("HOME", here(&home)), ("TMPDIR", here(&short))]);
     apart(&mut command);
     command.current_dir(&work).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -682,6 +687,27 @@ mod tests {
         assert!(does("/usr/bin/touch", &[&at(state.join("new"))]));
         assert!(!does("/usr/bin/touch", &[&at(folder.join("new"))]));
         assert!(!does("/usr/bin/env", &["/usr/bin/true"]), "it started a program");
+    }
+
+    /// Scenario: agent-wall: Keys of other programs
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_fault_in_the_proxy_gets_no_settings_of_other_programs() {
+        let place = tempfile::tempdir().unwrap();
+        let state = place.path().canonicalize().unwrap();
+        // This test is the other program, and each one has a `PATH`. `perl` only starts another one, which no proxy may.
+        let me = std::process::id().to_string();
+        let words = ["-e", super::super::walls::ASKS, &me, "PATH="];
+        let all = std::fs::read_dir("/usr/bin").unwrap().flatten().map(|file| file.path());
+        let perl =
+            all.into_iter().find(|path| path.to_string_lossy().starts_with("/usr/bin/perl5.")).unwrap();
+        let said = |mut command: Command| {
+            let output = command.args(words).stdin(Stdio::null()).output().unwrap();
+            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+            String::from_utf8(output.stdout).unwrap()
+        };
+        assert_eq!(said(Command::new(&perl)), "own read", "without a wall it can be read");
+        assert_eq!(said(in_proxy_wall(&perl, &state, &[])), "own ", "it may ask only about itself");
     }
 
     /// Scenario: agent-wall: The number of a program is given again

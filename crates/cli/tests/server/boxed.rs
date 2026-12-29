@@ -498,6 +498,7 @@ fn a_link_of_the_agent_leads_the_runner_nowhere() {
 }
 
 /// Scenario: agent-wall: Everything holds
+/// Scenario: agent-wall: Keys of other programs
 #[test]
 fn the_walls_can_be_tried() {
     let said = |output: &std::process::Output| String::from_utf8_lossy(&output.stdout).into_owned();
@@ -517,6 +518,7 @@ fn the_walls_can_be_tried() {
         "the names of the internet",
         "the services of this computer",
         "other programs",
+        "the settings of other programs",
         "the proxy without its secret word",
         "a host that is not allowed",
         "a program that left the agent",

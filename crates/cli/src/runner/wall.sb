@@ -37,8 +37,25 @@
 (allow file-read-data (literal (param "MARK")))
 ; Its own children, and nobody else.
 (allow process-fork)
-(allow process-info* signal (target same-sandbox))
-(allow sysctl-read)
+(allow signal (target same-sandbox))
+; A list of names, because among all of them are the arguments and the environment of every program of the person, and often a
+; key stands there. That needs the denial below too: neither of the two is enough alone.
+(allow sysctl-read
+  (sysctl-name-prefix "hw.") (sysctl-name-prefix "machdep.cpu.")
+  (sysctl-name "kern.argmax") (sysctl-name "kern.bootargs") (sysctl-name "kern.boottime") (sysctl-name "kern.hostname")
+  (sysctl-name "kern.iossupportversion") (sysctl-name "kern.maxfilesperproc") (sysctl-name "kern.maxproc")
+  (sysctl-name "kern.ngroups") (sysctl-name "kern.osproductversion") (sysctl-name "kern.osrelease")
+  (sysctl-name "kern.ostype") (sysctl-name "kern.osvariant_status") (sysctl-name "kern.osversion")
+  (sysctl-name "kern.secure_kernel") (sysctl-name "kern.usrstack64") (sysctl-name "kern.version")
+  (sysctl-name "kern.sysv.semmns") (sysctl-name "kern.willshutdown") (sysctl-name "sysctl.proc_native") (sysctl-name "sysctl.proc_translated")
+  (sysctl-name "vm.loadavg") (sysctl-name "vm.pagesize") (sysctl-name "vm.swapusage"))
+(deny process-info*)
+(allow process-info* (target same-sandbox))
+; Not the number of this computer, and no memory that programs share by a number.
+(deny iokit-get-properties)
+(deny ipc-sysv*)
+; The locks of Python between its own programs.
+(allow ipc-posix-sem* (ipc-posix-name-regex #"^/mp-"))
 ; Its proxy.
 (allow network-outbound (remote tcp (string-append "localhost:" (param "PORT"))))
 (allow system-socket (socket-domain AF_INET) (socket-domain AF_INET6))

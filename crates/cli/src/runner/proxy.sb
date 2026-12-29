@@ -15,7 +15,22 @@
 ; The log of the calls and the count of the day.
 (allow file-read* file-write* (subpath (param "STATE")))
 (deny file-write-setugid)
-(allow sysctl-read)
+; A list of names, because among all of them are the arguments and the environment of every program of the person, and often a
+; key stands there. That needs the denial below too: neither of the two is enough alone.
+(allow sysctl-read
+  (sysctl-name-prefix "hw.") (sysctl-name-prefix "machdep.cpu.")
+  (sysctl-name "kern.argmax") (sysctl-name "kern.bootargs") (sysctl-name "kern.boottime") (sysctl-name "kern.hostname")
+  (sysctl-name "kern.iossupportversion") (sysctl-name "kern.maxfilesperproc") (sysctl-name "kern.maxproc")
+  (sysctl-name "kern.ngroups") (sysctl-name "kern.osproductversion") (sysctl-name "kern.osrelease")
+  (sysctl-name "kern.ostype") (sysctl-name "kern.osvariant_status") (sysctl-name "kern.osversion")
+  (sysctl-name "kern.secure_kernel") (sysctl-name "kern.usrstack64") (sysctl-name "kern.version")
+  (sysctl-name "kern.willshutdown") (sysctl-name "sysctl.proc_native") (sysctl-name "sysctl.proc_translated")
+  (sysctl-name "vm.loadavg") (sysctl-name "vm.pagesize") (sysctl-name "vm.swapusage"))
+(deny process-info*)
+; Without this one it ends as soon as it looks up a name.
+(allow process-info* (target self))
+(deny iokit-get-properties)
+(deny ipc-sysv*)
 ; macOS says whether a certificate is good.
 (allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent"))
 ; The names of the internet, the port of every allowed host, and those of the model and of Factkeep.
