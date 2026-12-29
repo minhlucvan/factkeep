@@ -20,8 +20,7 @@ The owner accepted the plan on 28 December 2026, with both changes: the pages th
 
 - [ ] 3.1 Five tasks for each template, with marks, written before any run. The owner names the limit of the cost
 - [ ] 3.2 Each with dsh and with Claude Code. A template that does fewer than 4 of 5, or two fewer than Claude Code, is left out. The numbers go into `verification.md`
-
-- [ ] 3.3 admin with its two harnesses, after `claude/our-admin` is in: the same tasks in two copies of an invented space, with the same model. Marks, tokens, time, and what it did wrong. The owner names the limit of the cost
+- [ ] 3.3 admin with its two harnesses, after `claude/our-admin` is in, as `comparison.md` says. The owner names one limit of the cost for both together
 - [ ] 3.4 The two together: admin with the own agent of the owner gives a task to `agents/builder` with `dsh`, and works on with its result. First with a stand-in for the model, then with the real one inside the limit of 3.3
 
 ## 4. admin without the folder
