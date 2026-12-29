@@ -148,6 +148,20 @@ The second pair came from the real app: whoever deleted all of a tab and went on
 
 The server of this branch does not give parts or tabs yet, and does not know a question for one kind. Both come with the change of the kinds. The pictures use invented answers. In the real app, by the keyboard alone: "/ta", Enter, and the tasks stand in the text with the cursor below. One undo takes them away. A new tab gets its name, its text is there after a reload, and "Take the tab away" leaves the text below a heading. An address with the name of a heading opens the tab in which it stands.
 
+### The brief, from 1.2
+
+```text
+$ pnpm exec vitest run app/brief
+Error: Cannot find module './brief.ts'
+
+$ pnpm exec vitest run app/brief app/new-page
+     Tests  11 passed (11)
+```
+
+The server has no briefs yet, so the window leaves the box out until `GET /v1/briefs` answers. That address is a wish of this change and not agreed yet. The pictures use invented answers in the shapes of `write-from-a-brief`. In the real app: ask by the keyboard, load the page again, find the suggestion in "New page", tick one off, add one, close and open the window with all of it still there, let it write, and take it back with an undo that gives the words back.
+
+The design has a line "Tasks" in the list. A brief can only name pages, so the line is left out.
+
 ## Not run
 
 - The walks need a browser and a large build. They are changed with the words, and run at the join.

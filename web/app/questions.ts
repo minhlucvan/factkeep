@@ -3,6 +3,9 @@ import type { View } from "../views/view.ts";
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
+/** What this person asked agents to write, and has not let them write yet. */
+export const BRIEFS = "/v1/briefs";
+export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";

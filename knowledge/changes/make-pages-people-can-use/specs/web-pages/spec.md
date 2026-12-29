@@ -208,3 +208,33 @@ The tabs of a page SHALL stand below its title. The first one has the properties
 
 - **WHEN** Ana takes a tab away
 - **THEN** its text stands at the end of the tab before it, below a heading with its name, and she can undo it
+
+### Requirement: A person says what they need, and an agent suggests the pages
+
+The window for a new page SHALL take the words of a person, and SHALL show which pages an agent would write before it writes one. The person SHALL change that list as they like. Nothing SHALL count before a yes. As long as the server does not know this, the window SHALL not offer it.
+
+#### Scenario: An agent suggests pages
+
+- **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
+- **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
+
+#### Scenario: The list is changed
+
+- **GIVEN** three suggested pages
+- **WHEN** Ana ticks one off, renames one and adds one
+- **THEN** the button says "Write these 3", and the agent writes just those
+
+#### Scenario: The window is closed meanwhile
+
+- **WHEN** Ana closes the window before the agent answers, or loads the page again
+- **THEN** the next window leads back to what she asked, and what she changed in the list is there until she leaves the app
+
+#### Scenario: The computer of the agent is off
+
+- **WHEN** the server has not heard of the agent for more than a day
+- **THEN** the window says that it begins later
+
+#### Scenario: Other words
+
+- **WHEN** Ana presses "Change what I said"
+- **THEN** her words stand in the box again, and the agent suggests anew when she sends them

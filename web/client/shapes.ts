@@ -855,3 +855,24 @@ export type OpenedTask = { line: TaskLine; page: PageAt };
 export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; shown?: string };
 /** `/v1/do/page.decide`. `decision` names what can be taken back. */
 export type DecidedPage = PageAt & { decision?: PageAt; stands?: PageAt };
+
+/** One page that an agent would write, or that a person asks for. */
+export type BriefPage = { key: string; title: string; about?: string };
+/** `/v1/brief`, and what each act on one gives: what a person needs, and the pages that an agent suggests for it. `quiet`
+ * says that the server has not heard of the agent for more than a day. */
+export type BriefShown = {
+  brief: string;
+  version: number;
+  is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
+  text: string;
+  place: string;
+  for: string;
+  heard_at?: string;
+  quiet: boolean;
+  pages: BriefPage[];
+  note?: string;
+  writes?: string;
+  reads?: string;
+};
+/** `/v1/briefs`: those that this person began and that still wait for an agent or for them. */
+export type Briefs = { briefs: BriefShown[] };

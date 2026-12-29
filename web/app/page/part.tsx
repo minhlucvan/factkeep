@@ -112,11 +112,11 @@ function PartMenu({ part, page, place, name, own, acts, onOwn }: { part: PartOf;
   const { go } = useGoing();
   const { say, tell } = useTelling();
   const [step, setStep] = useState("");
-  const { value } = useAnswer<Places>(step === "from" ? placesIn("") : null);
+  const { value } = useAnswer<Places>(step === "belongs" ? placesIn("") : null);
   const called = namesIn(value?.places ?? []);
   const places = (value?.places ?? []).filter(({ key }) => key !== page && !isApart(key));
   const groups: MenuGroup[] =
-    step === "from"
+    step === "belongs"
       ? [
           {
             name: "Show what belongs to",
@@ -127,7 +127,7 @@ function PartMenu({ part, page, place, name, own, acts, onOwn }: { part: PartOf;
           {
             items: [
               ...(own !== undefined ? [{ id: "open", name: "Open its page", sign: "window" as const }] : onOwn ? [{ id: "own", name: "Make it a page of its own", sign: "window" as const }] : []),
-              { id: "from", name: `Shows ${place === page ? "this page" : (name ?? "nothing")}`, sign: "folder" as const, isStay: true },
+              { id: "belongs", name: `Shows ${place === page ? "this page" : (name ?? "nothing")}`, sign: "folder" as const, isStay: true },
             ],
           },
           {
@@ -139,7 +139,7 @@ function PartMenu({ part, page, place, name, own, acts, onOwn }: { part: PartOf;
           { items: [{ id: "off", name: "Take it off this page", sign: "close" as const }] },
         ];
   const choose = (id: string) => {
-    if (id === "from") return setStep(id);
+    if (id === "belongs") return setStep(id);
     if (id === "open" && own !== undefined) return go(folderAddress(own));
     if (id === "own") return onOwn?.();
     if (id === "up" || id === "down") return void (acts.move(id === "up" ? -1 : 1) || tell("It stands there already."));
