@@ -7,6 +7,7 @@ use factkeep_core::{held_name, is_page_of, looks_like_a_key, moved_path, part_of
 
 use crate::Error;
 use crate::disk::{Walk, Wrote};
+use crate::index::{Known, Last};
 use crate::page::{Content, Files};
 use crate::round::{Side, may_write};
 
@@ -14,8 +15,14 @@ use crate::round::{Side, may_write};
 pub(crate) type There = BTreeMap<String, String>;
 
 impl<S: Store, F: Files> Side<'_, S, F> {
-    /// Finds the file of a page that left its address, and writes down where the page stands now.
-    pub fn went(&mut self, record: &Record, by_key: &mut BTreeMap<Key, String>, there: &There) {
+    /// Finds the file of a page that left its address, and writes down where the page stands now. If the page has no file,
+    /// it is as good as new, and this gives who took the file away.
+    pub fn went(
+        &mut self,
+        record: &Record,
+        by_key: &mut BTreeMap<Key, String>,
+        there: &There,
+    ) -> Option<Last> {
         let files = &mut self.kept.index.files;
         let is_of = |key: &Key| {
             let path = by_key.get(key)?;
@@ -23,26 +30,26 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             (record.meant_by(&link) == Meant::This).then(|| (key.clone(), path.clone()))
         };
         let left = record.addresses.iter().rev().map(|left| &left.key).filter(|key| **key != record.key);
-        let Some((old, path)) = left.into_iter().find_map(is_of) else { return };
+        let (old, path) = left.into_iter().find_map(is_of)?;
         let part = self.rule.parts.iter().find(|part| record.key.is_within(&part.to));
-        let Some(known) = files.get_mut(&path) else { return };
-        if known.both.is_none() {
-            // It has no file yet, so it is as good as new.
-            files.remove(&path);
+        let known = files.get_mut(&path)?;
+        if !known.has_file() {
             by_key.remove(&old);
-            return;
+            return files.remove(&path)?.both;
         }
         // A round that was stopped can have moved the file and not written it down.
         let sha256 = Content::of(&record.fact).map(|content| content.sha256());
-        let last = known.both.as_ref().map(|both| both.sha256.clone());
+        let last = known.last().cloned();
         let is_its =
             |(_, now): &(&String, &String)| Some(*now) == sha256.as_ref() || Some(*now) == last.as_ref();
         if part.is_none() || (part != part_of(&self.rule, &path) && there.contains_key(&path)) {
             known.out = Some(record.key.clone());
-            return;
+            return None;
         }
         known.key.clone_from(&record.key);
         known.out = None;
+        // A yes from before does not count everywhere.
+        known.follows = None;
         by_key.remove(&old);
         let new = part.filter(|_| !there.contains_key(&path)).and_then(|part| {
             let is_free = |path: &&String| !files.contains_key(*path);
@@ -57,6 +64,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             None => path,
         };
         by_key.insert(record.key.clone(), path);
+        None
     }
 
     /// Whether the file that is known for this page belongs to another one, which left the address. That one has not been
@@ -72,7 +80,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     /// Whether the page of this file stands in another folder now, so that the file goes there too.
     pub fn is_leaving(&self, path: &str) -> bool {
         self.kept.index.files.get(path).is_some_and(|known| {
-            known.both.is_some()
+            known.has_file()
                 && known.out.is_none()
                 && part_of(&self.rule, path).is_some_and(|part| !stands_with(part, &known.key, path))
         })
@@ -96,7 +104,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         for path in gone {
             let Some(to) = self.place_for(&path, there) else { continue };
             let files = &mut self.kept.index.files;
-            let last = files.get(&path).and_then(|known| known.both.as_ref()).map(|both| &both.sha256);
+            let last = files.get(&path).and_then(Known::last);
             if there.get(&to) == last
                 && !files.contains_key(&to)
                 && let Some(known) = files.remove(&path)
@@ -119,7 +127,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let mut going: BTreeMap<String, String> = BTreeMap::new();
         for path in leaving {
             let known = &self.kept.index.files[&path];
-            if known.page.is_none() {
+            // It goes to the trash.
+            if known.counts().is_some_and(|counts| counts.text.is_none()) {
                 continue;
             }
             let key = known.key.clone();

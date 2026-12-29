@@ -52,6 +52,20 @@ impl World {
         act(&self.server, who, "folder.round", &ask)
     }
 
+    /// The same with pages whose files have the approved text, and with those whose files have a text without a yes.
+    fn tell_all(&self, apart: &[&str], kept_back: &[&str], not_approved: &[&str]) -> Answer {
+        let ask = json!({
+            "folder": RULE, "rule": 1, "upto": self.last(), "apart": apart, "kept_back": kept_back,
+            "not_approved": not_approved,
+        });
+        act(&self.server, &self.admin, "folder.round", &ask)
+    }
+
+    fn says(&self, key: &str, saw: u64, act: &str) {
+        let said = json!({"key": key, "saw": saw, "act": act, "text": "I have read it"});
+        self.server.post(&self.ana, "/v1/team/review", &said).is(200);
+    }
+
     /// The page of text, with what it says of the last round.
     fn open(&self, key: &str) -> Value {
         self.whole(key)["text"].clone()
@@ -66,7 +80,7 @@ impl World {
         look(&self.server, &self.ana, &format!("page?key={key}")).is(200).json()
     }
 
-    /// What the page says of the last round: `null`, `same`, `apart` or `changed`.
+    /// What the page says of the last round: `null`, `same`, `kept_back`, `not_approved`, `apart` or `changed`.
     fn is(&self, key: &str) -> Value {
         self.open(key)["round"]["is"].clone()
     }
@@ -128,6 +142,119 @@ fn a_page_says_whether_it_is_in_step() {
     world.tell(&[]).is(200);
     let older = look(&world.server, &world.ana, "page?key=notes/a&version=1").is(200).json()["text"].clone();
     assert_eq!((older.get("round"), world.is("notes/a")), (None, json!("same")));
+}
+
+/// Scenario: folder-sync: A change waits
+/// Scenario: folder-sync: A file has a text that nobody approved
+/// Scenario: folder-sync: A page of a closed place waits
+#[test]
+fn a_page_says_that_its_file_has_the_approved_text() {
+    let world = World::old(&["a", "b", "c", "d"]);
+    let all =
+        [("notes/a", "apart"), ("notes/b", "kept_back"), ("notes/c", "not_approved"), ("notes/d", "same")];
+    world.tell_all(&["notes/a"], &["notes/b"], &["notes/c"]).is(200);
+    for (key, is) in all {
+        assert_eq!(world.is(key), is, "{key}");
+    }
+    // Nothing on one page says that another one waits, and someone of another space hears of none.
+    let whole = world.whole("notes/d").to_string();
+    for word in ["notes/a", "notes/b", "notes/c", "kept_back", "not_approved"] {
+        assert!(!whole.contains(word), "{word}: {whole}");
+    }
+    let stranger = world.folder.key("beta", "people/bo", "approve").1;
+    look(&world.server, &stranger, "page?key=notes/b").refused(404, "unknown_name");
+    let reader = world.folder.key("acme", "agents/reader", "read").1;
+    let ask = json!({"folder": RULE, "rule": 1, "upto": world.last(), "apart": [], "kept_back": ["notes/d"]});
+    act(&world.server, &reader, "folder.round", &ask).refused(404, "not_found");
+    assert_eq!(world.is("notes/d"), "same");
+
+    // An answer after the round changes what the file should have, and the page does not have to change for it.
+    world.says("notes/b", 1, "approve");
+    world.says("notes/c", 1, "refuse");
+    assert_eq!((world.is("notes/b"), world.is("notes/c")), (json!("changed"), json!("changed")));
+    assert_eq!((world.is("notes/a"), world.is("notes/d")), (json!("apart"), json!("same")));
+    world.tell_all(&[], &["notes/c"], &[]).is(200);
+    assert_eq!((world.is("notes/b"), world.is("notes/c")), (json!("same"), json!("kept_back")));
+
+    // A page that moves takes it along only until the next round, as for every other word.
+    world.edit("notes/c", "newer");
+    assert_eq!(world.is("notes/c"), "changed");
+}
+
+/// Scenario: folder-sync: An older program tells of a round
+#[test]
+fn an_older_program_says_nothing_of_what_waits() {
+    let world = World::old(&["a"]);
+    world.says("notes/a", 1, "approve");
+    world.bring("a", Some(1), "two");
+    // It wrote the text that waits, so for it both are the same. That is all it can say.
+    world.tell(&[]).is(200);
+    assert_eq!(world.is("notes/a"), "same");
+}
+
+/// Scenario: folder-sync: A change waits
+#[test]
+fn all_three_lists_together_name_no_more_than_a_thousand() {
+    let world = World::old(&["a"]);
+    let names = |from: usize, to: usize| (from..to).map(|n| format!("notes/{n}")).collect::<Vec<_>>();
+    let ask = |last: usize| {
+        json!({
+            "folder": RULE, "rule": 1, "upto": world.last(), "apart": names(0, 400), "kept_back": names(400, 800),
+            "not_approved": names(800, last),
+        })
+    };
+    act(&world.server, &world.admin, "folder.round", &ask(1001)).refused(400, "invalid");
+    act(&world.server, &world.admin, "folder.round", &ask(1000)).is(200);
+}
+
+/// A real folder, a real program, and what a person reads in both places.
+///
+/// Scenario: folder-sync: A change waits
+/// Scenario: folder-sync: A file has a text that nobody approved
+#[test]
+fn the_command_and_the_page_say_what_the_file_has() {
+    let world = World::agreed(&[("notes/price.md", "91"), ("notes/other.md", "91")]);
+    world.sync();
+    world.says("notes/price", 1, "approve");
+    world.says("notes/other", 1, "approve");
+    assert_eq!(world.sync()["written"], json!([]));
+    assert_eq!((world.is("notes/price"), world.is("notes/other")), (json!("same"), json!("same")));
+
+    world.edit("notes/price", "61");
+    world.save("notes/other.md", "81");
+    let round = world.sync();
+    assert_eq!((&round["written"], &round["sent"]), (&json!([]), &json!(["notes/other.md"])));
+    assert_eq!((world.file("notes/price.md"), world.file("notes/other.md")), ("91".into(), "81".into()));
+    let price = json!([{"path": "notes/price.md", "key": "notes/price"}]);
+    let other = json!([{"path": "notes/other.md", "key": "notes/other"}]);
+    for said in [round, world.keeper.json(&["folder", "status", "shop"])] {
+        assert_eq!((&said["kept_back"], &said["not_approved"], &said["waits"]), (&price, &other, &json!([])));
+    }
+    let words = text(&world.keeper.run(&["folder", "status", "shop"]));
+    let of = |title: &str, path: &str| words.contains(&format!("{title}:\n  {path}\n"));
+    assert!(
+        of(
+            "These files have the approved text, and a newer one waits for a yes or got a no",
+            "notes/price.md (page notes/price)"
+        ),
+        "{words}"
+    );
+    assert!(
+        of("These files have a text that nobody approved", "notes/other.md (page notes/other)"),
+        "{words}"
+    );
+    assert!(!words.contains("Look at these"), "{words}");
+    assert_eq!(
+        (world.is("notes/price"), world.is("notes/other")),
+        (json!("kept_back"), json!("not_approved"))
+    );
+
+    world.says("notes/price", 2, "refuse");
+    world.says("notes/other", 2, "approve");
+    assert_eq!(world.is("notes/price"), "changed");
+    world.sync();
+    assert_eq!((world.is("notes/price"), world.is("notes/other")), (json!("kept_back"), json!("same")));
+    assert_eq!(world.file("notes/price.md"), "91");
 }
 
 /// Scenario: folder-sync: The page changed after the round

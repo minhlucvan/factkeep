@@ -6,7 +6,9 @@
 use std::collections::BTreeSet;
 
 use factkeep_app::Error;
-use factkeep_contract::{Artifact, At, CommitId, Folder, FromFile, Key, Record, Timestamp, Version};
+use factkeep_contract::{
+    Artifact, At, CommitId, Folder, FromFile, Key, Record, Review, Ruling, Timestamp, Version,
+};
 use factkeep_team::is_looked_at;
 use factkeep_team::shapes::{FolderRound, Role};
 use pollster::block_on;
@@ -42,9 +44,13 @@ pub(crate) struct PageRound {
 enum InStep {
     /// They were the same when the round ended.
     Same,
-    /// They were not. `factkeep folder status NAME` says why, on the computer of the folder.
+    /// The file has the approved text, and the page a newer one that has no yes. Nobody has to repair anything.
+    KeptBack,
+    /// The file has a text that nobody approved. A person typed it there, so it stays.
+    NotApproved,
+    /// They were not the same. `factkeep folder status NAME` says why, on the computer of the folder.
     Apart,
-    /// The page changed or moved since the round.
+    /// The page changed or moved since the round, or someone decided about what its file should have.
     Changed,
 }
 
@@ -58,46 +64,67 @@ struct Round {
     at: Timestamp,
     /// The pages that were not the same, by what they are and not by where they stand. Nothing if they were too many.
     apart: Option<BTreeSet<Key>>,
+    /// Named in the same way.
+    kept_back: BTreeSet<Key>,
+    not_approved: BTreeSet<Key>,
 }
 
 impl Keys {
     fn round_ended(&self, workspace: &str, folder: &Key, round: &Round) -> Result<(), Error> {
-        let apart = round.apart.as_ref().map(serde_json::to_string).transpose();
-        let apart = apart.map_err(|error| failed(rusqlite::Error::ToSqlConversionFailure(error.into())))?;
+        let written = |names: &BTreeSet<Key>| {
+            let text = serde_json::to_string(names);
+            text.map_err(|error| failed(rusqlite::Error::ToSqlConversionFailure(error.into())))
+        };
+        let apart = round.apart.as_ref().map(written).transpose()?;
         let numbers = [i64::try_from(round.rule.0), i64::try_from(round.upto.0), i64::try_from(round.told.0)];
         let [rule, upto, told] = numbers.map(|number| number.unwrap_or(i64::MAX));
         let done = self.lock().execute(
-            "INSERT OR REPLACE INTO rounds (workspace, folder, rule, upto, told, at, apart)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![workspace, folder.as_str(), rule, upto, told, round.at.as_millis(), apart],
+            "INSERT OR REPLACE INTO rounds (workspace, folder, rule, upto, told, at, apart, kept_back, not_approved)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                workspace,
+                folder.as_str(),
+                rule,
+                upto,
+                told,
+                round.at.as_millis(),
+                apart,
+                written(&round.kept_back)?,
+                written(&round.not_approved)?
+            ],
         );
         done.map(drop).map_err(failed)
     }
 
     fn last_round(&self, workspace: &str, folder: &Key) -> Result<Option<Round>, Error> {
-        type Row = (i64, i64, i64, i64, Option<String>);
+        type Row = (i64, i64, i64, i64, Option<String>, String, String);
         let connection = self.lock();
         let mut query = connection
             .prepare_cached(
-                "SELECT rule, upto, told, at, apart FROM rounds WHERE workspace = ?1 AND folder = ?2",
+                "SELECT rule, upto, told, at, apart, kept_back, not_approved FROM rounds WHERE workspace = ?1 AND folder = ?2",
             )
             .map_err(failed)?;
         let row = query.query_row([workspace, folder.as_str()], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?))
         });
         let Some(row) = row.optional().map_err(failed)? else { return Ok(None) };
-        let (rule, upto, told, at, apart): Row = row;
+        let (rule, upto, told, at, apart, kept_back, not_approved): Row = row;
         let [rule, upto, told] = [rule, upto, told].map(i64::unsigned_abs);
         // A line that cannot be read is as good as none: the next round writes a new one.
-        let apart = apart.map(|text| serde_json::from_str(&text)).transpose();
-        let (Ok(at), Ok(apart)) = (Timestamp::from_millis(at), apart) else { return Ok(None) };
-        Ok(Some(Round { rule: Version(rule), upto: CommitId(upto), told: CommitId(told), at, apart }))
+        let read = |text: String| serde_json::from_str::<BTreeSet<Key>>(&text);
+        let (Ok(at), Ok(apart), Ok(kept_back), Ok(not_approved)) =
+            (Timestamp::from_millis(at), apart.map(read).transpose(), read(kept_back), read(not_approved))
+        else {
+            return Ok(None);
+        };
+        let [upto, told] = [upto, told].map(CommitId);
+        Ok(Some(Round { rule: Version(rule), upto, told, at, apart, kept_back, not_approved }))
     }
 }
 
 /// Keeps what a round said. Whoever is not the one that keeps this folder hears the same as if there were none.
 pub(crate) fn tell(server: &Server, caller: &Caller, ask: &FolderRound) -> Result<(), Refused> {
-    let FolderRound { folder, rule, upto, apart, cut } = ask;
+    let FolderRound { folder, rule, upto, apart, kept_back, not_approved, cut } = ask;
     let keeps = |(now, counts): &(Version, Folder)| {
         now == rule && counts.kept_by == caller.who.name && caller.who.role >= Role::Work
     };
@@ -107,9 +134,10 @@ pub(crate) fn tell(server: &Server, caller: &Caller, ask: &FolderRound) -> Resul
              who keeps it"
         )));
     }
-    if apart.len() > MOST {
+    if apart.len() + kept_back.len() + not_approved.len() > MOST {
         return Err(Refused::invalid(format!(
-            "`apart` names more than {MOST} pages: leave it empty, and say `cut`"
+            "`apart`, `kept_back` and `not_approved` name more than {MOST} pages together: leave them empty, and say \
+             `cut`"
         )));
     }
     let told = caller.workspace.store.last();
@@ -119,18 +147,26 @@ pub(crate) fn tell(server: &Server, caller: &Caller, ask: &FolderRound) -> Resul
             upto.0, told.0
         )));
     }
-    let apart = if *cut { None } else { Some(named(caller, folder, apart, *upto)?) };
-    let round = Round { rule: *rule, upto: *upto, told, at: server.clock()(), apart };
+    let names = |keys: &[Key]| named(caller, folder, keys, *upto);
+    let round = Round {
+        rule: *rule,
+        upto: *upto,
+        told,
+        at: server.clock()(),
+        apart: if *cut { None } else { Some(names(apart)?) },
+        kept_back: names(kept_back)?,
+        not_approved: names(not_approved)?,
+    };
     Ok(server.folder.keys().round_ended(&caller.key.workspace, folder, &round)?)
 }
 
 /// Which pages stood at these addresses at that commit. A page can move without a new version, and then another one can
 /// stand there.
-fn named(caller: &Caller, folder: &Key, apart: &[Key], upto: CommitId) -> Result<BTreeSet<Key>, Refused> {
+fn named(caller: &Caller, folder: &Key, keys: &[Key], upto: CommitId) -> Result<BTreeSet<Key>, Refused> {
     let name = |record: &Record| kept::name(record.id.as_ref(), &record.key);
-    let then = caller.store().read(apart, At::Commit(upto))?;
+    let then = caller.store().read(keys, At::Commit(upto))?;
     let (mut names, mut others) = (BTreeSet::new(), Vec::new());
-    for (key, record) in apart.iter().zip(then) {
+    for (key, record) in keys.iter().zip(then) {
         match record.filter(|record| record.key == *key) {
             Some(record) => _ = names.insert(name(&record)),
             None => others.push(key.clone()),
@@ -170,18 +206,33 @@ pub(crate) fn of(
     else {
         return Ok(None);
     };
-    let is_apart = apart.contains(&kept::name(newest.id.as_ref(), &newest.key));
-    if !is_apart && !is_looked_at(&rule, &from.path, &newest.key) {
+    let name = kept::name(newest.id.as_ref(), &newest.key);
+    let named = [
+        (apart, InStep::Apart),
+        (&round.kept_back, InStep::KeptBack),
+        (&round.not_approved, InStep::NotApproved),
+    ];
+    let said = named.into_iter().find(|(names, _)| names.contains(&name)).map(|(_, is)| is);
+    if said.is_none() && !is_looked_at(&rule, &from.path, &newest.key) {
         return Ok(None);
     }
     let has_moved = newest.addresses.iter().any(|left| left.commit > round.upto);
     // The round had read it, or had written it itself.
     let is_known = newest.commit <= round.upto || brought && newest.commit <= round.told;
-    let is = match (has_moved || !is_known, is_apart) {
-        (true, _) => InStep::Changed,
-        (false, true) => InStep::Apart,
-        (false, false) => InStep::Same,
+    let rests_on_a_yes = matches!(said, Some(InStep::KeptBack | InStep::NotApproved));
+    let is = if has_moved || !is_known || rests_on_a_yes && was_decided(caller, newest, round.upto)? {
+        InStep::Changed
+    } else {
+        said.unwrap_or(InStep::Same)
     };
     let silent = server.clock()().as_millis().saturating_sub(round.at.as_millis()).unsigned_abs() > SILENT;
     Ok(Some(PageRound { at: round.at, is, silent }))
+}
+
+/// Whether someone decided about this page after the round had read. What a mandate settled together with the version
+/// that the round itself wrote was known to it.
+fn was_decided(caller: &Caller, newest: &Record, upto: CommitId) -> Result<bool, Refused> {
+    let about = [Review::decision_key(&newest.key), Ruling::key(&newest.key)];
+    let said = caller.store().read(&about, At::Latest)?;
+    Ok(said.iter().flatten().any(|said| said.commit > upto && said.commit != newest.commit))
 }

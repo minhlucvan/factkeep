@@ -25,6 +25,7 @@ impl Index {
     }
 
     /// Whether a mandate accepted this version and its word counts where it stands. A person can have refused it since.
+    /// Whether it has a yes at all, [`Past::has_a_yes`](factkeep_core::Past::has_a_yes) says, from all that was ever said.
     pub(super) fn is_accepted(&self, key: &Key, version: Version) -> bool {
         self.ruling(key, version).is_some_and(|ruling| accepts_at(ruling, key))
     }
