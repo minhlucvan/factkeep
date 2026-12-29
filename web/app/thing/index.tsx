@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Refusal } from "../../client/wire.ts";
-import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client/shapes.ts";
+import type { Called, Page as PageShown, Reviewed, Role, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
@@ -14,6 +14,7 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { useBesideYes, type BesideYes } from "../page/index.tsx";
 import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
 import { TipWords, tipIn } from "../tip-words.tsx";
+import { Unsearched } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
@@ -270,6 +271,17 @@ function Stored({ name, version }: { name: string; version: number }) {
   );
 }
 
+/** What to know right before a yes, as long as one is open for this version and this person may give it. */
+export function BeforeYes({ review, rule, role }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; role: Role }) {
+  if (!mayDecide(review, role) || review.standing === "approved") return null;
+  return (
+    <>
+      <Unsearched files={review.unseen} />
+      <p>{meansOf(review, rule)}</p>
+    </>
+  );
+}
+
 function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf } }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes }) {
   const { me } = useSpace();
   const { key, standing, version, latest, moved, unchecked } = review;
@@ -288,7 +300,7 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
       {isOpen && isMandate(key) && <p className="soft">The yes to a mandate stands on <To to={mandateAddress(key)}>its page</To>, with what it would have done.</p>}
       {version === latest && me.role !== "read" && (
         <section className="thing-yes" aria-label="Your yes">
-          {may && standing !== "approved" && <p>{meansOf(review, rule)}</p>}
+          <BeforeYes review={review} rule={rule} role={me.role} />
           {covers.length > 0 && <CoversBox all={covers} />}
           <Made review={review} />
           {pen ? (
