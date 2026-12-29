@@ -102,7 +102,7 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 #### Scenario: Stop and a task that it took by itself
 - **GIVEN** an agent that took one more task than its runner gave it
 - **WHEN** a person presses Stop
-- **THEN** that task is given back too, with the reason
+- **THEN** that task is given back too, with the reason, and no task that another start of the agent or a person holds
 
 #### Scenario: Stop is not proven
 - **GIVEN** a container that cannot be ended

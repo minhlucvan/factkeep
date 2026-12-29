@@ -284,7 +284,25 @@ fn stop_gives_back_every_task_that_the_agent_holds() {
     let at = assign(&world);
     let text = fs::read_to_string(&harness).unwrap();
     fs::write(&harness, text.replace("'TASK'", &format!("'{at}'"))).unwrap();
-    // It works for no task when it takes one, so the runner did not claim it.
+    // Another start of the same agent works on one, and a person on another.
+    let shop = &world.shop;
+    let elsewhere = shop.folder.key("acme", NAME, "work").1;
+    let task_for = |name: &str, more: Value| {
+        let mut one = json!({"name": name, "title": name, "goal": "Look."});
+        one.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        fs::write(shop.asks.work.join("tasks.json"), json!([one]).to_string()).unwrap();
+        shop.asks.json(&["assign", "tasks.json"])["tasks"][0].as_str().unwrap().to_owned()
+    };
+    let others = [
+        (&elsewhere, NAME, task_for("june", json!({"for": NAME}))),
+        (&shop.ana, "people/ana", task_for("july", json!({}))),
+    ];
+    for (key, _, other) in &others {
+        shop.server
+            .tool_as(key, Some("another-start"), "claim", &json!({"task": other, "minutes": 240}))
+            .unwrap();
+    }
+    // The runner takes no task here, so the agent took its own by itself.
     world.settings("tokens_per_day = 1000");
     words(&world, "Hello", false);
     let _runner = Running::on(&world);
@@ -294,6 +312,9 @@ fn stop_gives_back_every_task_that_the_agent_holds() {
     until("it is given back", 10, || task(&world, &at)["state"] == "open");
     let note = task(&world, &at)["note"].clone();
     assert!(note.as_str().unwrap().contains("The prices are wrong"), "{note}");
+    for (_, by, other) in &others {
+        assert_eq!(task(&world, other)["state"]["claimed"]["by"], *by, "it was taken from another");
+    }
 }
 
 /// Scenario: agent-sessions: Turned off
