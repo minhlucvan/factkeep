@@ -1,4 +1,4 @@
-import type { KindDoes, KindFrom, KindProperty, KindShown } from "../../client/shapes.ts";
+import type { KindDoes, KindFrom, KindProperty } from "../../client/shapes.ts";
 import { KIND } from "../folder/index.tsx";
 import { lastPart, many, nameOf, placeName } from "../words.ts";
 
