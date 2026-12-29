@@ -1,1 +1,0 @@
-import{$t as e,Pr as t,gr as n,jn as r}from"./tab-strip-BhmHHLC5.js";var i=t(),a=({at:t})=>i.jsx(`time`,{dateTime:t,title:r(Date.parse(t)),children:e(Date.parse(t),Date.now())});function o({to:e,children:t}){let{href:r,onOpen:a}=n().link(e);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:t})}export{a as n,o as t};

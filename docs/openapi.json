@@ -4653,6 +4653,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "worked_out": {
+            "description": "Whether its values are worked out, so that nobody writes them.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17097,6 +17101,33 @@
         ],
         "type": "object"
       },
+      "PagesLeftOut": {
+        "description": "How many pages do not count in a value.",
+        "properties": {
+          "empty": {
+            "description": "On so many it is empty.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "What people call the property.",
+            "type": "string"
+          },
+          "unread": {
+            "description": "On so many something stands there that nobody can read.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "empty",
+          "unread"
+        ],
+        "type": "object"
+      },
       "Part": {
         "description": "A file that an artifact names, kept outside the facts.",
         "properties": {
@@ -18253,6 +18284,17 @@
               }
             ],
             "description": "The newest value that waits there for a yes."
+          },
+          "worked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkedValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is worked out there for whoever reads. What the page itself says of such a property does not count. Only the\nnewest version has it, because it is worked out from what is there now."
           }
         },
         "required": [
@@ -27992,6 +28034,44 @@
           "what",
           "is"
         ],
+        "type": "object"
+      },
+      "WorkedValue": {
+        "description": "A value that nobody wrote: a formula over the page, or a sum over the pages that lead to it.",
+        "properties": {
+          "left_out": {
+            "description": "The pages that do not count in it, for each property that is missing there. Only pages that the reader may see are\nin these numbers.",
+            "items": {
+              "$ref": "#/components/schemas/PagesLeftOut"
+            },
+            "type": "array"
+          },
+          "rounded": {
+            "description": "Whether a value in it had no end, such as a third, and was rounded.",
+            "type": "boolean"
+          },
+          "unit": {
+            "description": "Its unit.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "The value. A number has no unit in it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "Why there is no value, in a few words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "WouldAccept": {
