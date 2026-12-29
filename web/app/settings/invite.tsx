@@ -23,6 +23,8 @@ export function Invite({ onClose }: { onClose: () => void }) {
   const admin = all?.find(({ name }) => name === ADMIN)?.line;
   const isManager = me.role === "manage";
   const canPrepare = (me.role === "approve" || isManager) && admin?.approved && admin.stands !== "out";
+  // Behind its wall it can hand in texts and no folder, and a handbook is a folder.
+  const isAlone = Boolean(admin?.seat.runs);
   const line = agentLine(location.origin, me.workspace);
   const copy = async () => {
     try {
@@ -43,8 +45,8 @@ export function Invite({ onClose }: { onClose: () => void }) {
         )}
       </Setting>
       {canPrepare && <Offers onClose={onClose} />}
-      <Setting name="An agent" says={canPrepare ? "Say what it is for. You read its handbook before it begins." : "admin prepares it. For that, admin has to be in the team, and you need the right to approve."}>
-        {canPrepare && <Button onClick={() => setAsks("agent")}>Describe it</Button>}
+      <Setting name="An agent" says={canPrepare && isAlone ? "admin works by itself now, and cannot prepare a new agent in this way yet. Let it work in a window of your own for that." : canPrepare ? "Say what it is for. You read its handbook before it begins." : "admin prepares it. For that, admin has to be in the team, and you need the right to approve."}>
+        {canPrepare && !isAlone && <Button onClick={() => setAsks("agent")}>Describe it</Button>}
       </Setting>
       <Setting name="An agent you already have" says="Copy one line, and paste it into Claude Code or Codex">
         <Button onClick={() => void copy()}>Copy the line</Button>
