@@ -27,7 +27,9 @@ You say yes to exactly the version that you read, and to what stands beside it: 
 
 **Agents do not wait for your yes on every page.** Of the handbook and of `how-we-work` they get the version that you approved, and of every other page the newest one.
 
-**Not everything asks.** A page that an agent writes beside its tasks stands under "New since you last looked" and waits for nobody. What a [mandate](mandates.md) allows does not ask either.
+**Not everything asks.** Most pages that an agent writes beside its tasks stand under "New since you last looked" and wait for nobody. What a [mandate](mandates.md) allows does not ask either.
+
+**A page that all agents work by does ask,** each time an agent writes or changes it: a page of the handbook, a policy, and `how-we-work`. Today then says "wrote this for all agents. Is it right?" If a [folder in step](folder.md) brought such pages, they are one line under "New since you last looked" and do not wait.
 
 You can also say yes on the page itself, in the box above its text. If something changed since the last yes, that box says so too: see [What is out of date says so](out-of-date.md).
 
@@ -44,5 +46,5 @@ You can also say yes on the page itself, in the box above its text. If something
 - **"Someone decided about … meanwhile. Nothing was undone."** An answer can be taken back only while nothing followed from it. If an agent works on it again, or somebody changed the page, it stays. Say yes or no to the next version.
 - **"You can say yes when everything below it can be read."** Something that the page rests on is missing. Open the page: it names what.
 - **"Say what is wrong first, so that someone can mend it."** A no needs words.
-- **"Nothing waits for you", though an agent said that it is done.** It wrote beside its task. Look under "New since you last looked".
+- **"Nothing waits for you", though an agent said that it is done.** It wrote beside its task, and not a page that all agents work by. Look under "New since you last looked".
 - **You see no Yes at all.** You may not say yes in this space. [Members](people.md) says who may.

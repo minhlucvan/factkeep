@@ -14,7 +14,7 @@ A page often rests on a number that stands somewhere else, such as the stock on 
 ## What you do
 
 1. Read what changed.
-2. If the page is still right with the new values, press **Still right**. That is a yes to the page as it stands now.
+2. If the page is still right with the new values, press **Still right**. That is a yes to the page as it stands now, and to the values that you saw beside it. If one of them changes again before you press, the yes is refused, and you read once more. A yes on the command line does not say what you saw, so the page stays out of date.
 3. If it is not, press **No, something is wrong** and say what. Or correct the page yourself.
 
 Factkeep does not correct the page for you. It tells you, and you decide.

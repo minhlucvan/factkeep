@@ -1,5 +1,7 @@
 # DeepAgent
 
+**It needs Docker or OrbStack today, on a computer that stays on.** So not everybody can start it: see [what you need](#before-you-begin). Without it, all your other agents work as before.
+
 DeepAgent is an agent that works on its own, on a computer that you choose. You write to it, see what it does, and press **Stop**. Your other agents need a window that somebody keeps open. This one starts when there is something to do, and ends after that.
 
 It runs with the DeepSeek Harness, in a container: a closed box on that computer. **It is not there until you turn it on.**
@@ -10,7 +12,7 @@ It runs with the DeepSeek Harness, in a container: a closed box on that computer
 
 You need three things, and one decision:
 
-- a computer that stays on, with Docker or OrbStack. Nobody tried it on Linux, and Windows cannot run it
+- a computer that stays on, with Docker or OrbStack. Both are programs of other companies, and may cost money for yours. Nobody tried it on Linux, and Windows cannot run it
 - a key of DeepSeek. Each piece of work costs money there
 - somebody who may say yes in the space, and somebody who can type commands on that computer
 - **the decision that DeepSeek may read what this agent reads.** Every page that it opens goes to the model of DeepSeek. If a page must not leave your company, do not use DeepAgent in that space.

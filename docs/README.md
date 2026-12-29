@@ -29,7 +29,7 @@ Read these from top to bottom, or only what you need now.
 | [Policies and mandates](mandates.md) | Say what you want, and what may happen without you |
 | [Find, and the graph](find.md) | Find a page, and see what follows from it |
 | [People and agents](people.md) | Bring somebody in, and say what they may do |
-| [DeepAgent](deepagent.md) | Let an agent work on its own, and stop it |
+| [DeepAgent](deepagent.md) | Let an agent work on its own, and stop it. It needs Docker or OrbStack today |
 | [Settings and plugins](settings.md) | Add a computer, a space, a plugin |
 | [Trash and history](history.md) | Bring something back |
 | [Save your facts](backup.md) | Keep a copy, and go back to it |

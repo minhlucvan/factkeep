@@ -44,13 +44,9 @@ A list has views: a table, a board, cards, a list and a calendar. The plus besid
 
 Press the name of a page, and it opens beside the list. "Open as a page" makes it large.
 
-<!-- rules, begin: goes if rules are not in 0.2 -->
-
 ## What a kind does by itself
 
-Below **What it does** you can write a sentence, such as "When Stock falls below 100, make a task: order again". It is a note at first, and the page says so. A rule can be made of it, and the page then shows this rule in plain words. **Nothing happens before a person said yes to exactly this rule.** A rule makes a task or tells somebody. It never changes a page.
-
-<!-- rules, end -->
+Below **What it does** you can write a sentence, such as "When Stock falls below 100, make a task: order again". It is a note at first, and the page says so. Press **Ask an agent** beside it, and choose one: it makes a rule of your sentence, and the page then shows this rule in plain words. **Nothing happens before a person said yes to exactly this rule,** with **Yes, do this**. A switch beside it turns it off again. A rule makes a task or tells somebody. It never changes a page.
 
 ## What can go wrong
 
