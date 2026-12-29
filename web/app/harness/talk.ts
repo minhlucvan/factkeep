@@ -29,7 +29,7 @@ const isSpent = (uses: Uses | undefined): boolean => uses !== undefined && (uses
 export function whyStopped(line: Harnessed, now: number): string | undefined {
   if (standOf(line, "", now).is !== "itself") return undefined;
   if (line.halted) return sentence(line.halted.why || "it did not say why");
-  return line.work.uses?.failing ? "Its model failed too often today, so it goes on tomorrow." : "It used its tokens of today, and goes on tomorrow.";
+  return line.work.uses?.failing ? "Its model failed too often today, so it goes on tomorrow. Failed calls are not in the tokens here, and may still cost money." : "It used its tokens of today, and goes on tomorrow.";
 }
 /** What is known of an agent that was told to stop and did not confirm it. A computer that is silent proves nothing. */
 export const notYet = ({ halted, work }: Harnessed, now: number): string | undefined =>

@@ -74,7 +74,7 @@ test("an agent without tokens stopped by itself, and goes on tomorrow", () => {
 test("an agent whose model failed too often says that, and not that its tokens are used", () => {
   const failing = line({ work: { runs: false, told_at: TOLD, steps: [], uses: { ...uses, failing: true } } });
   expect(standOf(failing, "people/ana", NOW)).toEqual({ is: "itself", words: "Stopped by itself" });
-  expect(whyStopped(failing, NOW)).toBe("Its model failed too often today, so it goes on tomorrow.");
+  expect(whyStopped(failing, NOW)).toBe("Its model failed too often today, so it goes on tomorrow. Failed calls are not in the tokens here, and may still cost money.");
   expect(tokensOf(failing.work.uses).isSpent).toBe(false);
 });
 

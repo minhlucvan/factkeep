@@ -428,7 +428,8 @@ impl Door {
             &["accept", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id"],
         );
         let body = (call.method == "POST").then_some(body);
-        let mut answer = self.facts.pass(&call.method, FACTS, &keeps, body).map_err(|why| no(502, why))?;
+        let mut answer =
+            self.facts.pass(&call.method, FACTS, &keeps, body).map_err(|lost| no(502, lost.words))?;
         let names = ["content-type", "mcp-session-id"];
         let headers: Vec<_> = names.iter().filter_map(|name| Some((*name, answer.header(name)?))).collect();
         if write_head(caller, answer.status, &headers).is_ok() {
@@ -470,9 +471,14 @@ impl Door {
         let is_good = answer.as_ref().is_ok_and(|answer| answer.status < 500);
         next_in(&self.inside.failures, is_good);
         if !is_good {
-            self.count(|used, _| used.fail(&aside))?;
+            // A computer without a network waits too, and does not use up what may fail at the model.
+            let went_out = answer.as_ref().map_or_else(|lost| lost.went_out, |_| true);
+            let back = |used: &mut Used| {
+                if went_out { used.fail(&aside) } else { used.settle(aside.clone(), Some(0)) }
+            };
+            self.count(|used, _| back(used))?;
         }
-        let mut answer = answer.map_err(|why| no(502, why))?;
+        let mut answer = answer.map_err(|lost| no(502, lost.words))?;
         let counted = self.model_answers(&mut answer, caller)?;
         if is_good {
             self.count(|used, _| used.settle(aside, counted))?;

@@ -206,6 +206,17 @@ The limit counts tokens, because prices change. The page shows money only if the
 
 Ten real tasks from an invented shop, each done by `dsh` and by Claude Code, in the same container and with the same time. The tasks, the marks and a limit for the cost are written before the first run, and the owner says yes to them. It goes on only if `dsh` does at least 8 of 10, and at most one fewer than Claude Code.
 
+## Failed calls use no tokens
+
+Until 29 December 2026 the scenario "The model gives no count" held for each call, also for one that the model refused with a fault of its own. In the first evening with the real model 21 of 201 calls failed, and 6.1 million tokens were counted that nobody may have used. A bad hour of the model could have stopped an agent that did little. The owner was asked whether failed calls shall stop counting, with a limit on failures in their place, and wrote on 29 December 2026: "Change the rule".
+
+- **An answer that began** and breaks off still counts with all that was set aside.
+- **100 failures in a day** end the work, about five times those of that evening. Without this limit nothing would end them.
+- **No network** is no failure of the model. Such calls wait, and do not use up the 100.
+- **Not known:** whether DeepSeek takes money for a call that fails. Its pages on [errors](https://api-docs.deepseek.com/quick_start/error_codes/) and [prices](https://api-docs.deepseek.com/quick_start/pricing.md) do not say it, as read on 29 December 2026. So the count can be lower than the bill, and the page and the guide say so.
+
+**What would reverse it:** a bill that shows tokens for failed calls.
+
 ## Proposed: one dsh, one session for each agent
 
 The owner proposed this on 29 December 2026. It is not accepted and nothing of it is built.

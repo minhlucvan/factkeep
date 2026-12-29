@@ -139,8 +139,16 @@ Before each call to the model the proxy SHALL set aside the most tokens that it 
 A call that fails at the model before an answer begins SHALL use no tokens of the day, and SHALL count as a failed call. After three in a row the proxy SHALL wait before each further call, up to one minute, until one succeeds. After 100 on one day the agent MUST stop until the next day in UTC. This count SHALL last through a new start of the runner.
 
 #### Scenario: A call fails at the model
-- **WHEN** the model answers with an error of its own, or cannot be reached
+- **WHEN** the model answers with an error of its own, or takes the call and gives no answer
 - **THEN** no tokens are counted for that call, and it counts as failed
+
+#### Scenario: This computer has no network
+- **WHEN** a call never leaves this computer, because no connection to the model comes about
+- **THEN** no tokens are counted for it, and it is no failed call of the day, but further calls wait as after a failure
+
+#### Scenario: Stop while a call waits
+- **WHEN** a person stops the agent while one of its calls waits
+- **THEN** the agent stops at once, and that call never goes out
 
 #### Scenario: Several calls fail in a row
 - **GIVEN** three calls in a row that failed

@@ -35,6 +35,32 @@ pub struct Passed {
     pub body: Box<dyn Read + Send>,
 }
 
+/// Why no answer began. The words name no key.
+#[derive(Debug)]
+pub struct Lost {
+    pub words: String,
+    /// The other side may have the call. If not, nothing of it left this computer.
+    pub went_out: bool,
+}
+
+/// Whether the call can have reached the other side before this went wrong.
+fn went_out(error: &ureq::Error) -> bool {
+    use std::io::ErrorKind::{
+        AddrNotAvailable, ConnectionRefused, HostUnreachable, NetworkDown, NetworkUnreachable,
+    };
+    use ureq::{Error, Timeout};
+    match error {
+        Error::HostNotFound
+        | Error::ConnectionFailed
+        | Error::Timeout(Timeout::Resolve | Timeout::Connect) => false,
+        Error::Io(error) => !matches!(
+            error.kind(),
+            AddrNotAvailable | ConnectionRefused | HostUnreachable | NetworkDown | NetworkUnreachable
+        ),
+        _ => true,
+    }
+}
+
 impl fmt::Debug for Forward {
     /// Without the key.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -118,7 +144,7 @@ impl Forward {
         path: &str,
         keeps: &[(&str, &str)],
         body: Option<&[u8]>,
-    ) -> Result<Passed, String> {
+    ) -> Result<Passed, Lost> {
         let mut request = Request::builder().method(method).uri(format!("{}{path}", self.address));
         for (name, value) in keeps {
             let is_ours = self.adds.iter().any(|(added, _)| added.eq_ignore_ascii_case(name));
@@ -129,8 +155,11 @@ impl Forward {
         for (name, value) in &self.adds {
             request = request.header(*name, value);
         }
-        let lost = |error: ureq::Error| format!("{} gave no answer: {error}", self.address);
-        let wrong = |_| "this call cannot be passed on".to_owned();
+        let lost = |error: ureq::Error| Lost {
+            words: format!("{} gave no answer: {error}", self.address),
+            went_out: went_out(&error),
+        };
+        let wrong = |_| Lost { words: "this call cannot be passed on".into(), went_out: false };
         let answer = match body {
             Some(body) => self.agent.run(request.body(body).map_err(wrong)?),
             None => self.agent.run(request.body(()).map_err(wrong)?),

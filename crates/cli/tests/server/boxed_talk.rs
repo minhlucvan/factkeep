@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::boxed::{HARNESS, World};
+use super::boxed::{HARNESS, World, model_that};
 use super::client::{everything, said};
 use super::commands::err;
 
@@ -212,15 +212,15 @@ fn an_agent_without_tokens_says_so_and_waits_for_no_word() {
 #[test]
 fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
     let mut world = with_page("note(calls=[model()[0], model()[0]])");
-    // Nobody listens there.
-    world.model_at = "http://127.0.0.1:9".into();
+    let (model_at, _calls) = model_that("500 X");
+    world.model_at = model_at;
     world.settings(TAKES);
     let calls = || -> Vec<Value> {
         world.lines("seen").iter().filter_map(|line| line.get("calls").cloned()).collect()
     };
     words(&world, "Hello", false);
     let (ran, said) = world.run();
-    assert_eq!(calls(), [json!([502, 502])], "{ran} {said}");
+    assert_eq!(calls(), [json!([500, 500])], "{ran} {said}");
     let count = world.seat().join("state/used.json");
     let mut used: Value = serde_json::from_slice(&fs::read(&count).unwrap()).unwrap();
     assert_eq!((&used["tokens"], &used["failed"]), (&json!(0), &json!(2)));
@@ -228,7 +228,7 @@ fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
     fs::write(&count, used.to_string()).unwrap();
     let at = assign(&world);
     let (ran, said) = world.run();
-    assert_eq!(calls().last(), Some(&json!([502, 402])), "{ran} {said}");
+    assert_eq!(calls().last(), Some(&json!([500, 402])), "{ran} {said}");
     let given = task(&world, &at);
     assert_eq!(given["state"], "open", "{given}");
     assert!(given["note"].as_str().unwrap().contains("100 calls to its model failed today"), "{given}");
@@ -241,6 +241,29 @@ fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
         "{uses}"
     );
     assert_eq!(calls().len(), 2, "it began again");
+}
+
+/// The calls after the third would wait for minutes in all.
+///
+/// Scenario: agent-wall: Stop while a call waits
+#[test]
+fn stop_does_not_wait_for_a_call_that_waits() {
+    let mut world = with_page("note(began=True); note(calls=[model()[0] for _ in range(20)])");
+    let (model_at, calls) = model_that("500 X");
+    world.model_at = model_at;
+    world.settings(TAKES);
+    let at = assign(&world);
+    let _runner = Running::on(&world);
+    until("three calls failed", 30, || calls.try_iter().count() > 0 && world.lines("seen").len() > 1);
+    sleep(Duration::from_secs(1));
+    let pressed = Instant::now();
+    write(&world, &json!({"stop": {"why": "The model is ill"}}));
+    until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
+    assert!(pressed.elapsed() < Duration::from_secs(15), "it waited for the call");
+    until("it is given back", 10, || task(&world, &at)["state"] == "open");
+    calls.try_iter().count();
+    sleep(Duration::from_secs(12));
+    assert_eq!(calls.try_iter().count(), 0, "a call went out after the stop");
 }
 
 /// Scenario: agent-messages: Stop and say this
