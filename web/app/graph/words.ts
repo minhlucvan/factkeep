@@ -18,6 +18,7 @@ export function belowName(one: Thing, decides: boolean): string {
   const { kind, value, waits_value: next, place, state } = one;
   if (kind !== "value") return [place?.name ?? KINDS[kind], state !== "none" && stateWords(state, decides)].filter(Boolean).join(" · ");
   const waits = state === "waits" && next !== undefined ? `${next} ${decides ? "waits for you" : "waits for a yes"}` : "";
+  if (one.isApart && next !== undefined) return [value, `${next} is not approved`].filter(Boolean).join(", ");
   return [value, waits].filter(Boolean).join(", ") || stateWords(state, decides);
 }
 

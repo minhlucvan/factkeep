@@ -89,7 +89,7 @@ const tiedTo = (one: Thing, way: "in" | "out", kind: LineKind): Thing[] => [...n
 
 const authorIn = ({ versions }: Reviewed): Author => Object.fromEntries((versions as { wrote: [string, string][] }[])[0]?.wrote ?? []);
 
-function Value({ one: { standing, value, waits_value: next } }: { one: Thing }) {
+function Value({ one: { standing, isApart, value, waits_value: next } }: { one: Thing }) {
   // Large letters are for a number or a few words.
   const kind = Math.max(value?.length ?? 0, (standing === "waits" && next?.length) || 0) > SHORT ? "graph-value is-long" : "graph-value";
   if (standing !== "waits") return <p className={kind}>{value}</p>;
@@ -99,7 +99,7 @@ function Value({ one: { standing, value, waits_value: next } }: { one: Thing }) 
         <>
           <span className="unseen">Now </span>
           <s>{value}</s>
-          <span className="unseen">, and this waits: </span>
+          <span className="unseen">{isApart ? ", and nobody approved this: " : ", and this waits: "}</span>
         </>
       )}
       {next}

@@ -139,6 +139,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person comes to the one that waits
 - **THEN** it names that page as out of date already, and nothing says that the yes would make it so
 
+#### Scenario: A value changed after a yes
+- **GIVEN** a value of 88 that a person approved, and an agent that writes 61, with no mandate for it
+- **WHEN** the person looks at Today
+- **THEN** a line above the other quiet ones names the value with 88 and 61 and says that nobody approved the new one. By the rule of what waits for a yes it is not in the number, and Today does not say of it that nobody ever approved it
+
 #### Scenario: Pages that went out of date
 - **GIVEN** two pages that are out of date, one approved by this person and one by somebody else
 - **WHEN** this person looks at Today

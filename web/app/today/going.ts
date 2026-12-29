@@ -43,15 +43,17 @@ export const doubtsBeside = (doubted: readonly Doubt[], things: readonly OneThin
 /** What an agent learned at its work is no value, and all of that is read on a page of its own. */
 const isTip = (key: string): boolean => /(^|\/)tips\/[^/]+$/.test(key);
 
-/** The values that nobody said yes or no to, without those that stand above for another reason. */
-export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number; tips: number } {
-  const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => yesesOf(thing).map(({ key }) => key))]);
+/** The values that nobody said yes or no to, without those that stand above for another reason. `changed` are those that had
+ * a yes before. */
+export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[], changed: readonly { key: string }[] = []): { list: { key: string; version: number }[]; total: number; tips: number } {
+  const above = new Set([...[...doubts, ...changed].map(({ key }) => key), ...things.flatMap((thing) => yesesOf(thing).map(({ key }) => key))]);
   const all = person?.facts ?? [];
   const list = all.filter(({ key }) => !above.has(key) && !isTip(key));
   // The server gives only the oldest and counts all of them, also what agents learned.
   const tips = person?.tips_total ?? 0;
   const unlisted = Math.max(0, tips - all.filter(({ key }) => isTip(key)).length);
-  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length) - unlisted, tips };
+  const far = person ? changed.filter(({ key }) => !all.some((one) => one.key === key)).length : 0;
+  return { list, total: Math.max(list.length, (person?.facts_total ?? 0) - (all.length - list.length) - unlisted - far), tips };
 }
 
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on
@@ -169,9 +171,9 @@ export const oldAlready = (count: number): string =>
   count === 0 ? "" : count === 1 ? "It is out of date already, because it rests on an older version." : "They are out of date already, because they rest on an older version.";
 
 /** What stands at the top of Today. It says "Nothing waits for you" only when that is known, and when nothing below it asks to
- * be read: a tip and a doubt have a line of their own, and that one is enough. */
-export function topOf({ all, doubts, tips, isKnown }: { all: number; doubts: number; tips: number; isKnown: boolean }): "waits" | "calm" | "quiet" | "unknown" {
+ * be read: a tip, a doubt and a value that changed after a yes have a line of their own, and that one is enough. */
+export function topOf({ all, doubts, tips, changed = 0, isKnown }: { all: number; doubts: number; tips: number; changed?: number; isKnown: boolean }): "waits" | "calm" | "quiet" | "unknown" {
   if (all > 0) return "waits";
-  if (doubts > 0 || tips > 0) return "quiet";
+  if (doubts > 0 || tips > 0 || changed > 0) return "quiet";
   return isKnown ? "calm" : "unknown";
 }
