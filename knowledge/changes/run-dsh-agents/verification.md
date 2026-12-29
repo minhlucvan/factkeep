@@ -451,4 +451,6 @@ The programs on the computer were the same before and after, so none was left. T
 
 **Also:** `cargo clippy` with warnings as errors for these five crates, and all checks of `cargo xtask check`, said nothing bad.
 
-**Not run:** `cargo xtask verify` as one command, the crates that are not named here, the walks in a browser, the whole web suite after the last change of words (its 8 tests of `app/harness` ran), and the new rule against the real DeepSeek. Whether DeepSeek takes money for failed calls is not known.
+**The web suite:** the first run had 2 of 848 failures, `a list from before a save is never shown as the newest, in 10,000 orders` and `words can be read with every accent, in light and in dark`. This change touches neither. Both passed alone, and the whole suite passed in the next run, 848 of 848. The reason was not kept. The computer was busy with other builds at that time, so a time limit is likely, but not proven.
+
+**Not run:** `cargo xtask verify` as one command, the crates that are not named here, the walks in a browser, and the new rule against the real DeepSeek. Whether DeepSeek takes money for failed calls is not known.
