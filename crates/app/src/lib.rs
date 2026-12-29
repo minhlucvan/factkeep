@@ -7,6 +7,8 @@ mod any_store;
 mod ask;
 mod author;
 mod change;
+mod csv;
+mod documents;
 mod edge;
 mod error;
 mod kinds;
@@ -30,6 +32,11 @@ pub use any_store::{Address, AnyStore};
 pub use ask::is_shown;
 pub use author::author_from;
 pub use change::Prepared;
+pub use csv::{from_csv, to_csv};
+pub use documents::{
+    Bring, CardPart, DocumentCard, DocumentChange, DocumentChanged, DocumentError, NewFile, PartText,
+    change_document, document_card, document_part,
+};
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report, UnfitValue};
 pub use factkeep_core::{in_words, near, nearest, plain};

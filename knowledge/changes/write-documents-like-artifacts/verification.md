@@ -125,13 +125,30 @@ test a_key_that_is_parted_in_any_way_is_found ... FAILED
 
 `DocumentPart`, `DocumentEdit`, `CellAt` and `CellValue` in `crates/contract`. The first run did not compile, because the shapes were missing. No other red run exists for them. The breaks below stand in for it.
 
-## 1.3 Parts of a text
+## 1.3 Reading a card and parts, editing, one file of several
 
-`crates/core/src/text_parts.rs`: lines, and what stands under a heading. The tests were written with the code, and there was no red run. The breaks stand in for it. The rest of 1.3 is not begun.
+29 December 2026, after `release/0.3.0` (`61258ed5`) was merged without a conflict.
+
+`crates/core/src/text_parts.rs`: lines, and what stands under a heading. The tests were written with the code, and there was no red run. The breaks stand in for it.
+
+**Moved, with no other behaviour.** The rule for edits by words went from `crates/team` to `crates/core/src/word_edits.rs`, and tables as CSV went to `crates/app/src/csv.rs`, each with its tests. `artifact edit` now goes through the new functions. Its own tests are unchanged and pass.
+
+**New.** `crates/app/src/documents.rs` has `document_card`, `document_part` and `change_document`. They store nothing.
+
+**Red.** 12 tests in `crates/app/tests/documents.rs`, with functions that only refuse:
+
+```text
+called `Result::unwrap()` on an `Err` value: Bytes("nothing is built yet")
+test result: FAILED. 0 passed; 12 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+```
+
+**Green.** The first run of the real functions had 8 of 12. Four failures were wrong expectations in the new tests, about the order of slides, a second sheet that counts from the changed cell, the number of answers and the head of an old Excel file. One test of `artifact edit` also failed, because the refusal of empty words had other words. The code was changed for that, not the test. Three tests came later, with no red run.
+
+**Breaks on purpose.** 32 in `documents.rs` and `csv.rs`. Four were not noticed at first: a size that is not compared, a binary file that is good UTF-8, the note on formulas without a result, and a table that would be none after an edit. The tests have a case for each now, and notice all 32.
 
 ## Green
 
-`cargo test` for `factkeep-office`, `factkeep-contract` and `factkeep-core`: 105, 135 and 445 tests passed, and none failed. Only the tests of `factkeep-office` ran again after `792d75ac`, as nothing else changed. Two are marked `ignore`: one only measures. `cargo clippy` for these three and `factkeep-conformance`, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all 14 checks say `ok`.
+After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.
 
 ## Breaks on purpose
 
@@ -151,7 +168,10 @@ One more break was left out: looking for the parts that were not read one by one
 
 ## Not covered
 
-- Nothing calls `every_text` yet. The folder still holds every Office file back, as before, until 1.3 uses it.
+- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to look for keys in a new file before they keep it.
+- A refused change does not say yet what a person changed since. That comes with the doors too.
+- Headers, footers and notes of a Word file have no address of their own. They come behind the last paragraph.
+- A long document is opened anew for each part.
 - Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.
 - A key that stands in two parts of a file, or half in a comment and half in the words, is missed. So is one that grew together with a word before it and is itself split, and one with a field between its halves.
 - A password in the cell below its heading is not noticed, as in a Markdown table.

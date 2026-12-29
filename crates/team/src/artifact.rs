@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::ops::Range;
 use std::str::FromStr;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Body, Bytes, File, FileRef, MAX_NESTING, Table, document_type};
+use factkeep_app::{from_csv, to_csv};
+use factkeep_contract::{Body, Bytes, File, FileRef, MAX_NESTING, document_type};
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -121,77 +121,6 @@ pub(crate) fn media(name: &str) -> &'static str {
         ".mp3" => "audio/mpeg",
         _ => document_type(name).unwrap_or("application/octet-stream"),
     }
-}
-
-pub(crate) fn to_csv(table: &Table) -> String {
-    let row = |cells: Vec<String>| {
-        let quoted = |cell: &String| {
-            let plain = !cell.contains([',', '"', '\n', '\r']) && cell.trim() == cell;
-            // A row of one empty cell would else be an empty line, which is no row.
-            let plain = plain && !(cells.len() == 1 && cell.is_empty());
-            if plain { cell.clone() } else { format!("\"{}\"", cell.replace('"', "\"\"")) }
-        };
-        cells.iter().map(quoted).collect::<Vec<_>>().join(",") + "\n"
-    };
-    let cell = |cell: &Value| match cell {
-        Value::Null => String::new(),
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    };
-    let rows = table.rows.iter().map(|cells| row(cells.iter().map(cell).collect()));
-    std::iter::once(row(table.columns.clone())).chain(rows).collect()
-}
-
-/// Reads a table whose rows all have a cell for each column. Every cell stays text, so `007` is not 7.
-fn from_csv(text: &str) -> Option<Table> {
-    let mut rows = cells(text)?.into_iter().map(|row| row.into_iter().map(|(cell, _)| cell));
-    let columns: Vec<String> = rows.next()?.collect();
-    let rows: Vec<Vec<Value>> = rows.map(|row| row.map(Value::String).collect()).collect();
-    rows.iter().all(|row| row.len() == columns.len()).then_some(Table { columns, rows })
-}
-
-/// The words of a cell, and where it stands in the text with its quotes.
-pub(crate) type Cell = (String, Range<usize>);
-
-/// The cells of each row. Rows need not have the same length.
-pub(crate) fn cells(text: &str) -> Option<Vec<Vec<Cell>>> {
-    let mut rows = Vec::new();
-    let mut row = Vec::new();
-    let mut letters = text.char_indices().peekable();
-    letters.next_if(|(_, c)| *c == '\u{feff}');
-    while let Some(&(start, _)) = letters.peek() {
-        let mut cell = String::new();
-        let quoted = letters.next_if(|(_, c)| *c == '"').is_some();
-        if quoted {
-            loop {
-                match letters.next()?.1 {
-                    '"' if letters.next_if(|(_, c)| *c == '"').is_none() => break,
-                    letter => cell.push(letter),
-                }
-            }
-        }
-        while let Some((_, letter)) = letters.next_if(|(_, c)| !",\r\n".contains(*c)) {
-            if quoted || letter == '"' {
-                return None;
-            }
-            cell.push(letter);
-        }
-        let end = letters.peek().map_or(text.len(), |(end, _)| *end);
-        let empty_line = row.is_empty() && cell.is_empty() && !quoted;
-        row.push((cell, start..end));
-        match letters.next().map(|(_, c)| c) {
-            // What follows the last comma is a cell, also at the end of the text.
-            Some(',') if letters.peek().is_none() => row.push((String::new(), text.len()..text.len())),
-            Some(',') => continue,
-            Some('\r') if letters.next_if(|(_, c)| *c == '\n').is_none() => return None,
-            _ => {}
-        }
-        let row = std::mem::take(&mut row);
-        if !empty_line {
-            rows.push(row);
-        }
-    }
-    Some(rows)
 }
 
 /// Reads JSON, or gives `None` if a value would not be the same afterwards: a name that comes twice, a number with
@@ -315,28 +244,8 @@ impl<'de> Deserialize<'de> for Exact {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
 
     use super::*;
-
-    #[test]
-    fn a_table_comes_back_as_it_was() {
-        let table = Table {
-            columns: vec!["name".into(), "said, \"so\"".into()],
-            rows: vec![vec![json!("007"), json!("two\nlines")], vec![json!(" x "), json!("")]],
-        };
-        assert_eq!(from_csv(&to_csv(&table)), Some(table));
-        let one = Table { columns: vec!["a".into()], rows: vec![vec![json!("")], vec![json!("b")]] };
-        assert_eq!(from_csv(&to_csv(&one)), Some(one));
-        let read = |text| from_csv(text).map(|table| table.rows);
-        assert_eq!(
-            read("\u{feff}a,b\r\n1,\r\n\r\n,2"),
-            Some(vec![vec![json!("1"), json!("")], vec![json!(""), json!("2")]])
-        );
-        for odd in ["", "a,b\n1\n", "a\n\"open", "a\n\"x\"y\n", "a\nx\"y\n", "a\rb\r"] {
-            assert_eq!(read(odd), None, "{odd:?}");
-        }
-    }
 
     #[test]
     fn json_is_readable_only_if_nothing_is_lost() {

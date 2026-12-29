@@ -19,6 +19,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
         &[
             "factkeep-contract",
             "factkeep-core",
+            "factkeep-office",
             "factkeep-store-memory",
             "factkeep-store-remote",
             "factkeep-store-sqlite",

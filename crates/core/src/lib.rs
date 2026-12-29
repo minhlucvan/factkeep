@@ -52,6 +52,7 @@ mod types;
 mod value_story;
 mod views;
 mod walls;
+mod word_edits;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, PageChange, Problem, Shape, Spot, Stand, Standing, Style,
@@ -153,3 +154,4 @@ pub use views::{
     setting_problem, view_faults, view_names, with_view_names,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
+pub use word_edits::{WordEdits, nearly, once};

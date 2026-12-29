@@ -25,6 +25,15 @@ impl Span {
         (first <= last).then_some(Self { first, last })
     }
 
+    /// The same for what a program counted. It never holds less than the first one, and no number is below 1.
+    pub fn counted(first: usize, last: usize) -> Self {
+        let number = |count: usize| {
+            NonZeroU32::new(u32::try_from(count).unwrap_or(u32::MAX)).unwrap_or(NonZeroU32::MIN)
+        };
+        let first = number(first);
+        Self { first, last: number(last).max(first) }
+    }
+
     /// The first one.
     pub fn first(self) -> u32 {
         self.first.get()

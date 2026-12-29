@@ -51,6 +51,27 @@ A read SHALL name the parts of a document first, and give a part by its address.
 - **WHEN** an agent asks for lines 380 to 500 of a text with 400 lines, or for lines 500 to 600
 - **THEN** it gets lines 380 to 400 with their numbers, and the second is refused with the number of lines
 
+#### Scenario: A page in parts
+- **WHEN** an agent reads a page in Markdown without naming a part
+- **THEN** it gets the number of lines and each heading, and the words of a heading give what stands under it
+
+#### Scenario: A Word file and a presentation in parts
+- **WHEN** an agent reads a Word file or a presentation
+- **THEN** the card names its paragraphs and headings, or its slides with their titles, and each piece comes with its address
+
+#### Scenario: A part that is too long for one answer
+- **WHEN** an agent asks for lines or cells with more than 60 kB
+- **THEN** it gets the first whole ones and the address of the rest, and all answers together leave nothing out
+- **AND** if one line, paragraph or cell alone is too long, it is cut and the answer says so
+
+#### Scenario: What cannot be read in parts
+- **WHEN** a document is a PDF, a picture, an old Office file or larger than 64 MB
+- **THEN** its card says why it cannot be read here, and a change of a part is refused
+
+#### Scenario: Other bytes than the document names
+- **WHEN** the bytes of a file are not those that the document names
+- **THEN** nothing is read from them, nothing is changed, and the answer says so
+
 ### Requirement: An edit says one thing
 An edit SHALL either put new words for old ones or set one cell. What a cell cannot take as it is meant MUST be refused.
 

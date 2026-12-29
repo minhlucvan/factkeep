@@ -96,6 +96,13 @@ impl CellBlock {
         }
     }
 
+    /// The smallest one that holds both blocks.
+    #[must_use]
+    pub fn around(self, other: Self) -> Self {
+        let first = Self::new(self.first, other.first).first;
+        Self { first, last: Self::new(self.last, other.last).last }
+    }
+
     /// The cell at the top left.
     pub fn first(self) -> Cell {
         self.first
