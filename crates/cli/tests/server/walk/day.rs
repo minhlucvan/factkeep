@@ -246,6 +246,8 @@ fn what_one_types_at_once_is_the_title_and_then_the_text() {
         for kind in ["mousePressed", "mouseReleased"] {
             let one = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
             tab.browser.call("Input.dispatchMouseEvent", &one);
+            // What stands above the text can grow while the button is down. The press still belongs to its gap.
+            tab.run("document.querySelector('#doc').style.marginTop = '34px'");
         }
         tab.browser.press(&[]);
     };

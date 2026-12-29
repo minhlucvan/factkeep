@@ -135,11 +135,11 @@ test("what changed besides the words, and in the source of a page, is there too"
 
 test("a link by the words of its page has a title too, and an empty property that came or went is told", () => {
   const properties = [
-    { name: "from", called: "From", type: "page", was: null, now: "[[Little Gem]]" },
+    { name: "sort", called: "Variety", type: "page", was: null, now: "[[Little Gem]]" },
     { name: "note", called: "Note", was: null, now: null },
   ];
   const told: Comparison = { blocks: [words("See [[Little Gem]].", { n: 1 })], properties, titles: { "varieties/little-gem": "Little Gem lettuce", "Little Gem": "Little Gem lettuce" } };
-  expect(read(told)).toBe("From new: Little Gem lettuce Note nothing now");
+  expect(read(told)).toBe("Variety new: Little Gem lettuce Note nothing now");
   expect(isToldByProperties(told)).toBe(true);
   const line = (was: string, now: string) => renderToStaticMarkup(<FromTo one={{ name: "Note", was, now }} />);
   expect(line("", "")).not.toContain("nothing");

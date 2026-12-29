@@ -19,7 +19,7 @@
 
 #### Scenario: A press beside the text
 - **WHEN** Ana presses the gap between two headings, or the free space below the text
-- **THEN** the cursor is in a line there, and never before the next heading. A press alone saves nothing
+- **THEN** the cursor is in a line there, and never before the next heading. A press alone saves nothing. It belongs to the place where the button went down, also if something above the text grows before it comes up
 
 #### Scenario: Two brackets ask for a page
 - **WHEN** Ana types "[[red"
