@@ -7,7 +7,7 @@ import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { AT_WORK, TODAY } from "../questions.ts";
-import { useGoing, useSpace, useTelling } from "../using.tsx";
+import { useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { nameOf, placeName, whyOf } from "../words.ts";
 import { again, taskOfWords, type Given } from "./asked.ts";
 import { PageOfMenu, WhoMenu } from "./choosing.tsx";
@@ -49,7 +49,8 @@ function Asking({ agent, page, onClose }: { agent: string | null; page: string |
   const ask = useAsking();
   const [given, setGiven] = useState<Given>({ who: agent, page, until: null });
   const [pageName, setPageName] = useState(page ? placeName(page) : "No page");
-  const [words, setWords] = useState("");
+  // What was typed is still there when the window closes and opens again.
+  const [words, setWords] = useWords(`give ${agent ?? ""}`, "words");
   const [why, setWhy] = useState("");
   const isSending = useRef(false);
   const send = async () => {
@@ -58,6 +59,7 @@ function Asking({ agent, page, onClose }: { agent: string | null; page: string |
     isSending.current = true;
     try {
       await ask(taskOfWords(words, given));
+      setWords("");
       onClose();
     } catch (error) {
       setWhy(whyOf(error));

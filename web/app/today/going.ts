@@ -23,12 +23,16 @@ export function allThatWaits(day: Today, decides: boolean, few: Few<Both | Waits
 export const doubtsBeside = (doubted: readonly Doubt[], things: readonly OneThing[]): Doubt[] =>
   doubted.filter(({ key, version }) => !things.some((thing) => thing.is === "yes" && thing.one.key === key && thing.one.version === version));
 
+/** What an agent learned at its work is no value, and all of that is read on a page of its own. */
+const isTip = (key: string): boolean => /(^|\/)tips\/[^/]+$/.test(key);
+
 /** The values that nobody said yes or no to, without those that stand above for another reason. */
-export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number } {
+export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number; tips: number } {
   const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => (thing.is === "yes" ? [thing.one.key] : []))]);
   const all = person?.facts ?? [];
-  const list = all.filter(({ key }) => !above.has(key));
-  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length) };
+  const tips = all.filter(({ key }) => isTip(key) && !above.has(key)).length;
+  const list = all.filter(({ key }) => !above.has(key) && !isTip(key));
+  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length), tips };
 }
 
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on

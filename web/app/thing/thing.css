@@ -27,3 +27,8 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* A long name of a folder breaks, so that all of the table is in sight on a phone. */
+.thing .table :is(th, td) {
+  min-width: 4.5em;
+  overflow-wrap: anywhere;
+}

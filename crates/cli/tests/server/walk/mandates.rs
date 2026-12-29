@@ -58,31 +58,35 @@ fn what_a_mandate_did_is_seen_and_is_no_approval() {
     tab.go("/today", "document.querySelector('details.mandate')");
     let heard = tab.browser.heard();
     for wanted in [
-        "heading \"Agents may not do this alone\" level=2",
-        "heading \"Done without asking you\" level=2",
-        "heading \"Done without asking: a few to check\" level=2",
+        "list \"What waits for you\"",
+        "heading \"Done without asking you\" level=3",
+        "heading \"Picked by chance, so that you see how it goes\" level=3",
     ] {
         has(&heard, wanted);
     }
     tab.run("document.querySelector('details.mandate summary').click()");
     tab.until("document.querySelector('details.mandate ul a')");
 
-    // The list opens although one of its pages is accepted, and so does the page itself.
-    tab.go("/artifacts", "document.querySelectorAll('.rows li').length > 1");
-    let words = tab.run("document.body.innerText").as_str().unwrap().to_owned();
-    assert!(words.contains("Accepted under a mandate"), "{words}");
-    tab.go("/w/shop/market/green", "document.querySelector('.decide .state')");
-    let words = tab.run("document.querySelector('.decide').innerText").as_str().unwrap().to_owned();
-    assert!(words.contains("Accepted under a mandate, and approved by nobody"), "{words}");
-    assert!(words.contains("given by"), "{words}");
-
-    // What was left to a person names both mandates.
-    tab.go("/w/shop/market/black", "document.querySelector('.decide .state')");
-    let words = tab.run("document.querySelector('.decide').innerText").as_str().unwrap().to_owned();
-    for part in ["new-pages", "only-new", "it replaces version 1"] {
-        assert!(words.contains(part), "{part} is missing in {words}");
-    }
+    // The place where they stand opens although one of its pages is accepted.
+    let named = "[...document.querySelectorAll('#main a')].filter((it) => /\\/shop\\/market\\/(green|black)$/.test(it.pathname)).length";
+    tab.go("/pages/shop/market", &format!("{named} > 1"));
     tab.ends_clean();
+}
+
+/// A value has no page of its own. What stands about it says the same.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_value_says_what_a_mandate_did_with_it() {
+    let mut shop = Prices::new();
+    let page = "document.querySelector('#page').innerText";
+    shop.tab.go("/w/shop/prices/green", &format!("{page}.includes('4.2')"));
+    let words = shop.words();
+    assert!(words.contains("approved by nobody"), "{words}");
+    assert!(!words.contains("You said yes"), "{words}");
+    // What was left to a person names the mandate and the reason.
+    shop.tab.go("/w/shop/prices/white", &format!("{page}.includes('It moves from 4.2 to 9')"));
+    assert!(shop.words().contains("Tea prices"), "{}", shop.words());
+    shop.tab.ends_clean();
 }
 
 /// The page itself says it too, apart from what a person approved, and also to somebody who only reads.
@@ -347,7 +351,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}}));
     shop.write("mandates/cup-prices", None, &cups);
 
-    shop.tab.go("/trust", "document.querySelector('[aria-label=\"Waits for you\"] li')");
+    shop.tab.go("/trust?mandates", "document.querySelector('[aria-label=\"Waits for you\"] li')");
     shop.shows("writer made this mandate from your sentence");
     shop.press("Cup prices");
     shop.shows("You said: “Take over the prices of cups.” writer made this of it:");
@@ -369,9 +373,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     shop.tab.until(&format!("{yes} && !{yes}.disabled"));
     shop.tab.run(&format!("{yes}.click()"));
     shop.tab.until("location.pathname === '/trust'");
-    shop.tab.until(
-        "document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li').length === 3",
-    );
+    shop.tab.until("document.querySelectorAll('[aria-label=\"Mandates\"] li').length === 3");
     shop.tab.ends_clean();
 }
 
@@ -384,7 +386,8 @@ fn the_page_of_a_mandate_can_be_read() {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         shop.tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for (path, there) in [
-            ("/trust", "document.querySelector('.trust a.button')"),
+            ("/trust?mandates", "document.querySelector('.trust a.button')"),
+            ("/trust", "document.querySelector('.trust .coll')"),
             (TEA_PRICES, IS_TOLD),
             ("/trust?new", "document.querySelector('.ask')"),
         ] {
@@ -602,8 +605,9 @@ fn another_title_waits_for_its_yes() {
         assert_eq!(shop.tab.run("document.querySelectorAll('[aria-label=\"Not saved\"]').length"), 1);
         shop.press("Leave it");
         shop.tab.until("!document.querySelector('[aria-label=\"Not saved\"]')");
-        let row = "[...document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li b')].map((it) => it.innerText)";
-        shop.tab.go("/trust", &format!("{row}.length === 2"));
+        let row =
+            "[...document.querySelectorAll('[aria-label=\"Mandates\"] li b')].map((it) => it.innerText)";
+        shop.tab.go("/trust?mandates", &format!("{row}.length === 2"));
         assert_eq!(shop.tab.run(row), json!(["New pages", "Tea prices"]));
         shop.yes("mandates/tea-prices", 2);
         shop.tab.until(&format!("{row}.includes('Prices from Harbour Roast')"));
@@ -659,8 +663,8 @@ fn an_inner_mandate_stands_below_and_shows_the_limits_around_it() {
     shop.yes("mandates/tea-prices/green", 1);
     for width in [1130, 375] {
         sized(&mut shop.tab.browser, width, 900);
-        let rows = "[...document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li')]";
-        shop.tab.go("/trust", &format!("{rows}.length === 3"));
+        let rows = "[...document.querySelectorAll('[aria-label=\"Mandates\"] li')]";
+        shop.tab.go("/trust?mandates", &format!("{rows}.length === 3"));
         let names = format!(
             "{rows}.map((it) => it.querySelectorAll('.deep').length + ' ' + it.querySelector('b').innerText)"
         );
@@ -696,7 +700,7 @@ fn pictures_of_policies_and_mandates() {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         shop.tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         let tab = &mut shop.tab;
-        shot(tab, &folder, "trust-list", look, "/trust", list, "0");
+        shot(tab, &folder, "trust-list", look, "/trust?mandates", list, "0");
         shot(tab, &folder, "trust-new", look, "/trust?new", "document.querySelector('.ask')", "0");
         shot(
             tab,
@@ -729,7 +733,7 @@ fn pictures_of_a_mandate() {
             "document.querySelector('details.mandate')",
             "0",
         );
-        let there = "document.querySelector('.decide .state')";
-        shot(&mut tab, &folder, "mandates-page", look, "/w/shop/market/black", there, "0");
+        let there = "document.querySelector('#yes')";
+        shot(&mut tab, &folder, "mandates-page", look, "/pages/shop/market/black", there, "0");
     }
 }
