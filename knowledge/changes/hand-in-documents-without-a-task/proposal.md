@@ -14,6 +14,8 @@ The last point is the one that matters. A report that looks current after its pr
 
 ## What Changes
 
+[write-documents-like-artifacts](../write-documents-like-artifacts/proposal.md) has taken what a document rests on, and asks for it only over MCP: look there first.
+
 - **`push` works without a claim,** for documents and facts. All other ends of a task stay with a claim.
 - **The agent says what each document rests on.** A new document without a task is refused until it does. It can say that it rests on nothing.
 - **The note is kept** with each version that was handed in without a task, so a person can see which work it was for.
