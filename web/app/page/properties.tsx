@@ -8,7 +8,7 @@ import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { comesFrom, lastPart, leftOut, nameInWords, nameOf, plainly, whyOf } from "../words.ts";
+import { comesFrom, lastPart, leftOut, nameInWords, nameOf, plainly, whyOf, withUnit } from "../words.ts";
 import type { ItsKind } from "./kind.tsx";
 import { freeName, KINDS, whyNoName } from "./naming.ts";
 import { OfName } from "./of-name.tsx";
@@ -65,7 +65,7 @@ export function rowsIn({ properties: { list }, fields = [], look, kind }: Page, 
     const { name, held, choice, has, called } = own;
     const known = columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]);
     // What its kind says of it counts more than what the values around it look like.
-    const column: Column = has ? { ...known, name, id: has.id, called: called ?? has.name, kind: has.type, ...(has.choices && { choices: has.choices }) } : (known ?? guessed(name, held, !!choice));
+    const column: Column = has ? { ...known, name, id: has.id, called: called ?? has.name, kind: has.type, ...(has.choices && { choices: has.choices }), ...(has.unit && { unit: has.unit }) } : (known ?? guessed(name, held, !!choice));
     const changed = fields.find((one) => one.name === name && hasRow(one));
     return { column, value: held, own, ...(changed && { changed }) };
   });
@@ -241,7 +241,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
     }
   };
   const links = isLink ? <Leads all={leads} /> : undefined;
-  const drawn = isWorkedOut ? <WorkedOut own={own} /> : links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
+  const drawn = isWorkedOut ? <WorkedOut own={own} /> : links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} {...(column.unit && typeof value === "string" && { drawn: <bdi>{withUnit(said(value, column.kind), column.unit)}</bdi> })} />;
   const was = changed && !isWorkedOut && <Was one={changed} kind={column.kind} />;
   const name = calledIn(column);
   return (
@@ -291,7 +291,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
           onEnd={() => setNamed(false)}
         />
       </Small>
-      <span className="value">
+      <span className={isWorkedOut ? "value worked" : "value"}>
         {value === null && !writes && !isWorkedOut ? <span className="soft">Empty</span> : drawn}
         {own?.fits && !isWorkedOut && <span className="soft fits">{plainly(own.fits)}</span>}
         {own && end ? (
@@ -318,7 +318,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
 
 /** A value that is worked out, with where it comes from. An older version of a page has none, because it is worked out from what is there now. */
 function WorkedOut({ own: { has, worked } }: { own: OneProperty }) {
-  const value = worked && (worked.value === undefined ? <span className="soft">{worked.why}</span> : <bdi>{[worked.value, worked.unit].filter(Boolean).join(" ")}</bdi>);
+  const value = worked && (worked.value === undefined ? <span className="soft">{worked.why}</span> : <bdi>{withUnit(worked.value, worked.unit)}</bdi>);
   return (
     <>
       {value} <span className="soft fits">{`${comesFrom({ says: has?.says })}.${leftOut(worked?.left_out)}${worked?.rounded ? " It is rounded." : ""}`}</span>

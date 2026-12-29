@@ -238,8 +238,39 @@ fn the_values_stand_on_the_page_and_in_the_table() {
     };
     assert_eq!((&column("kept")["worked_out"], &column("stock")["worked_out"]), (&json!(true), &Value::Null));
     let rows = table["groups"][0]["rows"].as_array().unwrap();
+    assert_eq!((&column("kept")["unit"], &column("germination")["unit"]), (&json!("g"), &json!("%")));
     let of = |at: usize| (&rows[at]["fields"]["kept"], &rows[at]["fields"]["good"]);
     assert_eq!((of(0), of(1)), ((&json!("150.5"), &json!("180")), (&json!("0"), &Value::Null)));
+}
+
+/// Scenario: computed-values: Sorted and filtered
+#[test]
+fn a_table_is_sorted_and_filtered_by_what_is_worked_out() {
+    let all = World::new();
+    // In the order of their names the values go up, down and up again. As words, 9 would come after 100.
+    for (name, weight) in [("ash", "100"), ("bean", "9"), ("corn", "20")] {
+        all.save(name, "stock: 1");
+        let text = format!("---\ntype: batch\nseed: \"[[seeds/{name}]]\"\nweight: {weight}\n---\n");
+        let ask = json!({"key": format!("in/{name}"), "title": name, "text": text});
+        act(&all.server, &all.agent, "page.save", &ask).is(200);
+    }
+    let how = json!({"add_worked_out": {"name": "Kept", "how": kept("sum", &json!("w"))}});
+    all.change(&all.ana, SEED, &how).is(200);
+    let rows = |view: Value| -> Vec<String> {
+        let answer = all.server.post(&all.agent, "/v1/ask/rows", &json!({"in": "seeds", "view": view}));
+        let answer = answer.is(200).json();
+        let rows = answer["groups"][0]["rows"].as_array().cloned().unwrap_or_default();
+        rows.iter().map(|row| row["title"].as_str().unwrap().to_owned()).collect()
+    };
+    let view = |more: Value| {
+        let mut view = json!({"name": "All", "layout": "table"});
+        view.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        view
+    };
+    assert_eq!(rows(view(json!({"sort": {"field": "kept"}}))), ["bean", "corn", "ash"]);
+    assert_eq!(rows(view(json!({"sort": {"field": "kept", "down": true}}))), ["ash", "corn", "bean"]);
+    let more = json!({"only": [{"field": "kept", "test": "over", "value": "15"}]});
+    assert_eq!(rows(view(more)), ["ash", "corn"]);
 }
 
 /// What a sum over 10,000 pages costs, and one save in a kind with three approved checks and a long history.

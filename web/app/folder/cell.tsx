@@ -76,7 +76,10 @@ type CellOwn = { row: RowOf; column: Column; writes: boolean; onPut: Put; onEdit
 
 /** A value in a table. */
 export function Cell({ row, column, writes, onPut, onEdit }: CellOwn) {
-  return <OneValue title={row.title} value={held(row.fields, column.name) ?? null} column={column} writes={writes && row.opens && !column.worked_out} onPut={(was, now) => onPut(row, column, was, now)} onEdit={onEdit} />;
+  const mayWrite = writes && row.opens && !column.worked_out;
+  const value = <OneValue title={row.title} value={held(row.fields, column.name) ?? null} column={column} writes={mayWrite} onPut={(was, now) => onPut(row, column, was, now)} onEdit={onEdit} />;
+  // What nobody writes here has no button, which brings its own room.
+  return mayWrite ? value : <span className="told">{value}</span>;
 }
 
 type Own = {
@@ -122,7 +125,7 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
     return <Writing column={column} value={value} told={told} onSave={onPut} onEnd={end} />;
   }
   const set = (now: Held) => void onPut(value, now).then(told.over, (error: unknown) => told.tell(whyOf(error)));
-  const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}`;
+  const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}${column.unit && value ? ` ${column.unit}` : ""}`;
   const isTick = column.kind === "check" && (value === null || value === "true" || value === "false");
   // The list stands below the value, which stays where it is.
   const list = isOffered && isWriting && <Picking column={column} value={value} at={() => button.current} onSave={onPut} onClose={() => write(false)} />;

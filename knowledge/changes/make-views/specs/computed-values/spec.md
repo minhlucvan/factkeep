@@ -38,6 +38,16 @@ A property SHALL be able to have a formula of other properties of the same page,
 - **WHEN** somebody opens its page, or the page of its kind
 - **THEN** the page shows the value and both say where it comes from, with no field to type in. What the page itself says of it is not shown as the value, and an older version of the page shows none
 
+#### Scenario: Sorted and filtered
+- **GIVEN** a table of varieties with a worked-out number
+- **WHEN** somebody sorts it by that number, or asks for those above a limit
+- **THEN** the pages stand in the order of the numbers, and only those above the limit are there
+
+#### Scenario: Room for what is worked out
+- **WHEN** somebody opens the page of a variety or the table, on a wide screen or on a phone
+- **THEN** a value and its unit stand on one line, and where it comes from stands below
+- **AND** in the table it has the same room beside it as a value that was typed, and the unit stands once, above its column
+
 ### Requirement: Worked-out numbers are exact and keep their units
 A formula SHALL be worked out without rounding, and only `round` and what people read is rounded. It MUST never add or compare two units, and never convert one.
 

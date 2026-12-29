@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::frame::Tab;
+use super::parts::{READ, sized};
 use super::reading::document;
 use super::writing::can_be_read;
 
@@ -253,5 +254,84 @@ fn a_value_that_a_kind_does_not_take_says_why_and_can_be_closed() {
     let page = tab.get("/v1/page?key=seeds/krim");
     assert!(page["text"]["markdown"].as_str().unwrap().contains("germination: 96\n"), "{page}");
     assert_eq!(page["text"]["newest"], 2, "the refused ones left no version: {page}");
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
+/// Scenario: computed-values: Room for what is worked out
+#[test]
+#[ignore = "it needs a browser"]
+fn what_is_worked_out_has_its_room_on_a_page_and_in_a_table() {
+    let (mut tab, _) = Tab::in_a_new_space("Garden");
+    let beside = |place: &str, collection: &Value| json!({"key": format!("{place}/collection.views"), "artifact": {"_artifact": {"title": "Views", "body": {"json": collection}}}});
+    let sum = json!({"kind": {"key": "types/batch"}, "through": "v", "how": "sum", "field": "w"});
+    let seed = json!({"format": 4, "properties": [
+        {"id": "s", "name": "Stock", "field": "stock", "type": "number", "unit": "g"},
+        {"id": "g", "name": "Germination", "field": "germination", "type": "number", "unit": "%"},
+        {"id": "k", "name": "Kept", "field": "kept", "type": "number", "unit": "g", "from": sum},
+        {"id": "o", "name": "Good", "field": "good", "type": "number", "unit": "g", "formula": "{s} * {g} / 100"},
+    ]});
+    let batch = json!({"format": 2, "properties": [
+        {"id": "w", "name": "Weight", "field": "weight", "type": "number", "unit": "g"},
+        {"id": "v", "name": "Seed", "field": "seed", "type": "page", "to": {"key": "types/seed"}},
+    ]});
+    let gives = |kind: &str| json!({"format": 2, "gives": {"type": {"key": kind}}});
+    let pages = json!([
+        document("types/batch", "Batch", "What we keep.\n"),
+        beside("types/batch", &batch),
+        document("types/seed", "Seed", "What we grow.\n"),
+        beside("types/seed", &seed),
+        beside("seeds", &gives("types/seed")),
+        beside("batches", &gives("types/batch")),
+        document("seeds/bean", "Broad bean", "---\nstock: 200\ngermination: 90\n---\n\nNotes.\n"),
+        document("seeds/leek", "Winter leek", "---\nstock: 40\n---\n\nNotes.\n"),
+        document("batches/one", "Batch one", "---\nseed: \"[[seeds/bean]]\"\nweight: 150.5\n---\n"),
+        document("batches/two", "Batch two", "---\nseed: \"[[seeds/bean]]\"\n---\n"),
+    ]);
+    tab.post("/v1/team/push", &json!({"artifacts": pages}));
+    // For each worked-out value: its words, on how many lines they stand, and whether the rest stands below.
+    let values = "[...document.querySelectorAll('.prop .value > .fits')].map(({ parentElement: it }) => {
+        const words = document.createRange();
+        words.selectNodeContents(it.firstElementChild);
+        const lines = new Set([...words.getClientRects()].map(({ top }) => Math.round(top)));
+        return [it.firstElementChild.innerText.replaceAll('\\u00a0', ' '), lines.size, it.lastElementChild.getBoundingClientRect().top >= words.getBoundingClientRect().bottom - 1];
+    })";
+    for width in [1200, 375] {
+        sized(&mut tab.browser, width, 900);
+        for (page, kept, good) in [("bean", "150.5 g", "180 g"), ("leek", "0 g", "Germination is missing")] {
+            tab.go(
+                &format!("/pages/seeds/{page}"),
+                "document.querySelectorAll('.prop .value > .fits').length === 2",
+            );
+            assert_eq!(tab.run(values), json!([[kept, 1, true], [good, 1, true]]), "{page} at {width}");
+            assert_eq!(tab.run(READ)["wrong"], json!([]), "{page} at {width}");
+        }
+        let stock = "document.querySelector('.prop button[aria-label=\"Stock of Winter leek: 40 g\"]').innerText.replace('\\u00a0', ' ')";
+        assert_eq!(tab.run(stock), "40 g");
+
+        tab.go("/pages/seeds", "document.querySelectorAll('.grid2 td.num').length === 8");
+        // How far each number stands from the line beside it.
+        let room = "[...new Set([...document.querySelectorAll('.grid2 td.num')].filter((it) => it.innerText.trim()).map((it) => {
+            const words = document.createRange();
+            words.selectNodeContents(it.querySelector('.told, button') ?? it);
+            return Math.round(it.getBoundingClientRect().right - it.clientLeft - words.getBoundingClientRect().right);
+        }))]";
+        let room = tab.run(room);
+        let room: Vec<i64> = room.as_array().unwrap().iter().map(|one| one.as_i64().unwrap()).collect();
+        assert!(room.iter().all(|one| (8..=11).contains(one)), "{room:?} at {width}");
+        // The numbers of a row stand on one line, typed or not.
+        let level = "[...document.querySelectorAll('.grid2 tbody tr')].map((row) => new Set([...row.querySelectorAll('td.num')].filter((it) => it.innerText.trim()).map((it) => {
+            const words = document.createRange();
+            words.selectNodeContents(it.querySelector('.told, button') ?? it);
+            return Math.round(words.getBoundingClientRect().top);
+        })).size)";
+        assert_eq!(tab.run(level), json!([1, 1]), "at {width}");
+        let heads = "[...document.querySelectorAll('.grid2 thead th.num, .grid2 thead th')].map((it) => it.innerText.trim().replace(/\\s+/g, ' ')).filter((it) => /Kept|Germination/.test(it)).sort()";
+        assert_eq!(tab.run(heads), json!(["Germination %", "Kept g"]));
+        assert_eq!(tab.run(READ)["wrong"], json!([]), "the table at {width}");
+        assert_eq!(
+            tab.run("[innerWidth, document.documentElement.scrollWidth <= innerWidth]"),
+            json!([width, true])
+        );
+    }
     assert_eq!(tab.run("window.broken"), json!([]));
 }

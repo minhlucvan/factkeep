@@ -100,9 +100,18 @@ test("a worked-out value stands there with where it comes from, and nobody can t
   const row = (worked: OneProperty["worked"]) => shown(<Properties page={page([{ name: "kept", called: "Kept", held: "5000", has, ...(worked && { worked }) }])} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
   const html = row({ value: "450", unit: "g", left_out: [{ name: "Weight", empty: 2, unread: 1 }] });
   expect(plain(html)).toContain(`Kept 450 g Worked out: ${says}. Without 2 pages that have no Weight, and 1 page where it cannot be read.`);
-  expect(html.split('class="value"')[1], "there is nothing to press").not.toMatch(/^[^]*?<(button|input)[^]*?<\/span><\/div>/);
+  expect(html).toContain("450\u00a0g");
+  expect(html.split('class="value worked"')[1], "there is nothing to press").not.toMatch(/^[^]*?<(button|input)[^]*?<\/span><\/div>/);
   expect(plain(html), "what the page itself says does not count").not.toContain("5000");
   expect(plain(row({ why: "Weight is missing" }))).toContain(`Kept Weight is missing Worked out: ${says}.`);
   expect(plain(row({ value: "33.3", unit: "g", rounded: true }))).toContain("33.3 g Worked out: " + says + ". It is rounded.");
   expect(plain(row(undefined)), "an older version of the page").toContain(`Kept Worked out: ${says}.`);
+});
+
+test("a number that somebody typed has its unit too", () => {
+  const has: KindProperty = { id: "s", name: "Stock", field: "stock", type: "number", unit: "g" };
+  const html = (held: string | null) => shown(<Properties page={page([{ name: "stock", called: "Stock", held, has }])} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+  expect(html("200"), "the end of a line never parts them").toContain("200\u00a0g");
+  expect(html("200")).toContain(": 200 g\"");
+  expect(plain(html(null))).not.toContain("g ");
 });

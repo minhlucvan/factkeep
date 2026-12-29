@@ -76,7 +76,7 @@ test("a check that was changed after its yes says which one holds", () => {
 });
 
 test("a worked-out property says how its values are made", () => {
-  expect(comesFrom(has({ type: "number", unit: "g", says: "Stock * Germination" }))).toBe("Worked out: Stock * Germination · in g");
+  expect(comesFrom(has({ type: "number", unit: "g", says: "Stock * Germination" }))).toBe("Worked out: Stock * Germination · in\u00a0g");
   expect(comesFrom(has({ says: "Ends > Begins" }))).toBe("Worked out: Ends > Begins");
   expect(comesFrom(has({}))).toBeUndefined();
 });

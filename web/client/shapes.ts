@@ -736,7 +736,7 @@ export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; hel
 /** What the values of a property are. */
 export type Kind = "words" | "number" | "date" | "check" | "choice" | "many" | "page" | "status" | "date_time" | "who" | "file";
 /** A property in a collection. `name` is its word in the pages, and `called` what people call it. */
-export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number; worked_out?: true };
+export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number; unit?: string; worked_out?: true };
 /** Who approved a page. `look` says that something changed since. */
 export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
 /** A page in a collection. `both` has the properties for which it has two words that say different things. */

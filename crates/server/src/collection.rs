@@ -310,6 +310,9 @@ pub(crate) struct ColumnShown {
     /// How many pages have a value that is not of this kind.
     #[serde(skip_serializing_if = "is_none_unfit")]
     unfit: usize,
+    /// The unit of its numbers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unit: Option<String>,
     /// Whether its values are worked out, so that nobody writes them.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     worked_out: bool,
@@ -758,6 +761,7 @@ impl<'a> Shown<'a> {
             values: values.clone(),
             choices: property.choices.iter().filter(|one| !one.removed).cloned().collect(),
             unfit: *unfit,
+            unit: property.unit.clone(),
             worked_out: property.is_worked_out(),
         };
         self.seen.iter().enumerate().map(told).collect()
