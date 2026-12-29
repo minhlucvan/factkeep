@@ -91,7 +91,10 @@ export const triedOf = (says: unknown, days: number, at: string): string => `/v1
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** A day that is over, such as `2026-12-28`. */
-export const pastDay = (day: string): string => `/v1/today/past?${new URLSearchParams({ day })}`;
+export const ALIKE = "/v1/today/alike";
+/** How many minutes the clock here is ahead of that of the server, which counts in UTC. */
+export const minutesAhead = (now: Date): number => -now.getTimezoneOffset() || 0;
+export const pastDay = (day: string, offset: number): string => `/v1/today/past?${new URLSearchParams({ day, offset: String(offset) })}`;
 /** One part of the journal. `after` is where the part before it ends. */
 export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
 /** What a person pastes to start this agent. */

@@ -1,4 +1,4 @@
-import type { AgentAsks, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
@@ -6,29 +6,46 @@ import type { Both, DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, or a step of work that is theirs. */
-export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe });
+export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe });
 
 const byAge = (one: OneThing, other: OneThing) => Date.parse(other.at) - Date.parse(one.at);
 
+/** The pages that a yes to this one is for. */
+export const yesesOf = (thing: OneThing): readonly PageAt[] => (thing.is === "yes" ? [thing.one] : thing.is === "alike" ? thing.one.of : []);
+/** How many it counts for. The server counts each page. */
+export const countOf = (things: readonly OneThing[]): number => things.reduce((sum, thing) => sum + (thing.is === "alike" ? thing.one.of.length : 1), 0);
+
+/** Puts small changes of one kind by one agent into one row, in the place of the newest of them. What the list does not
+ * have (yet, or any more) is in no group, and one alone is none. The versions are in the name of the group, so a newer one
+ * of any of them makes another group, and nobody says yes to what they did not see. */
+export function together(rest: readonly OneThing[], groups: readonly Alike[]): OneThing[] {
+  const waits = new Set(rest.flatMap((thing) => (thing.is === "yes" ? [`${thing.one.key}@${thing.one.version}`] : [])));
+  const nameOf = ({ key, version }: PageAt) => `${key}@${version}`;
+  const all = groups.map((group) => ({ ...group, of: group.of.filter((one) => waits.has(nameOf(one))) })).filter(({ of }) => of.length > 1);
+  const inOne = new Set(all.flatMap(({ of }) => of.map(nameOf)));
+  const newest = (of: Alike["of"]) => of.map(({ at }) => at).reduce((one, other) => (Date.parse(one) > Date.parse(other) ? one : other));
+  return [...rest.filter((thing) => thing.is !== "yes" || !inOne.has(nameOf(thing.one))), ...all.map((one): OneThing => ({ id: `alike ${one.of.map(nameOf).join(" ")}`, at: newest(one.of), is: "alike", one }))];
+}
+
 /** All that waits, in the order in which one goes through it: first what is unusual, then what holds up an agent, and then
  * the rest, the last one first. */
-export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides)): OneThing[] {
+export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
   const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, tag: "Waits for your answer", is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
-  return [odd, asks, rest].flatMap((part) => part.toSorted(byAge));
+  return [odd, asks, together(rest, groups)].flatMap((part) => part.toSorted(byAge));
 }
 
 /** The results to look at again, without those that wait for a yes anyway: a yes or a no there settles the doubt too. */
 export const doubtsBeside = (doubted: readonly Doubt[], things: readonly OneThing[]): Doubt[] =>
-  doubted.filter(({ key, version }) => !things.some((thing) => thing.is === "yes" && thing.one.key === key && thing.one.version === version));
+  doubted.filter(({ key, version }) => !things.some((thing) => yesesOf(thing).some((one) => one.key === key && one.version === version)));
 
 /** What an agent learned at its work is no value, and all of that is read on a page of its own. */
 const isTip = (key: string): boolean => /(^|\/)tips\/[^/]+$/.test(key);
 
 /** The values that nobody said yes or no to, without those that stand above for another reason. */
 export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number; tips: number } {
-  const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => (thing.is === "yes" ? [thing.one.key] : []))]);
+  const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => yesesOf(thing).map(({ key }) => key))]);
   const all = person?.facts ?? [];
   const tips = all.filter(({ key }) => isTip(key) && !above.has(key)).length;
   const list = all.filter(({ key }) => !above.has(key) && !isTip(key));
@@ -94,8 +111,11 @@ export function pastRows({ decided, finished, without, day }: Pick<PastDay, "dec
   };
 }
 
-/** The tasks of this person that end on a day. */
-export const tasksOn = ({ this_week, later }: Pick<MyTasks, "this_week" | "later">, day: string): TaskLine[] => [...this_week, ...later].filter(({ until }) => until === day);
+/** Whether this person took the task for that day, which is theirs alone. */
+export const isTakenFor = ({ days = [] }: Pick<MyTasks, "days">, task: string, day: string): boolean => days.some((one) => one.task === task && one.day === day);
+/** The tasks of this person that end on a day, and those that they took for it. */
+export const tasksOn = (mine: Pick<MyTasks, "this_week" | "later" | "days">, day: string): TaskLine[] =>
+  [...mine.this_week, ...mine.later].filter(({ key, until }) => until === day || isTakenFor(mine, key, day));
 
 /** What this person did today. The server names what is done for longer than that. */
 export const doneToday = (done: readonly TaskLine[], now: Date): TaskLine[] => done.filter(({ changed_at }) => new Date(changed_at).toDateString() === now.toDateString());

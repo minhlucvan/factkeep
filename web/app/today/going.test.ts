@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 
-import type { PastDay, Today, Undecided } from "../../client/shapes.ts";
+import type { Alike, PastDay, Today, Undecided } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice } from "./going.ts";
+import { asksOf, waitsForMe } from "../waits.ts";
+import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -23,6 +24,33 @@ test("what is unusual and what holds up others stands first, then the rest by it
 
 test("whoever may not say yes sees nothing that waits for one", () => {
   expect(allThatWaits(day, false).map(({ id }) => id)).toEqual(["sys/tasks/1"]);
+});
+
+/// Scenario: web-frame: Small changes with a tick each
+test("small changes of one kind are one thing, and only with what still waits in the version that was shown", () => {
+  const counts = [yes("sencha", "2026-12-29T05:00:00Z"), yes("assam", "2026-12-29T09:00:00Z"), yes("mao", "2026-12-29T03:00:00Z")];
+  const waits = { ...day, yes: few(...counts, yes("old", "2026-12-29T04:00:00Z")) } as unknown as Today;
+  const group = (...of: object[]) => [{ by: "agents/stock", properties: ["Stock"], of }] as unknown as Alike[];
+  const all = allThatWaits(waits, true, undefined, group(...counts));
+  // It stands where the newest of them would.
+  expect(all.map(({ is, id }) => (is === "alike" ? is : id))).toEqual(["odd", "sys/tasks/1", "alike", "old"]);
+  expect(countOf(all)).toBe(6);
+  // One that has a newer version, or that somebody decided on, is in no group, and one alone is no group.
+  const newer = group({ ...counts[0], version: 3 }, ...counts.slice(1));
+  expect(allThatWaits(waits, true, undefined, newer).filter(({ is }) => is === "yes").map(({ id }) => id)).toEqual(["odd", "sencha", "old"]);
+  expect(allThatWaits(waits, true, undefined, group(counts[0] ?? {}, { ...counts[1], key: "gone" })).some(({ is }) => is === "alike")).toBe(false);
+  // With another version the group is another one, so nobody goes on with what they did not see.
+  expect(all[2]?.id).toBe("alike sencha@2 assam@2 mao@2");
+  // They are in no other line of Today either.
+  expect(doubtsBeside([{ key: "mao", version: 2, because: { key: "prices/tips/ask", version: 1 } }], all)).toEqual([]);
+});
+
+/// Scenario: web-frame: What waits for an answer
+test("words that name this person and pages that an agent would make are in the number too", () => {
+  const more = { ...day, mentions: [{}], mentions_total: 3, briefs: [{}] } as unknown as Today;
+  expect(asksOf(more)).toBe(4);
+  expect(waitsForMe(more, true)).toBe(waitsForMe(day, true) + 4);
+  expect(asksOf({})).toBe(0);
 });
 
 /// Scenario: web-frame: A result in doubt comes back
@@ -68,6 +96,13 @@ test("the line of days begins today, and each knows the tasks that end on it", (
   expect(days[0]).toMatchObject({ short: "Tue", number: "29", long: "Tuesday 29 December" });
   const task = (key: string, until?: string) => ({ key, until }) as never;
   expect(tasksOn({ this_week: [task("1", "2026-12-31")], later: [task("2"), task("3", "2027-01-04")] }, "2026-12-31").map(({ key }) => key)).toEqual(["1"]);
+});
+
+/// Scenario: web-frame: A task for today
+test("a task that this person took for a day stands on that day, and keeps its own last day", () => {
+  const task = (key: string, until?: string) => ({ key, until }) as never;
+  const mine = { this_week: [task("1", "2026-12-31")], later: [task("2")], days: [{ task: "1", day: "2026-12-29" }, { task: "2", day: "2026-12-30" }] };
+  expect(["2026-12-29", "2026-12-30", "2026-12-31"].map((day) => tasksOn(mine, day).map(({ key }) => key))).toEqual([["1"], ["2"], ["1"]]);
 });
 
 test("of what is done, only that of today stands in the day", () => {

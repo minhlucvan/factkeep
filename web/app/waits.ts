@@ -7,5 +7,8 @@ export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | W
   return { list, total: both.reduce((sum, { total }) => sum + total, 0), complete: both.every(({ complete }) => complete) };
 }
 
+/** What waits for an answer and not for a yes: words that name this person, and the pages that an agent would make. */
+export const asksOf = ({ mentions = [], mentions_total = mentions.length, briefs = [] }: Pick<Today, "mentions" | "mentions_total" | "briefs">): number => mentions_total + briefs.length;
+
 /** How many things wait for this person. The number at the side is the one that Today shows. */
-export const waitsForMe = (day: Today, decides: boolean): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0);
+export const waitsForMe = (day: Today, decides: boolean): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0) + asksOf(day);

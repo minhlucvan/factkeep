@@ -157,7 +157,17 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 #### Scenario: A task for today
 - **GIVEN** a task of this person that comes up later
 - **WHEN** they choose to do it today
-- **THEN** it stands in their day, and a press on "Not today" puts it back among what comes up
+- **THEN** it stands in their day, a press on "Not today" puts it back among what comes up, and the last day of the task stays as it was for everyone
+
+#### Scenario: Small changes with a tick each
+- **GIVEN** three pages in which one agent changed only the same property
+- **WHEN** a person goes through what waits
+- **THEN** the three stand in one place with what each of them changes, each can be left out, and the yes counts only for those that are ticked, each for the version that was shown
+
+#### Scenario: What waits for an answer
+- **GIVEN** a comment that names this person, and pages that an agent would make for them
+- **WHEN** they look at Today
+- **THEN** both stand among what waits and in its number, one leads to the page, and the other opens the window that says which pages these are
 
 ### Requirement: Tasks that people can read and move
 The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.

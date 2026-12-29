@@ -2125,7 +2125,7 @@ async function attacks(step) {
   };
   const views = ["table", "board", "gallery", "list", "calendar"].map((layout) => `/pages/notes?view=${encodeURIComponent(`${layout} ${short}`)}`);
   const wrote = [`/pages/${evil}`, `/pages/${evil}?v=1`, `/pages/notes/shop`, "/pages/notes", ...views, `/pages?find=onerror`, `/w/${evil}`, `/w/${evil}?since=1`, `/w/${evil}?since=1&side=1`, `/w/notes/shop?since=1`, `/w/${draft}`, addressOf(task), addressOf(question), "/", "/today", "/journal", "/journal?by=agents%2Fwriter", "/artifacts", "/people", "/start", "/agents/constructor", "/w/agents/constructor", "/w/sys/folders/shop"];
-  for (const path of wrote) await step(`what others wrote stays words in ${path.slice(0, 60)}`, () => look(path, !["/people", "/start", "/journal?by=agents%2Fwriter"].includes(path)));
+  for (const path of wrote) await step(`what others wrote stays words in ${path.slice(0, 60)}`, () => look(path, !["/people", "/start", "/journal?by=agents%2Fwriter", "/artifacts"].includes(path)));
   const typed = encodeURIComponent(bad);
   for (const path of [`/pages/${evil}#${typed}`, `/pages/${evil}#<img src=x onerror=${run}>`, `/pages/${evil}#%`, `/pages/${evil}#__proto__`, `/pages/${evil}#main`, `/pages/${evil}?v=${typed}`, `/pages/${typed}`, `/pages/constructor`, `/pages?find=${typed}`, `/pages/notes?view=${typed}`, `/pages/notes?month=${typed}`, `/w/${typed}`, `/w/${evil}?since=${typed}`, `/w/${evil}?side=${typed}&v=${typed}`, `/t/${typed}`, `/agents/${typed}`, `/journal?by=${typed}`, `/start?agent=${typed}#${typed}`, `/s/${typed}/pages`, `/pages/%2F%2F${address}/x`])
     await step(`an address that someone sends does nothing: ${path.slice(0, 60)}`, async () => {
