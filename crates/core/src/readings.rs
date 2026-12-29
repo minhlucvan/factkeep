@@ -205,6 +205,7 @@ pub fn since_a_yes(approved: &[Property], newest: &[Property]) -> New {
                 && !one.removed
                 && one.called() == property.called()
                 && (one.kind, &one.unit) == (property.kind, &property.unit)
+                && (&one.formula, &one.from) == (&property.formula, &property.from)
                 && words(one) == words(property)
         });
         let Some(old) = old else {

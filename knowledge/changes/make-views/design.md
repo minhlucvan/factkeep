@@ -134,13 +134,217 @@ formula = "Stock * Germination / 100"
 unit = "g"
 ```
 
-- A formula has names, numbers, `+ - * /`, brackets, `round`, `min`, `max` and `if … then … else`. No loops, no text magic. It always ends.
+- **A formula has** names, numbers, days, words in quotes, `yes` and `no`, `+ - * /`, brackets, `= != < <= > >=`, `and`, `or`, `not`, `if … then … else`, and `round`, `min`, `max`, `empty`, `hours`, `minutes`. No loops, no text magic. It always ends.
 - **It is never written into the page.** It is worked out when it is asked for, and the index keeps a copy. So nothing old can be left standing, and no version is made by it.
 - **An empty value is not zero.** If a part is missing, the result is empty and says what is missing.
 - It may use another worked-out property, but never in a circle.
 - A past view works it out from the values of that day.
 
+The five companies below settled the rest.
+
+### Five companies, written before the code
+
+All are invented. The test `five_companies` in `crates/core/src/formula/tests.rs` works out each formula and each check here.
+
+**1. A tea shop.** A Sale leads to a Product.
+
+```toml
+# types/product
+[property.Sold]
+from = { kind = "sale", through = "Product", how = "sum", field = "Count", only = [{ property = "State", test = "is", value = "Sent" }] }
+[property.Left]
+formula = "Delivered - Sold"
+[property.Margin]
+formula = "round((Price - Cost) / Price * 100, 1)"
+unit = "%"
+
+[[check]]
+words = "The price is not below the cost."
+holds = "Price >= Cost"
+```
+
+**2. An agency.** Hours and an Invoice lead to a Project.
+
+```toml
+# types/hours
+[property.Amount]
+formula = "Time * Rate"                 # h times EUR/h is EUR
+# types/project
+[property.Used]
+from = { kind = "hours", through = "Project", how = "sum", field = "Amount" }
+[property.Budget left]
+formula = "Budget - Used"
+# types/invoice
+[property.Due]
+formula = "Sent on + 30"
+
+[[check]]                               # of an invoice
+words = "Whoever asks for the money does not approve it."
+holds = "Approved by != Asked by"
+```
+
+**3. A clinic desk.** A Visit leads to a Patient.
+
+```toml
+# types/visit
+[property.Length]
+formula = "minutes(Ends - Begins)"
+# types/patient
+[property.Last visit]
+from = { kind = "visit", through = "Patient", how = "largest", field = "Begins", only = [{ property = "State", test = "is", value = "Took place" }] }
+[property.Next check]
+formula = "Last visit + Weeks between * 7"
+
+[[check]]                               # of a visit
+words = "A visit ends after it begins."
+holds = "Ends > Begins"
+[[check]]
+words = "A visit that took place says who was the doctor."
+holds = "State != \"Took place\" or not empty(Doctor)"
+```
+
+**4. A workshop for furniture.** A Part leads to an Order.
+
+```toml
+# types/part
+[property.Cost]
+formula = "Count * Price"
+# types/order
+[property.Parts]
+from = { kind = "part", through = "Order", how = "sum", field = "Cost" }
+[property.Total]
+formula = "round((Parts + Work * Rate) * (100 + Tax) / 100, 2)"
+
+[[check]]                               # of an order
+words = "The day of delivery is not before the order."
+holds = "Delivery >= Ordered"
+```
+
+**5. A small software team.** A Bug and an Outage lead to a Service.
+
+```toml
+# types/outage
+[property.Lasted]
+formula = "hours(Over - Began)"
+# types/service
+[property.Open bugs]
+from = { kind = "bug", through = "Service", how = "count", only = [{ property = "State", test = "is_not", value = "Done" }] }
+[property.Down]
+from = { kind = "outage", through = "Service", how = "sum", field = "Lasted" }
+[property.Health]
+formula = "if Down > Promised or Open bugs > 10 then \"Look at it\" else \"Good\""
+
+[[check]]                               # of a bug
+words = "A bug that is done names the release."
+holds = "State != \"Done\" or not empty(Release)"
+```
+
+### What changed because of them
+
+| Needed by | The plan could not | Now |
+| --- | --- | --- |
+| Agency, clinic, workshop, software team | Reckon with days, though the first example of a check does | A day minus a day is a number of days, and a day plus a number is a day. With times it is exact to the minute, and `hours` and `minutes` turn it into a number of them |
+| Shop, clinic, software team | Add up only some of the pages | `from` has `only`, with the conditions of a table |
+| Clinic, software team | Say "if this, then that must be there" | Words in quotes, `=`, `and`, `or`, `not` and `empty(…)` |
+| Agency | Ask that two people are not the same | `=` and `!=` also for people, see below |
+| Agency, workshop | Say what a unit times a unit is | See below |
+
+**No formula needs a script.** Each of the five has what it needs with these changes.
+
+### What cannot be said, and what one does instead
+
+| Cannot be said | Who would like it | Instead, and why |
+| --- | --- | --- |
+| A value of the page that this one leads to, such as `Product.Price` | Shop, agency, workshop | The price stands on the sale, as it was agreed. A price that is looked up would change every old invoice on the day of a new price list. If a team wants it for something that is no price, this is the first thing to add |
+| Today, such as "late" | Agency, clinic, workshop | A view asks for the days before today, and a rule waits for a day. A value that changes at midnight, though nobody wrote, has no change that caused it, and the kept copy would be wrong |
+| A check over other pages, such as "never sell more than there is" | Shop | A rule: "When Left falls below 0, make a task". Two people can sell at the same time, so a refusal would promise what it cannot hold |
+| A sum over parts that have parts themselves | Workshop | A sum for each level. The property would use itself, and we refuse that as a circle |
+| Holidays and working days, money of two countries | Clinic, agency | Not with a formula. A rate of exchange stands on the page, with its day |
+
+### Numbers, units, and what is missing
+
+- **Numbers are fractions of whole numbers,** so `1 / 3 * 3` is 1. Only what people read is rounded, to at most 10 places, and it says so. `round` goes away from zero at a half, as invoices do. A number with more than about 38 digits gives an empty value with the reason, and never a wrong one.
+- **Before it is added to other pages, a value gets at most 18 places.** Thousands of fractions such as a margin have no common one that a program could hold. The sum says that it did so. Of 10,000 rows it can be wrong by at most 0.000000000000005, which is far behind the 10 places that people see. A value that ends within 18 places, such as every price, is added as it is.
+- **`+`, `-`, comparing, `min`, `max` and the two sides of an `if` need the same unit.** A number written in the formula takes the unit of the other side. `*` and `/` work out the unit: h times EUR/h is EUR. `%` counts as no unit once it is multiplied or divided. Nothing is converted: g and kg are two units, and the answer names both.
+- **The unit of the formula is the one that counts.** If the property has none, it takes that of the formula. If it has another, the formula is refused when it is written: a percent is no kg, and `Pieces * 12` is no weight before one of its properties is in g. Two exceptions, because nothing can be wrong there: a part of something, such as EUR by EUR, may be given in percent, and a formula of numbers alone may have any unit.
+- **A sum over no pages is 0,** because nothing was sold. **A sum over pages of which none has a value is empty.** If some have none, the sum says how many have nothing and how many have something that cannot be read, and so does each value that is worked out from it. Smallest, largest and average of no pages are empty.
+- **Times with a zone,** such as `2026-02-06T14:30:00Z`, are compared as moments. If only one of two says its zone, there is no answer, with this reason. The day of a time is the one that is written there.
+
+### Two people on one side
+
+| Approved by | Asked by | `=` | `!=` |
+| --- | --- | --- | --- |
+| Ana | Ben | no | yes |
+| Ana | Ana | yes | no |
+| Ana, Ben | Ben, Ana | yes | no |
+| **Ana, Ben** | **Ana** | **no** | **no** |
+| nobody | Ana | empty | empty |
+
+- **`!=` means that nobody stands on both sides.** Else Ana could approve what she asked for, as long as Ben stands beside her.
+- **`=` means exactly the same people.** So `not (Approved by = Asked by)` is something else than `!=`, and whoever wants two pairs of eyes writes `!=`.
+- **With an empty side, or a word that is no person, there is no answer,** neither yes nor no. A check then refuses nothing, and never says that it holds. "Needed" on both properties closes that.
+
+### Checks
+
+- **A check with something missing refuses nothing.** Who wants the value to be there says so with "needed", or with `empty`.
+- **A check names only what stands on its own page,** and no sum over other pages. Else a write to one page could break another.
+
+### How it is stored
+
+- **By ids.** A formula is written with the names that people see. Stored, each name is the id of its property in braces, as in `{p-1} * {p-2} / 100`, so it goes on after a new name. A name with a sign or a word of the formula in it stands in square brackets: `[Cost/h]`, `[Time and place]`.
+- **With its kind and its unit.** A worked-out property says both, as every other one does. So a table, a view and a rule need to know nothing of formulas.
+- **One function decides:** `settled` in `crates/core` gets the kind and all others as they will stand, and gives what to store, or one sentence that says what cannot be. It finds circles through other pages too, such as a Total that adds up the Total of the pages below it.
+- **A change that another kind cannot follow is refused.** Whoever turns Weight from g into kg changes the sum of it in the same write.
+- **In a format of its own.** A program of 0.2 would let people write such a value by hand, so it says "update" instead. Kinds without any stay readable for it.
+- **What stood in a page before its property got a formula** stays there, and never counts.
+
+### A yes for a check
+
+- **An agent may add a check, and it waits for a yes,** as a rule does. Else an agent could keep a team from writing. Only a person changes one or takes it away.
+- **The yes ends** when the check says something else, or when a property that it asks does: another formula, unit, field or kind, also two steps away.
+- **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
+
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
+
+## Each only once
+
+**Only on paper. No task builds this yet.** The number of an invoice should stand on one invoice only. Today `only_one` gives a hint and refuses nothing. In a folder it stays a hint. In a kind it would refuse, from a person's yes on, as a check does.
+
+**Which page has a number.** A page that stands in its place has the one of its newest version, and until the next yes also the one of its approved version. Else somebody could take INV-7 while a change of it to INV-8 still waits, and a refusal of that change would give two pages with INV-7. Numbers are compared as numbers, so 7 and 7.0 are one, and words as they are. An empty value takes nothing.
+
+| Case | What happens |
+| --- | --- |
+| **Two people write INV-7 at the same moment** | The first one that is stored has it. The second is refused, nothing of that write is stored, and what they wrote stays in the form. The answer names the other page |
+| **One write brings the same number twice** | All of it is refused |
+| **A draft or a suggestion waits** | It takes no number, or an agent could block them all. It gets a hint if the number is taken. The yes asks again and takes it in the same commit. Of two that wait with INV-7, the second yes is refused with the name of the first page, and the draft goes on waiting |
+| **A page goes into the trash** | Its number is free |
+| **It comes back, and the number is taken** | It stays in the trash. The answer names the other page. A person gives that one another number, or this one in the same step as it comes back |
+| **An older version is put back** | It is asked like any other write |
+| **Pages had the same number before the rule** | They stay, and the kind lists them. Only a write that brings or changes the number is refused |
+
+### A page that the writer may not see
+
+**A write is refused only because of a page that the writer may see.** If only a closed page has the number, the write is stored as if there were none. Any other answer tells of the page, also "choose another number" without a name: whoever tries INV-1 to INV-999 would then know each closed invoice.
+
+- **So with closed places the promise is smaller:** nobody finds two pages with one number among those that they may see *and* could have seen when they wrote. Two pages can have one number across a wall.
+- **Whoever may see both is told,** in Today and on both pages. If nobody may, nobody is told. The writer hears nothing, now or later, for that would tell them too.
+- **The setting says this always,** not only if there are closed pages: "Pages in places that a writer cannot open are not compared." Who needs a number without a gap or a double keeps all invoices where everybody who writes one can read them.
+- **The way there tells nothing either:** the same reads are done in both cases, the key of a conflict inside never goes out, and no log for the writer names it.
+- **A yes goes by the same rule,** with the rights of whoever gives it. A mandate has those of whoever gave the mandate, and its answer to an agent names no page that the agent may not see.
+
+### How two at one moment are kept apart
+
+Two new pages have two addresses, so the versions that their authors saw do not clash. The index follows later, so it cannot decide.
+
+- **Each number that is taken has a small fact of its own,** at an address made from the kind, the property and the value. It holds the ids of the pages that have it. The commit that writes the page writes this fact too, and says which version of it was seen. The store lets one of two such commits through, as it does for a page today. So this works over every storage, without a new call in the store.
+- **On a conflict the server reads again and decides again.** Only then it refuses, or stores a second id there if the first page is closed to the writer.
+- **A number that is given up** gets a version without that page. Nothing is deleted.
+- **Only the server reads these facts.** Their addresses can be guessed from a number, so no list, search, export or error may have them.
+- **They can be made again from the pages,** if a program wrote past them.
+
+Rejected: a lock in the server, because two programs can use one store. Rejected: a rule in the store, because it knows no kinds. Rejected: one fact for all numbers of a kind, because then all writes of invoices wait for each other.
+
+**Not decided, and for the owner:** whether a double across a wall is acceptable. The other way is to refuse and so tell that the number is taken, as most databases do. A number that Factkeep gives itself is another feature, and its gaps tell of closed pages too.
 
 ## Rights
 

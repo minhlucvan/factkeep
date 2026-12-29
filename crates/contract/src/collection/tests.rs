@@ -86,9 +86,9 @@ fn an_earlier_program_refuses_the_second_format() {
     assert_eq!(Views::read(&stored(second_format())), None);
     assert!(Views::read(&stored(first_format())).is_some());
     // The program of today does the same with one that comes after it.
-    for newer in [json!({"format": 4, "properties": [], "views": []}), json!({"format": 4, "new": 1})] {
+    for newer in [json!({"format": 5, "properties": [], "views": []}), json!({"format": 5, "new": 1})] {
         let refused = Collection::read(&stored(newer)).unwrap().unwrap_err().to_string();
-        assert!(refused.contains("format 4") && refused.contains("update"), "{refused}");
+        assert!(refused.contains("format 5") && refused.contains("update"), "{refused}");
     }
     for odd in [
         json!({"format": 0, "views": []}),
@@ -398,4 +398,61 @@ fn only_what_a_kind_adds_needs_the_third_format() {
     });
     assert_eq!(json!(read(does.clone())), does);
     assert_eq!(read(does).needs(), 3);
+}
+
+/// Scenario: computed-values: A program of before meets a worked-out value
+#[test]
+fn what_is_worked_out_needs_the_fourth_format() {
+    let all = json!({
+        "format": 4,
+        "properties": [
+            {"id": "p-1", "field": "stock", "type": "number", "unit": "g"},
+            {"id": "p-2", "field": "good", "type": "number", "unit": "g", "formula": "{p-1} / 2"},
+            {"id": "p-3", "field": "kept", "type": "number", "from": {"kind": {"key": "types/batch"}, "through": "b-1",
+                "how": "sum", "field": "b-2", "only": {"property": "b-3", "test": "is", "value": "Sent"}}},
+        ],
+        "kind": {"checks": [{"id": "c-1", "words": "There is some.", "holds": "{p-1} > 0"}]},
+    });
+    let read = read(all.clone());
+    assert_eq!(json!(read), all);
+    assert_eq!((read.needs(), read.clash(), read.kind.problem()), (4, None, None));
+    let mut none = read.clone();
+    none.properties.truncate(1);
+    assert_eq!(none.needs(), 4, "an earlier program would not ask the check");
+    none.kind.checks.clear();
+    assert_eq!(none.needs(), 2);
+
+    let clash = |change: &dyn Fn(&mut Collection)| {
+        let mut all = read.clone();
+        change(&mut all);
+        all.clash().or_else(|| all.kind.problem()).unwrap_or_default()
+    };
+    for (says, change) in [
+        (
+            "choose one of them",
+            &(|all: &mut Collection| all.properties[2].formula = Some("1".into()))
+                as &dyn Fn(&mut Collection),
+        ),
+        ("write a check instead", &|all| all.properties[1].needed = true),
+        ("write a check instead", &|all| all.properties[1].max = Some(3.into())),
+        ("this is none", &|all| {
+            all.properties[2].from.as_mut().unwrap().kind.key = Key::parse("batch").unwrap()
+        }),
+        ("for a count of the pages name none", &|all| all.properties[2].from.as_mut().unwrap().field = None),
+        ("for a count of the pages name none", &|all| {
+            all.properties[2].from.as_mut().unwrap().how = AddUp::Count
+        }),
+        ("empty group", &|all| {
+            all.properties[2].from.as_mut().unwrap().only = Some(Condition::All(Vec::new()))
+        }),
+        ("there twice", &|all| all.kind.checks.push(all.kind.checks[0].clone())),
+        ("has a formula", &|all| all.kind.checks[0].holds = " ".into()),
+        ("has a formula", &|all| all.kind.checks[0].words = String::new()),
+    ] {
+        let found = clash(change);
+        assert!(found.contains(says), "{says}: {found}");
+    }
+    let mut removed = read.clone();
+    removed.properties[1] = Property { needed: true, removed: true, ..removed.properties[1].clone() };
+    assert_eq!(removed.clash(), None);
 }
