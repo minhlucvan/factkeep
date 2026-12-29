@@ -130,6 +130,15 @@ After that run, the reader of `page` found two things that the old steps had hel
 means, "Yes means that people and agents can rely on this text as it stands here", and a draft on its own page shows its title once. The
 walk holds both again. These last steps were written without a build, so they have not run yet.
 
+**The side waits for its pages.** Red first, with a server that answers 503 `behind`:
+
+```text
+AssertionError: expected '<ul></ul>' to contain 'Opening your pages…'
+```
+
+Now a quiet line says so, and after five seconds it has the sentence of the server. Only a space without pages says "There are no pages
+yet." It has web tests, and was not looked at in a browser with a server that prepares its lists.
+
 ## Not run
 
 - `cargo xtask verify` as a whole, and the walks of others.

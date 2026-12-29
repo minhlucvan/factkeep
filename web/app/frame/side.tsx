@@ -16,6 +16,7 @@ import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
 import { addressOf, Company, hereOf, Places, useRowMenu } from "./places.tsx";
+import { canPass, WaitsAtSide } from "./waiting.tsx";
 
 type Side = {
   isShown: boolean;
@@ -117,8 +118,20 @@ function Count() {
 }
 
 /** What this person keeps at the side. Nobody else sees it. */
-function Kept() {
-  const { value } = useAnswer<Favourites>(FAVOURITES);
+export function Kept() {
+  const { value, why } = useAnswer<Favourites>(FAVOURITES);
+  // Most people wait only a moment, and some keep nothing here or may not. So it says something only while the server cannot
+  // answer yet.
+  if (!value && why !== undefined && canPass(why)) {
+    return (
+      <>
+        <h2>Favourites</h2>
+        <ul>
+          <WaitsAtSide why={why} what="your favourites" />
+        </ul>
+      </>
+    );
+  }
   if (!value?.favourites.length) return null;
   const nameOf = namesIn(value.favourites);
   return (
