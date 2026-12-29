@@ -264,7 +264,7 @@ fn a_property_leads_to_its_page() {
     let front = "---\nfarm: \"[[Hill Farm]]\"\nshop: https://example.com/tea\nodd: javascript:alert(1)\nnone: \"[[Nobody]]\"\n---\n\nDark.\n";
     tab.post("/v1/team/push", &json!({"artifacts": [document("teas/oolong", "Oolong", front)]}));
     let links = "[...document.querySelectorAll('.prop .value a')].map((it) => [it.innerText, it.rel].join(' ').trim()).join()";
-    let pens = "[...document.querySelectorAll('.prop .change')].map((it) => it.ariaLabel).join()";
+    let pens = "[...document.querySelectorAll('.prop .change-it')].map((it) => it.ariaLabel).join()";
     for (login, wanted) in [(None, "Change Farm,Change Shop"), (Some(&reader), "")] {
         if let Some(login) = login {
             tab.door.sign_in_with(login);

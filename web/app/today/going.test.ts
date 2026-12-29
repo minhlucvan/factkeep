@@ -1,0 +1,68 @@
+import { expect, test } from "vitest";
+
+import type { Today } from "../../client/shapes.ts";
+import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, nextOf, tasksOn, type Choice } from "./going.ts";
+
+const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
+const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
+const day = {
+  yes: few(yes("old", "2026-12-29T04:00:00Z"), yes("new", "2026-12-29T08:00:00Z")),
+  stopped: few(yes("odd", "2026-12-29T02:00:00Z", { kind: "stopped", why: "It is far below last year" })),
+  questions: few({ key: "sys/tasks/1", version: 3, title: "Week 48", state: { waiting: "Leave the peas out?" }, asked_by: "people/ana", for: "agents/reporter", changed_at: "2026-12-29T06:00:00Z" }),
+  upto: 1,
+  complete: true,
+} as unknown as Today;
+
+/// Scenario: web-frame: Going through what waits
+test("what is unusual and what holds up others stands first, then the rest by its age", () => {
+  expect(allThatWaits(day, true).map(({ id }) => id)).toEqual(["odd", "sys/tasks/1", "new", "old"]);
+  expect(allThatWaits(day, true)[0]?.tag).toBe("Look closely");
+  expect(allThatWaits(day, true)[1]?.tag).toBe("Waits for your answer");
+});
+
+test("whoever may not say yes sees nothing that waits for one", () => {
+  expect(allThatWaits(day, false).map(({ id }) => id)).toEqual(["sys/tasks/1"]);
+});
+
+test("after each answer the next one comes, what was put off comes last, and then it is over", () => {
+  const ids = ["a", "b", "c"];
+  const none = new Map<string, Choice>();
+  expect(nextOf(ids, "a", none, [])).toBe("b");
+  expect(nextOf(ids, "c", new Map([["c", "yes"]]), [])).toBe("a");
+  expect(nextOf(ids, "a", new Map([["b", "yes"]]), ["a"])).toBe("c");
+  expect(nextOf(ids, "c", new Map([["b", "yes"], ["c", "no"]]), ["a"])).toBe("a");
+  expect(nextOf(ids, "a", new Map([["a", "yes"], ["b", "yes"], ["c", "no"]]), [])).toBeUndefined();
+});
+
+/// Scenario: web-frame: The days of a week
+test("the line of days begins today, and each knows the tasks that end on it", () => {
+  const days = daysFrom(new Date(2026, 11, 29, 23, 30));
+  expect(days.map(({ id }) => id)).toEqual(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]);
+  expect(days[0]).toMatchObject({ short: "Tue", number: "29", long: "Tuesday 29 December" });
+  const task = (key: string, until?: string) => ({ key, until }) as never;
+  expect(tasksOn({ this_week: [task("1", "2026-12-31")], later: [task("2"), task("3", "2027-01-04")] }, "2026-12-31").map(({ key }) => key)).toEqual(["1"]);
+});
+
+test("of what is done, only that of today stands in the day", () => {
+  const done = (key: string, changed_at: string) => ({ key, changed_at }) as never;
+  const now = new Date(2026, 11, 29, 9);
+  expect(doneToday([done("1", new Date(2026, 11, 29, 8).toISOString()), done("2", new Date(2026, 11, 28, 23).toISOString())], now).map(({ key }) => key)).toEqual(["1"]);
+});
+
+test("one is greeted by the hour", () => {
+  expect([8, 13, 20].map((hour) => greeting(hour, "Ana"))).toEqual(["Good morning, Ana", "Good afternoon, Ana", "Good evening, Ana"]);
+});
+
+/// Scenario: web-frame: Before and after stand in the row
+test("a row says in short what a yes changes", () => {
+  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }], more: 0 })).toBe("88 % → 61 %");
+  expect(changeInShort({ before: 1, changes: [{ property: "Germination", before: "88 %", after: "61 %" }, { after: "New words" }], more: 2 })).toBe("88 % → 61 %, and 3 more");
+  expect(changeInShort({ before: 1, changes: [{ before: "Old", after: "New" }], more: 0 })).toBe("other words");
+  expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
+  expect(changeInShort({ more: 0 })).toBe("a new page");
+});
+
+test("what allows something is decided where all of it stands", () => {
+  expect((["agent", "folder", "mandate", "steps"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
+  expect((["page", "result", "playbook", "stopped"] as const).some((kind) => isElsewhere({ kind }))).toBe(false);
+});

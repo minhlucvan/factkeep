@@ -5,12 +5,17 @@ export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
+export const PLUGINS = "/v1/plugins";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 /** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
  * question, so each part asks the same as the first. */
 export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** The tasks of this person. The day is theirs, which can be another one than that of the server. */
+export const myTasks = (day: string): string => `/v1/my-tasks?${new URLSearchParams({ day })}`;
+/** What a yes to one thing that waits would change. */
+export const oneWaiting = (key: string): string => `/v1/today/one?${new URLSearchParams({ key })}`;
 /** One part of the trash, the newest pages first. A cursor belongs to one question, so each part asks the same as the first. */
 export const trashAfter = (after?: string): string => `/v1/trash?${new URLSearchParams({ limit: "50", ...(after !== undefined && { cursor: after }) })}`;
 export const TRASH = trashAfter();

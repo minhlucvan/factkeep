@@ -38,7 +38,7 @@ const NO_NAME = "A computer without a name";
 /** What someone is about to end. */
 type Ending = { id: string; is: "computer" | "agent" | "key" };
 
-function Yours() {
+export function Yours() {
   const { value, why, isFresh } = useAnswer<Answer>(LOGINS);
   const [ending, setEnding] = useState<Ending>();
   const back = useRef<HTMLElement>(null);
@@ -188,7 +188,7 @@ function End({ ending: { id, is }, name, says, below, isReady, back, onClose }: 
 const NOBODY: Omit<Holder, "name"> = { good: [], ended: 0, owner: null, before: 0 };
 
 /** Every agent with its versions and its work, for everyone. Whoever looks after the space has the keys there too. */
-function All({ isManager }: { isManager: boolean }) {
+export function All({ isManager }: { isManager: boolean }) {
   const { value: work, why } = useAnswer<AtWork>(AT_WORK);
   const { value: keys, isFresh } = useAnswer<Keys>(isManager ? KEYS : null);
   const space = useSpace();
@@ -382,7 +382,7 @@ function New({ names }: { names: readonly string[] }) {
     <Dialog
       trigger={<Button>Make a key</Button>}
       name={made ? `The key of ${nameOf(made.key.name)}` : "Make a key"}
-      says={made ? "Copy it now. Nobody can see it again, also not here." : "For someone who cannot log in. A person can be let in from “People and agents”."}
+      says={made ? "Copy it now. Nobody can see it again, also not here." : "For someone who cannot log in. A person can be let in from “Members”."}
       isOpen={isOpen}
       onOpen={(next) => (next ? setOpen(true) : close())}
       isHeld={made !== undefined}

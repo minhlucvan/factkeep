@@ -1,16 +1,20 @@
 import { createContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import type { Favourites } from "../../client/shapes.ts";
+import type { Favourites, Today } from "../../client/shapes.ts";
+import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
-import { Sign } from "../../design/signs.tsx";
+import { Sign, type SignName } from "../../design/signs.tsx";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
-import { FAVOURITES, placeIn } from "../questions.ts";
+import { FAVOURITES, TODAY } from "../questions.ts";
+import { waitsForMe } from "../today/index.tsx";
 import { Trash } from "../trash/index.tsx";
-import { useAnswer, useGoing } from "../using.tsx";
+import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
-import { addressOf, Handbook, Places, Skills } from "./places.tsx";
+import { Me } from "./me.tsx";
+import { PlaceMenu } from "./place-menu.tsx";
+import { addressOf, Company, hereOf, Places, useRowMenu } from "./places.tsx";
 
 type Side = {
   isShown: boolean;
@@ -22,57 +26,96 @@ type Side = {
 };
 export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null } });
 
-/** The list of everything, beside every page. All of it moves together, as in the design. */
-export function SideList({ onHide, onFind, adds }: { onHide: () => void; onFind: () => void; adds: ReactNode }) {
-  const { place, link } = useGoing();
-  const row = (to: string) => {
-    const { href, onOpen } = link(to);
-    return { href, onOpen, isHere: place.path === to };
-  };
-  const side = useRef<HTMLElement>(null);
-  const tree = useRef<HTMLDivElement>(null);
-  const here = placeIn(place.path, place.query) ?? place.path;
-  // In a low window the page that is read can stand further down, and the lists above it come one after the other. What is
-  // in sight already does not move.
+/** The list of everything, beside every page. The name of the space stands at its head and who one is at its foot, and only
+ * what is between them moves. */
+export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode }) {
+  const { place } = useGoing();
+  const { role } = useSpace().me;
+  const { newPage } = useOpening();
+  const list = useRef<HTMLDivElement>(null);
+  const all = useRef<HTMLDivElement>(null);
+  const here = hereOf(place) ?? place.path;
+  // Whoever moved the list finds it where it was. Only a page that is out of sight comes into it.
   useEffect(() => {
-    const show = () => side.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+    const show = () => list.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
     show();
-    return side.current ? hold(tree.current, show, side.current) : undefined;
+    return list.current ? hold(all.current, show, list.current) : undefined;
   }, [here]);
   return (
-    <nav ref={side} id="side" aria-label="This space">
-      <div className="top">
+    <nav id="side" aria-label="This space">
+      <div className="hd">
         <Account />
-        <button type="button" aria-label="Hide this list" title="Hide this list" onClick={onHide}>
-          <Sign name="side" />
-        </button>
       </div>
-      <button type="button" className="nav" onClick={onFind}>
-        <Sign name="find" />
-        Find or ask
-      </button>
-      {adds}
-      <Row look={LOOKS.today} name="Today" {...row("/today")} />
-      <Row look={LOOKS.graph} name="Graph" {...row("/graph")} />
-      <div ref={tree} id="tree">
-        <Kept />
-        <h2>Spaces</h2>
-        <Places place="" depth={0} />
-        <Handbook />
+      <div className="mid" ref={list}>
+        <div ref={all}>
+          <button type="button" className="nav" onClick={onFind}>
+            <Sign name="find" />
+            Find
+            <kbd>⌘K</kbd>
+          </button>
+          {adds}
+          <Line to="/today" name="Today" sign="sun">
+            <Count />
+          </Line>
+          <Line to="/graph" name="Graph" sign="graph" />
+          <PlaceMenu>
+            <Kept />
+            <h2>
+              Spaces
+              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={() => newPage("")} />}
+            </h2>
+            <Places place="" depth={0} />
+            <Company />
+          </PlaceMenu>
+          <h2>Team</h2>
+          <Team to="/people" name="Members" look={LOOKS.people} />
+          <Team to="/tasks" name="Tasks" look={LOOKS.tasks} />
+          <Team to="/journal" name="Journal" look={LOOKS.journal} />
+        </div>
       </div>
-      <h2>Team</h2>
-      <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
-      <Skills />
-      <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
-      <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-      <Trash />
+      <div className="ft">
+        <Trash />
+        <Me />
+      </div>
     </nav>
+  );
+}
+
+/** A place that is no page. It has a sign and no tile. */
+function Line({ to, name, sign, children }: { to: string; name: string; sign: SignName; children?: ReactNode }) {
+  const { place, link } = useGoing();
+  const isHere = place.path === to;
+  return (
+    <a className={isHere ? "nav on" : "nav"} aria-current={isHere ? "page" : undefined} {...onOpenOf(link(to))}>
+      <Sign name={sign} />
+      <span>{name}</span>
+      {children}
+    </a>
+  );
+}
+const onOpenOf = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
+
+function Team({ to, name, look }: { to: string; name: string; look: (typeof LOOKS)[keyof typeof LOOKS] }) {
+  const { place, link } = useGoing();
+  return <Row look={look} name={name} {...link(to)} isHere={place.path === to} />;
+}
+
+/** How much waits for this person. It is the number that Today says too. */
+function Count() {
+  const { role } = useSpace().me;
+  const { value } = useAnswer<Today>(TODAY);
+  const count = value ? waitsForMe(value, role === "approve" || role === "manage") : 0;
+  if (!count) return null;
+  return (
+    <span className="n">
+      {count.toLocaleString("en-GB")}
+      <span className="unseen"> {count === 1 ? "waits" : "wait"} for you</span>
+    </span>
   );
 }
 
 /** What this person keeps at the side. Nobody else sees it. */
 function Kept() {
-  const { link } = useGoing();
   const { value } = useAnswer<Favourites>(FAVOURITES);
   if (!value?.favourites.length) return null;
   const nameOf = namesIn(value.favourites);
@@ -81,11 +124,19 @@ function Kept() {
       <h2>Favourites</h2>
       <ul>
         {value.favourites.map(({ key, page }) => (
-          <li key={key}>
-            <Row isFlat look={lookOf(key, page)} name={nameOf(key)} {...link(addressOf(key, page))} />
-          </li>
+          <Favourite key={key} at={key} page={page} name={nameOf(key)} />
         ))}
       </ul>
     </>
+  );
+}
+
+function Favourite({ at, page, name }: { at: string; page: Favourites["favourites"][number]["page"]; name: string }) {
+  const { link, place } = useGoing();
+  const menu = useRowMenu({ key: at, name, isFolder: !page });
+  return (
+    <li>
+      <Row look={lookOf(at, page)} name={name} {...link(addressOf(at, page))} isHere={hereOf(place) === at} {...menu} />
+    </li>
   );
 }

@@ -1,0 +1,134 @@
+import type { TaskLine } from "../../client/shapes.ts";
+import { SignButton } from "../../design/button.tsx";
+import { Avatar } from "../../design/controls.tsx";
+import { Sign } from "../../design/signs.tsx";
+import { pageAddress, taskAddress } from "../journal/index.tsx";
+import { useGoing, useSpace } from "../using.tsx";
+import { isAgent, nameOf, plainTitle } from "../words.ts";
+import { StateMenu } from "./choosing.tsx";
+import { ticked, type TaskActs } from "./moving.ts";
+import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, underOf, whereIs } from "./people.ts";
+import { Written } from "./words.tsx";
+
+type Own = {
+  line: TaskLine;
+  /** What people call a page. */
+  called: (key: string) => string;
+  acts: TaskActs;
+  /** Opens it in the small window. */
+  onOpen: (line: TaskLine) => void;
+  /** The page whose list this is. */
+  here?: string;
+};
+
+/** Done, or open again. What an agent works on or what waits for a yes is not finished by hand. */
+export function Tick({ line, acts }: Pick<Own, "line" | "acts">) {
+  const { me } = useSpace();
+  const now = whereIs(line);
+  const isDone = now === "done";
+  return (
+    <button type="button" className="ck" aria-pressed={isDone} disabled={!mayMove(line, me) || isHeld(line) || now === "waits" || now === "dropped"} aria-label={`Done: ${plainTitle(line.title)}`} onClick={() => void acts.move(line, ticked(line))}>
+      {isDone && <Sign name="check" />}
+    </button>
+  );
+}
+
+/** What came out of it, at most two of them. */
+export function Results({ line, called }: Pick<Own, "line" | "called">) {
+  const { link } = useGoing();
+  const made = line.made ?? [];
+  return (
+    <>
+      {made.slice(0, 2).map(({ key }) => {
+        const { href, onOpen } = link(pageAddress(key));
+        return (
+          <a key={key} className="came" href={href} onClick={onOpen} title="What came out of it">
+            <Sign name="doc" />
+            <bdi>{called(key)}</bdi>
+          </a>
+        );
+      })}
+      {made.length > 2 && <span className="soft">{`and ${made.length - 2} more`}</span>}
+    </>
+  );
+}
+
+/** Opens the small window. In a tab of its own it has its page. */
+export function useTaskWay({ line, onOpen }: Pick<Own, "line" | "onOpen">) {
+  const way = useGoing().link(taskAddress(line.key));
+  return {
+    href: way.href,
+    onClick: (event: React.MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return way.onOpen(event);
+      event.preventDefault();
+      onOpen(line);
+    },
+  };
+}
+
+/** One task in a list: done or not, what it is, what came out of it, until when, who does it and how far it is. */
+export function TaskItem({ line, called, acts, onOpen, here }: Own) {
+  const { me } = useSpace();
+  const way = useTaskWay({ line, onOpen });
+  const stands = STANDS[whereIs(line)];
+  const who = doerOf(line);
+  const under = underOf(line, me.name, called, here);
+  return (
+    <li className="tl">
+      <Tick line={line} acts={acts} />
+      <div className="w">
+        <a {...way}>
+          <b>
+            <Written words={line.title} />
+          </b>
+        </a>
+        {under && (
+          <small>
+            <bdi>{under}</bdi>
+          </small>
+        )}
+      </div>
+      <span className="tr">
+        <Results line={line} called={called} />
+        {line.until && <span className="soft">{dayName(line.until)}</span>}
+        <span title={doerName(who, me.name)}>
+          <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+          <span className="unseen">{doerName(who, me.name)}</span>
+        </span>
+        <StateMenu
+          line={line}
+          onChoose={(to) => void acts.move(line, to)}
+          trigger={
+            <button type="button" className={`tag tone-${stands.tone}`}>
+              {stands.words}
+            </button>
+          }
+        />
+      </span>
+    </li>
+  );
+}
+
+/** The same task on the board. */
+export function TaskCard({ line, called, acts, onOpen, onHold }: Own & { onHold: () => void }) {
+  const { me } = useSpace();
+  const way = useTaskWay({ line, onOpen });
+  const who = doerOf(line);
+  const moves = movesOf(line, me);
+  return (
+    <li className="card tk" draggable={moves.length > 0} onDragStart={onHold}>
+      <b>
+        <a {...way} draggable={false}>
+          <Written words={line.title} />
+        </a>
+      </b>
+      <div className="ln">
+        <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+        <bdi className="soft">{doerName(who, me.name)}</bdi>
+        <Results line={line} called={called} />
+        {line.until && <span className="soft">{dayName(line.until)}</span>}
+      </div>
+      {moves.length > 0 && <StateMenu line={line} onChoose={(to) => void acts.move(line, to)} trigger={<SignButton sign="more" name={`Move ${plainTitle(line.title)}`} />} />}
+    </li>
+  );
+}

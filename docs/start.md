@@ -64,7 +64,7 @@ admin asks which parts of the folder may come in, and which agents you want. The
 
 ## 4. Start the other agents
 
-**People and agents** shows each agent with its job, what it may do, and whether it has work. A few minutes after you close the window of an agent, it says when the agent was last here. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**Members** shows each agent with its job, what it may do, and whether it has work. A few minutes after you close the window of an agent, it says when the agent was last here. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
 Some agents only answer questions and need no window. There it says "admin starts it when needed".
 
@@ -101,7 +101,7 @@ For work that goes the same way each time, such as a release, write down once ho
 > 3. The maker writes what is new, and puts it into **News**.
 > 4. Ana reads all of it and signs it.
 
-builder, checker and Ana are examples: write the names of your own agents and people. An agent has the name under **People and agents**. A person is found by the whole name, such as Ana Berg, and by the first name alone if only one person has it. Write names of people with a large first letter. A name that the program does not know leaves the step with "nobody yet".
+builder, checker and Ana are examples: write the names of your own agents and people. An agent has the name under **Members**. A person is found by the whole name, such as Ana Berg, and by the first name alone if only one person has it. Write names of people with a large first letter. A name that the program does not know leaves the step with "nobody yet".
 
 "What we check" and "News" are links to pages here, so make those pages first. Then type `@` and the name.
 

@@ -305,7 +305,7 @@ FACTKEEP_KEY=$ANA_KEY factkeep artifact put agents/researcher researcher --title
 - **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
 - **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
 - **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
-- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, its name under "People and agents" leads to [its page](server.md#the-page-of-an-agent), where a new version waits for your yes.
+- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, its name under "Members" leads to [its page](server.md#the-page-of-an-agent), where a new version waits for your yes.
 - **What it may do** stands in a file `agent.toml` beside it: [The place of an agent](server.md#the-place-of-an-agent).
 - **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 

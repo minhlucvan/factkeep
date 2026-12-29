@@ -83,6 +83,7 @@ const TOOLS = {
 
 const SIGNS = { ...PAGES, ...TOOLS };
 export type SignName = keyof typeof SIGNS;
+export const isSign = (name: unknown): name is SignName => typeof name === "string" && Object.hasOwn(SIGNS, name);
 export type PageSign = keyof typeof PAGES;
 
 export const isPageSign = (name: string): name is PageSign => Object.hasOwn(PAGES, name);

@@ -28,7 +28,7 @@ const QUESTION: Look = { sign: "pen", tone: "yellow" };
 const LONGEST = 400;
 
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
-const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.trust : lookOf(key, known?.[key] ?? {}));
+const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.mandate : lookOf(key, known?.[key] ?? {}));
 /** What has no title of its own gets the end of its address for one, so it is written as the side writes it. */
 const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title !== lastPart(key) ? title : isMandate(key) ? mandateName(key) : placeName(key));
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
@@ -41,8 +41,8 @@ export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | W
   return { list, total: both.reduce((sum, { total }) => sum + total, 0), complete: both.every(({ complete }) => complete) };
 }
 
-/** Whether nothing is new, and nothing waits for this person. */
-export const isCalm = (day: Today, decides: boolean): boolean => !needed(day, decides).total && !(decides && day.stopped?.total) && !day.questions?.total && !day.news?.total;
+/** How many things wait for this person. The number at the side is the one that Today shows. */
+export const waitsForMe = (day: Today, decides: boolean): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0);
 
 /** A step of work that waits for this person. */
 export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe): DayRow {

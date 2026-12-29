@@ -24,7 +24,7 @@ export function People({ isTable }: { isTable: boolean }) {
   const { link } = useGoing();
   const isManager = me.role === "manage";
   return (
-    <Page look={LOOKS.people} title="People and agents" isWide>
+    <Page look={LOOKS.people} title="Members" isWide>
       <div className="coll">
         <Views
           all={[
@@ -32,12 +32,12 @@ export function People({ isTable }: { isTable: boolean }) {
             { name: "Table", sign: "table", isShown: isTable, ...link("/people?view=table") },
           ]}
         >
-          {all && <New all={all} hasAdmin={hasAdmin} />}
+          <New />
         </Views>
       {all && isTable ? (
         <AsTable all={all} hasAdmin={hasAdmin} />
       ) : all ? (
-        <Lines label="People and agents">
+        <Lines label="Members">
           {all.map((one) => (
             <Line
               key={one.name}
@@ -63,7 +63,7 @@ function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) 
   const wayTo = (name: string) => link(pageOf(name));
   return (
     <Table
-      name="People and agents"
+      name="Members"
       first="Name"
       columns={[
         { id: "kind", name: "Kind", sign: "choice" },
@@ -141,7 +141,7 @@ const ROLES = Object.keys(MAY) as Role[];
 
 /** What a person may do. Another choice counts at once, and the sentence about it has the way back. Only about oneself it
  * asks once more: whoever gave this right away cannot take it back. */
-function Right({ name, role, isMe }: { name: string; role: Role; isMe: boolean }) {
+export function Right({ name, role, isMe }: { name: string; role: Role; isMe: boolean }) {
   const space = useSpace();
   const { say, tell } = useTelling();
   const [chosen, setChosen] = useState<Role>();

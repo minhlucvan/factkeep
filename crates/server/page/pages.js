@@ -52,7 +52,7 @@ async function loadTree() {
 // These pages will go one after the other, and until then their side has the entries of the app, in its order. That one is
 // in `web/app/frame/side.tsx`.
 /** What stands below the pages. Each has its address, its name, its look, and what else belongs to it. */
-const TEAM = [["/people", "People and agents", PLACE_LOOKS.people, "/agents/"], ["/tasks", "Tasks", PLACE_LOOKS.task, "/t/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
+const TEAM = [["/people", "Members", PLACE_LOOKS.people, "/agents/"], ["/tasks", "Tasks", PLACE_LOOKS.task, "/t/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
 /** The pages that hold for everybody stand apart from the others, and so does what agents can learn. */
 const [COMPANY, POLICIES, SKILLS] = ["handbook", "policies", "skills"];
 /** What has a place of its own at the side, or stands on the page of the policies or of the agents. */

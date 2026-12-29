@@ -186,7 +186,7 @@ Object.assign(host, {
 
 /** Where each place lies that is no page of the space. */
 const WAYS = {
-  "/": ["Board"], "/today": ["Today"], "/journal": ["Journal"], "/people": ["People and agents"], "/start": ["Start"], "/artifacts": ["Artifacts"], "/agents": ["Agents"],
+  "/": ["Board"], "/today": ["Today"], "/journal": ["Journal"], "/people": ["Members"], "/start": ["Start"], "/artifacts": ["Artifacts"], "/agents": ["Agents"],
   "/tips": ["Tips"], "/plugins": ["Plugins"], "/activity": ["Activity"], "/trash": ["Trash"], "/new": [["/", "Board"], "New task"],
 };
 
@@ -194,7 +194,7 @@ const WAYS = {
 function wayTo(path, name) {
   if (Object.hasOwn(WAYS, path)) return WAYS[path];
   if (path.startsWith("/t/")) return [["/", "Board"], name];
-  if (/^\/(w\/)?agents\/[^/]+$/.test(path)) return [["/people", "People and agents"], name];
+  if (/^\/(w\/)?agents\/[^/]+$/.test(path)) return [["/people", "Members"], name];
   if (path.startsWith("/w/sys/drafts/")) return [["/today", "Today"], name];
   if (path.startsWith("/w/") && !path.startsWith("/w/sys/")) return [["/artifacts", "Artifacts"], name];
   return [name];

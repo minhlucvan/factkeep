@@ -1,8 +1,10 @@
 import type { Journal, JournalEntry, PageAt } from "../../client/shapes.ts";
 import { changedInWords } from "./changed.ts";
-import { large, many, nameOf, namesIn, parents, placeName, plainTitle, sentence as whole } from "../words.ts";
+import { folderName, isFolder } from "./folders.ts";
+import { ownThing } from "./things.ts";
+import { large, lastPart, many, nameOf, namesIn, parents, placeName, plainTitle, sentence as whole } from "../words.ts";
 
-const [FOLDERS, DRAFTS, TASKS] = ["sys/folders/", "sys/drafts/", "sys/tasks/"];
+const [DRAFTS, TASKS] = ["sys/drafts/", "sys/tasks/"];
 
 /** Words of ours, and those that someone else wrote. */
 export type Words = (string | { own: string })[];
@@ -27,8 +29,6 @@ const NAMED = 3;
 
 /** Who did it, as one says it to `me`. */
 export const whoDid = (by: string | null | undefined, me: string): string => (by === me ? "You" : by ? nameOf(by) : "Someone");
-export const folderName = (key: string): string => `the folder ${key.startsWith(FOLDERS) ? key.slice(FOLDERS.length) : key}`;
-export const isFolder = (key: string): boolean => key.startsWith(FOLDERS);
 export const taskAddress = (key: string): string => `/t/${key.startsWith(TASKS) ? key.slice(TASKS.length) : key}`;
 /** What the program keeps for itself has no address among the pages. */
 export const pageAddress = (key: string, version?: number): string => `${key.startsWith("sys/") ? "/w/" : "/pages/"}${key}${version ? `?v=${version}` : ""}`;
@@ -93,7 +93,7 @@ export function rowsOf(entries: readonly JournalEntry[], me: string, isAll: bool
 function placeOf(key: string): string {
   const [first] = parents(key);
   // Agents are no pages for a person, and stand under this name at the side.
-  if (first === "agents") return "People and agents";
+  if (first === "agents") return "Members";
   return first ? placeName(first) : "";
 }
 
@@ -117,7 +117,8 @@ function thing({ key }: PageAt, title: string, isNew = false): Words {
   if (/^agents\/[^/]+$/.test(key)) return [isNew ? "a handbook for " : "the handbook of ", { own: nameOf(key) }];
   if (isFolder(key)) return [`what comes in from ${folderName(key)}`];
   if (/(^|\/)playbooks\//.test(key)) return ["the playbook ", { own: title }];
-  return [{ own: title }];
+  const own = title === key || title === lastPart(key) ? ownThing(key) : undefined;
+  return own ? [own] : [{ own: title }];
 }
 
 /** Who did what. If a folder outside brought it, nobody is named: its program only carried it. */
@@ -155,4 +156,20 @@ function othersOf(one: JournalEntry, pages: readonly PageAt[]): JournalRow["othe
   const listed = pages.map(({ key }) => ({ key, page: one.called?.[key] === undefined ? null : { title: one.called[key] }, written: null }));
   const name = namesIn(listed);
   return pages.slice(0, NAMED).map(({ key, version }) => ({ key, name: key.startsWith(DRAFTS) ? "a draft" : name(key), to: pageAddress(key, version) }));
+}
+
+const [dayOf, yearOf] = [new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }), new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" })];
+/** The rows of each day, in the order in which they stand. */
+export function byDay(rows: readonly JournalRow[], now: Date): { name: string; rows: JournalRow[] }[] {
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
+  const days: { name: string; rows: JournalRow[] }[] = [];
+  for (const row of rows) {
+    const at = new Date(row.at);
+    const id = at.toDateString();
+    const name = id === now.toDateString() ? "Today" : id === yesterday ? "Yesterday" : at.getFullYear() === now.getFullYear() ? dayOf.format(at).replace(",", "") : yearOf.format(at);
+    const last = days.at(-1);
+    if (last?.name === name) last.rows.push(row);
+    else days.push({ name, rows: [row] });
+  }
+  return days;
 }

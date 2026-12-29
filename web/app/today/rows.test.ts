@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { AgentAsks, Few, NeedsYes, NewsLine, Today, WaitsForMe } from "../../client/shapes.ts";
-import { askRow, isCalm, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow } from "./rows.ts";
+import { askRow, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, waitsForMe, yesRow } from "./rows.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -123,9 +123,9 @@ test("a step that waits for someone stands with what needs a yes, also for whoev
   const names = (decides: boolean) => needed(day, decides).list.map(({ title }) => title);
   expect([names(true), needed(day, true).total, needed(day, true).complete]).toEqual([["Release 14", "Zhu"], 4, true]);
   expect([names(false), needed(day, false).total]).toEqual([["Release 14"], 3]);
-  expect(isCalm(day, false)).toBe(false);
-  expect(isCalm({ yes: few(page), mine: few<WaitsForMe>(), upto: 4, complete: true }, false)).toBe(true);
-  expect(isCalm({ upto: 4, complete: true }, true)).toBe(true);
+  expect(waitsForMe(day, false)).toBe(3);
+  expect(waitsForMe({ yes: few(page), mine: few<WaitsForMe>(), upto: 4, complete: true }, false)).toBe(0);
+  expect(waitsForMe({ upto: 4, complete: true }, true)).toBe(0);
 });
 
 // Scenario: web-pages: A page with a new text and new steps

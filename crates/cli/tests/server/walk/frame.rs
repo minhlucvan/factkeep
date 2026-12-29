@@ -215,7 +215,7 @@ fn the_frame_says_what_each_thing_is() {
         "heading \"Spaces\" level=2",
         "button \"Pages in Teas\" expanded=true",
         "heading \"Team\" level=2",
-        "link \"People and agents\"",
+        "link \"Members\"",
         "button \"Show or hide the list of pages\" expanded=true",
         "navigation \"Where you are\"",
         "main \"\"",
@@ -238,7 +238,7 @@ fn the_frame_says_what_each_thing_is() {
     tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
     let heard = tab.browser.heard();
     for wanted in [
-        "list \"People and agents\"",
+        "list \"Members\"",
         "link \"Bo\"",
         "button \"Bo sees. Choose what they may do\" hasPopup=\"menu\" expanded=false",
         "link \"writer\"",
@@ -278,7 +278,7 @@ fn the_keyboard_never_gets_lost() {
         "Zhu",
         "More for Zhu",
         "Policies and mandates",
-        "People and agents",
+        "Members",
         "Tasks",
         "Journal",
         "Trash",
@@ -319,12 +319,12 @@ fn the_keyboard_never_gets_lost() {
 
     // Another page of this app comes without a load, and one hears where one is.
     tab.run("window.isSame = true");
-    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'People and agents').focus()");
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'Members').focus()");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('#main .lst > li').length === 6");
     assert_eq!(
         tab.run("[window.isSame, location.pathname, document.title, document.activeElement.id, document.activeElement.scrollTop]"),
-        json!([true, "/people", "People and agents · Factkeep", "scroll", 0])
+        json!([true, "/people", "Members · Factkeep", "scroll", 0])
     );
     tab.run("history.back()");
     tab.until("document.title === 'acme · Factkeep' && document.querySelector('.people')");
@@ -352,16 +352,14 @@ fn the_way_back_leads_to_the_same_place() {
     // What comes in above the list later would move the page, so that the same rows stay in sight.
     tab.until("document.querySelector('#main .steps')?.textContent.includes('/llms.txt')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
-    tab.run(&press("People and agents"));
-    tab.until(
-        "document.title.startsWith('People and agents') && document.querySelector('#scroll').scrollTop === 0",
-    );
+    tab.run(&press("Members"));
+    tab.until("document.title.startsWith('Members') && document.querySelector('#scroll').scrollTop === 0");
     tab.run("history.back()");
     tab.until(&format!("{there} && document.querySelector('#scroll').scrollTop === 900"));
 
     // Something changed meanwhile, so all is asked again, and the card above the list comes after the list.
-    tab.run(&press("People and agents"));
-    tab.until("document.title.startsWith('People and agents')");
+    tab.run(&press("Members"));
+    tab.until("document.title.startsWith('Members')");
     // It comes only once the test lets it, so that a slow computer changes nothing.
     let hold = "window.held = new Promise((done) => { window.letGo = done; }); 0";
     tab.run(hold);
@@ -381,8 +379,8 @@ fn the_way_back_leads_to_the_same_place() {
 
     // Whoever presses a key goes on alone, and is not taken back when the card comes.
     tab.run(hold);
-    tab.run(&press("People and agents"));
-    tab.until("document.title.startsWith('People and agents')");
+    tab.run(&press("Members"));
+    tab.until("document.title.startsWith('Members')");
     tab.page("tea-11/one", "One", "leaf");
     tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 11\"]')");
     tab.run("history.back()");
@@ -401,7 +399,7 @@ fn the_way_back_leads_to_the_same_place() {
     tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
     assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
     assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
-    tab.run(&press("People and agents"));
+    tab.run(&press("Members"));
     tab.until("document.getElementById('app') && document.querySelector('#main .lst > li')");
     tab.run("history.back()");
     tab.until("document.querySelector('h1')?.textContent === 'Trash'");
@@ -614,8 +612,8 @@ fn a_phone_is_wide_enough() {
     }
     // Whoever goes somewhere from the list sees it at once.
     tab.browser.press(&["Enter"]);
-    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'People and agents').click()");
-    tab.until("document.querySelector('h1').textContent === 'People and agents' && !document.getElementById('side')");
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'Members').click()");
+    tab.until("document.querySelector('h1').textContent === 'Members' && !document.getElementById('side')");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
     tab.ends_clean();
 }
@@ -891,8 +889,10 @@ fn the_side_shows_where_one_is() {
     );
     tab.run(&format!("{tools}.ariaExpanded === 'true' || {tools}.click()"));
     tab.until(&is_open);
-    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
-    tab.until("document.title.startsWith('People and agents')");
+    tab.run(
+        "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'Members').click()",
+    );
+    tab.until("document.title.startsWith('Members')");
     assert_eq!(tab.run(&is_open), true, "still open");
     tab.run(&format!("{tools}.click()"));
     tab.until(&format!("{tools}.ariaExpanded === 'false'"));
@@ -903,8 +903,10 @@ fn the_side_shows_where_one_is() {
     tab.until(&format!("{turn}.ariaExpanded === 'false' && {plants}.length === 0"));
     tab.run("history.back()");
     tab.until(&format!("document.title.startsWith('Plant 10') && {plants}.length === 8"));
-    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
-    tab.until("document.title.startsWith('People and agents')");
+    tab.run(
+        "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'Members').click()",
+    );
+    tab.until("document.title.startsWith('Members')");
     assert_eq!(tab.run(&format!("{turn}.ariaExpanded === 'true' && {plants}.length === 8")), true);
     tab.ends_clean();
 }
@@ -1060,7 +1062,7 @@ fn an_agent_goes_on_in_its_own_row() {
     tab.ends_clean();
 }
 
-/// Agents are no pages of the team: their handbooks stand under People and agents, and finding still finds them. And many
+/// Agents are no pages of the team: their handbooks stand under Members, and finding still finds them. And many
 /// of them push nothing else away.
 #[test]
 #[ignore = "it needs a browser"]
@@ -1121,7 +1123,7 @@ fn forty_agents_push_nothing_away() {
     assert_eq!(tab.run(grounds), 2);
     assert_eq!(
         tab.run("document.querySelector('.finder ul > li').innerText.split('\\n').at(-1)"),
-        "in People and agents"
+        "in Members"
     );
     tab.ends_clean();
 }
