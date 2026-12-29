@@ -363,3 +363,11 @@ Behind the wall these work now: Node with a child and a worker, Python with its 
 The owner allowed one run of a script of its own, which finds the programs behind a wall as the runner does, but is not the runner. Seven of seven programs of an agent ended in 0.01 seconds, two of them had left its group, and another agent went on. A chain of programs that renews itself ended too. One that took 500 MB with a limit of 200 MB was ended when it had 484 MB, 0.2 seconds after its start. So a fast program can go far over the limit before it is seen. Nothing of macOS holds the size of a file: the runner must measure the folder.
 
 This says that the way works. The four tests named above, which try it in the runner, were still not run.
+
+### A check is no runner
+
+After `factkeep runner check` the page of the agent said "Ready" for three minutes, and Stop said "It is ending all that it started", though no runner was on. The app took each use of the login of the agent for its runner. It now goes by `told_at`, which the server sets only when a runner tells of its work or its limits. A runner that waits looks around at least every 50 seconds and tells when 60 have passed, so 110 seconds is the longest gap by the code, and the app waits for three minutes. The server and the runner did not change.
+
+**Red:** `whoever only tries the walls does not make the agent ready` got "Ready". **Green:** 847 tests of the web app.
+
+**Not run:** the walk `each_agent_says_how_it_is`, which now sets `told_at` for its silent computer. It needs the app built anew.

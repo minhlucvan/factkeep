@@ -98,7 +98,7 @@ What did run, with the real wall: the agent sees its own folder and finds no way
 ## What can go wrong
 
 - **"No computer runs it yet"** or **"Its computer is off".** Start `factkeep runner` there. Messages wait until then.
-- **"Ready", and nothing happens.** The page says "Its computer is off" only after three minutes without a sign from there. `factkeep runner check` is such a sign too, and starts nothing. So look whether `factkeep runner` is on.
+- **"Ready", and nothing happens.** The page says "Its computer is off" only after three minutes without a sign from its runner. So look whether `factkeep runner` is on. `factkeep runner check` is no such sign, because it starts nothing. When the server has just started, the page can say "Its computer is off" for up to two minutes, although the runner is on.
 - **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
 - **"Stopped by itself".** The reason stands below it:
   - **"It used its tokens of today, and goes on tomorrow."** There is no button for this, and messages wait until the next day. Somebody can change the limit at its computer.
