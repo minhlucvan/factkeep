@@ -230,8 +230,38 @@ no finding
 
 A space that 0.1.0 made opens with all of its pages, versions, its comment, the reason of a no, its trash and its task (`made_by_0_1.rs`). The test passed at once, so it was never red.
 
+### A brief without a place, and a name that comes late
+
+Red first:
+
+```text
+$ pnpm exec vitest run app/brief app/new-page
+TypeError: questionOf is not a function
+TypeError: homeOf is not a function
+AssertionError: expected [ [ 'shop' ] ] to deeply equal [ [ 'shop', …(1) ] ]
+      Tests  4 failed | 10 passed (14)
+
+walk::asked::pages_are_asked_for_without_a_place
+  the page says: "Choose at the top where the pages go. An agent writes only in a place that is there."
+walk::writing::a_name_begun_before_the_list_is_there_is_offered_when_it_comes
+  this never came: document.querySelector('.ats')?.innerText.includes('ben')
+```
+
+The second walk looked for "ben", and the list says "Ben". No list stood on the page in the red run, so it was red for the right reason too.
+
+Then, on `fbe6a4ad` with the frame `774111a0` and the work `b118f552`:
+
+```text
+$ pnpm exec vitest run
+      Tests  784 passed (784)
+170 walks: 166 ok, 4 FAILED
+```
+
+The first walk also found that a box to tick was 17 pixels wide in the list of suggested pages. Its label is pressed now too. The four that fail stand on Today, on Members and on the page of an agent, and at the old address `/artifacts`: `a_page_gets_its_yes_where_it_is_read`, `someone_new_comes_in`, `the_page_of_an_agent_begins_with_what_comes_next`, `what_others_wrote_does_nothing`.
+
 ## Not run
 
 - `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.
 - Kinds with the real server. Their branch is not in this one.
-- A brief from the window to the finished page with a real agent.
+- A brief with a real agent. In the walk the test does what an agent does, over the real server.
+- The row of a brief on Today. The window can be opened from it, and the frame draws it.
