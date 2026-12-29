@@ -115,6 +115,18 @@ const OTHER = ["stays for another reason, such as a file that cannot be read", "
 /** Why the program holds so many files back, for one and for more. */
 export const heldSays = ({ why, count }: { why: string; count: number }): string => sentence(`${count.toLocaleString("en-GB")} ${((Object.hasOwn(HELD, why) && HELD[why]) || OTHER)[count === 1 ? 0 : 1]}`);
 
+/** The title stands above the text already. A first heading that says only the same is left out, and one with more in it, like
+ * a link, stays. */
+export function withoutTitle<One extends Partial<Pick<Reviewed, "blocks" | "title">>>(review: One): One {
+  const { title } = review;
+  const blocks = review.blocks ?? [];
+  const at = blocks.findIndex(({ shape }) => shape === "heading");
+  const first = blocks[at];
+  // Its properties may stand above it, and nothing else.
+  const isSame = at >= 0 && at < 2 && first?.shape === "heading" && !first.change && first.marks.length === 0 && first.text === title;
+  return isSame ? { ...review, blocks: blocks.filter((_, place) => place !== at) } : review;
+}
+
 /** What a yes to it means. */
 export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, rule?: FolderRule): string {
   if (isHandbook(key)) return "Yes means that this agent can come in, and that it works by these words. When its folder changes, the new version needs its own yes.";

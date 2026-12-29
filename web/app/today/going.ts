@@ -66,18 +66,6 @@ export const hidesMore = ({ changes = [], more }: Pick<WaitingOne, "changes" | "
 const SAID_ELSEWHERE = ["title", "sources", "evidence", "status", "known by"];
 export const withoutSaid = <One extends Partial<Pick<Reviewed, "also">>>(review: One): One => (review.also ? { ...review, also: review.also.filter(({ name }) => !SAID_ELSEWHERE.includes(name)) } : review);
 
-/** The title stands above the text already. A first heading that says only the same is left out, and one with more in it, like
- * a link, stays. */
-export function withoutTitle<One extends Partial<Pick<Reviewed, "blocks" | "title">>>(review: One): One {
-  const { title } = review;
-  const blocks = review.blocks ?? [];
-  const at = blocks.findIndex(({ shape }) => shape === "heading");
-  const first = blocks[at];
-  // Its properties may stand above it, and nothing else.
-  const isSame = at >= 0 && at < 2 && first?.shape === "heading" && !first.change && first.marks.length === 0 && first.text === title;
-  return isSame ? { ...review, blocks: blocks.filter((_, place) => place !== at) } : review;
-}
-
 /** The first thing that a yes changes, short enough for one line. */
 export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "before" | "changes" | "more">): string | undefined {
   const [first] = changes;

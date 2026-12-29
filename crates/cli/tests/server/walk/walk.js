@@ -1976,11 +1976,14 @@ async function yes(step) {
     inOrder("a", region(WAITS)).find((it) => it.textContent.includes("Bean")).click();
     await until("the page", () => text("h1") === "Bean" && yesNow());
     const read = text("#main .review-main");
-    is(`all of it stands before the yes: ${read}`, ["Sow it in May. Sow it in rows.", "Order more seeds", "Goes to"].every((words) => read.includes(words)) && read.indexOf("Sow it in May") < read.indexOf("Goes to") && read.indexOf("Goes to") < read.lastIndexOf("Yes"));
+    is(`all of it stands before the yes: ${read}`, ["Sow it in May. Sow it in rows.", "Order more seeds", "Goes to", "Yes means that people and agents can rely on this text as it stands here."].every((words) => read.includes(words)) && read.indexOf("Sow it in May") < read.indexOf("Goes to") && read.indexOf("Goes to") < read.indexOf("Yes means") && read.indexOf("Yes means") < read.lastIndexOf("Yes"));
     is("its title stands there once", inOrder("h1, h2, h3, h4, h5, h6", one("#main .review-main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
     is(`the fields are no heading: ${read}`, !headings().some((it) => it.textContent.includes("stock")) && read.includes("340"));
     is(`no warning: ${read}`, !read.includes("not shown") && !read.includes("Your yes also covers") && !inOrder("[role=note], [role=alert]", one("#main .review-main")).length);
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
+    await click("Open all of it");
+    await until("the draft on its own page", () => page.location.pathname.includes("/w/sys/drafts/") && text("h1") === "Bean" && text().includes("Order more seeds"));
+    is(`its title stands there once too: ${text()}`, inOrder("h1, h2, h3, h4, h5, h6", one("#main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
   });
   await step("a title in the text of a draft stays if it says more than the title above it", async () => {
     const [asks] = await assign([{ ...work("Chard"), needs_yes: true }]);
