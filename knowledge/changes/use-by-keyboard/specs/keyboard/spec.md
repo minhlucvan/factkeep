@@ -18,7 +18,7 @@ The keys, the box to find, the hint and the panel of keys SHALL come from one li
 
 ### Requirement: A beginner needs few keys
 
-A person SHALL be able to do each thing that the page in front can do with the box to find, the arrow keys, `Enter` and `Esc`. The box SHALL show first what works with the thing in front, then what works anywhere, then pages, and the key of each command.
+A person SHALL be able to do each thing that the page in front can do with the box to find, the arrow keys, `Enter` and `Esc`. The box SHALL show first what works with the thing in front, then what works anywhere, with the key of each command, and then pages, tasks and agents, each below its heading. What has exactly the typed name SHALL stand first. The box MUST show nothing of what this person may not read.
 
 #### Scenario: Renaming a page without knowing its key
 
@@ -41,6 +41,64 @@ A person SHALL be able to do each thing that the page in front can do with the b
 
 - **WHEN** a person types "help", "undo", "approve", "refuse" or "new" into the box
 - **THEN** the command that does this stands there, if it works at this place
+
+#### Scenario: A task and an agent are found
+
+- **GIVEN** an agent with the name "stock", a task "Count the stock" and a page "Stock"
+- **WHEN** a person types "stock"
+- **THEN** all three are there, each below its heading, and the page and the agent with exactly this name stand before the task
+
+#### Scenario: A task on a closed page
+
+- **GIVEN** a task that stands on a page that is closed to Mai
+- **WHEN** Mai types its name
+- **THEN** the answer is the same as if there were no such task
+
+### Requirement: A job goes to an agent from anywhere
+
+Whoever may give work SHALL be able to give a job to an agent from each place, in their own words. The page, the selected parts or the agent in front SHALL go along, and the person MUST see that and be able to take it out. It SHALL be a task as any other. It MUST NOT give the agent a right that it does not have, and the person SHALL be able to narrow it to the page in front and what is below it. The person MUST stay where they are.
+
+#### Scenario: A job about the page in front
+
+- **GIVEN** a person who may write and reads a page
+- **WHEN** they press `H`, say what they want, choose an agent and press `Enter`
+- **THEN** the agent has a task that names this page in the version that was seen, its result will wait for a yes, and the person still has the same page before them
+
+#### Scenario: Only this page
+
+- **GIVEN** a job that a person narrowed to the page in front
+- **WHEN** the agent hands in a change of another page
+- **THEN** it is refused, as for each task with this scope
+
+#### Scenario: Someone who only reads
+
+- **WHEN** a person with the role to read presses `H`, or looks for it in the box
+- **THEN** no window opens, and the box does not offer it
+
+#### Scenario: The agent is not there
+
+- **WHEN** a person gives a job to an agent whose program does not run
+- **THEN** the task is made, and the app says that nobody has begun and what helps
+
+#### Scenario: It is done
+
+- **GIVEN** a person who gave a job and goes on writing in a page
+- **WHEN** the result waits for a yes
+- **THEN** their cursor and page stay, and when they stop writing the app says it once, with the way to it
+
+### Requirement: Everything has a way with keys
+
+Each thing that can be clicked SHALL be reached with `Tab` or have a command or a key of its own.
+
+#### Scenario: A click that no key can do
+
+- **WHEN** someone adds an element that can be clicked and that `Tab` does not reach, without naming its way with keys
+- **THEN** a check fails and names the place
+
+#### Scenario: A morning without a mouse
+
+- **WHEN** a person decides what waits, reads a source, comments, gives a job to an agent, finds a task and says yes to its result, with keys only
+- **THEN** each of these is done, and the pointer was never used
 
 ### Requirement: A panel of keys that stays
 

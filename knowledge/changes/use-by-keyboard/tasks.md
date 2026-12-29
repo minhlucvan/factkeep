@@ -11,7 +11,7 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 
 ## 2. Begin, and one key
 
-- [ ] 2.1 `⌘K` opens one box: what works here, what works anywhere, pages, also by everyday words. After it closes, the keys work, and what was chosen does not read the box. Each command also has something to click
+- [ ] 2.1 `⌘K` opens one box: what works here, what works anywhere, pages, tasks and agents, also by everyday words. Tasks have to be found on the server first, and only those that the reader may read. After it closes, the keys work, and what was chosen does not read the box. Each command also has something to click
 - [ ] 2.2 Areas, with the arrows. `Tab` stays, and so does the walk `the_keyboard_never_gets_lost`. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
 - [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing. A yes, a no and a "later" wait for a moment, are sent when the page closes, and nothing says "Approved" before the server took it
@@ -19,6 +19,9 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 - [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
 - [ ] 2.7 `Space` to look, held or pressed
 - [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
+
+- [ ] 2.9 `H` with the window that gives work: what goes along, narrowing it with `scope`, and nobody is moved
+- [ ] 2.10 That an agent works, at the side list, and once that it is done
 
 ## 3. Chains
 
@@ -28,9 +31,10 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 ## 4. Agents and the film
 
 - [ ] 4.1 `aria-keyshortcuts`, `/keys` in Markdown and JSON, `factkeep keys`, and the link in `/llms.txt`
-- [ ] 4.2 A walk with keys only, in Chrome and in Safari's engine, in light and dark and at 375 pixels. Vietnamese and Japanese by hand in a real browser, and VoiceOver
+- [ ] 4.2 A walk through a morning with keys only, in the order of the film, in Chrome and in Safari's engine, in light and dark and at 375 pixels. Vietnamese and Japanese by hand in a real browser, and VoiceOver
 - [ ] 4.3 Five people who never saw the keys do three things without a mouse, and nobody helps. What stops two of them is changed
 - [ ] 4.4 `⌘`, arrows and Tab in `docs/film/film.mjs`, and the film
+- [ ] 4.5 The check that all that can be clicked has a way with keys
 
 ## 5. Repeat
 

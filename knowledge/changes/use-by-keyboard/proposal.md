@@ -31,6 +31,8 @@ The owner asked on 29 December 2026 that a person can use the app and the web wi
 - **Each press gets an answer:** the bar at the top says what was done, with a button to take it back, or that the key does nothing here.
 - **Typing without a cursor decides nothing.** Who types a word where no text is, gives no yes with one of its letters.
 - **Macros** record commands and not presses, can be read as a list, and belong to one person. **A macro never gives a yes, sends a task, shares or deletes.** It stops there, and the person presses.
+- **A job goes to an agent from anywhere** with `H`: say it in your own words, choose who, and go on. The owner: "page navigation find agents find tasks, hand a job to agent, basically I want to design a convenient way for user can do everything by keys, and use this as a featured eye catching feature".
+- **"Everything by keys" is held by a check,** and by a walk through a whole morning without a mouse.
 - **Parts of a page can be selected** with `X`, and then changed with AI, moved or deleted. What an agent wrote is only a suggestion until a person takes it.
 - **Agents read the same list** as Markdown and JSON, with the call over MCP or in the terminal that does the same. The list gives nobody a right that they do not have.
 - **A film without a mouse.**
@@ -67,5 +69,5 @@ On `Tab` the owner said the same evening: "for example using one command to ente
 ## Not in this change
 
 - Keys that each person chooses for themselves, and macros that several people share
-- New calls for agents
+- New calls for agents, and a new kind of work
 - Keys in the board of a drawing, besides what it has

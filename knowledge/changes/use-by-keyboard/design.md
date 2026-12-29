@@ -34,6 +34,7 @@ The first letter means one thing wherever it works. `Y`, `N`, `B`, `L` and `Z` a
 | `X` | selects: in a list this entry too, on a page [the part where one was](#selecting-parts-of-a-page) | 2 |
 | `G` then `T` `P` `K` `A` `G` `M` `J` | goes to Today, pages, tasks, agents, the graph, members, the journal | 3 |
 | `A` then `P` `T` `F` | adds a page, a task, a property (a field) | 3 |
+| `H` | gives a job to an agent. [What is in front goes along](#giving-a-job-to-an-agent) | 2 |
 | `M` then a place | moves the page. The box to find a place opens at once | 3 |
 | `S` then `L` `H` `C` | shows the side list, the history, the comments | 3 |
 | `.` | the same again, on the entry where the keyboard is | 4 |
@@ -58,7 +59,9 @@ So everything is reached as before, and the arrows are only faster. In a text, a
 
 ## The box
 
-`⌘K` opens it. It shows three parts: what works with the thing in front, with its name; what works anywhere; and pages. Each command shows its key. It also finds commands by everyday words, such as "help", "undo", "approve", "refuse" and "new". They stand in `also` in the list.
+`⌘K` opens it. It shows what works with the thing in front, with its name, and what works anywhere. Each command shows its key. Then come **pages, tasks and agents,** each below its heading. What has exactly the typed name stands first of all.
+
+Today the box asks `find`, which knows only pages. Agents and people are among them, below "Members", because each has a page. Tasks are not found at all. So the search of tasks is what has to be added on the server, with the same rule as for pages: **whoever may not read something gets the same answer as if it were not there,** and no count tells of it. It also finds commands by everyday words, such as "help", "undo", "approve", "refuse" and "new". They stand in `also` in the list.
 
 Two faults came up when the playable page was made, and each has a scenario: after the box closed, the keyboard was still in its field, so every key was dead. And what was chosen read the words of the box after it was gone.
 
@@ -82,6 +85,43 @@ Two faults came up when the playable page was made, and each has a scenario: aft
 ## The answer at the top
 
 It stands in the bar at the top and covers no text. It is a message for a screen reader too. "Take back" in it is a button, and `Z` does the same, as does `⌘Z` outside of a text. Inside a text `⌘Z` belongs to the text. **The word about a yes or a no stays when the next key does nothing,** because else nobody notices a yes by mistake.
+
+## Giving a job to an agent
+
+`H` or the button "Give to an agent" opens the window that is there already, `GiveWork` in `tasks/giving.tsx`, with the agents to choose from below the words. `A` `T` opens the same one for a task that is for anybody. There are not two windows.
+
+| Question | Answer |
+| --- | --- |
+| How does one write it? | In one's own words. The first sentence is the title, as today |
+| Who? | The agents that can take tasks (`takeTasks`), with what each is for. Arrows choose, or `@` and a name in the words. Whoever is open or was asked last stands first |
+| How does one send it? | `Enter`, once there are words and an agent. `⇧Enter` begins a new line. Without words nothing is sent |
+| What is made? | A task, over `task_assign`. A message to an agent is talk and no job, and stays where it is |
+| Does the result wait? | Yes. For an agent, `taskOfWords` sets `needs_yes` today, so it comes to Today |
+| Who sees it? | From the role to work. Others do not have the key, the button or the command |
+
+**What goes along** is shown in the window, and one can take it out:
+
+| In front | The task gets |
+| --- | --- |
+| a page | this page in `inputs`, in the version that is seen, and as the `page` where the task stands |
+| selected parts | the same, and their words in the goal, marked as quoted |
+| an agent | nothing. The agent is chosen already |
+
+**What the agent may change** does not come from this window. `page` gives no right. A task without a `scope` is not narrowed (`agent-tasks`), so the agent may write where its own rights let it, as with each task that is given today. What it makes waits for a yes, and the approved version holds until then. For who wants it narrower, the window has "Only this page and what is below it", which sets `scope`. It is off at first, because many jobs about a page make something else, such as a list or a letter. The server refuses what this person may not give, as today.
+
+**Afterwards nobody is moved.** Today `GiveWork` goes to the page of the task. With `H` one stays where one was, and the top says "Given to stock", with a button to take it back, which drops the task. It does not say "has begun": an agent begins only when it takes the task, and that can last if its program does not run. Then the top says so, as comments do today.
+
+- **Working:** at the side list an agent has a mark while it holds a task, with the name of the task for whoever points at it or uses a screen reader. For DeepAgent `useJob` knows it already. For the others it has to come from the tasks that they hold.
+- **Done:** once, when the result waits for a yes, the top says so with "Show it" and the keys `G` `T`. Several at the same time are one line. While someone writes, it waits until they are done.
+
+## Everything by keys
+
+This is what `team-app` promises, and now two things hold it:
+
+- **A check** reads `web/app` and `web/design`. What can be clicked is a button or a link, and Tab reaches it. Whatever has `tabIndex={-1}` and a click, or a click on another element, needs a line in a list that names the way with keys. On 29 December 2026 there are 315 buttons in the code and seven such places. The entries of open menus and lists go with arrows. The handle and the plus beside a part have the menu with `⌥Enter` and the button below the text. The links in the small drawing of the panel stand in the lists below it. The ground behind the side list has `Esc`.
+- **A walk** does a morning with keys only, in the order of the film, and fails if the pointer was used.
+
+The check does not see whether a way with keys is a good one. The walk and the five people do.
 
 ## Typing without a cursor
 
@@ -206,7 +246,7 @@ What has to be added, each with a scenario: a thread on several parts, and putti
 
 ## The film
 
-About a minute, with keys only, in the invented company Fernhill of `docs/film`. The pointer is not there at all, and each press is shown at the edge, so that one can follow the hands.
+About a minute, with keys only, in the invented company Fernhill of `docs/film`. For the README of 0.3 it is a story of its own. It is recorded from the real app, and not from the page that one can play. The pointer is not there at all, and each press is shown at the edge, so that one can follow the hands.
 
 | | A person | Keys | One sees |
 | --- | --- | --- | --- |
@@ -215,9 +255,10 @@ About a minute, with keys only, in the invented company Fernhill of `docs/film`.
 | 3 | asks about one number | `C`, words, `⌘Enter` | the comment at its place, and the answer of the agent |
 | 4 | says yes | `Y` | the next one comes by itself |
 | 5 | does not remember a key | `A`, and waits | **the hint: `P` page, `T` task, `F` property** |
-| 6 | gives work to an agent | `T`, words, `⌘Enter` | the task, and the agent begins |
+| 6 | gives a job to an agent | `Esc`, `H`, words, `Enter` | the agent works, at the side, and the page is still the same |
 | 7 | puts the same property on four pages | a change, then `J` `.` `J` `.` `J` `.` | four rows change in a beat. This is the picture that people remember |
-| 8 | looks at what it all is | `G` `G` | the graph |
+| 8 | hears that it is done | `G` `T`, `Y` | the result waits, and a yes |
+| 9 | looks at what it all is | `G` `G` | the graph |
 
 The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 show the whole promise. `film.mjs` presses real keys already, and needs `⌘`, arrows and Tab. A walk goes the same way and fails if a step needs a pointer, so the film cannot promise more than the app does.
 
