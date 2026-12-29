@@ -51,6 +51,12 @@ pub const ALL: &[Check] = &[
         run: web::words,
     },
     Check {
+        name: "web keys",
+        why: "a second listener for the whole page takes letters from whoever writes, and no list of keys has it",
+        blind_spot: "that the reason of a file on the list still holds, or that a key does what its name says",
+        run: web::keys,
+    },
+    Check {
         name: "packages",
         why: "each package of the app is code from strangers, and brings more of them",
         blind_spot: "that a package on the list is harmless, or that its licence is the one written there",

@@ -54,7 +54,7 @@ What works today goes on working: `⌘\`, `⌘,`, all keys in a text, and `Alt` 
 
 What a command does is not in the list. The part of the app that is on the screen says that it can do it, and takes that back when it goes. So a key never does something to a page that is not there.
 
-One listener on the document takes the keys. The eight that exist move into it, or say why not: `frame.tsx`, `opening.tsx`, `me.tsx`, `review.tsx`, `graph/bar.tsx`, `graph/index.tsx`, `marks.ts`, `first-keys.ts`. A check refuses a new one without a reason.
+One listener on the window takes the keys, after all that is open has heard them. Six of the eight that exist move into it. Two stay and say why: `marks.ts` opens a comment before the editor uses the key, and `first-keys.ts` keeps letters for a page that is not there yet. A check refuses a new one without a reason.
 
 **Checks hold the list right:** no two commands share a key at one place, no chain begins with a key that does something alone there, no macro has the letter `R` or `Q`, each `call` is a route, and each act that needs a person's yes is `careful`.
 
@@ -106,13 +106,13 @@ About a minute, with keys only, in the invented company Fernhill of `docs/film`.
 | 1 | begins the day | `G` `T` | Today, with a report that waits |
 | 2 | reads it, and its source beside it | `J` `Enter`, `O` | a page and beside it what it rests on |
 | 3 | asks about one number | `C`, words, `⌘Enter` | the comment at its place, and the answer of the agent |
-| 4 | says yes | `Y`, as the owner decides | the next one comes by itself |
+| 4 | says yes | `Y` | the next one comes by itself |
 | 5 | does not remember a key | `A`, and waits | **the hint: `P` page, `T` task, `F` property** |
 | 6 | gives work to an agent | `T`, words, `⌘Enter` | the task, and the agent begins |
 | 7 | puts the same property on four pages | a change, then `J` `.` `J` `.` `J` `.` | four rows change in a beat. This is the picture that people remember |
 | 8 | looks at what it all is | `G` `G` | the graph |
 
-Steps 1 to 6 show the whole promise. `film.mjs` presses real keys already, and needs `⌘`, arrows and Tab. A walk goes the same way and fails if a step needs a pointer, so the film cannot promise more than the app does.
+The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 show the whole promise. `film.mjs` presses real keys already, and needs `⌘`, arrows and Tab. A walk goes the same way and fails if a step needs a pointer, so the film cannot promise more than the app does.
 
 ## Weighed and left
 

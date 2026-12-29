@@ -1,1 +1,0 @@
-import{Zn as e,bn as t,fr as n,kr as r}from"./tab-strip-DQx6cJki.js";var i=r(),a=({at:n})=>i.jsx(`time`,{dateTime:n,title:e(Date.parse(n)),children:t(Date.parse(n),Date.now())});function o({to:e,children:t}){let{href:r,onOpen:a}=n().link(e);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:t})}export{a as n,o as t};

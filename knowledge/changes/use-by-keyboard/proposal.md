@@ -49,16 +49,15 @@ None. What `web-frame`, `web-look` and `team-app` promise about keys stays as it
 - **No new tool over MCP.** The descriptions of the tools have 3 characters left of 10,000. The list goes where `manual` already leads
 - **Packages:** none
 
-## The owner decides
+## What the owner decided
 
-1. **Are single letters on from the start?** We propose yes, as in Gmail and Linear. They are what makes it fast, and the settings turn them off for people who dictate or whose screen reader needs the letters.
-2. **What does `Y` do in Today?** The next table has both ways. We do not choose here. In both, a held key counts once.
-3. **Is it in 0.3 or after it?** Steps 1 to 3 are useful without macros, so macros can come later in each case.
+On 29 December 2026, to the question whether steps 1 to 3 go into 0.3 with single letters on and `Y` as one press: "yes, design the commands and keyboard gétures so that it actualy satified users".
 
-| `Y` | For it | Against it |
-| --- | --- | --- |
-| **Decides at once,** as now. The button says so, and `Z` takes it back | Fast through many small changes. People have it since 0.2 | With many more letters around, one is pressed by mistake more easily, and a yes is what others rely on |
-| **Goes to the button, and `Enter` decides** | No yes by one slip | Twice the presses at the place where people decide most. It changes what people know |
+1. **Single letters are on from the start.** The settings turn them off for people who dictate or whose screen reader needs the letters.
+2. **`Y` in Today decides with one press,** as in 0.2. `Z` takes it back, and a held key counts once.
+3. **Steps 1 to 3 are in 0.3.** `.` and macros wait for 0.4.
+
+How the hint, the marks in lists and `⌘K` look is designed first, as a page that one can play, and the owner sees it before it is built.
 
 ## Not in this change
 

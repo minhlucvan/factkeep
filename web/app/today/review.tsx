@@ -8,6 +8,7 @@ import { Sign, type SignName } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
+import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
 import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY } from "../questions.ts";
 import { whatIsShown } from "../deciding.tsx";
@@ -187,7 +188,7 @@ function One(own: Own) {
             )}
           </p>
         </div>
-        <Answers keys={{ z: done?.undo ? onBack : undefined }}>
+        <Answers does={{ undo: done?.undo ? onBack : undefined }}>
           <Button kind="main" onClick={onNext}>
             {next === undefined ? "Finish" : "Next one"}
           </Button>
@@ -219,29 +220,9 @@ function One(own: Own) {
 const isOnItsPage = (thing: OneThing): boolean => thing.is === "mine" || (thing.is === "yes" && isElsewhere(thing.one));
 
 /** The answers stand below the text, and the letters on them do the same. Whoever writes only writes. */
-function Answers({ keys, children }: { keys: Keys; children: ReactNode }) {
-  useKeys(keys);
+function Answers({ does = {}, children }: { does?: Parameters<typeof useCommands>[0]; children: ReactNode }) {
+  useCommands(does);
   return <div className="review-answers">{children}</div>;
-}
-
-type Keys = Record<string, (() => void) | undefined>;
-function useKeys(keys: Keys) {
-  const last = useRef(keys);
-  useEffect(() => {
-    last.current = keys;
-  });
-  useEffect(() => {
-    const hear = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.defaultPrevented) return;
-      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
-      const does = last.current[event.key.toLowerCase()];
-      if (!does) return;
-      event.preventDefault();
-      does();
-    };
-    addEventListener("keydown", hear);
-    return () => removeEventListener("keydown", hear);
-  }, []);
 }
 
 const LATER = "/v1/do/today.later";
@@ -250,7 +231,7 @@ function PutAside({ thing, canWait, name, onDone }: Pick<Own, "thing" | "canWait
   const space = useSpace();
   const { tell } = useTelling();
   const [isOpen, setOpen] = useState(false);
-  useKeys({ l: canWait && thing.is !== "mine" ? () => setOpen(true) : undefined });
+  useCommands({ later: canWait && thing.is !== "mine" ? () => setOpen(true) : undefined });
   if (!canWait || thing.is === "mine") return null;
   const all = thing.is === "ask" ? [thing.one] : yesesOf(thing);
   const put = async (until: string) => {
@@ -281,7 +262,7 @@ function PutAside({ thing, canWait, name, onDone }: Pick<Own, "thing" | "canWait
 
 /** For what is decided on its own page. */
 const Later = ({ children, ...own }: Own & { name: string; children: ReactNode }) => (
-  <Answers keys={{}}>
+  <Answers>
     {children}
     <PutAside {...own} />
   </Answers>
@@ -321,7 +302,7 @@ function Asked(own: WithHead) {
         </p>
         <p>{open}</p>
       </div>
-      <Answers keys={{}}>
+      <Answers>
         <Note label="Your answer" hint="Answer in your own words" words={words} type={type} onSend={() => void send()} isFirst={hasKeys} />
         <Button kind="main" disabled={isSending} onClick={() => void send()}>
           Answer
@@ -356,7 +337,7 @@ function Talked({ one, head, name, open, onDone, onSending }: WithHead & { one: 
           </>
         )}
       </div>
-      <Answers keys={{}}>{open}</Answers>
+      <Answers>{open}</Answers>
     </>
   );
 }
@@ -370,7 +351,7 @@ function Suggested({ one, head, says }: { one: BriefShown; head: ReactNode; says
         {head}
         <p className="review-ask">{says}</p>
       </div>
-      <Answers keys={{}}>
+      <Answers>
         <button type="button" className="button main" aria-haspopup="dialog" onClick={() => open?.(one.place, { brief: one })}>
           Look at them
         </button>
@@ -484,7 +465,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
         <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
-        <Answers keys={{}}>
+        <Answers>
           <Note label="What should be different" hint={`What should ${who} do differently?`} words={words} type={type} onSend={() => void decide("refuse")} isFirst />
           <Button kind="main" disabled={!canSay} onClick={() => void decide("refuse")}>
             {chosen.length === group.of.length ? `Send back all ${chosen.length}` : `Send back ${chosen.length}`}
@@ -492,7 +473,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers keys={{ y: mayYes ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
+        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: () => setBack(true) }}>
           <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
             {chosen.length === group.of.length ? `Yes, all ${chosen.length}` : chosen.length === 1 ? "Yes, this one" : `Yes, these ${chosen.length}`} <kbd>Y</kbd>
           </Button>
@@ -571,7 +552,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <p className="review-ask">{says}</p>
           <Waiting why={why} />
         </div>
-        <Answers keys={{}}>{open}</Answers>
+        <Answers>{open}</Answers>
       </>
     );
   }
@@ -595,7 +576,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
         <p>{open}</p>
       </div>
       {isBack ? (
-        <Answers keys={{}}>
+        <Answers>
           <Note label="What should be different" hint={`What should ${who === "You" ? "be different" : `${who} do differently`}?`} words={words} type={type} onSend={() => void decide("refuse")} isFirst />
           <Button kind="main" disabled={!canSay} onClick={() => void decide("refuse")}>
             Send back
@@ -603,7 +584,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers keys={{ y: mayYes ? () => void decide("approve") : undefined, n: () => setBack(true), b: () => setBack(true) }}>
+        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: () => setBack(true) }}>
           <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
             Yes <kbd>Y</kbd>
           </Button>

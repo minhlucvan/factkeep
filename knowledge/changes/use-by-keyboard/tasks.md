@@ -1,20 +1,20 @@
 # Tasks
 
-**Waits for the go of the owner,** and for their three answers in the proposal. `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window` touch the same files, so look at them first. Each task begins with a failing test. Parts 1 to 4 can go out without part 5.
+The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4. What one sees, in parts 2 and 3, waits until the owner has seen its design. `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window` touch the same files, so look at them first. Each task begins with a failing test.
 
 ## 1. One list
 
-- [ ] 1.1 The list with its fields, read by the web app and the server, and the checks: no key twice at one place, each `call` is a route, each act that needs a yes is `careful`
-- [ ] 1.2 One listener, and when it does nothing: writing, menus, letters that are put together, letters turned off. The eight listeners move into it
-- [ ] 1.3 A check that refuses a listener outside of it without a reason
-- [ ] 1.4 `?` works while the side list is hidden. First a walk that shows whether it does not
+- [x] 1.1 The list with its fields, read by the web app and the server, and the checks: no key twice at one place, each `call` is a route, each act that needs a yes is `careful`
+- [x] 1.2 One listener, and when it does nothing: writing, menus, letters that are put together, letters turned off. Six of the eight listeners move into it. Two belong to the text and say why
+- [x] 1.3 A check that refuses a listener outside of it without a reason
+- [x] 1.4 `?` works while the side list is hidden. First a walk that shows whether it does not
 
 ## 2. Begin, and one key
 
 - [ ] 2.1 `⌘K` with all that the page in front can do, each with its key
 - [ ] 2.2 Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
 - [ ] 2.3 The main things of a page, and `X` for several
-- [ ] 2.4 `Y`, as the owner decides, and a held key that counts once for all that is `careful`
+- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`
 - [ ] 2.5 The sheet behind `?` from the list, and the setting that turns letters off
 
 ## 3. Chains
