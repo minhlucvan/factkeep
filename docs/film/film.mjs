@@ -28,7 +28,7 @@ const pace = STILLS ? .15 : 1, w = ms => W(ms * pace), J = JSON.stringify;
 fs.mkdirSync(work, { recursive: true });
 
 // ---- The company ----
-const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), example: path.resolve(example), port: SERVER });
+const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), example: path.resolve(example), port: SERVER, team: flow.team });
 let stage, door, chrome; const stop = () => { world.stop(); chrome?.kill(); stage?.close(); door?.close(); };
 process.on('exit', stop); process.on('SIGINT', () => process.exit(130));
 world.boxed = flow.boxed; await world.make(); log(id, 'the company is there');
@@ -40,7 +40,7 @@ door = http.createServer((q, a) => {
   const file = app && q.url.startsWith('/built/') && path.join(app, path.basename(q.url.split('?')[0]));
   if (file && fs.existsSync(file)) { a.writeHead(200, { 'content-type': TYPE[file.split('.').pop()] ?? 'application/octet-stream' }); return fs.createReadStream(file).pipe(a); }
   const headers = { ...q.headers, host: `127.0.0.1:${SERVER}` }; for (const n of ['origin', 'referer']) if (headers[n]) headers[n] = headers[n].replace(/127\.0\.0\.1:\d+/, `127.0.0.1:${SERVER}`);
-  const into = q.url === '/film-in' && 'to=%2F&key=' + encodeURIComponent(world.keys.ana);
+  const into = q.url === '/film-in' && 'to=%2F&key=' + encodeURIComponent(world.keys[world.me]);
   if (into) Object.assign(headers, { 'content-type': 'application/x-www-form-urlencoded', 'content-length': into.length, origin: `http://127.0.0.1:${SERVER}` });
   const page = (q.headers.accept ?? '').includes('text/html'); if (page) delete headers['accept-encoding'];
   const on = http.request({ host: '127.0.0.1', port: SERVER, method: into ? 'POST' : q.method, path: into ? '/sign-in' : q.url, headers }, r => {

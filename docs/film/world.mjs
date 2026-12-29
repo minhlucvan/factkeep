@@ -3,6 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { teams } from './teams.mjs';
 
 export const W = ms => new Promise(go => setTimeout(go, ms));
 export async function until(what, find, time = 30000) {
@@ -14,19 +15,16 @@ export async function until(what, find, time = 30000) {
   }
 }
 
-/** The folders of the company that come in, and the name of each in the space. */
-const PARTS = { 'how we work': 'how-we-work', notes: 'notes', trials: 'trials', varieties: 'varieties', suppliers: 'suppliers' };
-export const AGENTS = {
-  reporter: 'It writes the weekly report from the beds, and hands in what was measured.',
-  penna: 'It writes first drafts: guides, the newsletter, and what people ask for.',
-  stock: 'It answers questions about stock, and checks numbers.',
-};
-
-/** All that the script may do as an agent. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
-const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'brief.suggest'].map(act => '/v1/do/' + act);
+/** All that the script may do as an agent, beside reading. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
+const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest'].map(act => '/v1/do/' + act);
 
 export class World {
-  constructor({ dir, program, example, port }) { Object.assign(this, { dir, program, example, port, keys: {}, at: `http://127.0.0.1:${port}`, company: dir + '/larkmoor-seeds' }); }
+  constructor({ dir, program, example, port, team = 'larkmoor' }) {
+    this.team = teams[team]; if (!this.team) throw Error(`there is no team ${team}. There are ${Object.keys(teams).join(', ')}.`);
+    /** The person whose screen the film shows. */
+    this.me = this.team.person.toLowerCase();
+    Object.assign(this, { dir, program, example, port, keys: {}, people: [this.me], at: `http://127.0.0.1:${port}`, company: dir + (team === 'larkmoor' ? '/larkmoor-seeds' : '/' + team) });
+  }
 
   env(more = {}) { return { PATH: '/usr/bin:/bin', HOME: this.dir + '/home', TMPDIR: this.dir + '/tmp', LANG: 'en_US.UTF-8', ...more }; }
   start(...args) {
@@ -38,7 +36,7 @@ export class World {
 
   /** One question or one act, as the person or the agent `who`. */
   async ask(who, where, body) {
-    if (who !== 'ana' && !AGENT_MAY.includes(where)) throw Error(`the script may not do ${where} as ${who}. It may only write, answer and hand in, as an agent does. What the program says has to come from the program.`);
+    if (body && !this.people.includes(who) && !AGENT_MAY.includes(where)) throw Error(`the script may not do ${where} as ${who}. It may only write, answer and hand in, as an agent does. What the program says has to come from the program.`);
     const got = await fetch(this.at + where, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${this.keys[who]}`, 'x-factkeep-instance': 'film-' + who, ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
     const said = await got.text();
     if (!got.ok) throw Error(`${who} ${where}: ${got.status} ${said.slice(0, 600)}`);
@@ -46,39 +44,44 @@ export class World {
   }
   does(who, act, body) { return this.ask(who, '/v1/do/' + act, body); }
   /** Whether the program knows an address. A film of an older program leaves out what it cannot do. */
-  async knows(where) { const { paths } = await this.ask('ana', '/v1/openapi.json'); return where in paths; }
-  page(key) { return this.ask('ana', '/v1/page?key=' + encodeURIComponent(key)); }
-  /** Ana reads the newest version of a page and says yes to it. */
-  async yes(key) { const { version, shown } = await this.newest(key); return this.does('ana', 'page.decide', { key, saw: version, act: 'approve', ...(shown && { shown }) }); }
+  async knows(where) { const { paths } = await this.ask(this.me, '/v1/openapi.json'); return where in paths; }
+  page(key) { return this.ask(this.me, '/v1/page?key=' + encodeURIComponent(key)); }
+  /** The person reads the newest version of a page and says yes to it. */
+  async yes(key) { const { version, shown } = await this.newest(key); return this.does(this.me, 'page.decide', { key, saw: version, act: 'approve', ...(shown && { shown }) }); }
   async newest(key) { const page = await this.page(key); return { version: page.version ?? page.now?.version, shown: page.shown }; }
 
   read(file) { return fs.readFileSync(path.join(this.company, file), 'utf8'); }
   write(file, text) { const to = path.join(this.company, file); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
   run(args, input, more) { return execFileSync(this.program, args, { cwd: this.company, env: this.env(more), input, encoding: 'utf8' }); }
 
-  /** A new space with Ana in it, her folder, and three agents. */
+  /** One more person of the team, who may work and not approve. */
+  async join(name) { this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does(this.me, 'key.add', { name: 'people/' + name, role: 'work' })))[0]; this.people.push(name); }
+
+  /** A new space with one person in it, their folder, and their agents. */
   async make() {
     fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    execFileSync(this.example, [this.company]);
+    const { person, space, folder, parts, agents, asks, never, suggest } = this.team;
+    if (this.team.example) execFileSync(this.example, [this.company]);
+    fs.cpSync(path.join(import.meta.dirname, 'companies', folder), this.company, { recursive: true });
     this.start('new', this.dir + '/team');
     const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));
-    const made = await fetch(this.at + '/begin', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: this.at }, body: new URLSearchParams({ code, name: 'Ana', space: 'Larkmoor Seeds' }), redirect: 'manual' });
-    this.keys.ana = /fk_[\w-]+/.exec(await made.text())?.[0]; if (!this.keys.ana) throw Error('no key for Ana: ' + made.status);
-    this.run(['login', this.at], this.keys.ana + '\n');
+    const made = await fetch(this.at + '/begin', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: this.at }, body: new URLSearchParams({ code, name: person, space }), redirect: 'manual' });
+    this.keys[this.me] = /fk_[\w-]+/.exec(await made.text())?.[0]; if (!this.keys[this.me]) throw Error(`no key for ${person}: ` + made.status);
+    this.run(['login', this.at], this.keys[this.me] + '\n');
     // No agent comes in before a person said yes to its handbook. admin hands them in.
     const admin = { FACTKEEP_AGENT: 'agents/admin' }; this.run(['login', '--as', 'agents/admin'], undefined, admin);
-    for (const [name, job] of Object.entries(AGENTS)) {
+    for (const [name, job] of Object.entries(agents)) {
       const book = `${this.dir}/tmp/${name}`; fs.mkdirSync(book);
-      fs.writeFileSync(book + '/AGENTS.md', `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- Before I change a number that people sell by, I ask Ana.\n\n## What I never do\n\n- I never write a number that nobody measured.\n`);
+      fs.writeFileSync(book + '/AGENTS.md', `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- ${asks}\n\n## What I never do\n\n- ${never}\n`);
       this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, admin);
       await this.yes('agents/' + name);
       // An agent on a runner logs in there by itself, and a name has only one login of an agent.
-      if (name === this.boxed) continue;
-      this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does('ana', 'key.add', { name: 'agents/' + name, role: 'work' })))[0];
+      if (name === this.boxed || this.team.windows) continue;
+      this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does(this.me, 'key.add', { name: 'agents/' + name, role: 'work' })))[0];
     }
-    this.run(['folder', 'suggest', 'larkmoor', '.', ...Object.entries(PARTS).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, admin);
-    await this.yes('sys/folders/larkmoor');
-    this.run(['folder', 'sync', 'larkmoor', '.'], undefined, admin);
+    this.run(['folder', 'suggest', suggest, '.', ...Object.entries(parts).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, admin);
+    await this.yes('sys/folders/' + suggest);
+    this.run(['folder', 'sync', suggest, '.'], undefined, admin);
     fs.writeFileSync(this.dir + '/keys.json', JSON.stringify(this.keys), { mode: 0o600 });
   }
 }

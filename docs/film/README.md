@@ -20,6 +20,10 @@ node docs/film/film.mjs --program target/debug/factkeep --example target/debug/f
 
 A GIF is at most 2 MB. The program tries fewer colours and fewer pictures a second until it fits, and ends with an error if it does not. Then the story needs less movement.
 
+## The invented teams
+
+`teams.mjs` has two: the seed company of the example, and Sam with five agents that write code. `companies/larkmoor` has two pages that are laid over the example: a tomato that is gone, and the tests that say why. `companies/fernhill` is all that Sam has, and `companies/fernhill-learned.md` is what one of the agents writes down.
+
 ## What is played
 
 A script plays the agents: what they say and hand in stands in `story.mjs`. It may do nothing else with the login of an agent, and `world.mjs` refuses it. **What the program says comes from the program:** out of date, not taken, waits for you, stopped.
