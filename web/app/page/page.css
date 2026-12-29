@@ -454,8 +454,15 @@
   border-radius: 6px;
   font-size: 0.875rem;
 }
-:is(.asks, .old) .line {
+.asks .line {
   border-color: transparent;
+}
+/* On a colour a word alone does not look like something to press. */
+.old .line {
+  border-color: light-dark(#0003, #fff4);
+}
+.old {
+  column-gap: 6px;
 }
 .asks .solid {
   margin-inline-end: 4px;
