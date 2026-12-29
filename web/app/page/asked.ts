@@ -4,8 +4,6 @@ import { isSilent, whoCanCome } from "../coming.ts";
 /** The one that starts all agents that have no window of their own. */
 export const ADMIN = "agents/admin";
 
-export const underOf = (page: string): string => `/api/page/under ${JSON.stringify({ page })}`;
-
 type One = Agents["agents"][number];
 /** Admin starts it, so nobody has to open a window for it. */
 const isStarted = (one: One | undefined): boolean => one?.approved !== undefined && !one.seat.window;
@@ -32,27 +30,6 @@ export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" |
     return heard && isSilent(heard, now) ? { is: "start", start: ADMIN, heard } : { is: "by admin" };
   }
   return one.quiet ? { is: "start", start: one.for } : { is: "soon" };
-}
-
-/** Where a person just typed an `@` that begins a word, and so asks who can answer. */
-export function askedAt(was: string, now: string, caret: number): number | undefined {
-  const at = caret - 1;
-  return now.length > was.length && now[at] === "@" && !/\S/.test(now[at - 1] ?? "") ? at : undefined;
-}
-/** The question without that `@` and what was begun behind it, once somebody is chosen. */
-export function withoutAt(words: string, at: number): string {
-  const before = words.slice(0, at);
-  const after = words.slice(at).replace(/^@[\w-]*/, "");
-  return before + (/\s$/.test(before) || !before ? after.replace(/^ /, "") : after);
-}
-
-/** `@writer` in a question says who answers it, and is no part of the question. */
-export function named(words: string, agents: readonly One[]): { to?: string; question: string } {
-  for (const found of words.matchAll(/(^|\s)@([\w-]+)/g)) {
-    const to = agents.find(({ agent }) => agent.slice(agent.lastIndexOf("/") + 1).toLowerCase() === found[2]?.toLowerCase())?.agent;
-    if (to) return { to, question: (words.slice(0, found.index) + (found[1] ?? "") + words.slice(found.index + found[0].length)).replace(/ {2,}/g, " ").trim() };
-  }
-  return { question: words.trim() };
 }
 
 /** Someone does what an answer says. The first line is the name of the work. What a person gives in the app always needs

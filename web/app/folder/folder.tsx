@@ -4,6 +4,7 @@ import type { Called, ChangedCollection, Column, Held, PageAt, PageSteps, RowOf 
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
+import { FindHere } from "../../design/find-here.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
@@ -19,6 +20,7 @@ import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
+import { viewsHere } from "./shown.ts";
 import { WorkBelow } from "./work-list.tsx";
 import "./folder.css";
 
@@ -33,8 +35,13 @@ type Change = { id: string; field: string; now: Held; version: number };
 /** A view as this person wants it for everybody, until the server has it. */
 type Wanted = { id: string; at: number; view: View };
 
+/** A list that stands in a text has its view for itself, and not in the address of the page. `turn` gets the address that says
+ * the same. `kind` leaves only pages of one kind, `adds` stands at the end of the row of views, and `foot` below the pages. */
+export type InText = { turn: (address: string) => void; kind?: string | null; adds?: ReactNode; foot?: ReactNode };
+type BelowOwn = { place: string; title: string; query: URLSearchParams; inText?: InText };
+
 /** What lies in a page. The page that lists work says of each how it stands, which no page has written on it. */
-export function Below(own: { place: string; title: string; query: URLSearchParams }) {
+export function Below(own: BelowOwn) {
   const { one } = usePlace(own.place);
   // A place without a page has no steps, and the server would say so again and again.
   const isAsked = one?.page?.opens === true;
@@ -45,9 +52,10 @@ export function Below(own: { place: string; title: string; query: URLSearchParam
 }
 
 /** Its views, and the pages in one of them. It has no title and no frame of its own. */
-function PagesBelow({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
+function PagesBelow({ place, title, query, inText }: BelowOwn) {
   const space = useSpace();
-  const { go } = useGoing();
+  const going = useGoing();
+  const go: typeof going.go = inText ? (to) => inText.turn(to) : going.go;
   const { say, tell } = useTelling();
   const [words, setWords] = useState("");
   const [looksFor, setLooksFor] = useState("");
@@ -64,10 +72,12 @@ function PagesBelow({ place, title, query }: { place: string; title: string; que
   /** What a change of this person made of the folder, until the answers have it. */
   const [ahead, setAhead] = useState<{ saw: number; views: readonly View[] }>();
 
-  const start = useAnswer<Rows>(belowOf(place));
+  const kind = inText?.kind ?? undefined;
+  const first = kind === undefined ? belowOf(place) : rowsOf({ in: place, kind });
+  const start = useAnswer<Rows>(first);
   const base = start.value;
   const isAhead = ahead !== undefined && ahead.saw > (base?.saw ?? 0);
-  const views = isAhead ? ahead.views : base ? viewsOf(base) : [];
+  const views = isAhead ? ahead.views : base ? viewsHere(viewsOf(base), !inText || (base.collection.views?.length ?? 0) > 0, base.view, base.columns) : [];
   const saw = isAhead ? ahead.saw : (base?.saw ?? undefined);
   const read = base ? readView(query, views) : undefined;
   const now = read && "view" in read ? read : undefined;
@@ -76,10 +86,10 @@ function PagesBelow({ place, title, query }: { place: string; title: string; que
   const isFirst = now !== undefined && !now.isChanged && !isAhead && now.saved === views[0];
   const limit = now && partOf(now.view);
   const isPlain = isFirst && !looksFor && !month && !isWithout && !limit;
-  const ask = now && ((cursor?: string) => rowsOf({ in: place, ...(!isPlain && { view: now.view, ...(looksFor && { words: looksFor }), ...(month && { month }), ...(isWithout && { without: true }), ...(limit && { limit }) }), ...(cursor && { cursor }) }));
+  const ask = now && ((cursor?: string) => rowsOf({ in: place, ...(kind !== undefined && { kind }), ...(!isPlain && { view: now.view, ...(looksFor && { words: looksFor }), ...(month && { month }), ...(isWithout && { without: true }), ...(limit && { limit }) }), ...(cursor && { cursor }) }));
   const { value, why, isAsking, more, questions } = useRows(ask ?? null);
 
-  const touched = [...new Set([belowOf(place), ...questions])];
+  const touched = [...new Set([belowOf(place), first, ...questions])];
   // Undo is pressed later than it was made, so it takes the folder as it is then.
   const here = now?.saved.id;
   const newest = useRef({ saw, views, touched, here });
@@ -134,7 +144,7 @@ function PagesBelow({ place, title, query }: { place: string; title: string; que
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
-  if (isBare(base) && !isAhead) return null;
+  if (isBare(base) && !isAhead && !inText) return null;
   if (!now) {
     return (
       <Note action={<Button onClick={() => go(folderAddress(place), "instead")}>Show the first view</Button>}>
@@ -201,10 +211,12 @@ function PagesBelow({ place, title, query }: { place: string; title: string; que
   const isLong = base.all > MANY && view.layout !== "calendar";
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
-      <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} />
+      <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} onTurn={inText?.turn}>
+        {isLong && <FindHere name={`Search in ${title}`} words={words} onWords={setWords} />}
+        {inText?.adds}
+      </Bar>
       <Asked view={view} isChanged={isChanged && !isKeeping} columns={columns} onView={turn} onBack={() => show(views, saved)} />
-      <div className={isLong || (total !== null && total < whole) ? "lfind" : "unseen"}>
-        {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
+      <div className={total !== null && total < whole ? "lfind" : "unseen"}>
         <p className="soft" role="status">
           {total === null ? "" : total < whole ? `${total.toLocaleString("en-GB")} of ${many(whole, "page")}` : many(whole, "page")}
         </p>
@@ -234,6 +246,7 @@ function PagesBelow({ place, title, query }: { place: string; title: string; que
             </p>
           )}
           <Unclear {...own} />
+          {inText?.foot}
           {total === 0 && view.layout !== "calendar" && <p className="soft folder-says">{looksFor ? "Nothing found." : whole ? "No page fits. Take a condition away." : "Nothing here yet."}</p>}
           {none.length > 0 && (
             <p className="soft small folder-says">

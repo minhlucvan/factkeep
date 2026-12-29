@@ -173,7 +173,7 @@ fn a_property_that_others_changed_says_what_it_was() {
     tab.sees("by Ben");
     tab.sees("Friday <img src=x");
     tab.until(&format!("{LOOK_AGAIN}?.innerText.includes('Monday')"));
-    tab.presses("Seen");
+    tab.presses("Mark as seen");
     tab.until("!document.querySelector('.props').innerText.includes('was Monday')");
     tab.opens("notes/shop");
     tab.until(&format!("{LOOK_AGAIN} !== null"));
@@ -187,7 +187,7 @@ fn a_property_that_others_changed_says_what_it_was() {
     tab.sees("was 2, changed");
     tab.until("[...document.querySelectorAll('.prop')].some((it) => it.innerText.replace(/\\s+/g, ' ').startsWith('C Gone was 3'))");
     can_be_read(&mut tab);
-    tab.presses("Seen all 3");
+    tab.presses("Mark all as seen");
     tab.until("!/was \\d, changed/.test(document.querySelector('.props').innerText)");
     tab.ends_clean();
 }
@@ -286,8 +286,9 @@ fn a_comment_is_about_the_second_of_two_equal_words() {
     tab.begins_a_comment();
     tab.until("document.activeElement.ariaLabel === 'Comment on these words'");
     tab.browser.write("why");
-    tab.presses("Save the comment");
-    tab.sees("1 open comment");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('.cb').ariaLabel === 'Comments, 1 open'");
+    tab.until("CSS.highlights.get('comment')?.size === 1");
     tab.sees("Approved by Ana");
     let shown = tab.run("fetch('/api/artifact?key=seeds%2Fkale').then((it) => it.json())");
     let before = shown["comments"][0]["at"]["passage"]["before"].as_str().unwrap();
@@ -363,14 +364,12 @@ fn the_yes_moves_with_the_page() {
     for width in [1130, 375] {
         sized(&mut tab.browser, width, 700);
         tab.opens("seeds/long");
-        tab.until(
-            "document.querySelector('#yes button') && document.querySelectorAll('#under .t1').length === 3",
-        );
-        let moves = "(() => { const at = document.querySelector('#scroll'); const [yes, under] = ['#yes', '#under'].map((it) => document.querySelector(it)); const seen = new Set(); \
-                     for (let to = 0; to <= at.scrollHeight; to += 150) { at.scrollTop = to; const [one, two] = [yes, under].map((it) => it.getBoundingClientRect()); \
+        tab.until("document.querySelectorAll('.cs .th').length === 4 && document.querySelector('#doc')");
+        let moves = "(() => { const at = document.querySelector('#scroll'); const [said, text] = ['.cs', '#doc'].map((it) => document.querySelector(it)); const seen = new Set(); \
+                     for (let to = 0; to <= at.scrollHeight; to += 150) { at.scrollTop = to; const [one, two] = [said, text].map((it) => it.getBoundingClientRect()); \
                      seen.add(Math.round(one.top + at.scrollTop)); if (one.bottom > two.top) return 'it lies on it at ' + to; \
-                     for (const it of under.querySelectorAll('.t1, input')) { const { left, top, width, height } = it.getBoundingClientRect(); const y = top + height / 2; \
-                     if (y > 60 && y < innerHeight - 60 && yes.contains(document.elementFromPoint(left + width / 2, y))) return 'it covers a question at ' + to; } } return seen.size; })()";
+                     for (const it of text.querySelectorAll('p')) { const { left, top, width, height } = it.getBoundingClientRect(); const y = top + height / 2; \
+                     if (y > 60 && y < innerHeight - 60 && said.contains(document.elementFromPoint(left + width / 2, y))) return 'it covers the text at ' + to; } } return seen.size; })()";
         assert_eq!(tab.run(moves), 1, "at {width}");
     }
     tab.ends_clean();

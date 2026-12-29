@@ -1,10 +1,11 @@
-import type { ChangedCollection, Doc, PageSaved } from "../../client/shapes.ts";
+import type { ChangedCollection, Doc, PageAt, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import type { SignName } from "../../design/signs.tsx";
 import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
-import { belowOf } from "../questions.ts";
+import type { PartOf } from "../folder/index.tsx";
+import { belowOf, placesIn } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -37,7 +38,19 @@ export const KINDS = {
   },
   collection: { name: "Collection", says: "Pages with properties, as a table or a board", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
 } as const satisfies Record<string, Kind>;
-export type KindOfPage = keyof typeof KINDS;
+export type Template = keyof typeof KINDS;
+/** What a new page begins as: a template of the app, a page for tasks, or one of a kind that the server knows. */
+export type KindOfPage = Template | "tasks" | `types/${string}`;
+const isOfKind = (kind: KindOfPage): kind is `types/${string}` => kind.startsWith("types/");
+/** A page whose text is only the tasks that belong to it. */
+const TASKS: PartOf = { show: "tasks", to: "#", title: "Tasks", kind: null, view: null, whole: false };
+
+const LOOKS = { table: { icon: "sheet", color: "blue" }, tasks: { icon: "list", color: "pink" }, pages: { icon: "doc", color: "blue" } };
+/** Makes a page of its own for a part of a text. It shows the same place, and the part goes on doing so too. */
+export async function ownPage(space: Pick<Space, "act">, part: PartOf, place: string): Promise<{ key: string; version: number }> {
+  const node: Doc = { type: "part", attrs: { ...part, to: `/${place}`, whole: true } };
+  return make(space, part.title, `${place}/${nameFrom(part.title)}`, [front(LOOKS[part.show]), node].map((node) => ({ node })), [placesIn(place)]);
+}
 
 /** The page that was made here a moment ago. Whoever comes to it writes its title first. */
 let begun: string | undefined;
@@ -50,10 +63,17 @@ export function wasBegun(key: string): boolean {
 /** Makes a page of this kind at once. It has no title yet, so nothing in its address says one. `why` is what did not work
  * although the page is there. */
 export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, below: string, now = new Date()): Promise<{ key: string; why?: unknown }> {
-  const { parts, views }: Kind = KINDS[kind];
+  const first = `${below && `${below}/`}untitled-${letters(6)}`;
+  if (isOfKind(kind)) {
+    // The server gives it the text and the sign of its kind.
+    const { key } = await free(first, (key) => space.act<PageAt>("/v1/do/page.begin", { key, title: UNTITLED, kind }, []));
+    begun = key;
+    return { key };
+  }
+  const { parts, views }: Pick<Kind, "parts" | "views"> = kind === "tasks" ? { parts: (_day) => [front(LOOKS.tasks), { type: "part", attrs: TASKS }] } : KINDS[kind];
   // The day where this person is. This language writes it as the pages do.
   const left = parts(now.toLocaleDateString("sv")).map((node) => ({ node }));
-  const { key } = await make(space, UNTITLED, `${below && `${below}/`}untitled-${letters(6)}`, left);
+  const { key } = await make(space, UNTITLED, first, left);
   begun = key;
   try {
     if (views) await space.act<ChangedCollection>("/v1/do/collection.change", { in: key, what: { views: views.map((one) => ({ id: "", ...one })) } }, [belowOf(key)]);
@@ -87,13 +107,16 @@ export async function copyPage(space: Space, key: string): Promise<{ key: string
   return { ...made, isLost: isLost(doc) };
 }
 
+async function make(space: Pick<Space, "act">, title: string, first: string, left: readonly { node: Doc }[], touches: readonly string[] = []): Promise<{ key: string; title: string; version: number }> {
+  const page = await free(first, (key) => space.act<PageSaved>("/api/page/save", { key, title, left }, touches));
+  return { key: page.key, title: page.title, version: page.version };
+}
+
 /** Nobody's page is ever replaced: if the name is taken, the next free one is used. */
-async function make(space: Pick<Space, "act">, title: string, first: string, left: readonly { node: Doc }[], touches: readonly string[] = []): Promise<{ key: string; title: string }> {
+async function free<Made>(first: string, act: (key: string) => Promise<Made>): Promise<Made> {
   for (let turn = 1; ; turn++) {
-    const key = turn === 1 ? first : `${first}-${turn}`;
     try {
-      const page = await space.act<PageSaved>("/api/page/save", { key, title, left }, touches);
-      return { key: page.key, title: page.title };
+      return await act(turn === 1 ? first : `${first}-${turn}`);
     } catch (why) {
       if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
     }

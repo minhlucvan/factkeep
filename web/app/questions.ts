@@ -5,6 +5,9 @@ import { isMandate, mandateAddress } from "./words.ts";
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
+/** What this person asked agents to write, and has not let them write yet. */
+export const BRIEFS = "/v1/briefs";
+export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
@@ -45,7 +48,7 @@ export const besidesOf = (key: string): string => {
   return placesIn(key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "", /[a-z0-9]$/.test(before) ? before : "");
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
-export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+export const rowsOf = (asked: { in: string; kind?: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
 /** All pages of the space, as many as one answer has. */
 export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
 /** What is old when this page went to the trash or came back. */

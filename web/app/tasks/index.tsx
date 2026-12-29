@@ -7,3 +7,4 @@ export { TaskWindow } from "./window.tsx";
 export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
 export { Tasks } from "./tasks.tsx";
+export { TasksHere } from "./here.tsx";

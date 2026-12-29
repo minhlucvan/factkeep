@@ -14,7 +14,7 @@ type Own = {
 };
 
 /** What chooses a cover. With one it stands on the picture, and without one above the title. */
-export function useCover(own: Own | undefined): { cover: ReactElement | undefined; add: ReactElement | undefined } {
+export function useCover(own: Own | undefined): { cover: ReactElement | undefined; add: ReactElement | undefined; open: () => void } {
   const button = useRef<HTMLButtonElement>(null);
   const isLed = useRef(false);
   const cover = own && coverOf(own.look);
@@ -27,7 +27,7 @@ export function useCover(own: Own | undefined): { cover: ReactElement | undefine
     if (isLed.current) lead();
     isLed.current = false;
   }, [cover]);
-  if (!own) return { cover: undefined, add: undefined };
+  if (!own) return { cover: undefined, add: undefined, open: () => undefined };
   const { look, onLook } = own;
   const choose = async (id: string) => {
     const now = withCover(look, id);
@@ -62,5 +62,5 @@ export function useCover(own: Own | undefined): { cover: ReactElement | undefine
       </button>
     </div>
   );
-  return { cover: change, add: cover ? undefined : menu("Add a cover") };
+  return { cover: change, add: cover ? undefined : menu("Add a cover"), open: () => void setTimeout(() => button.current?.click()) };
 }

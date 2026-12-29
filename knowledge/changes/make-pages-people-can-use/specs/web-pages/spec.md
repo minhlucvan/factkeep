@@ -13,6 +13,11 @@
 - **WHEN** Ana presses "New page" while she reads the shop
 - **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
 
+#### Scenario: Kinds are the templates
+- **GIVEN** a server that knows kinds of pages, and the place Varieties, whose pages are varieties
+- **WHEN** Ana presses the plus of Varieties
+- **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its first three properties. "Meeting" makes a page with the text, the sign and the properties of a meeting
+
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has
 - **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
@@ -68,12 +73,18 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 - **WHEN** Ana opens a page that is a file in a folder
 - **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do
 
+#### Scenario: A folder that nobody looked at for some hours
+
+- **GIVEN** a page from the folder larkmoor that was the same as its file when somebody last looked, three hours ago
+- **WHEN** Ana opens the page
+- **THEN** its line says only "Saved in the folder larkmoor", without a mark. After more than a day, or if the page and its file are not the same, the line says that with a mark
+
 ### Requirement: A property says who wrote its value
 At the end of the line of each value SHALL stand who wrote it and when, and a press there SHALL open a small window with the story of the value. The app MUST NOT guess a writer that the server does not name. A name SHALL open what one can do with the property.
 
 #### Scenario: Each value says who wrote it
 - **WHEN** Ana opens a page whose stock an agent counted
-- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Seen"
+- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Mark as seen"
 
 #### Scenario: A value says where it comes from
 - **WHEN** Ana presses the end of that line
@@ -113,3 +124,175 @@ A press on a row of a table, a board, a list, cards or a calendar SHALL open its
 #### Scenario: A row opens beside its table
 - **WHEN** Ana presses "Black Krim" in the table of the varieties
 - **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
+
+### Requirement: A table has the room that it needs
+A page with a table SHALL take the whole width. Each page in the table MUST have one line, and what is longer is cut. A table that is still wider moves by itself, with a soft edge where more of it is.
+
+#### Scenario: A table of pages with values
+
+- **WHEN** Ana opens the varieties, a folder with many properties and no text of its own
+- **THEN** the page is as wide as the window lets it be, one quiet line is there to write in, and the search is a sign that opens. The yes to a page is a sign that says who gave it, and when
+
+#### Scenario: A folder without words opens beside a table
+
+- **WHEN** Ana opens the suppliers, a folder without a text, beside the varieties
+- **THEN** she sees the pages in it, and nobody tells her that there is no page
+
+### Requirement: People and agents talk on the page
+
+A page SHALL show its open threads below its properties, and those about words at these words. Whoever has the role to work SHALL begin one, reply, and name a person or an agent in it. What a person typed SHALL stay until it was sent.
+
+#### Scenario: A thread on the page
+
+- **WHEN** a person writes a comment below the properties, and another one replies
+- **THEN** both stand there in one thread, the oldest first, with who wrote each and when
+
+#### Scenario: A thread on marked words
+
+- **WHEN** a person chooses words in the text and writes a comment on them
+- **THEN** the words are marked, and the thread opens at them, also with the keyboard
+- **AND** once these words are gone from the text, the thread stands below the properties and says what they were
+
+#### Scenario: To name somebody asks them
+
+- **WHEN** a person types "@" in a comment
+- **THEN** they choose a person or an agent from a list, and with the comment that one is asked
+- **AND** an agent that has not answered stands in the thread with what the answer waits for
+
+#### Scenario: An answer goes on
+
+- **WHEN** an agent answered in a thread
+- **THEN** the menu of the answer puts it into the page, or gives work that comes of it to someone
+
+#### Scenario: A thread is resolved
+
+- **WHEN** a person resolves a thread
+- **THEN** it leaves the page and the count, and stands in the panel among those that are resolved, where it can be opened again
+- **AND** a message offers to open it again at once
+
+#### Scenario: The panel lists the threads
+
+- **WHEN** a person presses the button for comments
+- **THEN** the panel shows all open threads, and those about words lead to these words
+
+#### Scenario: Someone who only reads
+
+- **WHEN** a person who may only read opens a page with threads
+- **THEN** they read them, and nothing offers to reply or to resolve
+
+### Requirement: Other pages and tasks stand in the text of a page
+
+A person SHALL put a table, tasks or a list of pages between two paragraphs, with "/" or with "Add to this page". Such a part shows what belongs to a place, and is no copy. Taking it off MUST NOT change what it showed.
+
+#### Scenario: A table between two paragraphs
+
+- **WHEN** Ana opens the page of the varieties, whose text has a part with a table between two paragraphs
+- **THEN** the table stands between them with its title, its views and "New", and the list below the text is not shown a second time
+
+#### Scenario: A person puts tasks into a page
+
+- **WHEN** Ana types "/" in an empty line and takes "Tasks"
+- **THEN** the tasks of this page stand there, with a line below them to write on, and one undo takes them away again
+
+#### Scenario: A part shows what belongs to another page
+
+- **WHEN** Ana opens the menu of a part and takes another page below "Show what belongs to"
+- **THEN** the part shows the pages or tasks of that one, and says from where they are
+
+#### Scenario: A part is taken off
+
+- **WHEN** Ana takes a part off the page
+- **THEN** the app says that what is in it stays, and brings it back with "Undo"
+
+#### Scenario: A part whose place is gone
+
+- **WHEN** nothing stands any more where a part leads, or this person may not see it
+- **THEN** the part says so in its place, and the rest of the page is as before
+
+### Requirement: A page has tabs
+
+The tabs of a page SHALL stand below its title. The first one has the properties, the comments and the text before the first heading that is a tab. Whatever a person does in one tab MUST NOT change the text of another.
+
+#### Scenario: A page with two tabs
+
+- **WHEN** Ana opens a page with the tabs "Lots" and "Germination tests"
+- **THEN** it begins at "About". A press on "Lots", or the arrow keys, shows only the text of that tab, and a reload and a link show the same tab
+
+#### Scenario: A new tab
+
+- **WHEN** Ana presses the plus behind the tabs, or takes "A tab" from "Add to this page"
+- **THEN** she gives it a name and writes in it at once
+
+#### Scenario: The text of another tab stays
+
+- **WHEN** Ana chooses all in one tab and deletes it
+- **THEN** the text of the other tabs is as before
+
+#### Scenario: A tab is taken away
+
+- **WHEN** Ana takes a tab away
+- **THEN** its text stands at the end of the tab before it, below a heading with its name, and she can undo it
+
+### Requirement: A person says what they need, and an agent suggests the pages
+
+The window for a new page SHALL take the words of a person, and SHALL show which pages an agent would write before it writes one. The person SHALL change that list as they like. Nothing SHALL count before a yes. As long as the server does not know this, the window SHALL not offer it.
+
+#### Scenario: An agent suggests pages
+
+- **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
+- **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
+
+#### Scenario: Nobody said where the pages go
+
+- **WHEN** Ana presses "Suggest pages" for a page that goes into no other
+- **THEN** the window says that she has to choose a place first, nothing is sent, and her words stay in the box
+
+#### Scenario: The list is changed
+
+- **GIVEN** three suggested pages
+- **WHEN** Ana ticks one off, renames one and adds one
+- **THEN** the button says "Write these 3", and the agent writes just those
+
+#### Scenario: The window is closed meanwhile
+
+- **WHEN** Ana closes the window before the agent answers, or loads the page again
+- **THEN** the next window leads back to what she asked, and what she changed in the list is there until she leaves the app
+
+#### Scenario: The computer of the agent is off
+
+- **WHEN** the server has not heard of the agent for more than a day
+- **THEN** the window says that it begins later
+
+#### Scenario: Other words
+
+- **WHEN** Ana presses "Change what I said"
+- **THEN** her words stand in the box again, and the agent suggests anew when she sends them
+
+### Requirement: A page says what kind it is
+If a page has a kind, the line below its title SHALL begin with it, and a press there SHALL open the kind. The page SHALL show each property of its kind, also those that it does not have yet. What a person changes about a property of a kind holds for all its pages, so the window of that property MUST say so, and each such act can be undone. A value that does not fit SHALL say what fits, in words. What a person typed MUST NOT be lost by a refusal. On a server without kinds, a page is as before.
+
+#### Scenario: The line below the title names the kind
+- **WHEN** Ana opens Black Krim, which is a variety
+- **THEN** the line below its title begins with "Variety", with its sign, and a press there opens that kind
+
+#### Scenario: A page lacks something of its kind
+- **GIVEN** varieties have a supplier, and Deer Tongue names none
+- **WHEN** Ana opens Deer Tongue
+- **THEN** the row Supplier is there and empty, and she writes in it like in any other
+
+#### Scenario: A property for all pages of a kind
+- **WHEN** Ana presses "Add a property" on a variety, chooses "Number" below "For all varieties", and types "Height"
+- **THEN** each variety has Height, and one press on "Undo" takes it back. If the server refuses it, the name that she typed is still there
+
+#### Scenario: The name of a property of a kind
+- **WHEN** Ana presses the name "Stock" of a variety
+- **THEN** the window has "All about Variety", and says that a change here holds for all varieties. "Take off" takes it off all of them, and can be undone. Whoever may not change the kind sees neither the box for the name nor "Take off"
+
+#### Scenario: A value does not fit
+- **GIVEN** Germination goes from 0 to 100
+- **WHEN** Ana writes 140 there
+- **THEN** nothing is written, and the app says "Germination goes from 0 to 100". A page that already says 140 shows this beside the value
+
+#### Scenario: Pages that lead to this one by their kind
+- **WHEN** Ana opens Saltwater Farm, which two varieties name as their supplier
+- **THEN** below its text stands "Varieties" with these two, and a press opens one

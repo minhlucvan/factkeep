@@ -7,12 +7,15 @@ export class Refusal extends Error {
   readonly code: string;
   /** What stands there now, if someone else was faster with a value. */
   readonly now: Held | undefined;
+  /** What fits, for each value that does not. */
+  readonly fits: readonly string[];
 
-  constructor(status: number, { code, message, now }: Refused & Partial<FieldRefused>) {
+  constructor(status: number, { code, message, now, values = [] }: Refused & Partial<FieldRefused> & { values?: { fits: string }[] }) {
     super(message);
     this.status = status;
     this.code = code;
     this.now = now;
+    this.fits = values.map(({ fits }) => fits);
   }
 
   /** Whether asking again can help. */

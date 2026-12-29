@@ -1,13 +1,15 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ChangedField, Column, Held, Kind, LeadsTo, OneProperty, Page, ValueWaits } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
 import { Small } from "../../design/small.tsx";
 import { apart, calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereTo } from "../folder/index.tsx";
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
+import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
 import { nameOf, lastPart, nameInWords, whyOf } from "../words.ts";
+import type { ItsKind } from "./kind.tsx";
 import { freeName, KINDS, whyNoName } from "./naming.ts";
 import { OfName } from "./of-name.tsx";
 import { When } from "./parts.tsx";
@@ -58,9 +60,12 @@ export function rowsIn({ properties: { list }, fields = [], look }: Page, column
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
   const rows: Row[] = seen.map((own) => {
-    const { name, held, choice } = own;
+    const { name, held, choice, has, called } = own;
+    const known = columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]);
+    // What its kind says of it counts more than what the values around it look like.
+    const column: Column = has ? { ...known, name, id: has.id, called: called ?? has.name, kind: has.type, ...(has.choices && { choices: has.choices }) } : (known ?? guessed(name, held, !!choice));
     const changed = fields.find((one) => one.name === name && hasRow(one));
-    return { column: columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]) ?? guessed(name, held, !!choice), value: held, own, ...(changed && { changed }) };
+    return { column, value: held, own, ...(changed && { changed }) };
   });
   // The folder says that its pages have these too.
   const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
@@ -80,7 +85,7 @@ type Own = {
   adding: KindOfProperty | undefined;
   onAdding: (kind: KindOfProperty | undefined) => void;
   /** Says whether it worked. */
-  onAdd: (name: string, kind: Kind) => void;
+  onAdd: (name: string, kind: Kind) => Promise<boolean>;
   onTell: (why: string) => void;
   page: Page;
   columns: readonly Column[];
@@ -88,6 +93,10 @@ type Own = {
   onPut: (column: Column, was: Held, now: Held) => Promise<void>;
   /** Gives a property another name on all pages of its place, and what people call that place. */
   renaming?: { place: string; onRename: (column: Column, name: string) => void } | undefined;
+  /** The kind of the page, if it has one. */
+  kind?: ItsKind | undefined;
+  /** Takes a property off its kind, and so off all its pages. */
+  onOffKind?: (column: Column) => void;
   me: string;
   /** Says yes or no to a value that waits. */
   onTake: (name: string, one: ValueWaits, yes: boolean) => Promise<void>;
@@ -95,8 +104,11 @@ type Own = {
   onSeen: () => void;
 };
 
+/** Whether a row only says the title again. The file and the table keep it. */
+const isTitle = ({ value, changed, own }: Row, title: string): boolean => value === title && !changed && !own?.waits && !own?.fits && /^(name|title)$/i.test(own?.name ?? "");
+
 /** What is known about the page, below its title. A press on a value changes it where it stands. */
-export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, me, onTake, onSeen }: Own) {
+export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, kind, onOffKind, me, onTake, onSeen }: Own) {
   const [fresh, setFresh] = useState<string>();
   const more = useRef<HTMLButtonElement>(null);
   const isLeft = useRef(false);
@@ -106,28 +118,36 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
     isLeft.current = false;
   }, [adding]);
   const [isAll, setAll] = useState(false);
-  const { rows, apart } = rowsIn(page, columns, older);
+  const { rows: all, apart } = rowsIn(page, columns, older);
+  const rows = all.filter((row) => !isTitle(row, page.title));
   const { beside } = page.properties;
   const writes = page.writes && page.version === page.newest && !page.trashed;
   if (!rows.length && !beside.length && !apart.length && !adding) return null;
-  const isEmpty = ({ column, value, changed }: Row) => column.name !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
+  const isEmpty = ({ column, value, changed }: Row) => column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
   const empty = rows.filter(isEmpty);
   // Many empty ones say nothing, and take the room of the text.
   const isFolded = !isAll && empty.length > 1;
-  const count = rows.filter(({ changed }) => changed).length + apart.length;
+  const changed = rows.filter((row) => row.changed);
+  const count = changed.length + apart.length;
+  // One press is for all of them, so it stands once: at the end of the last line that changed.
+  const seen = count > 0 && page.upto !== undefined && (
+    <button type="button" className="as-seen" onClick={onSeen}>
+      {count === 1 ? "Mark as seen" : "Mark all as seen"}
+    </button>
+  );
   return (
     <section className="props" aria-label="Properties">
       {(isFolded ? rows.filter((one) => !isEmpty(one)) : rows).map((row, at) => (
-        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh} page={page} me={me} row={row} leads={leadsIn(row.value, page.links)} writes={writes} known={rows.map(({ column }) => column).filter((one) => one !== row.column)} renaming={renaming} onPut={(was, now) => onPut(row.column, was, now)} onTake={onTake} onTell={onTell} onGone={() => more.current?.focus()} />
+        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh || calledIn(row.column) === fresh} kind={kind} onOffKind={onOffKind} page={page} me={me} row={row} leads={leadsIn(row.value, page.links)} writes={writes} seen={!apart.length && row === changed.at(-1) && seen} known={all.map(({ column }) => column).filter((one) => one !== row.column)} renaming={renaming} onPut={(was, now) => onPut(row.column, was, now)} onTake={onTake} onTell={onTell} onGone={() => more.current?.focus()} />
       ))}
-      {apart.map((one) => (
+      {apart.map((one, at) => (
         <div className="prop" key={one.name}>
           <span className="name">
             <Sign name="text" />
             <bdi>{nameInWords(one.name)}</bdi>
           </span>
           <span className="value">
-            <bdi>{said(one.now, "words") || "Gone"}</bdi> <Was one={one} />
+            <bdi>{said(one.now, "words") || "Gone"}</bdi> <Was one={one} /> {at === apart.length - 1 && seen}
           </span>
         </div>
       ))}
@@ -145,15 +165,17 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
         <NewName
           key={adding}
           kind={adding}
-          first={freeName(adding, rows.map(({ column }) => column))}
-          why={(name) => whyNoName(name, rows.map(({ column }) => column))}
+          first={freeName(adding, all.map(({ column }) => column))}
+          why={(name) => whyNoName(name, all.map(({ column }) => column))}
           onTell={onTell}
           onEnd={() => {
             isLeft.current = true;
             onAdding(undefined);
           }}
-          onAdd={(name) => {
-            onAdd(name, KINDS[adding]);
+          says={kind?.writes ? `For all ${kind.all}` : undefined}
+          onAdd={async (name) => {
+            // A name that was refused stays in its box.
+            if (!(await onAdd(name, KINDS[adding]))) return;
             setFresh(name);
             onAdding(undefined);
           }}
@@ -161,6 +183,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
       )}
       {writes && !adding && (
         <NewProperty
+          says={kind?.writes ? `For all ${kind.all}` : undefined}
           trigger={
             <button ref={more} type="button" className="more">
               <Sign name="plus" />
@@ -169,11 +192,6 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
           }
           onChoose={onAdding}
         />
-      )}
-      {count > 0 && page.upto !== undefined && (
-        <button type="button" className="more" onClick={onSeen}>
-          {count === 1 ? "Seen" : `Seen all ${count}`}
-        </button>
       )}
     </section>
   );
@@ -185,11 +203,14 @@ const Was = ({ one }: { one: ChangedField }) => (
   </span>
 );
 
-type RowOwn = Pick<Own, "page" | "me" | "onTake" | "onTell" | "renaming"> & { known: readonly Column[]; onGone: () => void; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> };
-function OneRow({ page, me, row: { column, value, changed, own }, leads, writes, isFresh, known, renaming, onPut, onTake, onTell, onGone }: RowOwn) {
+type RowOwn = Pick<Own, "kind" | "onOffKind" | "page" | "me" | "onTake" | "onTell" | "renaming"> & { known: readonly Column[]; seen: ReactNode; onGone: () => void; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> };
+function OneRow({ page, me, row: { column, value, changed, own }, leads, writes, isFresh, seen, known, renaming, kind, onOffKind, onPut, onTake, onTell, onGone }: RowOwn) {
   const line = useRef<HTMLDivElement>(null);
   const telling = useTelling();
   const { link } = useGoing();
+  const ofKind = kind?.has.find(({ id }) => id === column.id);
+  /** Whether this person may change what it is, wherever that is said. */
+  const changes = writes && (!ofKind || (kind!.writes && !ofKind.locked));
   // Whoever made it goes on with its value.
   useEffect(() => {
     if (isFresh) line.current?.querySelector<HTMLElement>("span button")?.focus();
@@ -236,7 +257,8 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
           forPrograms={column.name}
           ways={ways}
           place={renaming?.place ?? ""}
-          onRename={writes && renaming && own ? (now) => renaming.onRename(column, now) : undefined}
+          ofKind={kind && ofKind && { name: kind.name, all: kind.all, sign: kind.sign, ...link(folderAddress(kind.key)) }}
+          onRename={changes && renaming && own ? (now) => renaming.onRename(column, now) : undefined}
           onFrom={
             end
               ? () => {
@@ -245,7 +267,16 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
                 }
               : undefined
           }
-          onOff={canGo && value !== null ? () => void off() : undefined}
+          onOff={
+            ofKind && changes && onOffKind
+              ? () => {
+                  setNamed(false);
+                  onOffKind(column);
+                }
+              : canGo && value !== null
+                ? () => void off()
+                : undefined
+          }
           onCopy={() => {
             setNamed(false);
             void copyName(column.name, telling);
@@ -256,6 +287,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
       </Small>
       <span className="value">
         {value === null && !writes ? <span className="soft">Empty</span> : drawn}
+        {own?.fits && <span className="soft fits">{own.fits}</span>}
         {own && end ? (
           <Small
             name={`Where ${name} comes from`}
@@ -272,6 +304,7 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
         ) : (
           was && <> {was}</>
         )}
+        {seen}
       </span>
     </div>
   );
@@ -300,17 +333,21 @@ function Leads({ all }: { all: readonly Lead[] }) {
 }
 
 /** The row of a property that has no name yet. Enter makes it, and Escape leaves it. */
-function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfProperty; first: string; why: (name: string) => string | undefined; onAdd: (name: string) => void; onTell: (why: string) => void; onEnd: () => void }) {
+function NewName({ kind, first, says, why, onAdd, onTell, onEnd }: { kind: KindOfProperty; first: string; says: string | undefined; why: (name: string) => string | undefined; onAdd: (name: string) => Promise<void>; onTell: (why: string) => void; onEnd: () => void }) {
   const box = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(first);
   useEffect(() => box.current?.select(), []);
-  const make = () => {
+  const isBusy = useRef(false);
+  const make = async () => {
+    if (isBusy.current) return;
     const problem = why(name.trim());
     if (problem) {
       onTell(problem);
       return box.current?.focus();
     }
-    onAdd(name.trim());
+    isBusy.current = true;
+    await onAdd(name.trim());
+    isBusy.current = false;
   };
   const press = (event: KeyboardEvent) => {
     // The letter is not finished yet, in a language that is written in several steps.
@@ -318,7 +355,7 @@ function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfPrope
     if (event.key === "Escape") onEnd();
     if (event.key === "Enter") {
       event.preventDefault();
-      make();
+      void make();
     }
   };
   return (
@@ -328,9 +365,10 @@ function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfPrope
         <input ref={box} className="writing" aria-label="Name of the new property" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} onKeyDown={press} />
       </span>
       <span className="value">
-        <button type="button" className="line" onClick={make}>
+        <button type="button" className="line" onClick={() => void make()}>
           Add
         </button>
+        {says && <span className="soft">{says}</span>}
       </span>
     </div>
   );

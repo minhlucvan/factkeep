@@ -1,0 +1,50 @@
+import { expect, test } from "vitest";
+
+import type { Column, Doc, LeadsTo } from "../../client/shapes.ts";
+import { leadsTo, partIn, showsPages, viewsHere, wantsView } from "./shown.ts";
+
+const node = (more: Record<string, unknown> = {}): Doc => ({ type: "part", attrs: { show: "table", to: "/varieties", title: "All varieties", kind: "variety", view: "Board", whole: false, ...more } });
+const here = (to: string | null): LeadsTo => ({ to, title: "Varieties", opens: true }) as LeadsTo;
+
+// Scenario: web-pages: A table between two paragraphs
+test("a part is read as the server gives it, and what nobody knows is no part", () => {
+  expect(partIn(node())).toEqual({ show: "table", to: "/varieties", title: "All varieties", kind: "variety", view: "Board", whole: false });
+  expect(partIn(node({ kind: null, view: null, whole: true }))).toEqual({ show: "table", to: "/varieties", title: "All varieties", kind: null, view: null, whole: true });
+  expect(partIn(node({ show: "chart" }))).toBeUndefined();
+  expect(partIn({ type: "paragraph" })).toBeUndefined();
+});
+
+test("a part leads to its page, to where that page is now, or to nothing", () => {
+  const part = (to: string) => partIn(node({ to }))!;
+  expect(leadsTo(part("#"), "varieties", {})).toBe("varieties");
+  // Somebody moved it, and the text has the old address.
+  expect(leadsTo(part("/old"), "a", { "/old": here("varieties") })).toBe("varieties");
+  // The server says that nothing is there.
+  expect(leadsTo(part("/old"), "a", { "/old": here(null) })).toBeNull();
+  // It was put here a moment ago, so no answer has it yet.
+  expect(leadsTo(part("/varieties"), "a", {})).toBe("varieties");
+  expect(leadsTo(part("https://example.com"), "a", {})).toBeNull();
+});
+
+test("the list below the text goes away only if a part shows the same pages", () => {
+  const shows = (...parts: Doc[]) => showsPages(parts, "varieties", { "/varieties": here("varieties") });
+  expect(shows(node())).toBe(true);
+  expect(shows(node({ to: "#", show: "pages" }))).toBe(true);
+  expect(shows(node({ show: "tasks" }))).toBe(false);
+  expect(shows(node({ to: "/suppliers" }))).toBe(false);
+  expect(shows({ type: "paragraph" })).toBe(false);
+});
+
+test("a place without views of its own can be looked at in three ways", () => {
+  const own = { id: "v1", name: "By plant", layout: "list" } as const;
+  expect(viewsHere([own], true)).toEqual([own]);
+  const three = viewsHere([], false, { id: "", name: "All", layout: "table" });
+  expect(three.map(({ name, layout }) => [name, layout])).toEqual([["Table", "table"], ["Board", "board"], ["Gallery", "gallery"]]);
+  const status = { id: "status", name: "status", kind: "choice", empty: false } as unknown as Column;
+  expect(viewsHere([], false, { id: "", name: "All", layout: "table" }, [status])[1]?.by).toBe("status");
+});
+
+test("a part opens in the view that it names", () => {
+  expect(String(wantsView(partIn(node())!))).toBe("view=Board");
+  expect(String(wantsView(partIn(node({ view: null }))!))).toBe("");
+});

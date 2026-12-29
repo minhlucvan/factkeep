@@ -14,6 +14,7 @@ import { useBesideYes, type BesideYes } from "../page/index.tsx";
 import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
+import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
 import { askedOf, changesOf, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
@@ -232,7 +233,8 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
   const isOpen = version === latest && standing !== "approved" && decides;
   return (
     <>
-      <Said called={called?.names} me={me.name} review={review} why={undefined} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} part={part} />
+      <Said called={called?.names} me={me.name} review={review} why={undefined} part={part} />
+      <Comments review={review} me={me.name} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} />
       {isOpen && isDraft(key) && <p className="soft">The yes to a draft stands in <To to="/today">Today</To>, with the place where it goes.</p>}
       {isOpen && isMandate(key) && <p className="soft">The yes to a mandate stands on <To to={mandateAddress(key)}>its page</To>, with what it would have done.</p>}
       {version === latest && me.role !== "read" && (

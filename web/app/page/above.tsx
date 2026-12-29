@@ -4,7 +4,7 @@ import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
-import { many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
+import { isAgent, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
 import { isPolicy, StillHolds } from "./holding.tsx";
@@ -33,7 +33,7 @@ export const Box = ({ title, by, at, label, children, ref }: { title: ReactNode;
         <b>{title}</b>
         {who && (
           <span className="soft">
-            <bdi>{nameOf(who)}</bdi>
+            {isAgent(who) ? <To to={`/${who}`}><bdi>{nameOf(who)}</bdi></To> : <bdi>{nameOf(who)}</bdi>}
             {at && <>, <When at={at} /></>}
           </span>
         )}

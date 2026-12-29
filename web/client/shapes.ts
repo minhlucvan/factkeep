@@ -117,6 +117,9 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
+  /** Left out by a server that knows no kinds, and by a page that has none. */
+  kind?: KindHere;
+  led_here?: LedHere[];
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -144,8 +147,15 @@ export type Page = {
   upto?: Commit;
 };
 
-/** One property of a page. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
-export type OneProperty = { name: string; held: Held; choice?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** The kind of a page, such as `types/variety`. Without `own` its place says it, and not the page. */
+export type KindHere = { key: string; name: string; icon?: string; own: boolean };
+/** A property as its kind or its place describes it. `field` is its word in the pages, and `to` the kind that it leads to. A
+ * locked one comes with Factkeep and stays. */
+export type HasProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string }[]; min?: number; max?: number; to?: string; needed?: true; locked?: true; unfit?: number };
+/** Pages that lead to this one by a property of their kind. `name` is what people call several of them. */
+export type LedHere = { kind: string; name: string; property: string; pages: { key: string; title: string; icon?: string }[]; total: number };
+/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
+export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: HasProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits };
 /** From what a value comes. Without it somebody wrote it on the page. */
 export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
 /** A value as it stood from one version on. */
@@ -220,7 +230,7 @@ export type Reviewed = Comparison & {
 };
 
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
-export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean };
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean; /** Values that do not fit the kind of the page. The page has what stood there before. */ not_taken?: { name: string; fits: string }[] };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
@@ -353,11 +363,16 @@ export type Face = {
 
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
  * `about` is the first sentence of its text. */
-export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
+export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; whole?: "table" | "tasks" | "pages"; version: number; by: Author; at: string; checked?: unknown } & Face;
 
 /** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
  * `is_collection`: its pages are the rows of its views, so the side does not show them. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
+
+/** One kind of pages, only with what a page needs to know of it. `saw` goes with a change of it, and `places` give it to their pages. */
+export type KindShown = { key: string; saw?: number; name: string; icon?: string; color?: string; has: HasProperty[]; places: string[] };
+/** `GET /v1/kinds`. `writes` says whether this person may change a kind. */
+export type Kinds = { kinds: KindShown[]; writes: boolean };
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
@@ -798,6 +813,28 @@ export type Under = {
   newest: number | null;
 };
 
+/** Something that was said in a thread, by a person or an agent. An answer has `doc`, its words as they are drawn. */
+export type ThreadSaid = {
+  key: string;
+  version: number;
+  by: string;
+  at: string;
+  text: string;
+  mentions?: string[];
+  is_answer?: boolean;
+  rests_on?: PageAt[];
+  work?: string[];
+  doc?: Doc;
+  links?: Page["links"];
+  kept?: number | null;
+};
+/** An agent that was asked in a thread and has not answered. */
+export type ThreadAsked = { agent: string; question: string; stage: string; heard_at?: string; quiet: boolean };
+/** What people and agents say about a page, or about words of it. The first one began it. */
+export type Thread = { thread: string; about: number; at?: PlaceIn; said: ThreadSaid[]; asked?: ThreadAsked[]; resolved?: { by: string; at: string }; may_resolve: boolean };
+/** `GET /v1/page/threads`: the open ones or those that are resolved, the one that began last first. */
+export type Threads = { threads: Thread[]; open: number; resolved: number; newest: number | null };
+
 /** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
 export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };
 
@@ -843,3 +880,24 @@ export type OpenedTask = { line: TaskLine; page: PageAt };
 export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; shown?: string };
 /** `/v1/do/page.decide`. `decision` names what can be taken back. */
 export type DecidedPage = PageAt & { decision?: PageAt; stands?: PageAt };
+
+/** One page that an agent would write, or that a person asks for. */
+export type BriefPage = { key: string; title: string; about?: string };
+/** `/v1/brief`, and what each act on one gives: what a person needs, and the pages that an agent suggests for it. `quiet`
+ * says that the server has not heard of the agent for more than a day. */
+export type BriefShown = {
+  brief: string;
+  version: number;
+  is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
+  text: string;
+  place: string;
+  for: string;
+  heard_at?: string;
+  quiet: boolean;
+  pages: BriefPage[];
+  note?: string;
+  writes?: string;
+  reads?: string;
+};
+/** `/v1/briefs`: those that this person began and that still wait for an agent or for them. */
+export type Briefs = { briefs: BriefShown[] };
