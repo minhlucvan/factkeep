@@ -161,6 +161,16 @@ pub struct Review {
     pub at: Option<Place>,
     /// Who says so. This is a claim: only the seal can be checked.
     pub by: String,
+    /// The comment or the question whose thread it goes on with, if it does not begin one. Such a one is never open by
+    /// itself: its thread is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Key>,
+    /// Whom it names, such as `people/tom` or `agents/stock`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mentions: Vec<Key>,
+    /// If it takes a decision back: the version that is approved after that, if one is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<Version>,
     /// The mark of the review app, which only the holder of its key can make.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seal: Option<String>,
@@ -178,6 +188,8 @@ pub enum Act {
     Refuse,
     /// Lets the work that made this version go on with it. A person has yet to sign that work, so this is no approval.
     LetOn,
+    /// Takes back what was last decided about this version, as if nobody had said it.
+    TakeBack,
 }
 
 impl Act {
@@ -262,6 +274,11 @@ pub(crate) fn bad_hash(sha256: &str) -> Option<String> {
 }
 
 impl Review {
+    /// One that says no more than what was done and by whom.
+    pub fn new(act: Act, by: impl Into<String>) -> Self {
+        Self { act, at: None, by: by.into(), to: None, mentions: Vec::new(), left: None, seal: None }
+    }
+
     /// Reads the review in a fact. `None` means that the fact is not a review.
     pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
         unwrap(&fact.value, REVIEW)
@@ -292,6 +309,14 @@ impl Review {
     /// The key of a comment about a fact. Take the first number that is free.
     pub fn comment_key(of: &Key, number: u64) -> Key {
         below(of, Some(&format!("c{number}")))
+    }
+
+    /// The fact that a key holds a comment about, and the number of the comment. `None` if it is no key of a comment.
+    pub fn comments_on(key: &Key) -> Option<(Key, u64)> {
+        let (of, number) = key.as_str().strip_prefix(REVIEWS)?.strip_prefix('/')?.rsplit_once("/c")?;
+        let (of, number) = (Key::parse(of).ok()?, number.parse().ok()?);
+        // Such as `c01`, which nobody gives.
+        (Self::comment_key(&of, number) == *key).then_some((of, number))
     }
 
     /// Where every review is kept.

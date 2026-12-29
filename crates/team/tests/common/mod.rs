@@ -151,6 +151,8 @@ pub fn new(name: &str) -> NewTask {
         needs_tip: false,
         needs_yes: false,
         gives: Vec::new(),
+        page: None,
+        until: None,
         reason: None,
     }
 }
@@ -175,6 +177,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
+        words: None,
         dry_run: false,
     }
 }

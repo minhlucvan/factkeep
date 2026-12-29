@@ -57,37 +57,70 @@ impl<S: Store> Team<S> {
             )));
         }
         for _ in 0..ROUNDS {
-            let mut all = expected.clone();
-            let moves = self.moves(who, &writes).await?;
-            for write in &writes {
-                self.may_write(who, write, moves.same.contains(&write.key))?;
-            }
-            fits_their_kinds(self.store(), &writes, Key::clone).await?;
-            let framed = self.only_people_frame(who, &writes).await?;
-            all.extend(self.free_names(&writes, &expected).await?);
-            // What goes along with a page is in no scope of its own, and its page is.
-            let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
-            let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
-            let keys: BTreeSet<Key> = keys.chain(moves.places.iter().cloned()).collect();
-            let keys: Vec<Key> = keys.into_iter().collect();
-            all.extend(
-                moves
-                    .unmoved
-                    .into_iter()
-                    .chain(framed)
-                    .filter(|one| !expected.iter().any(|own| own.key == one.key)),
-            );
-            let grips = self.in_scope(who, &keys, None).await?;
-            // Whoever wrote this may expect another version of the task, and must hear if it moved.
-            let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
-            all.extend(grips);
-            all.extend(self.unlocked(&keys, None).await?);
+            let all = self.checked(who, &writes, &expected).await?;
             if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
                 self.stop_corrected(who).await;
                 return Ok(done);
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The same for a commit that changes a task of `who` too, which nobody writes in any other way. `None` means that
+    /// something moved, so all must be looked at again.
+    pub(crate) async fn write_beside(
+        &self,
+        who: &Who,
+        mut writes: Vec<Write>,
+        mut expected: Vec<Expected>,
+        task: (Write, Expected),
+    ) -> Result<Option<Committed>, Error> {
+        self.may_work(who, "writing a fact").await?;
+        let all = self.checked(who, &writes, &expected).await?;
+        // What the caller expects comes first, and then what the checks add.
+        let more = all.into_iter().skip(expected.len());
+        writes.push(task.0);
+        expected.push(task.1);
+        let all: Vec<Expected> = expected.iter().cloned().chain(more).collect();
+        match self.with_noes(who, &writes, &expected, all, &author(who)).await {
+            Err(Error::Store(StoreError::Conflict { .. })) => Ok(None),
+            done => done,
+        }
+    }
+
+    /// Checks all that `who` writes, and gives what the commit must expect, first what they expect themselves.
+    async fn checked(
+        &self,
+        who: &Who,
+        writes: &[Write],
+        expected: &[Expected],
+    ) -> Result<Vec<Expected>, Error> {
+        let mut all = expected.to_vec();
+        let moves = self.moves(who, writes).await?;
+        for write in writes {
+            self.may_write(who, write, moves.same.contains(&write.key))?;
+        }
+        fits_their_kinds(self.store(), writes, Key::clone).await?;
+        let framed = self.only_people_frame(who, writes).await?;
+        all.extend(self.free_names(writes, expected).await?);
+        // What goes along with a page is in no scope of its own, and its page is.
+        let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
+        let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
+        let keys: BTreeSet<Key> = keys.chain(moves.places.iter().cloned()).collect();
+        let keys: Vec<Key> = keys.into_iter().collect();
+        all.extend(
+            moves
+                .unmoved
+                .into_iter()
+                .chain(framed)
+                .filter(|one| !expected.iter().any(|own| own.key == one.key)),
+        );
+        let grips = self.in_scope(who, &keys, None).await?;
+        // Whoever wrote this may expect another version of the task, and must hear if it moved.
+        let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
+        all.extend(grips);
+        all.extend(self.unlocked(&keys, None).await?);
+        Ok(all)
     }
 
     /// Commits what the app on the computer of a person has prepared, under the name and with the seal that it gave.
@@ -138,7 +171,14 @@ impl<S: Store> Team<S> {
         all.extend(brought.expected.into_iter().filter(|new| !known(&new.key)));
         let accepting = self.by_mandates(who, writes, by).await?;
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
-        let more = opened.into_iter().chain(placed.writes).chain(brought.writes).chain(accepting.writes);
+        let (titles, unmoved) = self.same_titles(writes).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
+        let more = titles
+            .into_iter()
+            .chain(opened)
+            .chain(placed.writes)
+            .chain(brought.writes)
+            .chain(accepting.writes);
         let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
         // The caller speaks for itself. The rest is how the team sees it.
         let own = all.split_off(expected.len());

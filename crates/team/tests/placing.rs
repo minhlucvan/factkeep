@@ -289,7 +289,7 @@ fn it_cannot_end_with_a_refused_draft<S: Store>(world: World<S>) {
 
 fn a_no_past_the_team_sends_a_draft_back<S: Store>(world: World<S>) {
     let (tasks, draft) = given(&world);
-    let value = Review { act: Act::Refuse, at: None, by: "people/ana".into(), seal: None }.to_value();
+    let value = Review::new(Act::Refuse, "people/ana").to_value();
     let mut fact = Fact::new(value, Kind::Asserted, Status::Disputed);
     fact.text = "No".into();
     fact.rests_on = vec![draft.clone()];
@@ -302,7 +302,7 @@ fn a_no_past_the_team_sends_a_draft_back<S: Store>(world: World<S>) {
 /// The app on the computer of a person writes its decisions as facts.
 fn a_yes_past_the_team_places_it_too<S: Store>(world: World<S>) {
     let (_, draft) = given(&world);
-    let value = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None }.to_value();
+    let value = Review::new(Act::Approve, "people/ana").to_value();
     let mut fact = Fact::new(value, Kind::Asserted, Status::Supported);
     fact.rests_on = vec![draft.clone()];
     let decision = Review::decision_key(&draft.key);
@@ -359,7 +359,7 @@ fn a_yes_carries_the_file_of_a_draft_over<S: Store>(world: World<S>) {
     assert_eq!(world.get(PAGE).unwrap().fact.value, words);
     // The same from the app on the computer of a person.
     let (draft, words) = bring("reports/june");
-    let value = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None }.to_value();
+    let value = Review::new(Act::Approve, "people/ana").to_value();
     let mut fact = Fact::new(value, Kind::Asserted, Status::Supported);
     fact.rests_on = vec![draft.clone()];
     let decision = Review::decision_key(&draft.key);

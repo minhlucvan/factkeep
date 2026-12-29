@@ -48,11 +48,19 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: false,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: None,
         };
         self.refresh().await?;
         let new = NewTask { inputs: vec![at(&self.index().names.link(&ask.page))], ..new };
-        let under = PageQuestion { page: self.index().names.link(&ask.page), answer: None, closed: None };
+        let under = PageQuestion {
+            page: self.index().names.link(&ask.page),
+            answer: None,
+            closed: None,
+            thread: None,
+            so_far: String::new(),
+        };
         for _ in 0..ROUNDS {
             let making = self.make(who, std::slice::from_ref(&new), None).await?;
             let set = |task: &mut Task| task.under = Some(under.clone());
@@ -223,6 +231,8 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: ask.needs_yes,
             gives: Vec::new(),
+            page: Some(under.page.key.clone()),
+            until: None,
             reason: None,
         };
         for _ in 0..ROUNDS {
@@ -304,7 +314,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Writes the one task that was made, after a change to it. `None` means that something moved.
-    async fn write_made(
+    pub(crate) async fn write_made(
         &self,
         who: &Who,
         making: Making,
@@ -340,7 +350,7 @@ pub fn answer_in_words(fact: &Fact) -> Option<String> {
     Some(text)
 }
 
-fn a_person(who: &Who, does: &str) -> Result<(), Error> {
+pub(crate) fn a_person(who: &Who, does: &str) -> Result<(), Error> {
     if is_agent(who) {
         return Err(Error::Invalid(format!("only a person {does}, and `{}` is an agent", who.name)));
     }
@@ -360,7 +370,7 @@ fn at(one: &Dependency) -> Input {
 }
 
 /// The start of a question as one line.
-fn in_a_line(words: &str) -> String {
+pub(crate) fn in_a_line(words: &str) -> String {
     let clean = words.split(|c: char| c.is_whitespace() || c.is_control()).filter(|word| !word.is_empty());
     let line = clean.collect::<Vec<_>>().join(" ");
     if line.chars().count() <= TITLE {

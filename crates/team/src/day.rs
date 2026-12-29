@@ -42,6 +42,7 @@ impl<S: Store> Team<S> {
         today.stopped.truncate(SHOWN);
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
+        today.mentions.truncate(SHOWN);
         today.news.truncate(NEWS);
         Ok(today)
     }
@@ -68,6 +69,7 @@ impl<S: Store> Team<S> {
         let mut work = self.news_of_work(who, seen, NEWS).await?;
         // Before the index is held below.
         let asked = self.tries_that_ask(who);
+        let mentions = self.mentions(who).await?;
         let index = self.index();
         let (mine, said_there) = index.waits_for(&who.name, now);
         // Today says already that it waits for them.
@@ -118,6 +120,8 @@ impl<S: Store> Team<S> {
             mine,
             questions,
             questions_total,
+            mentions_total: mentions.len(),
+            mentions,
             news,
             news_total,
             upto: upto.min(index.upto),

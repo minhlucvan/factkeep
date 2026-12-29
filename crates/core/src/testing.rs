@@ -41,7 +41,7 @@ pub fn decision(of: &str, version: u64, act: Act, about: u64) -> Record {
     decision.key = Review::decision_key(&key(of));
     decision.fact.kind = Kind::Asserted;
     decision.fact.status = if act == Act::Refuse { Status::Disputed } else { Status::Supported };
-    decision.fact.value = Review { act, at: None, by: "Mai".into(), seal: None }.to_value();
+    decision.fact.value = Review::new(act, "Mai").to_value();
     decision
 }
 

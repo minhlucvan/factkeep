@@ -505,6 +505,8 @@ fn new_task(step: &PlaybookStep, ask: &Start) -> NewTask {
         needs_tip: false,
         needs_yes: false,
         gives: Vec::new(),
+        page: None,
+        until: None,
         reason: None,
     }
 }

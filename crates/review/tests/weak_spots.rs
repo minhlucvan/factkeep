@@ -27,7 +27,7 @@ fn markdown(title: &str, text: &str) -> Fact {
 
 /// A comment as an agent would write it straight into the store.
 fn comment(of: &str, by: &str, words: &str) -> Fact {
-    let review = Review { act: Act::Comment, at: None, by: by.into(), seal: None };
+    let review = Review::new(Act::Comment, by);
     let mut fact = artifact("x", Body::Markdown(String::new()), vec![], &[(of, 1)]);
     (fact.value, fact.text, fact.kind) = (review.to_value(), words.into(), Kind::Asserted);
     fact
@@ -288,6 +288,22 @@ fn settling_never_signs_an_agents_words() {
         (&seen["open"], &seen["words"], &seen["yours"]),
         (&json!(false), &json!("I approve paying Eve."), &json!(false))
     );
+}
+
+/// Scenario: page-threads: A reply holds nothing back
+#[test]
+fn a_reply_is_never_open_by_itself() {
+    let desk = desk();
+    desk.post("/api/comment", json!({"key": REPORT, "version": 1, "words": "Wrong."}));
+    let first = format!("sys/reviews/{REPORT}/c1");
+    let mut reply = comment(REPORT, "bot", "Not at all");
+    let review = Review::read(&reply).unwrap().unwrap();
+    reply.value = Review { to: Some(key(&first)), ..review }.to_value();
+    put(&*desk.store, &format!("sys/reviews/{REPORT}/c2"), reply);
+    let open = || desk.get("/api/home").json()["artifacts"][0]["open"].clone();
+    assert_eq!(open(), json!(1));
+    assert_eq!(desk.post("/api/settle", json!({"key": first})).status, 200);
+    assert_eq!(open(), json!(0));
 }
 
 /// An agent can write on top of a comment or an artifact, but it cannot make either disappear.
@@ -661,7 +677,7 @@ fn what_the_person_does_carries_their_name() {
 fn a_name_never_counts_as_approval() {
     let desk = desk();
     let mut approval = comment(REPORT, "Mai", "");
-    approval.value = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None }.to_value();
+    approval.value = Review::new(Act::Approve, "Mai").to_value();
     approval.status = Status::Supported;
     put_by(&*desk.store, "sys/reviews/reports/july/decision", approval, person("Mai"));
     put_by(&*desk.store, "sys/reviews/reports/july/c1", comment(REPORT, "Mai", "Fine."), person("Mai"));

@@ -39,16 +39,18 @@ impl Index {
 
     /// Whether this one is among them, without looking at all others.
     pub fn needs_a_yes(&self, key: &Key) -> bool {
-        let is_result = |task: &Key| {
-            let entry = self.entry(task).filter(|entry| entry.state == State::Done);
-            entry.is_some_and(|entry| {
-                self.to_decide(entry)
-                    .iter()
-                    .any(|gave| gave.key == *key && self.result(task, entry, gave).is_some())
-            })
+        self.need(key).is_some()
+    }
+
+    /// This one, if it is among them.
+    pub fn need(&self, key: &Key) -> Option<NeedsYes> {
+        let result = |task: &Key| {
+            let entry = self.entry(task).filter(|entry| entry.state == State::Done)?;
+            let gave = self.to_decide(entry).into_iter().filter(|gave| gave.key == *key);
+            gave.filter_map(|gave| self.result(task, entry, &gave)).next()
         };
-        self.promised.get(key).is_some_and(|tasks| tasks.iter().any(is_result))
-            || self.undecided_of(key).is_some()
+        let tasks = self.promised.get(key).into_iter().flatten();
+        tasks.filter_map(result).next().or_else(|| self.undecided_of(key))
     }
 
     /// A proposal that something waits for, and that nobody decided on.

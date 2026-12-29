@@ -212,7 +212,7 @@ impl World {
     /// Someone says something about a version of the rule.
     fn say(&self, act: Act, of: Dependency, by: Author) {
         let name = by.agent.clone().or(by.person.clone()).unwrap();
-        let said = Review { act, at: None, by: name, seal: None };
+        let said = Review::new(act, name);
         let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Proposed);
         fact.rests_on = vec![of];
         write_by(&self.space.store, Review::decision_key(&key(RULE)).as_str(), fact, by);

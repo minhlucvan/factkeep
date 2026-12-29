@@ -88,6 +88,12 @@ listed! {
         DecideTry,
         /// Answering for a task that waits for a person.
         Answer,
+        /// Moving a task by hand, or changing what it asks for.
+        MoveTask,
+        /// Resolving a thread, or opening it again.
+        ResolveThread,
+        /// Giving a brief, and choosing which of its pages an agent writes.
+        GiveBrief,
         /// Skipping a step of a run.
         SkipStep,
         /// Stopping a run.
@@ -132,6 +138,11 @@ impl OnlyPeople {
             Self::Settle => "settling a comment",
             Self::DecideTry => "deciding what an agent tries",
             Self::Answer => "answering for a task",
+            Self::MoveTask => {
+                "moving or changing a task by hand, where an agent must claim it and hand it in"
+            }
+            Self::ResolveThread => "resolving a thread, or opening it again",
+            Self::GiveBrief => "giving a brief, or choosing which of its pages are written",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
             Self::ChooseWho => "saying who does a step",
@@ -166,6 +177,9 @@ impl OnlyPeople {
             | Self::DecideTry
             | Self::UndoMandate => About::Decided,
             Self::Answer
+            | Self::MoveTask
+            | Self::ResolveThread
+            | Self::GiveBrief
             | Self::SkipStep
             | Self::StopRun
             | Self::ChooseWho
@@ -198,9 +212,14 @@ impl OnlyPeople {
             | Self::PauseMandate
             | Self::ResumeMandate
             | Self::UndoMandate => Person::Approves,
-            Self::StopRun | Self::ChooseWho | Self::HandIn | Self::SendBack | Self::PlaceResult => {
-                Person::Writes
-            }
+            Self::MoveTask
+            | Self::ResolveThread
+            | Self::GiveBrief
+            | Self::StopRun
+            | Self::ChooseWho
+            | Self::HandIn
+            | Self::SendBack
+            | Self::PlaceResult => Person::Writes,
         }
     }
 }

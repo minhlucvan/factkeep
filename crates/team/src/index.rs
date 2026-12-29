@@ -8,14 +8,14 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Body, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder,
-    Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
-    Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
+    Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
+    Holder, Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State,
+    StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
-    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, about, came_to_power, holds, needs_a_yes, outcome, pages,
-    turn, verdicts, waits_for_a_yes,
+    Approval, MOST_DEPTH, Outcome, Turn, Verdicts, came_to_power, holds, needs_a_yes, outcome, pages,
+    that_stand, turn, verdicts, waits_for_a_yes,
 };
 
 use crate::asking::is_agent;
@@ -25,7 +25,7 @@ use crate::mandates::Given;
 use crate::members::{Handbook, agents_in, is_an_agent};
 use crate::placing::is_draft;
 use crate::querying::folder_of;
-use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
+use crate::shapes::{BoardLine, Line, Stage, StepAt, TaskIs, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
@@ -36,6 +36,7 @@ pub(crate) mod names;
 mod runs;
 mod standing;
 mod suggestions;
+pub(crate) mod talks;
 
 use names::Names;
 pub(crate) use suggestions::TryAt;
@@ -70,7 +71,7 @@ pub(crate) struct Entry {
     /// The page that it is a question about, until someone closes it.
     under: Option<Dependency>,
     /// Whether it is such a question, also after that.
-    is_under: bool,
+    pub is_under: bool,
     pub asked_by: String,
     pub asked_at: Timestamp,
     number: u32,
@@ -81,7 +82,7 @@ pub(crate) struct Entry {
     locks: Vec<Key>,
     tries: u32,
     state: State,
-    changed_at: Timestamp,
+    pub changed_at: Timestamp,
     pub held_by: Vec<Holder>,
     /// The tips that its work used.
     used: Vec<Dependency>,
@@ -99,6 +100,38 @@ pub(crate) struct Entry {
     answered: Option<(Dependency, String, Timestamp, CommitId)>,
     /// The drafts that no person has put anywhere.
     drafts: Vec<Drafted>,
+    /// What it is a question about, if someone closed it.
+    was_under: Option<Key>,
+    /// What it gave, if `outputs` does not hold it.
+    made: Vec<Dependency>,
+    /// The page where it stands, its own page, its last day, and what people did with it by hand.
+    pub by_hand: Option<Box<ByHand>>,
+    /// If it belongs to a brief.
+    brief: Option<BriefPart>,
+    /// Whether its work asked for other tasks.
+    has_led_on: bool,
+}
+
+/// Which part of a brief a task is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BriefPart {
+    /// It suggests the pages, and is known as the brief.
+    Suggests,
+    Writes,
+    /// A person reads the drafts.
+    Reads,
+}
+
+/// What only a task has that a person placed, dated, opened, began or changed. Most have none of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ByHand {
+    pub page: Option<Key>,
+    on_no_page: bool,
+    pub own_page: Option<Key>,
+    pub until: Option<String>,
+    pub begun: Option<Closed>,
+    changed: Option<Closed>,
+    by_words: Option<Version>,
 }
 
 /// An artifact without what it holds. Tips are none.
@@ -121,6 +154,27 @@ struct Page {
 }
 
 impl Entry {
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// The places that it is about. Whoever may not know of one of them does not hear of the task.
+    pub fn places(&self) -> impl Iterator<Item = &Key> {
+        let hand = self.by_hand.as_deref();
+        let pages = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
+        let under = self.under.iter().map(|page| &page.key).chain(&self.was_under);
+        self.scope.iter().chain(pages).chain(under)
+    }
+
+    /// The page where it stands: the one that a person chose, or that of its scope.
+    pub fn stands_on(&self) -> Option<&Key> {
+        match self.by_hand.as_deref() {
+            Some(ByHand { page: Some(page), .. }) => Some(page),
+            Some(ByHand { on_no_page: true, .. }) => None,
+            _ => self.scope.as_ref(),
+        }
+    }
+
     fn needs_a_yes(&self) -> Vec<Dependency> {
         needs_a_yes(self.step.as_deref(), self.needs_yes, &self.outputs)
     }
@@ -133,12 +187,16 @@ impl Entry {
 
     /// Whether it names one of these addresses.
     fn names(&self, left: &BTreeSet<Key>) -> bool {
-        let links = self.used.iter().chain(&self.outputs).chain(&self.under).chain(&self.bundle);
+        let links =
+            self.used.iter().chain(&self.outputs).chain(&self.made).chain(&self.under).chain(&self.bundle);
         let links = links.chain(self.answered.iter().map(|(page, ..)| page)).map(|link| &link.key);
         let step = self.step.iter().flat_map(|step| step.gives.iter().chain(&step.reads));
         let stays = self.step.iter().flat_map(|step| &step.stays).map(|stays| &stays.key);
         let earlier = self.step.iter().flat_map(|step| &step.earlier).map(|link| &link.key);
-        let keys = self.inputs.iter().chain(&self.locks).chain(&self.missing);
+        let hand = self.by_hand.as_deref();
+        let hand = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
+        let keys =
+            self.inputs.iter().chain(&self.locks).chain(&self.missing).chain(&self.was_under).chain(hand);
         links.chain(step).chain(stays).chain(earlier).chain(keys).any(|key| left.contains(key))
     }
 }
@@ -198,6 +256,8 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    /// The pages that tasks were opened as, each with its task.
+    opened: HashMap<Key, Key>,
     /// The drafts that a fact rests on or cites, for the facts that do.
     rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
@@ -253,6 +313,8 @@ pub(crate) struct Index {
     keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
     /// What agents try, each with the page as it was named.
     tries: HashMap<Key, (Dependency, TryAt)>,
+    /// What was said about pages, by the key of each comment.
+    talks: BTreeMap<Key, talks::Talk>,
     /// What lies there and is no whole suggestion, with what is wrong.
     broken_tries: HashMap<Key, String>,
 }
@@ -280,11 +342,8 @@ impl Known {
         let books = Arc::new(versions.iter().filter_map(book).collect());
         let written = versions.iter().map(|record| (record.version, record.recorded_at)).collect();
         let newest = versions.last();
-        let about = |decision: &Record| {
-            let counts = by_a_person(decision) && decides(decision);
-            Some((about(decision, newest?).filter(|_| counts)?, decision.recorded_at))
-        };
-        let decided = decisions.iter().filter_map(about).collect();
+        let decided = newest.map(|newest| that_stand(decisions, newest, by_a_person)).unwrap_or_default();
+        let decided = decided.iter().map(|(decision, _, version)| (*version, decision.recorded_at)).collect();
         Self { said: verdicts(versions, decisions, by_a_person), books, written, decided }
     }
 }
@@ -339,6 +398,10 @@ impl Index {
         }
         let Address { key, version: last, .. } = address;
         if key == now {
+            return;
+        }
+        if Review::comments_on(key).is_some() {
+            self.talks.remove(key);
             return;
         }
         if let Some(of) = Ruling::about(key) {
@@ -416,6 +479,7 @@ impl Index {
         } else if Review::is_review_key(&record.key) {
             match Ruling::about(&record.key) {
                 Some(of) => self.take_ruling(of, &record),
+                None if Review::comments_on(&record.key).is_some() => self.take_talk(&record),
                 None => self.take_decision(&record),
             }
         } else if is_below(&record.key, Run::SCOPE) {
@@ -435,7 +499,7 @@ impl Index {
         }
     }
 
-    fn entry(&self, key: &Key) -> Option<&Entry> {
+    pub fn entry(&self, key: &Key) -> Option<&Entry> {
         self.tasks.get(key).map(|entry| &**entry)
     }
 
@@ -454,6 +518,11 @@ impl Index {
             self.drafts_by_age.remove(&(draft.commit, key.clone()));
         }
         let Some(entry) = self.tasks.remove(key) else { return };
+        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.as_ref())
+            && self.opened.get(own) == Some(key)
+        {
+            self.opened.remove(own);
+        }
         let age = (entry.asked_at, entry.number, key.clone());
         let newest = (Reverse(entry.asked_at), entry.number, key.clone());
         self.live.remove(&age);
@@ -515,6 +584,8 @@ impl Index {
             State::Done => task.missing().cloned().collect(),
             _ => Vec::new(),
         };
+        let was_under = task.under.as_ref().filter(|under| under.closed.is_some());
+        let was_under = was_under.map(|under| under.page.key.clone());
         let under = task.under.filter(|under| under.closed.is_none());
         let answered = under.as_ref().and_then(|under| {
             let answer = under.answer.as_ref()?;
@@ -543,14 +614,36 @@ impl Index {
             }
         }
         let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
+        let by_hand = ByHand {
+            page: task.page,
+            on_no_page: task.on_no_page,
+            own_page: task.own_page,
+            until: task.until,
+            begun: task.begun,
+            changed: task.changed,
+            by_words: task.by_words,
+        };
+        let (outputs, made) =
+            if is_asked_for { (task.outputs, Vec::new()) } else { (Vec::new(), task.outputs) };
+        let is_for_a_person = task.agent.as_ref().is_some_and(|name| is_below(name, "people"));
+        let brief = task.brief.map(|brief| match brief.from {
+            None => BriefPart::Suggests,
+            Some(_) if is_for_a_person => BriefPart::Reads,
+            Some(_) => BriefPart::Writes,
+        });
         let entry = Entry {
+            brief,
+            has_led_on: task.asked > 0,
+            by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
+            was_under,
+            made,
             note: if missing.is_empty() { String::new() } else { task.note },
             missing,
             noes,
             answered,
             drafts: task.drafts.into_iter().filter(|draft| draft.stands.is_none()).collect(),
             needs_yes: task.needs_yes,
-            outputs: if is_asked_for { task.outputs } else { Vec::new() },
+            outputs,
             used: task.tips.used,
             version,
             title: task.title,
@@ -575,6 +668,9 @@ impl Index {
             changed_at: recorded_at,
             held_by: task.held_by,
         };
+        if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
+            self.opened.insert(own, key.clone());
+        }
         for artifact in entry.promised() {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
         }
@@ -593,8 +689,12 @@ impl Index {
         let about =
             self.names.about(&of, &record.fact.rests_on).filter(|_| counts).map(|about| about.version);
         let said = Review::read(&record.fact).and_then(Result::ok);
-        let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
-        let by = record.by.person.clone();
+        // What stands after a decision was taken back is what that says. Nobody said it with this one.
+        let taken = said.as_ref().filter(|said| said.act == Act::TakeBack);
+        let about = taken.map_or(about, |said| said.left.filter(|_| counts));
+        let approves =
+            counts && said.as_ref().is_some_and(|said| said.act == Act::Approve || said.left.is_some());
+        let by = record.by.person.clone().filter(|_| taken.is_none());
         let (version, commit) = (record.version, record.commit);
         self.decided.insert(of, Decision { version, commit, about, approves, by });
     }
@@ -687,7 +787,10 @@ impl Index {
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
-        let before = entry.after.iter().map(|key| (key, self.counts_as(key)));
+        // Drafts are read before anyone says yes to them, so whoever reads them waits only until they are written.
+        let reads = entry.brief == Some(BriefPart::Reads);
+        let state = |key| if reads { Some(&self.entry(key)?.state) } else { self.counts_as(key) };
+        let before = entry.after.iter().map(|key| (key, state(key)));
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
@@ -712,7 +815,18 @@ impl Index {
             Turn::Person(why) => (Stage::Waiting, State::Waiting(why), Vec::new()),
             Turn::Over => (over(&entry.state), entry.state.clone(), Vec::new()),
         };
+        let (is, decide) = (self.is(entry, stage), self.to_decide(entry));
+        let hand = entry.by_hand.as_deref();
         let line = Line {
+            is,
+            page: entry.stands_on().cloned(),
+            own_page: hand.and_then(|hand| hand.own_page.clone()),
+            until: hand.and_then(|hand| hand.until.clone()),
+            begun: hand.and_then(|hand| hand.begun.clone()),
+            changed: hand.and_then(|hand| hand.changed.clone()),
+            by_words: hand.and_then(|hand| hand.by_words),
+            made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
+            of_brief: entry.brief.is_some(),
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -723,13 +837,67 @@ impl Index {
             asked_by: entry.asked_by.clone(),
             state,
             blocked_by,
-            decide: self.to_decide(entry),
+            decide,
             not_for: self.barred(entry).into_keys().collect(),
             missing: entry.missing.clone(),
             note: entry.note.clone(),
             changed_at: entry.changed_at,
         };
         Some(BoardLine { stage, line })
+    }
+
+    /// Where a task stands for people, in one word.
+    pub fn is(&self, entry: &Entry, stage: Stage) -> TaskIs {
+        match stage {
+            Stage::Claimed => TaskIs::InWork,
+            Stage::Waiting => TaskIs::Waits,
+            Stage::Done if !self.to_decide(entry).is_empty() => TaskIs::Waits,
+            // Its pages wait for the person who asked. When they have chosen, it has asked for other work.
+            Stage::Done if entry.brief == Some(BriefPart::Suggests) && !entry.has_led_on => TaskIs::Waits,
+            Stage::Done => TaskIs::Done,
+            Stage::Dropped => TaskIs::Dropped,
+            Stage::Ready | Stage::Blocked => {
+                let begun = entry.by_hand.as_deref().is_some_and(|hand| hand.begun.is_some());
+                if begun { TaskIs::InWork } else { TaskIs::ToDo }
+            }
+        }
+    }
+
+    pub fn part_of_brief(&self, key: &Key) -> Option<BriefPart> {
+        self.entry(key)?.brief
+    }
+
+    /// The task that writes the pages of this brief, and the one of the person who reads them.
+    pub fn led_on_from(&self, key: &Key) -> [Option<Key>; 2] {
+        let find = |part| {
+            let mut all = self.below.get(key).into_iter().flatten().map(|(.., key)| key);
+            all.find(|key| self.part_of_brief(key) == Some(part)).cloned()
+        };
+        [find(BriefPart::Writes), find(BriefPart::Reads)]
+    }
+
+    /// The task that was opened as this page, and what it is called.
+    pub fn opened_as(&self, page: &Key) -> Option<(&Key, &str)> {
+        let task = self.opened.get(page)?;
+        Some((task, &self.entry(task)?.title))
+    }
+
+    /// This page and all below it.
+    pub fn page_and_below(&self, page: &Key) -> Vec<Key> {
+        let mut all: Vec<Key> = self.pages.keys().filter(|key| key.is_within(page)).cloned().collect();
+        all.sort();
+        all
+    }
+
+    /// The page that says who may know of this place: the one there, or else the nearest above.
+    pub fn guard(&self, place: &Key) -> Option<&FactId> {
+        let mut at = place.clone();
+        loop {
+            if let Some(id) = self.id(&at) {
+                return Some(id);
+            }
+            at = Key::parse(at.as_str().rsplit_once('/')?.0).ok()?;
+        }
     }
 
     /// The line of a task that waits for a person, with the reason as people say it.
@@ -857,11 +1025,13 @@ impl Index {
     }
 
     /// Everyone that tasks are for, everyone who asked for some, and every scope, with how many of theirs are not over.
-    pub fn names(&self) -> [BTreeMap<String, usize>; 3] {
+    pub fn names(&self, sees: impl Fn(&Entry) -> bool) -> [BTreeMap<String, usize>; 3] {
         let (mut agents, mut askers) = (BTreeMap::new(), BTreeMap::new());
-        let named = self.tasks.values().filter_map(|entry| Some((entry.scope.as_ref()?.to_string(), 0)));
+        let shown: Vec<&Entry> =
+            self.tasks.values().map(|entry| &**entry).filter(|entry| sees(entry)).collect();
+        let named = shown.iter().filter_map(|entry| Some((entry.scope.as_ref()?.to_string(), 0)));
         let mut scopes: BTreeMap<String, usize> = named.collect();
-        for entry in self.tasks.values() {
+        for entry in shown {
             let open = usize::from(!matches!(entry.state, State::Done | State::Dropped(_)));
             *askers.entry(entry.asked_by.clone()).or_default() += open;
             if let Some(agent) = &entry.agent {
