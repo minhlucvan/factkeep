@@ -20,4 +20,8 @@ node docs/film/film.mjs --program target/debug/factkeep --example target/debug/f
 
 A GIF is at most 2 MB. The program tries fewer colours and fewer pictures a second until it fits, and ends with an error if it does not. Then the story needs less movement.
 
+## What is played
+
+A script plays the agents: what they say and hand in stands in `story.mjs`. In the story deepagent a real runner starts the agent, gives it the message and ends it at Stop, and "Stopped by you" is its word. The container, the harness and the model are played by the files in `box`. **No real container is stopped there.** The last picture of the GIF says so. Long waits are cut.
+
 The work folder holds the keys of the invented company. Keep it out of Git.

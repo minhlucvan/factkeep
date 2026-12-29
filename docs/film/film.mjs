@@ -141,7 +141,7 @@ async function drawn({ words, drawing: { file, look } }, to) {
   await st('cap', words); await ev(top, `$('cap').lastElementChild.innerHTML='<b style="color:#b3261e">Drawing of the design.<br>Not the program yet.</b>'`); await W(400); await picture(to);
   made.closeAllConnections?.(); made.close();
 }
-const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${TRUE}</small>` : `<h1>${flow.first}</h1>`;
+const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${flow.note ?? TRUE}</small>` : `<h1>${flow.first}</h1>`;
 async function cardStill(last) { await st('card', cardOf(last), true, true); await st('says', true); await W(500); await picture(`${pictures}/${id}-${last ? 9 : 0}.png`); await st('card', null, false, true); }
 let failed = false;
 try {

@@ -59,6 +59,8 @@ It runs on a computer that you choose. You write to it, see what it does, and pr
   <img src="docs/pictures/deepagent.gif" alt="Ana writes to the agent stock. It shows each step that it does. She presses Stop, and it has stopped.">
 </picture>
 
+In this picture, a script plays the agent and its container. The runner that ends its work is the real one.
+
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->
 

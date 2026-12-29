@@ -1,5 +1,7 @@
 // Eight small stories, one GIF each, as in SCRIPT.md. A person acts in the app. What an agent does is written here, because no
 // model is there to find the words, and it goes to the server with the key of that agent.
+import { box } from './box.mjs';
+
 export const TRUE = 'The real program, an invented company. A script plays the agents.';
 
 const page = (title, markdown) => ({ _artifact: { title, body: { markdown } } });
@@ -125,15 +127,17 @@ export const flows = [
 
   { id: 'deepagent', first: 'An agent works alone. Who stops it?', last: 'You do.<br>With one press.', needs: ['/v1/do/message.write'],
     see: 'Ana writes to the agent stock. It shows each step that it does. She presses Stop, and it has stopped.',
-    before: async o => { await o.open('/agents/stock'); },
+    note: 'The real program and its real runner, an invented company. A script plays the agent and its container.',
+    before: async o => { await box(o.world, 'stock'); await o.open('/agents/stock'); await o.until('the field to write in', () => o.isThere({ css: 'textarea[aria-label="Write to stock"]' })); },
     beats: [
       { seconds: 3.4, words: 'You write to it.', drawing: { file: 'agents.html', look: `act('go:@stock')` },
-        play: async o => { await o.press({ css: 'textarea[aria-label^="Write to"]' }, 100); await o.type('Count the peas too, please.', 34); await o.still(); await o.key('Enter'); } },
-      { seconds: 2.8, words: 'You see each step.', drawing: { file: 'agents.html', look: `act('go:@stock');[...document.querySelectorAll('.tabs button')].find(e=>e.textContent.trim()==='Overview').click()` },
-        before: async o => { await tells(o, true, ['Read Varieties', 'Read Trials, 2026', 'Compares the peas']); },
-        play: async o => { await o.w(1200); await o.still(); } },
-      { seconds: 3.2, words: 'You press Stop.', face: true, drawing: { file: 'agents.html', look: `act('go:@stock');act('halt:stock');await new Promise(r=>setTimeout(r,2500))` },
-        play: async o => { await o.press('Stop', 300); await o.quiet(async () => { await tells(o, false); await o.world.does('stock', 'message.write', { agent: 'agents/stock', says: { stopped: {} } }); }); await o.see('topped by'); await o.still(); } },
+        play: async o => { await o.press({ css: 'textarea[aria-label="Write to stock"]' }, 100); await o.type('Count the peas too, please.', 34); await o.still(); await o.key('Enter'); await o.see('Count the peas too'); } },
+      { seconds: 3, words: 'You see each step.', drawing: { file: 'agents.html', look: `act('go:@stock');[...document.querySelectorAll('.tabs button')].find(e=>e.textContent.trim()==='Overview').click()` },
+        before: async o => { await o.see('At work', 'body', 60000); await o.until('its steps', () => o.isThere({ css: 'details.live summary' })); },
+        play: async o => { await o.press({ css: 'details.live summary' }, 300); await o.see('compare.py', 'details.live', 15000); await o.w(500); await o.still(); } },
+      // The words come from the runner, after it has ended the work. The film cuts what is longer than a moment.
+      { seconds: 3.6, words: 'You press Stop.', face: true, drawing: { file: 'agents.html', look: `act('go:@stock');act('halt:stock');await new Promise(r=>setTimeout(r,2500))` },
+        play: async o => { await o.press('Stop', 300); await o.see('Has not stopped yet'); await o.w(900); await o.quiet(() => o.see('Stopped by you', 'body', 60000)); await o.w(500); await o.still(); } },
     ] },
 
   { id: 'comment', first: 'Where does this number come from?', last: 'Ask the page.', needs: ['/v1/do/thread.begin'],
@@ -172,4 +176,3 @@ export const flows = [
         play: async o => { await o.press({ css: 'button,a,[role=tab],[role=radio],label', has: 'Trace' }, 300); await o.w(400); await o.near({ css: '.graph-stage' }, 1.15).catch(() => {}); await o.w(900); await o.still(); } },
     ] },
 ];
-const tells = (o, runs, steps = []) => o.world.does('stock', 'work.tell', { runs, ...(steps.length && { steps: steps.map((what, at) => ({ id: 's' + at, what, is: at < steps.length - 1 ? 'done' : 'now' })) }) });

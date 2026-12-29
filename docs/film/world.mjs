@@ -31,7 +31,7 @@ export class World {
     this.said = ''; for (const out of [this.server.stdout, this.server.stderr]) out.on('data', d => this.said += d);
     this.server.on('exit', code => this.ended = `the server ended (${code}): ${this.said}`);
   }
-  stop() { this.sync?.kill(); this.server?.kill(); }
+  stop() { this.runner?.kill(); this.server?.kill(); }
 
   /** One question or one act, as the person or the agent `who`. */
   async ask(who, where, body) {
