@@ -14,6 +14,11 @@ An agent with a harness SHALL do a task from the claim to the result without ask
 - **WHEN** the task becomes ready
 - **THEN** it is claimed, done and handed in without a person, and the result is proposed by that agent
 
+#### Scenario: An answer that is no page
+- **GIVEN** a brief that asks which pages are needed, or a comment that asks the agent
+- **WHEN** the agent begins
+- **THEN** its first words name the one way to answer that, and with it the task ends
+
 #### Scenario: The program asks for permission
 - **WHEN** the harness asks the runner whether a tool may run
 - **THEN** the answer is no, the agent goes on, and the log has the request

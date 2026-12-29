@@ -132,7 +132,7 @@ fn each_agent_says_how_it_is() {
     }
     tab.go("/today", "document.querySelector('[aria-label=\"Stopped by itself\"]')");
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
-    for wanted in ["scale", "Five sessions in a row brought nothing.", "On “Office”"] {
+    for wanted in ["scale", "Five sessions in a row brought nothing.", "on “Office”", "Open scale"] {
         assert!(words.contains(wanted), "{wanted} is not in {words}");
     }
 
