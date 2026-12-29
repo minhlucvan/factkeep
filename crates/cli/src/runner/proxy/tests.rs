@@ -269,7 +269,7 @@ fn only_a_named_host_on_the_open_internet_is_connected() {
 /// Scenario: agent-wall: Another program calls the proxy
 #[test]
 fn a_stranger_on_this_computer_gets_nothing() {
-    let world = world(1000);
+    let world = world(1000, NOTHING);
     let other = "proxy-authorization: Basic YWdlbnQ6b3RoZXI=\r\n";
     for call in [
         written("POST /mcp", NOTHING, "{}"),
@@ -373,7 +373,7 @@ fn the_log_of_the_calls_ends_and_still_says_that_the_limit_is_reached() {
 #[test]
 fn only_a_few_large_bodies_are_held_at_the_same_time() {
     let world = world(1000, NOTHING);
-    let head = format!("POST /mcp HTTP/1.1\r\ncontent-length: {LARGE}\r\n\r\n");
+    let head = knowing(&format!("POST /mcp HTTP/1.1\r\ncontent-length: {LARGE}\r\n\r\n"));
     let open: Vec<_> = (0..MOST_LARGE)
         .map(|_| {
             let mut one = TcpStream::connect(world.at).unwrap();

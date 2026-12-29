@@ -161,7 +161,7 @@ pub fn programs(folder: &Path) -> Result<PathBuf, String> {
     if !real.is_dir() || !folder.is_absolute() {
         return Err(format!("`programs` names {shown}: write the whole path of a folder"));
     }
-    let settings = settings::folder().map_err(|problem| problem.message)?;
+    let settings = settings::folder().map_err(|error| error.to_string())?;
     let closed = [std::env::home_dir(), Some(settings.clone())];
     let is_around =
         closed.into_iter().flatten().any(|place| place.canonicalize().unwrap_or(place).starts_with(&real));
@@ -244,7 +244,7 @@ fn end(folder: &Path, marks: &[PathBuf]) -> Result<usize, String> {
             return Ok(ended);
         }
         // First none of them can start another one.
-        found.iter().for_each(|program| signal(program, Signal::Stop));
+        found.iter().for_each(|program| _ = signal(program, Signal::Stop));
         ended += found.iter().filter(|program| signal(program, Signal::End)).count();
     }
     Err("it goes on starting programs, and not all of them could be ended".into())

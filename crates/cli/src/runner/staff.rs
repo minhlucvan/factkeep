@@ -14,6 +14,7 @@ use serde_json::json;
 use super::agent::{Agent, counted_as};
 use super::harness::{box_of, uses};
 use super::rules::Rules;
+use super::wall::clear;
 use super::{Busy, Job, Left, Look, Runner, shift};
 use crate::Said;
 use crate::problem::Problem;
@@ -116,7 +117,7 @@ impl Runner<'_> {
         // Before the tasks are read, so that one which goes back is among them.
         for (name, _) in &staff {
             if !busy.values().flatten().any(|works| works == *name) {
-                let (label, folder) = box_of(name, &counted_as(me, name))?;
+                let (_, folder) = box_of(name, &counted_as(me, name))?;
                 if let Some(_held) = alone(&folder)? {
                     match shift::give_back(self.desktop, name, &folder, || clear(&folder)) {
                         // It stays held here, and is tried again.

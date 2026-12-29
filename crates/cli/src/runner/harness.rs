@@ -31,7 +31,7 @@ pub struct Harnessed {
     /// Its own settings, as the bundle has them.
     pub env: BTreeMap<String, String>,
     /// The approved file with the exact version of the harness, and where the same one must lie on this computer.
-    lock: (Hash, PathBuf),
+    lock: (String, PathBuf),
     /// What stays of its home folder.
     keeps: Vec<String>,
     pub limits: Limits,
@@ -155,7 +155,7 @@ impl Harnessed {
             return Ok(Err(format!("`{bundle}` has no file `{}`, which its `lock` names", harness.lock)));
         };
         let name_of_lock = harness.lock.rsplit('/').next().unwrap_or_default();
-        let lock = (lock.sha256, first.join(name_of_lock));
+        let lock = (lock.sha256.clone(), first.join(name_of_lock));
         let programs = match programs.iter().map(|folder| wall::programs(folder)).collect() {
             Ok(programs) => programs,
             Err(why) => return Ok(Err(why)),
@@ -255,7 +255,7 @@ impl Harnessed {
         let bundle = &self.from.0;
         let install = "install the harness again with that file, and name its folder first in `programs`";
         match std::fs::read(file) {
-            Ok(here) if Hash::of(&here) == *approved => None,
+            Ok(here) if Hash::of(&here).to_string() == *approved => None,
             Ok(_) => Some(format!(
                 "{} is another one than the approved file of `{bundle}`, so the harness here can be another version: \
                  {install}",

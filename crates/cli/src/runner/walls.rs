@@ -104,6 +104,10 @@ pub fn check(place: &Place, plan: &proxy::Plan) -> Result<Vec<Wall>, String> {
     // Without its input the probe ends, and what left it ends with it.
     drop(into);
     walled.agent.wait().map_err(lost)?;
+    let until = Instant::now() + TRY;
+    while watch.look()?.1 > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
     Ok(walls)
 }
 
