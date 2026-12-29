@@ -13,6 +13,7 @@ node docs/film/film.mjs --program target/debug/factkeep --work target/film
 | `--flow main,process` | Only these |
 | `--to docs/pictures` | Puts the GIFs and stills there. Without it they stay in the work folder |
 | `--dark` | The dark look, as `main-dark.gif` |
+| `--runner-allowed` | Needed for `deepagent-work`, which starts a real runner. Its Stop ends programs on this computer, so ask the owner of the computer first. Without a `--flow` that film is left out |
 | `--stills` | No film: one picture of each step, in `stills` of the work folder |
 | `--practice` | A film that the program cannot play yet is no error |
 | `--web WORKTREE` | The screens built in another worktree, on this program. The files are called `-try`, because no program is like that. Never use them |

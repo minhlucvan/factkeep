@@ -13,7 +13,7 @@ One film for each job in the README. Each has the job as its title, the sentence
 | hire | "I need someone who looks after our suppliers." | Members, Invite, "Describe it", the handbook, the yes | Written |
 | true-docs | Nothing: a price changes | The page that an agent made from it says that it is out of date. The person gives a task for the new text and approves it | Written |
 | ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Written |
-| deepagent-work | "Only the battery, please." | An agent compares the suppliers. Its steps, Stop, one sentence from the person, the answer | Written, not played yet |
+| deepagent-work | "Only the battery, please." | An agent compares the suppliers. Its steps, Stop, one sentence from the person, the answer | Written, not played. It waits for the word of the owner |
 
 ## What no film may do
 

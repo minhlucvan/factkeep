@@ -13,7 +13,8 @@ import { flows } from './story.mjs';
 const arg = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? undefined : process.argv[i + 1]; }, is = n => process.argv.includes('--' + n);
 const work = arg('work'), program = arg('program'), web = arg('web'), STILLS = is('stills'), DARK = is('dark');
 if (!work || !program) { console.error('use: node film.mjs --program FILE --work FOLDER [--web WORKTREE] [--flow main,process] [--dark] [--practice] [--stills] [--to FOLDER]'); process.exit(2); }
-const asked = arg('flow')?.split(',') ?? flows.map(({ id }) => id), unknown = asked.filter(id => !flows.some(f => f.id === id));
+// A flow with a real runner ends programs of this computer at Stop. So it never starts by itself, and only a person may allow it.
+const asked = arg('flow')?.split(',') ?? flows.filter(({ boxed }) => !boxed).map(({ id }) => id), unknown = asked.filter(id => !flows.some(f => f.id === id));
 if (unknown.length) { console.error(`no flow is called ${unknown.join(', ')}. There are ${flows.map(({ id }) => id).join(', ')}.`); process.exit(2); }
 if (asked.length > 1) {
   const at = process.argv.indexOf('--flow'), rest = process.argv.slice(2).filter((_, i) => at < 0 || (i + 2 !== at && i + 1 !== at)); let bad = 0;
@@ -21,6 +22,7 @@ if (asked.length > 1) {
   process.exit(bad ? 1 : 0);
 }
 const flow = flows.find(({ id }) => id === asked[0]), { id } = flow;
+if (flow.boxed && !is('runner-allowed')) { console.error(`${id} starts a real runner, and its Stop ends programs on this computer. Ask the owner of the computer first, then add --runner-allowed.`); process.exit(2); }
 const [SERVER, STAGE, DOOR, CDP] = [4721, 4722, 4723, 4724], WIDE = 1280, HIGH = 720;
 const MOST = flow.most ?? 2e6, SIDE = { x: 24, y: 20, w: 268, h: 604 };
 const lay = flow.side ? { x: 308, y: 20, w: 948, h: 604, scale: 1.08, cap: 96, size: 40 } : { x: 24, y: 20, w: 1232, h: 604, scale: flow.scale ?? 1.35, cap: 96, size: 40 };
