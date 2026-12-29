@@ -18,6 +18,7 @@ mod graph;
 mod harness;
 mod holding;
 mod journey;
+mod kinds;
 mod mandates;
 mod news;
 mod parts;
