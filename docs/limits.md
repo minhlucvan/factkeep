@@ -108,6 +108,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files.
 - **A dry round does not foresee a value that its kind refuses.** With `--dry-run`, such a file still counts as one that would be sent. The real round does not write its page. The file stays as it is on your computer, and the round names it and says which value does not fit.
+- **A file does not wait for a yes.** It gets each change of its page at once, also one that waits or was refused.
 - **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
 - **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
 - **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
