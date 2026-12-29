@@ -9,7 +9,7 @@ import { joined, offer } from "../asking.ts";
 import { Text, partsOf } from "../folder/index.tsx";
 import { AGENTS, AT_WORK, calledOf, folderAddress, MEMBERS, pageOf, TODAY, versionAddress } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
-import { isAgent, nameOf, placeName, whyOf } from "../words.ts";
+import { isAgent, nameOf, placeName, isUnknown, whyOf } from "../words.ts";
 import { aimOf } from "./aim.ts";
 import { Give, TaskName, Waiting } from "./answer.tsx";
 import { answerers, mayPut } from "./asked.ts";
@@ -35,6 +35,8 @@ export type Comments = {
   atWords: Thread[];
   why: unknown;
   isThere: boolean;
+  /** Whether the server knows comments at all. If not, nothing here has a place for them. */
+  isKnown: boolean;
   /** Whether this person may say something, and whether they may write in the page, which can be locked. */
   speaks: boolean;
   writes: boolean;
@@ -124,6 +126,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   return {
     page: key, version, me, here, atWords, why, speaks, does, begin, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
     isThere: found !== undefined,
+    isKnown: !isUnknown(why),
     open: found?.open ?? 0,
     resolved: found?.resolved ?? 0,
     writes: page.writes && !page.trashed,
@@ -161,7 +164,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
     };
     return offer({ title: placeName(page), take });
   }, [canAsk, space, page, first, box]);
-  if (!isThere) return why === undefined ? null : <section className="cs" aria-label="Comments"><p role="alert">{whyOf(why)}</p></section>;
+  if (!isThere) return why === undefined || isUnknown(why) ? null : <section className="cs" aria-label="Comments"><p role="alert">{whyOf(why)}</p></section>;
   if (!speaks && !here.length) return null;
   return (
     <section className="cs" aria-label="Comments">
@@ -177,7 +180,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
 export function CommentsTab({ comments, onShown }: { comments: Comments; onShown?: () => void }) {
   const { here, atWords, page, resolved, isThere, why } = comments;
   const { value: done } = useAnswer<Threads>(resolved ? threadsOf(page, true) : null);
-  if (!isThere) return why === undefined ? null : <p role="alert">{whyOf(why)}</p>;
+  if (!isThere) return why === undefined || isUnknown(why) ? null : <p role="alert">{whyOf(why)}</p>;
   const open = [...here, ...atWords];
   return (
     <>

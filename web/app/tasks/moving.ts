@@ -1,4 +1,4 @@
-import type { ChangedTask, ChangeTask, MovedTask, MoveTask, OpenedTask, TaskIs, TaskLine } from "../../client/shapes.ts";
+import type { ChangedTask, ChangeTask, MovedTask, MoveTask, OpenedTask, TakeForDay, TaskIs, TaskLine } from "../../client/shapes.ts";
 import { pageAddress } from "../journal/index.tsx";
 import { myTasks, taskOf, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
@@ -16,6 +16,7 @@ export function useTaskActs(lists: readonly string[] = []) {
   const touched = (task: string) => [TODAY, myTasks(dayId(new Date())), taskOf(task), ...lists];
   const sendMove = (ask: MoveTask) => space.act<MovedTask>("/v1/do/task.move", ask, touched(ask.task));
   const sendChange = (ask: ChangeTask) => space.act<ChangedTask>("/v1/do/task.change", ask, touched(ask.task));
+  const sendTake = (ask: TakeForDay) => space.act<{ undo: TakeForDay }>("/v1/do/today.take", ask, touched(ask.task));
   const failed = (error: unknown) => tell(whyOf(error));
   return {
     move: async (line: TaskLine, to: TaskIs) => {
@@ -34,6 +35,15 @@ export function useTaskActs(lists: readonly string[] = []) {
       } catch (error) {
         failed(error);
         return false;
+      }
+    },
+    /** Takes it for a day of this person, or for none. Nobody else learns of it, and the task stays as it is. */
+    take: async (line: TaskLine, day: string | undefined, says: string) => {
+      try {
+        const { undo } = await sendTake({ task: line.key, ...(day !== undefined && { day }) });
+        say({ says, undo: () => void sendTake(undo).catch(failed) });
+      } catch (error) {
+        failed(error);
       }
     },
     /** Its own page, which is made the first time. */

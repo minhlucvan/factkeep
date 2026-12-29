@@ -173,7 +173,7 @@ fn a_property_that_others_changed_says_what_it_was() {
     tab.sees("by Ben");
     tab.sees("Friday <img src=x");
     tab.until(&format!("{LOOK_AGAIN}?.innerText.includes('Monday')"));
-    tab.presses("Seen");
+    tab.presses("Mark as seen");
     tab.until("!document.querySelector('.props').innerText.includes('was Monday')");
     tab.opens("notes/shop");
     tab.until(&format!("{LOOK_AGAIN} !== null"));
@@ -187,7 +187,7 @@ fn a_property_that_others_changed_says_what_it_was() {
     tab.sees("was 2, changed");
     tab.until("[...document.querySelectorAll('.prop')].some((it) => it.innerText.replace(/\\s+/g, ' ').startsWith('C Gone was 3'))");
     can_be_read(&mut tab);
-    tab.presses("Seen all 3");
+    tab.presses("Mark all as seen");
     tab.until("!/was \\d, changed/.test(document.querySelector('.props').innerText)");
     tab.ends_clean();
 }
@@ -219,7 +219,9 @@ fn a_yes_says_what_it_covers() {
     tab.sees("This changed while you had it open.");
     assert_eq!(tab.run(still), true, "it is there, and grey until this person read what is new");
     tab.presses("I read it");
-    tab.until("document.querySelector('.asks .diff').innerText.includes('Ask')");
+    tab.until(
+        "[...document.querySelectorAll('.asks .diff')].some((it) => it.innerText.includes('Ask first.'))",
+    );
     assert_eq!(
         tab.run("document.querySelector('.asks a[href*=\"side=1\"]').innerText"),
         "Both versions side by side"

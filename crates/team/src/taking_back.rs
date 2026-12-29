@@ -1,18 +1,26 @@
 //! What a person sees before they say yes, and how they take a yes or a no back.
 
+use std::collections::BTreeMap;
+
 use factkeep_app::Search;
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, Fact, FactId, Key, Kind,
-    Record, Review, Run, State, Status, Store, StoreError, Task, Version, Write,
+    Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, FactId, Key, Meant, Record,
+    Review, Ruling, Run, State, Status, Store, StoreError, Tally, Task, Version, Write,
 };
 use factkeep_core::{Approval, OnlyPeople, about, approval, artifacts, page_changes};
 
 use crate::Error;
 use crate::index::{by_a_person, is_below};
 use crate::placing::is_draft;
-use crate::shapes::{Change, PageAt, Role, TakeBack, TookBack, Waiting, WaitingAsk, Who};
+use crate::shapes::{
+    Alike, AllAlike, Change, HeldUp, NeedsYes, PageAt, Role, SeenBy, TakeBack, TookBack, Waiting, WaitingAsk,
+    Wants, Who,
+};
 use crate::steps::refused;
 use crate::team::{ROUNDS, SHOWN, Team};
+
+/// So many properties does a small change have at most.
+const SMALL: usize = 3;
 
 /// What a decision was, as far as it can be taken back.
 struct Said<'a> {
@@ -42,11 +50,17 @@ impl<S: Store> Team<S> {
         let one = {
             let index = self.index();
             // As if it was not there, so that nobody learns of a closed page.
-            if index.id(&ask.key).is_some_and(|id| !self.reads_page(who, id)) {
+            if !self.sees_place(who, &index, &ask.key) {
                 return Err(missing());
             }
             let stopped = index.stopped().into_iter().find(|one| one.what.key == ask.key);
-            stopped.or_else(|| index.need(&ask.key))
+            let one = stopped.or_else(|| index.need(&ask.key));
+            // Nor of a draft that goes to a closed place.
+            let place = one.as_ref().and_then(|one| one.place.as_ref());
+            if place.is_some_and(|place| !self.sees_place(who, &index, place)) {
+                return Err(missing());
+            }
+            one
         };
         let both = [ask.key.clone(), Review::decision_key(&ask.key)];
         let histories = self.history(&both).await?;
@@ -60,6 +74,65 @@ impl<S: Store> Team<S> {
                 ask.key
             )));
         };
+        let all = self.all_facts().await?;
+        self.with_changes(who, one, versions, decisions, &all).await
+    }
+
+    /// Small changes that wait for this person and that they can look at together: the same properties of approved pages, by
+    /// one agent, on which nothing rests. Needs `approve`.
+    pub async fn alike(&self, who: &Who, seen: &SeenBy) -> Result<AllAlike, Error> {
+        self.may(who, Role::Approve, OnlyPeople::Decide.words())?;
+        let waits = self.today(who, seen).await?.yes;
+        let is_one = |one: &NeedsYes| {
+            let by_an_agent = one.by.as_deref().and_then(|by| Key::parse(by).ok());
+            one.kind == Wants::Page
+                && one.why.is_none()
+                && !one.trashed
+                && by_an_agent.is_some_and(|by| is_below(&by, "agents"))
+        };
+        let waits: Vec<NeedsYes> = waits.into_iter().filter(is_one).collect();
+        if waits.len() < 2 {
+            return Ok(AllAlike::default());
+        }
+        let keys = waits.iter().flat_map(|one| [one.what.key.clone(), Review::decision_key(&one.what.key)]);
+        let histories = self.history(&keys.collect::<Vec<_>>()).await?;
+        let all = self.all_facts().await?;
+        let mut groups: BTreeMap<(String, Vec<String>), Vec<Waiting>> = BTreeMap::new();
+        for (one, both) in waits.into_iter().zip(histories.as_chunks::<2>().0) {
+            let [versions, decisions] = both;
+            // Changed since Today was read.
+            if versions.last().is_none_or(|newest| newest.version != one.what.version) {
+                continue;
+            }
+            let by = one.by.clone().unwrap_or_default();
+            let one = self.with_changes(who, one, versions, decisions, &all).await?;
+            let is_small = one.before.is_some() && one.changes.len() <= SMALL && one.reaches_total == 0;
+            let of = |change: &Change| {
+                change.property.clone().filter(|_| change.before.is_some() && change.after.is_some())
+            };
+            let properties: Option<Vec<String>> = one.changes.iter().map(of).collect();
+            if let Some(mut properties) = properties.filter(|all| is_small && !all.is_empty()) {
+                properties.sort();
+                groups.entry((by, properties)).or_default().push(one);
+            }
+        }
+        let groups = groups.into_iter().filter(|(_, of)| of.len() > 1);
+        let mut groups: Vec<Alike> =
+            groups.map(|((by, properties), of)| Alike { by, properties, of }).collect();
+        groups.sort_by_key(|group| std::cmp::Reverse(group.of.len()));
+        Ok(AllAlike { groups })
+    }
+
+    /// What a yes to this changes, why it was made, what waits for it and what rests on it.
+    async fn with_changes(
+        &self,
+        who: &Who,
+        one: NeedsYes,
+        versions: &[Record],
+        decisions: &[Record],
+        all: &[Record],
+    ) -> Result<Waiting, Error> {
+        let missing = || Error::NotFound(one.what.key.clone());
         let find = |version: Version| versions.iter().find(|record| record.version == version);
         let read = |record: &Record| Artifact::read(&record.fact).and_then(Result::ok);
         let now = find(one.what.version).ok_or_else(missing)?;
@@ -79,32 +152,54 @@ impl<S: Store> Team<S> {
             Some(task) => self.read_task(task).await?.1.note,
             None => String::new(),
         };
-        let mut reaches = self.older_than(who, &one.what).await?;
+        let mut reaches = self.older_than(who, versions.last().ok_or_else(missing)?, one.what.version, all);
         let reaches_total = reaches.len();
         reaches.truncate(SHOWN);
+        let (from, holds_up) = {
+            let index = self.index();
+            let from = now.fact.rests_on.iter().map(|link| index.names.link(link));
+            let from = from.filter(|link| self.sees_place(who, &index, &link.key)).take(SHOWN).collect();
+            let next = one.task.iter().flat_map(|task| index.next_of(task));
+            let held = |task: Key| {
+                let entry = index.entry(&task)?;
+                let is_open = !matches!(entry.state(), State::Done | State::Dropped(_));
+                (is_open && self.sees(who, &index, entry)).then(|| HeldUp {
+                    title: entry.title.clone(),
+                    agent: entry.agent.clone(),
+                    task,
+                })
+            };
+            (from, next.filter_map(held).take(SHOWN).collect())
+        };
         Ok(Waiting {
             before: before.map(|record| record.version),
             changes: changes.collect(),
             more,
             reason,
+            from,
+            holds_up,
             reaches,
             reaches_total,
+            shown: None,
             one,
         })
     }
 
-    /// The pages that this person may read and that rest on an older version of this one.
-    async fn older_than(&self, who: &Who, what: &Dependency) -> Result<Vec<Dependency>, Error> {
+    async fn all_facts(&self) -> Result<Vec<Record>, Error> {
         let found = self.facts().find(&Search::default(), usize::MAX).await?;
+        Ok(found.facts.into_iter().map(|seen| seen.record).collect())
+    }
+
+    /// The pages that this person may read and that rest on a version of this one before `version`.
+    fn older_than(&self, who: &Who, page: &Record, version: Version, all: &[Record]) -> Vec<Dependency> {
         let index = self.index();
-        let rests = |record: &Record| {
-            let mut links = record.fact.rests_on.iter().map(|link| index.names.link(link));
-            record.key != what.key && links.any(|link| link.key == what.key && link.version < what.version)
+        let rests = |record: &&Record| {
+            let is_older = |link: &Dependency| link.version < version && page.meant_by(link) == Meant::This;
+            let is_another = record.key != page.key;
+            is_another && record.fact.rests_on.iter().any(is_older)
         };
-        let is_open = |key: &Key| index.id(key).is_none_or(|id| self.reads_page(who, id));
-        let records = found.facts.into_iter().map(|seen| seen.record);
-        let records = records.filter(|record| rests(record) && is_open(&record.key));
-        Ok(records.map(|record| Dependency::new(record.key, record.version)).collect())
+        let records = all.iter().filter(rests).filter(|record| self.sees_place(who, &index, &record.key));
+        records.map(|record| Dependency::new(record.key.clone(), record.version)).collect()
     }
 
     /// Takes back the newest decision about something, as if nobody had said it. Needs `approve`, and the person who said
@@ -141,7 +236,7 @@ impl<S: Store> Team<S> {
                 Approval::Version(version) => Some(version),
                 Approval::Never | Approval::TakenBack => None,
             };
-            let fact = taken_back(who, &said.about, left);
+            let fact = Review::taken_back(who.name.to_string(), &said.about, left);
             let anew = !newest.before.is_empty();
             let mut writes = vec![Write { anew, ..Write::new(decision.clone(), fact) }];
             let mut expected = vec![
@@ -257,7 +352,9 @@ impl<S: Store> Team<S> {
         undone.expected.extend(self.unlocked(std::slice::from_ref(&stands.key), None).await?);
         if let Some(decision) = decision {
             let key = Review::decision_key(&stands.key);
-            undone.writes.push(Write::new(key.clone(), taken_back(who, &stands, None)));
+            undone
+                .writes
+                .push(Write::new(key.clone(), Review::taken_back(who.name.to_string(), &stands, None)));
             undone.expected.push(Expected { key, version: Some(decision.version) });
         }
         for output in task.outputs.iter_mut().filter(|output| **output == stands) {
@@ -271,11 +368,31 @@ impl<S: Store> Team<S> {
 
     /// Who has worked with this version since that commit, in words. `None` if nobody has.
     async fn used_since(&self, what: &Dependency, since: CommitId) -> Result<Option<String>, Error> {
-        let is_later = |record: &Record| record.commit > since && !Review::is_review_key(&record.key);
+        // A ruling stands among the reviews.
+        let is_later = |record: &Record| {
+            record.commit > since
+                && (!Review::is_review_key(&record.key) || Ruling::about(&record.key).is_some())
+        };
         let (news, _) = self.news(since, is_later).await?;
         let index = self.index();
         let is_it = |link: &Dependency| index.names.link(link) == *what;
+        let settled =
+            |record: &&Record| Ruling::read(&record.fact).is_some_and(|ruling| ruling.accepting().any(is_it));
+        let settled = news.iter().filter(settled).count();
+        if settled > 0 {
+            let changes = if settled == 1 { "1 change".to_owned() } else { format!("{settled} changes") };
+            return Err(Error::Invalid(format!(
+                "`{}` has accepted {changes} since your yes, so that yes stays. Nothing changed. Stop the mandate \
+                 instead: then it accepts nothing more, and you can take back what it accepted",
+                what.key
+            )));
+        }
         for record in &news {
+            let is_another = record.key != what.key;
+            // What a mandate left for a person, and what it counted.
+            if Ruling::read(&record.fact).is_some() || Tally::read(&record.fact).is_some() {
+                continue;
+            }
             if let Some(task) = Task::read(&record.fact).filter(|_| is_below(&record.key, Task::SCOPE)) {
                 let has_begun = matches!(task.state, State::Claimed(_) | State::Done);
                 let mut inputs = task.inputs.iter();
@@ -289,7 +406,7 @@ impl<S: Store> Team<S> {
                     return Ok(Some(format!("`{}` works with it", record.key)));
                 }
             } else if Run::read(&record.fact).is_some_and(|run| is_it(&run.playbook))
-                || record.key != what.key && record.fact.rests_on.iter().any(is_it)
+                || is_another && record.fact.rests_on.iter().any(is_it)
             {
                 return Ok(Some(format!("`{}` rests on it since", record.key)));
             }
@@ -389,7 +506,8 @@ fn to_take_back<'a>(
 /// Whether the one after a decision took it back.
 fn takes_back(last: &Record, record: &Record) -> bool {
     let said = Review::read(&last.fact).and_then(Result::ok);
-    said.is_some_and(|said| said.act == Act::TakeBack) && last.fact.rests_on == record.fact.rests_on
+    said.is_some_and(|said| said.act == Act::TakeBack)
+        && last.fact.rests_on.first() == record.fact.rests_on.first()
 }
 
 fn followed(about: &Dependency, what: &str) -> Error {
@@ -398,11 +516,4 @@ fn followed(about: &Dependency, what: &str) -> Error {
          version instead",
         about.key
     ))
-}
-
-fn taken_back(who: &Who, about: &Dependency, left: Option<Version>) -> Fact {
-    let said = Review { left, ..Review::new(Act::TakeBack, who.name.to_string()) };
-    let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
-    fact.rests_on = vec![about.clone()];
-    fact
 }

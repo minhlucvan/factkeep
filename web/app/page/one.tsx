@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
@@ -25,9 +25,10 @@ import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
-import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
+import { InsideSpace, isListOf, isSpace, standsInTable, tableAddress } from "./inside.tsx";
 import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
 import { isResult, useJudged } from "./judged.tsx";
+import { itsKind, PagesThatLead } from "./kind.tsx";
 import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
@@ -35,7 +36,6 @@ import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
-import { KindOf, LeadHere } from "./of-kind.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
 import { storedAddress, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
@@ -160,7 +160,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const readSteps = useReading(key);
   const { frame } = page;
   const isKindOfPages = isKind(key);
-  const { value: kinds } = useAnswer<KindList>(isKindOfPages ? KINDS : null);
+  const { value: kinds } = useAnswer<KindList>(isKindOfPages || page.kind ? KINDS : null);
   // Factkeep finds its own kinds by their names.
   const isNamed = kinds?.kinds.find((one) => one.key === key)?.from === "factkeep";
   const isAList = trashed || isOld || isKindOfPages ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
@@ -168,7 +168,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   // Whoever chose a view, or a part of one, in the address sees the table.
   const isPlace = !isKindOfPages && !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
   const isTable = isPlace && query.size > 0;
-  const isWide = frame.wide || isList || isTable;
+  const isWide = frame.wide || isList || isTable || (!trashed && !isOld && below !== undefined && standsInTable(key, below));
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
@@ -202,7 +202,11 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (frame.locked) return tell("This page is locked. Unlock it in the menu with three dots.");
     try {
       const { doc, title } = await space.asStored(key, version);
-      if (doc && (await does("/api/page/save", { key, saw: newest, title, left: (doc.content ?? []).map((node) => ({ node })) }))) go(folderAddress(key));
+      const saved = doc && (await does<PageSaved>("/api/page/save", { key, saw: newest, title, left: (doc.content ?? []).map((node) => ({ node })) }));
+      if (!saved) return;
+      go(folderAddress(key));
+      // The kind can allow less than it did then. The words are back, and these values stay as they are now.
+      if (saved.not_taken?.length) tell(`${saved.not_taken.map(({ fits }) => `${fits}.`).join(" ")} This stays as it is now.`);
     } catch (error) {
       tell(whyOf(error));
     }
@@ -211,7 +215,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, of: ofWork, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, isList: isList || (isNew && (below?.all ?? 0) > 0), of: ofWork, touched, does });
   const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
   const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
   /** What the text has at this moment, while someone writes in it. */
@@ -241,17 +245,9 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     forPrograms(key),
     ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
-  const panel = usePanel(key, beside !== undefined);
-  const tools = isNew ? undefined : (
-    <>
-      <Star key={key} place={key} />
-      <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />
-      <PanelButton panel={panel} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
-    </>
-  );
   const heading = writing && !isNamed ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
+  const kind = itsKind(page, kinds);
   const whyNot = whyNoEditor ?? whyNoText;
   const setFrame = async (now: PageLook) => {
     const change = frameChange(frame, now);
@@ -269,7 +265,16 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     return made !== undefined;
   };
   const face = writes && !isNew ? { look: ownLook, onLook } : undefined;
-  const { cover: change, add: addCover } = useCover(face);
+  const { cover: change, add: addCover, open: openCovers } = useCover(face);
+  const panel = usePanel(key, beside !== undefined);
+  const tools = isNew ? undefined : (
+    <>
+      <Star key={key} place={key} />
+      {comments.isKnown && <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />}
+      <PanelButton panel={panel} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={addCover ? [{ id: "cover", name: "Add a cover", sign: "pic" as const }, ...more] : more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "cover" ? openCovers() : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+    </>
+  );
   const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
   const shown = coverOf(ownLook);
   const cover = (shown || ownLook.picture) && (
@@ -282,7 +287,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const adds = writes && !isNew && (
     <>
       {addCover}
-      {!adding && !isList && !isKindOfPages && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
+      {!adding && !isList && !isKindOfPages && !rowsIn(page, []).rows.length && <Adds says={kind?.writes ? `For all ${kind.all}` : undefined} onProperty={setAdding} />}
     </>
   );
   // Nobody is asked for a yes about words that they do not see.
@@ -297,7 +302,6 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} comments={comments} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} isMid={inText.length > 0 || isKindOfPages} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
-      {page.kind && !isNew && <KindOf kind={page.kind} />}
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (
@@ -371,7 +375,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
-      {page.led_here && !isOld && isFirstTab && <LeadHere all={page.led_here} />}
+      {isFirstTab && !isOld && !trashed && <PagesThatLead all={page.led_here ?? []} />}
       {isKindOfPages && !trashed && !isOld && <Kind place={key} />}
       {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
@@ -395,7 +399,7 @@ function Kind({ place }: { place: string }) {
       place={place}
       draws={{
         begins: (place, name, writes) => <TextOf key={place} place={place} title={`How a new page of the kind ${name} begins`} writes={writes} />,
-        pages: ({ key, name }) => <Below place={key} title={name} query={query} inText={{ turn, adds: <NewOfKind kind={key} name={name} /> }} />,
+        pages: ({ key, name }) => <Below place={key} title={name} query={query} inText={{ turn, adds: <NewOfKind kind={key as `types/${string}`} name={name} /> }} />,
       }}
     />
   );

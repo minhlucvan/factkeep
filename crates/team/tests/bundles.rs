@@ -51,6 +51,7 @@ over_both! {
     the_page_names_the_runner_and_what_was_refused
     behind_a_server_the_page_is_named
     a_question_outlives_the_move_of_its_bundle
+    a_bundle_whose_yes_was_taken_back_is_quiet
 }
 
 const SALES: &str = r#"
@@ -1026,4 +1027,17 @@ fn a_question_outlives_the_move_of_its_bundle<S: Store>(world: World<S>) {
     assert_eq!(line().last.iter().filter(|asked| asked.refused).count(), 1);
     // Whoever knows only the old name asks the same tool.
     assert_eq!(shop.ask(&ana()).unwrap().bundle, at("office/plugins/sales", 1));
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+fn a_bundle_whose_yes_was_taken_back_is_quiet<S: Store>(world: World<S>) {
+    let shop = shop(world);
+    shop.price("tea", 4);
+    let shop = shop.with(PRICE_MOVED);
+    shop.world.take_back(SALES_AT, 1).unwrap();
+    shop.price("tea", 5);
+    let fired = shop.fire();
+    assert!(fired.asked.is_empty() && fired.quiet.contains_key(&key(SALES_AT)), "{fired:?}");
+    assert!(shop.ask(&agent("planner")).is_err());
+    assert!(block_on(shop.world.team.tools(&ana())).unwrap().tools.is_empty());
 }

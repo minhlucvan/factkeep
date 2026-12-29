@@ -428,7 +428,7 @@ fn doing_tasks_by_hand() {
     agrees::<MyTasksAsk>(&[json!({"day": "2026-12-29"})]);
     agrees::<MyTasks>(&[json!({
         "this_week": [line()], "this_week_total": 1, "later": [line()], "later_total": 1, "asked": [line()],
-        "asked_total": 1, "done": [line()], "done_total": 1,
+        "asked_total": 1, "days": [{"task": "sys/tasks/1", "day": "2026-12-29"}], "done": [line()], "done_total": 1,
     })]);
     agrees::<NewWords>(&[json!({"version": 3, "by": "people/ana", "title": "t", "goal": "g"})]);
 }
@@ -448,7 +448,8 @@ fn talking_in_threads() {
     agrees::<ThreadsAsk>(&[json!({"page": "a", "resolved": true})]);
     let said = json!({
         "key": thread, "version": 1, "by": "people/ana", "at": AT, "text": "t", "mentions": ["agents/writer"],
-        "is_answer": true, "rests_on": [at()], "work": ["sys/tasks/2"],
+        "is_answer": true, "rests_on": [at()], "work": ["sys/tasks/2"], "kept": 3, "doc": {"type": "doc"},
+        "links": [],
     });
     let asked = json!({
         "agent": "agents/writer", "question": "sys/tasks/1", "stage": "ready", "heard_at": AT, "quiet": true,
@@ -477,7 +478,24 @@ fn deciding_with_what_changes() {
     agrees::<Waiting>(&[json!({
         "kind": "page", "key": "a", "version": 2, "title": "t", "by": "agents/writer", "at": AT, "before": 1,
         "changes": [{"property": "Shops", "before": "42", "after": "40"}], "more": 1, "reason": "r",
-        "reaches": [at()], "reaches_total": 1,
+        "from": [at()], "holds_up": [{"task": "sys/tasks/1", "title": "t", "for": "agents/writer"}],
+        "reaches": [at()], "reaches_total": 1, "shown": HASH,
+    })]);
+    let one = json!({"kind": "page", "key": "a", "version": 2, "title": "t", "at": AT, "more": 0, "reaches_total": 0});
+    agrees::<AllAlike>(&[json!({"groups": [{"by": "agents/stock", "properties": ["Stock"], "of": [one]}]})]);
+    let taken = json!({"task": "sys/tasks/1", "day": "2026-12-29"});
+    agrees::<TakeForDay>(&[taken.clone(), json!({"task": "sys/tasks/1"})]);
+    agrees::<WasTakenForDay>(&[with(taken, json!({"undo": {"task": "sys/tasks/1"}}))]);
+    let aside = json!({"key": "a", "version": 2, "until": "2027-01-04"});
+    agrees::<PutAside>(&[aside.clone(), at(), with(aside.clone(), json!({"offset": 420}))]);
+    agrees::<WasPutAside>(&[with(aside.clone(), json!({"undo": at()}))]);
+    agrees::<Aside>(&[with(aside, json!({"title": "t"}))]);
+    agrees::<DayAsk>(&[json!({"day": "2026-12-28"}), json!({"day": "2026-12-28", "offset": -300})]);
+    let entry =
+        json!({"at": AT, "by": "ana", "act": "did", "title": "t", "pages": [at()], "judged": "approved"});
+    agrees::<PastDay>(&[json!({
+        "day": "2026-12-28", "decided": [entry], "decided_total": 1, "finished": [entry], "finished_total": 1,
+        "without": [{"mandate": "mandates/tea", "title": "t", "accepted": 1, "some": [at()]}],
     })]);
     agrees::<TakeBack>(&[json!({"key": "a", "decision": 3})]);
     agrees::<TookBack>(&[json!({
@@ -489,17 +507,22 @@ fn deciding_with_what_changes() {
 fn writing_from_a_brief() {
     let (brief, pages) =
         ("sys/tasks/1", json!([{"key": "a/plan", "title": "Plan", "about": "Who does what"}]));
-    agrees::<AskBrief>(&[json!({"text": "t", "place": "a", "for": "agents/writer"})]);
+    agrees::<AskBrief>(&[
+        json!({"text": "t", "place": "a", "for": "agents/writer"}),
+        json!({"text": "t", "for": "agents/writer"}),
+    ]);
     agrees::<SuggestPages>(&[json!({"held": held(), "pages": pages, "note": "n"})]);
     agrees::<ChangeBrief>(&[json!({"brief": brief, "saw": 2, "text": "t"})]);
     agrees::<WriteBrief>(&[json!({"brief": brief, "saw": 2, "pages": pages})]);
     agrees::<DropBrief>(&[json!({"brief": brief, "saw": 2})]);
     agrees::<BriefAsk>(&[json!({"brief": brief})]);
     for is in ["asked", "thinks", "suggested", "writes", "written", "dropped"] {
-        agrees::<BriefShown>(&[json!({
+        let shown = json!({
             "brief": brief, "version": 2, "is": is, "text": "t", "place": "a", "for": "agents/writer",
             "heard_at": AT, "quiet": true, "pages": pages, "note": "n", "writes": "sys/tasks/2",
             "reads": "sys/tasks/3",
-        })]);
+        });
+        agrees::<Briefs>(&[json!({"briefs": [shown]})]);
+        agrees::<BriefShown>(&[shown]);
     }
 }

@@ -12,8 +12,10 @@ use super::Held;
 pub struct AskBrief {
     /// What the person needs, in their words.
     pub text: String,
-    /// The place. Every page comes there or below.
-    pub place: Key,
+    /// The place. Every page comes there or below. Without one, a new place at the top gets its address from `text`, and
+    /// the answer names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
     /// The agent.
     #[serde(rename = "for")]
     pub agent: Key,
@@ -73,6 +75,13 @@ pub struct DropBrief {
 pub struct BriefAsk {
     /// The brief.
     pub brief: Key,
+}
+
+/// The briefs of whoever asks that are not let go yet, the newest first, at most 20.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Briefs {
+    /// Each is `asked`, `thinks` or `suggested`.
+    pub briefs: Vec<BriefShown>,
 }
 
 /// How far a brief is.

@@ -6,13 +6,16 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_team::shapes::{AgentLine, FolderRound, KeepAtHand, SetMember};
+use factkeep_team::shapes::{
+    AgentLine, FolderRound, KeepAtHand, PutAside, SetMember, TakeForDay, WasPutAside, WasTakenForDay,
+};
 
 use crate::Server;
 use crate::api::actions::{Did, It, act_as};
 use crate::api::reads::named::{named_or_today, no_page, unmoved};
 use crate::app::{self, EndKey, EndedKey, MadeKey, NewKey, NewRole};
 use crate::caller::Caller;
+use crate::day;
 use crate::favourites::{self, Keep};
 use crate::in_step;
 use crate::join::{self, AtTheDoor, Typed};
@@ -145,4 +148,25 @@ pub(crate) async fn keep_at_hand(
         kept.map(|_| It {}).map_err(|no| if no.is("not_found") { no_page(caller, &key) } else { no })
     })
     .await
+}
+
+/// Takes a task of this person for a day.
+pub(crate) async fn take_for_day(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<WasTakenForDay>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: TakeForDay| day::take_for_day(&own, caller, &ask))
+        .await
+}
+
+/// Puts something that waits aside.
+pub(crate) async fn later(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<WasPutAside>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: PutAside| day::put_aside(&own, caller, &ask)).await
 }

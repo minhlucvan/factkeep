@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import type { Column } from "../../client/shapes.ts";
-import { Sign } from "../../design/signs.tsx";
+import { Sign, type SignName } from "../../design/signs.tsx";
 import { whyNoName } from "./naming.ts";
 
 /** What a person typed as the new name. Nothing if it is as before, and `why` if nobody can use it. */
@@ -22,6 +22,8 @@ type Own = {
   ways: readonly Way[] | undefined;
   /** What people call the place whose pages all have this property. */
   place: string;
+  /** The kind that this property belongs to. What one changes here holds for all its pages. */
+  ofKind?: { name: string; all: string; sign: SignName; href: string; onOpen: (event: MouseEvent) => void } | undefined;
   onRename: ((name: string) => void) | undefined;
   onFrom: (() => void) | undefined;
   onOff: (() => void) | undefined;
@@ -31,9 +33,10 @@ type Own = {
 };
 
 /** What one can do with a property. A new name is kept with Enter, and also if the window closes. Escape leaves it. */
-export function OfName({ name, known, forPrograms, ways = [], place, onRename, onFrom, onOff, onCopy, onTell, onEnd }: Own) {
+export function OfName({ name, known, forPrograms, ways = [], place, ofKind, onRename, onFrom, onOff, onCopy, onTell, onEnd }: Own) {
   const [words, setWords] = useState(name);
   const isDone = useRef(false);
+  const [isMore, setMore] = useState(false);
   /** Says whether the window can close. */
   const keep = (): boolean => {
     if (isDone.current) return true;
@@ -68,18 +71,30 @@ export function OfName({ name, known, forPrograms, ways = [], place, onRename, o
           Open {to}
         </a>
       ))}
+      {ofKind && (
+        <a href={ofKind.href} onClick={ofKind.onOpen}>
+          <Sign name={ofKind.sign} />
+          All about {ofKind.name}
+        </a>
+      )}
       {onOff && (
         <button type="button" className="bad" onClick={onOff}>
           <Sign name="trash" />
           Take off
         </button>
       )}
-      <button type="button" onClick={onCopy}>
-        <span>
-          Name for programs <small>{forPrograms}</small>
-        </span>
+      <button type="button" aria-expanded={isMore} onClick={() => setMore(!isMore)}>
+        <Sign name="more" />
+        More
       </button>
-      {onRename && <p className="foot">A new name holds for all pages in {place}.</p>}
+      {isMore && (
+        <button type="button" onClick={onCopy}>
+          <span>
+            Name for programs <small>{forPrograms}</small>
+          </span>
+        </button>
+      )}
+      {onRename && <p className="foot">{ofKind ? `A change here holds for all ${ofKind.all}.` : `A new name holds for all pages in ${place}.`}</p>}
     </>
   );
 }

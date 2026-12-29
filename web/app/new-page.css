@@ -72,8 +72,15 @@
 .starts :is(b, small) {
   display: block;
   overflow: hidden;
+}
+.starts b {
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.starts small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .starts small {
   color: var(--soft);
@@ -179,6 +186,15 @@
 }
 .would .sub {
   padding-inline-start: 30px;
+}
+.would .tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-height: 38px;
+  margin-inline: -6px;
 }
 .would .off {
   opacity: 0.5;

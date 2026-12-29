@@ -42,6 +42,13 @@ test("something new waits for whoever decides, and for the yes of a person for a
   expect(plain(drawn({ stands: "refused" }))).toBe("A person said no to it");
 });
 
+test("nothing is said twice where the line that asks stands below", () => {
+  const own = { stands: "waits" as const, decides: true, isSaid: true };
+  expect(drawn(own)).toBe("");
+  expect(plain(drawn({ ...own, page: page({ by: { agent: "agents/writer" } }) }))).toBe("Written by writer");
+  expect(plain(drawn({ ...own, page: page({ trashed: true }) }))).toBe("In the trash");
+});
+
 test("whoever decides can approve in the line, and only where nobody has said anything yet", () => {
   const may = { decides: true, onApprove: () => undefined };
   expect(drawn(may)).toContain(">Approve</button>");
@@ -58,6 +65,7 @@ test("the line says which agent wrote it and from which work it came", () => {
 });
 
 // Scenario: web-pages: One line says where a page is saved
+// Scenario: web-pages: A folder that nobody looked at for some hours
 test("a page from a folder says only its folder, and more where something is wrong", () => {
   const file = { folder: "sys/folders/larkmoor", path: "teas/Zhu.md" };
   const now = new Date().toISOString();
@@ -66,5 +74,13 @@ test("a page from a folder says only its folder, and more where something is wro
   expect(of({ at: now, is: "same" }), "the way of the file is behind the press").not.toContain("Zhu.md");
   expect(plain(of(undefined))).toContain("Saved in the folder larkmoor");
   expect(plain(of({ at: now, is: "apart" }))).toContain("Not the same as its file");
-  expect(plain(of({ at: AT, is: "same", silent: true }))).toContain("The folder larkmoor was last looked at");
+  // A few hours say nothing, and a mark on every page says nothing either.
+  const hours = (many: number) => new Date(Date.now() - many * 3_600_000).toISOString();
+  expect(plain(of({ at: hours(3), is: "same", silent: true }))).toContain("Saved in the folder larkmoor");
+  expect(of({ at: hours(3), is: "same", silent: true })).not.toContain("dot waits");
+  expect(plain(of({ at: hours(25), is: "same", silent: true }))).toContain("The folder larkmoor was last looked at");
+});
+
+test("a list without words of its own does not say that nobody wrote", () => {
+  expect(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }), isList: true })).toBe("");
 });

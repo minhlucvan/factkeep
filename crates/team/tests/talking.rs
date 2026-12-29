@@ -26,6 +26,8 @@ over_both! {
     resolved_and_opened_again
     what_an_agent_began_is_opened_again
     a_reply_opens_a_thread
+    an_agent_resolves_a_thread
+    an_agent_names_people_all_day
     the_thread_of_another
     a_reply_holds_nothing_back
     threads_go_along_with_their_page
@@ -340,10 +342,52 @@ fn a_reply_opens_a_thread<S: Store>(world: World<S>) {
     with_page(&world);
     let thread = begin(&world, &ana(), &begins("Right?", &[])).unwrap().thread;
     turn(&world, &ana(), &thread, false).unwrap();
-    let refused = reply(&world, &agent("writer"), &thread, "No", &[]).unwrap_err().to_string();
-    assert!(refused.contains("only a person opens it again"), "{refused}");
+    reply(&world, &agent("writer"), &thread, "No", &["people/tom"]).unwrap();
+    assert_eq!(threads(&world, &ana(), false).open, 0, "what an agent says leaves it resolved");
+    assert_eq!(texts(&threads(&world, &ana(), true).threads[0]), ["Right?", "No"]);
+    assert!(mentions(&world, &tom()).is_empty());
     reply(&world, &tom(), &thread, "Not yet", &[]).unwrap();
-    assert_eq!(texts(&threads(&world, &ana(), false).threads[0]), ["Right?", "Not yet"]);
+    assert_eq!(texts(&threads(&world, &ana(), false).threads[0]), ["Right?", "No", "Not yet"]);
+}
+
+/// Scenario: page-threads: An agent resolves a thread
+fn an_agent_resolves_a_thread<S: Store>(world: World<S>) {
+    with_page(&world);
+    let stock = agent("stock");
+    let persons = begin(&world, &ana(), &begins("Right?", &[])).unwrap().thread;
+    let asked = begin(&world, &ana(), &begins("Right?", &["agents/stock"])).unwrap().thread;
+    let question = AskPage { page: at(PAGE, 1), agent: key("agents/stock"), question: "Why 42?".into() };
+    let question = block_on(world.team.ask_page(&ana(), &question)).unwrap().question;
+    let own = begin(&world, &stock, &begins("I found 40", &[])).unwrap().thread;
+    let last = world.last();
+    for thread in [persons, asked, question, own] {
+        for open in [false, true] {
+            assert!(turn(&world, &stock, &thread, open).is_err(), "{thread}");
+        }
+    }
+    assert_eq!((world.last(), threads(&world, &ana(), false).open), (last, 4));
+}
+
+/// Scenario: page-threads: An agent names people all day
+fn an_agent_names_people_all_day<S: Store>(world: World<S>) {
+    with_page(&world);
+    let me = agent("writer");
+    let ask = begins("Look", &["people/tom"]);
+    let first = begin(&world, &me, &ask).unwrap().thread;
+    for _ in 1..20 {
+        begin(&world, &me, &ask).unwrap();
+    }
+    let last = world.last();
+    let refused = begin(&world, &me, &ask).unwrap_err().to_string();
+    assert!(refused.contains("20 threads today"), "{refused}");
+    assert_eq!(world.last(), last, "nothing was written");
+    reply(&world, &me, &first, "And here", &["people/tom"]).unwrap();
+    assert_eq!(mentions(&world, &tom()).len(), 20, "each thread is there once");
+    // Another agent, a person and the next day are free.
+    begin(&world, &agent("stock"), &ask).unwrap();
+    begin(&world, &ana(), &ask).unwrap();
+    world.later(24 * 60);
+    begin(&world, &me, &ask).unwrap();
 }
 
 /// Scenario: page-threads: Someone resolves the thread of another

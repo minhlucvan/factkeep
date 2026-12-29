@@ -14,7 +14,7 @@ const drawn = (shown: Page) =>
   renderToStaticMarkup(
     <TellingContext value={{ say: () => {}, tell: () => {} }}>
       <GoingContext value={going}>
-        <Properties page={shown} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={() => {}} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />
+        <Properties page={shown} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />
       </GoingContext>
     </TellingContext>,
   );
@@ -32,7 +32,20 @@ test("what others changed still says what it was, until this person saw it", () 
   const fields = [{ name: "stock", was: "340", now: "310", by: { person: "people/ben" }, at: AT }];
   const html = plain(drawn(page([{ name: "stock", held: "310", by: { person: "people/ben" }, at: AT }], { fields, upto: 7 })));
   expect(html).toMatch(/Stock 310 was 340, changed .* by Ben/);
-  expect(html).toContain("Seen");
+  expect(html).toMatch(/by Ben Mark as seen/);
+});
+
+test("the last changed line has the one press for all of them", () => {
+  const by = { person: "people/ben" };
+  const fields = [{ name: "stock", was: "340", now: "310", by, at: AT }, { name: "price", was: "2", now: "3", by, at: AT }];
+  const html = plain(drawn(page([{ name: "stock", held: "310" }, { name: "price", held: "3" }], { fields, upto: 7 })));
+  expect(html.match(/as seen/g)).toHaveLength(1);
+  expect(html).toMatch(/Price 3 was 2, .* by Ben Mark all as seen/);
+});
+
+test("a name that only repeats the title has no row, and has one as soon as it says something else", () => {
+  expect(plain(drawn(page([{ name: "name", held: "Zhu" }, { name: "stock", held: "310" }])))).not.toContain("Name");
+  expect(plain(drawn(page([{ name: "name", held: "Zhu Ye" }])))).toContain("Name Zhu Ye");
 });
 
 // Scenario: web-pages: A value that is a page leads there
@@ -56,10 +69,10 @@ test("the name of a property opens its new name, where it comes from, and the wa
   const html = named();
   expect(html).toContain('aria-label="Name of the property"');
   expect(html).toContain('value="Stock"');
-  expect(plain(html)).toBe("Where it comes from Take off Name for programs stock A new name holds for all pages in Varieties.");
+  expect(plain(html)).toBe("Where it comes from Take off More A new name holds for all pages in Varieties.");
   // Whoever only reads sees what there is to know, and nothing to change.
-  expect(plain(named({ onRename: undefined, onOff: undefined }))).toBe("Where it comes from Name for programs stock");
-  expect(plain(named({ onFrom: undefined, onRename: undefined, onOff: undefined }))).toBe("Name for programs stock");
+  expect(plain(named({ onRename: undefined, onOff: undefined }))).toBe("Where it comes from More");
+  expect(plain(named({ onFrom: undefined, onRename: undefined, onOff: undefined }))).toBe("More");
 });
 
 test("a new name is sent once, and not if it is taken or as before", () => {
@@ -67,4 +80,11 @@ test("a new name is sent once, and not if it is taken or as before", () => {
   expect(newName("Stock", " Grams ", known)).toEqual({ name: "Grams" });
   for (const same of ["Stock", " Stock ", ""]) expect(newName("Stock", same, known)).toEqual({});
   expect(newName("Stock", "left", known).why).toContain("This name is taken.");
+});
+
+test("the word for programs stands behind More", () => {
+  const own = { name: "Stock", known: [], forPrograms: "stock_g", ways: [], place: "Teas", onRename: undefined, onFrom: undefined, onOff: undefined, onCopy: () => {}, onTell: () => {} };
+  const html = renderToStaticMarkup(<OfName {...own} />);
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain("stock_g");
 });

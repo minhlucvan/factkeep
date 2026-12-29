@@ -6,15 +6,15 @@ use std::sync::Arc;
 
 use factkeep_app::{Decision, Place, Source, UnderMandate};
 use factkeep_contract::{
-    Act, Applied, At, Dependency, Input, Key, Kind, Record, Ruling, Run, State, Store, Task, Timestamp,
-    Version, Wanted,
+    Act, Applied, At, BriefPage, Dependency, Input, Key, Kind, Record, Ruling, Run, State, Store, Task,
+    Timestamp, Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held, Inbox, Line,
-    LockedPage, Made, NameResult, NewTask, PageSteps, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role,
-    RunsAsk, SendBack, Skip, Start, Stop, Trying, Who,
+    Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held,
+    Inbox, Line, LockedPage, Made, NameResult, NewTask, NewWords, PageSteps, PlaybookLine, PlaybooksAsk,
+    Push, Query, Reply, ReplyInThread, Role, RunsAsk, SendBack, Skip, Start, Stop, SuggestPages, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -73,6 +73,14 @@ const YES: &str = ". A person must approve what you hand in, so it cannot end wi
 const REPLY: &str = "answer in words and change no page: call `hold` with the whole `held` below, `do`: \"reply\", your answer in \
                      Markdown as `text`, and in `rests_on` each page it rests on with the version you read, such as \
                      notes/may@3. If you cannot answer, `do`: \"give_up\" and say why";
+/// Said of a brief whose pages nobody has named yet.
+const PAGES: &str = "write no page yet: say which pages you would write, 1 to 30, each at `scope` or below it where nothing stands. \
+                     Call `hold` with the whole `held` below, `do`: \"suggest\", `pages` as [{\"key\": \"shop/porto/plan\", \
+                     \"title\": \"Plan\", \"about\": \"Who does what\"}], and in `text` what a person should know. They choose, and \
+                     then there is a task to write them";
+/// Said of the task that writes them.
+const ASKS: &str = ". What you do not know, ask in the draft: `hold` with `do`: \"comment\", `on` such as the draft with @1, \
+                    `text`, and in `names` whoever asked";
 const HAND_IN: &str = "call `push` with the whole `held` below, what you made as `documents` and `facts`, a `note`, and \
                        `done`: true";
 
@@ -93,6 +101,9 @@ struct ClaimShown {
     your_other_files: Option<Value>,
     title: String,
     goal: String,
+    /// What a person changed about it since it was claimed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    new_words: Option<NewWords>,
     /// What to do, if the task is a question to a tool that an agent answers.
     #[serde(skip_serializing_if = "Option::is_none")]
     instructions: Option<String>,
@@ -163,8 +174,8 @@ fn tool(name: &'static str, role: Role) -> Tool {
         ),
         "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
-            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up` so that another can try, \
-             `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
+            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question \
+             on a page, `send_back` work to an earlier `step`, or `comment`. Only `renew` and `comment` keep it.",
             takes::<HoldInput>(),
         ),
     };
@@ -252,16 +263,20 @@ struct PushInput {
     /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
-    /// Keys to give that need no change, each with why
+    /// Wanted keys that need no change, with why
     #[serde(default)]
     stays: BTreeMap<Key, String>,
     #[serde(default)]
     done: bool,
-    /// Other words for a page, which only you try: see `manual`
+    // `new_words` says itself what to name here, and `manual` says the rest.
+    #[serde(default)]
+    #[schemars(with = "u64")]
+    words: Option<Version>,
+    /// Words for a page that only you try: see `manual`
     #[serde(default)]
     #[schemars(with = "Option<Map<String, Value>>")]
     suggest: Option<Value>,
-    /// The suggestion whose words made `documents`
+    /// The suggestion behind `documents`
     #[serde(default)]
     tried: Option<Key>,
     /// What you did, and what is left
@@ -324,6 +339,11 @@ struct TaskInput {
     agent: Option<Key>,
     /// Where its results go, else that of `held`
     scope: Option<String>,
+    // Few tasks need these two, so only `manual` tells of them, and not every session of every agent.
+    #[schemars(skip)]
+    page: Option<Key>,
+    #[schemars(skip)]
+    until: Option<String>,
     /// What comes first, as `name` or key
     after: Option<Vec<String>>,
     /// Keys to work from, or key@3
@@ -359,6 +379,8 @@ enum Do {
     GiveUp,
     Reply,
     SendBack,
+    Suggest,
+    Comment,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -373,13 +395,22 @@ struct HoldInput {
     /// The question, what is done and left, your answer, or why
     #[serde(default)]
     text: String,
-    /// For `reply`: each page it rests on, as key@3
+    /// For `reply`: pages it rests on, as key@3
     #[serde(default)]
     rests_on: Vec<String>,
     /// For `renew`
     minutes: Option<u32>,
     #[serde(default)]
     step: String,
+    // `suggest` and `comment` take these. A claim that needs them says how, and `manual` too.
+    #[serde(default)]
+    #[schemars(skip)]
+    pages: Vec<BriefPage>,
+    #[schemars(skip)]
+    on: Option<String>,
+    #[serde(default)]
+    #[schemars(skip)]
+    names: Vec<Key>,
 }
 
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
@@ -508,6 +539,7 @@ pub(crate) async fn call(
                 if let Some(told) = LockedPage::told(&pushed.locked) {
                     shown["locked"] = json!(told);
                 }
+                tell_new_words(&mut shown, pushed.new_words.as_ref());
                 if let Some(held) = pushed.held {
                     shown["held"] = held_shown(caller, &who, &held);
                 } else if let Ok(inbox) = block_on(space.team.inbox(&who)) {
@@ -546,13 +578,15 @@ pub(crate) async fn call(
                 shown
             }
             _ => {
-                let HoldInput { held, what, text, rests_on, minutes, step } = input(given)?;
+                let HoldInput { held, what, text, rests_on, minutes, step, pages, on, names } = input(given)?;
                 let (held, who) = open_held(caller, held)?;
                 let who = &who;
                 match what {
                     Do::Renew => {
                         let claimed = block_on(space.team.renew(who, &held, minutes))?;
-                        json!({"held": held_shown(caller, who, &claimed.held)})
+                        let mut shown = json!({"held": held_shown(caller, who, &claimed.held)});
+                        tell_new_words(&mut shown, claimed.new_words.as_ref());
+                        shown
                     }
                     Do::Ask => {
                         block_on(space.team.ask(who, &Ask { held, question: text }))?;
@@ -567,6 +601,14 @@ pub(crate) async fn call(
                         let ask = SendBack { run, to: step, why: text, held: Some(held) };
                         block_on(space.team.send_back(who, &ask))?;
                         json!({"note": "the earlier step is open again. You no longer hold the task"})
+                    }
+                    Do::Suggest => {
+                        block_on(space.team.suggest_pages(who, &SuggestPages { held, pages, note: text }))?;
+                        json!({"note": "a person chooses now. The task is done"})
+                    }
+                    Do::Comment => {
+                        let thread = commented(space, who, on.as_deref(), text, names)?;
+                        json!({"thread": thread, "note": "it stands beside the page. You still hold the task"})
                     }
                     Do::Reply => {
                         let rests_on = rests_on.iter().map(|text| {
@@ -710,6 +752,16 @@ async fn query(server: &Arc<Server>, caller: &Caller, given: QueryInput) -> Resu
     Ok(shown.to_string())
 }
 
+/// Says what a person changed about a task that an agent holds.
+fn tell_new_words(shown: &mut Value, words: Option<&NewWords>) {
+    if let Some(words) = words {
+        shown["new_words"] = json!(words);
+        shown["new_words"]["note"] = json!(
+            "A person changed the task. Follow these words if you can, and then name `version` as `words` in `push`"
+        );
+    }
+}
+
 fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
     let line = |line: &Line| {
         let mut shown = json!({"task": line.key, "title": line.title, "asked_by": line.asked_by});
@@ -727,6 +779,7 @@ fn inbox_shown(inbox: &Inbox, named: bool) -> Value {
         .map(|held| {
             let mut shown = line(held);
             shown["held"] = json!({"task": held.key, "claim": held.version});
+            tell_new_words(&mut shown, inbox.new_words.get(&held.key));
             shown
         })
         .collect();
@@ -747,7 +800,7 @@ fn claim_shown(
     caller: &Caller,
     now: Timestamp,
     who: &Who,
-    Claimed { held: at, task, tips, instructions, from_outside, on_trial, trying }: Claimed,
+    Claimed { held: at, task, new_words, tips, instructions, from_outside, on_trial, trying }: Claimed,
     held: Value,
 ) -> ClaimShown {
     let space = &*caller.workspace;
@@ -795,6 +848,7 @@ fn claim_shown(
         your_other_files: own.as_ref().and_then(Own::other_files),
         title,
         goal,
+        new_words,
         instructions,
         from_outside: from_outside.map(|text| json!({"about": OUTSIDE, "text": text})),
         question,
@@ -810,6 +864,8 @@ fn claim_shown(
         inputs,
         hand_in: if task.under.is_some() {
             REPLY.to_owned()
+        } else if task.brief.as_ref().is_some_and(|brief| brief.from.is_none()) {
+            PAGES.to_owned()
         } else {
             let yes = match (task.needs_yes, on_trial) {
                 (true, _) => YES,
@@ -819,7 +875,8 @@ fn claim_shown(
             let is_free = task.step.is_none() && task.question.is_none();
             let draft = if !yes.is_empty() && is_free { DRAFT } else { "" };
             let named = if task.gives.is_empty() { "" } else { GIVES };
-            format!("{HAND_IN}{named}{}{yes}{draft}", if task.tips.needed { NEEDS } else { "" })
+            let asks = if task.brief.is_some() { ASKS } else { "" };
+            format!("{HAND_IN}{named}{}{yes}{draft}{asks}", if task.tips.needed { NEEDS } else { "" })
         },
         gives: task.gives,
         until,
@@ -1073,7 +1130,7 @@ fn read(
 }
 
 fn push(
-    PushInput { documents, facts, used, learned, stays, done, note, .. }: PushInput,
+    PushInput { documents, facts, used, learned, stays, done, words, note, .. }: PushInput,
     held: Held,
     writes: Writes,
 ) -> Result<Push, Refused> {
@@ -1096,6 +1153,7 @@ fn push(
         note,
         stays,
         next: Vec::new(),
+        words,
         dry_run: false,
     })
 }
@@ -1162,6 +1220,28 @@ impl Trial {
     }
 }
 
+/// Says something about a page, or goes on with a thread, and gives the thread.
+fn commented(
+    space: &Workspace,
+    who: &Who,
+    on: Option<&str>,
+    text: String,
+    mentions: Vec<Key>,
+) -> Result<Key, Refused> {
+    let on = on.ok_or_else(|| {
+        Refused::invalid("`on` is missing: give a page as key@3, or the thread to go on with")
+    })?;
+    if let Some(Dependency { key, version, .. }) = at_a_version(on) {
+        let ask =
+            BeginThread { id: None, key: Some(key), saw: version, text, at: None, mentions, shown: None };
+        return Ok(block_on(space.team.begin_thread(who, &ask))?.thread);
+    }
+    let thread = Key::parse(on).map_err(|error| {
+        Refused::invalid(format!("`on` is no page with a version, and no thread: {error}"))
+    })?;
+    Ok(block_on(space.team.reply_in_thread(who, &ReplyInThread { thread, text, mentions }))?.thread)
+}
+
 /// A key with its version, such as `notes/weekly@3`.
 fn at_a_version(text: &str) -> Option<Dependency> {
     let Source { key, version } = text.parse().ok()?;
@@ -1211,8 +1291,8 @@ fn new_task(task: TaskInput) -> Result<NewTask, Refused> {
         needs_tip: task.needs_tip.unwrap_or_default(),
         needs_yes: task.needs_yes.unwrap_or_default(),
         gives: task.gives.unwrap_or_default(),
-        page: None,
-        until: None,
+        page: task.page,
+        until: task.until,
         reason: task.reason,
     })
 }

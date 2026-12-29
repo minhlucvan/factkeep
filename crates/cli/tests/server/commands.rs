@@ -573,6 +573,11 @@ fn pulled(team: &Team) -> PathBuf {
     team.works.work.join("may")
 }
 
+/// Someone who decides, with their own key.
+pub fn person(server: &Server, key: &str) -> Someone {
+    Someone::logged_in(server, key).with("FACTKEEP_KEY", key)
+}
+
 pub fn text(output: &Output) -> String {
     assert!(output.status.success(), "{}", err(output));
     String::from_utf8_lossy(&output.stdout).into_owned()

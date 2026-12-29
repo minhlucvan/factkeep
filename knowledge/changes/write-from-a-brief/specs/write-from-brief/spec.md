@@ -9,6 +9,11 @@ A person SHALL say what they need, where, and which agent shall do it. The agent
 - **WHEN** Ana asks an agent with a few words and a place, and the agent suggests three pages
 - **THEN** the brief waits for Ana with these three, and no page exists
 
+#### Scenario: No place yet
+
+- **WHEN** Ana asks without a place
+- **THEN** the brief gets a free address at the top from its first words, where nothing stands or stood, nor below it, and the answer names it
+
 #### Scenario: The agent is off
 
 - **GIVEN** an agent that the server has not heard of for two days
@@ -29,6 +34,12 @@ A person SHALL say what they need, where, and which agent shall do it. The agent
 
 - **WHEN** Ana says the brief in other words
 - **THEN** the agent is asked again, and the pages from before are gone from it
+
+#### Scenario: The person comes back later
+
+- **GIVEN** a brief whose pages were suggested while Ana was away, one that is dropped, and one of Tom
+- **WHEN** Ana asks for their briefs, or looks at Today
+- **THEN** the first is there, and neither of the others
 
 ### Requirement: The person chooses what is written
 

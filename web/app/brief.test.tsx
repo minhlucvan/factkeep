@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
-import { changesIn, isStill, NONE, pagesOf, placeOfBrief, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, homeOf, isStill, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
 import { Suggested, Thinking } from "./brief-window.tsx";
 
 const page = (key: string, title: string, about = "") => ({ key, title, about });
@@ -10,12 +10,20 @@ const brief = (more: Partial<BriefShown> = {}): BriefShown => ({ brief: "sys/tas
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 const show = (one: BriefShown, changes: Changes = NONE) => renderToStaticMarkup(<Suggested brief={one} changes={changes} onChange={() => undefined} onWrite={() => undefined} onAgain={() => undefined} onDrop={() => undefined} why="" />);
 
-test("the pages lie in the place that was chosen, and else at a free one with the first words", () => {
-  expect(placeOfBrief("An open day in June: who comes", "shop", [])).toBe("shop");
-  expect(placeOfBrief("An open day in June: who comes, and when", "", [])).toBe("an-open-day-in-june");
-  expect(placeOfBrief("Compare our suppliers. Soon.", "", ["compare-our-suppliers"])).toBe("compare-our-suppliers-2");
-  // No words of which an address can be made.
-  expect(placeOfBrief("？", "", [])).toBe("page");
+// Scenario: web-pages: Nobody said where the pages go
+test("pages that go into no other are asked for without a place, and the server finds one", () => {
+  expect(questionOf("An open day", "agents/reporter", "")).toEqual({ text: "An open day", for: "agents/reporter" });
+  expect(questionOf("An open day", "agents/reporter", "shop")).toEqual({ text: "An open day", for: "agents/reporter", place: "shop" });
+});
+
+// Scenario: web-pages: The words of a brief are changed
+test("a brief whose place has no page yet stands on its own", () => {
+  const places = [{ key: "shop" }];
+  expect(homeOf("open-day", places)).toBe("");
+  expect(homeOf("shop", places)).toBe("shop");
+  // A place below another one is taken only when it is there.
+  expect(homeOf("shop/prices", places)).toBe("shop/prices");
+  expect(homeOf("", places)).toBe("");
 });
 
 // Scenario: web-pages: An agent suggests pages

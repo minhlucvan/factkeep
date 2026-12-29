@@ -538,6 +538,31 @@ fn the_activity_says_who_did_what() {
     assert_eq!(claimed["held"]["task"], json!(key));
 }
 
+/// Scenario: web-frame: An address that leads nowhere
+#[test]
+fn a_person_reads_in_words_that_an_address_leads_nowhere() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    for path in ["/settings", "/some/page", "/w/A", "/agents/x/y"] {
+        let page = server.ask("GET", path, &[("Cookie", &*cookie), HTML], b"").is(404);
+        assert!(page.header("content-type").unwrap().starts_with("text/html"), "{path}");
+        assert!(page.text().contains("/built/") && !page.text().contains("acme"), "{path}: {}", page.text());
+        assert_eq!(page.header("vary"), Some("Accept"), "{path}");
+        // A program reads the reason, whether it says what it takes or not.
+        for accept in ["application/json", "*/*"] {
+            let answer = server.ask("GET", path, &[("Cookie", &*cookie), ("Accept", accept)], b"").is(404);
+            assert!(answer.json().is_object(), "{path}: {}", answer.text());
+        }
+    }
+    // What a script asks for is no page, also if a person opens it.
+    for path in ["/api/none", "/built/none.js"] {
+        let answer = server.ask("GET", path, &[("Cookie", &*cookie), HTML], b"");
+        assert!(!answer.text().contains("<html"), "{path}: {}", answer.text());
+    }
+}
+
 /// Scenario: team-app: Names and goals hold markup
 #[test]
 fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
@@ -551,7 +576,7 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
             "{path}"
         );
     }
-    for path in ["/", "/app.js", "/team.js", "/app.css", "/team.css", "/icon.svg"] {
+    for path in ["/", "/app.js", "/app.css", "/icon.svg"] {
         let text = ana.get(path).is(200).text();
         let addresses = text.matches("://").count();
         let own = text.matches("http://www.w3.org/2000/svg").count();
@@ -564,9 +589,10 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
     }
 }
 
-/// Two apps share the addresses, and each knows the list. The files of the new one come packed, and once.
+/// Scenario: web-frame: The plain address leads to Today
+/// One app draws every page, also at an address of before, and it knows the list. Its files come packed, and once.
 #[test]
-fn the_new_app_has_its_addresses_and_its_files_are_kept() {
+fn the_app_has_every_address_and_its_files_are_kept() {
     let folder = Folder::new();
     let person = folder.key("acme", "people/ana", "manage").1;
     let server = folder.serve();
@@ -574,37 +600,42 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/activity /agents /agents/ /graph /journal /kinds /new /pages /pages/ /people /t/ /tasks /tips /today /trust /trust/\">";
-    for (path, is_new) in [
-        ("/activity", true),
-        ("/agents", true),
-        ("/agents/x", true),
-        ("/graph", true),
-        ("/kinds", true),
-        ("/journal", true),
-        ("/pages", true),
-        ("/people", true),
-        ("/today", true),
-        ("/new", true),
-        ("/tasks", true),
-        ("/t/2026-02-06-1a2b3c/north", true),
-        ("/", false),
-        ("/tips", true),
-        ("/trust", true),
-        ("/trust/tea-prices", true),
-        ("/trust/shop/mandates/tea-prices", true),
-        ("/plugins", false),
-        ("/trash", false),
-        ("/pages/teas", true),
-        ("/w/teas", false),
+    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /graph /journal /kinds /new /pages /pages/ /people /plugins /start /t/ \
+                /tasks /tips /today /trash /trust /trust/ /w/\">";
+    for path in [
+        "/activity",
+        "/agents",
+        "/agents/x",
+        "/graph",
+        "/journal",
+        "/kinds",
+        "/pages",
+        "/people",
+        "/today",
+        "/new",
+        "/tasks",
+        "/t/2026-02-06-1a2b3c/north",
+        "/",
+        "/tips",
+        "/trust",
+        "/trust/tea-prices",
+        "/trust/shop/mandates/tea-prices",
+        "/plugins",
+        "/trash",
+        "/pages/teas",
+        "/w/teas",
+        "/start",
+        "/artifacts",
     ] {
         let page = get(path, &[]);
         let text = page.text();
-        assert_eq!((text.contains("/built/"), text.contains("/team.js")), (is_new, !is_new), "{path}");
-        assert!(text.contains(list), "{path}: {text}");
-        assert!(!text.contains("acme") || !is_new, "{path}: the page itself says nothing of a space");
+        assert!(text.contains("/built/") && text.contains(list), "{path}: {text}");
+        assert!(!text.contains("acme"), "{path}: the page itself says nothing of a space");
         assert_eq!(page.header("cache-control"), Some("no-store"), "{path}");
         assert!(page.header("content-security-policy").unwrap().contains("script-src 'self';"), "{path}");
+    }
+    for path in ["/team.js", "/team.css", "/pages.js"] {
+        server.ask("GET", path, &[("Cookie", &*cookie)], b"").is(404);
     }
     let page = get("/people", &[]).text();
     let files: Vec<_> = page.split('"').filter(|part| part.starts_with("/built/")).collect();

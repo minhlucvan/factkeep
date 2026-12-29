@@ -2,6 +2,7 @@ import { useRef, useState, type ReactElement } from "react";
 
 import type { FollowableList, Places, RunList } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { FindHere } from "../../design/find-here.tsx";
 import { Note } from "../../design/note.tsx";
 import type { View } from "../../views/view.ts";
 import { Waiting } from "../frame/index.tsx";
@@ -38,11 +39,11 @@ export function WorkBelow({ place, title, query, inText }: { place: string; titl
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
       <Bar place={place} views={VIEWS} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={new Set()} writes={false} onView={turn} onAsked={() => undefined} mayAdd={me.role !== "read"} onAdd={(layout) => turn(withLayout(view, layout, columns))} onRename={() => Promise.resolve(false)} onRemove={() => undefined} onTurn={inText?.turn}>
+        {isLong && <FindHere name={`Search in ${title}`} words={words} onWords={setWords} />}
         <NewWork place={place} runs={value.runs} />
       </Bar>
       <Asked view={view} isChanged={isChanged} columns={columns} onView={turn} onBack={() => turn(saved)} />
-      <div className={isLong || total !== all ? "lfind" : "unseen"}>
-        {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
+      <div className={total !== all ? "lfind" : "unseen"}>
         <p className="soft" role="status">
           {total === all ? many(all, "page") : `${(total ?? 0).toLocaleString("en-GB")} of ${many(all, "page")}`}
         </p>

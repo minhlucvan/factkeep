@@ -5,12 +5,17 @@ import { Small } from "../../design/small.tsx";
 import { LivesIn, stepOf } from "../folder/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { isAgent, lastPart, mandateAddress, mandateName, nameOf } from "../words.ts";
+import { OfKind } from "./kind.tsx";
 import { To, When } from "./parts.tsx";
 import type { Stands } from "./says.ts";
 
 type Own = {
   page: Page;
   stands: Stands;
+  /** Whether the page is a list, which needs no words of its own. */
+  isList?: boolean;
+  /** Whether the line that asks stands right below and says how the page stands. */
+  isSaid?: boolean;
   me: string;
   /** Whether this person decides here. */
   decides: boolean;
@@ -24,12 +29,16 @@ type Own = {
 
 /** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
  * its own below the line. */
-export function State({ page, stands, me, decides, onApprove, work, called = {} }: Own) {
+export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, called = {} }: Own) {
   const { by, from_file: file } = page;
   const isOld = page.version !== page.newest;
+  const isUnwritten = isList && page.version === 0;
+  const isQuiet = isUnwritten || (isSaid && !page.trashed);
+  if (isQuiet && !page.kind && !work && !file && !isAgent(by.agent ?? "")) return null;
   return (
     <div className="state">
-      {!isOld && <Standing {...{ page, stands, me, decides, called }} />}
+      {page.kind && <OfKind kind={page.kind} />}
+      {!isOld && !isQuiet && <Standing {...{ page, stands, me, decides, called }} />}
       {!isOld && !page.trashed && stands === "nothing" && page.version > 0 && onApprove && (
         <button type="button" className="lk" onClick={onApprove}>
           Approve
@@ -85,12 +94,16 @@ function Standing({ page, stands, me, decides, called }: Pick<Own, "page" | "sta
   return <span>{isMine ? "Draft, only you wrote here" : "Nobody has approved it yet"}</span>;
 }
 
+/** So long nobody has to look at a folder before a person hears of it. */
+const DAY = 86_400_000;
+
 /** Where the page is kept outside. A press shows which file it is, and what to do if the two are not the same. */
 function Kept({ page }: { page: Page }) {
   const { round } = page;
   const folder = lastPart(page.from_file!.folder);
-  const isWrong = round !== undefined && stepOf(round, folder, Date.now()).next !== undefined;
-  const says = !isWrong ? `Saved in the folder ${folder}` : round.silent ? <>The folder {folder} was last looked at <When at={round.at} /></> : "Not the same as its file";
+  const now = Date.now();
+  const isWrong = round !== undefined && stepOf(round, folder, now).next !== undefined && (round.is === "apart" || now - Date.parse(round.at) > DAY);
+  const says = !isWrong ? `Saved in the folder ${folder}` : round.is !== "apart" ? <>The folder {folder} was last looked at <When at={round.at} /></> : "Not the same as its file";
   return (
     <Small
       name="Its file"

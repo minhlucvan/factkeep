@@ -2742,7 +2742,7 @@ fn what_happened_in_the_work_is_news<S: Store>(world: World<S>) {
     // Whoever looked at the page of the work has seen it.
     let record = office.world.get(work.page.key.as_str()).unwrap();
     let pages = [(record.id.unwrap().address(), factkeep_contract::CommitId(office.now()))].into();
-    let seen = SeenBy { upto: factkeep_contract::CommitId(finished), pages };
+    let seen = SeenBy { upto: factkeep_contract::CommitId(finished), pages, ..SeenBy::default() };
     assert_eq!(block_on(office.world.team.today(&ana(), &seen)).unwrap().news_total, 0);
 
     let sent = office.now();

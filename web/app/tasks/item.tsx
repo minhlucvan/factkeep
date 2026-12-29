@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
+
 import type { TaskLine } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Avatar } from "../../design/controls.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { useGoing, useSpace } from "../using.tsx";
-import { isAgent, nameOf, plainTitle } from "../words.ts";
+import { askedIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
 import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, underOf, whereIs } from "./people.ts";
@@ -19,6 +21,8 @@ type Own = {
   onOpen: (line: TaskLine) => void;
   /** The page whose list this is. */
   here?: string;
+  /** What else can be done with it in this list. */
+  more?: ReactNode;
 };
 
 /** Done, or open again. What an agent works on or what waits for a yes is not finished by hand. */
@@ -67,11 +71,12 @@ export function useTaskWay({ line, onOpen }: Pick<Own, "line" | "onOpen">) {
 }
 
 /** One task in a list: done or not, what it is, what came out of it, until when, who does it and how far it is. */
-export function TaskItem({ line, called, acts, onOpen, here }: Own) {
+export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
   const { me } = useSpace();
   const way = useTaskWay({ line, onOpen });
   const stands = STANDS[whereIs(line)];
   const who = doerOf(line);
+  const asks = askedIn(line);
   const under = underOf(line, me.name, called, here);
   return (
     <li className="tl">
@@ -82,6 +87,11 @@ export function TaskItem({ line, called, acts, onOpen, here }: Own) {
             <Written words={line.title} />
           </b>
         </a>
+        {asks !== undefined && (
+          <small className="asks-you">
+            <Written words={asks} />
+          </small>
+        )}
         {under && (
           <small>
             <bdi>{under}</bdi>
@@ -89,6 +99,7 @@ export function TaskItem({ line, called, acts, onOpen, here }: Own) {
         )}
       </div>
       <span className="tr">
+        {more}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
         <span title={doerName(who, me.name)}>
@@ -100,7 +111,7 @@ export function TaskItem({ line, called, acts, onOpen, here }: Own) {
           onChoose={(to) => void acts.move(line, to)}
           trigger={
             <button type="button" className={`tag tone-${stands.tone}`}>
-              {stands.words}
+              {asks === undefined ? stands.words : "Waits for an answer"}
             </button>
           }
         />

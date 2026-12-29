@@ -22,6 +22,25 @@ For each thing that waits, a person who may approve SHALL get what a yes changes
 - **WHEN** the person looks at it
 - **THEN** that page is neither named nor counted
 
+#### Scenario: What waits for it, and where it is from
+
+- **GIVEN** a draft for which a second task waits, and a changed page that rests on another one
+- **WHEN** Ana looks at each
+- **THEN** the first names the task that it holds up, and the second the page that it is from
+- **AND** neither tells of a task or a page that Ana may not read
+
+#### Scenario: A draft for a closed place
+
+- **WHEN** Ana asks for a draft that would go to a place that is closed to them
+- **THEN** the answer is the same as for something that does not exist
+
+#### Scenario: Small changes come together
+
+- **GIVEN** three approved pages on which one agent changed only the stock, and one where it changed the text too
+- **WHEN** Ana looks at what waits
+- **THEN** the three come together, each with its own version and what was shown, and the fourth does not
+- **AND** what Ana put aside or may not read is in no group, and one change alone is none
+
 #### Scenario: Someone who may not approve
 
 - **WHEN** a person who may not approve asks for it
@@ -77,6 +96,84 @@ Whoever said yes or no SHALL take back the newest decision while nothing has fol
 - **GIVEN** a yes that was taken back a day later
 - **WHEN** someone looks as of the first day
 - **THEN** the yes counts there
+
+#### Scenario: Everything that rests on a yes stops
+
+- **GIVEN** a handbook, a playbook, a rule for work, a plugin with a trigger, and a mandate, each with a yes
+- **WHEN** the person takes each yes back
+- **THEN** the agent does not work by the handbook, the playbook does not start, nobody is given the rule, the plugin neither answers nor asks, and what the mandate covers waits
+
+#### Scenario: A mandate has settled changes
+
+- **GIVEN** a mandate that accepted two changes since its yes
+- **WHEN** the person takes that yes back
+- **THEN** it is refused with the number, and says to stop the mandate instead
+
+#### Scenario: The program from before reads it
+
+- **GIVEN** a folder in which a yes was taken back
+- **WHEN** a program 0.1 reads the decision
+- **THEN** it reads a refusal of that version, and never an approval
+
+### Requirement: A person puts aside what can wait
+
+A person SHALL put aside something that waits until a day. It SHALL change nothing for anyone else.
+
+#### Scenario: Something is put aside
+
+- **GIVEN** a page that waits for Ana and for Mai
+- **WHEN** Ana puts it aside until Friday
+- **THEN** it is neither in what waits for Ana nor counted there, it stands among what they put aside, and it waits for Mai as before
+
+#### Scenario: It comes back
+
+- **GIVEN** something that Ana put aside until Friday
+- **WHEN** it is Friday, or it gets a new version, or Ana takes that back
+- **THEN** it waits for Ana again
+
+#### Scenario: Something that does not wait is put aside
+
+- **WHEN** Ana puts aside a page that waits for nothing, an older version, or names a day that is over
+- **THEN** it is refused, and nothing is kept
+
+### Requirement: A person takes a task for a day
+
+A person SHALL take a task of theirs for a day. Only they SHALL learn of it, and the task SHALL stay as it is.
+
+#### Scenario: A task for today
+
+- **GIVEN** a task of Tom that ends in two months
+- **WHEN** Tom takes it for today
+- **THEN** it stands in this week of Tom with that day, its last day is as before, and nobody else sees a change
+- **AND** when the day is over, it stands where its last day puts it
+- **AND** a task of someone else, one that is done and a day that is over are refused
+
+### Requirement: A day that is over can be read
+
+A person SHALL read what they decided and finished on a past day, and what mandates accepted then. It SHALL show nothing that came later.
+
+#### Scenario: The day before
+
+- **GIVEN** a day on which Ana said yes to one page and no to another, finished a task, and a mandate accepted two changes
+- **WHEN** Ana looks at that day
+- **THEN** all of it is there, and nothing that Tom decided
+
+#### Scenario: The morning far from UTC
+
+- **GIVEN** a person whose clock is seven hours ahead of UTC, at six in the morning there
+- **WHEN** they look at the day before by their clock, or put something aside until tomorrow
+- **THEN** the day is the one of their clock, and what they put aside comes back at midnight there
+
+#### Scenario: Something changed since
+
+- **GIVEN** a yes that Ana took back the next day, and a page that got another title since
+- **WHEN** Ana looks at the first day
+- **THEN** the yes is there, with the title of that day
+
+#### Scenario: A day that is not over
+
+- **WHEN** Ana asks for today, a day to come, or something that is no day
+- **THEN** it is refused with what to write
 
 ### Requirement: One rule says what waits for a yes
 

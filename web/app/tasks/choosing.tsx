@@ -1,8 +1,8 @@
 import { useState, type ReactElement } from "react";
 
-import type { Members, Places, TaskIs, TaskLine } from "../../client/shapes.ts";
+import type { Agents, Members, Places, TaskIs, TaskLine } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
-import { MEMBERS, placesIn } from "../questions.ts";
+import { AGENTS, MEMBERS, placesIn } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { isAgent, nameOf, placeName } from "../words.ts";
 import { movesOf, STANDS } from "./people.ts";
@@ -12,8 +12,11 @@ export function WhoMenu({ trigger, at, onChoose }: { trigger: ReactElement; at: 
   const { me } = useSpace();
   const [isOpen, setOpen] = useState(false);
   const { value } = useAnswer<Members>(isOpen ? MEMBERS : null);
+  // An agent can have a handbook and no login yet. The task waits until it comes.
+  const { value: seats } = useAnswer<Agents>(isOpen ? AGENTS : null);
   const item = (name: string): MenuItem => ({ id: name, name: name === me.name ? "You" : nameOf(name), sign: isAgent(name) ? "agent" : "person", isChosen: name === at });
-  const all = (value?.members ?? []).filter(({ role }) => role !== "read").map(({ name }) => name).toSorted((one, other) => Number(other === me.name) - Number(one === me.name) || Number(isAgent(one)) - Number(isAgent(other)) || one.localeCompare(other, "en-GB"));
+  const prepared = (seats?.agents ?? []).filter(({ approved, seat, stands }) => approved !== undefined && seat.place === "writes" && stands !== "out").map(({ agent }) => agent);
+  const all = [...new Set([...(value?.members ?? []).filter(({ role }) => role !== "read").map(({ name }) => name), ...prepared])].toSorted((one, other) => Number(other === me.name) - Number(one === me.name) || Number(isAgent(one)) - Number(isAgent(other)) || one.localeCompare(other, "en-GB"));
   const items = value ? all.map(item) : [{ id: "wait", name: "Opening…", isOff: true }];
   return <Menu trigger={trigger} onOpen={setOpen} groups={[{ items: [{ id: "", name: "Whoever fits", sign: "people", isChosen: at === null }] }, { items }]} onChoose={(id) => onChoose(id || null)} />;
 }

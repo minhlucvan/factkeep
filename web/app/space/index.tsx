@@ -10,6 +10,8 @@ import { HowTheWorkRuns } from "../work/index.tsx";
 import { FirstSteps } from "./first-steps.tsx";
 import "./space.css";
 
+export { Start } from "./start.tsx";
+
 /** The page of a space: who is here, how far it is with its first steps, and what stands in it. */
 export function SpacePage() {
   const { me } = useSpace();

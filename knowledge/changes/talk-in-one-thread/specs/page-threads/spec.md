@@ -56,6 +56,12 @@ To name an agent SHALL ask it, and only a person SHALL do so. To name a person S
 - **WHEN** Ana names someone to whom the page is closed
 - **THEN** it is refused with that reason, and nothing is stored
 
+#### Scenario: An agent names people all day
+
+- **GIVEN** an agent that named people in 20 threads today
+- **WHEN** it names someone in one more, and then once again in one of the 20
+- **THEN** the first is refused with the limit, the second is written, and each thread stands once in the day of a person
+
 ### Requirement: A thread is resolved and opened again
 
 Whoever began a thread SHALL resolve it and open it again, and so SHALL one who may approve. A thread that began with a question to an agent SHALL need no more than the role to work.
@@ -70,12 +76,17 @@ Whoever began a thread SHALL resolve it and open it again, and so SHALL one who 
 - **GIVEN** a resolved thread
 - **WHEN** a person replies
 - **THEN** it is open
-- **AND** the reply of an agent is refused, and says that only a person opens it again
+- **AND** the reply of an agent stands there and leaves it resolved, so that two agents never keep a page open
 
 #### Scenario: Someone resolves the thread of another
 
 - **WHEN** Mai, who may write and not approve, resolves a thread that Ana began for Tom
 - **THEN** it is refused with who may
+
+#### Scenario: An agent resolves a thread
+
+- **WHEN** an agent resolves a thread or opens it again, one that a person began, one that began with a question to it, or its own
+- **THEN** it is refused, and says that only a person does this
 
 #### Scenario: A reply holds nothing back
 

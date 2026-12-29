@@ -78,6 +78,7 @@ over_both! {
     a_second_no_opens_the_step
     a_letter_is_apart_from_the_step
     a_run_goes_on_after_a_move
+    a_playbook_whose_yes_was_taken_back
 }
 
 const WIN: &str = r#"
@@ -1451,4 +1452,13 @@ fn a_run_goes_on_after_a_move<S: Store>(world: World<S>) {
     office.judge("sales/blue-cafe/new-offer", 2, Act::Approve, "");
     let held = office.claim(&writer(), &run, "send").unwrap();
     assert!(held.task.inputs.iter().any(|input| input.key == key("sales/blue-cafe/new-offer")));
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+fn a_playbook_whose_yes_was_taken_back<S: Store>(world: World<S>) {
+    let office = selling(world);
+    office.world.take_back("sales/playbooks/win", 1).unwrap();
+    let last = office.world.last();
+    assert!(office.try_start(&writer(), "win", SCOPE).is_err());
+    assert_eq!(office.world.last(), last);
 }

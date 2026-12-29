@@ -28,12 +28,11 @@ function free(name: string, taken: (key: string) => boolean): string {
   }
 }
 
-/** Where the pages lie. On their own they need a place that is not there yet, and it is called after the first words. */
-export function placeOfBrief(text: string, below: string, places: readonly string[]): string {
-  if (below) return below;
-  const [first = ""] = text.trim().split(/[.:;,!?\n]/);
-  return free(nameFrom(first), (key) => places.includes(key));
-}
+/** What a brief asks for. Without a place the server finds a free one beside the first places, and names it in its answer. */
+export const questionOf = (text: string, who: string, below: string): { text: string; for: string; place?: string } => ({ text, for: who, ...(below && { place: below }) });
+
+/** Where a brief goes, as a person chooses it: a place that the server found has no page yet, so it stands on its own. */
+export const homeOf = (place: string, places: readonly { key: string }[]): string => (place.includes("/") || places.some(({ key }) => key === place) ? place : "");
 
 /** The page that holds all the others, if there is one. */
 const topOf = ({ pages }: Pick<BriefShown, "pages">): string | undefined => (pages.length > 1 ? pages.find(({ key }) => pages.every((one) => one.key === key || one.key.startsWith(`${key}/`)))?.key : undefined);

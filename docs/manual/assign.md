@@ -22,6 +22,8 @@ Asks for new tasks, for others or for later: all or none.
 | `tasks.needs_tip` | It must use a tip or write one |
 | `tasks.needs_yes` | A person must approve its results before others go on with them |
 
+A task can also have `page`, the page where people find it, and `until`, the last day for it, such as `2026-12-31`. Without `page`, it stands on the page of its scope.
+
 ## Example
 
 ```json assign

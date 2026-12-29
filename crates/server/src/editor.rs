@@ -544,6 +544,7 @@ pub(crate) fn write_from(
         note: String::new(),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        words: None,
         dry_run: false,
     };
     match block_on(caller.workspace.team.push_from(&caller.who, &push, from)) {

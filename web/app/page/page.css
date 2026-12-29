@@ -69,6 +69,29 @@
 .prop:is(:hover, :focus-within) > .value > .change {
   opacity: 0.7;
 }
+.prop > .value > .line + .soft {
+  padding-inline-start: 8px;
+  font-size: 0.8125rem;
+}
+.prop > .value > .as-seen {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+  color: var(--act);
+  font-size: 0.8125rem;
+}
+/* What changes a value that leads somewhere is there for whoever is at it. */
+@media (hover: hover) {
+  .prop:not(:hover, :focus-within) > .value > .change-it {
+    opacity: 0;
+  }
+}
+/* What would fit, beside a value that does not. */
+.prop > .value > .fits {
+  padding-inline: 4px 8px;
+  font-size: 0.8125rem;
+}
 .prop > .value > .wrote {
   flex: none;
   max-width: 100%;
@@ -270,8 +293,12 @@
   padding-block: 3px;
 }
 /* What a space holds comes right after its words. The room to press below a short text is for a page that ends there. */
-#doc:has(~ .inside) > .tiptap {
+#doc:has(~ :is(.inside, .coll)) > .tiptap {
   min-height: 0;
+}
+/* Above a list one quiet line is enough, until somebody writes in it. */
+#doc:has(~ .coll):has(> .tiptap > p:only-child > br:only-child) + .add-here {
+  display: none;
 }
 .inside ul {
   margin: 0;
@@ -301,9 +328,34 @@
   color: var(--ink);
   font-weight: 500;
 }
+/* The kind of the page, as the design has it. */
+.state .kc {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.state .kc svg {
+  width: 13px;
+  height: 13px;
+}
+.state .kc:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
 .state .kept:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* A finger needs some room above and below the words. It moves nothing in the line. */
+:is(.state, .asks, .old) a,
+.state :is(.lk, .kept) {
+  padding-block: 4px;
 }
 :is(.state, .asks, .old) a,
 .state .lk {
@@ -334,72 +386,97 @@
 .menu.note #strip > p {
   margin: 0;
 }
-/* What waits for an answer. */
-.asks {
-  max-width: 760px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  overflow-wrap: anywhere;
-}
-.asks > header {
+/* What waits for an answer: one quiet line, its answers at the end. What has to be read first takes a line of its own,
+ * and then the answers stand below it. */
+.asks,
+.old {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  align-items: baseline;
+  gap: 6px 12px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.asks > header b {
-  flex: 1 1 auto;
+.asks {
+  background: var(--side);
 }
-.asks > * + * {
-  margin-top: 10px;
+.asks > * {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
 }
-.asks > .soft {
-  margin-top: 8px;
+.asks > header {
+  flex: 1 1 300px;
+}
+.asks > header p {
+  margin: 0;
+}
+.asks b {
+  font-weight: 600;
 }
 .asks > .of {
   margin-bottom: -4px;
-  font-weight: 500;
+  color: var(--soft);
 }
+/* What it was, and what it is now, as one reads a change in a text. */
 .asks .pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
 }
 .asks .pair > div {
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--grey);
-}
-.asks .pair > div + div {
-  background: var(--green);
+  min-width: 0;
 }
 .asks .pair dt {
-  color: var(--soft);
-  font-size: 0.8125rem;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .asks .pair dd {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.35;
 }
-.asks .pair dd:has(> bdi:empty) {
+.asks .pair > div:first-child dd {
   color: var(--soft);
+  text-decoration: line-through;
+}
+.asks .pair > div + div dd {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--green);
+  font-weight: 600;
 }
 :is(.asks, .old) .acts {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
-  margin-top: 12px;
 }
 :is(.asks, .old) :is(.solid, .line) {
-  padding: 5px 12px;
-  border-radius: 7px;
-  font-size: 0.90625rem;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+.asks .line {
+  border-color: transparent;
+}
+/* On a colour a word alone does not look like something to press. */
+.old .line {
+  border-color: light-dark(#0003, #fff4);
+}
+.old {
+  column-gap: 6px;
+}
+.asks .solid {
+  margin-inline-end: 4px;
 }
 .asks .solid:disabled {
   opacity: 0.5;
@@ -407,38 +484,26 @@
 :is(.asks, .old) .late {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 6px 12px;
   align-items: center;
 }
 :is(.asks, .old) form {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 4px;
 }
 :is(.asks, .old) form input {
   flex: 1 1 240px;
-  padding: 6px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--bg);
 }
 .old {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  margin-bottom: 16px;
-  padding: 9px 14px;
-  border-radius: 10px;
   background: var(--red);
-  font-size: 0.90625rem;
 }
 .old > :first-child {
   flex: 1 1 260px;
-}
-.old .line {
-  background: var(--bg);
 }
 .old.then {
   background: var(--blue);
@@ -747,6 +812,11 @@ main:has(> #pan) > :is(#bar, #news) {
     opacity: 1;
   }
 }
+/* The sign beside the name of an answer. Its line is lower than a finger needs. */
+.th .ib {
+  min-height: 24px;
+  padding-block: 4px;
+}
 .th .lk {
   color: var(--act);
   padding: 4px 6px;
@@ -1019,30 +1089,35 @@ main:has(> #pan) > :is(#bar, #news) {
     margin-inline-start: auto;
   }
 }
-/* The word for the kind of a page, below its title. */
-.kind-of {
-  margin: 0 0 8px;
+
+@media (max-width: 800px) {
+  .prop > .value > .was {
+    flex: 1 0 100%;
+    padding-inline: 8px;
+  }
+  /* A finger has no way to be at something, so a cover is offered at the title, and in the menu with the dots. */
+  #page > .adds,
+  #page:hover > .adds {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #page:has(#title:focus-within, #title:focus) > .adds,
+  #page > .adds:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
-.kind-of a {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  padding: 1px 8px;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  color: var(--soft);
-  font-size: 13px;
-  text-decoration: none;
+
+/* A heading in the list of contents stands as deep as it is in the text. */
+#pan .l.in-1 {
+  padding-inline-start: 20px;
 }
-.kind-of a:hover {
-  background: var(--hover);
-  color: var(--ink);
+#pan .l.in-2 {
+  padding-inline-start: 34px;
 }
-.kind-of .i {
-  width: 13px;
-  height: 13px;
+#pan .l.in-3 {
+  padding-inline-start: 48px;
 }
-.led-here > h2 {
-  margin: 28px 0 6px;
-  font-size: 1.05rem;
+#pan .l:is(.in-4, .in-5) {
+  padding-inline-start: 62px;
 }

@@ -226,7 +226,9 @@ fn a_browser_has_the_right_of_each_space() {
     for (space, role) in [("acme", "manage"), ("beta", "read")] {
         let me = get(&server, &both, &format!("/s/{space}/v1/me")).is(200).json();
         assert_eq!((&me["workspace"], &me["role"]), (&json!(space), &json!(role)));
-        assert!(get(&server, &both, &format!("/s/{space}/w/pages/two?v=1")).is(200).text().contains(space));
+        assert!(
+            get(&server, &both, &format!("/s/{space}/w/pages/two?v=1")).is(200).text().contains("/built/")
+        );
     }
     // Nothing is guessed: a page that forgot to name the space could write into the wrong one.
     write(&server, &both, "/v1/store/commit", "pages/three").refused(400, "which_space");
@@ -240,7 +242,12 @@ fn a_browser_has_the_right_of_each_space() {
         .chain(page.split("href=\""))
         .filter_map(|part| part.strip_prefix('/')?.split_once('"').map(|(name, _)| name))
         .collect();
-    assert!(parts.len() >= 5, "{parts:?}");
+    for (start, end) in [("built/main-", ".js"), ("built/main-", ".css"), ("icon", ".svg")] {
+        assert!(
+            parts.iter().any(|part| part.starts_with(start) && part.ends_with(end)),
+            "{start}{end}: {parts:?}"
+        );
+    }
     for part in parts {
         get(&server, &both, &format!("/{part}")).is(200);
         assert_ne!(server.ask("GET", &format!("/{part}"), &[], b"").status, 200, "a stranger gets {part}");

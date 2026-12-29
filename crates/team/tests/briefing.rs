@@ -25,9 +25,11 @@ over_both! {
     someone_else_lets_it_write
     a_brief_is_dropped
     a_closed_place
+    no_place_yet
     it_is_no_task_to_move
     it_asks_in_the_draft
     a_new_team_says_the_same
+    the_person_comes_back_later
 }
 
 const WORDS: &str = "We open a shop in Porto. I need all that the team must know.";
@@ -57,7 +59,7 @@ fn three() -> Vec<BriefPage> {
 }
 
 fn asks<S: Store>(world: &World<S>, by: &Who, place: &str) -> Result<BriefShown, Error> {
-    let ask = AskBrief { text: WORDS.into(), place: key(place), agent: key("agents/writer") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key(place)), agent: key("agents/writer") };
     block_on(world.team.ask_brief(by, &ask))
 }
 
@@ -120,7 +122,7 @@ fn refused<S: Store, T: std::fmt::Debug>(
 }
 
 fn is<S: Store>(world: &World<S>, task: &Key) -> TaskIs {
-    block_on(world.team.task(&ana(), task)).unwrap().line.line.is
+    block_on(world.team.task(&ana(), task)).unwrap().line.line.is.unwrap()
 }
 
 /// What Today says that waits for a yes.
@@ -329,7 +331,7 @@ fn someone_else_lets_it_write<S: Store>(world: World<S>) {
     refused(&world, "", || asks(&world, &reader, "shop/porto"));
     let read = block_on(world.team.brief(&reader, &BriefAsk { brief: brief.brief.clone() })).unwrap();
     assert_eq!(read, brief);
-    let ask = AskBrief { text: WORDS.into(), place: key("shop/porto"), agent: key("people/tom") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key("shop/porto")), agent: key("people/tom") };
     refused(&world, "no agent", || block_on(world.team.ask_brief(&ana(), &ask)));
 }
 
@@ -349,7 +351,7 @@ fn a_brief_is_dropped<S: Store>(world: World<S>) {
     }
     assert_eq!(waits(&world), Vec::<Key>::new(), "its draft goes nowhere");
     assert!(world.get("shop/porto/plan").is_none());
-    refused(&world, "", || world.push(&writer(), &done(&held)));
+    refused(&world, "it was dropped", || world.push(&writer(), &done(&held)));
     assert!(world.claim(&writer()).is_none());
     refused(&world, "dropped", || lets(&world, &ana(), &shows(&world, &brief.brief), three()));
 }
@@ -372,7 +374,32 @@ fn a_closed_place<S: Store>(world: World<S>) {
     assert_eq!(read(&brief), read(&key("sys/tasks/none")));
 }
 
-/// Scenario: write-from-brief: The person chooses what is written
+/// Scenario: write-from-brief: No place yet
+fn no_place_yet<S: Store>(world: World<S>) {
+    let asks = |by: &Who, text: &str| {
+        let ask = AskBrief { text: text.into(), place: None, agent: key("agents/writer") };
+        block_on(world.team.ask_brief(by, &ask))
+    };
+    let first = asks(&ana(), "A shop in Faro, with a bar and all that it needs to open in May").unwrap();
+    assert_eq!(first.place.as_str(), "a-shop-in-faro-with-a");
+    assert!(world.get("a-shop-in-faro-with-a").is_none(), "nothing stands there before a yes");
+    // Neither where something stands, nor above it, nor where agents would work by it.
+    page(&world, "tea");
+    page(&world, "rent/south");
+    let place = |text: &str| asks(&ana(), text).unwrap().place.to_string();
+    assert_eq!(
+        [place("Tea"), place("Rent"), place("Çà et là"), place("茶")],
+        ["tea-2", "rent-2", "et-l", "work"]
+    );
+    assert_ne!(place("Agents"), "agents");
+    // The agent writes there as anywhere else.
+    let claimed = world.claim_named(&writer(), &first.brief).unwrap();
+    let plan = one("a-shop-in-faro-with-a/plan", "Plan", "");
+    assert_eq!(suggest(&world, &claimed.held, vec![plan.clone()]).unwrap().pages, [plan]);
+    refused(&world, "a person", || asks(&agent("stock"), "Tea"));
+}
+
+/// Scenario: write-from-brief: The person changes the list
 fn it_is_no_task_to_move<S: Store>(world: World<S>) {
     let (brief, held) = writes(&world);
     for task in [&brief.brief, &held.task] {
@@ -422,4 +449,26 @@ fn a_new_team_says_the_same<S: Store>(world: World<S>) {
     let named = ClaimAsk { task: Some(brief.brief), minutes: None, runner: false };
     assert!(block_on(new.claim(&writer(), &named)).is_err(), "it is over");
     let _ = at("shop/porto", 1);
+}
+
+/// Scenario: write-from-brief: The person comes back later
+fn the_person_comes_back_later<S: Store>(world: World<S>) {
+    let brief = suggested(&world);
+    world.later(1);
+    let dropped = asks(&world, &ana(), "shop/porto").unwrap();
+    let ask = DropBrief { brief: dropped.brief, saw: dropped.version };
+    block_on(world.team.drop_brief(&ana(), &ask)).unwrap();
+    let theirs = asks(&world, &tom(), "shop/porto").unwrap().brief;
+    world.later(1);
+    let new = asks(&world, &ana(), "shop/porto").unwrap().brief;
+    let of = |who: &Who| -> Vec<Key> {
+        let all = block_on(world.team.briefs(who)).unwrap().briefs;
+        all.into_iter().map(|one| one.brief).collect()
+    };
+    assert_eq!((of(&ana()), of(&tom())), (vec![new, brief.brief.clone()], vec![theirs]));
+    let day = |who: &Who| block_on(world.team.today(who, &SeenBy::default())).unwrap().briefs;
+    assert_eq!(day(&ana()).iter().map(|one| &one.brief).collect::<Vec<_>>(), [&brief.brief]);
+    assert!(day(&tom()).is_empty(), "its pages are not there yet");
+    lets(&world, &ana(), &brief, three()).unwrap();
+    assert_eq!((of(&ana()).len(), day(&ana()).len()), (1, 0));
 }

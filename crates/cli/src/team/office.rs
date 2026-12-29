@@ -13,12 +13,13 @@ use factkeep_contract::{
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, Answer, Ask, Assign, Assigned, BeginTry, Board, BoardAsk, BoardLine, Changes,
-    ClaimAsk, Claimed, DecideTry, Decided, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox,
-    PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
-    ResumeMandate, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk,
-    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, UndoMandate, Undone, Who,
-    WithdrawTry,
+    AcceptedAsk, AcceptedList, Answer, Ask, AskBrief, Assign, Assigned, BeginThread, BeginTry, Board,
+    BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, Changes, ClaimAsk, Claimed, DecideTry, Decided,
+    DropBrief, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox, PauseMandate, PlaybookLine,
+    PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply, ReplyInThread, ResumeMandate, Role,
+    RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start, Started, Stop, SuggestPages, TakeBack,
+    Thread, Threads, ThreadsAsk, TipList, TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk,
+    Triggered, TryMandate, TryShown, TurnThread, UndoMandate, Undone, Who, WithdrawTry, WriteBrief,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version, folder_of};
@@ -362,6 +363,77 @@ impl Office {
 
     pub fn stop(&self, ask: &Stop) -> Answered<RunStory> {
         self.either("stop", ask, |team, who| block_on(team.stop(who, ask)))
+    }
+
+    /// Does one of the actions that a server has below `/v1/do/`.
+    fn does<Q: Serialize, A: DeserializeOwned>(
+        &self,
+        what: &str,
+        ask: &Q,
+        here: impl FnOnce(&Team<AnyStore>, &Who) -> Result<A, factkeep_team::Error>,
+    ) -> Answered<A> {
+        match &self.side {
+            Side::Here { team, who, .. } => here(team, who).map_err(|error| refused(&error)),
+            Side::There(client) => client.tell(&format!("/v1/do/{what}"), ask),
+        }
+    }
+
+    pub fn ask_brief(&self, ask: &AskBrief) -> Answered<BriefShown> {
+        self.does("brief.ask", ask, |team, who| block_on(team.ask_brief(who, ask)))
+    }
+
+    pub fn suggest_pages(&self, ask: &SuggestPages) -> Answered<BriefShown> {
+        self.does("brief.suggest", ask, |team, who| block_on(team.suggest_pages(who, ask)))
+    }
+
+    pub fn change_brief(&self, ask: &ChangeBrief) -> Answered<BriefShown> {
+        self.does("brief.change", ask, |team, who| block_on(team.change_brief(who, ask)))
+    }
+
+    pub fn write_brief(&self, ask: &WriteBrief) -> Answered<BriefShown> {
+        self.does("brief.write", ask, |team, who| block_on(team.write_brief(who, ask)))
+    }
+
+    pub fn drop_brief(&self, ask: &DropBrief) -> Answered<BriefShown> {
+        self.does("brief.drop", ask, |team, who| block_on(team.drop_brief(who, ask)))
+    }
+
+    pub fn brief(&self, brief: &Key) -> Answered<BriefShown> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.brief(who, &BriefAsk { brief: brief.clone() })).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.get(&format!("/v1/brief?brief={brief}")),
+        }
+    }
+
+    pub fn threads(&self, ask: &ThreadsAsk) -> Answered<Threads> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.threads(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => {
+                client.get(&format!("/v1/page/threads?page={}&resolved={}", ask.page, ask.resolved))
+            }
+        }
+    }
+
+    pub fn begin_thread(&self, ask: &BeginThread) -> Answered<SaidInThread> {
+        self.does("thread.begin", ask, |team, who| block_on(team.begin_thread(who, ask)))
+    }
+
+    pub fn reply_in_thread(&self, ask: &ReplyInThread) -> Answered<SaidInThread> {
+        self.does("thread.reply", ask, |team, who| block_on(team.reply_in_thread(who, ask)))
+    }
+
+    pub fn resolve_thread(&self, ask: &TurnThread) -> Answered<Thread> {
+        self.does("thread.resolve", ask, |team, who| block_on(team.resolve_thread(who, ask)))
+    }
+
+    pub fn open_thread_again(&self, ask: &TurnThread) -> Answered<Thread> {
+        self.does("thread.open_again", ask, |team, who| block_on(team.open_thread_again(who, ask)))
+    }
+
+    pub fn take_back(&self, ask: &TakeBack) -> Answered<TookBack> {
+        self.does("page.take_back", ask, |team, who| block_on(team.take_back(who, ask)))
     }
 
     /// Does something with what an agent tries, here or on a server.

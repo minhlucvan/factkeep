@@ -13,6 +13,11 @@
 - **WHEN** Ana presses "New page" while she reads the shop
 - **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
 
+#### Scenario: Kinds are the templates
+- **GIVEN** a server that knows kinds of pages, and the place Varieties, whose pages are varieties
+- **WHEN** Ana presses the plus of Varieties
+- **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its first three properties. "Meeting" makes a page with the text, the sign and the properties of a meeting
+
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has
 - **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
@@ -45,7 +50,7 @@ If work can follow a page, a person who may write SHALL be able to start it on t
 ## ADDED Requirements
 
 ### Requirement: The head of a page says how it stands
-Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one box below that line and nowhere else. The line MUST NOT say that a page is approved if a person approved only an older version of it.
+Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one quiet line of its own below that, with the answers at its end, and nowhere else. Neither of the two lines repeats the other. The line MUST NOT say that a page is approved if a person approved only an older version of it.
 
 #### Scenario: One line says how a page stands
 - **WHEN** Ana opens a page that Ben approved, one that nobody approved, and one that only she wrote
@@ -54,26 +59,42 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 #### Scenario: Something new waits for a person
 - **GIVEN** a page that Ana approved, and a new value of an agent
 - **WHEN** Ana opens it
-- **THEN** the line says "Something new waits for you". The box shows the value that counts now beside the new one, who wrote it and when, with "Yes, take it" and "No". A reader sees both values and no button
+- **THEN** a line says who changed what and when, and who approved the page before. The value that counts now stands there struck through, with the new one beside it, and then "Yes, take it" and "No". A reader sees both values and no button
 
 #### Scenario: A page is out of date
 - **WHEN** a value changed that an approved page shows, and the page itself did not
-- **THEN** a box says "Out of date", what the page says, and what the newest is, with "Still right"
+- **THEN** a line says "Out of date", what the page says, and what the newest is, with "Still right"
+
+#### Scenario: The writer of a page marked it as wrong
+- **GIVEN** a page whose writer marked it as wrong, superseded or disputed
+- **WHEN** Ben, who only reads, opens it or an older version with that mark
+- **THEN** a line above the text says so with that word
+
+#### Scenario: The page of a result in doubt asks
+- **GIVEN** a result that was made with a tip, and a person who refused that tip later
+- **WHEN** Ana, who may approve, opens that version, also if there is a newer one
+- **THEN** a line above the text names the tip and asks whether the result still holds
 
 #### Scenario: A person says no
 - **WHEN** Ana presses "No"
-- **THEN** the same box asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
+- **THEN** a box in the same place asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
 
 #### Scenario: One line says where a page is saved
 - **WHEN** Ana opens a page that is a file in a folder
 - **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do
+
+#### Scenario: A folder that nobody looked at for some hours
+
+- **GIVEN** a page from the folder larkmoor that was the same as its file when somebody last looked, three hours ago
+- **WHEN** Ana opens the page
+- **THEN** its line says only "Saved in the folder larkmoor", without a mark. After more than a day, or if the page and its file are not the same, the line says that with a mark
 
 ### Requirement: A property says who wrote its value
 At the end of the line of each value SHALL stand who wrote it and when, and a press there SHALL open a small window with the story of the value. The app MUST NOT guess a writer that the server does not name. A name SHALL open what one can do with the property.
 
 #### Scenario: Each value says who wrote it
 - **WHEN** Ana opens a page whose stock an agent counted
-- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Seen"
+- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Mark as seen"
 
 #### Scenario: A value says where it comes from
 - **WHEN** Ana presses the end of that line
@@ -113,6 +134,19 @@ A press on a row of a table, a board, a list, cards or a calendar SHALL open its
 #### Scenario: A row opens beside its table
 - **WHEN** Ana presses "Black Krim" in the table of the varieties
 - **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
+
+### Requirement: A table has the room that it needs
+A page with a table SHALL take the whole width. Each page in the table MUST have one line, and what is longer is cut. On a phone it has as many lines as it needs, and nothing is cut. A table that is still wider moves by itself, with a soft edge where more of it is.
+
+#### Scenario: A table of pages with values
+
+- **WHEN** Ana opens the varieties, a folder with many properties and no text of its own
+- **THEN** the page is as wide as the window lets it be, one quiet line is there to write in, and the search is a sign that opens. The yes to a page is a sign that says who gave it, and when
+
+#### Scenario: A folder without words opens beside a table
+
+- **WHEN** Ana opens the suppliers, a folder without a text, beside the varieties
+- **THEN** she sees the pages in it, and nobody tells her that there is no page
 
 ### Requirement: People and agents talk on the page
 
@@ -218,6 +252,21 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 - **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
 - **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
 
+#### Scenario: Nobody said where the pages go
+
+- **WHEN** Ana presses "Suggest pages" for a page that goes into no other
+- **THEN** the agent is asked, and the first page that it suggests stands on its own beside the first places
+
+#### Scenario: The words of a brief are changed
+
+- **WHEN** Ana presses "Change what I said" and sends other words to the same agent and the same place
+- **THEN** it is the same brief, with the new words, and no second one waits
+
+#### Scenario: A brief is opened from elsewhere
+
+- **WHEN** Ana presses the row of suggested pages on Today
+- **THEN** the window opens with that list, as she left it
+
 #### Scenario: The list is changed
 
 - **GIVEN** three suggested pages
@@ -238,3 +287,40 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 
 - **WHEN** Ana presses "Change what I said"
 - **THEN** her words stand in the box again, and the agent suggests anew when she sends them
+
+### Requirement: A page says what kind it is
+If a page has a kind, the line below its title SHALL begin with it, and a press there SHALL open the kind. The page SHALL show each property of its kind, also those that it does not have yet. What a person changes about a property of a kind holds for all its pages, so the window of that property MUST say so, and each such act can be undone. A value that does not fit SHALL say what fits, in words. What a person typed MUST NOT be lost by a refusal. On a server without kinds, a page is as before.
+
+#### Scenario: The line below the title names the kind
+- **WHEN** Ana opens Black Krim, which is a variety
+- **THEN** the line below its title begins with "Variety", with its sign, and a press there opens that kind
+
+#### Scenario: A page lacks something of its kind
+- **GIVEN** varieties have a supplier, and Deer Tongue names none
+- **WHEN** Ana opens Deer Tongue
+- **THEN** the row Supplier is there and empty, and she writes in it like in any other
+
+#### Scenario: A property for all pages of a kind
+- **WHEN** Ana presses "Add a property" on a variety, chooses "Number" below "For all varieties", and types "Height"
+- **THEN** each variety has Height, and one press on "Undo" takes it back. If the server refuses it, the name that she typed is still there
+
+#### Scenario: The name of a property of a kind
+- **WHEN** Ana presses the name "Stock" of a variety
+- **THEN** the window has "All about Variety", and says that a change here holds for all varieties. "Take off" takes it off all of them, and can be undone. Whoever may not change the kind sees neither the box for the name nor "Take off"
+
+#### Scenario: A value does not fit
+- **GIVEN** Germination goes from 0 to 100
+- **WHEN** Ana writes 140 there
+- **THEN** nothing is written, and the app says "Germination goes from 0 to 100". A page that already says 140 shows this beside the value
+
+#### Scenario: Pages that lead to this one by their kind
+- **WHEN** Ana opens Saltwater Farm, which two varieties name as their supplier
+- **THEN** below its text stands "Varieties" with these two, and a press opens one
+
+### Requirement: A space from before opens as it was
+A space that an earlier release made SHALL open with all its pages, versions, comments, answers, tasks and its trash. To open it MUST NOT store anything, and people SHALL go on where they stopped.
+
+#### Scenario: A space from before
+- **GIVEN** a space made by 0.1 with a page that was approved and changed, a comment on marked words, a no with a reason, a page in the trash, and a task
+- **WHEN** Ana opens it with the new program
+- **THEN** all of it is there, the comment is a thread that she can answer and resolve, and no version was added by looking

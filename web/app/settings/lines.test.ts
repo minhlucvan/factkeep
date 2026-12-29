@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { PluginLine } from "../../client/shapes.ts";
-import { agentLine, loginLine, pluginCard } from "./lines.ts";
+import { agentLine, howEnded, loginLine, pluginCard, whenAsks } from "./lines.ts";
 
 /// Scenario: web-frame: Invite in one window
 test("the lines to copy name the space, because a computer logs in to one of them", () => {
@@ -23,4 +23,12 @@ test("a plugin says in words what it does, what it may read, and whether it answ
 test("one that cannot be read still has its name, and says why", () => {
   const lost = { ...line(), problem: "plugin.toml has no name" };
   expect(pluginCard(lost)).toMatchObject({ name: "Weather", says: "plugin.toml has no name", reads: [], isOn: false });
+});
+
+/// Scenario: web-frame: A plugin that stopped by itself
+test("a plugin says when it asks by itself, and how its questions ended", () => {
+  expect(whenAsks({ on: "time", at: "06:00" })).toBe("Every day at 06:00 UTC");
+  expect(whenAsks({ on: "changed", scope: "shop/orders" })).toBe("When something changes in Shop / Orders");
+  expect(whenAsks({ on: "approved", scope: "shop" })).toBe("When a person says yes to something in Shop");
+  expect([{ stage: "done" }, { stage: "done", refused: true }, { stage: "dropped" }, { stage: "claimed" }, { stage: "ready" }].map((one) => howEnded(one as Parameters<typeof howEnded>[0]))).toEqual(["Answered", "The answer was refused", "Failed", "In work", "Open"]);
 });

@@ -4,7 +4,7 @@ import { Sign, type SignName } from "./signs.tsx";
 import { Tile, type Look } from "./tile.tsx";
 
 export type TableColumn = { id: string; name: string; sign: SignName; isNumber?: boolean };
-/** `says` stands small below the name. */
+/** `says` stands at the end of the line of the name. */
 export type TableRow = { id: string; look: Look; name: ReactNode; says?: ReactNode; href: string; cells: Record<string, ReactNode> };
 
 /** Pages with their properties. `name` says what they are, for a screen reader. `sign` stands before the word `first`. `heading` draws what stands above a column,
@@ -41,11 +41,13 @@ export function Table({ name, first, sign, columns, rows, heading, onOpen }: { n
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">
-                <a className="nm" href={row.href} onClick={(event) => onOpen(row.id, event)}>
-                  <Tile look={row.look} />
-                  <span>{row.name}</span>
-                </a>
-                {row.says}
+                <div className="named">
+                  <a className="nm" href={row.href} onClick={(event) => onOpen(row.id, event)}>
+                    <Tile look={row.look} />
+                    <span>{row.name}</span>
+                  </a>
+                  {row.says}
+                </div>
               </th>
               {columns.map((column) => (
                 <td key={column.id} className={column.isNumber ? "num" : undefined}>

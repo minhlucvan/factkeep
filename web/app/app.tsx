@@ -13,6 +13,7 @@ import { Openings } from "./opening.tsx";
 import { fetchPage, OnePage } from "./page/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
 import { asksToLeave } from "./leaving.ts";
+import { Nothing } from "./nothing.tsx";
 import { newAddress, placeIn } from "./questions.ts";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -21,14 +22,15 @@ const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 const SPACE = new Part(() => import("./space/index.tsx"));
 const PEOPLE = new Part(() => import("./people/index.tsx"));
+const THING = new Part(() => import("./thing/index.tsx"));
 const TODAY = new Part(() => import("./today/index.tsx"));
 /** It comes only when somebody opens it. */
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
-/** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
+/** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
   const folder = placeIn(path, query);
@@ -48,7 +50,9 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/tasks" || path === "/new") return <Later part={REST}>{({ Tasks }) => <Tasks query={path === "/new" ? new URLSearchParams() : query} />}</Later>;
   if (path.startsWith("/t/")) return <Later part={REST}>{({ OneTask }) => <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />}</Later>;
   if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} />}</Later>;
-  return null;
+  if (path === "/start") return <Later part={SPACE}>{({ Start }) => <Start />}</Later>;
+  if (path.startsWith("/w/")) return <Later part={THING}>{({ Thing }) => <Thing key={path} name={path.slice("/w/".length)} query={query} />}</Later>;
+  return <Nothing />;
 }
 
 /** The addresses that the server sends to this app. All others load anew. One that ends with a slash is all below it. */
@@ -88,7 +92,7 @@ export function App() {
         setSpace(new Space(me, at, wire, thisTab()));
         // The others come now, while nobody waits for them.
         fetchPage();
-        for (const one of [TODAY, SPACE, PEOPLE, AGENTS, REST]) one.get().catch(() => undefined);
+        for (const one of [TODAY, SPACE, PEOPLE, AGENTS, REST, THING]) one.get().catch(() => undefined);
       } catch (error) {
         if (isOver) return;
         // The server knows which page a person sees who is not signed in.

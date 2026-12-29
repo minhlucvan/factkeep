@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::path;
 use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
-use crate::{Dependency, Fact, FromFile, Key, Record, Version};
+use crate::{Dependency, Fact, FromFile, Key, Kind, Record, Status, Version};
 
 /// Something an agent made from facts. It is the value of a fact, under the single name `_artifact`.
 #[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
@@ -168,8 +168,9 @@ pub struct Review {
     /// Whom it names, such as `people/tom` or `agents/stock`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mentions: Vec<Key>,
-    /// If it takes a decision back: the version that is approved after that, if one is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// If it takes a decision back: the version that is approved after that, if one is. It stands in what the fact rests
+    /// on, never in the value: see [`Review::taken_back`].
+    #[serde(skip)]
     pub left: Option<Version>,
     /// The mark of the review app, which only the holder of its key can make.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -281,7 +282,29 @@ impl Review {
 
     /// Reads the review in a fact. `None` means that the fact is not a review.
     pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
-        unwrap(&fact.value, REVIEW)
+        let mut said: Self = match unwrap(&fact.value, REVIEW)? {
+            Ok(said) => said,
+            Err(bad) => return Some(Err(bad)),
+        };
+        if said.act == Act::Refuse && fact.status == Status::Superseded {
+            said.act = Act::TakeBack;
+            let mut links = fact.rests_on.iter();
+            let about = links.next().map(|link| &link.key);
+            said.left = links.next().filter(|link| Some(&link.key) == about).map(|link| link.version);
+        }
+        Some(Ok(said))
+    }
+
+    /// The fact that takes back what was decided about this version. `left` is the version that is approved after that.
+    ///
+    /// Factkeep 0.1 leaves out a decision that it cannot read, so with a word that it does not know it would go on
+    /// counting the yes. It reads this one as a refusal, and only the status says that it is none.
+    #[must_use]
+    pub fn taken_back(by: impl Into<String>, about: &Dependency, left: Option<Version>) -> Fact {
+        let mut fact = Fact::new(Self::new(Act::Refuse, by).to_value(), Kind::Asserted, Status::Superseded);
+        let left = left.map(|version| Dependency::new(about.key.clone(), version));
+        fact.rests_on = std::iter::once(about.clone()).chain(left).collect();
+        fact
     }
 
     /// The value to store.
@@ -360,7 +383,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Kind, Status};
 
     fn fact(value: Value) -> Fact {
         Fact::new(value, Kind::Derived, Status::Proposed)
@@ -522,6 +544,41 @@ mod tests {
         assert!(Review::is_review_key(&Review::scope(&report)));
         assert!(!Review::is_review_key(&Key::parse("sys/reviews-2025/a").unwrap()));
         assert!(!Review::is_review_key(&Key::parse("reviews/a").unwrap()));
+    }
+
+    /// Scenario: decide-today: The program from before reads it
+    #[test]
+    fn what_takes_back_is_a_refusal_for_0_1() {
+        /// What 0.1 knows of a review. It leaves out what it cannot read.
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Before {
+            act: ActBefore,
+            #[allow(dead_code, reason = "0.1 refuses a field that it does not know")]
+            by: String,
+        }
+        #[derive(Debug, PartialEq, Deserialize)]
+        #[serde(rename_all = "snake_case")]
+        enum ActBefore {
+            Comment,
+            Approve,
+            Refuse,
+            LetOn,
+        }
+        let page = Key::parse("shop/launch").unwrap();
+        let about = Dependency::new(page.clone(), Version(9));
+        for left in [None, Some(Version(7))] {
+            let fact = Review::taken_back("people/ana", &about, left);
+            let before: Before = serde_json::from_value(fact.value["_review"].clone()).unwrap();
+            assert_eq!(before.act, ActBefore::Refuse);
+            // 0.1 takes the first that is about the page.
+            assert_eq!(fact.rests_on.iter().find(|link| link.key == page), Some(&about));
+            let now = Review::read(&fact).unwrap().unwrap();
+            assert_eq!((now.act, now.left), (Act::TakeBack, left));
+        }
+        let no =
+            Fact::new(Review::new(Act::Refuse, "people/ana").to_value(), Kind::Asserted, Status::Disputed);
+        assert_eq!(Review::read(&no).unwrap().unwrap().act, Act::Refuse);
     }
 
     /// The seal of the review app covers a value as text, so equal values must give equal text.

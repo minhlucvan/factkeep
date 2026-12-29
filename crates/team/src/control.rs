@@ -375,6 +375,7 @@ impl<S: Store> Team<S> {
         accepted.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = accepted.len();
         accepted.truncate(LISTED);
+        self.name_values(accepted.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect()).await?;
         let first: Vec<_> = accepted.iter().take(NAMED).map(|one| one.what.clone()).collect();
         for (one, moved) in accepted.iter_mut().zip(self.moved(&first).await?) {
             one.moved = moved;
@@ -391,6 +392,7 @@ impl<S: Store> Team<S> {
         left.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = left.len();
         left.truncate(LISTED);
+        self.name_values(left.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect()).await?;
         let first: Vec<_> = left.iter().take(NAMED).map(|one| one.what.clone()).collect();
         for (one, moved) in left.iter_mut().zip(self.moved(&first).await?) {
             one.moved = moved;

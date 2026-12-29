@@ -96,6 +96,11 @@ The web app SHALL have one window to invite a person or an agent, and SHALL show
 - **WHEN** a person looks at the plugins
 - **THEN** its card says what it does and that it is connected, and its page says that a version waits
 
+#### Scenario: A plugin that stopped by itself
+- **GIVEN** a plugin that asks by itself, and whose last five questions failed
+- **WHEN** a person who may approve opens it in the settings
+- **THEN** it says why it stopped and how its last questions ended, and one press starts it again
+
 ### Requirement: One thing after the other
 Today SHALL lead a person through all that waits for them, one thing after the other, and SHALL show what a yes changes before it can be said. A yes MUST name the version that is shown.
 
@@ -128,6 +133,41 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a task of this person that ends the day after tomorrow
 - **WHEN** they look at Today
 - **THEN** a dot stands at that day, and the day shows the task
+
+#### Scenario: Something is put aside until a day
+- **GIVEN** a page that waits for a yes
+- **WHEN** a person chooses Later and a day
+- **THEN** it goes from what waits to a line below it with that day, and one press brings it back
+
+#### Scenario: A result in doubt comes back
+- **GIVEN** a result that was made with a tip, and a person who refused that tip later
+- **WHEN** a person who may approve looks at Today
+- **THEN** the result stands there once with the name of the tip, and its page asks whether that version still holds
+
+#### Scenario: A value that nobody decided on
+- **GIVEN** twelve values that an agent proposed, and that nobody approved or refused
+- **WHEN** a person who may approve looks at Today
+- **THEN** one quiet line below what waits says that there are twelve, opens to all of them, and each is gone after a decision
+
+#### Scenario: The day before
+- **GIVEN** a day on which this person said yes and no, and a mandate accepted a change
+- **WHEN** they look at yesterday
+- **THEN** they read what they decided, what they finished and what went without them, and nothing of another day
+
+#### Scenario: A task for today
+- **GIVEN** a task of this person that comes up later
+- **WHEN** they choose to do it today
+- **THEN** it stands in their day, a press on "Not today" puts it back among what comes up, and the last day of the task stays as it was for everyone
+
+#### Scenario: Small changes with a tick each
+- **GIVEN** three pages in which one agent changed only the same property
+- **WHEN** a person goes through what waits
+- **THEN** the three stand in one place with what each of them changes, each can be left out, and the yes counts only for those that are ticked, each for the version that was shown
+
+#### Scenario: What waits for an answer
+- **GIVEN** a comment that names this person, and pages that an agent would make for them
+- **WHEN** they look at Today
+- **THEN** both stand among what waits and in its number, one leads to the page, and the other opens the window that says which pages these are
 
 ### Requirement: Tasks that people can read and move
 The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.
@@ -164,3 +204,56 @@ The journal, the activity and what was found MUST NOT show an address that the p
 - **GIVEN** a line "Weather.** Frost until March"
 - **WHEN** it is found
 - **THEN** it reads "Weather. Frost until March"
+
+#### Scenario: A value by its words
+- **GIVEN** a value without a title, of which its writer said "Price of Black Krim, in euros"
+- **WHEN** a mandate accepts it and a person looks at Today
+- **THEN** it stands there with those words, and not with a name made from its address
+
+### Requirement: One app at every address
+Every address of a page SHALL be drawn by the web app, also those of before. The app MUST show anything that is stored so that a person can read it, compare it and decide.
+
+#### Scenario: The plain address leads to Today
+- **GIVEN** a person who is signed in
+- **WHEN** they open the plain address, or one of the pages of before
+- **THEN** they come to the page that took its place, with what the address asked for
+
+#### Scenario: An address that leads nowhere
+- **GIVEN** a person who is signed in, and a program with a key
+- **WHEN** each opens an address that is no page
+- **THEN** the person reads that there is nothing here, with the ways to Find and to Today, and the program gets the reason in JSON
+
+#### Scenario: A stored value is called by its words
+- **GIVEN** a handbook, the rule of a folder and a value without a title
+- **WHEN** a person opens each
+- **THEN** its heading is what people call it
+
+#### Scenario: An older version is only read
+- **GIVEN** a version that is not the newest one
+- **WHEN** a person with the right to approve opens it
+- **THEN** no yes stands there, but the way to the newest version
+
+#### Scenario: All files of a handbook
+- **GIVEN** a new version of a handbook with a new, a changed and a removed file
+- **WHEN** a person opens it
+- **THEN** every file is named with what became of it, the text for the agent and its settings come first, and the yes comes after they were read
+
+#### Scenario: What an agent may do is read in words
+- **GIVEN** the folder of an agent that waits for a yes
+- **WHEN** a person opens it
+- **THEN** after the words of its handbook they read whether it may write, and what each of its tools may do, before they say yes
+
+#### Scenario: A page or a file that is no text
+- **GIVEN** a page of HTML that an agent made, a picture, and a file of Excel
+- **WHEN** a person opens each
+- **THEN** the page stands in a closed frame without scripts, forms or network, the picture is shown, the file is named with its type and size and can be downloaded, and no yes can be given before what can be shown stands there
+
+#### Scenario: What a folder brings in
+- **GIVEN** a newer rule of a folder on a computer
+- **WHEN** a person opens it
+- **THEN** they read which parts come in, where they go, what stays out, and each change in a sentence
+
+#### Scenario: The page that a code leads to
+- **GIVEN** a computer that shows a code
+- **WHEN** a person opens the page that it names
+- **THEN** they can type the code there, and copy a text that names this space and holds no key

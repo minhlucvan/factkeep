@@ -1,0 +1,82 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+
+import type { Column, KindProperty, KindList, KindShown, OneProperty, Page } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
+import { GoingContext, type Going, TellingContext } from "../using.tsx";
+import { whyOf } from "../words.ts";
+import { itsKind, OfKind, PagesThatLead } from "./kind.tsx";
+import { OfName } from "./of-name.tsx";
+import { Properties, rowsIn } from "./properties.tsx";
+
+const going = { link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going;
+const shown = (what: React.ReactNode) =>
+  renderToStaticMarkup(
+    <TellingContext value={{ say: () => {}, tell: () => {} }}>
+      <GoingContext value={going}>{what}</GoingContext>
+    </TellingContext>,
+  );
+const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").trim();
+
+const STOCK: KindProperty = { id: "p-4", name: "Stock", field: "stock", type: "number" };
+const FARM: KindProperty = { id: "p-5", name: "Supplier", field: "supplier", type: "page", to: "types/supplier" };
+const variety: KindShown = { key: "types/variety", saw: 5, name: "Variety", icon: "leaf", color: "green", has: [STOCK, FARM], places: ["teas"], from: "factkeep", does: [], works: [], pages: 1, begins: "" };
+const kinds: KindList = { kinds: [variety], sets: [], writes: true };
+const page = (list: OneProperty[], more: object = {}) => ({ key: "teas/zhu", title: "Zhu", version: 3, newest: 3, trashed: false, writes: true, look: {}, links: {}, from_file: null, fields: [], properties: { list, beside: [] }, kind: { key: "types/variety", name: "Variety", icon: "leaf", own: false }, ...more }) as unknown as Page;
+
+// Scenario: web-pages: The line below the title names the kind
+test("a page names its kind with its sign, and leads to it", () => {
+  const html = shown(<OfKind kind={{ key: "types/variety", name: "Variety", icon: "leaf", own: false }} />);
+  expect(plain(html)).toBe("Variety");
+  expect(html).toContain('href="/pages/types/variety"');
+  expect(html).toContain('title="What a variety has and does"');
+  expect(html).toContain("<svg");
+});
+
+// Scenario: web-pages: A page lacks something of its kind
+test("what the kind has and the page lacks is an empty row that knows what it holds", () => {
+  const list: OneProperty[] = [{ name: "stock", called: "Stock", held: "310", has: STOCK }, { name: "supplier", called: "Supplier", held: null, has: FARM, missing: true }];
+  const { rows } = rowsIn(page(list), []);
+  expect(rows.map(({ column, value }) => [column.id, column.called, column.kind, value])).toEqual([["p-4", "Stock", "number", "310"], ["p-5", "Supplier", "page", null]]);
+  // The table around the page knows the same two, and they stand here once.
+  const around: Column[] = [{ name: "stock", id: "p-4", called: "Stock", kind: "number" }, { name: "supplier", id: "p-5", called: "Supplier", kind: "page" }];
+  expect(rowsIn(page(list), around).rows).toHaveLength(2);
+});
+
+// Scenario: web-pages: A property for all pages of a kind
+test("a property of a page with a kind is for all pages of the kind, if this person may change it", () => {
+  expect(itsKind(page([]), kinds)).toMatchObject({ key: "types/variety", all: "varieties", saw: 5, writes: true });
+  const adds = (writes: boolean) => shown(<Properties page={page([])} columns={[]} older={{}} me="people/ana" kind={itsKind(page([]), { ...kinds, writes })} adding="number" onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+  expect(plain(adds(true))).toContain("For all varieties");
+  expect(plain(adds(false)), "the kind is not theirs to change").not.toContain("For all varieties");
+  expect(itsKind(page([]), undefined), "an older server").toBeUndefined();
+  expect(itsKind(page([], { kind: undefined }), kinds)).toBeUndefined();
+});
+
+// Scenario: web-pages: The name of a property of a kind
+test("the window of a name says for whom a change holds, and leads to the kind", () => {
+  const own = { name: "Stock", known: [], forPrograms: "stock", ways: [], place: "Teas", onFrom: undefined, onCopy: vi.fn(), onTell: vi.fn(), ofKind: { name: "Variety", all: "varieties", sign: "leaf" as const, href: "/w/types/variety", onOpen: vi.fn() } };
+  const mine = shown(<OfName {...own} onRename={vi.fn()} onOff={vi.fn()} />);
+  expect(plain(mine)).toMatch(/All about Variety Take off .*A change here holds for all varieties\.$/);
+  expect(mine).toContain('aria-label="Name of the property"');
+  const theirs = shown(<OfName {...own} onRename={undefined} onOff={undefined} />);
+  expect(plain(theirs)).toContain("All about Variety");
+  expect(theirs).not.toMatch(/Take off|Name of the property|holds for all/);
+});
+
+// Scenario: web-pages: A value does not fit
+test("a value that does not fit says what fits, on the page and when it is refused", () => {
+  const list: OneProperty[] = [{ name: "germination", called: "Germination", held: "140", has: { ...STOCK, id: "p-2", name: "Germination", field: "germination" }, fits: "Germination goes from 0 to 100" }];
+  const html = shown(<Properties page={page(list)} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+  expect(plain(html)).toContain("140 Germination goes from 0 to 100");
+  const values = [{ key: "teas/zhu", name: "germination", fits: "Germination goes from 0 to 100" }];
+  expect(whyOf(new Refusal(422, { code: "does_not_fit", message: "Germination goes from 0 to 100 (`teas/zhu`). Nothing was written: change this, and try again", values }))).toBe("Germination goes from 0 to 100.");
+});
+
+// Scenario: web-pages: Pages that lead to this one by their kind
+test("the pages that lead here stand below what people call them, and it says if there are more", () => {
+  const html = shown(<PagesThatLead all={[{ kind: "types/variety", name: "Varieties", property: "Supplier", pages: [{ key: "teas/zhu", title: "Zhu", icon: "leaf" }], total: 3 }]} />);
+  expect(plain(html)).toBe("Varieties Zhu And 2 more pages.");
+  expect(html).toContain('href="/pages/teas/zhu"');
+  expect(shown(<PagesThatLead all={[]} />)).toBe("");
+});

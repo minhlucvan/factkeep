@@ -36,3 +36,5 @@ An agent that has not answered stands in `asked` with `agent`, `question`, `stag
 `POST /v1/do/thread.reply` with `{"thread", "text", "mentions"}` gives the same. `POST /v1/do/thread.resolve` and `/v1/do/thread.open_again` take `{"thread"}`. Each is the way back of the other.
 
 An answer goes on to `question.keep` and `question.make_work` with its `key` and `version`.
+
+In an entry of `said` with `is_answer`, `doc` is the answer as the editor shows it, `links` says where its links lead, and `kept` is the version of the page that it was put into. Only the server knows these.

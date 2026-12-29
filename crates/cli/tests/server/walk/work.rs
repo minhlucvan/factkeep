@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main .lst > li').length";
+const ROWS: &str = "document.querySelectorAll('#main .tls > li').length";
 
 /// A shop with one task in each state, and four that belong together. Gives their addresses by title.
 fn some_work(tab: &Tab, address: &str) -> impl Fn(&str) -> String + use<> {
@@ -83,39 +83,47 @@ fn the_tasks_say_what_each_thing_is() {
         "heading \"Tasks\" level=1",
         "status \"\" live=\"polite\"",
         "button \"Filter\" hasPopup=\"menu\" expanded=false",
-        "button \"New task\" hasPopup=\"menu\" expanded=false",
-        "list \"Tasks\"",
+        "button \"New task\" hasPopup=\"dialog\"",
+        "link \"By person\"",
+        "link \"By page\"",
+        "link \"Board\"",
         "link \"Read the price list\"",
+        "button \"Done: Order beans\"",
     ] {
         has(&heard, wanted);
     }
     assert_eq!(tab.run("document.title"), "Tasks · Factkeep");
+    let tick = "document.querySelector('[aria-label=\"Done: Order beans\"]').ariaPressed";
+    assert_eq!(tab.run(tick), "false");
+    let shown =
+        "[...document.querySelectorAll('.vbar nav a[aria-current=true]')].map((it) => it.textContent)";
+    assert_eq!(tab.run(shown), json!(["By person"]));
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
     assert_eq!(tab.run(marks), json!(["Tasks", "Tasks"]), "the row at the side, and the end of the way");
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
-    // What waits for a person is the first, with its question, and stands there once.
-    let rows = tab.run(
-        "[...document.querySelectorAll('#main .lst > li')].map((it) => it.innerText.replace(/\\s+/g, ' '))",
-    );
+    // Each stands with whoever does it, says how far it is, and what waits for a person says why.
+    let groups = "[...document.querySelectorAll('#main section[aria-label]')].map((it) => it.ariaLabel)";
+    assert_eq!(tab.run(groups), json!(["stock-watcher", "writer"]));
+    let rows = tab.run("[...document.querySelectorAll('#main .tls > li')].map((it) => [it.closest('section').ariaLabel, it.innerText.replace(/\\s+/g, ' ')].join(': '))");
     let rows: Vec<&str> = rows.as_array().unwrap().iter().map(|row| row.as_str().unwrap()).collect();
-    assert!(
-        rows[0].starts_with("Read the price list Waits for a person for stock-watcher in Buying"),
-        "{rows:#?}"
-    );
-    assert!(rows[0].ends_with("Does it count from today?"), "{rows:#?}");
-    assert!(
-        rows[1].starts_with("One line for the poster Needs a yes"),
-        "it waits for a person too: {rows:#?}"
-    );
-    assert_eq!(rows.iter().filter(|row| row.contains("Needs a yes")).count(), 1, "{rows:#?}");
-    for wanted in [
-        "Count the cups In work writer works on it",
-        "Tell the customers Comes later for writer after 2 tasks",
-        "Answer a customer about opening hours Done",
+    for (begins, ends) in [
+        (
+            "stock-watcher: Read the price list The price list has no date. Does it count from today? Buying",
+            "Waits for an answer",
+        ),
+        ("stock-watcher: Order beans", "To do"),
+        ("writer: One line for the poster", "Waits for a yes"),
+        ("writer: Count the cups", "In work"),
+        ("writer: Tell the customers begins after 2 other tasks", "To do"),
+        ("writer: Answer a customer about opening hours", "Done"),
     ] {
-        assert!(rows.iter().any(|row| row.starts_with(wanted)), "{wanted} is not in {rows:#?}");
+        assert!(
+            rows.iter().any(|row| row.starts_with(begins) && row.ends_with(ends)),
+            "{begins}, {ends} is not in {rows:#?}"
+        );
     }
+    assert_eq!(rows.iter().filter(|row| row.ends_with("Waits for a yes")).count(), 1, "{rows:#?}");
 
     // A choice is said, stands in the address, and one press takes it away.
     tab.run("document.querySelector('#scroll').focus()");
@@ -247,61 +255,58 @@ fn a_task_tells_its_story() {
 }
 
 /// Scenario: web-pages: A person gives work from the tasks
-/// Who does it, and then one line. No page with fields comes in between, and keys alone are enough.
+/// What someone wants, in their own words. Who does it is a short choice below, and keys alone are enough.
 #[test]
 #[ignore = "it needs a browser"]
-fn work_is_given_in_one_line() {
-    let line = "document.activeElement.ariaLabel === 'What should reporter do?'";
+fn work_is_given_in_ones_own_words() {
+    let words = "document.activeElement.ariaLabel === 'What you want'";
     let (mut tab, address) = a_shop();
     let _ = some_work(&tab, &address);
     tab.handbook("agents/reporter", "Writes the report of each week.", "", true);
     tab.go("/tasks", &format!("{ROWS} > 9"));
-    let choose = |tab: &mut Tab| {
+    let opens = |tab: &mut Tab| {
+        tab.run("document.querySelector('#scroll').focus()");
+        tab.tab_to("New task");
         tab.browser.press(&["Enter"]);
-        tab.until("document.activeElement.matches('[role=menuitem]')");
-        tab.browser.write("repo");
-        tab.until("document.activeElement.textContent.startsWith('reporter')");
-        tab.browser.press(&["Enter"]);
-        tab.until(line);
+        tab.until(words);
     };
-    tab.run("document.querySelector('#scroll').focus()");
-    tab.tab_to("New task");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.matches('[role=menuitem]')");
+    opens(&mut tab);
     let heard = tab.browser.heard();
-    has(&heard, "group \"Who does it?\"");
-    has(&heard, "menuitem \"reporter Agent\"");
-    tab.browser.press(&["Escape"]);
-    tab.until("!document.querySelector('[role=menuitem]')");
-    assert_eq!(tab.here(), "New task");
+    has(&heard, "dialog \"New task\"");
+    has(&heard, "button \"Whoever fits\" hasPopup=\"menu\" expanded=false");
+    has(&heard, "button \"Give it\"");
 
-    // An empty line is no task, and what is typed stays when the line closes.
-    choose(&mut tab);
-    has(&tab.browser.heard(), "dialog \"What should reporter do?\"");
-    assert_eq!(tab.run("document.activeElement.placeholder"), "One line");
-    tab.browser.press(&["Enter"]);
-    assert_eq!(tab.run(line), true);
+    // Without words it is no task, and what is typed stays when the window closes.
+    tab.browser.press(&["Mod+Enter"]);
+    tab.until(
+        "document.querySelector('[role=dialog] [role=alert]')?.textContent === 'Say first what you want.'",
+    );
     tab.browser.write("Report of week 48");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('[role=dialog]')");
     assert_eq!(tab.here(), "New task");
-    choose(&mut tab);
+    opens(&mut tab);
     assert_eq!(tab.run("document.activeElement.value"), "Report of week 48");
+    tab.tab_to("Whoever fits");
+    tab.browser.press(&["Enter"]);
+    tab.until("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.textContent.startsWith('reporter'))");
+    tab.browser.write("repo");
+    tab.until("document.activeElement.textContent.startsWith('reporter')");
+    tab.browser.press(&["Enter"]);
+    tab.until(
+        "!document.querySelector('[role=menuitem]') && document.activeElement.textContent === 'reporter'",
+    );
+    tab.tab_to("Give it");
     tab.browser.press(&["Enter"]);
     tab.until("location.pathname.includes('/t/') && document.querySelector('#main h1')?.textContent === 'Report of week 48'");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
     let says = tab.run(SAYS);
     let says = says.as_str().unwrap();
-    for wanted in [
-        "Report of week 48 reporter",
-        "Reads it and says yes Ana",
-        "It waits until reporter takes it.",
-        "You started it just now",
-    ] {
+    for wanted in ["Report of week 48", "It waits until reporter takes it.", "You started it just now"] {
         assert!(says.contains(wanted), "{wanted} is not in {says}");
     }
 
-    // An address of before still leads to where work is given.
+    // The words went with the task, and an address of before still leads to where work is given.
     tab.go("/new?for=agents%2Freporter", &format!("{ROWS} > 9"));
     assert_eq!(tab.run("document.querySelector('h1').textContent"), "Tasks");
     tab.ends_clean();
@@ -361,7 +366,7 @@ fn pictures_of_work() {
             "document.querySelector('#main').innerText.includes('Letter about opening hours')",
             "0",
         );
-        let new = "document.querySelector('.vbar button.new').click()";
+        let new = "[...document.querySelectorAll('#main button')].find((it) => it.textContent.trim() === 'New task').click()";
         shot(&mut tab, &folder, "new-task", look, "/tasks", &format!("{ROWS} === 10"), new);
         for (name, task) in [
             ("task-asks", "list"),

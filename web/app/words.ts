@@ -80,7 +80,8 @@ export function namesIn(all: readonly { key: string; page: { title: string } | n
 export const many = (count: number, one: string, more = `${one}s`): string => `${count.toLocaleString("en-GB")} ${count === 1 ? one : more}`;
 
 export const sentence = (text: string): string => large(text) + (/[.!?]$/.test(text) ? "" : ".");
-export const whyOf = (error: unknown): string => (isUnknown(error) ? "This server cannot do that yet." : sentence(error instanceof Error ? error.message : "this did not work"));
+/** Why something did not work, for people. A value that does not fit is told without the address of its page. */
+export const whyOf = (error: unknown): string => (error instanceof Refusal && error.fits.length ? error.fits.map(sentence).join(" ") : isUnknown(error) ? "This server cannot do that yet." : sentence(error instanceof Error ? error.message : "this did not work"));
 /** Whether the server does not know this part of the app yet. Then the part is not there, and nobody reads why. */
 export const isUnknown = (why: unknown): boolean => why instanceof Refusal && why.isUnknown;
 
@@ -151,3 +152,9 @@ export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined 
 const two = (part: number) => String(part).padStart(2, "0");
 /** The day of this person, as the server writes one. */
 export const dayId = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+
+/** The name for several of a kind. */
+export function manyOf(name: string): string {
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  return /s$/i.test(name) ? name : `${name}s`;
+}

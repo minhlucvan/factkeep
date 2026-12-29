@@ -125,6 +125,12 @@ A person SHALL open a task as a page below the page where it stands. Both SHALL 
 - **WHEN** the title of the page changes, or that of the task
 - **THEN** the other one has it too
 
+#### Scenario: A new title for an approved page
+
+- **GIVEN** a task whose page a person approved
+- **WHEN** Tom, who may not approve, changes the title of the task
+- **THEN** the new version of the page waits for a yes, and the approved one still counts
+
 ### Requirement: Tasks are read by page and by person
 
 A list of tasks SHALL take a page with all below it, a person or an agent, and the word for where they stand. It SHALL leave out, and not count, tasks on pages that the caller may not read.

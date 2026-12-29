@@ -15,5 +15,5 @@ Each begins with its failing test, and puts the red run into `verification.md`.
 
 ## 3. The ways in
 
-- [ ] 3.1 The addresses, with a stranger, a reader and a closed page. Files: `crates/server/src/api/`, `crates/cli/tests/server/`. `cargo test -p factkeep --test server`
-- [ ] 3.2 MCP and the command line. Files: `crates/server/src/tools.rs`, `crates/cli/src/team/`. `cargo test -p factkeep --test server`
+- [x] 3.1 The addresses, with a stranger, a reader and a closed page. Files: `crates/server/src/api/`, `crates/cli/tests/server/`. `cargo test -p factkeep --test server`
+- [x] 3.2 MCP and the command line. Files: `crates/server/src/tools.rs`, `crates/cli/src/team/`. `cargo test -p factkeep --test server`

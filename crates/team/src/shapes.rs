@@ -29,11 +29,16 @@ mod suggestions;
 mod tasks;
 mod threads;
 
-pub use briefs::{AskBrief, BriefAsk, BriefIs, BriefShown, ChangeBrief, DropBrief, SuggestPages, WriteBrief};
+pub use briefs::{
+    AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, SuggestPages, WriteBrief,
+};
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
-pub use deciding::{Change, TakeBack, TookBack, Waiting, WaitingAsk};
+pub use deciding::{
+    Alike, AllAlike, Aside, Change, DayAsk, HeldUp, PastDay, PutAside, TakeBack, TakeForDay, TookBack,
+    Waiting, WaitingAsk, WasPutAside, WasTakenForDay, WithoutThem,
+};
 pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
@@ -236,8 +241,9 @@ pub struct Line {
     /// Where its work belongs, if it has a scope.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Key>,
-    /// Where it stands for people.
-    pub is: TaskIs,
+    /// Where it stands for people. Only a server of 0.1 does not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is: Option<TaskIs>,
     /// The page where it stands, if there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<Key>,

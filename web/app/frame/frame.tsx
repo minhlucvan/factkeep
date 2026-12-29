@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { Button } from "../../design/button.tsx";
 import { coming } from "../on-need.ts";
-import { useIsNarrow, useTelling } from "../using.tsx";
+import { useGoing, useIsNarrow, useTelling } from "../using.tsx";
 import { FinderContext, type Makes } from "./finder.ts";
 import { SideContext, SideList } from "./side.tsx";
 import { TabStrip } from "./tab-strip.tsx";
-import "./frame.css";
 
 /** Nobody needs it to read a page, so it is no part of the first load. */
 const loadFinding = () => import("./finding.tsx");
@@ -17,7 +16,9 @@ const useFinding = coming(loadFinding);
 export function Frame({ news, onNews, at, adds, makes, children }: { adds: ReactNode; makes: Makes; news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
   const isNarrow = useIsNarrow();
   const [isHidden, setHidden] = useState(false);
-  const [isAbove, setAbove] = useState(false);
+  // The trash stands in this list. On a phone an address that opens it has to open the list too.
+  const asksForTrash = useGoing().place.query.get("show") === "trash";
+  const [isAbove, setAbove] = useState(asksForTrash);
   const button = useRef<HTMLButtonElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const isShown = isNarrow ? isAbove : !isHidden;
@@ -25,10 +26,11 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   const context = useMemo(() => ({ isShown, isAbove: isNarrow && isAbove, turn, button }), [isShown, isNarrow, isAbove, turn]);
 
   // Whoever went somewhere wants to see it.
-  const [last, setLast] = useState(at);
-  if (last !== at) {
-    setLast(at);
-    setAbove(false);
+  const [last, setLast] = useState({ at, asksForTrash });
+  if (last.at !== at) {
+    setLast({ at, asksForTrash });
+    // The trash takes its question off the address as soon as it is open. That is no way to another page.
+    setAbove(asksForTrash || (last.asksForTrash && isAbove));
   }
   useEffect(() => {
     if (context.isAbove) side.current?.querySelector<HTMLElement>("button")?.focus();

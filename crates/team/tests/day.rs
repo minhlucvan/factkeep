@@ -52,7 +52,7 @@ fn bo() -> Who {
 }
 
 fn seen(upto: CommitId) -> SeenBy {
-    SeenBy { upto, pages: BTreeMap::new() }
+    SeenBy { upto, ..SeenBy::default() }
 }
 
 /// What a page is called where it stands what a person has seen.

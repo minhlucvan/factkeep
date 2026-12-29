@@ -1,8 +1,9 @@
 import type { Editor } from "@tiptap/core";
 
 import type { SignName } from "../../../design/signs.tsx";
-import type { Kinds } from "../../../client/shapes.ts";
+import type { KindList } from "../../../client/shapes.ts";
 import type { PartOf, Shows } from "../../folder/index.tsx";
+import { manyOf } from "../../words.ts";
 import { putPart, takeOff } from "./adding.ts";
 import { BLOCKS, insert, placeOf, type BlockName } from "./acts.ts";
 import { anywhere, shownIn } from "./tabs.ts";
@@ -34,14 +35,8 @@ export const offersFor = ({ onPage, onProperty }: Pick<Beyond, "onPage" | "onPro
   ...BLOCKS,
 ];
 
-/** The name for several of a kind. */
-export function manyOf(name: string): string {
-  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
-  return /s$/i.test(name) ? name : `${name}s`;
-}
-
 /** What a list can show: all pages, or those of one kind. */
-export const listsOf = (kinds: Kinds["kinds"] = []): readonly Offer[] => [
+export const listsOf = (kinds: KindList["kinds"] = []): readonly Offer[] => [
   { id: "put table", sign: "doc", name: "All pages in here" },
   ...kinds.map(({ key, name }): Offer => ({ id: `put table ${key.split("/").at(-1)}`, sign: "table", name: manyOf(name) })),
 ];

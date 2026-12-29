@@ -323,6 +323,15 @@ fn a_menu_says_the_name_for_programs() {
     {
         tab.run(&format!("document.querySelector('{button}').focus()"));
         tab.browser.press(&["Enter"]);
+        if button == ".prop > button" {
+            tab.until(&format!("{MENU}?.includes('More')"));
+            assert_eq!(
+                tab.run(&format!("{MENU}.includes('Name for programs')")),
+                false,
+                "nobody has to read it"
+            );
+            tab.run("[...document.querySelectorAll('.menu button')].find((it) => it.innerText.trim() === 'More').click()");
+        }
         tab.until(&format!("{MENU}?.join('|').includes('Name for programs|{name}')"));
         tab.browser.press(&["Escape"]);
         tab.until(&format!("!document.querySelector('.menu') && document.activeElement.matches('{button}')"));

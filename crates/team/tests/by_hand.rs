@@ -9,7 +9,7 @@ use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who
 use factkeep_contract::{Artifact, Body, Dependency, FactId, Key, State, Store, Version, Write};
 use factkeep_team::shapes::{
     AddResult, AskPage, BoardAsk, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasksAsk, NewTask,
-    OpenTask, OpenedTask, Push, Role, TaskIs, Who,
+    OpenTask, OpenedTask, Push, Role, SeenBy, TakeForDay, TaskIs, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -34,9 +34,11 @@ over_both! {
     a_page_that_the_person_may_not_read
     a_task_is_opened_as_a_page
     one_title_for_both
+    a_new_title_for_an_approved_page
     its_own_page_goes_along
     the_tasks_of_a_page
     the_tasks_of_a_person
+    a_task_for_today
     a_task_on_a_closed_page
     what_came_out_of_a_task
     a_space_from_before
@@ -83,7 +85,7 @@ fn change<S: Store>(
 
 fn is<S: Store>(world: &World<S>, task: &Key) -> TaskIs {
     let board = block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap();
-    board.lines.into_iter().find(|line| line.line.key == *task).unwrap().line.is
+    board.lines.into_iter().find(|line| line.line.key == *task).unwrap().line.is.unwrap()
 }
 
 fn keys<S: Store>(world: &World<S>, who: &Who, ask: &BoardAsk) -> Vec<Key> {
@@ -114,13 +116,13 @@ fn page<S: Store>(world: &World<S>, name: &str) {
 fn a_person_begins_and_finishes<S: Store>(world: World<S>) {
     let task = world.assign(vec![for_tom("call")]).remove(0);
     let line = go(&world, &tom(), &task, TaskIs::InWork).unwrap().line;
-    assert_eq!((line.is, &line.state), (TaskIs::InWork, &State::Open));
+    assert_eq!((line.is, &line.state), (Some(TaskIs::InWork), &State::Open));
     let begun = line.begun.unwrap();
     assert_eq!(begun.by, "people/tom");
     world.later(60 * 24 * 30);
     assert_eq!(is(&world, &task), TaskIs::InWork, "it does not end by itself");
     let line = say(&world, &tom(), &task, TaskIs::Done, "Two were wrong").unwrap().line;
-    assert_eq!((line.is, line.state), (TaskIs::Done, State::Done));
+    assert_eq!((line.is, line.state), (Some(TaskIs::Done), State::Done));
     assert_eq!(world.task(&task).note, "Two were wrong");
 }
 
@@ -133,7 +135,7 @@ fn a_move_is_taken_back<S: Store>(world: World<S>) {
     {
         let undo = go(&world, &tom(), &task, to).unwrap().undo.unwrap();
         assert_eq!(is(&world, &task), to);
-        assert_eq!(block_on(world.team.move_task(&tom(), &undo)).unwrap().line.is, back);
+        assert_eq!(block_on(world.team.move_task(&tom(), &undo)).unwrap().line.is, Some(back));
     }
     let undo = go(&world, &tom(), &task, TaskIs::Done).unwrap().undo.unwrap();
     change(&world, &ana(), &task, |ask| ask.title = Some("Call them".into())).unwrap();
@@ -150,7 +152,7 @@ fn a_task_for_nobody_is_begun<S: Store>(world: World<S>) {
     assert_eq!(moved.line.agent, Some(key("people/tom")));
     assert!(world.claim(&agent("any")).is_none(), "no agent gets it now");
     let back = block_on(world.team.move_task(&tom(), &moved.undo.unwrap())).unwrap().line;
-    assert_eq!((back.is, back.agent), (TaskIs::ToDo, None), "it is for nobody again");
+    assert_eq!((back.is, back.agent), (Some(TaskIs::ToDo), None), "it is for nobody again");
     assert_eq!(world.claim(&agent("any")).unwrap().held.task, task);
 }
 
@@ -176,7 +178,7 @@ fn what_an_agent_works_on<S: Store>(world: World<S>) {
         refused(&world, "moves it when it is done", || go(&world, &ana(), &task, to));
     }
     go(&world, &ana(), &task, TaskIs::Dropped).unwrap();
-    assert!(matches!(world.push(&agent("writer"), &done(&held)), Err(Error::Lost { .. })));
+    refused(&world, "it was dropped", || world.push(&agent("writer"), &done(&held)));
     let next = world.assign(vec![NewTask { locks: vec![key("a")], ..new("again") }]).remove(0);
     assert_eq!(world.claim(&agent("other")).unwrap().held.task, next, "its lock is free");
 }
@@ -241,7 +243,11 @@ fn the_words_change_while_an_agent_works<S: Store>(world: World<S>) {
     assert!(pushed.new_words.is_some());
     world.push(&me, &done(&pushed.held.unwrap())).unwrap();
     let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
-    assert_eq!((line.is, line.by_words), (TaskIs::Done, Some(Version(2))), "it followed the older words");
+    assert_eq!(
+        (line.is, line.by_words),
+        (Some(TaskIs::Done), Some(Version(2))),
+        "it followed the older words"
+    );
 }
 
 /// Scenario: tasks-for-people: The agent follows the new words
@@ -254,7 +260,7 @@ fn the_agent_follows_the_new_words<S: Store>(world: World<S>) {
     refused(&world, "words", || world.push(&me, &Push { words: Some(Version(90)), ..done(&held) }));
     world.push(&me, &Push { words: Some(words), ..done(&held) }).unwrap();
     let line = block_on(world.team.task(&ana(), &task)).unwrap().line.line;
-    assert_eq!((line.is, line.by_words), (TaskIs::Done, None));
+    assert_eq!((line.is, line.by_words), (Some(TaskIs::Done), None));
     assert_eq!(line.changed.unwrap().by, "people/ana");
 }
 
@@ -421,7 +427,7 @@ fn the_tasks_of_a_person<S: Store>(world: World<S>) {
     go(&world, &tom(), &tasks[4], TaskIs::InWork).unwrap();
     go(&world, &tom(), &tasks[5], TaskIs::Done).unwrap();
     let ask = MyTasksAsk { day: Some("2025-12-31".into()) };
-    let mine = block_on(world.team.my_tasks(&tom(), &ask)).unwrap();
+    let mine = block_on(world.team.my_tasks(&tom(), &SeenBy::default(), &ask)).unwrap();
     let keys = |lines: &[factkeep_team::shapes::Line]| -> Vec<Key> {
         lines.iter().map(|line| line.key.clone()).collect()
     };
@@ -431,7 +437,55 @@ fn the_tasks_of_a_person<S: Store>(world: World<S>) {
     assert_eq!((keys(&mine.asked), keys(&mine.done)), (asked, these(&[5])));
     assert_eq!((mine.this_week_total, mine.later_total, mine.asked_total, mine.done_total), (3, 2, 1, 1));
     let ask = MyTasksAsk { day: Some("soon".into()) };
-    refused(&world, "2026-12-31", || block_on(world.team.my_tasks(&tom(), &ask)));
+    refused(&world, "2026-12-31", || block_on(world.team.my_tasks(&tom(), &SeenBy::default(), &ask)));
+}
+
+/// Scenario: decide-today: A task for today
+fn a_task_for_today<S: Store>(world: World<S>) {
+    let far = NewTask { until: Some("2026-04-30".into()), ..for_tom("far") };
+    let tasks = world.assign(vec![for_tom("call"), far, for_tom("over"), new("of-nobody")]);
+    go(&world, &tom(), &tasks[2], TaskIs::Done).unwrap();
+    let last = world.last();
+    let mut seen = SeenBy::default();
+    let take = |who: &Who, seen: &SeenBy, task: &Key, day: Option<&str>| {
+        let ask = TakeForDay { task: task.clone(), day: day.map(Into::into) };
+        block_on(world.team.take_for_day(who, seen, &ask))
+    };
+    let mine = |seen: &SeenBy, day: &str| {
+        block_on(world.team.my_tasks(&tom(), seen, &MyTasksAsk { day: Some(day.into()) })).unwrap()
+    };
+    let was = take(&tom(), &seen, &tasks[1], Some("2026-03-01")).unwrap();
+    assert_eq!(was.undo.day, None);
+    seen.days.insert(tasks[1].clone(), "2026-03-01".into());
+    let day = mine(&seen, "2026-03-01");
+    assert_eq!(
+        (day.this_week[0].key.clone(), day.this_week_total, day.later_total),
+        (tasks[1].clone(), 1, 1)
+    );
+    assert_eq!(day.days, [was.now]);
+    assert_eq!(day.this_week[0].until.as_deref(), Some("2026-04-30"), "the last day stays");
+    assert_eq!(world.last(), last, "nobody else learns of it");
+    assert_eq!(mine(&SeenBy::default(), "2026-03-01").later_total, 2);
+    // The day is over, and the task stands where its last day puts it.
+    let next = mine(&seen, "2026-03-02");
+    assert_eq!((next.this_week_total, next.later_total, next.days), (0, 2, vec![]));
+    let undo = take(&tom(), &seen, &tasks[1], None).unwrap().undo;
+    assert_eq!(undo.day.as_deref(), Some("2026-03-01"));
+    for (task, day) in [(0, "2026-02-01"), (0, "soon"), (2, "2026-03-01"), (3, "2026-03-01")] {
+        assert!(
+            matches!(take(&tom(), &seen, &tasks[task], Some(day)), Err(Error::Invalid(_))),
+            "{task} {day}"
+        );
+    }
+    assert!(matches!(take(&agent("stock"), &seen, &tasks[0], None), Err(Error::Invalid(_))));
+    let none = key("sys/tasks/none");
+    assert!(matches!(take(&tom(), &seen, &none, None), Err(Error::NotFound(_))));
+    let world = with_walls(world);
+    let hidden = NewTask { agent: Some(key("people/mai")), page: Some(key("secret")), ..new("hidden") };
+    let hidden = world.assign(vec![hidden]).remove(0);
+    let ask = TakeForDay { task: hidden, day: Some("2026-03-01".into()) };
+    let asked = block_on(world.team.take_for_day(&mai(), &SeenBy::default(), &ask));
+    assert!(matches!(asked, Err(Error::NotFound(_))));
 }
 
 /// Scenario: tasks-for-people: A task on a closed page
@@ -458,7 +512,7 @@ fn a_task_on_a_closed_page<S: Store>(world: World<S>) {
             assert!(matches!(tried, Err(Error::NotFound(_))), "{tried:?}");
         }
     }
-    let own = block_on(world.team.my_tasks(&mai(), &MyTasksAsk::default())).unwrap();
+    let own = block_on(world.team.my_tasks(&mai(), &SeenBy::default(), &MyTasksAsk::default())).unwrap();
     assert_eq!((own.later_total, own.this_week_total), (0, 0));
 }
 
@@ -554,6 +608,21 @@ fn one_title_for_both<S: Store>(world: World<S>) {
     world.push(&me, &done(&held)).unwrap();
 }
 
+/// Scenario: tasks-for-people: A new title for an approved page
+fn a_new_title_for_an_approved_page<S: Store>(world: World<S>) {
+    let task = world.assign(vec![for_tom("call")]).remove(0);
+    let own = open(&world, &tom(), &task).unwrap().page.key;
+    world.judge(own.as_str(), 1, factkeep_contract::Act::Approve);
+    change(&world, &tom(), &task, |ask| ask.title = Some("Else".into())).unwrap();
+    let now = world.get(own.as_str()).unwrap();
+    assert_eq!((now.version, artifact(&world, &own).title.as_str()), (Version(2), "Else"));
+    let both = [own.clone(), factkeep_contract::Review::decision_key(&own)];
+    let histories = block_on(world.store.history(&both, factkeep_contract::At::Latest)).unwrap();
+    assert_eq!(factkeep_team::approved_version(&histories[0], &histories[1]), Some(Version(1)));
+    let today = block_on(world.team.today(&ana(), &factkeep_team::shapes::SeenBy::default())).unwrap();
+    assert_eq!(today.yes.iter().map(|one| &one.what.key).collect::<Vec<_>>(), [&own]);
+}
+
 /// Its own page moves with the task, and with all that belongs to that page.
 fn its_own_page_goes_along<S: Store>(world: World<S>) {
     for name in ["shop", "plan"] {
@@ -613,7 +682,7 @@ fn a_space_from_before<S: Store>(world: World<S>) {
     assert_eq!(board.total, 5);
     for (key, value, is) in stored {
         let line = board.lines.iter().find(|line| line.line.key == key).unwrap();
-        assert_eq!((line.line.is, &line.line.page), (is, &line.line.scope), "{key}");
+        assert_eq!((line.line.is, &line.line.page), (Some(is), &line.line.scope), "{key}");
         assert_eq!(world.task(&key).fact().value, value, "it is written as it was");
     }
     assert_eq!(world.last(), before, "nothing was written");

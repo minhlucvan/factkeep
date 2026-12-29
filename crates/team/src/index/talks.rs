@@ -1,6 +1,9 @@
 //! What was said about pages, as far as Today asks: who names whom, and which threads are open.
 
+use std::collections::BTreeSet;
+
 use factkeep_contract::{Act, Key, Record, Review, Status};
+use factkeep_core::day_of;
 
 use super::{Index, is_below};
 
@@ -12,6 +15,10 @@ pub(super) struct Talk {
     to: Option<Key>,
     mentions: Vec<Key>,
     open: bool,
+    /// The agent that said it, if one did. Whoever resolves the thread writes a version of it too.
+    agent: Option<String>,
+    /// The day on which it was said, as far as this program saw it. After a restart, that of the newest version.
+    day: String,
 }
 
 /// Where someone was named.
@@ -32,7 +39,7 @@ pub(crate) fn thread_on(page: &Key, thread: &Key) -> Key {
 
 impl Index {
     pub(super) fn take_talk(&mut self, record: &Record) {
-        self.talks.remove(&record.key);
+        let before = self.talks.remove(&record.key);
         let Some(Ok(said)) = Review::read(&record.fact) else { return };
         if said.act != Act::Comment {
             return;
@@ -43,6 +50,8 @@ impl Index {
             to: said.to,
             mentions: said.mentions,
             open: record.fact.status == Status::Proposed,
+            agent: Some(said.by).filter(|by| by.starts_with("agents/")),
+            day: before.map_or_else(|| day_of(record.recorded_at), |before| before.day),
         };
         self.talks.insert(record.key.clone(), talk);
     }
@@ -75,6 +84,18 @@ impl Index {
             }
         }
         found
+    }
+
+    /// The threads in which this agent named people on this day.
+    pub fn threads_naming_people(&self, agent: &Key, day: &str) -> BTreeSet<Key> {
+        let is_theirs = |talk: &Talk| {
+            talk.day == day && !talk.mentions.is_empty() && talk.agent.as_deref() == Some(agent.as_str())
+        };
+        let threads = self.talks.iter().filter(|(_, talk)| is_theirs(talk)).filter_map(|(said, talk)| {
+            let (page, _) = Review::comments_on(said)?;
+            Some(talk.to.as_ref().map_or_else(|| said.clone(), |to| thread_on(&page, to)))
+        });
+        threads.collect()
     }
 
     /// The questions to agents about this page, also those that were closed.

@@ -18,6 +18,9 @@ import { beginPage } from "./making.ts";
  * have values stay in a table, because here nobody would see the values. */
 export const isSpace = (key: string, rows: Rows): boolean => parents(key).length === 0 && !isApart(key) && rows.all > 0 && !isCollection(rows) && !rows.columns.some((one) => !one.empty && calledIn(one));
 
+/** Whether the pages below stand in a table, which needs the room. Names alone do not. */
+export const standsInTable = (key: string, rows: Rows): boolean => rows.all > 0 && !isSpace(key, rows) && rows.columns.some((one) => !one.empty && calledIn(one) !== "");
+
 type Asked<Value> = { value?: Value | undefined; why?: unknown };
 /** Whether a page is a list: by a view or a property of its own, or because work stands in it. The two answers come one after the
  * other, so until both are here nobody can say no, and the answer is `undefined`. One that was refused says nothing. */

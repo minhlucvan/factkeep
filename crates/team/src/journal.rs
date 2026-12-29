@@ -5,21 +5,30 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, State, Store, StoreError,
-    Suggestion, Task, Timestamp, Tip, TryAct, is_views, place_of_views,
+    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, Ruling, State, Store, StoreError,
+    Suggestion, Task, Timestamp, Tip, TryAct, Version, is_views, place_of_views,
 };
+use factkeep_core::day_of;
 
 use crate::Error;
-use crate::day::came_from;
+use crate::asking::is_agent;
+use crate::day::{came_from, day_there, may_be_ahead};
 use crate::index::is_below;
 use crate::index::names::Names;
+use crate::mandates::name_in_words;
 use crate::placing::is_draft;
-use crate::shapes::{Did, Journal, JournalAsk, JournalEntry, Judged, Role, TryDid, Who};
+use crate::shapes::{
+    DayAsk, Did, Journal, JournalAsk, JournalEntry, Judged, PastDay, Role, TryDid, Who, WithoutThem,
+};
 use crate::team::{Team, is_ours};
 
 /// How many entries one answer has, if nobody says, and the most.
 const SHOWN: usize = 50;
 const MOST: usize = 200;
+/// How many entries of each kind a day that is over has.
+const OF_A_DAY: usize = 100;
+/// How many of what a mandate accepted on a day are named.
+const SOME: usize = 3;
 /// How many facts are read at once with all their versions.
 const PART: usize = 500;
 /// How many characters of a long text an entry has. The rest stands where it was written.
@@ -35,6 +44,23 @@ pub(crate) struct Log {
     done: Vec<Entry>,
     /// When each task last ended with a result. What it wrote until then stands in the entry of the task.
     ended: HashMap<Key, CommitId>,
+    /// What mandates accepted, the oldest first. The journal does not tell of it.
+    accepted: Vec<Accepted>,
+}
+
+/// A version that a mandate accepted.
+struct Accepted {
+    at: Timestamp,
+    what: Dependency,
+    mandate: Dependency,
+}
+
+impl Accepted {
+    fn of(record: &Record) -> Option<Self> {
+        let ruling = Ruling::read(&record.fact).filter(|ruling| ruling.accepted)?;
+        let what = record.fact.rests_on.first()?.clone();
+        Some(Self { at: record.recorded_at, what, mandate: ruling.mandate })
+    }
 }
 
 /// One act of one commit.
@@ -153,6 +179,111 @@ impl<S: Store> Team<S> {
         let has_more = shown.len() > limit;
         shown.truncate(limit);
         let next = shown.last().filter(|_| has_more).map(|last| format!("{}-{}", last.commit.0, last.place));
+        let entries = self.in_words(&log, shown).await?;
+        Ok(Journal { entries, next })
+    }
+
+    /// What a person did on a day that is over, and what mandates accepted then. Needs `read`, and a person. Nothing that
+    /// came later is in it.
+    pub async fn past_day(&self, who: &Who, ask: &DayAsk) -> Result<PastDay, Error> {
+        self.may(who, Role::Read, "looking at a day")?;
+        if is_agent(who) {
+            return Err(Error::Invalid(format!(
+                "`{}` is no person, and the day is one of a person: an agent looks at the journal",
+                who.name
+            )));
+        }
+        may_be_ahead(ask.offset)?;
+        let day = ask.day.trim();
+        let is_a_day = Timestamp::end_of_day(day, 0).is_ok_and(|end| day_of(end) == day);
+        if !is_a_day || day >= day_there(self.now(), ask.offset).as_str() {
+            return Err(Error::Invalid(format!(
+                "`{day}` is no day that is over: give one before today, such as 2026-12-28"
+            )));
+        }
+        self.refresh().await?;
+        let mut log = self.log.lock().await;
+        self.go_on(&mut log).await?;
+        let is_then = |at: Timestamp| day_there(at, ask.offset) == day;
+        let mine = |entry: &&Entry| {
+            entry.by == who.name.as_str() && is_then(entry.at) && self.may_read_all(who, entry)
+        };
+        let mine: Vec<&Entry> = log.done.iter().rev().filter(mine).collect();
+        let of = |is_one: fn(&What) -> bool| -> (Vec<&Entry>, usize) {
+            let mut all: Vec<&Entry> = mine.iter().copied().filter(|entry| is_one(&entry.what)).collect();
+            let total = all.len();
+            all.truncate(OF_A_DAY);
+            (all, total)
+        };
+        let (decided, decided_total) = of(decides);
+        let (finished, finished_total) = of(|what| matches!(what, What::Ended(_)));
+        Ok(PastDay {
+            day: day.to_owned(),
+            decided: self.in_words(&log, decided).await?,
+            decided_total,
+            finished: self.in_words(&log, finished).await?,
+            finished_total,
+            without: self.without_them(who, &log, &is_then).await?,
+        })
+    }
+
+    /// What each mandate accepted on that day, as far as this person may read it.
+    async fn without_them(
+        &self,
+        who: &Who,
+        log: &Log,
+        is_then: &(impl Fn(Timestamp) -> bool + Sync),
+    ) -> Result<Vec<WithoutThem>, Error> {
+        // The version of the mandate that accepted last on that day gives the title.
+        let mut found: BTreeMap<Key, (Dependency, Vec<Dependency>)> = BTreeMap::new();
+        {
+            let index = self.index();
+            let may = |key: &Key| self.sees_place(who, &index, key);
+            let mut counted: BTreeSet<Dependency> = BTreeSet::new();
+            for one in &log.accepted {
+                let (what, mandate) = (index.names.link(&one.what), index.names.link(&one.mandate));
+                // A page that moves takes its ruling along, and that accepts nothing new.
+                if counted.insert(what.clone()) && is_then(one.at) && may(&what.key) && may(&mandate.key) {
+                    let under = found.entry(mandate.key.clone()).or_insert((mandate.clone(), Vec::new()));
+                    under.0 = mandate;
+                    under.1.push(what);
+                }
+            }
+        }
+        let versions = self.versions_of(found.keys().cloned().collect()).await?;
+        let without = found.into_iter().map(|(key, (at, mut all))| {
+            let then = versions.get(&key).and_then(|all| all.iter().find(|one| one.version == at.version));
+            let title = then.and_then(|then| Artifact::read(&then.fact)?.ok()).map(|page| page.title);
+            let accepted = all.len();
+            all.reverse();
+            all.truncate(SOME);
+            WithoutThem {
+                title: title.unwrap_or_else(|| name_in_words(&key)),
+                mandate: key,
+                accepted,
+                some: all,
+            }
+        });
+        Ok(without.collect())
+    }
+
+    /// Whether this caller may read everything that an entry names.
+    fn may_read_all(&self, who: &Who, entry: &Entry) -> bool {
+        let index = self.index();
+        let may = |at: &Dependency| self.sees_place(who, &index, &index.names.link(at).key);
+        match &entry.what {
+            What::Ended(at) | What::Asked(at) => {
+                index.entry(&at.key).is_none_or(|entry| self.sees(who, &index, entry))
+            }
+            What::Learned(at) | What::Views(at) => may(at),
+            What::Changed(all) | What::Trashed(all) => all.iter().all(|change| may(&change.at)),
+            What::Said { about, .. } => may(about),
+            What::Tried { page, .. } => may(page) && self.may_hear(who, entry),
+        }
+    }
+
+    /// These entries as people read them. Each has the titles that stood there then.
+    async fn in_words(&self, log: &Log, shown: Vec<&Entry>) -> Result<Vec<JournalEntry>, Error> {
         // A page can have moved since the log named it.
         let shown: Vec<Entry> = {
             let index = self.index();
@@ -173,8 +304,7 @@ impl<S: Store> Team<S> {
             let folder = log.folder(entry).filter(|folder| keepers[*folder].contains(&entry.by)).cloned();
             Some(JournalEntry { folder, ..log.in_words(entry, &versions, &index.names)? })
         });
-        let entries = entries.collect();
-        Ok(Journal { entries, next })
+        Ok(entries.collect())
     }
 
     /// Whether this caller may read the page that an entry about a suggestion is for.
@@ -185,12 +315,19 @@ impl<S: Store> Team<S> {
 
     /// Adds what was written since the last time.
     async fn go_on(&self, log: &mut Log) -> Result<(), Error> {
-        let (news, upto) = self.news(log.upto, |record| counts(&record.key)).await?;
+        let is_wanted = |record: &Record| counts(&record.key) || Ruling::about(&record.key).is_some();
+        let (news, upto) = self.news(log.upto, is_wanted).await?;
         let keys = news.into_iter().map(|record| record.key).collect();
         let mut commits: BTreeMap<CommitId, Commit> = BTreeMap::new();
+        let mut accepted: Vec<(CommitId, Accepted)> = Vec::new();
         let all = self.versions_of(keys).await?;
         let index = self.index();
-        for versions in all.values() {
+        for (key, versions) in &all {
+            if Ruling::about(key).is_some() {
+                let new = versions.iter().filter(|one| one.commit > log.upto && one.commit <= upto);
+                accepted.extend(new.filter_map(|one| Some((one.commit, Accepted::of(one)?))));
+                continue;
+            }
             let mut before = None;
             for record in versions {
                 // What came after this reading is for the next one.
@@ -210,6 +347,8 @@ impl<S: Store> Team<S> {
             let entry = |(place, what)| Entry { commit, place, at, by: by.clone(), what };
             log.done.extend(did.all().enumerate().map(entry));
         }
+        accepted.sort_by_key(|(commit, _)| *commit);
+        log.accepted.extend(accepted.into_iter().map(|(_, one)| one));
         log.upto = upto;
         Ok(())
     }
@@ -231,6 +370,15 @@ impl<S: Store> Team<S> {
             found.extend(part.into_iter().zip(histories));
         }
         Ok(found)
+    }
+}
+
+/// Whether this is a decision of whoever did it.
+fn decides(what: &What) -> bool {
+    match what {
+        What::Said { act, .. } => *act != Act::Comment,
+        What::Tried { did, .. } => !matches!(did, TryDid::Began | TryDid::Withdrew),
+        _ => false,
     }
 }
 
@@ -353,7 +501,10 @@ impl Commit {
             .map(|(about, _)| about.clone())
             .collect();
         if back.iter().any(|about| is_draft(&about.key)) {
-            self.trashed.retain(|change| !back.iter().any(|about| about.key == change.at.key));
+            // The trash comes right after the version that was at its place.
+            let before =
+                |at: &Dependency| Dependency::new(at.key.clone(), Version(at.version.0.saturating_sub(1)));
+            self.trashed.retain(|change| !back.contains(&before(&change.at)));
             self.said.retain(|about, _| is_draft(&about.key) || !back.contains(about));
         }
         let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));

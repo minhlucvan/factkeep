@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Kind, Page as PageShown, PageAt, ValueWaits } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, Kind, KindList, Page as PageShown, PageAt, ValueWaits } from "../../client/shapes.ts";
 import { calledIn, LinkedContext, linkedIn, said, type Rows } from "../folder/index.tsx";
 import type { KindOfProperty } from "../frame/index.tsx";
-import { belowOf, calledOf, rowsOf, valueOf } from "../questions.ts";
+import { belowOf, calledOf, KINDS, rowsOf, valueOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { nameInWords, parents, placeName, whyOf } from "../words.ts";
 import type { Does } from "./doing.ts";
+import { itsKind } from "./kind.tsx";
 import { olderIn, Properties, withNew } from "./properties.tsx";
 
 /** The properties, with what the folder around the page says of them. */
@@ -21,6 +22,11 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
   const { tell, say } = useTelling();
+  const { value: kinds } = useAnswer<KindList>(page.kind ? KINDS : null);
+  const kind = itsKind(page, kinds);
+  /** Changes what all pages of its kind have. */
+  const changeKind = (what: object, saw = kind?.saw) => does<ChangedCollection>("/v1/do/collection.change", { in: kind!.key, ...(saw !== undefined && { saw }), what }, [KINDS, ...(place ? [rowsOf({ in: place, limit: 1 }), belowOf(place)] : [])]);
+  const isOfKind = (column: Column) => kind?.has.some(({ id }) => id === column.id) === true;
   const put = async (column: Column, was: Held, now: Held) => {
     await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
     if (!place || !around || !made.includes(column)) return;
@@ -34,8 +40,9 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
     }
   };
   /** The place keeps the name, so all its pages have it. No page is written anew. */
-  const rename = async (column: Column, name: string, before = calledIn(column), saw = around?.saw ?? null) => {
-    const done = await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(saw !== null && { saw }), what: { rename: { property: column.id, name } } }, [rowsOf({ in: place!, limit: 1 }), belowOf(place!)]);
+  const rename = async (column: Column, name: string, before = calledIn(column), saw = (isOfKind(column) ? kind?.saw : around?.saw) ?? null) => {
+    const what = { rename: { property: column.id, name } };
+    const done = isOfKind(column) ? await changeKind(what, saw ?? undefined) : await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(saw !== null && { saw }), what }, [rowsOf({ in: place!, limit: 1 }), belowOf(place!)]);
     if (done) say({ says: `${before} is called ${name} now.`, undo: () => void rename(column, before, name, done.saw ?? null) });
   };
   const take = async (name: string, { what, version, held }: ValueWaits, yes: boolean) => {
@@ -46,10 +53,25 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
     say({ says: `${nameInWords(name)} is ${words} now.`, undo: () => void does("/v1/do/page.set", { key, ...(place && { in: place }), name, was: held, now: before }, [valueOf(key, name)]) });
   };
   /** It is on this page until it has a value, and then the folder has it. */
-  const add = (name: string, kind: Kind) => setMade([...made, { name, id: name, called: name, kind }]);
+  const add = async (name: string, type: Kind): Promise<boolean> => {
+    if (!kind?.writes) {
+      setMade([...made, { name, id: name, called: name, kind: type }]);
+      return true;
+    }
+    const done = await changeKind({ add: { name, type } });
+    if (!done) return false;
+    const property = (done.collection?.properties as { id: string; name?: string }[] | undefined)?.find((one) => one.name === name)?.id;
+    const undo = () => void changeKind({ remove: { property } }, done.saw);
+    say({ says: `All ${kind.all} have ${name} now.`, ...(property !== undefined && { undo }) });
+    return true;
+  };
+  const offKind = async ({ id, ...column }: Column) => {
+    const done = await changeKind({ remove: { property: id } });
+    if (done) say({ says: `${calledIn({ id, ...column })} is off all ${kind!.all}.`, undo: () => void changeKind({ bring_back: { property: id } }, done.saw) });
+  };
   return (
     <LinkedContext value={called?.names ?? {}}>
-      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} renaming={place && around ? { place: way.at(-1)?.name ?? placeName(place), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
+      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} kind={kind} onOffKind={(column) => void offKind(column)} renaming={(place && around) || kind ? { place: way.at(-1)?.name ?? placeName(place ?? ""), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
     </LinkedContext>
   );
 }

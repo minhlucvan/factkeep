@@ -12,4 +12,4 @@
 
 ## 3. The ways in
 
-- [ ] 3.1 The addresses, MCP and the command line, with a stranger, a reader and a closed page. Files: `crates/server/src/`, `crates/cli/`. `cargo test -p factkeep --test server`
+- [x] 3.1 The addresses, MCP and the command line, with a stranger, a reader and a closed page. Files: `crates/server/src/`, `crates/cli/`. `cargo test -p factkeep --test server`

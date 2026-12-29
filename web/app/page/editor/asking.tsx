@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useId, useState } from "react";
 
-import type { Found, Kinds, Places } from "../../../client/shapes.ts";
+import type { Found, KindList, Places } from "../../../client/shapes.ts";
 import { lookOf } from "../../looks.ts";
 import { foundBy, KINDS, placesIn } from "../../questions.ts";
 import { useAnswer } from "../../using.tsx";
@@ -48,7 +48,7 @@ export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor;
   const asked = now?.from === closed ? undefined : now;
   const { pages, isAsking } = usePages(asked?.sign === "@" ? asked.query : undefined);
   const isList = asked?.sign === "/" && listAt === asked.from;
-  const { value: kinds } = useAnswer<Kinds>(isList ? KINDS : null);
+  const { value: kinds } = useAnswer<KindList>(isList ? KINDS : null);
   const lines = !asked ? [] : asked.sign === "/" ? blocks(asked) : isAsking ? [] : offers(asked);
   const chosen = lines[Math.min(at, lines.length - 1)];
   useEffect(() => setAt(0), [asked?.query, asked?.sign, isList]);

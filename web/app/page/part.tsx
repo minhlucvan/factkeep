@@ -5,7 +5,7 @@ import { Button, SignButton } from "../../design/button.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { Below, leadsTo, SHOWS, wantsView, type Links, type PartOf } from "../folder/index.tsx";
+import { Below, leadsTo, queryIn, SHOWS, wantsView, type Links, type PartOf } from "../folder/index.tsx";
 import { addressOf, isApart, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
@@ -14,7 +14,7 @@ import { folderAddress, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, parents, placeName, whyOf } from "../words.ts";
 import { coming } from "../on-need.ts";
-import { beginOfKind, ownPage } from "./making.ts";
+import { beginPage, ownPage } from "./making.ts";
 
 /** What a person can do with a part where they may write. Each says whether it did something. */
 export type PartActs = {
@@ -158,12 +158,7 @@ function Inside({ part, place }: { part: PartOf; place: string }): ReactNode {
     return why === undefined ? <Waiting why={undefined} /> : <p role="alert">The tasks did not come. Load the page again.</p>;
   }
   if (part.show === "pages") return <PagesHere place={place} />;
-  const turn = (address: string) => {
-    const all = new URLSearchParams(address.split("?")[1] ?? "");
-    // Some addresses have the place among what they ask.
-    all.delete("in");
-    setQuery(all);
-  };
+  const turn = (address: string) => setQuery(queryIn(address));
   return <Below place={place} title={part.title} query={query} inText={{ turn, kind: part.kind, adds: <NewHere place={place} />, foot: <NewHere place={place} isLine /> }} />;
 }
 
@@ -180,7 +175,7 @@ function NewHere({ place, isLine = false }: { place: string; isLine?: boolean })
 }
 
 /** Begins a page of a kind, with the text and the sign of that kind. It stands beside the first places, and can be moved. */
-export function NewOfKind({ kind, name }: { kind: string; name: string }) {
+export function NewOfKind({ kind, name }: { kind: `types/${string}`; name: string }) {
   const space = useSpace();
   const { go } = useGoing();
   const { tell } = useTelling();
@@ -189,7 +184,7 @@ export function NewOfKind({ kind, name }: { kind: string; name: string }) {
     if (isBusy.current) return;
     isBusy.current = true;
     try {
-      go(folderAddress(await beginOfKind(space, kind)));
+      go(folderAddress((await beginPage(space, kind, "")).key));
     } catch (error) {
       tell(whyOf(error));
     }

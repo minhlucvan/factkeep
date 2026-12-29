@@ -48,10 +48,10 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
       <div className="mid" ref={list}>
         <div ref={all}>
-          <button type="button" className="nav" onClick={onFind}>
+          <button type="button" className="nav" aria-keyshortcuts="Meta+K Control+K" onClick={onFind}>
             <Sign name="find" />
             Find
-            <kbd>⌘K</kbd>
+            <kbd aria-hidden="true">⌘K</kbd>
           </button>
           {adds}
           <Line to="/today" name="Today" sign="sun">
@@ -60,10 +60,10 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           <Line to="/graph" name="Graph" sign="graph" />
           <PlaceMenu>
             <Kept />
-            <h2>
-              Spaces
+            <div className="side-head">
+              <h2>Spaces</h2>
               {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
-            </h2>
+            </div>
             <Places place="" depth={0} />
             <Company />
           </PlaceMenu>

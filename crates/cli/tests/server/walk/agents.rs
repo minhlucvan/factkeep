@@ -178,12 +178,12 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     tab.until("document.activeElement.matches('[role=menuitem]')");
     has(&tab.browser.heard(), "menuitem \"Give work To writer\"");
     tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.ariaLabel === 'What should writer do?'");
+    tab.until("document.activeElement.ariaLabel === 'What you want'");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('[role=dialog]') && document.activeElement.ariaLabel === 'More'");
     tab.tab_to("Give it work");
     tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.ariaLabel === 'What should writer do?'");
+    tab.until("document.activeElement.ariaLabel === 'What you want'");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('[role=dialog]')");
     assert_eq!(tab.here(), "Give it work");
@@ -425,32 +425,35 @@ fn someone_new_comes_in() {
     let (mut tab, address) = a_team();
     let list = "document.querySelectorAll('#main .lst > li').length > 4";
     tab.go("/people", list);
-    has(&tab.browser.heard(), "button \"New\" hasPopup=\"menu\" expanded=false");
+    has(&tab.browser.heard(), "button \"Invite\"");
     tab.run("document.querySelector('#scroll').focus()");
-    assert_eq!(tab.tab_to("New"), ["All", "Table"], "only the views stand before it, and then the list");
+    assert_eq!(tab.tab_to("Invite"), ["All", "Table"], "only the views stand before it, and then the list");
 
     // An agent: a person says what for, and admin writes its handbook. Nobody comes in by this.
     let choose = |tab: &mut Tab, name: &str| {
         tab.browser.press(&["Enter"]);
-        tab.until("document.querySelectorAll('[role=menuitem]').length === 2");
-        tab.run(&format!("[...document.querySelectorAll('[role=menuitem]')].find((it) => it.textContent.startsWith('{name}')).click()"));
+        let button = format!(
+            "[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === '{name}' && !it.disabled)"
+        );
+        tab.until(&button);
+        tab.run(&format!("{button}.click()"));
         tab.until("document.querySelector('[role=dialog] input') === document.activeElement");
     };
     let say = |tab: &mut Tab, words: &str| {
         tab.browser.call("Input.insertText", &json!({"text": words}));
         tab.browser.press(&["Enter"]);
     };
-    choose(&mut tab, "Let admin prepare an agent");
+    choose(&mut tab, "Describe it");
     has(&tab.browser.heard(), "textbox \"What should it take care of?\"");
     say(&mut tab, "Our releases");
     tab.until("!document.querySelector('[role=dialog]') && document.querySelector('.toast')");
     assert!(tab.run("document.querySelector('.toast').textContent").as_str().unwrap().contains("admin"));
-    assert_eq!(tab.here(), "New");
+    assert_eq!(tab.here(), "Invite");
     let board = tab.post("/v1/team/board", &json!({})).to_string();
     assert!(board.contains("Prepare an agent: Our releases") && board.contains("agents/admin"), "{board}");
 
     // A person: a name, and a key that is shown once. They only see, until someone says more in the list.
-    choose(&mut tab, "Add a person");
+    choose(&mut tab, "Make a key");
     say(&mut tab, "Ana");
     tab.until("document.querySelector('[role=dialog] [role=alert]')");
     tab.run("document.querySelector('[role=dialog] input').select()");
@@ -461,9 +464,9 @@ fn someone_new_comes_in() {
     assert_eq!(tab.run("document.querySelector('[role=dialog]') !== null"), true, "nobody can see it again");
     tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
     tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .lst > li')].some((it) => it.textContent.includes('Zoe Long') && it.textContent.includes('sees'))");
-    assert_eq!(tab.here(), "New");
+    assert_eq!(tab.here(), "Invite");
     assert_eq!(tab.run(&format!("document.documentElement.outerHTML.includes('{key}')")), false);
-    choose(&mut tab, "Add a person");
+    choose(&mut tab, "Make a key");
     let box_ = "document.querySelector('[role=dialog] input').value";
     assert_eq!(tab.run(box_), "", "the key of the one before is gone");
     tab.browser.press(&["Escape"]);
@@ -474,7 +477,7 @@ fn someone_new_comes_in() {
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;
     tab.door.sign_in_with(&guest);
     tab.go("/people", list);
-    assert!(!tab.browser.heard().iter().any(|it| it.starts_with("button \"New\"")));
+    assert!(!tab.browser.heard().iter().any(|it| it.starts_with("button \"Invite\"")));
 }
 
 #[test]

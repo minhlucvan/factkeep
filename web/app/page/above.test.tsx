@@ -77,7 +77,7 @@ test("a page that waits has its yes and its no in its box", () => {
   expect(button(drawn({ page: never(), review: { ...first, since: 2 } }), "See the text")).toBeDefined();
   expect(button(drawn({ page: never(), review: first, isReady: false }), "Yes, take it")).toContain("disabled");
   const reads = drawn({ page: never(), review: first, decides: false });
-  expect(plain(reads)).toMatch(/^A new pagewriter .*writer wrote it, and it waits for the yes of a person\.$/);
+  expect(plain(reads)).toMatch(/^writer wrote it, and it waits for the yes of a person\.$/);
 });
 
 test("what a yes covers and the text does not show stands open beside the yes", () => {
@@ -112,10 +112,10 @@ test("something that is wrong below a page is said also where nobody asks for a 
 test("the box shows what counts now beside what is new, and calls a property as the page does", () => {
   const approved = { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [{ name: "stock_g", was: "40", now: "12" }], look: true, own: false, agents_get: 2 };
   const own = plain(drawn({ page: page({ approved }) }));
-  expect(own).toMatch(/^Stock g of Zhu.* Now 40 New 12 /);
+  expect(own).toMatch(/^Ben changed Stock g of Zhu.* Now 40 New 12 /);
   expect(own).not.toContain("stock_g");
   const values = [{ key: "teas/zhu", title: "Zhu", name: "price_per_kg", was: "4", now: "5" }];
-  expect(plain(drawn({ page: page({ approved: { ...approved, fields: [] }, values }) }))).toMatch(/^Price per kg of Zhu.* Now 4 New 5 /);
+  expect(plain(drawn({ page: page({ approved: { ...approved, fields: [] }, values }) }))).toMatch(/^Ben changed Price per kg of Zhu.* Now 4 New 5 /);
   // What was not approved in this page moved below it.
   const below = plain(drawn({ page: page({ version: 2, newest: 2, approved: { ...approved, fields: [] }, values }) }));
   expect(below).toContain("Out of date. It says 4 for Price per kg of Zhu. The newest is 5.");
@@ -129,8 +129,8 @@ test("what came while the page was open stands on a line of its own, between wha
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   };
   const late = '<div class="late"><p>';
-  order(drawn({ isSeen: false }), ["What is new", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<", ">Both versions side by side<"]);
-  order(drawn({ page: page({ approved: { ...page().approved!, look: false } }), hasRead: false, news: review }), ["What is new", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<"]);
+  order(drawn({ isSeen: false }), ["Ben</bdi></b> changed ", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<"]);
+  order(drawn({ page: page({ approved: { ...page().approved!, look: false } }), hasRead: false, news: review }), ["Ben</bdi></b> changed it", late, ">I read it<", "</div>", ">Yes, take it<", ">No<", ">See the text<"]);
   // Without it the line is as in the design.
   expect(drawn()).not.toContain(late);
 });
@@ -149,7 +149,7 @@ test("a value that has no property says too what it was and what it is", () => {
   const values = [{ key: "prices/milk", title: "Milk", name: null, was: "1.20", now: "1.50" }];
   const approved = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
   expect(plain(drawn({ page: page({ approved, values }) }))).toContain("Out of date. It says 1.20 for Milk. The newest is 1.50.");
-  expect(plain(drawn({ page: page({ approved: { ...approved, version: 2 }, values }) }))).toMatch(/^Milk.* Now 1.20 New 1.50 /);
+  expect(plain(drawn({ page: page({ approved: { ...approved, version: 2 }, values }) }))).toMatch(/^Ben changed Milk.* Now 1.20 New 1.50 /);
 });
 
 test("the answers are there as long as nobody writes a note", () => {
@@ -157,4 +157,9 @@ test("the answers are there as long as nobody writes a note", () => {
   expect(button(drawn({ note: false }), "Yes, take it")).toBeDefined();
   expect(button(drawn({ note: false, page: never(), review: first }), "Yes, take it")).toBeDefined();
   expect(drawn({ note: false, page: behind })).toContain(">Still right</button>");
+});
+
+test("an agent that wrote what waits is a link to it, and a person is a name", () => {
+  expect(drawn({ page: page({ by: { agent: "agents/writer" } }) })).toContain('<a href="/agents/writer"><bdi>writer</bdi></a>');
+  expect(drawn()).not.toContain('href="/people');
 });

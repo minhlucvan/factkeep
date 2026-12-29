@@ -81,6 +81,15 @@ pub struct Said {
     /// The tasks that a person made of an answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub work: Vec<Key>,
+    /// The version of the page that an answer was put into. Only a server knows this and the next two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<Version>,
+    /// An answer as the editor shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<serde_json::Value>,
+    /// Where the links in an answer lead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub links: Option<serde_json::Value>,
 }
 
 /// An agent that was asked in a thread.
