@@ -20,6 +20,8 @@ pub struct Exact {
 impl Exact {
     /// The places that people see behind the point.
     pub const PLACES: u32 = 10;
+    /// The places that a value has at most when it is added to those of other pages.
+    pub const ADDED_PLACES: u32 = 18;
     /// With this, the next digit can always be found.
     const MOST_PARTS: i128 = 10_i128.pow(36);
 
@@ -95,6 +97,16 @@ impl Exact {
         (whole, part, rest != 0)
     }
 
+    /// The number as it is added to those of other pages, and whether that changed it. Fractions such as a third have no
+    /// end, and thousands of them have no common one that any program could hold. So such a value gets
+    /// [`Exact::ADDED_PLACES`] places first, and whoever shows the sum can say so.
+    pub(super) fn to_add(self) -> Option<(Self, bool)> {
+        if 10_i128.pow(Self::ADDED_PLACES) % self.parts == 0 {
+            return Some((self, false));
+        }
+        self.round(Self::ADDED_PLACES).map(|round| (round, true))
+    }
+
     pub(super) fn round(self, places: u32) -> Option<Self> {
         let (whole, part, _) = self.places(places);
         let parts = 10_i128.pow(places);
@@ -155,14 +167,17 @@ impl fmt::Display for Exact {
     }
 }
 
-const DAY: i64 = 24 * 60 * 60_000;
+const MINUTE: i64 = 60_000;
+const DAY: i64 = 24 * 60 * MINUTE;
 
-/// A day, or a day with its time as it stands in the page. Nobody says there in which part of the world.
+/// A day, or a day with its time, as it stands in the page. The day is always the one that is written there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Moment {
-    /// Milliseconds since the start of 1970. Of a day alone, its start.
+    /// Milliseconds since the start of 1970, by the clock that is written there. Of a day alone, its start.
     at: i64,
     has_time: bool,
+    /// The minutes that the clock is ahead of UTC, if the page says it.
+    zone: Option<i32>,
 }
 
 /// Why a moment cannot be moved.
@@ -172,39 +187,56 @@ pub(super) enum Unmoved {
 }
 
 impl Moment {
-    pub(super) fn read(text: &str) -> Option<Self> {
+    /// `2026-02-06`, `2026-02-06 14:30`, and both ways to say the zone: `Z` and `+07:00`.
+    pub(crate) fn read(text: &str) -> Option<Self> {
         let (day, rest) = (text.get(..10)?, text.get(10..)?);
         let start = Timestamp::end_of_day(day, 0).ok()?.as_millis().div_euclid(DAY) * DAY;
         if rest.is_empty() {
-            return Some(Self { at: start, has_time: false });
+            return Some(Self { at: start, has_time: false, zone: None });
         }
         let time = rest.strip_prefix([' ', 'T'])?;
+        let (time, zone) = match time.find(['Z', '+', '-']) {
+            Some(at) => (&time[..at], Some(zone(&time[at..])?)),
+            None => (time, None),
+        };
         let seconds = if time.len() == 5 { ":00" } else { "" };
         let is_plain = time.bytes().all(|sign| sign.is_ascii_digit() || matches!(sign, b':' | b'.'));
         let at: Timestamp = format!("{day}T{time}{seconds}Z").parse().ok()?;
-        is_plain.then_some(Self { at: at.as_millis(), has_time: true })
+        is_plain.then_some(Self { at: at.as_millis(), has_time: true, zone })
     }
 
-    /// For the first or the last of many. A day alone counts from its start.
-    pub(super) fn place(self) -> i64 {
-        self.at
+    fn day_number(self) -> i64 {
+        self.at.div_euclid(DAY)
     }
 
-    /// Beside a day without a time only the days count.
-    fn beside(self, other: Self) -> (i64, i64) {
-        let day = |one: Self| one.at.div_euclid(DAY) * DAY;
-        if self.has_time && other.has_time { (self.at, other.at) } else { (day(self), day(other)) }
+    /// Both as they can be compared. Beside a day without a time only the days count. `None` if only one says its zone:
+    /// then nobody knows how far they are apart.
+    fn beside(self, other: Self) -> Option<(i64, i64)> {
+        if !self.has_time || !other.has_time {
+            return Some((self.day_number() * DAY, other.day_number() * DAY));
+        }
+        match (self.zone, other.zone) {
+            (None, None) => Some((self.at, other.at)),
+            (Some(one), Some(two)) => {
+                Some((self.at - i64::from(one) * MINUTE, other.at - i64::from(two) * MINUTE))
+            }
+            _ => None,
+        }
     }
 
-    pub(super) fn against(self, other: Self) -> Ordering {
-        let (one, two) = self.beside(other);
-        one.cmp(&two)
+    pub(super) fn against(self, other: Self) -> Option<Ordering> {
+        self.beside(other).map(|(one, two)| one.cmp(&two))
     }
 
-    /// The days from the other one to this.
-    pub(super) fn days_since(self, other: Self) -> Option<Exact> {
-        let (one, two) = self.beside(other);
-        Exact::of(i128::from(one) - i128::from(two), i128::from(DAY))
+    /// For the first or the last of many. A day alone comes before each time on it.
+    pub(super) fn place(self, other: Self) -> Option<Ordering> {
+        self.against(other).map(|order| order.then(self.has_time.cmp(&other.has_time)))
+    }
+
+    /// The days from the other one to this. The outer `None` says that only one of them has a zone.
+    pub(super) fn days_since(self, other: Self) -> Option<Option<Exact>> {
+        let (one, two) = self.beside(other)?;
+        Some(Exact::of(i128::from(one) - i128::from(two), i128::from(DAY)))
     }
 
     pub(super) fn moved(self, days: Exact) -> Result<Self, Unmoved> {
@@ -214,20 +246,73 @@ impl Moment {
             return Err(Unmoved::NotWhole);
         }
         let at = step.as_whole().and_then(|step| self.at.checked_add(step));
-        let at = at.filter(|at| Timestamp::from_millis(*at).is_ok_and(|at| !at.to_string().starts_with('-')));
-        at.map(|at| Self { at, ..self }).ok_or(Unmoved::NoSuchDay)
+        let is_on_the_calendar =
+            |at: &i64| Timestamp::from_millis(*at).is_ok_and(|at| !at.to_string().starts_with('-'));
+        at.filter(is_on_the_calendar).map(|at| Self { at, ..self }).ok_or(Unmoved::NoSuchDay)
+    }
+
+    fn day_so_far(self, back: i64) -> String {
+        let day = Timestamp::from_millis((self.day_number() - back) * DAY);
+        day.map(crate::day_of).unwrap_or_default()
+    }
+
+    /// Its day, such as `2026-02-06`. These four are for groups, and their words stand in the order of time.
+    #[must_use]
+    pub fn day(&self) -> String {
+        self.day_so_far(0)
+    }
+
+    /// The Monday of its week, such as `2026-02-02`.
+    #[must_use]
+    pub fn week(&self) -> String {
+        // 1970 began on a Thursday.
+        self.day_so_far((self.day_number() + 3).rem_euclid(7))
+    }
+
+    /// Its month, such as `2026-02`.
+    #[must_use]
+    pub fn month(&self) -> String {
+        self.day().chars().take(7).collect()
+    }
+
+    /// Its year, such as `2026`.
+    #[must_use]
+    pub fn year(&self) -> String {
+        self.day().chars().take(4).collect()
     }
 }
 
-/// As it stands in a page: `2026-02-06` or `2026-02-06 14:30`.
+/// The minutes of a zone such as `Z` or `+07:00`.
+fn zone(text: &str) -> Option<i32> {
+    if text == "Z" {
+        return Some(0);
+    }
+    let (hours, minutes) = text.get(1..)?.split_once(':')?;
+    let number = |text: &str, most: i32| -> Option<i32> {
+        let is_right = text.len() == 2 && text.bytes().all(|sign| sign.is_ascii_digit());
+        text.parse().ok().filter(|number| is_right && *number <= most)
+    };
+    let ahead = number(hours, 23)? * 60 + number(minutes, 59)?;
+    Some(if text.starts_with('-') { -ahead } else { ahead })
+}
+
+/// As it stands in a page: `2026-02-06` or `2026-02-06 14:30`, with the zone if the page said one.
 impl fmt::Display for Moment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let shown = Timestamp::from_millis(self.at).map_err(|_| fmt::Error)?.to_string();
-        let (day, time) = shown.split_once('T').unwrap_or((&shown, ""));
+        f.write_str(&self.day())?;
         if !self.has_time {
-            return f.write_str(day);
+            return Ok(());
         }
-        let time = time.trim_end_matches('Z');
-        write!(f, "{day} {}", time.strip_suffix(":00").unwrap_or(time))
+        let shown = Timestamp::from_millis(self.at).map_err(|_| fmt::Error)?.to_string();
+        let time = shown.split_once('T').map_or("", |(_, time)| time.trim_end_matches('Z'));
+        write!(f, " {}", time.strip_suffix(":00").unwrap_or(time))?;
+        match self.zone {
+            None => Ok(()),
+            Some(0) => f.write_str("Z"),
+            Some(ahead) => {
+                let sign = if ahead < 0 { '-' } else { '+' };
+                write!(f, "{sign}{:02}:{:02}", ahead.abs() / 60, ahead.abs() % 60)
+            }
+        }
     }
 }

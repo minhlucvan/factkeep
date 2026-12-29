@@ -40,6 +40,23 @@ A formula SHALL be worked out without rounding, and only `round` and what people
 - **WHEN** a formula is `1 / 3 * 3`
 - **THEN** it is 1
 
+#### Scenario: Thousands of pages
+- **WHEN** the average margin of 10,000 sales is asked for, and each margin is a fraction without an end
+- **THEN** it is right in all places that people see, and the answer says that values were rounded to 18 places before they were added
+
+#### Scenario: A formula and the unit of its property
+- **WHEN** a formula in % is written for a property in kg
+- **THEN** it is refused, and for a property without a unit the unit of the formula is taken
+
+#### Scenario: A time with its zone
+- **WHEN** a visit begins at `2026-02-06T14:30:00Z` and its end says no zone
+- **THEN** there is no length, and the answer says that only one of them has a zone
+
+#### Scenario: Several people
+- **GIVEN** the check Approved by != Asked by
+- **WHEN** Ana and Ben approve what Ana asked for
+- **THEN** the check does not hold, because Ana stands on both sides
+
 #### Scenario: Two units
 - **WHEN** a formula adds Stock in g and Price in EUR
 - **THEN** it is refused when it is written, and the answer names g and EUR

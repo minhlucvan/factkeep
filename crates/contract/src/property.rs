@@ -117,6 +117,27 @@ pub enum AddUp {
     Largest,
 }
 
+impl AddUp {
+    /// The word for it in the file.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Count => "count",
+            Self::Sum => "sum",
+            Self::Average => "average",
+            Self::Smallest => "smallest",
+            Self::Largest => "largest",
+        }
+    }
+
+    /// The one with this word. A view has the same words, and a `share` beside them, which is made of two of these.
+    #[must_use]
+    pub fn of_word(word: &str) -> Option<Self> {
+        let all = [Self::Count, Self::Sum, Self::Average, Self::Smallest, Self::Largest];
+        all.into_iter().find(|one| one.word() == word)
+    }
+}
+
 /// One value to choose.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

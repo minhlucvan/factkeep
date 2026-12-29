@@ -78,7 +78,8 @@ pub use folder::{
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use formula::{
-    Added, Exact, Formula, Got, Lack, Moment, Worked, added, formula_circle, work_out, written,
+    Added, Exact, Formula, Got, Lack, LeftOut, Moment, Worked, added, formula_circle, same_unit, share,
+    work_out, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};

@@ -246,7 +246,7 @@ holds = "State != \"Done\" or not empty(Release)"
 | Agency, clinic, workshop, software team | Reckon with days, though the first example of a check does | A day minus a day is a number of days, and a day plus a number is a day. With times it is exact to the minute, and `hours` and `minutes` turn it into a number of them |
 | Shop, clinic, software team | Add up only some of the pages | `from` has `only`, with the conditions of a table |
 | Clinic, software team | Say "if this, then that must be there" | Words in quotes, `=`, `and`, `or`, `not` and `empty(…)` |
-| Agency | Ask that two people are not the same | `=` and `!=` also for people |
+| Agency | Ask that two people are not the same | `=` and `!=` also for people, see below |
 | Agency, workshop | Say what a unit times a unit is | See below |
 
 **No formula needs a script.** Each of the five has what it needs with these changes.
@@ -264,9 +264,28 @@ holds = "State != \"Done\" or not empty(Release)"
 ### Numbers, units, and what is missing
 
 - **Numbers are fractions of whole numbers,** so `1 / 3 * 3` is 1. Only what people read is rounded, to at most 10 places, and it says so. `round` goes away from zero at a half, as invoices do. A number with more than about 38 digits gives an empty value with the reason, and never a wrong one.
+- **Before it is added to other pages, a value gets at most 18 places.** Thousands of fractions such as a margin have no common one that a program could hold. The sum says that it did so. Of 10,000 rows it can be wrong by at most 0.000000000000005, which is far behind the 10 places that people see. A value that ends within 18 places, such as every price, is added as it is.
 - **`+`, `-`, comparing, `min`, `max` and the two sides of an `if` need the same unit.** A number written in the formula takes the unit of the other side. `*` and `/` work out the unit: h times EUR/h is EUR. `%` counts as no unit once it is multiplied or divided. Nothing is converted: g and kg are two units, and the answer names both.
-- **A formula whose unit is not the one of its property is refused when it is written,** and not when somebody reads it. A formula without any unit, such as `Pieces * 12`, takes the one of its property, because nobody can say that it is wrong.
-- **A sum over no pages is 0,** because nothing was sold. **A sum over pages of which none has a value is empty.** If some have none, the sum says how many, and so does each value that is worked out from it. Smallest, largest and average of no pages are empty.
+- **The unit of the formula is the one that counts.** If the property has none, it takes that of the formula. If it has another, the formula is refused when it is written: a percent is no kg, and `Pieces * 12` is no weight before one of its properties is in g. Two exceptions, because nothing can be wrong there: a part of something, such as EUR by EUR, may be given in percent, and a formula of numbers alone may have any unit.
+- **A sum over no pages is 0,** because nothing was sold. **A sum over pages of which none has a value is empty.** If some have none, the sum says how many have nothing and how many have something that cannot be read, and so does each value that is worked out from it. Smallest, largest and average of no pages are empty.
+- **Times with a zone,** such as `2026-02-06T14:30:00Z`, are compared as moments. If only one of two says its zone, there is no answer, with this reason. The day of a time is the one that is written there.
+
+### Two people on one side
+
+| Approved by | Asked by | `=` | `!=` |
+| --- | --- | --- | --- |
+| Ana | Ben | no | yes |
+| Ana | Ana | yes | no |
+| Ana, Ben | Ben, Ana | yes | no |
+| **Ana, Ben** | **Ana** | **no** | **no** |
+| nobody | Ana | empty | empty |
+
+- **`!=` means that nobody stands on both sides.** Else Ana could approve what she asked for, as long as Ben stands beside her.
+- **`=` means exactly the same people.** So `not (Approved by = Asked by)` is something else than `!=`, and whoever wants two pairs of eyes writes `!=`.
+- **With an empty side, or a word that is no person, there is no answer,** neither yes nor no. A check then refuses nothing, and never says that it holds. "Needed" on both properties closes that.
+
+### Checks
+
 - **A check with something missing refuses nothing.** Who wants the value to be there says so with "needed", or with `empty`.
 - **A check names only what stands on its own page,** and no sum over other pages. Else a write to one page could break another.
 

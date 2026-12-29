@@ -129,11 +129,6 @@ fn what_is_missing_is_never_zero() {
         ("Stock + 1", "stock: many", "Stock cannot be read"),
         ("Stock + 1", "stock: 1\nleft: 2", "Stock stands there twice, and not the same"),
         ("Next visit + 1", "visit: 2026-02-30", "Next visit cannot be read"),
-        (
-            "minutes(Ends - Begins)",
-            "begins: 2026-02-06 14:30+07:00\nends: 2026-02-06 15:00",
-            "Begins cannot be read",
-        ),
         ("Stock / Pieces", "stock: 1\npieces: 0", "it would divide by zero"),
         ("if Pieces = 0 then 0 else 6 / Pieces", "pieces: 0", "0"),
         ("if Pieces > 0 then 1 else 2", "", "Pieces is missing"),
@@ -202,12 +197,6 @@ fn units_are_never_mixed() {
         let why = Formula::read(text, &seeds()).unwrap_err();
         assert!(two.iter().all(|unit| why.contains(unit)), "{text}: {why}");
     }
-    let good = read("Stock * Germination / 100");
-    assert_eq!(good.unit_problem(Some("g")), None);
-    assert_eq!(good.unit_problem(None), None);
-    assert!(good.unit_problem(Some("kg")).unwrap().contains("in g, and not in kg"));
-    assert_eq!(read("Price / Price * 100").unit_problem(Some("%")), None);
-    assert_eq!(read("2 + 3").unit_problem(Some("kg")), None);
 }
 
 /// Scenario: computed-values: A property gets another name
@@ -277,7 +266,7 @@ fn what_cannot_be_says_why() {
         let why = Formula::read(text, &seeds()).err().unwrap_or_else(|| panic!("{text} was taken"));
         assert!(why.contains(named), "{text}: {why}");
     }
-    assert!(Formula::read(&"1+".repeat(600), &[]).unwrap_err().contains("1000"));
+    assert!(Formula::read(&"1+".repeat(600), &[]).unwrap_err().contains("500"));
     assert!(Formula::read(&format!("{}1", "(".repeat(400)), &[]).unwrap_err().contains("deep"));
     assert!(Formula::read(&format!("{}1", "-".repeat(400)), &[]).unwrap_err().contains("deep"));
     assert!(Formula::read(&format!("{}Organic", "not ".repeat(200)), &seeds()).unwrap_err().contains("deep"));
@@ -332,12 +321,19 @@ fn the_values_of_many_pages_become_one() {
         (AddUp::Largest, "0.3"),
     ] {
         let one = sum(how, &["0.1", "0.2", "0.3"]);
-        assert_eq!((says(&one.worked).as_str(), one.pages, one.without), (wanted, 3, 0), "{how:?}");
+        assert_eq!(
+            (says(&one.worked).as_str(), one.pages, one.left_out),
+            (wanted, 3, LeftOut::default()),
+            "{how:?}"
+        );
         assert!(one.worked.partly.is_empty());
     }
     let some = sum(AddUp::Average, &["1", "", "2", "many"]);
-    assert_eq!((says(&some.worked).as_str(), some.pages, some.without), ("1.5", 4, 2));
-    assert_eq!(some.worked.partly, BTreeMap::from([("Weight".to_owned(), 2)]));
+    assert_eq!(
+        (says(&some.worked).as_str(), some.pages, some.left_out),
+        ("1.5", 4, LeftOut { empty: 1, unread: 1 })
+    );
+    assert_eq!(some.worked.partly, BTreeMap::from([("Weight".to_owned(), LeftOut { empty: 1, unread: 1 })]));
     assert_eq!(says(&sum(AddUp::Count, &["", "1"]).worked), "2");
     assert!(sum(AddUp::Count, &["", "1"]).worked.partly.is_empty(), "each page was counted");
     // Nothing sold is 0, and nobody knows the smallest of nothing.
@@ -360,7 +356,7 @@ fn the_values_of_many_pages_become_one() {
     let sums = BTreeMap::from([("a".to_owned(), sum(AddUp::Sum, &["5", ""]).worked)]);
     let left = formula.work_out(&has, &page("sold: 2"), &sums);
     assert_eq!(says(&left), "3");
-    assert_eq!(left.partly, BTreeMap::from([("Weight".to_owned(), 1)]));
+    assert_eq!(left.partly, BTreeMap::from([("Weight".to_owned(), LeftOut { empty: 1, unread: 0 })]));
 }
 
 #[test]
@@ -517,7 +513,7 @@ fn five_companies() {
         let mut formulas = BTreeMap::new();
         for (id, text) in company.formulas {
             let read = formula(text);
-            assert_eq!(read.unit_problem(property(id).unit.as_deref()), None, "{text}");
+            assert_eq!(read.unit_for(property(id).unit.as_deref()), Ok(property(id).unit.clone()), "{text}");
             assert_eq!(read.kind(), property(id).kind.unwrap(), "{text}");
             formulas.insert((*id).to_owned(), read);
         }
@@ -653,4 +649,186 @@ fn the_longest_formulas_end() {
     assert_eq!(gives(&deep, ""), "1");
     let halves = format!("1{}", "/3".repeat(400));
     assert_eq!(gives(&halves, ""), "the number is too long to reckon with");
+}
+
+/// Scenario: computed-values: Several people
+#[test]
+fn whoever_asks_never_approves_for_themselves() {
+    let is = |sign: &str, approved: &str, asked: &str| {
+        gives(&format!("Approved by {sign} Asked by"), &format!("approved: {approved}\nasked: {asked}"))
+    };
+    for (approved, asked, same, apart) in [
+        ("people/ana", "people/ben", "no", "yes"),
+        ("people/ana", "people/ana", "yes", "no"),
+        ("people/ana", "\"[[people/ana]]\"", "yes", "no"),
+        ("[people/ana, people/ben]", "[people/ben, people/ana]", "yes", "no"),
+        // Ana stands on both sides, so she would say yes to herself.
+        ("[people/ana, people/ben]", "people/ana", "no", "no"),
+        ("people/ana", "[people/ben, people/ana]", "no", "no"),
+        ("[people/ana, people/ben]", "[people/tom, people/ruta]", "no", "yes"),
+    ] {
+        assert_eq!(
+            [is("=", approved, asked), is("!=", approved, asked)],
+            [same, apart],
+            "{approved}, {asked}"
+        );
+    }
+    for (approved, asked, wanted) in [
+        ("", "people/ana", "Approved by is missing"),
+        ("[]", "people/ana", "Approved by is missing"),
+        ("people/ana", "", "Asked by is missing"),
+        ("\"[[]]\"", "people/ana", "Approved by cannot be read"),
+        ("Ana", "people/ana", "Approved by cannot be read"),
+        ("\"[[people/ana|Ana]]\"", "people/ana", "Approved by cannot be read"),
+        ("[people/ben, Ana]", "people/ana", "Approved by cannot be read"),
+    ] {
+        assert_eq!(
+            [is("=", approved, asked), is("!=", approved, asked)],
+            [wanted, wanted],
+            "{approved}, {asked}"
+        );
+    }
+}
+
+/// Scenario: computed-values: Thousands of pages
+#[test]
+fn an_average_margin_over_ten_thousand_sales() {
+    let has = all(json!([
+        {"id": "p", "name": "Price", "field": "price", "type": "number", "unit": "EUR"},
+        {"id": "c", "name": "Cost", "field": "cost", "type": "number", "unit": "EUR"}]));
+    let margin = Formula::read("(Price - Cost) / Price * 100", &has).unwrap();
+    let mut dice = Dice(0x5a1e);
+    // The same by hand in whole numbers: each margin with 18 places, half away from zero.
+    let (mut by_hand, places) = (0_i128, 10_i128.pow(18));
+    let mut rows = Vec::new();
+    for _ in 0..10_000 {
+        let price = i128::try_from(1 + dice.below(99_999)).unwrap();
+        let cost = i128::try_from(dice.below(120_000)).unwrap();
+        let front =
+            format!("price: {}.{:02}\ncost: {}.{:02}", price / 100, price % 100, cost / 100, cost % 100);
+        rows.push((margin.work_out(&has, &page(&front), &BTreeMap::new()), Some("%")));
+        let (over, sign) = ((price - cost).abs() * 100 * places, (price - cost).signum());
+        by_hand += sign * ((over * 2 + price) / (price * 2));
+    }
+    let sum = added(AddUp::Sum, "Margin", rows.iter().cloned());
+    assert_eq!(sum.worked.value, Ok(Got::Number(Exact::of(by_hand, places).unwrap())));
+    let average = added(AddUp::Average, "Margin", rows);
+    assert_eq!(average.worked.value, Ok(Got::Number(Exact::of(by_hand, places * 10_000).unwrap())));
+}
+
+/// Scenario: computed-values: A formula and the unit of its property
+#[test]
+fn percent_is_no_weight() {
+    for (text, wanted, is) in [
+        ("Stock * Germination / 100", Some("g"), Some("g")),
+        // Nobody chose one, so it is the one of the formula and never none.
+        ("Stock * Germination / 100", None, Some("g")),
+        ("Stock * Germination / 100", Some(" "), Some("g")),
+        ("Price / Price * 100", Some("%"), Some("%")),
+        ("Price / Price * 100", None, None),
+        ("Germination * 1", Some("%"), Some("%")),
+        ("2 + 3", Some("kg"), Some("kg")),
+        ("Price / Time", Some("EUR / hour"), Some("EUR / hour")),
+    ] {
+        assert_eq!(read(text).unit_for(wanted), Ok(is.map(str::to_owned)), "{text} in {wanted:?}");
+    }
+    for (text, wanted, says) in [
+        ("Stock * Germination / 100", "kg", "in g, and not in kg"),
+        ("Germination * 1", "kg", "in %, and not in kg"),
+        ("Stock * 1", "%", "in g, and not in %"),
+        ("Price / Price * 100", "kg", "nothing in this formula says kg"),
+        ("Pieces * 12", "g", "nothing in this formula says g"),
+        ("Next visit + 1", "g", "a day"),
+    ] {
+        let why = read(text).unit_for(Some(wanted)).unwrap_err();
+        assert!(why.contains(says), "{text}: {why}");
+    }
+}
+
+/// Scenario: computed-values: A time with its zone
+#[test]
+fn a_time_with_its_zone_is_read() {
+    let gives = |text: &str, begins: &str, ends: &str| {
+        gives(text, &format!("begins: {begins}\nends: {ends}\nvisit: 2026-02-06"))
+    };
+    let (minutes, zones) = ("minutes(Ends - Begins)", "one time says its zone and the other does not");
+    for (text, begins, ends, wanted) in [
+        (minutes, "2026-02-06T14:30:00Z", "2026-02-06T15:15:00Z", "45"),
+        (minutes, "2026-02-06 14:30+07:00", "2026-02-06T08:00Z", "30"),
+        (minutes, "2026-02-06T14:30:00", "2026-02-06 14:31", "1"),
+        (minutes, "2026-02-06 14:30", "2026-02-06T15:15:00Z", zones),
+        ("Ends > Begins", "2026-02-06 14:30", "2026-02-06T15:15:00Z", zones),
+        ("max(Ends, Begins)", "2026-02-06 14:30", "2026-02-06T15:15:00Z", zones),
+        // Its day is the one that is written there.
+        ("Begins = Next visit", "2026-02-06 02:30+07:00", "", "yes"),
+        ("Begins + 1", "2026-02-06 02:30+07:00", "", "2026-02-07 02:30+07:00"),
+        ("Begins + 1", "2026-02-06T02:30:00-03:30", "", "2026-02-07 02:30-03:30"),
+        ("Begins + 1", "2026-02-06T02:30:15Z", "", "2026-02-07 02:30:15Z"),
+        ("Begins + 1", "2026-02-06 02:30 maybe", "", "Begins cannot be read"),
+        ("Begins + 1", "2026-02-06 02:30+7", "", "Begins cannot be read"),
+        ("Begins + 1", "2026-02-06 02:30+99:00", "", "Begins cannot be read"),
+    ] {
+        assert_eq!(gives(text, begins, ends), wanted, "{text}: {begins}, {ends}");
+    }
+}
+
+/// Scenario: computed-values: Some pages say nothing
+#[test]
+fn a_value_that_cannot_be_read_is_not_a_missing_one() {
+    let rows = |all: &[&str]| all.iter().map(|text| (number(text), Some("g"))).collect::<Vec<_>>();
+    let long = format!("\"{}\"", "9".repeat(60));
+    let none = added(AddUp::Sum, "Weight", rows(&["", "many", &long]));
+    assert_eq!(says(&none.worked), "Weight cannot be read on 2 pages, and no other has it");
+    assert_eq!(none.left_out, LeftOut { empty: 1, unread: 2 });
+    let some = added(AddUp::Largest, "Weight", rows(&["", "many", "4"]));
+    assert_eq!(some.worked.partly, BTreeMap::from([("Weight".to_owned(), LeftOut { empty: 1, unread: 1 })]));
+}
+
+/// Scenario: computed-values: Thousands of pages
+#[test]
+fn a_sum_says_if_it_rounded_first() {
+    let part = |text: &str| (read(text).work_out(&[], &[], &BTreeMap::new()), None);
+    let sum = |texts: &[&str]| added(AddUp::Sum, "Part", texts.iter().map(|text| part(text))).worked;
+    let whole = sum(&["1 / 3", "1 / 3", "1 / 3"]);
+    assert!(whole.rounded);
+    assert_eq!(says(&whole), "1", "what people see is right in all its places");
+    assert!(!sum(&["1 / 8", "0.000000000000000001"]).rounded);
+    // The largest is only found, and nothing is added.
+    let largest = added(AddUp::Largest, "Part", ["1 / 3", "1 / 7"].map(part)).worked;
+    assert_eq!((largest.rounded, largest.value), (false, part("1 / 3").0.value));
+    // Whatever is worked out from it says so too.
+    let has = all(json!([{"id": "a", "name": "All", "field": "all", "type": "number"}]));
+    let twice = Formula::read("All * 2", &has).unwrap();
+    assert!(twice.work_out(&has, &[], &BTreeMap::from([("a".to_owned(), whole)])).rounded);
+}
+
+#[test]
+fn a_share_is_a_part_of_the_whole() {
+    assert_eq!(says(&share(&number("1"), &number("3"))), "33.3333333333");
+    assert_eq!(says(&share(&number("5"), &number("4"))), "125");
+    assert_eq!(says(&share(&number("5"), &number("0"))), "it would divide by zero");
+    assert_eq!(says(&share(&number("5"), &number(""))), "weight is missing");
+    for (one, two, same) in [
+        (Some("EUR/h"), Some("EUR / hour"), true),
+        (None, Some(""), true),
+        (Some("g"), Some("kg"), false),
+        (Some("g"), None, false),
+        (Some("%"), None, false),
+    ] {
+        assert_eq!(same_unit(one, two), same, "{one:?}, {two:?}");
+    }
+}
+
+#[test]
+fn a_day_has_its_week_and_its_month() {
+    for (text, groups) in [
+        ("2026-02-06", ["2026-02-06", "2026-02-02", "2026-02", "2026"]),
+        ("2026-02-02 00:00", ["2026-02-02", "2026-02-02", "2026-02", "2026"]),
+        ("2026-02-01 23:59", ["2026-02-01", "2026-01-26", "2026-02", "2026"]),
+        ("2027-01-01T01:00:00+07:00", ["2027-01-01", "2026-12-28", "2027-01", "2027"]),
+        ("1969-12-31", ["1969-12-31", "1969-12-29", "1969-12", "1969"]),
+    ] {
+        let day = Moment::read(text).unwrap();
+        assert_eq!([day.day(), day.week(), day.month(), day.year()], groups, "{text}");
+    }
 }

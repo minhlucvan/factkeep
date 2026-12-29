@@ -8,8 +8,10 @@ use super::exact::{Exact, Moment};
 use super::units::Unit;
 use crate::plain::short;
 
-/// The most signs of a formula.
-const LONGEST: usize = 1_000;
+/// The most values of a formula. A name counts once, so a formula that was taken is never too long with other names.
+const MOST_VALUES: usize = 500;
+/// The most signs, whatever they say.
+const LONGEST: usize = 100_000;
 /// How deep brackets, `if`, `not` and a minus may stand in each other.
 const DEEPEST: usize = 60;
 const KEPT: [&str; 8] = ["if", "then", "else", "and", "or", "not", "yes", "no"];
@@ -77,7 +79,7 @@ impl Gives {
         })
     }
 
-    fn word(&self) -> &'static str {
+    pub fn word(&self) -> &'static str {
         match self {
             Self::Number(_) => "a number",
             Self::Day { .. } => "a day",
@@ -185,13 +187,13 @@ pub(super) type Read = (Said, Gives, Vec<(Range<usize>, String)>);
 
 pub(super) fn read(text: &str, properties: &[Property]) -> Result<Read, String> {
     if text.chars().count() > LONGEST {
-        return Err(format!("a formula has at most {LONGEST} signs: make two properties of it"));
+        return Err(format!("a formula has at most {LONGEST} signs"));
     }
     let tokens = tokens(text)?;
     if tokens.is_empty() {
         return Err("the formula is empty".into());
     }
-    let mut reader = Reader { text, tokens, at: 0, deep: 0, properties, named: Vec::new() };
+    let mut reader = Reader { text, tokens, at: 0, deep: 0, values: 0, properties, named: Vec::new() };
     let (said, gives) = reader.any()?;
     if let Some(rest) = reader.next_words() {
         let help = if rest == ")" { "there is no bracket before it" } else { "a sign is missing before it" };
@@ -219,6 +221,7 @@ struct Reader<'a> {
     tokens: Vec<(Token, Range<usize>)>,
     at: usize,
     deep: usize,
+    values: usize,
     properties: &'a [Property],
     named: Vec<(Range<usize>, String)>,
 }
@@ -400,6 +403,10 @@ impl<'a> Reader<'a> {
         let Some((token, place)) = self.tokens.get(self.at).cloned() else {
             return Err("the formula ends where a value should follow".into());
         };
+        self.values += 1;
+        if self.values > MOST_VALUES {
+            return Err(format!("a formula has at most {MOST_VALUES} values: make two properties of it"));
+        }
         let words = &self.text[place.clone()];
         let inner = || words[1..words.len() - 1].trim();
         self.at += 1;

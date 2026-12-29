@@ -51,6 +51,16 @@ impl Unit {
         }
     }
 
+    fn is_percent(&self) -> bool {
+        self.0.as_ref().is_some_and(|all| all.len() == 1 && all.get("%") == Some(&1))
+    }
+
+    /// Whether a number in this unit can stand where the other is wanted. A part of something, such as EUR by EUR, can be
+    /// given in percent, and nothing else is ever another unit.
+    pub fn suits(&self, wanted: &Self) -> bool {
+        self.is_any() || self == wanted || (self.is_none() && wanted.is_percent())
+    }
+
     /// A percent is a part of something, and that something keeps its unit.
     pub fn without_percent(&self) -> Self {
         let mut all = self.0.clone();

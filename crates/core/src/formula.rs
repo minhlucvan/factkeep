@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
 
-use factkeep_contract::{AddUp, FieldKind, Property};
+use factkeep_contract::{AddUp, FieldKind, Key, Property};
 
 use crate::collections::words;
 use crate::fields::{Field, FieldValue, Said as Stands, said_of};
@@ -66,6 +66,10 @@ pub enum Lack {
     Circle(String),
     /// Of all these pages none has a value.
     Nobody(String),
+    /// Of all these pages none has a value, and on so many something stands that cannot be read.
+    NobodyReadable(String, usize),
+    /// Only one of two times says its zone.
+    Zones,
     /// These units cannot be added.
     Units(BTreeSet<String>),
     /// Only numbers have a sum and an average.
@@ -90,6 +94,13 @@ impl fmt::Display for Lack {
             Self::Gone(name) => write!(f, "{} was taken off", short(name)),
             Self::Circle(name) => write!(f, "{} goes in a circle", short(name)),
             Self::Nobody(name) => write!(f, "no page has {}", short(name)),
+            Self::NobodyReadable(name, 1) => {
+                write!(f, "{} cannot be read on 1 page, and no other has it", short(name))
+            }
+            Self::NobodyReadable(name, pages) => {
+                write!(f, "{} cannot be read on {pages} pages, and no other has it", short(name))
+            }
+            Self::Zones => f.write_str("one time says its zone and the other does not"),
             Self::Units(all) => {
                 let all: Vec<_> = all.iter().map(|one| short(one)).collect();
                 write!(
@@ -113,14 +124,26 @@ impl fmt::Display for Lack {
 pub struct Worked {
     /// The value, or why there is none.
     pub value: Result<Got, BTreeSet<Lack>>,
-    /// The properties that a sum within it did not find on so many pages. The value is right for all others, and whoever
-    /// shows it says so.
-    pub partly: BTreeMap<String, usize>,
+    /// The properties that a sum within it left out on some pages. The value is right for all others, and whoever shows it
+    /// says so.
+    pub partly: BTreeMap<String, LeftOut>,
+    /// Whether a value within it had no end, such as a third, and got [`Exact::ADDED_PLACES`] places before it was added
+    /// to others. Whoever shows it can say so.
+    pub rounded: bool,
+}
+
+/// The pages that a sum left out, because nothing could be added.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LeftOut {
+    /// On so many nothing stands there.
+    pub empty: usize,
+    /// On so many something stands there, and it cannot be read or is too long.
+    pub unread: usize,
 }
 
 impl Worked {
     fn new(value: Result<Got, Lack>) -> Self {
-        Self { value: value.map_err(|lack| BTreeSet::from([lack])), partly: BTreeMap::new() }
+        Self { value: value.map_err(|lack| BTreeSet::from([lack])), partly: BTreeMap::new(), rounded: false }
     }
 
     fn lacks(lack: Lack) -> Self {
@@ -132,8 +155,9 @@ impl Worked {
         for (name, pages) in parts.iter().flat_map(|part| &part.partly) {
             // The same sum can stand in two parts of a formula.
             let known = self.partly.entry(name.clone()).or_default();
-            *known = (*known).max(*pages);
+            *known = LeftOut { empty: known.empty.max(pages.empty), unread: known.unread.max(pages.unread) };
         }
+        self.rounded |= parts.iter().any(|part| part.rounded);
         self
     }
 }
@@ -162,11 +186,11 @@ pub fn written(property: &Property, fields: &[Field]) -> Worked {
             _ => None,
         },
         FieldKind::Who => {
-            let bare = |word: &str| {
-                let link = word.strip_prefix("[[").and_then(|word| word.strip_suffix("]]"));
-                link.unwrap_or(word).trim().to_owned()
-            };
-            Some(Got::People(words(held).into_iter().map(bare).collect()))
+            // One that nobody can be sure of keeps the others from being compared: it could be anybody.
+            let is_sure = words(held).into_iter().all(|word| is_somebody(word.trim()));
+            is_sure.then(|| {
+                Got::People(words(held).into_iter().map(|word| led_to(word.trim()).into()).collect())
+            })
         }
         FieldKind::Words
         | FieldKind::Choice
@@ -179,6 +203,16 @@ pub fn written(property: &Property, fields: &[Field]) -> Worked {
         }
     };
     Worked::new(got.ok_or_else(|| Lack::Unreadable(name())))
+}
+
+/// The person or agent behind a link, or the word itself.
+fn led_to(word: &str) -> &str {
+    word.strip_prefix("[[").and_then(|word| word.strip_suffix("]]")).unwrap_or(word)
+}
+
+fn is_somebody(word: &str) -> bool {
+    let key = led_to(word);
+    ["people/", "agents/"].iter().any(|place| key.starts_with(place)) && Key::parse(key).is_ok()
 }
 
 /// A formula that can be worked out.
@@ -222,18 +256,28 @@ impl Formula {
         if let Gives::Number(unit) = &self.gives { unit.shown() } else { None }
     }
 
-    /// Why its property cannot have this unit, or nothing. A formula without any unit takes the one of its property.
-    #[must_use]
-    pub fn unit_problem(&self, wanted: Option<&str>) -> Option<String> {
-        let wanted = wanted.map(str::trim).filter(|unit| !unit.is_empty())?;
-        let Gives::Number(unit) = &self.gives else {
-            return Some(format!("only a number has a unit, and this formula gives {}", self.kind().word()));
+    /// The unit that its property has: the wanted one, or that of the formula if nobody chose one.
+    ///
+    /// # Errors
+    ///
+    /// Says which unit the formula gives, if that is not the wanted one. Else 90 % could stand there as 90 kg.
+    pub fn unit_for(&self, wanted: Option<&str>) -> Result<Option<String>, String> {
+        let Some(wanted) = wanted.map(str::trim).filter(|unit| !unit.is_empty()) else {
+            return Ok(self.unit());
         };
-        let has = unit.without_percent();
-        let is_right = has.is_any() || has.is_none() || has == Unit::read(Some(wanted)).without_percent();
-        (!is_right).then(|| {
-            let (has, wanted) = (short(&unit.called()), short(wanted));
-            format!("this formula gives a number in {has}, and not in {wanted}: nothing turns one unit into another")
+        let Gives::Number(unit) = &self.gives else {
+            return Err(format!("only a number has a unit, and this formula gives {}", self.gives.word()));
+        };
+        if unit.suits(&Unit::read(Some(wanted))) {
+            return Ok(Some(wanted.to_owned()));
+        }
+        let (has, wanted) = (short(&unit.called()), short(wanted));
+        Err(if unit.is_none() {
+            format!("nothing in this formula says {wanted}: give the property that is in {wanted} its unit")
+        } else {
+            format!(
+                "this formula gives a number in {has}, and not in {wanted}: nothing turns one unit into another"
+            )
         })
     }
 
@@ -351,8 +395,8 @@ pub struct Added {
     pub worked: Worked,
     /// How many pages there were.
     pub pages: usize,
-    /// How many of them have no value that can be read.
-    pub without: usize,
+    /// How many of them were left out, because nothing could be added.
+    pub left_out: LeftOut,
 }
 
 /// Makes one value of many. `name` is what people call the property that is added up, and each row has its value and its
@@ -362,42 +406,61 @@ pub struct Added {
 /// apart for each set of them.
 ///
 /// Over no pages a sum is 0. Over pages of which none has a value it is empty, and if only some have one it says so in
-/// `partly`. Two units are never added.
+/// `partly`. Two units are never added. A value without an end gets [`Exact::ADDED_PLACES`] places first, and `rounded`
+/// says so.
 #[must_use]
 pub fn added<'a>(how: AddUp, name: &str, rows: impl IntoIterator<Item = (Worked, Option<&'a str>)>) -> Added {
-    let (mut pages, mut without) = (0, 0);
+    let (mut pages, mut left_out) = (0, LeftOut::default());
     let (mut best, mut units, mut lack): (Option<Got>, Vec<Unit>, _) = (None, Vec::new(), None);
-    let mut partly = BTreeMap::new();
+    let (mut partly, mut rounded) = (BTreeMap::<String, LeftOut>::new(), false);
     for (row, unit) in rows {
         pages += 1;
         for (name, more) in row.partly {
-            *partly.entry(name).or_insert(0) += more;
+            let all = partly.entry(name).or_default();
+            *all = LeftOut { empty: all.empty + more.empty, unread: all.unread + more.unread };
         }
-        let Ok(got) = row.value else {
-            without += 1;
-            continue;
+        let mut got = match row.value {
+            Ok(got) => got,
+            Err(lacks) => {
+                let is_empty =
+                    |lack: &Lack| matches!(lack, Lack::Missing(_) | Lack::Nobody(_) | Lack::Gone(_));
+                let count =
+                    if lacks.iter().all(is_empty) { &mut left_out.empty } else { &mut left_out.unread };
+                *count += 1;
+                continue;
+            }
         };
         if how == AddUp::Count {
             continue;
         }
+        rounded |= row.rounded;
         let unit = Unit::read(unit);
         if !units.contains(&unit) {
             units.push(unit);
+        }
+        if let (AddUp::Sum | AddUp::Average, Got::Number(number)) = (how, &mut got) {
+            match number.to_add() {
+                Some((to_add, is_other)) => {
+                    *number = to_add;
+                    rounded |= is_other;
+                }
+                None => lack = lack.or(Some(Lack::TooLong)),
+            }
         }
         match joined(how, best.as_ref(), got) {
             Ok(got) => best = Some(got),
             Err(why) => lack = lack.or(Some(why)),
         }
     }
-    let with = pages - without;
-    let nobody = || Lack::Nobody(name.into());
+    let with = pages - left_out.empty - left_out.unread;
     let number = |number: Option<Exact>| number.map(Got::Number).ok_or(Lack::TooLong);
     let value = match (how, best) {
         (AddUp::Count, _) => number(Exact::whole(pages)),
         _ if units.len() > 1 => Err(Lack::Units(units.iter().map(Unit::called).collect())),
         _ if lack.is_some() => Err(lack.unwrap_or(Lack::NoNumbers)),
         (AddUp::Sum, None) if pages == 0 => number(Exact::whole(0)),
-        (_, None) => Err(nobody()),
+        (_, None) if left_out.unread > 0 => Err(Lack::NobodyReadable(name.into(), left_out.unread)),
+        (_, None) => Err(Lack::Nobody(name.into())),
         (AddUp::Average, Some(Got::Number(sum))) => {
             number(Exact::whole(with).and_then(|with| sum.over(with)))
         }
@@ -405,10 +468,26 @@ pub fn added<'a>(how: AddUp, name: &str, rows: impl IntoIterator<Item = (Worked,
     };
     if how == AddUp::Count {
         partly.clear();
-    } else if without > 0 && value.is_ok() {
-        *partly.entry(name.to_owned()).or_insert(0) += without;
+    } else if left_out != LeftOut::default() && value.is_ok() {
+        let all = partly.entry(name.to_owned()).or_default();
+        *all = LeftOut { empty: all.empty + left_out.empty, unread: all.unread + left_out.unread };
     }
-    Added { worked: Worked { partly, ..Worked::new(value) }, pages, without }
+    Added { worked: Worked { partly, rounded, ..Worked::new(value) }, pages, left_out }
+}
+
+/// How much of a whole a part of it is, in percent. Give two values in one unit, such as the sum of a group and of all.
+#[must_use]
+pub fn share(part: &Worked, whole: &Worked) -> Worked {
+    both(part, whole, |part, whole| {
+        let part = reckoned(part, Sign::Over, whole)?;
+        reckoned(&part, Sign::Times, &Got::Number(Exact::whole(100).ok_or(Lack::TooLong)?))
+    })
+}
+
+/// Whether two units are the same, as every formula reads them: `EUR/h` and `EUR / hour` are. Without one, both have none.
+#[must_use]
+pub fn same_unit(one: Option<&str>, two: Option<&str>) -> bool {
+    Unit::read(one) == Unit::read(two)
 }
 
 fn joined(how: AddUp, best: Option<&Got>, got: Got) -> Result<Got, Lack> {
@@ -423,7 +502,7 @@ fn joined(how: AddUp, best: Option<&Got>, got: Got) -> Result<Got, Lack> {
     }
     let order = match (best, &got) {
         (None, Got::Number(_) | Got::Day(_)) => return Ok(got),
-        (Some(best), _) => place(best, &got),
+        (Some(best), _) => Some(place(best, &got)?),
         (None, _) => None,
     };
     let is_better = match how {
@@ -437,11 +516,11 @@ fn joined(how: AddUp, best: Option<&Got>, got: Got) -> Result<Got, Lack> {
 }
 
 /// The order of two values among many.
-fn place(one: &Got, two: &Got) -> Option<Ordering> {
+fn place(one: &Got, two: &Got) -> Result<Ordering, Lack> {
     match (one, two) {
-        (Got::Number(one), Got::Number(two)) => Some(one.cmp(two)),
-        (Got::Day(one), Got::Day(two)) => Some(one.place().cmp(&two.place())),
-        _ => None,
+        (Got::Number(one), Got::Number(two)) => Ok(one.cmp(two)),
+        (Got::Day(one), Got::Day(two)) => one.place(*two).ok_or(Lack::Zones),
+        _ => Err(Lack::NoNumbers),
     }
 }
 
@@ -499,7 +578,7 @@ impl Page<'_> {
                 for next in all {
                     best = both(&best, &next, |one, two| {
                         let wanted = if *is_largest { Ordering::Less } else { Ordering::Greater };
-                        let order = place(one, two).ok_or(Lack::NoNumbers)?;
+                        let order = place(one, two)?;
                         Ok(if order == wanted { two.clone() } else { one.clone() })
                     });
                 }
@@ -535,7 +614,7 @@ fn both(one: &Worked, two: &Worked, done: impl FnOnce(&Got, &Got) -> Result<Got,
         (Ok(one), Ok(two)) => Worked::new(done(one, two)),
         (one, two) => {
             let lacks = [one, two].into_iter().filter_map(|side| side.as_ref().err()).flatten();
-            Worked { value: Err(lacks.cloned().collect()), partly: BTreeMap::new() }
+            Worked { value: Err(lacks.cloned().collect()), partly: BTreeMap::new(), rounded: false }
         }
     };
     made.with(&[one, two])
@@ -562,9 +641,14 @@ fn reckoned(one: &Got, sign: Sign, two: &Got) -> Result<Got, Lack> {
             });
         }
         (Got::Day(one), Got::Day(two)) if sign == Sign::Minus => {
-            return one.days_since(*two).map(Got::Number).ok_or(Lack::TooLong);
+            return one.days_since(*two).ok_or(Lack::Zones)?.map(Got::Number).ok_or(Lack::TooLong);
         }
-        (Got::Day(one), Got::Day(two)) => one.against(*two),
+        (Got::Day(one), Got::Day(two)) => one.against(*two).ok_or(Lack::Zones)?,
+        // Of people, "not the same" means that nobody stands on both sides. Else one of two could approve what they asked
+        // for themselves.
+        (Got::People(one), Got::People(two)) if sign == Sign::IsNot => {
+            return Ok(Got::YesNo(one.is_disjoint(two)));
+        }
         // Of all else it is only asked whether it is the same.
         (one, two) if one == two => Ordering::Equal,
         _ => Ordering::Less,
