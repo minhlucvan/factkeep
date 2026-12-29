@@ -292,6 +292,26 @@ $ pnpm exec vitest run
 
 Tried with a real mouse and keys in the built app, with an invented refusal in the shape of `make-kinds-of-pages`: 960 refused, closed, a press elsewhere (nothing was sent), 96 saved (the words were gone), 500 left with a press elsewhere (refused, and the keyboard was back in the box), Escape. No walk ran on this.
 
+### Several links in a property, and "a new page" in Today
+
+Red first:
+
+```text
+$ pnpm exec vitest run app/today/going app/page/kind
+ FAIL  app/page/kind.test.tsx > each of several links stands in one piece, with the comma behind it
+ FAIL  app/today/going.test.ts > only what was not there before is a new page
+Expected: "changed"
+Received: "a new page"
+      Tests  2 failed | 25 passed (27)
+
+$ pnpm exec vitest run
+      Tests  835 passed (835)
+```
+
+- Each link and each comma was a box of its own in one row, so all were squeezed side by side. Measured in the built app with four invented links, at 1360, 1000 and 390 pixels and beside a table: no name of the four is on two lines. A word longer than the line is still cut.
+- `before` in the answer of `/v1/today/one` is the approved version, and not the earlier one. The version says whether there is an earlier one, and `place` that it is a draft. Only the tests looked at the words in Today, and no walk ran.
+- Not told apart: a page written anew at an address that another page left goes on with the numbers of that one, so it is called "changed".
+
 ## Not run
 
 - `cargo xtask verify` as a whole. Its parts ran one by one, as above. It cannot pass before the join has the built app and `docs/openapi.json`.

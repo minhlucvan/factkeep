@@ -314,23 +314,31 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
 /** Whoever only reads presses the value itself. */
 function Leads({ all }: { all: readonly Lead[] }) {
   const { link } = useGoing();
-  return all.map(({ name, to, isOutside }, at) => {
-    const { href, onOpen } = link(to);
-    return (
-      <Fragment key={to}>
-        {at > 0 && ", "}
-        {isOutside ? (
-          <a href={to} target="_blank" rel="noopener noreferrer">
-            {name}
-          </a>
-        ) : (
-          <a href={href} onClick={onOpen}>
-            <bdi>{name}</bdi>
-          </a>
-        )}
-      </Fragment>
-    );
-  });
+  return (
+    <span className="leads">
+      {all.map(({ name, to, isOutside }, at) => {
+        const { href, onOpen } = link(to);
+        // The space stands between two of them, so that a line ends there and not within a name.
+        return (
+          <Fragment key={to}>
+            {at > 0 && " "}
+            <span>
+              {isOutside ? (
+                <a href={to} target="_blank" rel="noopener noreferrer">
+                  {name}
+                </a>
+              ) : (
+                <a href={href} onClick={onOpen}>
+                  <bdi>{name}</bdi>
+                </a>
+              )}
+              {at < all.length - 1 && ","}
+            </span>
+          </Fragment>
+        );
+      })}
+    </span>
+  );
 }
 
 /** The row of a property that has no name yet. Enter makes it, and Escape leaves it. */
