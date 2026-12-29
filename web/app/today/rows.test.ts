@@ -26,6 +26,13 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ by: null })[1]).toBe("Someone changed it after a yes");
 });
 
+test("a check that waits says what it asks, and leads to its kind", () => {
+  const one: NeedsYes = { kind: "check", key: "types/seed/collection.views", version: 3, title: "Seed", by: "agents/sorter", at, checks: ["A harvest comes after the sowing."] };
+  const row = yesRow(one, ME);
+  expect([row.name, ...row.says, row.to]).toEqual(["Seed", "sorter wrote a check: “A harvest comes after the sowing.”", "/pages/types/seed"]);
+  expect(yesRow({ ...one, checks: ["One.", "Two."] }, ME).says).toEqual(["sorter wrote 2 checks: “One.”, “Two.”"]);
+});
+
 test("what a mandate did and left says so", () => {
   const stopped: NeedsYes = { kind: "stopped", key: "shop/market/tea", version: 3, title: "tea", by: "agents/reader", at, why: "it moved by 40 percent, and 20 percent is the limit" };
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);

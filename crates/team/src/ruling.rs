@@ -14,13 +14,14 @@ use factkeep_app::{
     yeses_of_kind,
 };
 use factkeep_contract::{
-    Artifact, At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes,
-    Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom, Write, is_type, place_of_views,
-    views_of,
+    Artifact, At, Collection, CommitId, Dependency, Expected, Input, Key, KindCheck, Mark, Marks, Page,
+    Property, Record, RuleYes, Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom,
+    Write, is_type, place_of_views, views_of,
 };
 use factkeep_core::{
-    ApprovedCheck, Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of,
-    fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
+    ApprovedCheck, Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, checks_that_count,
+    counting, day_of, fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop,
+    visible,
 };
 use serde_json::{Value, json};
 
@@ -29,7 +30,7 @@ use crate::asking::{Origin, event_reason, is_agent};
 use crate::error::Moved;
 use crate::index::is_below;
 use crate::mandates::name_in_words;
-use crate::shapes::{ApproveRule, KindsActed, NewTask, Role, Who};
+use crate::shapes::{ApproveRule, KindsActed, NeedsYes, NewTask, Role, Wants, Who};
 use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::triggering::{BEHIND, TOLD, approves, decided};
 
@@ -65,6 +66,48 @@ impl Kept {
         let at = if is_older { yes.at } else { first.recorded_at };
         let after = if is_older { mark.upto } else { first.commit.max(mark.upto) };
         Some((sentence, Since { at: at.max(yes.at), after }))
+    }
+
+    /// The version in which this check became what it is now, with all that it asks.
+    fn written(&self, id: &str) -> Option<&Record> {
+        let now = &self.newest()?.1;
+        let is_same = |then: &Collection| checks_that_count(now, Some(then)).iter().any(|one| one.id == id);
+        let run = self.versions.iter().rev().take_while(|(_, then)| is_same(then));
+        run.last().map(|(record, _)| record)
+    }
+
+    /// The checks that wait for a yes, as one line of what waits for a person.
+    fn asks(&self, approved: &BTreeMap<String, Collection>) -> Option<NeedsYes> {
+        let (newest, now) = self.newest()?;
+        let stands = checks_now(now, approved);
+        let counts = |check: &KindCheck| {
+            let is_it = |one: &ApprovedCheck| match one {
+                ApprovedCheck::Holds(held) => held.is_newest && held.check.id == check.id,
+                ApprovedCheck::Rests { .. } => false,
+            };
+            stands.iter().any(is_it)
+        };
+        let waiting: Vec<&KindCheck> = now.kind.checks.iter().filter(|check| !counts(check)).collect();
+        let written: Vec<&Record> = waiting.iter().filter_map(|check| self.written(&check.id)).collect();
+        let oldest = written.iter().min_by_key(|record| record.version)?;
+        let latest = written.iter().map(|record| record.version).max()?;
+        let by = |record: &Record| record.by.agent.clone().or_else(|| record.by.person.clone());
+        // Nobody wrote all of them, if two did.
+        let is_of_one = written.iter().all(|record| by(record) == by(oldest));
+        Some(NeedsYes {
+            kind: Wants::Check,
+            // Another change of the kind is nothing new to whoever put these aside.
+            what: Dependency::new(newest.key.clone(), latest),
+            title: self.name.clone(),
+            by: by(oldest).filter(|_| is_of_one),
+            at: oldest.recorded_at,
+            task: None,
+            place: None,
+            folder: None,
+            trashed: false,
+            why: None,
+            checks: waiting.iter().map(|check| check.words.clone()).collect(),
+        })
     }
 }
 
@@ -235,6 +278,23 @@ impl<S: Store> Team<S> {
             let ids = marks.0.iter().filter(|(id, mark)| counts(id, mark));
             let ids = ids.map(|(id, mark)| (id.clone(), mark.last.last().cloned()));
             all.insert(kind.clone(), ids.collect());
+        }
+        Ok(all)
+    }
+
+    /// The kinds with checks that wait for a yes, by where they are kept.
+    pub(crate) async fn checks_that_ask(&self) -> Result<BTreeMap<Key, NeedsYes>, Error> {
+        let kinds: BTreeSet<Key> = self.index().kinds().iter().map(|kind| views_of(Some(kind))).collect();
+        let mut all = BTreeMap::new();
+        for (at, record) in self.newest(kinds).await? {
+            // Few kinds have any, and only for those the versions are read.
+            let has_some = Collection::read(&record.fact)
+                .and_then(Result::ok)
+                .is_some_and(|one| !one.kind.checks.is_empty());
+            let Some(kind) = place_of_views(&at).filter(|_| has_some) else { continue };
+            let Some(kept) = self.kind(&kind).await? else { continue };
+            let asks = kept.asks(&approved_checks(self.store(), &kind).await?);
+            all.extend(asks.map(|one| (at, one)));
         }
         Ok(all)
     }

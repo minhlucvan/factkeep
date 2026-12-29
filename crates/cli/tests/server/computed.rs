@@ -273,6 +273,76 @@ fn a_table_is_sorted_and_filtered_by_what_is_worked_out() {
     assert_eq!(rows(view(more)), ["ash", "corn"]);
 }
 
+/// Scenario: computed-values: A check waits in Today
+#[test]
+fn a_check_waits_in_today_until_a_yes() {
+    let all = World::new();
+    let kim = all.folder.key("acme", "people/kim", "work").1;
+    let eve = all.folder.key("beta", "people/eve", "approve").1;
+    let day = |who: &str| look(&all.server, who, "today").is(200).json();
+    let waits = |who: &str| -> Vec<Value> {
+        let day = day(who);
+        let found = day["yes"]["list"].as_array().cloned().unwrap_or_default();
+        found.into_iter().filter(|one| one["kind"] == "check").collect()
+    };
+    let total = || day(&all.ana)["yes"]["total"].as_u64().unwrap();
+    let before = total();
+    assert_eq!(waits(&all.ana), Vec::<Value>::new());
+
+    let says = "A harvest comes after the sowing.";
+    let now = all.does(&all.agent, &json!({"check": {"words": says, "holds": "Harvest > Sown"}}));
+    let now = now.is(200).json()["kind"].clone();
+    let id = now["checks"][0]["id"].clone();
+    // Something else of the kind changes. It is still the agent who wrote the check.
+    all.does(&all.ana, &json!({"at": [3, 4]})).is(200);
+    let found = waits(&all.ana);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let one = &found[0];
+    assert_eq!((&one["title"], &one["by"]), (&json!("Seed"), &json!("agents/sorter")), "{one}");
+    assert_eq!(one["checks"], json!([says]));
+    assert_eq!(one["key"], format!("{SEED}/collection.views"));
+    assert_eq!(total(), before + 1);
+    // Only who may say yes is asked, and nobody of another space hears of it.
+    assert_eq!(waits(&kim), Vec::<Value>::new());
+    assert_eq!(waits(&eve), Vec::<Value>::new());
+
+    let approve = || {
+        let ask = json!({"key": SEED, "saw": all.kind(SEED)["saw"], "id": id});
+        act(&all.server, &all.ana, "kind.approve_check", &ask)
+    };
+    approve().is(200);
+    assert_eq!((waits(&all.ana), total()), (Vec::new(), before));
+
+    // A changed one waits again, until it is as it was.
+    let change = |holds: &str| json!({"check": {"id": id, "words": says, "holds": holds}});
+    all.does(&kim, &change("Harvest >= Sown")).is(200);
+    assert_eq!(waits(&all.ana)[0]["by"], "people/kim");
+    all.does(&kim, &change("Harvest > Sown")).is(200);
+    assert_eq!(waits(&all.ana), Vec::<Value>::new());
+
+    // It can always be worked out: nobody takes away what it asks.
+    all.does(&kim, &change("Harvest >= Sown")).is(200);
+    all.change(&all.ana, SEED, &json!({"remove": {"property": "t"}})).refused(400, "invalid");
+    // Two that two people wrote are one line, and nobody is named for both.
+    let other = json!({"check": {"words": "Some is there.", "holds": "Stock > 0"}});
+    let now = all.does(&all.agent, &other).is(200).json()["kind"].clone();
+    let found = waits(&all.ana);
+    assert_eq!((found.len(), &found[0]["by"]), (1, &Value::Null), "{found:?}");
+    assert_eq!(found[0]["checks"], json!([says, "Some is there."]));
+    // Put aside for now, it stays so when something else of the kind changes.
+    let ask = json!({"key": found[0]["key"], "version": found[0]["version"], "until": "2999-01-04"});
+    act(&all.server, &all.ana, "today.later", &ask).is(200);
+    all.does(&all.ana, &json!({"at": [5, 6]})).is(200);
+    assert_eq!((waits(&all.ana), total()), (Vec::new(), before));
+    // Who asks what a yes would change is told where to say it.
+    let help = look(&all.server, &all.ana, &format!("today/one?key={SEED}/collection.views"));
+    help.refused(400, "invalid");
+    assert!(help.text().contains("on the page of the kind"), "{}", help.text());
+    all.does(&all.ana, &json!({"take_check": {"id": now["checks"][1]["id"]}})).is(200);
+    all.does(&all.ana, &json!({"take_check": {"id": id}})).is(200);
+    assert_eq!(waits(&all.ana), Vec::<Value>::new());
+}
+
 /// What a sum over 10,000 pages costs, and one save in a kind with three approved checks and a long history.
 #[test]
 #[ignore = "it only measures, and takes minutes"]
@@ -314,6 +384,9 @@ fn worked_out_among_10000_pages() {
         });
         measure(&format!("{when}: the table of 100 seeds"), &|_| {
             drop(look(&all.server, &all.ana, "rows?in=seeds").is(200));
+        });
+        measure(&format!("{when}: Today"), &|_| {
+            drop(look(&all.server, &all.ana, "today").is(200));
         });
         measure(&format!("{when}: save a seed"), &|_| {
             many.set(many.get() + 1);

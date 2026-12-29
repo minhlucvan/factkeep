@@ -60,7 +60,8 @@ export const kindName = (name: string): string => name || "New kind";
 
 /** What a person must know of an approved check that rests or was changed after its yes, in one line. */
 export function changedCheck({ words, says, stands, meanwhile, rests }: KindCheckShown): string | undefined {
-  if (rests) return `The check “${rests.words}” does nothing now, because ${rests.misses} is gone or was changed.`;
-  if (stands !== "waits" || !meanwhile) return undefined;
-  return `“${words}” was changed to ${says}, and waits for a yes. Until then the approved one holds: ${meanwhile.says}.`;
+  const old = rests && `The check “${rests.words}” does nothing now, because ${rests.misses} is gone or was changed.`;
+  if (stands !== "waits") return old;
+  if (meanwhile) return `“${words}” was changed to ${says}, and waits for a yes. Until then the approved one holds: ${meanwhile.says}.`;
+  return [`“${words}” waits for a yes: ${says}. Until then it keeps nobody from writing.`, old].filter(Boolean).join(" ");
 }

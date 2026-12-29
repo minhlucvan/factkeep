@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
-use factkeep_contract::{CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
+use factkeep_contract::{
+    CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable, place_of_views,
+};
 use factkeep_team::shapes::{
     Aside, BoardAsk, BoardLine, BriefShown, ChangedFact, JournalAsk, JournalEntry, KindList, Line,
     MandateDay, Mentioned, NeedsYes, News, Sampled, Stage, TaskIs, Under, WaitsForMe,
@@ -380,7 +382,10 @@ fn only<T: Clone>(all: &BTreeMap<Key, T>, keys: BTreeSet<Key>) -> BTreeMap<Key, 
 
 /// Something that stands in a list with its title. A draft stands in no list, but the page that it changes does.
 fn needs_yes(one: &NeedsYes) -> About {
-    let looks = [Some(&one.what.key), one.place.as_ref()].into_iter().flatten().cloned().collect();
+    // A check has the look of its kind.
+    let kind = place_of_views(&one.what.key);
+    let looks = [Some(&one.what.key), one.place.as_ref(), kind.as_ref()].into_iter().flatten();
+    let looks = looks.cloned().collect();
     About { looks, ..About::default() }
 }
 

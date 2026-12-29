@@ -199,6 +199,7 @@ impl Index {
                 folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
                 trashed: self.is_trashed(key),
                 why: ruled.ruling.stopped.as_ref().map(|stopped| stopped.why.clone()),
+                checks: Vec::new(),
             })
         };
         stopped.filter_map(one).collect()

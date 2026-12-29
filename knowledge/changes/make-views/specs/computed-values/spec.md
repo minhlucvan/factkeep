@@ -141,6 +141,12 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 - **WHEN** an agent adds a check
 - **THEN** it keeps nobody from writing until a person says yes
 
+#### Scenario: A check waits in Today
+- **GIVEN** an agent added a check, or somebody changed an approved one
+- **WHEN** a person who may approve looks at Today
+- **THEN** the check is counted among what waits, with who wrote it and what it says, and leads to the page of its kind, where one press says yes, or takes away one that nobody approved
+- **AND** it is gone from Today after the yes, or when the check is taken away or is again as it was approved. Whoever may not approve does not see it there
+
 #### Scenario: A yes stays with its kind
 - **GIVEN** a kind with an approved check that went to another address, by whatever program
 - **WHEN** another kind begins at the address that was left, with a check that has the same id and the same words

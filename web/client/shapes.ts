@@ -459,7 +459,7 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
 /** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check"; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };

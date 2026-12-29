@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use super::day::picture;
 use super::frame::Tab;
 use super::parts::{READ, sized};
 use super::reading::document;
@@ -218,6 +219,51 @@ fn a_rule_waits_on_its_kind_until_a_person_says_yes() {
     presses(&mut tab, "Yes, do this");
     tab.until(&format!("{says}.includes('Works: ') && document.querySelector('.kind [role=switch]')"));
     assert_eq!(tab.run(&format!("{}?.textContent ?? 'gone'", button("Yes, do this"))), "gone");
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
+/// Scenario: computed-values: A check waits in Today
+#[test]
+#[ignore = "it needs a browser"]
+fn a_check_waits_in_today_and_gets_its_yes_on_its_kind() {
+    let (mut tab, address) = a_garden();
+    let agent = tab.door.folder().key(&address, "agents/sorter", "work").1;
+    let says = "Seed that is here was tested.";
+    let what = json!({"check": {"words": says, "holds": "not empty(Germination)"}});
+    tab.post_as(&agent, "/v1/do/kind.change", &json!({"key": "types/seed", "saw": 1, "what": what}));
+
+    for width in [1200, 375] {
+        sized(&mut tab.browser, width, 900);
+        tab.go("/", "document.querySelector('[aria-label=\"What waits for you\"] li')");
+        let row = "document.querySelector('[aria-label=\"What waits for you\"]').innerText";
+        tab.until(&format!("{row}.includes('Seed') && {row}.includes('sorter wrote a check: “{says}”')"));
+        assert_eq!(tab.run(READ)["wrong"], json!([]), "Today at {width}");
+        picture(&mut tab, &format!("check-today-{width}"));
+    }
+    // It is read and decided on the page of the kind, where the formula stands.
+    tab.run(
+        "[...document.querySelectorAll('a.button')].find((it) => it.textContent === 'Look at it').click()",
+    );
+    let open = "[...document.querySelectorAll('.review-answers a')].find((it) => it.textContent === 'Open')";
+    tab.until(open);
+    assert_eq!(tab.run(&format!("{}?.textContent ?? 'none'", button("Approve"))), "none");
+    tab.run(&format!("{open}.click()"));
+    let line = "document.querySelector('.kind').innerText";
+    tab.until(&format!("document.querySelector('.kind') && {line}.includes('“{says}” waits for a yes: ')"));
+    for width in [375, 1200] {
+        sized(&mut tab.browser, width, 900);
+        assert_eq!(tab.run(READ)["wrong"], json!([]), "the kind at {width}");
+        picture(&mut tab, &format!("check-kind-{width}"));
+    }
+    // Nobody approved it, so one press takes it away, and there is a way back.
+    presses(&mut tab, &format!("Take away: {says}"));
+    tab.until(&format!("!{line}.includes('waits for a yes')"));
+    presses(&mut tab, "Undo");
+    tab.until(&format!("{line}.includes('waits for a yes: not empty(Germination)')"));
+    presses(&mut tab, "Yes, check this");
+    tab.until(&format!("!{line}.includes('waits for a yes')"));
+    assert_eq!(tab.run(&format!("{}?.textContent ?? 'gone'", button("Yes, check this"))), "gone");
+    tab.go("/", "document.body.innerText.includes('Nothing waits for you')");
     assert_eq!(tab.run("window.broken"), json!([]));
 }
 

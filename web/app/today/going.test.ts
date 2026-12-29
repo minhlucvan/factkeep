@@ -192,7 +192,7 @@ test("the row of a page whose steps and text wait has both reasons, as sentences
 });
 
 test("what allows something is decided where all of it stands", () => {
-  expect((["agent", "folder", "mandate", "steps"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
+  expect((["agent", "folder", "mandate", "steps", "check"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
   expect((["page", "result", "playbook", "stopped"] as const).some((kind) => isElsewhere({ kind }))).toBe(false);
 });
 

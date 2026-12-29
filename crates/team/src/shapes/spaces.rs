@@ -330,6 +330,9 @@ pub struct NeedsYes {
     /// Why a mandate that covers it did not accept it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// The sentences of the checks of a kind that wait. A person says yes to each on the page of the kind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<String>,
 }
 
 /// Why something needs a yes.
@@ -356,6 +359,8 @@ pub enum Wants {
     Stopped,
     /// Other words that an agent tried, with all results that a person wants to read.
     Suggestion,
+    /// Checks of a kind that nobody said yes to as they are now.
+    Check,
 }
 
 /// Something new.

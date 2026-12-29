@@ -524,7 +524,11 @@ fn a_check_has_a_yes_of_its_own<S: Store>(world: World<S>) {
     low("varieties/one").unwrap();
     assert_eq!(approve(&agent("sorter"), "c", saw).unwrap_err().report().code, "forbidden");
     assert!(approve(&ana(), "gone", saw).is_err());
+    // Whoever looks at an inbox for a person tells how much waits, and this is among it.
+    let waits = || block_on(world.team.waits_for_people()).unwrap().needs_yes_total;
+    let before = waits();
     approve(&ana(), "c", saw).unwrap();
+    assert_eq!(waits() + 1, before);
     assert_eq!(low("varieties/two").unwrap_err().report().code, "does_not_fit");
     // An agent does not take it away, and a rule beside it gets a yes without ending this one.
     assert_eq!(write(&agent("sorter"), json!([]), json!([])).unwrap_err().report().code, "forbidden");

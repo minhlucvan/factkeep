@@ -278,3 +278,40 @@ What it costs, with `cargo test --release -p factkeep --test server worked_out_a
 - A page or a table of a kind without worked-out values does not pay for this: it only looks whether a kind has one.
 
 The suites with 2.3a: core 529 passed, app 170, review 124, sync 114, team 1723, server 146 and `--test server` 790. One test of the server and one of `--test server` failed: `it_is_the_stored_one` and `a_program_without_a_key_reads_it`. Both say that `docs/openapi.json` is not what the server does, and it is written anew at the join. All 927 web tests, the type check, clippy of these crates without sync with `--all-targets`, and `cargo xtask check` found nothing. `cargo xtask verify` and the walks in a browser did not run, and nobody has looked at these values in a browser yet.
+
+### How worked-out values look, after 2.3a
+
+The pictures showed what no test caught: a value broke before its unit, the explanation stood beside it, a cell had no room on the right, and a typed number had no unit. A walk now measures all of it in the browser, at 1200 and at 375 px. Red first, on the old app:
+
+```text
+walk::kinds::what_is_worked_out_has_its_room_on_a_page_and_in_a_table
+"150.5 g" on 2 lines, the explanation beside it
+$ pnpm --dir web exec vitest run
+Tests  4 failed
+```
+
+The test that sorts and filters a table by a worked-out value was never red. It worked already, and only the test was missing.
+
+### Task 2.3c
+
+Red first:
+
+```text
+$ cargo test -p factkeep --test server computed::a_check_waits
+assertion `left == right` failed: []   left: 0   right: 1
+$ pnpm --dir web exec vitest run app/today app/kinds
+Tests  3 failed | 60 passed
+```
+
+- **Nothing in Today says yes to a check.** Its line leads to the page of the kind, and the button there approves exactly the version that a person sees. Before, that page had no button for a check at all.
+- **One line for each kind.** If two people wrote the checks, it names nobody.
+- **Put aside, it stays aside** when something else of the kind changes, and comes back when a check does.
+- **A check that nobody approved can be taken away there too,** with a way back. One that was approved and then changed has no such button, because it would end the approved one: a person puts it aside, or changes it back over the actions.
+- A waiting check can always be worked out, because nobody can take away a property that it asks. The server test holds that too.
+
+
+What Today costs, with the same measure as for 2.3a, in ms: 2 before, 3 with three approved checks, and 25 after 1,000 more versions of the kind. It reads the history of each kind that has a check, so it grows with that history, and a space without checks does not pay for it.
+
+The suites with 2.3c: core 529 passed, app 170, review 124, sync 114, team 1723, server 147 and `--test server` 793, and none failed. For this run `docs/openapi.json` was written anew. The change does not hold that file, so without the join two tests fail on it. All 929 web tests, the type check, clippy with `--all-targets`, and `cargo xtask check` found nothing.
+
+Walks in the browser: all 8 of `walk::kinds`, 10 of `walk::folder` and 18 of `walk::mandates` passed. Of `walk::day` 9 passed and 1 failed: in `what_one_types_at_once_is_the_title_and_then_the_text` the words " all" went to a line of their own. Alone it then passed 10 times of 10, so it fails only sometimes. The cause is not known. `cargo xtask verify` and the other walks did not run.
