@@ -417,3 +417,24 @@ body:has(.review) .toast p {
 .quiet-link:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
+.put-aside {
+  margin-top: 10px;
+}
+.put-aside button {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review-answers .later {
+  margin-inline-start: auto;
+}
+.for-today {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--soft);
+}
+.for-today:hover {
+  background: var(--hover);
+  color: inherit;
+}

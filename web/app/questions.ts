@@ -83,6 +83,8 @@ export const acceptedBy = (key: string): string => aboutMandate("accepted", key)
 export const triedOf = (says: unknown, days: number, at: string): string => `/v1/ask/mandate ${JSON.stringify({ says, days, at })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
+/** A day that is over, such as `2026-12-28`. */
+export const pastDay = (day: string): string => `/v1/today/past?${new URLSearchParams({ day })}`;
 /** One part of the journal. `after` is where the part before it ends. */
 export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
 /** What a person pastes to start this agent. */

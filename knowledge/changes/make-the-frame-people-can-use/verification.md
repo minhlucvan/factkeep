@@ -43,13 +43,15 @@ vitest app/questions.test.ts app/thing   Error: Cannot find module './rules.ts'
                                          expected undefined to be '/today'
 ```
 
+Later, yesterday and a task for today: `laterDays` and `dayBefore` were no functions, 2 failed and 21 passed.
+
 For the tests of part 1 no red run was kept: they were written beside the code.
 
 ## Green
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 122 passed (122), Tests 712 passed (712)
+pnpm test    Test Files 122 passed (122), Tests 714 passed (714)
 ```
 
 In the browser, with the demo space and the server of 0.1, and with a small program before it that gives the new app at every
@@ -57,7 +59,12 @@ address: `/`, `/?state=ready`, `/trash`, `/plugins`, `/artifacts`, `/start`, `/s
 a page and nothing, two versions side by side, an older version, a yes to a value, and the folder on a dark phone.
 The first load was 161,191 bytes of 200,000.
 
+Later, yesterday, "Do it today" and "Not today" were pressed in the browser with invented answers in the shapes of work's def29175,
+with the way back of each, and on a phone.
+
 ## Not run
+
+- Later, a past day and a task for today against a real server.
 
 - The Rust part of this step: one app at every address, the page for an address that leads nowhere, and values by their words.
   It is written with its tests and was not compiled yet.

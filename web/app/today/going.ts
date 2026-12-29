@@ -1,6 +1,8 @@
-import type { AgentAsks, Few, MyTasks, NeedsYes, TaskLine, Today, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
-import { dayId } from "../words.ts";
-import { type Both } from "./rows.ts";
+import type { AgentAsks, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import { pageAddress, taskAddress } from "../journal/index.tsx";
+import { LOOKS, lookOf } from "../looks.ts";
+import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
+import type { Both, DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, or a step of work that is theirs. */
@@ -33,8 +35,8 @@ export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "
 }
 
 /** What a person did with one of them. */
-export type Choice = "yes" | "no" | "back" | "said";
-export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered" };
+export type Choice = "yes" | "no" | "back" | "said" | "later";
+export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered", later: "You put it aside" };
 
 /** What comes after this one: the next that is open, from here on and then from the top. */
 export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {
@@ -54,10 +56,34 @@ const [short, long] = [words({ weekday: "short" }), words({ weekday: "long", day
 export type Day = { id: string; short: string; number: string; long: string };
 /** Seven days, and the first of them is this one. Some browsers put a comma after the name of the day. */
 export const daysFrom = (now: Date): Day[] =>
-  Array.from({ length: 7 }, (_, more) => {
-    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + more);
-    return { id: dayId(at), short: short.format(at), number: String(at.getDate()), long: long.format(at).replace(",", "") };
-  });
+  Array.from({ length: 7 }, (_, more) => dayAt(now, more));
+export const dayBefore = (now: Date): Day => dayAt(now, -1);
+function dayAt(now: Date, more: number): Day {
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + more);
+  return { id: dayId(at), short: short.format(at), number: String(at.getDate()), long: long.format(at).replace(",", "") };
+}
+
+/** The days to which something can be put aside. The server keeps days and no hours. */
+export function laterDays(now: Date): { name: string; until: string }[] {
+  const toMonday = (8 - now.getDay()) % 7 || 7;
+  const days = [{ name: "Tomorrow", until: dayAt(now, 1).id }];
+  return toMonday === 1 ? days : [...days, { name: "Next week", until: dayAt(now, toMonday).id }];
+}
+
+/** A day that is over, in the rows of Today. */
+export function pastRows({ decided, finished, without, day }: Pick<PastDay, "decided" | "finished" | "without" | "day">): Record<"decided" | "finished" | "without", DayRow[]> {
+  const row = ({ title, pages = [], task, at, judged }: JournalEntry, place: number): DayRow => {
+    const [page] = pages;
+    const to = page ? pageAddress(page.key) : task ? taskAddress(task) : undefined;
+    const says = judged ? [judged === "refused" ? "You said no" : judged === "let_on" ? "You let it go on" : "You said yes"] : [];
+    return { id: `${at} ${place}`, look: page ? lookOf(page.key, {}) : LOOKS.tasks, name: plainTitle(title), to, says, by: null, at, isTimeless: true };
+  };
+  return {
+    decided: decided.map(row),
+    finished: finished.map(row),
+    without: without.map(({ mandate, title, accepted }) => ({ id: mandate, look: LOOKS.mandate, name: mandateName(mandate, title), to: mandateAddress(mandate), says: [`${many(accepted, "change")} done without asking you`], by: null, at: `${day}T12:00:00Z`, isTimeless: true })),
+  };
+}
 
 /** The tasks of this person that end on a day. */
 export const tasksOn = ({ this_week, later }: Pick<MyTasks, "this_week" | "later">, day: string): TaskLine[] => [...this_week, ...later].filter(({ until }) => until === day);

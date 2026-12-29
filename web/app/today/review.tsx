@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import type { DecidedPage, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
+import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
@@ -12,16 +13,17 @@ import { oneWaiting, taskOf, TODAY } from "../questions.ts";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, whyOf, wholeTime } from "../words.ts";
-import { DID, isElsewhere, nextOf, reasonOnce, whatIsShown, type Choice, type OneThing } from "./going.ts";
+import { DID, isElsewhere, laterDays, nextOf, reasonOnce, whatIsShown, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 
 const END = "";
-const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check" };
-type Done = { choice: Choice; words?: string; undo?: { key: string; decision: number } };
+const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", later: "clock" };
+type Undo = { key: string; decision: number } | { key: string; version: number };
+type Done = { choice: Choice; words?: string; undo?: Undo };
 
 /** Goes through all that waits, one after the other. What was there at the beginning stays in the list, with what was said
  * to it, and what comes in the meantime joins it. */
-export function Review({ things, total, start }: { things: readonly OneThing[]; total: number; start: string }) {
+export function Review({ things, total, start, canWait }: { things: readonly OneThing[]; total: number; start: string; canWait: boolean }) {
   const space = useSpace();
   const { say, tell } = useTelling();
   const [at, setAt] = useState(start);
@@ -47,7 +49,7 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
   const takeBack = async (id: string, { undo }: Done) => {
     if (!undo) return;
     try {
-      await space.act("/v1/do/page.take_back", undo, [TODAY, oneWaiting(id)]);
+      await space.act("decision" in undo ? "/v1/do/page.take_back" : LATER, undo, [TODAY, oneWaiting(id)]);
       setDone((before) => new Map([...before].filter(([one]) => one !== id)));
       setTaken([...taken, id]);
       setAt(id);
@@ -76,6 +78,7 @@ export function Review({ things, total, start }: { things: readonly OneThing[]; 
             </div>
             <One
               thing={thing}
+              canWait={canWait}
               done={now}
               isGone={isGone}
               onDone={(what, name) => settled(at, what, name)}
@@ -109,7 +112,7 @@ function SideRow({ thing, done, isHere, onOpen }: { thing: OneThing; done: Done 
   );
 }
 
-type Own = { thing: OneThing; done: Done | undefined; isGone: boolean; next: string | undefined; onDone: (what: Done, name: string) => void; onBack: () => void; onNext: () => void };
+type Own = { thing: OneThing; canWait: boolean; done: Done | undefined; isGone: boolean; next: string | undefined; onDone: (what: Done, name: string) => void; onBack: () => void; onNext: () => void };
 
 /** One of them: what it is, who made it and when, what changes, why, what it touches, and the answers. */
 function One(own: Own) {
@@ -188,7 +191,9 @@ function One(own: Own) {
           <p className="review-ask">{row.says}</p>
           {thing.is === "mine" && thing.one.why && <p>{thing.one.why}</p>}
         </div>
-        <Answers keys={{}}>{open}</Answers>
+        <Later {...own} name={row.name}>
+          {open}
+        </Later>
       </>
     );
   }
@@ -197,7 +202,13 @@ function One(own: Own) {
 const isOnItsPage = (thing: OneThing): boolean => thing.is === "mine" || (thing.is === "yes" && isElsewhere(thing.one));
 
 /** The answers stand below the text, and the letters on them do the same. Whoever writes only writes. */
-function Answers({ keys, children }: { keys: Record<string, (() => void) | undefined>; children: ReactNode }) {
+function Answers({ keys, children }: { keys: Keys; children: ReactNode }) {
+  useKeys(keys);
+  return <div className="review-answers">{children}</div>;
+}
+
+type Keys = Record<string, (() => void) | undefined>;
+function useKeys(keys: Keys) {
   const last = useRef(keys);
   useEffect(() => {
     last.current = keys;
@@ -214,13 +225,55 @@ function Answers({ keys, children }: { keys: Record<string, (() => void) | undef
     addEventListener("keydown", hear);
     return () => removeEventListener("keydown", hear);
   }, []);
-  return <div className="review-answers">{children}</div>;
 }
+
+const LATER = "/v1/do/today.later";
+/** Puts it aside until a day, for this person alone. Before a server can keep that, the button is not there. */
+function PutAside({ thing, canWait, name, onDone }: Pick<Own, "thing" | "canWait" | "onDone"> & { name: string }) {
+  const space = useSpace();
+  const { tell } = useTelling();
+  const [isOpen, setOpen] = useState(false);
+  useKeys({ l: canWait && thing.is !== "mine" ? () => setOpen(true) : undefined });
+  if (!canWait || thing.is === "mine") return null;
+  const { key, version } = thing.one;
+  const put = async (until: string) => {
+    try {
+      const { undo } = await space.act<{ undo: { key: string; version: number } }>(LATER, { key, version, until }, [TODAY]);
+      onDone({ choice: "later", undo }, name);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  const items = laterDays(new Date()).map(({ name, until }): MenuItem => ({ id: until, name, sign: "clock" }));
+  return (
+    <Menu
+      isOpen={isOpen}
+      onOpen={setOpen}
+      groups={[{ name: "Bring it back", items }]}
+      onChoose={(until) => void put(until)}
+      trigger={
+        <button type="button" className="button line later">
+          <Sign name="clock" />
+          Later <kbd>L</kbd>
+        </button>
+      }
+    />
+  );
+}
+
+/** For what is decided on its own page. */
+const Later = ({ children, ...own }: Own & { name: string; children: ReactNode }) => (
+  <Answers keys={{}}>
+    {children}
+    <PutAside {...own} />
+  </Answers>
+);
 
 type WithHead = Own & { head: ReactNode; name: string; open: ReactNode };
 
 /** A question of an agent, which is answered right here. */
-function Asked({ thing, head, name, open, onDone }: WithHead) {
+function Asked(own: WithHead) {
+  const { thing, head, name, open, onDone } = own;
   const space = useSpace();
   const { tell } = useTelling();
   const [words, type] = useWords(thing.id, "answer");
@@ -255,13 +308,15 @@ function Asked({ thing, head, name, open, onDone }: WithHead) {
         <Button kind="main" disabled={isSending} onClick={() => void send()}>
           Answer
         </Button>
+        <PutAside {...own} name={name} />
       </Answers>
     </>
   );
 }
 
 /** A page that waits for a yes. Nobody can say yes before all that it changes stands there. */
-function Wanted({ thing, head, name, open, says, who, onDone }: WithHead & { says: string; who: string }) {
+function Wanted(own: WithHead & { says: string; who: string }) {
+  const { thing, head, name, open, says, who, onDone } = own;
   const space = useSpace();
   const { tell } = useTelling();
   const question = oneWaiting(thing.id);
@@ -330,6 +385,7 @@ function Wanted({ thing, head, name, open, says, who, onDone }: WithHead & { say
           <Button onClick={() => setBack(true)}>
             No, and say why <kbd>N</kbd>
           </Button>
+          <PutAside {...own} name={name} />
         </Answers>
       )}
     </>
@@ -430,7 +486,7 @@ function End({ done, left, more }: { done: readonly Done[]; left: number; more: 
   const { link } = useGoing();
   const day = link("/today");
   const count = (choice: Choice) => done.filter((one) => one.choice === choice).length;
-  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
+  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
   return (
     <section className="review-end">
       <Tile look={{ sign: "check", tone: "green" }} isLarge />

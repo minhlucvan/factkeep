@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, Beginning as Space, Few, MandateDay, MyTasks, NeedsYes, PageAt, TaskLine, Today as Answer, WaitingOne } from "../../client/shapes.ts";
+import type { Accepted, Aside, Beginning as Space, Few, MandateDay, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, WaitingOne } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -9,11 +9,11 @@ import { toPage } from "../heights.ts";
 import { whoDid } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { useAll } from "../parts.ts";
-import { acceptedBy, BEGINNING, myTasks, oneWaiting, stepsWith, TODAY } from "../questions.ts";
-import { NewWork, TaskItem, TaskWindow, useNames, useTaskActs } from "../tasks/index.tsx";
+import { acceptedBy, BEGINNING, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
+import { dayName, mayMove, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, daysFrom, doneToday, greeting, isElsewhere, tasksOn, type Day, type OneThing } from "./going.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, greeting, isElsewhere, pastRows, tasksOn, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
@@ -34,24 +34,28 @@ export function Today({ query }: { query: URLSearchParams }) {
   const [chosen, setChosen] = useState<string>();
   const now = new Date();
   const days = daysFrom(now);
-  const shown = days.find(({ id }) => id === chosen) ?? days[0]!;
+  const before = dayBefore(now);
+  const past = useAnswer<PastDay>(chosen === before.id ? pastDay(before.id) : null);
+  const shown = [before, ...days].find(({ id }) => id === chosen) ?? days[0]!;
   const isToday = shown.id === days[0]?.id;
   const start = query.get("go");
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
-  if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
+  if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
-    <Page look={LOOKS.today} title={isToday ? greeting(now.getHours(), nameOf(me.name)) : shown.id === days[1]?.id ? "Tomorrow" : (shown.long.split(" ")[0] ?? "")} short="Today">
+    <Page look={LOOKS.today} title={isToday ? greeting(now.getHours(), nameOf(me.name)) : shown === before ? "Yesterday" : shown.id === days[1]?.id ? "Tomorrow" : (shown.long.split(" ")[0] ?? "")} short="Today">
       <div className="today">
         <p className="soft">{shown.long}</p>
-        <Week days={days} at={shown.id} hasDot={(id) => (id === days[0]?.id ? total > 0 : mine.value !== undefined && tasksOn(mine.value, id).length > 0)} onChoose={setChosen} />
+        <Week days={[before, ...days]} now={days[0]?.id} at={shown.id} hasDot={(id) => (id === days[0]?.id ? total > 0 : mine.value !== undefined && tasksOn(mine.value, id).length > 0)} onChoose={setChosen} />
         {isToday ? (
           <>
             {decides && <Beginning />}
-            {value && isReady ? <Waits things={things} total={total} decides={decides} /> : <Waiting why={why} />}
+            {value && isReady ? <Waits things={things} total={total} decides={decides} aside={value.aside} /> : <Waiting why={why} />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
           </>
+        ) : shown === before ? (
+          <DayBefore past={past.value} why={past.why} />
         ) : (
           !isUnknown(mine.why) && <OneDay mine={mine.value} why={mine.why} day={shown.id} />
         )}
@@ -75,12 +79,12 @@ function useThings(day: Answer | undefined, decides: boolean): { things: OneThin
   return { things: allThatWaits(day, decides, once), total: once.total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0), isReady };
 }
 
-/** Seven days. A dot says that something waits on that day, or ends on it. */
-function Week({ days, at, hasDot, onChoose }: { days: readonly Day[]; at: string; hasDot: (id: string) => boolean; onChoose: (id: string) => void }) {
+/** Yesterday, this day and six more. A dot says that something waits on that day, or ends on it. */
+function Week({ days, now, at, hasDot, onChoose }: { days: readonly Day[]; now: string | undefined; at: string; hasDot: (id: string) => boolean; onChoose: (id: string) => void }) {
   return (
     <div className="week" role="group" aria-label="Days">
-      {days.map(({ id, short, number, long }, place) => (
-        <button key={id} type="button" aria-pressed={id === at} aria-label={`${long}${hasDot(id) ? (place ? ", a task ends" : ", something waits") : ""}`} className={place ? undefined : "now"} onClick={() => onChoose(id)}>
+      {days.map(({ id, short, number, long }) => (
+        <button key={id} type="button" aria-pressed={id === at} aria-label={`${long}${hasDot(id) ? (id === now ? ", something waits" : ", a task ends") : ""}`} className={id === now ? "now" : undefined} onClick={() => onChoose(id)}>
           <small>{short}</small>
           <b>{number}</b>
           <i className={hasDot(id) ? undefined : "no"} />
@@ -104,7 +108,7 @@ function Section({ name, side, children }: { name: string; side?: ReactNode; chi
 }
 
 /** What waits, and the way through all of it. */
-function Waits({ things, total, decides }: { things: readonly OneThing[]; total: number; decides: boolean }) {
+function Waits({ things, total, decides, aside = [] }: { things: readonly OneThing[]; total: number; decides: boolean; aside: Aside[] | undefined }) {
   const { link } = useGoing();
   const { values } = useAll<WaitingOne>(things.slice(0, SHORT).flatMap((thing) => (thing.is === "yes" && decides && !isElsewhere(thing.one) ? [oneWaiting(thing.id)] : [])));
   const [first] = things;
@@ -131,7 +135,36 @@ function Waits({ things, total, decides }: { things: readonly OneThing[]; total:
         <p className="soft">Your agents ask when they need you.</p>
       )}
       {left > 0 && <p className="soft small">{`${left.toLocaleString("en-GB")} more come when these are done.`}</p>}
+      {aside.length > 0 && <AsideLine all={aside} />}
     </Section>
+  );
+}
+
+/** What this person put aside, each with its day. One press brings it back. */
+function AsideLine({ all }: { all: readonly Aside[] }) {
+  const space = useSpace();
+  const { say, tell } = useTelling();
+  const back = async ({ key, version, title }: Aside) => {
+    try {
+      await space.act("/v1/do/today.later", { key, version }, [TODAY]);
+      say({ says: `${title} waits for you again.` });
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  return (
+    <p className="soft small put-aside">
+      Later:{" "}
+      {all.map((one, place) => (
+        <Fragment key={one.key}>
+          {place > 0 && ", "}
+          <button type="button" title="Bring it back now" onClick={() => void back(one)}>
+            <bdi>{one.title}</bdi>
+          </button>{" "}
+          {dayName(one.until)}
+        </Fragment>
+      ))}
+    </p>
   );
 }
 
@@ -174,14 +207,44 @@ function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
       ) : (
         <TaskGroup
           groups={[
-            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, none: "Nothing planned for this week.", isOpen: true },
-            { name: "Coming up", lines: later, total: later_total, isUnfolded: !this_week.length },
+            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, none: "Nothing planned for this week.", isOpen: true, isMine: true },
+            { name: "Coming up", lines: later, total: later_total, isUnfolded: !this_week.length, isMine: true },
             { name: "You asked others", lines: asked, total: asked_total },
           ]}
         />
       )}
     </Section>
   );
+}
+
+/** What went on yesterday. */
+function DayBefore({ past, why }: { past: PastDay | undefined; why: unknown }) {
+  if (isUnknown(why)) return <p className="soft">This server does not tell of days that are over.</p>;
+  if (!past) return <Waiting why={why} />;
+  const { decided, finished, without } = pastRows(past);
+  const parts = [
+    { name: "You decided", rows: decided, total: past.decided_total, none: "You decided nothing on this day." },
+    { name: "Done", rows: finished, total: past.finished_total, none: "You finished no task on this day." },
+    { name: "Went without you", rows: without, total: without.length, none: "Nothing." },
+  ];
+  return parts.map(({ name, rows, total, none }) => (
+    <Section key={name} name={name}>
+      <div className="news">
+        {rows.length ? (
+          <section>
+            <ul aria-label={name}>
+              {rows.map((row) => (
+                <Row key={row.id} row={row} />
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <p className="soft">{none}</p>
+        )}
+        {total > rows.length && <p className="soft small">{`${rows.length} of ${total.toLocaleString("en-GB")} are shown. The others stand in the journal.`}</p>}
+      </div>
+    </Section>
+  ));
 }
 
 function OneDay({ mine, why, day }: { mine: MyTasks | undefined; why: unknown; day: string }) {
@@ -193,16 +256,29 @@ function OneDay({ mine, why, day }: { mine: MyTasks | undefined; why: unknown; d
   );
 }
 
-type Group = { name: string; lines: readonly TaskLine[]; total: number; none?: string; isOpen?: boolean; isUnfolded?: boolean };
+type Group = { name: string; lines: readonly TaskLine[]; total: number; none?: string; isOpen?: boolean; isUnfolded?: boolean; isMine?: boolean };
+/** Takes a task for this day, or puts it back. The day is that of the task, so others see it too. */
+function ForToday({ line, acts }: { line: TaskLine; acts: ReturnType<typeof useTaskActs> }) {
+  const { me } = useSpace();
+  const now = dayId(new Date());
+  if (["done", "dropped"].includes(whereIs(line)) || !mayMove(line, me)) return null;
+  const isNow = line.until === now;
+  return (
+    <button type="button" className="for-today" onClick={() => void acts.change(line, { until: isNow ? null : now }, isNow ? "It waits in Coming up." : "It is for today.")}>
+      {isNow ? "Not today" : "Do it today"}
+    </button>
+  );
+}
+
 function TaskGroup({ groups }: { groups: readonly Group[] }) {
   const acts = useTaskActs();
   const [open, setOpen] = useState<string>();
   const called = useNames(groups.flatMap(({ lines }) => lines.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)])));
-  const list = ({ name, lines, total }: Group) => (
+  const list = ({ name, lines, total, isMine }: Group) => (
     <>
       <ul className="tls" aria-label={name}>
         {lines.map((line) => (
-          <TaskItem key={line.key} line={line} called={called} acts={acts} onOpen={({ key }) => setOpen(key)} />
+          <TaskItem key={line.key} line={line} called={called} acts={acts} onOpen={({ key }) => setOpen(key)} more={isMine && <ForToday line={line} acts={acts} />} />
         ))}
       </ul>
       {total > lines.length && <p className="soft small">{`${lines.length} of ${total.toLocaleString("en-GB")} are shown. The others stand in Tasks.`}</p>}
