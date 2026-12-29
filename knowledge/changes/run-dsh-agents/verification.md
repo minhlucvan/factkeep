@@ -227,3 +227,13 @@ Seen beside the drawing, in light and dark, with invented answers of the server.
 **Not tried:** these pages with a real container and the real model, and a screen reader.
 
 **All that `cargo xtask verify` runs,** each step by itself, with the tests in groups beside each other: format, lint, the checks and the app are good, and all 51 changes and specs are valid. 108 test programs: 3,017 passed, 0 failed, 654 left out because they are slow or need a browser. Of those, 65 for the vault (`messaging`, `tips`, `bundles`) and 50 walks (the frame, the day, the news, agents, work and the three new ones) were run, and all passed. The other walks were not run.
+
+## After two reviews
+
+29 December 2026. A second reader looked at the runner, the container and the proxy, and named 15 points. All are written, and the tests of the runner and the server were not run yet.
+
+**Not tried with a real container,** because that needs the word of the owner:
+
+- The proxy listens only in the closed network of its agent, so nobody else on the computer can use it.
+- The agent can look up no name of the internet (`--dns 127.0.0.1`), and still finds its proxy.
+- `factkeep runner check` with its new walls.

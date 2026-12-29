@@ -274,6 +274,28 @@ fn stop_ends_the_work_and_gives_the_task_back() {
     until("it began again", 20, || prompts(&world).len() == 2);
 }
 
+/// Scenario: agent-sessions: Stop and a task that it took by itself
+#[test]
+fn stop_gives_back_every_task_that_the_agent_holds() {
+    let world = with_page(
+        "note(took=tool('claim', {'task': 'TASK', 'minutes': 240})[0]); told(); stop = 'cancelled'",
+    );
+    let harness = world.at.path().join("stand-in.py");
+    let at = assign(&world);
+    let text = fs::read_to_string(&harness).unwrap();
+    fs::write(&harness, text.replace("'TASK'", &format!("'{at}'"))).unwrap();
+    // It works for no task when it takes one, so the runner did not claim it.
+    world.settings("tokens_per_day = 1000");
+    words(&world, "Hello", false);
+    let _runner = Running::on(&world);
+    until("it took the task", 20, || task(&world, &at)["state"].get("claimed").is_some());
+    write(&world, &json!({"stop": {"why": "The prices are wrong"}}));
+    until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
+    until("it is given back", 10, || task(&world, &at)["state"] == "open");
+    let note = task(&world, &at)["note"].clone();
+    assert!(note.as_str().unwrap().contains("The prices are wrong"), "{note}");
+}
+
 /// Scenario: agent-sessions: Turned off
 #[test]
 fn an_agent_that_is_off_starts_only_after_a_word_at_its_computer() {

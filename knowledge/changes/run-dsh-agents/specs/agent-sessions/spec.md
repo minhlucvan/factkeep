@@ -99,6 +99,11 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 - **WHEN** a question to its tool waits
 - **THEN** it does not start for that either, and the question stays open
 
+#### Scenario: Stop and a task that it took by itself
+- **GIVEN** an agent that took one more task than its runner gave it
+- **WHEN** a person presses Stop
+- **THEN** that task is given back too, with the reason
+
 #### Scenario: Stop is not proven
 - **GIVEN** a container that cannot be ended
 - **WHEN** a person presses Stop

@@ -175,10 +175,7 @@ impl Agent {
             None if answered > 0 => (End::Answered, String::new()),
             None => (End::Failed, why),
         };
-        // If nobody could be told, it goes back when the server is there again.
-        if claimed.is_none_or(|claimed| shift.has_let_go(&claimed.held.task)) {
-            shift.let_go();
-        }
+        self.give_rest_back(&shift, &said);
         let at = claimed.map_or(&self.name, |claimed| &claimed.held.task);
         if loud || end == End::Failed {
             say_end(end, at, &said, &last);
@@ -195,6 +192,15 @@ impl Agent {
             }
         }
         end
+    }
+
+    /// What the agent took by itself goes back too, because its container is gone.
+    fn give_rest_back(&self, shift: &Shift<'_>, why: &str) {
+        let why = if why.is_empty() { "the agent ended before it was done" } else { why };
+        // If nobody could be told, it goes back when the server is there again.
+        if shift::give_all_back(&self.office, why).is_ok() {
+            shift.let_go();
+        }
     }
 
     /// Does not start it again today if a call was over the limit.
@@ -229,6 +235,9 @@ impl Agent {
         };
         let (why, last) = ran.unwrap_or_else(|why| (why, String::new()));
         let (end, said) = self.look(task, &why, true);
+        if let Some(boxed) = &self.boxed {
+            self.give_rest_back(&self.shift(boxed), &said);
+        }
         if loud || end == End::Failed {
             say_end(end, task, &said, &last);
         }

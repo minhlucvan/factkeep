@@ -147,10 +147,9 @@ struct Giving {
     answer: Option<String>,
 }
 
-/// The task that this computer holds, to give it back after a runner was killed.
+/// The copy of an agent that works here, to give back what it holds after a runner was killed.
 #[derive(Serialize, Deserialize)]
 struct Holds {
-    task: Key,
     instance: String,
 }
 
@@ -300,7 +299,22 @@ fn is_waiting(line: &MessageLine) -> bool {
     matches!((&line.message.says, &line.message.state), (Saying::Words { .. }, Heard::Waits {}))
 }
 
-/// Gives back the task that a killed runner held here, so that nobody waits until its claim ends.
+/// Gives back each task that this copy of the agent holds, also those that the agent took by itself. Each start is a new
+/// copy, so nobody works on them any more.
+pub fn give_all_back(office: &Office, why: &str) -> Result<(), Problem> {
+    for line in office.inbox(None)?.holds {
+        let give_up =
+            GiveUp { held: Held { task: line.key, claim: line.version }, note: why.to_owned(), drop: false };
+        // One that moved on meanwhile is not held any more.
+        match office.give_up(&give_up) {
+            Err(refusal) if refusal.code == "network" => return Err(refusal.into()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Gives back what a killed runner held here, so that nobody waits until the claims end.
 pub fn give_back(
     desktop: &Desktop,
     name: &Key,
@@ -308,21 +322,11 @@ pub fn give_back(
     end: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), Problem> {
     let file = folder.join(HOLDS);
-    let Some(Holds { task, instance }) = read(&file) else { return Ok(()) };
-    // Its container could still hand the task in.
+    let Some(Holds { instance }) = read(&file) else { return Ok(()) };
+    // Its container could still hand something in.
     end().map_err(|why| Problem::new("io", why))?;
-    if let Some((office, _)) = desktop.office_of_agent_as(name, instance.clone())? {
-        let record = office.record(&task, None)?;
-        if let Some(State::Claimed(claim)) = Task::read(&record.fact).map(|task| task.state)
-            && claim.instance == instance
-        {
-            let note = "its runner ended in the middle of the work, without a result".to_owned();
-            let held = Held { task, claim: record.version };
-            match office.give_up(&GiveUp { held, note, drop: false }) {
-                Err(refusal) if refusal.code == "network" => return Err(refusal.into()),
-                _ => {}
-            }
-        }
+    if let Some((office, _)) = desktop.office_of_agent_as(name, instance)? {
+        give_all_back(&office, "its runner ended in the middle of the work, without a result")?;
     }
     remove(&file).map_err(|why| Problem::new("io", why))
 }
@@ -349,9 +353,9 @@ impl Shift<'_> {
             Workspace::pull(self.office, &task, claimed, self.from)
                 .map_err(|stopped| format!("the task could not be put into a folder: {stopped}"))?;
         }
-        if let Work::Task(claimed) = work {
-            let holds = Holds { task: claimed.held.task.clone(), instance: self.from.instance.clone() };
-            write(&self.file(HOLDS), &holds)?;
+        // A question to a tool has a time of its own, and goes to another runner after it.
+        if !matches!(work, Work::Question(..)) {
+            write(&self.file(HOLDS), &Holds { instance: self.from.instance.clone() })?;
         }
         proxy::begin_log(&self.boxed.place.state());
         let calls = self.boxed.place.state().join(proxy::CALLS);
@@ -419,15 +423,7 @@ impl Shift<'_> {
         Ok(Ended { why, last, answered, counts, is_spent })
     }
 
-    /// Whether the server says that this copy holds the task no more.
-    pub fn has_let_go(&self, task: &Key) -> bool {
-        let state = self.office.record(task, None).ok().and_then(|record| Task::read(&record.fact));
-        state.is_some_and(
-            |task| !matches!(task.state, State::Claimed(claim) if claim.instance == self.from.instance),
-        )
-    }
-
-    /// Forgets that this computer holds the task, after it was handed in or given back.
+    /// Forgets that this copy holds something, after all of it was handed in or given back.
     pub fn let_go(&self) {
         remove(&self.file(HOLDS)).ok();
     }
