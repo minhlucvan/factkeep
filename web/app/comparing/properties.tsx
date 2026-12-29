@@ -20,13 +20,15 @@ export const changesOf = ({ properties = [], titles }: Comparison): Change[] => 
 export const isToldByProperties = ({ properties, blocks, not_compared, left_out, also, source, too_large }: Comparison): boolean =>
   !!properties?.length && !blocks?.some(({ change }) => change) && !not_compared && !left_out?.length && !also?.length && !source?.lines.length && !too_large;
 
-/** A change as one reads it in a line: `Grams left 310 → 140`. */
+/** A change as one reads it in a line: `Grams left 310 → 140`. An empty property that came or went has only its name. */
 export const FromTo = ({ one: { name, was, now } }: { one: Change }) => (
   <>
     {name && <><bdi>{name}</bdi> </>}
-    <span className="from-to">
-      <bdi>{was || "nothing"}</bdi> <span aria-hidden="true">→</span>
-      <span className="unseen">to</span> <b><bdi>{now || "nothing"}</bdi></b>
-    </span>
+    {(was || now) && (
+      <span className="from-to">
+        <bdi>{was || "nothing"}</bdi> <span aria-hidden="true">→</span>
+        <span className="unseen">to</span> <b><bdi>{now || "nothing"}</bdi></b>
+      </span>
+    )}
   </>
 );
