@@ -53,13 +53,16 @@ pub const CARE: Brought = (
 /// An agent that comes with the program.
 #[derive(Serialize)]
 pub struct Offer {
+    /// What it is called, unless a person gives it another name.
     pub name: &'static str,
     /// What it does, in one line.
     pub about: &'static str,
+    /// The files of its folder.
     #[serde(skip)]
     pub files: Texts,
 }
 
+/// All of them, with the one that each space begins with first.
 pub const OFFERS: [Offer; 4] = [
     Offer {
         name: "admin",

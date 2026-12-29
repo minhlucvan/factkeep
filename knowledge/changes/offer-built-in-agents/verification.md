@@ -30,7 +30,7 @@ As before: the page MUST NOT show a code that waits, and typing a code alone MUS
 
 ## Not run
 
-- **No Rust of parts 1.2 to 2.4 is compiled yet**, and so none of its tests ran: `offered.rs` and `set_up.rs` in `crates/cli/tests/server`, and the unit tests of `offered.rs` and `runner/setup.rs`. The large build waits for its slot beside 0.3. The code was written before a test failed.
+- **The Rust of parts 1.2 to 2.4 compiles, and none of its tests was compiled or ran.** `cargo check --locked -p factkeep --bin factkeep --keep-going` ended with 0 on 29 December 2026, as the session of `claude/our-admin` told, which has this branch in its own. The three comments that it missed are there now. Not run yet: `offered.rs` and `set_up.rs` in `crates/cli/tests/server`, and the unit tests of `offered.rs` and `runner/setup.rs`. The large build waits for its slot beside 0.3. The code was written before a test failed.
 - The browser walks, which were changed for the new pages.
 - The setup with the real npm, Node.js and `launchctl`. The tests use stand-ins.
 - `docs/openapi.json` does not have `runs` yet. The program writes that file, and its build waits for a slot beside the release of 0.1. Until then a test of `factkeep` that compares the two would fail.
