@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps, ValueWaits } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, hasWords, LinkedContext, linkedIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, calledIn, hasWords, LinkedContext, linkedIn, OUTSIDE, partsOf, said, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, valueOf, versionsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
-import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
+import { isMandate, nameInWords, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
 import { Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
@@ -333,7 +333,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
         </div>
       )}
       {judged.above}
-      <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+      <WithProperties way={way} page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
         <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
@@ -425,7 +425,7 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
 
 /** The properties, with what the folder around the page says of them. */
-function WithProperties({ page, adding, onAdding, touched, does }: { page: PageShown; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does }) {
+function WithProperties({ page, way, adding, onAdding, touched, does }: { page: PageShown; way: Own["way"]; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does }) {
   const space = useSpace();
   const { key } = page;
   const place = parents(key).at(-1);
@@ -435,7 +435,7 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
   const columns = useMemo(() => withNew(around?.columns ?? [], made), [around, made]);
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
-  const { tell } = useTelling();
+  const { tell, say } = useTelling();
   const put = async (column: Column, was: Held, now: Held) => {
     await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
     if (!place || !around || !made.includes(column)) return;
@@ -448,11 +448,23 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
       tell(whyOf(error));
     }
   };
+  /** The place keeps the name, so all its pages have it. No page is written anew. */
+  const rename = async (column: Column, name: string, before = calledIn(column), saw = around?.saw ?? null) => {
+    const done = await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(saw !== null && { saw }), what: { rename: { property: column.id, name } } }, [rowsOf({ in: place!, limit: 1 }), belowOf(place!)]);
+    if (done) say({ says: `${before} is called ${name} now.`, undo: () => void rename(column, before, name, done.saw ?? null) });
+  };
+  const take = async (name: string, { what, version, held }: ValueWaits, yes: boolean) => {
+    const before = page.properties.list.find((one) => one.name === name)?.held ?? null;
+    if (!(await does("/v1/do/value.take", { key, saw: page.version, name, what, version, yes }, [valueOf(key, name)]))) return;
+    const words = said(held, "words") || "nothing";
+    if (!yes) return say({ says: `You said no to ${words}.` });
+    say({ says: `${nameInWords(name)} is ${words} now.`, undo: () => void does("/v1/do/page.set", { key, ...(place && { in: place }), name, was: held, now: before }, [valueOf(key, name)]) });
+  };
   /** It is on this page until it has a value, and then the folder has it. */
   const add = (name: string, kind: Kind) => setMade([...made, { name, id: name, called: name, kind }]);
   return (
     <LinkedContext value={called?.names ?? {}}>
-      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
+      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} renaming={place && around ? { place: way.at(-1)?.name ?? placeName(place), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
     </LinkedContext>
   );
 }

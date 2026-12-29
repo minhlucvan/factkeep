@@ -67,3 +67,27 @@ Below the title of a page SHALL stand one line that says how the page stands, wh
 #### Scenario: One line says where a page is saved
 - **WHEN** Ana opens a page that is a file in a folder
 - **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do
+
+### Requirement: A property says who wrote its value
+At the end of the line of each value SHALL stand who wrote it and when, and a press there SHALL open a small window with the story of the value. The app MUST NOT guess a writer that the server does not name. A name SHALL open what one can do with the property.
+
+#### Scenario: Each value says who wrote it
+- **WHEN** Ana opens a page whose stock an agent counted
+- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Seen"
+
+#### Scenario: A value says where it comes from
+- **WHEN** Ana presses the end of that line
+- **THEN** a small window says who wrote the value and when, from what it comes, what stood there before with who and when, and which pages use it
+
+#### Scenario: A waiting value is taken in its window
+- **GIVEN** an agent proposes 61 for Germination, which is 88
+- **WHEN** Ana opens the page, presses "61 waits for you", and then "Yes, take it"
+- **THEN** Germination is 61, nothing else of the proposal is taken, and she can undo it. Whoever may not decide sees that it waits, and no button
+
+#### Scenario: A value that is a page leads there
+- **WHEN** Ana presses the supplier of a variety
+- **THEN** the page of the supplier opens. The pen beside the value changes it, and a reader has the link and no pen
+
+#### Scenario: The name of a property has what one can do with it
+- **WHEN** Ana presses the name "Stock"
+- **THEN** a small window has the name to write in, "Where it comes from" and "Take off". It says that a new name holds for all pages of the place. A name that is taken is refused with the reason, Escape leaves the name as it was, and to take off can be undone

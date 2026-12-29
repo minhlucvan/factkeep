@@ -33,6 +33,19 @@ AssertionError: expected undefined to be defined
 
 The picture of a page that waits showed the last one before any test did: the box had no buttons.
 
+### Properties and the window of a value, from 2.2
+
+```text
+$ pnpm exec vitest run app/page/value app/page/rows
+Error: Cannot find module './value.tsx' imported from web/app/page/value.test.tsx
+× who wrote a value stands at the end of its line, and a press there opens its window
+AssertionError: expected 'Stock 310 + Add a property' to match /^Stock 310 stock, /
+× a value that is a page is a link, also for who may change it, and a pen beside it changes it
+     Tests  2 failed | 1 passed (3)
+Error: Cannot find module './of-name.tsx' imported from web/app/page/rows.test.tsx
+     Tests  no tests
+```
+
 ## Green
 
 ### The window for a new page, from 1.1
@@ -50,6 +63,16 @@ $ pnpm exec vitest run app/page/state app/page/above
 Test Files  2 passed (2)
      Tests  20 passed (20)
 ```
+
+### Properties and the window of a value, from 2.2
+
+```text
+$ pnpm exec vitest run app/page/value app/page/rows
+Test Files  2 passed (2)
+     Tests  9 passed (9)
+```
+
+The server does not name a writer yet. The tests and the pictures use the answer that the change `tell-who-wrote-a-value` has as its example.
 
 ## Not run
 

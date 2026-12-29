@@ -24,6 +24,8 @@ export const pageOf = (key: string, version?: number): string => `/api/page?${ne
 export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
 export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
+/** One value of a page: who wrote it, from what, and what stood there before. */
+export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */

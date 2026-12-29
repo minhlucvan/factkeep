@@ -236,7 +236,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     // As high as in the design, and the sign stands half over its edge.
     let at = "(() => { const [picture, sign] = ['.cover', '#page .pic'].map((it) => document.querySelector(it).getBoundingClientRect()); return [picture.height, picture.bottom - sign.top].map(Math.round) })()";
     sized(&mut tab.browser, 1130, 900);
-    assert_eq!(tab.run(at), json!([178, 34]));
+    assert_eq!(tab.run(at), json!([170, 32]));
     can_be_read(&mut tab);
     // Escape changes nothing, and the keyboard is back on the button.
     tab.browser.press(&["Enter"]);
@@ -244,8 +244,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('.menu') && document.activeElement.innerText === 'Change cover'");
     assert_eq!(version_of(&tab, "teas/green"), 2);
-    tab.browser.press(&["Enter"]);
-    tab.presses("No cover");
+    tab.presses("Remove");
     tab.until("!document.querySelector('.cover') && document.activeElement.innerText === 'Add a cover'");
     assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\ncover:\n"));
     tab.ends_clean();
@@ -359,7 +358,7 @@ fn a_page_is_shown_another_way_and_locked() {
 fn a_new_property_gets_a_kind_a_name_and_a_value() {
     let mut tab = a_tea();
     tab.opens("teas/green");
-    tab.presses("+ Add a property");
+    tab.presses("Add a property");
     has(&tab.browser.heard(), "menuitem \"Number\"");
     tab.presses("Number");
     tab.until("document.activeElement.ariaLabel === 'Name of the new property' && document.activeElement.value === 'Number'");
@@ -393,12 +392,12 @@ fn a_new_property_gets_a_kind_a_name_and_a_value() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     // Escape makes nothing.
-    tab.presses("+ Add a property");
+    tab.presses("Add a property");
     tab.presses("Text");
     tab.until("document.activeElement.ariaLabel === 'Name of the new property'");
     tab.browser.press(&["Escape"]);
     tab.until(
-        "!document.querySelector('.prop input') && document.activeElement.innerText === '+ Add a property'",
+        "!document.querySelector('.prop input') && document.activeElement.innerText === 'Add a property'",
     );
     tab.ends_clean();
 }
@@ -531,7 +530,7 @@ fn who_only_reads_gets_the_same_page_without_a_box() {
     tab.door.sign_in_with(&reader);
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#doc') !== null");
     tab.sees("Mild and light.");
-    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop .value button').length]"), json!([0, true, 0]));
+    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop .value .held').length]"), json!([0, true, 0]));
     tab.ends_clean();
 }
 

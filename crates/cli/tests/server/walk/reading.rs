@@ -254,47 +254,29 @@ fn who_only_reads_is_told_of_a_newer_version() {
     tab.ends_clean();
 }
 
-/// A press on a value changes it, so whoever writes finds the way to its page in the menu of its name. Whoever only
-/// reads presses the value itself.
+/// A value that is a page or an address leads there, for who writes and for who only reads. Whoever writes has a pen
+/// beside it that changes it. What only looks like an address leads nowhere.
+/// Scenario: web-pages: A value that is a page leads there
 #[test]
 #[ignore = "it needs a browser"]
 fn a_property_leads_to_its_page() {
     let (mut tab, reader) = a_shop();
     let front = "---\nfarm: \"[[Hill Farm]]\"\nshop: https://example.com/tea\nodd: javascript:alert(1)\nnone: \"[[Nobody]]\"\n---\n\nDark.\n";
     tab.post("/v1/team/push", &json!({"artifacts": [document("teas/oolong", "Oolong", front)]}));
-    let name = |at: &str| {
-        format!(
-            "[...document.querySelectorAll('.prop > button')].find((it) => it.innerText.trim() === '{at}')"
-        )
-    };
-    let ways = "[...document.querySelectorAll('.menu a')].map((it) => [it.innerText.trim(), it.getAttribute('href')].join(' ')).join()";
-    tab.go("/pages/teas/oolong", &format!("{TEXT} !== null"));
-    for (at, wanted) in
-        [("Shop", "Open https://example.com/tea https://example.com/tea"), ("Odd", ""), ("None", "")]
-    {
-        tab.run(&format!("{}.focus()", name(at)));
-        tab.browser.press(&["Enter"]);
-        tab.until(&format!("{MENU}?.join('|').includes('Name for programs')"));
-        assert_eq!(tab.run(ways), wanted, "{at}");
-        tab.browser.press(&["Escape"]);
-        tab.until("!document.querySelector('.menu')");
-    }
-    tab.run(&format!("{}.focus()", name("Farm")));
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.innerText.trim() === 'Open Hill Farm'");
-    has(&tab.browser.heard(), "menuitem \"Open Hill Farm\"");
-    tab.browser.press(&["Enter"]);
-    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
-
-    tab.door.sign_in_with(&reader);
-    tab.go("/pages/teas/oolong", "document.querySelectorAll('.prop .value a').length === 2");
     let links = "[...document.querySelectorAll('.prop .value a')].map((it) => [it.innerText, it.rel].join(' ').trim()).join()";
-    assert_eq!(tab.run(links), "Hill Farm,https://example.com/tea noopener noreferrer");
-    let looks = "(() => { const it = document.querySelector('.prop .value a'); return getComputedStyle(it).color === getComputedStyle(it.parentElement).color; })()";
-    assert_eq!(tab.run(looks), true);
-    can_be_read(&mut tab);
-    tab.run("document.querySelector('.prop .value a').click()");
-    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+    let pens = "[...document.querySelectorAll('.prop .change')].map((it) => it.ariaLabel).join()";
+    for (login, wanted) in [(None, "Change Farm,Change Shop"), (Some(&reader), "")] {
+        if let Some(login) = login {
+            tab.door.sign_in_with(login);
+        }
+        tab.go("/pages/teas/oolong", "document.querySelectorAll('.prop .value a').length === 2");
+        assert_eq!(tab.run(links), "Hill Farm,https://example.com/tea noopener noreferrer");
+        assert_eq!(tab.run(pens), wanted);
+        can_be_read(&mut tab);
+        tab.run("document.querySelector('.prop .value a').focus()");
+        tab.browser.press(&["Enter"]);
+        tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+    }
     tab.ends_clean();
 }
 

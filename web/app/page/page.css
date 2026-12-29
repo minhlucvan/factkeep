@@ -1,6 +1,29 @@
-/* The design presses the name of a property and its value. Here a name is only read, and what was there before stands
- * beside the value, so both get the room that the buttons have. */
-.prop > span {
+/* A property: its name, its value, and at the end of the line who wrote it. */
+.props {
+  margin: 4px 0 18px;
+}
+.prop {
+  display: flex;
+  align-items: flex-start;
+  min-height: 34px;
+}
+.prop > :is(button, .name) {
+  flex: none;
+  width: 168px;
+  margin-inline-start: -8px;
+}
+.prop > button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--soft);
+}
+.prop > button > .i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.prop > :is(.name, .value) {
   padding: 5px 8px;
   min-height: 33px;
   overflow-wrap: anywhere;
@@ -11,19 +34,189 @@
   align-items: center;
   color: var(--soft);
 }
-.prop > .value:has(.held) {
+.prop > .value {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+.prop > .value:has(.was) {
+  flex-wrap: wrap;
+}
+.prop > .value:has(button) {
   padding: 0;
 }
 .prop > .value > .held {
-  display: inline-block;
   min-width: 60px;
+  max-width: 100%;
 }
 .prop > .value > .held:has(+ .soft) {
   min-width: 0;
-  padding-inline-end: 0;
+  padding-inline-end: 4px;
+}
+.prop > .value > a {
+  margin-inline: 8px 0;
+}
+.prop > .value > a,
+.menu.note a {
+  color: var(--act);
+}
+.prop > .value > .change {
+  min-width: 0;
+  color: var(--soft);
+  opacity: 0;
+}
+.prop:is(:hover, :focus-within) > .value > .change {
+  opacity: 0.7;
+}
+.prop > .value > .wrote {
+  flex: none;
+  max-width: 100%;
+  margin-inline-start: auto;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-align: end;
+}
+.prop > .value > .wrote.waits {
+  color: var(--ink);
+  font-weight: 500;
+}
+.props > .more {
+  margin-inline-start: -8px;
+}
+.props > .more:has(.i) {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.props > .more .i {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 700px) {
+  .prop > :is(button, .name) {
+    width: 124px;
+  }
+}
+@media (hover: none) {
+  .prop > .value > .change {
+    opacity: 0.7;
+  }
+}
+/* The small window of a name is a menu that one can write in. */
+.menu.note:has(> button) {
+  width: 268px;
+  padding: 5px;
+}
+.menu.note > a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.menu.note > a:hover {
+  background: var(--hover);
+}
+.menu.note > .foot,
+.menu.note > button small {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.menu.note > button small {
+  display: block;
+}
+.menu.note > .foot {
+  padding: 4px 9px;
+}
+.menu.note > .bad {
+  color: light-dark(#b3261e, #f28b82);
+}
+/* The small window of a value. */
+.menu.note:has(.story) {
+  width: 330px;
+  max-height: min(440px, 70vh);
+  overflow-y: auto;
+}
+.story > small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.story > * + small {
+  margin-top: 10px;
+}
+.story .big {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.375rem;
+  overflow-wrap: anywhere;
+}
+.story p {
+  margin: 2px 0;
+}
+.story a {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  text-decoration: none;
+}
+.story a:hover {
+  background: none;
+  text-decoration: underline;
+}
+.story .new {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--yellow);
+}
+.story .acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.story .acts > button {
+  display: inline-flex;
+  width: auto;
+  padding: 5px 11px;
+  border-radius: 7px;
+}
+.story .acts > .line {
+  background: var(--bg);
+}
+.story ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story li {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 3px 0;
 }
 .props .beside bdi {
   white-space: pre-wrap;
+}
+/* Both buttons of a cover stand together. */
+.cover .ways {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+.cover .ways button {
+  position: static;
+}
+.cover:focus-within .ways button {
+  opacity: 1;
 }
 /* The yes stands below the text, as the questions of the design do. */
 #yes {

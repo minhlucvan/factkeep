@@ -76,6 +76,12 @@ const text = (what = "#main") => one(what)?.textContent ?? "";
 const writtenName = (it) => (it.querySelector("[title]")?.title ?? it.textContent).trim();
 /** The names of the properties below the title, and the value of one. */
 const propertyNames = () => all(`${PROPERTIES} .prop > button`).map((it) => it.textContent.trim());
+/** The value without who wrote it, which stands at the end of the same line. */
+const valueText = (name) => {
+  const it = property(name).cloneNode(true);
+  it.querySelector(".wrote")?.remove();
+  return it.textContent.trim();
+};
 const property = (name) => all(`${PROPERTIES} :is(.prop > button, dt)`).find((it) => it.textContent.trim() === name || writtenName(it) === name)?.nextElementSibling;
 /** The names of the columns of a folder. */
 const columns_ = () => all("#main .coll thead th").map((it) => it.textContent.trim());
@@ -2635,21 +2641,17 @@ async function calm(step) {
     await load("/pages/plants/p99/krim");
     await until("all of them", () => property("Supplier")?.textContent.includes("Stonecrop Nursery"));
     is("no box to open, and no code", !one(`${PROPERTIES} details, ${PROPERTIES} pre`));
-    const values = Object.fromEntries(propertyNames().map((name) => [name, property(name).textContent.trim().replaceAll("\u00a0", " ")]));
+    const values = Object.fromEntries(propertyNames().map((name) => [name, valueText(name).replaceAll("\u00a0", " ")]));
     is(JSON.stringify(values), ["340", "6 Feb 2026", "Stonecrop Nursery", "No"].join() === ["Stock g", "Tested", "Supplier", "Old"].map((name) => values[name]).join() && "Empty" in values);
     is(`each of several: ${values.Tags}`, ["red", "early, big"].every((words) => hasExactly(`${PROPERTIES} .prop`, words)));
     is("two levels, as they are written", values.Size === "height: 2 m");
     is("notes too", ["stock_g: 340 # counted by hand", "# keep the seed dry"].every((words) => text(PROPERTIES).includes(words)));
     is("words stay words", values.Odd.includes("<img") && !ran && !one(`${PROPERTIES} img`));
-    // A press on a value changes it, so the way stands in the menu of its name.
-    const opens = async (name) => {
-      all(`${PROPERTIES} .prop > button`).find((it) => it.textContent.trim() === name).click();
-      return until(`the menu of ${name}`, () => all("[role=menuitem]").find((it) => it.textContent.startsWith("Open ")));
-    };
-    is("an address outside waits for a press", (await opens("Shop")).href === "https://example.com/krim");
-    await press("Escape");
-    await until("no menu", () => !one("[role=menu]"));
-    (await opens("Supplier")).click();
+    // The value itself is the way.
+    const way = (name) => property(name).querySelector("a");
+    is("an address outside waits for a press", way("Shop").href === "https://example.com/krim" && way("Shop").target === "_blank");
+    is("and what only looks like one leads nowhere", !way("Odd"));
+    way("Supplier").click();
     await until("that page", () => text("h1") === "Stonecrop Nursery");
   });
   await step("people have names, an agent has a mark, and a press says the name for programs", async () => {
