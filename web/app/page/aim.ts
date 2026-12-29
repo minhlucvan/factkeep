@@ -24,7 +24,7 @@ const OWN = ["wheel", "pointerdown", "keydown", "touchmove"] as const;
 const reached = new Set<unknown>();
 const entry = (): unknown => history.state?.id;
 
-/** Goes to the heading or the question that the address names, with the keyboard. If there is none, the page stays where
+/** Goes to the heading or the comment that the address names, with the keyboard. If there is none, the page stays where
  * it begins. `isReady` says that the text stands there as it stays. */
 export function useAim(isReady: boolean): void {
   const { place } = useGoing();
@@ -33,7 +33,7 @@ export function useAim(isReady: boolean): void {
     if (!aim || !isReady || reached.has(entry())) return;
     const page = document.getElementById("page") ?? document.body;
     const look = () => {
-      const found = question(aim) ?? heading(aim);
+      const found = comment(aim) ?? heading(aim);
       if (!found) return;
       stop();
       reached.add(entry());
@@ -58,14 +58,30 @@ export function useAim(isReady: boolean): void {
   }, [place, isReady]);
 }
 
-const question = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#under [id]")].find(({ id }) => id === aim);
-const heading = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")].find(({ textContent }) => isSameHeading(textContent, aim));
+const comment = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[aria-label='Comments'] [id]")].find(({ id }) => id === aim);
+const headings = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")].filter((one) => !one.closest("[data-part]"));
+const heading = (aim: string): HTMLElement | undefined => headings().find(({ textContent }) => isSameHeading(textContent, aim));
 
-function to(found: HTMLElement): void {
+/** Goes to the heading with these words, with the keyboard. `nth` tells it from those before it with the same words. */
+export function toHeading(words: string, nth: number): void {
+  const found = headings().filter(({ textContent }) => textContent.trim() === words)[nth];
+  if (found) to(found);
+}
+
+/** Asks for the tab of the page in which a place stands. Whoever draws the tabs answers. */
+export const REVEAL = "factkeep-reveal";
+
+/** Opens every closed part that this stands in, and its tab. */
+export function reveal(found: HTMLElement): void {
+  found.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }));
   for (let part = found.parentElement; part; part = part.parentElement) {
     if (part instanceof HTMLDetailsElement) part.open = true;
     if (part.matches("[data-type=details]")) part.querySelector<HTMLElement>(":scope > [aria-expanded=false]")?.click();
   }
+}
+
+function to(found: HTMLElement): void {
+  reveal(found);
   const text = found.closest<HTMLElement>("[contenteditable=true]");
   if (text) {
     // In a text to write in, the cursor goes there.

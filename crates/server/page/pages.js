@@ -52,7 +52,7 @@ async function loadTree() {
 // These pages will go one after the other, and until then their side has the entries of the app, in its order. That one is
 // in `web/app/frame/side.tsx`.
 /** What stands below the pages. Each has its address, its name, its look, and what else belongs to it. */
-const TEAM = [["/people", "People and agents", PLACE_LOOKS.people, "/agents/"], ["/tasks", "Tasks", PLACE_LOOKS.task, "/t/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
+const TEAM = [["/people", "Members", PLACE_LOOKS.people, "/agents/"], ["/tasks", "Tasks", PLACE_LOOKS.task, "/t/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
 /** The pages that hold for everybody stand apart from the others, and so does what agents can learn. */
 const [COMPANY, POLICIES, SKILLS] = ["handbook", "policies", "skills"];
 /** What has a place of its own at the side, or stands on the page of the policies or of the agents. */
@@ -83,13 +83,13 @@ function showSide(here) {
     const row = (href, look, name, ...more) => h("div", { class: "row" }, h("a", { class: "go", href, onclick: goTo, "data-at": [href, ...more].join(" ") }, glyph(look), h("bdi", { class: "name" }, name)));
     const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape" && document.body.classList.contains("side-open")) toggleSide(); } },
       h("div", { class: "top" }, people.chooser(seldom), h("button", { type: "button", class: "ib", "aria-label": "Hide this list", onclick: () => { toggleSide(); $("all-pages").focus(); } }, icon("side"))),
-      h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find or ask"),
+      h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find"),
       me.role !== "read" && h("button", { type: "button", class: "nav", onclick: beginPage }, icon("plus"), "New page"),
       row("/today", PLACE_LOOKS.today, "Today"),
       row("/graph", PLACE_LOOKS.graph, "Graph"),
       h("div", { id: "favourites" }),
-      h("div", { id: "tree" }, h("h2", {}, "Spaces"), h("div", { id: "spaces" }), h("h2", {}, "Company"), h("div", { id: "company" }), row("/trust", PLACE_LOOKS.trust, "Policies and mandates", "/trust/")),
-      h("h2", {}, "Team"), row(TEAM[0][0], TEAM[0][2], TEAM[0][1], TEAM[0][3]), h("div", { id: "skills" }), TEAM.slice(1).map(([href, name, look, ...more]) => row(href, look, name, ...more)),
+      h("div", { id: "tree" }, h("h2", {}, "Spaces"), h("div", { id: "spaces" }), h("h2", {}, "Company"), h("div", { id: "company" }), row("/trust", PLACE_LOOKS.trust, "Policies"), row("/trust?mandates", PLACE_LOOKS.mandates, "Mandates", "/trust/"), h("div", { id: "skills" })),
+      h("h2", {}, "Team"), row(TEAM[0][0], TEAM[0][2], TEAM[0][1], TEAM[0][3]), TEAM.slice(1).map(([href, name, look, ...more]) => row(href, look, name, ...more)),
       h("a", { class: "nav last", href: "/trash", onclick: goTo, "data-at": "/trash" }, icon("trash"), h("span", { id: "trash" }, "Trash")));
     $("main").before(side);
     loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));

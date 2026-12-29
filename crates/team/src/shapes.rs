@@ -47,8 +47,8 @@ pub use mandates::{
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
-    NO_ADDRESS, PageAt, SavePage, SavedPage, SetLook, SetProperty, SettleComment, ShowPage, StillRight,
-    TurnPage, Verdict, address,
+    MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
+    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,

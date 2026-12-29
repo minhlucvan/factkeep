@@ -1,17 +1,17 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import type { ChangedField, Column, Held, Kind, LeadsTo, Page } from "../../client/shapes.ts";
-import { Menu } from "../../design/menu.tsx";
+import type { ChangedField, Column, Held, Kind, LeadsTo, OneProperty, Page, ValueWaits } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
+import { Small } from "../../design/small.tsx";
 import { apart, calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereTo } from "../folder/index.tsx";
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
-import { copyName, forPrograms } from "../programs.ts";
+import { copyName } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { nameOf, lastPart, nameInWords } from "../words.ts";
+import { nameOf, lastPart, nameInWords, whyOf } from "../words.ts";
+import { freeName, KINDS, whyNoName } from "./naming.ts";
+import { OfName } from "./of-name.tsx";
 import { When } from "./parts.tsx";
-
-/** A new property with such a name could count as the look of the page. */
-const OF_THE_LOOK = ["icon", "color", "cover"];
+import { endOf, Story } from "./value.tsx";
 
 /** What a property holds, if nobody described it. */
 export function guessed(name: string, held: Held, isChoice: boolean): Column {
@@ -49,7 +49,7 @@ export const leadsIn = (value: Held, links: Readonly<Record<string, LeadsTo>>): 
 export type Older = Readonly<Record<string, string>>;
 export const olderIn = (properties: readonly { id: string; was?: string[]; removed?: boolean }[] = []): Older => Object.fromEntries(properties.filter(({ removed }) => !removed).flatMap(({ id, was = [] }) => was.map((word) => [word, id])));
 
-export type Row = { column: Column; value: Held; changed?: ChangedField };
+export type Row = { column: Column; value: Held; changed?: ChangedField; own?: OneProperty };
 /** The rows above the text, and what changed and has no row any more. */
 export function rowsIn({ properties: { list }, fields = [], look }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
   // They are drawn, and are no rows. All three can also be what the page is about, and only the server can tell.
@@ -57,9 +57,10 @@ export function rowsIn({ properties: { list }, fields = [], look }: Page, column
   const seen = list.filter(({ name }) => !drawn.includes(name));
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
-  const rows: Row[] = seen.map(({ name, held, choice }) => {
+  const rows: Row[] = seen.map((own) => {
+    const { name, held, choice } = own;
     const changed = fields.find((one) => one.name === name && hasRow(one));
-    return { column: columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]) ?? guessed(name, held, !!choice), value: held, ...(changed && { changed }) };
+    return { column: columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]) ?? guessed(name, held, !!choice), value: held, own, ...(changed && { changed }) };
   });
   // The folder says that its pages have these too.
   const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
@@ -74,26 +75,6 @@ export const withNew = (columns: readonly Column[], made: readonly Column[]): Co
 
 const whoDid = ({ by, folder }: ChangedField): string => (folder ? `the folder ${lastPart(folder)}` : nameOf(by.agent ?? by.person ?? "someone"));
 
-/** What the server calls the kinds that a person chooses from. */
-export const KINDS: Record<KindOfProperty, Kind> = { text: "words", number: "number", select: "choice", date: "date", person: "who", page: "page", check: "check" };
-const NAMES: Record<KindOfProperty, string> = { text: "Text", number: "Number", select: "Choice", date: "Date", person: "Person", page: "Page", check: "Checkbox" };
-
-/** Why nobody can use this name, or nothing. Two that differ only in capitals cannot be told apart. */
-export function whyNoName(name: string, taken: readonly Column[]): string | undefined {
-  if (!name) return "Give it a name first.";
-  const word = name.toLowerCase();
-  if (OF_THE_LOOK.includes(word) || taken.some((one) => [one.name, calledIn(one)].some((other) => other.toLowerCase() === word))) return "This name is taken. Choose another one.";
-  return undefined;
-}
-/** The name of its kind, and with a number if that is taken. */
-export function freeName(kind: KindOfProperty, taken: readonly Column[]): string {
-  const name = NAMES[kind];
-  for (let turn = 1; ; turn++) {
-    const next = turn === 1 ? name : `${name} ${turn}`;
-    if (!whyNoName(next, taken)) return next;
-  }
-}
-
 type Own = {
   /** What a new property holds, while a person gives it a name. */
   adding: KindOfProperty | undefined;
@@ -105,12 +86,17 @@ type Own = {
   columns: readonly Column[];
   older: Older;
   onPut: (column: Column, was: Held, now: Held) => Promise<void>;
+  /** Gives a property another name on all pages of its place, and what people call that place. */
+  renaming?: { place: string; onRename: (column: Column, name: string) => void } | undefined;
+  me: string;
+  /** Says yes or no to a value that waits. */
+  onTake: (name: string, one: ValueWaits, yes: boolean) => Promise<void>;
   /** This person saw what others changed. */
   onSeen: () => void;
 };
 
 /** What is known about the page, below its title. A press on a value changes it where it stands. */
-export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, onSeen }: Own) {
+export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, me, onTake, onSeen }: Own) {
   const [fresh, setFresh] = useState<string>();
   const more = useRef<HTMLButtonElement>(null);
   const isLeft = useRef(false);
@@ -132,7 +118,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   return (
     <section className="props" aria-label="Properties">
       {(isFolded ? rows.filter((one) => !isEmpty(one)) : rows).map((row, at) => (
-        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh} title={page.title} row={row} leads={leadsIn(row.value, page.links)} writes={writes} onPut={(was, now) => onPut(row.column, was, now)} />
+        <OneRow key={`${row.column.name} ${at}`} isFresh={row.column.name === fresh} page={page} me={me} row={row} leads={leadsIn(row.value, page.links)} writes={writes} known={rows.map(({ column }) => column).filter((one) => one !== row.column)} renaming={renaming} onPut={(was, now) => onPut(row.column, was, now)} onTake={onTake} onTell={onTell} onGone={() => more.current?.focus()} />
       ))}
       {apart.map((one) => (
         <div className="prop" key={one.name}>
@@ -177,7 +163,8 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
         <NewProperty
           trigger={
             <button ref={more} type="button" className="more">
-              + Add a property
+              <Sign name="plus" />
+              Add a property
             </button>
           }
           onChoose={onAdding}
@@ -193,12 +180,13 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
 }
 
 const Was = ({ one }: { one: ChangedField }) => (
-  <span className="soft">
+  <span className="soft was">
     was <bdi>{said(one.was, "words") || "empty"}</bdi>, changed <When at={one.at} /> by {whoDid(one)}
   </span>
 );
 
-function OneRow({ title, row: { column, value, changed }, leads, writes, isFresh, onPut }: { title: string; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> }) {
+type RowOwn = Pick<Own, "page" | "me" | "onTake" | "onTell" | "renaming"> & { known: readonly Column[]; onGone: () => void; row: Row; leads: Lead[]; writes: boolean; isFresh: boolean; onPut: (was: Held, now: Held) => Promise<void> };
+function OneRow({ page, me, row: { column, value, changed, own }, leads, writes, isFresh, known, renaming, onPut, onTake, onTell, onGone }: RowOwn) {
   const line = useRef<HTMLDivElement>(null);
   const telling = useTelling();
   const { link } = useGoing();
@@ -206,32 +194,84 @@ function OneRow({ title, row: { column, value, changed }, leads, writes, isFresh
   useEffect(() => {
     if (isFresh) line.current?.querySelector<HTMLElement>("span button")?.focus();
   }, [isFresh]);
-  // A press on a value changes it, so whoever may write finds the way in the menu of its name.
-  const ways = leads.map(({ name, to, isOutside }, at) => ({ id: `lead ${at}`, name: `Open ${name}`, sign: isOutside ? ("link" as const) : ("doc" as const), href: isOutside ? to : link(to).href }));
-  const choose = (id: string, event: MouseEvent) => {
-    const lead = leads[ways.findIndex((one) => one.id === id)];
-    if (!lead) return void copyName(column.name, telling);
-    if (!lead.isOutside) return link(lead.to).onOpen(event);
-    event.preventDefault();
-    window.open(lead.to, "_blank", "noopener,noreferrer");
+  const [isOpen, setOpen] = useState(false);
+  const decides = page.may_approve === true && page.version === page.newest && !page.trashed;
+  const end = own && endOf(own, column, me, decides);
+  // Where all of a value leads somewhere, the value is the way. Else the menu of its name has it.
+  const isLink = leads.length > 0 && leads.length === [value].flat().length;
+  const ways = (isLink ? [] : leads).map(({ name, to, isOutside }) => ({ name, isOutside, ...(isOutside ? { href: to, onOpen: () => undefined } : link(to)) }));
+  const [isNamed, setNamed] = useState(false);
+  // What only this page has can go. What its place gives to all pages stays, and can be empty.
+  const canGo = writes && own !== undefined && column.id.startsWith("field:") && (typeof value !== "object" || value === null || Array.isArray(value));
+  const off = async () => {
+    setNamed(false);
+    try {
+      await onPut(value, null);
+      onGone();
+      telling.say({ says: `${calledIn(column)} is off this page.`, undo: () => void onPut(null, value).catch((error: unknown) => onTell(whyOf(error))) });
+    } catch (error) {
+      onTell(whyOf(error));
+    }
   };
-  const isLink = !writes && leads.length > 0 && leads.length === [value].flat().length;
-  const drawn = isLink ? <Leads all={leads} /> : <OneValue title={title} value={value} column={column} writes={writes} onPut={onPut} />;
+  const links = isLink ? <Leads all={leads} /> : undefined;
+  const drawn = links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
+  const was = changed && <Was one={changed} />;
+  const name = calledIn(column);
   return (
     <div className="prop" ref={line}>
-      <Menu
+      <Small
+        name={name}
+        isOpen={isNamed}
+        onOpen={setNamed}
         trigger={
           <button type="button">
             <Sign name={KIND[column.kind].sign} />
-            <bdi>{calledIn(column)}</bdi>
+            <bdi>{name}</bdi>
           </button>
         }
-        groups={[{ items: [...ways, forPrograms(column.name)] }]}
-        onChoose={choose}
-      />
+      >
+        <OfName
+          name={name}
+          known={known}
+          forPrograms={column.name}
+          ways={ways}
+          place={renaming?.place ?? ""}
+          onRename={writes && renaming && own ? (now) => renaming.onRename(column, now) : undefined}
+          onFrom={
+            end
+              ? () => {
+                  setNamed(false);
+                  setOpen(true);
+                }
+              : undefined
+          }
+          onOff={canGo && value !== null ? () => void off() : undefined}
+          onCopy={() => {
+            setNamed(false);
+            void copyName(column.name, telling);
+          }}
+          onTell={onTell}
+          onEnd={() => setNamed(false)}
+        />
+      </Small>
       <span className="value">
         {value === null && !writes ? <span className="soft">Empty</span> : drawn}
-        {changed && <> <Was one={changed} /></>}
+        {own && end ? (
+          <Small
+            name={`Where ${name} comes from`}
+            isOpen={isOpen}
+            onOpen={setOpen}
+            trigger={
+              <button type="button" className={own.waits ? "wrote waits" : "wrote"} aria-label={`Where ${name} comes from`}>
+                {(!own.waits && was) || end}
+              </button>
+            }
+          >
+            <Story page={page.key} name={own.name} column={column} me={me} decides={decides} folder={page.from_file ? lastPart(page.from_file.folder) : undefined} onTake={(one, yes) => void onTake(own.name, one, yes).then(() => setOpen(false))} />
+          </Small>
+        ) : (
+          was && <> {was}</>
+        )}
       </span>
     </div>
   );

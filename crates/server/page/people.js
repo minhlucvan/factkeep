@@ -104,7 +104,7 @@ function drawPeople({ members, hasAdmin }) {
   header();
   document.title = "People · Factkeep";
   const part = (name, items) => items.length > 0 && h("section", { "aria-label": name }, h("h2", {}, name), h("ul", { class: "rows people" }, items.map((one) => row(one, hasAdmin))));
-  $("main").replaceChildren(h("div", { class: "team wide-page" }, face(PLACE_LOOKS.people), h("h1", {}, "People and agents"),
+  $("main").replaceChildren(h("div", { class: "team wide-page" }, face(PLACE_LOOKS.people), h("h1", {}, "Members"),
     h("p", { class: "soft" }, "Everyone in ", h("bdi", {}, me.workspace), ", what they may do here, and what they do now."),
     part("People", members.filter((one) => !isAgent(one.name))), part("Agents", members.filter((one) => isAgent(one.name))),
     manages && h("p", { class: "small" }, "To let someone in, ", link("/agents", "make a key for them"), ".")));

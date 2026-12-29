@@ -1,0 +1,30 @@
+import type { PageAt } from "../../client/shapes.ts";
+import type { Look } from "../../design/tile.tsx";
+import { usePlace } from "../place.ts";
+import { stepsWith } from "../questions.ts";
+import { useAnswer, useSpace } from "../using.tsx";
+import { nameOf } from "../words.ts";
+import type { OneThing } from "./going.ts";
+import { askRow, mineRow, pageOfSteps, yesRow } from "./rows.ts";
+
+/** One thing that waits, as a row says it: its name, who made it, what happened, and where all of it stands. */
+export type ThingRow = { name: string; look: Look; who: string | null | undefined; says: string; to: string | undefined };
+
+/** The server names steps by the id of their page, so where that stands is asked for. */
+export function useRowOf(thing: OneThing): ThingRow {
+  const { me } = useSpace();
+  const steps = thing.is === "yes" ? pageOfSteps(thing.one) : undefined;
+  const { value } = useAnswer<{ page: PageAt }>(steps === undefined ? null : stepsWith(steps));
+  const key = value?.page.key;
+  const { one: listed } = usePlace(key ?? null);
+  if (thing.is === "mine") {
+    const { name, look, says, to } = mineRow(thing.one);
+    return { name, look, who: null, says: says.join(". "), to };
+  }
+  if (thing.is === "ask") {
+    const { look, to } = askRow(thing.one, me.name);
+    return { name: thing.one.title, look, who: thing.one.for, says: `${thing.one.for ? nameOf(thing.one.for) : "An agent"} asks you something`, to };
+  }
+  const { name, look, says, to } = yesRow(key && listed?.page ? { ...thing.one, looks: { [key]: listed.page } } : thing.one, me.name, key);
+  return { name, look, who: thing.one.by, says: says.join(". "), to };
+}

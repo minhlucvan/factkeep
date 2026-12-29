@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import type { ChangedField, Column, Held, Page } from "../../client/shapes.ts";
 import { calledIn } from "../folder/index.tsx";
-import { freeName, guessed, leadsIn, olderIn, rowsIn, whyNoName, withNew } from "./properties.tsx";
+import { freeName, whyNoName } from "./naming.ts";
+import { guessed, leadsIn, olderIn, rowsIn, withNew } from "./properties.tsx";
 
 const column = (name: string, own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind: "words", ...own });
 const page = (values: Record<string, Held>, fields: ChangedField[] = []) => ({ properties: { list: Object.entries(values).map(([name, held]) => ({ name, held })), beside: [] }, look: {}, fields }) as unknown as Page;

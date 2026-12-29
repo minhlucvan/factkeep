@@ -184,8 +184,8 @@ fn a_link_leads_to_the_place_that_it_names() {
     tab.ends_clean();
 }
 
-/// An address that names a question gives it the keyboard, and a word that was typed into the box to find goes under the
-/// open page. Nobody is asked before a person sends it.
+/// An address that names a question gives it the keyboard, and a word that was typed into the box to find goes into the
+/// comments of the open page. Nobody is asked before a person sends it.
 #[test]
 #[ignore = "it needs a browser"]
 fn a_question_is_found_and_asked_from_anywhere() {
@@ -193,15 +193,15 @@ fn a_question_is_found_and_asked_from_anywhere() {
     tab.handbook("agents/buyer", "Buys tea.", "place = \"writes\"\n", true);
     let asks = json!({"page": {"key": "shop", "version": 1}, "for": "agents/buyer", "question": "Is the milk fresh?"});
     let question = tab.post("/v1/team/ask_page", &asks)["question"].as_str().unwrap().to_owned();
-    tab.go(&format!("/pages?in=shop#{question}"), "document.activeElement.matches('#under .t1')");
+    tab.go(&format!("/pages?in=shop#{question}"), "document.activeElement.matches('.cs .cl')");
     assert!(tab.run("document.activeElement.innerText").as_str().unwrap().contains("Is the milk fresh?"));
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("milk?");
     tab.until("[...document.querySelectorAll('.finder button')].some((it) => it.innerText.includes('on this page'))");
     tab.browser.press(&["ArrowUp", "Enter"]);
-    tab.until("!document.querySelector('.finder') && document.activeElement.id === 'ask-here'");
-    assert_eq!(tab.run("document.activeElement.value"), "milk?");
-    assert_eq!(tab.run("document.querySelectorAll('#under .t1').length"), 1, "nobody was asked");
+    tab.until("!document.querySelector('.finder') && document.activeElement.ariaLabel === 'Add a comment'");
+    assert_eq!(tab.run("document.activeElement.value"), "@buyer milk?");
+    assert_eq!(tab.run("document.querySelectorAll('.cs .th').length"), 1, "nobody was asked");
     // Without a page there is nobody to ask, and the app says where one can. The question was not sent, so the browser
     // asks before it is lost.
     tab.leaves("/people", "document.querySelector('#main .lst')");
@@ -210,8 +210,8 @@ fn a_question_is_found_and_asked_from_anywhere() {
     tab.until("[...document.querySelectorAll('.finder button')].some((it) => it.innerText.includes('on this page'))");
     tab.browser.press(&["ArrowUp", "Enter"]);
     tab.until("document.body.innerText.includes('Open a page that you can write on, and ask there.')");
-    tab.go("/pages?in=shop", "document.querySelector('#under .t1')");
-    assert_eq!(tab.run("document.querySelectorAll('#under .t1').length"), 1, "nobody was asked");
+    tab.go("/pages?in=shop", "document.querySelector('.cs .th')");
+    assert_eq!(tab.run("document.querySelectorAll('.cs .th').length"), 1, "nobody was asked");
     tab.ends_clean();
 }
 
@@ -254,47 +254,29 @@ fn who_only_reads_is_told_of_a_newer_version() {
     tab.ends_clean();
 }
 
-/// A press on a value changes it, so whoever writes finds the way to its page in the menu of its name. Whoever only
-/// reads presses the value itself.
+/// A value that is a page or an address leads there, for who writes and for who only reads. Whoever writes has a pen
+/// beside it that changes it. What only looks like an address leads nowhere.
+/// Scenario: web-pages: A value that is a page leads there
 #[test]
 #[ignore = "it needs a browser"]
 fn a_property_leads_to_its_page() {
     let (mut tab, reader) = a_shop();
     let front = "---\nfarm: \"[[Hill Farm]]\"\nshop: https://example.com/tea\nodd: javascript:alert(1)\nnone: \"[[Nobody]]\"\n---\n\nDark.\n";
     tab.post("/v1/team/push", &json!({"artifacts": [document("teas/oolong", "Oolong", front)]}));
-    let name = |at: &str| {
-        format!(
-            "[...document.querySelectorAll('.prop > button')].find((it) => it.innerText.trim() === '{at}')"
-        )
-    };
-    let ways = "[...document.querySelectorAll('.menu a')].map((it) => [it.innerText.trim(), it.getAttribute('href')].join(' ')).join()";
-    tab.go("/pages/teas/oolong", &format!("{TEXT} !== null"));
-    for (at, wanted) in
-        [("Shop", "Open https://example.com/tea https://example.com/tea"), ("Odd", ""), ("None", "")]
-    {
-        tab.run(&format!("{}.focus()", name(at)));
-        tab.browser.press(&["Enter"]);
-        tab.until(&format!("{MENU}?.join('|').includes('Name for programs')"));
-        assert_eq!(tab.run(ways), wanted, "{at}");
-        tab.browser.press(&["Escape"]);
-        tab.until("!document.querySelector('.menu')");
-    }
-    tab.run(&format!("{}.focus()", name("Farm")));
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.innerText.trim() === 'Open Hill Farm'");
-    has(&tab.browser.heard(), "menuitem \"Open Hill Farm\"");
-    tab.browser.press(&["Enter"]);
-    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
-
-    tab.door.sign_in_with(&reader);
-    tab.go("/pages/teas/oolong", "document.querySelectorAll('.prop .value a').length === 2");
     let links = "[...document.querySelectorAll('.prop .value a')].map((it) => [it.innerText, it.rel].join(' ').trim()).join()";
-    assert_eq!(tab.run(links), "Hill Farm,https://example.com/tea noopener noreferrer");
-    let looks = "(() => { const it = document.querySelector('.prop .value a'); return getComputedStyle(it).color === getComputedStyle(it.parentElement).color; })()";
-    assert_eq!(tab.run(looks), true);
-    can_be_read(&mut tab);
-    tab.run("document.querySelector('.prop .value a').click()");
-    tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+    let pens = "[...document.querySelectorAll('.prop .change-it')].map((it) => it.ariaLabel).join()";
+    for (login, wanted) in [(None, "Change Farm,Change Shop"), (Some(&reader), "")] {
+        if let Some(login) = login {
+            tab.door.sign_in_with(login);
+        }
+        tab.go("/pages/teas/oolong", "document.querySelectorAll('.prop .value a').length === 2");
+        assert_eq!(tab.run(links), "Hill Farm,https://example.com/tea noopener noreferrer");
+        assert_eq!(tab.run(pens), wanted);
+        can_be_read(&mut tab);
+        tab.run("document.querySelector('.prop .value a').focus()");
+        tab.browser.press(&["Enter"]);
+        tab.until("location.pathname.endsWith('/pages/suppliers/hill')");
+    }
     tab.ends_clean();
 }
 
@@ -404,7 +386,7 @@ fn what_others_wrote_is_only_text() {
     tab.ends_clean();
 }
 
-/// A question stands under the page with its answer, also about an older version, and whoever only reads gets both and
+/// A question stands in the comments of the page with its answer, also about an older version, and whoever only reads gets both and
 /// nothing to press. What someone types stays when an answer comes.
 /// Scenario: page-questions: Nobody is there
 /// Scenario: page-questions: The page moved on
@@ -423,21 +405,21 @@ fn an_answer_comes_while_someone_types() {
     tab.opens("suppliers/hill");
     tab.sees("admin starts stock, and is not here now.");
     tab.presses("How to start admin");
-    tab.until("document.querySelector('#under .paste')?.textContent.includes('admin')");
+    tab.until("document.querySelector('.cs .paste')?.textContent.includes('admin')");
     let admin = tab.door.folder().key(&tab.space(), "agents/admin", "work").1;
     tab.post_as(&admin, "/v1/team/inbox", &json!({}));
     tab.post_as(&writer, "/v1/team/inbox", &json!({}));
     ask(&tab, "agents/writer", "Why May?");
     tab.sees("Admin will start stock.");
-    tab.run("document.querySelector('#ask-here').focus()");
+    tab.run("document.querySelector('[aria-label=\"Add a comment\"]').focus()");
     tab.browser.write("half a thought");
     let held = tab.post_as(&writer, "/v1/team/claim", &json!({}))["held"].clone();
     let answer = json!({"held": held, "text": "It is **warm** then. <img src=x onerror=broken.push(1)>", "rests_on": [{"key": "suppliers/hill", "version": 1}]});
     tab.post_as(&writer, "/v1/team/reply", &answer);
     tab.sees("It is warm then.");
     assert_eq!(
-        tab.run("[document.activeElement.id, document.activeElement.value]"),
-        json!(["ask-here", "half a thought"])
+        tab.run("[document.activeElement.ariaLabel, document.activeElement.value]"),
+        json!(["Add a comment", "half a thought"])
     );
     let mut next = document("suppliers/hill", "Hill Farm", "Other words.\n");
     next["saw"] = json!(1);
@@ -447,9 +429,9 @@ fn an_answer_comes_while_someone_types() {
     tab.leaves("/journal", "document.querySelector('#main .lst')");
     tab.sees("Hill Farm");
     tab.door.sign_in_with(&reader);
-    tab.go("/pages?in=suppliers%2Fhill", "document.querySelector('#under .an') !== null");
+    tab.go("/pages?in=suppliers%2Fhill", "document.querySelectorAll('.cs .cl').length > 1");
     tab.sees("It is warm then.");
-    assert_eq!(tab.run("document.querySelectorAll('#under button, #under input').length"), 0);
+    assert_eq!(tab.run("document.querySelectorAll('.cs button, .cs input').length"), 0);
     tab.ends_clean();
 }
 

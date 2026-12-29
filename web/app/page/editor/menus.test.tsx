@@ -117,6 +117,9 @@ test("a height belongs to a part, and a line shows before which one it goes", ()
   const rows = [{ top: 0, bottom: 20 }, { top: 30, bottom: 50 }];
   expect([-1, 10, 22, 25, 28, 60].map((y) => partAt(rows, y))).toEqual([0, 0, 0, undefined, 1, undefined]);
   expect([5, 15, 39, 41].map((y) => gapAt(rows, y))).toEqual([0, 1, 1, 2]);
+  // What stands in other tabs has no height. Nothing is put there.
+  const tabbed = [{ top: 0, bottom: 0 }, ...rows, { top: 0, bottom: 0 }];
+  expect([5, 41].map((y) => gapAt(tabbed, y, 1, 3))).toEqual([1, 3]);
 });
 
 test("the menu of a part offers only what can be done", () => {

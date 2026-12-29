@@ -1,5 +1,6 @@
 import { isPageSign, type PageSign } from "../design/signs.tsx";
 import { isColor, TONES, type Look, type Tone } from "../design/tile.tsx";
+import { isMandate } from "./words.ts";
 
 /** One of so many, and always the same one for the same words. */
 function steady(words: string, many: number): number {
@@ -25,6 +26,9 @@ const KNOWN = new Map<string, Look>([
   ["handbook", { sign: "book", tone: "blue" }],
   ["agents", { sign: "agent", tone: "teal" }],
   ["people", { sign: "people", tone: "blue" }],
+  ["policies", { sign: "shield", tone: "green" }],
+  ["mandates", { sign: "seal", tone: "yellow" }],
+  ["types", { sign: "data", tone: "teal" }],
   ["skills", { sign: "star", tone: "green" }],
   ["playbooks", { sign: "list", tone: "grey" }],
   ["plugins", { sign: "box", tone: "orange" }],
@@ -44,6 +48,8 @@ export function lookOf(key: string, page: { icon?: string; color?: string; table
 }
 
 function kindOf(key: string, page: { table?: boolean } | null): Look {
+  if (isMandate(key)) return LOOKS.mandate;
+  if (key.startsWith("policies/")) return LOOKS.policy;
   if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
   if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
@@ -56,19 +62,23 @@ export const toneOf = (word: string): Tone => STANDS.get(word) ?? TONES[steady(w
 
 /** The places that are no page. */
 export const LOOKS = {
-  space: { sign: "people", tone: "teal" },
+  space: { sign: "home", tone: "teal" },
   today: { sign: "sun", tone: "yellow" },
   graph: { sign: "graph", tone: "teal" },
   people: { sign: "people", tone: "blue" },
   person: { sign: "person", tone: "blue" },
   agent: { sign: "agent", tone: "teal" },
-  journal: { sign: "pen", tone: "grey" },
-  tasks: { sign: "list", tone: "grey" },
+  journal: { sign: "pen", tone: "orange" },
+  tasks: { sign: "list", tone: "pink" },
   found: { sign: "find", tone: "grey" },
   tips: { sign: "bulb", tone: "yellow" },
-  trust: { sign: "check", tone: "green" },
+  trust: { sign: "shield", tone: "green" },
+  policy: { sign: "policy", tone: "green" },
+  mandates: { sign: "seal", tone: "yellow" },
+  mandate: { sign: "seal", tone: "yellow" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
+  plugin: { sign: "plug", tone: "orange" },
 } as const satisfies Record<string, Look>;
 
 /** What a result looks like: as its page says, or else by what it is. The key of a draft is only a number. */

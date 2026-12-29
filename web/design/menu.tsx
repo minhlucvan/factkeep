@@ -1,21 +1,27 @@
 import { Menu as Base } from "@base-ui/react/menu";
-import { Fragment, useEffect, useRef, type MouseEvent, type ReactElement } from "react";
+import { Fragment, useEffect, useRef, type MouseEvent, type ReactElement, type ReactNode } from "react";
 
 import { Sign, type SignName } from "./signs.tsx";
 import { Tile, type Color, type Look } from "./tile.tsx";
 
 /** With `href` it is a link, which a person can open in another tab too. With `isStay` the menu stays open, and with
  * `isLeading` something else takes the keyboard when it closes. A `picture` stands in the place of the name, which is
- * still said, a `swatch` before it is a colour, and `look` is that of a page. */
-export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; swatch?: Color; look?: Look; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
+ * still said, a `swatch` before it is a colour, and `look` is that of a page. `hint` is the key that does the same, and
+ * `isBad` takes something away. */
+export type MenuItem = { hint?: string; isBad?: boolean; href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; swatch?: Color; look?: Look; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
 /** Things that belong together, with a name above them if they need one. In a grid only their signs are seen, and all names
  * are said. */
 export type MenuGroup = { name?: string; isGrid?: boolean; items: readonly MenuItem[] };
 
+/** The place of the hand, or a thing that is not the trigger. */
+export type MenuPlace = { x: number; y: number } | HTMLElement | null;
+const placeOf = (at: MenuPlace) => (at === null || at instanceof HTMLElement ? at : { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) });
+
 /** What one can do here. `trigger` is the button that opens it, and it has the keyboard again when it closes. A new `step`
  * says that other things stand in it now, and the keyboard goes to the first of them. Something else can open it too, with
- * `isOpen`, and `back` is what has the keyboard again then. */
-export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoose, onOpen }: { trigger: ReactElement; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void; isOpen?: boolean; back?: () => HTMLElement | null | undefined }) {
+ * `isOpen`, and `back` is what has the keyboard again then. `at` is where it stands if that is not the trigger, such as
+ * after a right click, `head` says above it whose menu it is, and `foot` is a quiet line at its end. */
+export function Menu({ trigger, groups, step = "", isOpen: isShown, at: where, head, foot, back, onChoose, onOpen }: { trigger?: ReactElement; at?: MenuPlace | undefined; head?: ReactNode; foot?: ReactNode; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void; isOpen?: boolean; back?: () => HTMLElement | null | undefined }) {
   const popup = useRef<HTMLDivElement>(null);
   const before = useRef(step);
   const isLed = useRef(false);
@@ -48,10 +54,16 @@ export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoo
         if (isOpen) isLed.current = false;
         onOpen?.(isOpen);
       }} onOpenChangeComplete={begin}>
-      <Base.Trigger render={trigger} />
+      {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
-        <Base.Positioner sideOffset={4} align="start" collisionPadding={8} collisionAvoidance={{ side: "flip", align: "shift" }} className="above">
+        <Base.Positioner sideOffset={4} {...(where && { anchor: placeOf(where) })} align="start" collisionPadding={8} collisionAvoidance={{ side: "flip", align: "shift" }} className="above">
           <Base.Popup ref={keep} className="menu" finalFocus={goesBack}>
+            {head && (
+              <>
+                <div className="who">{head}</div>
+                <hr />
+              </>
+            )}
             {groups.map((group, at) => (
               <Fragment key={group.name ?? at}>
                 {at > 0 && !group.name && <Base.Separator render={<hr />} />}
@@ -59,7 +71,7 @@ export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoo
                   {group.name && !group.isGrid && <Base.GroupLabel render={<h3 />}>{group.name}</Base.GroupLabel>}
                   {group.items.map((item) =>
                     item.href === undefined ? (
-                      <Base.Item key={item.id} nativeButton render={<button type="button" />} disabled={item.isOff} closeOnClick={!item.isStay} label={item.name} onClick={(event) => choose(item, event)}>
+                      <Base.Item key={item.id} nativeButton render={<button type="button" />} disabled={item.isOff} {...(item.isBad && { className: "bad" })} closeOnClick={!item.isStay} label={item.name} onClick={(event) => choose(item, event)}>
                         <Inside item={item} isInGrid={group.isGrid} />
                       </Base.Item>
                     ) : (
@@ -71,6 +83,7 @@ export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoo
                 </Base.Group>
               </Fragment>
             ))}
+            {foot && <p className="foot">{foot}</p>}
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>
@@ -78,7 +91,7 @@ export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoo
   );
 }
 
-function Inside({ item: { name, font, sign, says, picture, swatch, look, isChosen }, isInGrid = false }: { item: MenuItem; isInGrid?: boolean }) {
+function Inside({ item: { name, font, sign, says, picture, swatch, look, hint, isChosen }, isInGrid = false }: { item: MenuItem; isInGrid?: boolean }) {
   if (picture || isInGrid)
     return (
       <>
@@ -95,6 +108,7 @@ function Inside({ item: { name, font, sign, says, picture, swatch, look, isChose
         {name}
         {says && <small>{says}</small>}
       </span>
+      {hint && <kbd>{hint}</kbd>}
       {isChosen && (
         <>
           <span className="unseen">, chosen</span>

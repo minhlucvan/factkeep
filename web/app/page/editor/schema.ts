@@ -45,7 +45,7 @@ const cell = (name: string, tag: string) =>
 export const OUTSIDE = /^(https?:\/\/|mailto:)/i;
 
 export const PARTS: AnyExtension[] = [
-  Node.create({ name: "doc", topNode: true, content: "front? titleLine? block*" }),
+  Node.create({ name: "doc", topNode: true, content: "front? titleLine? (block | part)*" }),
   // The first one is what the editor makes when it needs an empty part.
   block("paragraph", "p", "inline*", { priority: 1000 }),
   Node.create({ name: "text", group: "inline" }),
@@ -57,7 +57,8 @@ export const PARTS: AnyExtension[] = [
   asWritten("asIsWords", "span", { group: "inline", inline: true }),
   block("heading", "h2", "inline*", {
     defining: true,
-    addAttributes: attrs({ level: 2 }),
+    // With `tab` it begins a tab of the page, and stands in the row of the tabs. See `tabs.ts`.
+    addAttributes: attrs({ level: 2, tab: null }),
     // The elements are those of the design. The title of the page is above all of them, and a screen reader hears that.
     renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]), 3)}`, { "aria-level": Math.min(Number(node.attrs["level"]) + 1, 6) }, 0],
   }),
@@ -71,6 +72,14 @@ export const PARTS: AnyExtension[] = [
   // Its first line is always seen, and the others only while it is open. See `opened.ts`.
   block("toggle", "div", "boxTitle block*", { defining: true, addAttributes: attrs(BOXED), renderHTML: ({ node }: Own) => ["div", ofToggle(node), ["div", 0]] }),
   Node.create({ name: "boxTitle", content: "inline*", defining: true, renderHTML: () => ["summary", 0] }),
+  // A table, tasks or pages of a place. It stands by itself in the page, so it is no `block`. See `../../folder/part.tsx`.
+  Node.create({
+    name: "part",
+    atom: true,
+    addAttributes: attrs({ show: "table", to: "#", title: "", kind: null, view: null, whole: false }),
+    renderText: ({ node }) => String(node.attrs["title"]),
+    renderHTML: ({ node }: Own) => ["div", { "data-part": String(node.attrs["show"]) }, plain(String(node.attrs["title"]))],
+  }),
   block("horizontalRule", "hr", "", { renderHTML: () => ["hr"] }),
   block("codeBlock", "pre", "text*", { marks: "", code: true, defining: true, addAttributes: attrs({ language: "" }), renderHTML: () => ["pre", ["code", 0]] }),
   block("bulletList", "ul", "listItem+"),
@@ -145,7 +154,7 @@ export function leafWords(node: Part): string {
   if (node.type.name === "hardBreak") return "\n";
   if (node.type.name === "wrap") return " ";
   if (node.type.name === "mention") return calledIn(String(node.attrs["text"]));
-  return String(node.attrs["text"] ?? "");
+  return String(node.attrs[node.type.name === "part" ? "title" : "text"] ?? "");
 }
 /** All words of a part, with a new line between two parts. */
 export const wordsOf = (node: Part): string => (node.isLeaf ? leafWords(node) : node.textBetween(0, node.content.size, "\n", leafWords));

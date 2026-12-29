@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork } from "../../client/shapes.ts";
-import { ADMIN, answerers, askedAt, named, withoutAt, waitsFor, mayPut, workFrom } from "./asked.ts";
+import { ADMIN, answerers, waitsFor, mayPut, workFrom } from "./asked.ts";
 import { isMoved } from "../deciding.tsx";
 
 type One = Agents["agents"][number];
@@ -38,14 +38,6 @@ test("a question says what it waits for", () => {
   expect(waits("ready", "helper", false, agents(one("helper", {}, false)))).toEqual({ is: "start", start: ADMIN });
 });
 
-test("an @ at the beginning of a word asks who answers, and goes when somebody is chosen", () => {
-  const typed = (was: string, now: string, caret = now.length) => askedAt(was, now, caret);
-  expect([typed("", "@"), typed("Is it ", "Is it @"), typed("Is it dear?", "@Is it dear?", 1)]).toEqual([0, 6, 0]);
-  // An address is no question about somebody, and neither is an @ that stands there already.
-  expect([typed("me", "me@"), typed("@w", "@"), typed("@ ", "@ d")]).toEqual([undefined, undefined, undefined]);
-  expect([withoutAt("Is it @ dear?", 6), withoutAt("@wri", 0), withoutAt("Is it @", 6), withoutAt("Is it dear?", 6)]).toEqual(["Is it dear?", "", "Is it ", "Is it dear?"]);
-});
-
 test("admin that said nothing for three minutes may be closed, and the question says so", () => {
   const now = Date.parse("2026-02-06T09:30:00Z");
   const waits = (heard_at: string) => waitsFor({ stage: "ready", for: "agents/helper", quiet: true }, agents(one("helper", {}, false), one("admin", { heard_at })), now);
@@ -53,14 +45,6 @@ test("admin that said nothing for three minutes may be closed, and the question 
   expect(waits("2026-02-06T09:27:20Z")).toEqual({ is: "by admin" });
   expect(waits("2026-02-06T09:28:15Z")).toEqual({ is: "by admin" });
   expect(waits("2026-02-06T09:18:00Z")).toEqual({ is: "start", start: ADMIN, heard: "2026-02-06T09:18:00Z" });
-});
-
-test("the name behind @ says who answers", () => {
-  const all = [one("writer"), one("buyer")];
-  expect(named("Is it @Buyer still dear?", all)).toEqual({ to: "agents/buyer", question: "Is it still dear?" });
-  expect(named("@writer Why?", all)).toEqual({ to: "agents/writer", question: "Why?" });
-  expect(named("Ask me@buyer or @nobody", all)).toEqual({ question: "Ask me@buyer or @nobody" });
-  expect(named("first @nobody then @buyer", all).to).toBe("agents/buyer");
 });
 
 test("work that comes of an answer needs the yes of a person", () => {

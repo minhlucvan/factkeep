@@ -1,8 +1,12 @@
 export { Frame } from "./frame.tsx";
 export { Page } from "./page.tsx";
+export { TabsHolder, useOpenTabs, useRecentPages } from "./tab-strip.tsx";
 export { SideButton, useIsBehind } from "./side-button.tsx";
-export { Adds, NewProperty, PageMenu, type PageLook, type KindOfProperty, Star, Versions } from "./tools.tsx";
+export { Adds, NewProperty, PageMenu, type PageLook, type KindOfProperty, Star, VersionLines, Versions } from "./tools.tsx";
 export { Waiting } from "./waiting.tsx";
-export { useFinder } from "./finding.tsx";
+export { useFinder } from "./finder.ts";
 export { addressOf, isApart, wayTo } from "./places.tsx";
-export { FoundLines } from "./found-lines.tsx";
+export { usePlaceActs, usePlaceMenu } from "./place-menu.tsx";
+export { footOf, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
+export { NewSpace } from "./account.tsx";
+export { SignOut, useSignOut } from "./me.tsx";

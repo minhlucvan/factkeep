@@ -1,0 +1,240 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: A new page opens at once
+"New page" SHALL open one window. It says where the page goes, which a person can change there, and offers an empty page and the templates, each with one press. The window MUST know the page beside which someone pressed the plus. With the alt key held, an empty page SHALL open at once, without the window. A page without a title is called "Untitled", and the box for its title is empty. Whoever may only read sees no way to make a page. Nothing is offered that the app cannot do yet.
+
+#### Scenario: An empty page opens at once
+- **WHEN** Ana holds the alt key while she presses "New page", and types "Coffee list"
+- **THEN** the page is open after that press, nobody asked for a name, and what she types is its title
+
+#### Scenario: The menu for a new page
+- **WHEN** Ana presses "New page" while she reads the shop
+- **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
+
+#### Scenario: The box to find makes a page
+- **WHEN** Ana types words there that no page has
+- **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
+
+#### Scenario: A person chooses another place
+- **GIVEN** the window for a new page in Shop
+- **WHEN** Ana presses "Shop", then "Spaces, on its own", and then "Empty page"
+- **THEN** the new page lies beside the first places, and not in Shop
+
+#### Scenario: A page did not come to be
+- **WHEN** the server refuses the new page
+- **THEN** the window stays open and says why
+
+### Requirement: Work that follows a page starts where a person thinks of it
+If work can follow a page, a person who may write SHALL be able to start it on that page, from the box to find, and in the list of that kind of work, with one line that says what it is about. After that the page of the new work SHALL open. A refusal MUST NOT lose the line.
+
+#### Scenario: Work starts from its page
+- **GIVEN** a page whose steps have a yes
+- **WHEN** Ana presses "Start work" there, and writes "Release 14"
+- **THEN** the page of the new work opens, the box is gone, and the keyboard is on that page. Before the steps had a yes, "Start work" did not stand there
+
+#### Scenario: Work starts from the box to find
+- **WHEN** Ana types "release 15" there, and the title of a page that work can follow has the word "release"
+- **THEN** "Start “release 15”" stands first with "It follows How we release". Enter in the box only goes to it, also while the key is held down, and a second Enter starts it
+
+#### Scenario: Work starts in the list of its kind
+- **WHEN** Ana presses "New" in the list of this work
+- **THEN** the same line asks what it is, and the new work lies in that list
+
+## ADDED Requirements
+
+### Requirement: The head of a page says how it stands
+Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one box below that line and nowhere else. The line MUST NOT say that a page is approved if a person approved only an older version of it.
+
+#### Scenario: One line says how a page stands
+- **WHEN** Ana opens a page that Ben approved, one that nobody approved, and one that only she wrote
+- **THEN** the line says "Approved by Ben" with the time, "Nobody has approved it yet", and "Draft, only you wrote here". Where she may decide, "Approve" stands beside the last two
+
+#### Scenario: Something new waits for a person
+- **GIVEN** a page that Ana approved, and a new value of an agent
+- **WHEN** Ana opens it
+- **THEN** the line says "Something new waits for you". The box shows the value that counts now beside the new one, who wrote it and when, with "Yes, take it" and "No". A reader sees both values and no button
+
+#### Scenario: A page is out of date
+- **WHEN** a value changed that an approved page shows, and the page itself did not
+- **THEN** a box says "Out of date", what the page says, and what the newest is, with "Still right"
+
+#### Scenario: A person says no
+- **WHEN** Ana presses "No"
+- **THEN** the same box asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
+
+#### Scenario: One line says where a page is saved
+- **WHEN** Ana opens a page that is a file in a folder
+- **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do
+
+### Requirement: A property says who wrote its value
+At the end of the line of each value SHALL stand who wrote it and when, and a press there SHALL open a small window with the story of the value. The app MUST NOT guess a writer that the server does not name. A name SHALL open what one can do with the property.
+
+#### Scenario: Each value says who wrote it
+- **WHEN** Ana opens a page whose stock an agent counted
+- **THEN** the line of Stock ends with "stock, 3 Feb". What someone changed since Ana saw the page also says what it was, until she presses "Seen"
+
+#### Scenario: A value says where it comes from
+- **WHEN** Ana presses the end of that line
+- **THEN** a small window says who wrote the value and when, from what it comes, what stood there before with who and when, and which pages use it
+
+#### Scenario: A waiting value is taken in its window
+- **GIVEN** an agent proposes 61 for Germination, which is 88
+- **WHEN** Ana opens the page, presses "61 waits for you", and then "Yes, take it"
+- **THEN** Germination is 61, nothing else of the proposal is taken, and she can undo it. Whoever may not decide sees that it waits, and no button
+
+#### Scenario: A value that is a page leads there
+- **WHEN** Ana presses the supplier of a variety
+- **THEN** the page of the supplier opens. The pen beside the value changes it, and a reader has the link and no pen
+
+#### Scenario: The name of a property has what one can do with it
+- **WHEN** Ana presses the name "Stock"
+- **THEN** a small window has the name to write in, "Where it comes from" and "Take off". It says that a new name holds for all pages of the place. A name that is taken is refused with the reason, Escape leaves the name as it was, and to take off can be undone
+
+### Requirement: What there is to know about a page stands in a panel beside it
+A button in the bar SHALL open a panel beside every page, with its contents, its links and its history. The panel MUST NOT take the place of the page, except where the screen is too small for both. It stays as it was on the next page.
+
+#### Scenario: The panel shows the headings of a page
+- **WHEN** Ana opens the panel of a page with the headings "Sowing" and "Notes", and presses "Notes"
+- **THEN** the page moves to that heading, and the keyboard is there. On a phone the panel closes, because it lies over the page
+
+#### Scenario: The panel shows what is tied to a page
+- **WHEN** Ana presses "Links" on a variety whose property leads to its supplier, and which a page of last week names
+- **THEN** the panel has the supplier below "This page links to" and the week below "Pages that link here". A small graph shows both around the page, and says nothing that the lists do not say
+
+#### Scenario: The panel shows who changed a page
+- **WHEN** Ana presses "History"
+- **THEN** all versions stand there, the newest first, with who and when, and a press opens one. Escape closes the panel, and the keyboard is on its button again
+
+### Requirement: A row opens beside its table
+A press on a row of a table, a board, a list, cards or a calendar SHALL open its page beside them, with how it stands, its properties and its text. The address SHALL name both, so a reload and a link show the same. A new tab gets the page itself.
+
+#### Scenario: A row opens beside its table
+- **WHEN** Ana presses "Black Krim" in the table of the varieties
+- **THEN** its page opens beside the table, which stays where it was. The keyboard is in the page. Another row takes its place, and Escape or the way back closes it, with the keyboard on the row again. "Open as a page" makes it large
+
+### Requirement: People and agents talk on the page
+
+A page SHALL show its open threads below its properties, and those about words at these words. Whoever has the role to work SHALL begin one, reply, and name a person or an agent in it. What a person typed SHALL stay until it was sent.
+
+#### Scenario: A thread on the page
+
+- **WHEN** a person writes a comment below the properties, and another one replies
+- **THEN** both stand there in one thread, the oldest first, with who wrote each and when
+
+#### Scenario: A thread on marked words
+
+- **WHEN** a person chooses words in the text and writes a comment on them
+- **THEN** the words are marked, and the thread opens at them, also with the keyboard
+- **AND** once these words are gone from the text, the thread stands below the properties and says what they were
+
+#### Scenario: To name somebody asks them
+
+- **WHEN** a person types "@" in a comment
+- **THEN** they choose a person or an agent from a list, and with the comment that one is asked
+- **AND** an agent that has not answered stands in the thread with what the answer waits for
+
+#### Scenario: An answer goes on
+
+- **WHEN** an agent answered in a thread
+- **THEN** the menu of the answer puts it into the page, or gives work that comes of it to someone
+
+#### Scenario: A thread is resolved
+
+- **WHEN** a person resolves a thread
+- **THEN** it leaves the page and the count, and stands in the panel among those that are resolved, where it can be opened again
+- **AND** a message offers to open it again at once
+
+#### Scenario: The panel lists the threads
+
+- **WHEN** a person presses the button for comments
+- **THEN** the panel shows all open threads, and those about words lead to these words
+
+#### Scenario: Someone who only reads
+
+- **WHEN** a person who may only read opens a page with threads
+- **THEN** they read them, and nothing offers to reply or to resolve
+
+### Requirement: Other pages and tasks stand in the text of a page
+
+A person SHALL put a table, tasks or a list of pages between two paragraphs, with "/" or with "Add to this page". Such a part shows what belongs to a place, and is no copy. Taking it off MUST NOT change what it showed.
+
+#### Scenario: A table between two paragraphs
+
+- **WHEN** Ana opens the page of the varieties, whose text has a part with a table between two paragraphs
+- **THEN** the table stands between them with its title, its views and "New", and the list below the text is not shown a second time
+
+#### Scenario: A person puts tasks into a page
+
+- **WHEN** Ana types "/" in an empty line and takes "Tasks"
+- **THEN** the tasks of this page stand there, with a line below them to write on, and one undo takes them away again
+
+#### Scenario: A part shows what belongs to another page
+
+- **WHEN** Ana opens the menu of a part and takes another page below "Show what belongs to"
+- **THEN** the part shows the pages or tasks of that one, and says from where they are
+
+#### Scenario: A part is taken off
+
+- **WHEN** Ana takes a part off the page
+- **THEN** the app says that what is in it stays, and brings it back with "Undo"
+
+#### Scenario: A part whose place is gone
+
+- **WHEN** nothing stands any more where a part leads, or this person may not see it
+- **THEN** the part says so in its place, and the rest of the page is as before
+
+### Requirement: A page has tabs
+
+The tabs of a page SHALL stand below its title. The first one has the properties, the comments and the text before the first heading that is a tab. Whatever a person does in one tab MUST NOT change the text of another.
+
+#### Scenario: A page with two tabs
+
+- **WHEN** Ana opens a page with the tabs "Lots" and "Germination tests"
+- **THEN** it begins at "About". A press on "Lots", or the arrow keys, shows only the text of that tab, and a reload and a link show the same tab
+
+#### Scenario: A new tab
+
+- **WHEN** Ana presses the plus behind the tabs, or takes "A tab" from "Add to this page"
+- **THEN** she gives it a name and writes in it at once
+
+#### Scenario: The text of another tab stays
+
+- **WHEN** Ana chooses all in one tab and deletes it
+- **THEN** the text of the other tabs is as before
+
+#### Scenario: A tab is taken away
+
+- **WHEN** Ana takes a tab away
+- **THEN** its text stands at the end of the tab before it, below a heading with its name, and she can undo it
+
+### Requirement: A person says what they need, and an agent suggests the pages
+
+The window for a new page SHALL take the words of a person, and SHALL show which pages an agent would write before it writes one. The person SHALL change that list as they like. Nothing SHALL count before a yes. As long as the server does not know this, the window SHALL not offer it.
+
+#### Scenario: An agent suggests pages
+
+- **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
+- **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
+
+#### Scenario: The list is changed
+
+- **GIVEN** three suggested pages
+- **WHEN** Ana ticks one off, renames one and adds one
+- **THEN** the button says "Write these 3", and the agent writes just those
+
+#### Scenario: The window is closed meanwhile
+
+- **WHEN** Ana closes the window before the agent answers, or loads the page again
+- **THEN** the next window leads back to what she asked, and what she changed in the list is there until she leaves the app
+
+#### Scenario: The computer of the agent is off
+
+- **WHEN** the server has not heard of the agent for more than a day
+- **THEN** the window says that it begins later
+
+#### Scenario: Other words
+
+- **WHEN** Ana presses "Change what I said"
+- **THEN** her words stand in the box again, and the agent suggests anew when she sends them

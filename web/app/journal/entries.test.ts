@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { JournalEntry } from "../../client/shapes.ts";
-import { rowsOf } from "./entries.ts";
+import { byDay, rowsOf } from "./entries.ts";
 
 const at = (day: number, hour: number) => new Date(2026, 1, day, hour).toISOString();
 const entry = (own: Partial<JournalEntry>): JournalEntry => ({ at: at(6, 9), by: "agents/writer", act: "did", title: "May", ...own });
@@ -60,7 +60,7 @@ test("a number that is not whole says so", () => {
 
 test("a row leads to what it is about, and says where that is", () => {
   const [row] = rowsOf([entry({ by: "people/ana", pages: [page("reports/2026/may", 3)] })], "people/ana", true);
-  expect(row).toMatchObject({ sentence: ["You changed ", { own: "May" }], place: "Reports", to: "/pages/reports/2026/may?v=3", kind: "Did", others: [] });
+  expect(row).toMatchObject({ sentence: ["You changed ", { own: "May" }], place: "Reports", to: "/pages/reports/2026/may?v=3", kind: "Did", who: "people/ana", others: [] });
   const [work] = rowsOf([entry({ task: "sys/tasks/run/a", words: "Done.", pages: [page("a/one"), page("a/two"), page("a/x"), page("a/y")], called: { "a/one": "Prices", "a/two": "prices" } })], "people/ana", true);
   expect(work).toMatchObject({ to: "/t/run/a", says: ["Done."], more: 1 });
   expect(work?.others).toEqual([
@@ -72,7 +72,7 @@ test("a row leads to what it is about, and says where that is", () => {
   expect(asked).toMatchObject({ kind: "Not sure", says: ["About North"], others: [{ name: "a draft", to: "/w/sys/drafts/a/north?v=1" }] });
   const [answered] = rowsOf([entry({ task: "sys/tasks/a", under: "teas/zhu", title: "Is it mild?", words: "Yes.", pages: [page("teas/zhu")] })], "people/ana", true);
   expect(answered).toMatchObject({ to: "/pages/teas/zhu", says: ["Is it mild?", "Yes."], others: [] });
-  expect(rowsOf([from(6, page("a/d"), page("a/e"))], "people/ana", true)[0]).toMatchObject({ to: "/w/sys/folders/shop", others: [], place: "A" });
+  expect(rowsOf([from(6, page("a/d"), page("a/e"))], "people/ana", true)[0]).toMatchObject({ to: "/w/sys/folders/shop", others: [], place: "A", who: null });
   expect(rowsOf([entry({ pages: [page("a/one")] }), entry({ pages: [page("a/one")] })], "people/ana", true).map(({ id }) => id)).toHaveLength(2);
 });
 
@@ -83,7 +83,7 @@ test("two rows never have the same name for the page", () => {
 
 test("each act says where it was, as the side calls it", () => {
   const placeOf = (key: string) => rowsOf([entry({ pages: [page(key)] })], "people/ana", true)[0]?.place;
-  expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "People and agents", "", ""]);
+  expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "Members", "", ""]);
 });
 
 test("a page that changed says what changed in it", () => {
@@ -96,4 +96,16 @@ test("a page that changed says what changed in it", () => {
   const brought = entry({ folder: "sys/folders/shop" });
   expect(says(brought)).toEqual([["Changed Price to 1.50, it was 1.20"]]);
   expect(says(brought, brought)).toEqual([[]]);
+});
+
+/// Scenario: web-frame: No raw key in the words of the app
+test("steps that were read from a page have no address in the journal", () => {
+  expect(words([entry({ by: "people/ana", pages: [page("sys/steps/f9ab-1")], title: "sys/steps/f9ab-1", judged: "approved" })])).toEqual(["You approved the steps of a page"]);
+  expect(words([entry({ pages: [page("sys/drafts/a/may")], title: "May", judged: "approved" })])).toEqual(["writer approved May"]);
+});
+
+/// Scenario: web-frame: The journal by days
+test("each day has its own acts, and the last two have a word", () => {
+  const rows = rowsOf([entry({ at: at(6, 9) }), entry({ at: at(6, 8) }), entry({ at: at(5, 9) }), entry({ at: at(1, 9) })], "people/ana", true);
+  expect(byDay(rows, new Date(2026, 1, 6, 12)).map(({ name, rows }) => [name, rows.length])).toEqual([["Today", 2], ["Yesterday", 1], ["Sunday 1 February", 1]]);
 });

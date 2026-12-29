@@ -68,10 +68,9 @@ button:is(.fact, .men) {
 .tone-pink { background: var(--pink); }
 .deep {
   flex: none;
-  width: 14px;
-}
-.row .go.flat {
-  padding-inline-start: 6px;
+  width: 15px;
+  /* The room between the parts of a row is not for it. */
+  margin-inline-end: -7px;
 }
 /* A sign of a font that someone chose, such as an emoji. */
 .glyph {
@@ -254,7 +253,8 @@ a.nav {
 .vbar a:hover {
   color: var(--ink);
 }
-.vbar .sp.new {
+.vbar .sp.new,
+.vbar .button.main {
   margin-inline-start: auto;
 }
 .vbar a.new {
@@ -438,14 +438,111 @@ a.nav {
 }
 
 /* The side. Its name opens a menu. */
-body:not(:has(#side)) {
-  grid-template-columns: minmax(0, 1fr);
-}
 .side {
   display: contents;
 }
+body {
+  grid-template-columns: 256px minmax(0, 1fr);
+}
+body:not(:has(#side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The head and the foot stay, and only the list between them moves. Its scroll bar has a room of its own. */
 #side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+#side .hd {
+  padding: 8px 8px 2px;
+}
+#side .mid {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0 16px 8px;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#side .ft {
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+#side .nav,
+#side .row {
+  gap: 7px;
+  min-height: 31px;
+}
+#side .rest .deep {
+  margin: 0;
+}
+#side .row .ad + .ad {
+  margin-inline-start: -7px;
+}
+#side .nav {
+  color: inherit;
+  text-decoration: none;
+}
+#side .nav.on {
+  background: var(--hover);
+  font-weight: 600;
+}
+#side .nav > :is(b, span:not(.soft, .n, .unseen)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#side .nav kbd,
+#side .n {
+  margin-inline-start: auto;
+}
+#side .n {
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--act);
+  color: var(--on);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+#side .space .soft .i {
+  width: 14px;
+}
+#side h2 {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 14px 6px 3px;
+  font-size: 0.78125rem;
+}
+#side h2 .ib {
+  margin-block: -6px;
+  margin-inline-start: auto;
+  padding: 3px;
+  opacity: 0;
+}
+#side h2:hover .ib,
+#side h2 .ib:focus-visible {
+  opacity: 1;
+}
+#side .row .ad:hover {
+  border-radius: 6px;
+  background: var(--grey);
+}
+#side .me .go {
+  padding: 3px 4px;
+}
+#side .me b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The buttons of a row take no room from its name until someone wants them. */
+@media (min-width: 801px) and (hover: hover) {
+  #side .row:not(:hover, :focus-within) .ad {
+    display: none;
+  }
 }
 #side li {
   position: relative;
@@ -479,41 +576,27 @@ body:not(:has(#side)) {
   padding: 0;
   list-style: none;
 }
-#side .top .space {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -3px -6px;
-  padding: 3px 6px;
-}
-#side .space:is(:hover, [aria-expanded="true"]) {
-  background: var(--hover);
-}
-#side .space > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#side .rest {
+#side .nav.rest {
   gap: 0;
-  padding-inline-start: 22px;
+  padding-inline-start: 29px;
 }
 #side .empty {
   padding: 4px 22px;
-}
-#side .last {
-  margin-top: 19px;
 }
 #side :focus-visible {
   outline-offset: -2px;
 }
 @media (max-width: 800px) {
+  body {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* There is no room beside the page, so it lies above it. It is only drawn when someone asked for it. */
   #side {
-    display: block;
+    display: flex;
     position: fixed;
-    inset: 0 20% 0 0;
+    inset: 0 auto 0 0;
     z-index: 25;
+    width: 270px;
     box-shadow: 0 0 0 100vmax #0007;
   }
   .side > .beside {
@@ -544,8 +627,56 @@ body:not(:has(#side)) {
 main:has(> #news:not(:empty)) {
   grid-template-rows: 46px auto minmax(0, 1fr);
 }
+main:has(> #strip) {
+  grid-template-rows: auto 46px minmax(0, 1fr);
+}
+main:has(> #strip):has(> #news:not(:empty)) {
+  grid-template-rows: auto 46px auto minmax(0, 1fr);
+}
 #bar {
   grid-row: 1;
+}
+#strip {
+  display: flex;
+  grid-row: 1;
+  gap: 2px;
+  padding: 5px 8px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+  font-size: 0.84375rem;
+  scrollbar-width: none;
+}
+#strip ~ #bar {
+  grid-row: 2;
+}
+#strip > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 190px;
+  border-radius: 7px 7px 0 0;
+}
+#strip > .cur {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  font-weight: 600;
+}
+#strip a {
+  padding: 5px 8px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#strip .ib {
+  flex: none;
+  padding: 5px 8px;
+}
+#strip .ib .i {
+  width: 13px;
+  height: 13px;
 }
 #scroll {
   grid-row: -2 / -1;
@@ -583,7 +714,7 @@ main:has(> #news:not(:empty)) {
   font-size: 0.875rem;
 }
 /* What someone else just changed. The colour goes away by itself. */
-.tiptap .came {
+.tiptap .came:not(a) {
   background: var(--yellow);
   border-radius: 4px;
 }

@@ -4,6 +4,7 @@ import type { Column, Held, RowOf } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Label } from "../../design/label.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { Sign } from "../../design/signs.tsx";
 import { isTurned } from "../apart.tsx";
 import { toneOf } from "../looks.ts";
 import { useTelling } from "../using.tsx";
@@ -83,12 +84,14 @@ type Own = {
   onPut: (was: Held, now: Held) => Promise<void>;
   /** What stands there in place of the plain value. */
   drawn?: ReactNode;
+  /** The value leads somewhere: this is its link, and a pen beside it changes it. */
+  link?: ReactNode;
   /** While someone writes, no news may take the box away. */
   onEdit?: (isOn: boolean) => void;
 };
 
 /** The value of a property, in a table or above a text. Whoever may write presses it and changes it where it stands. */
-export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: own }: Own) {
+export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: own, link }: Own) {
   const { tell } = useTelling();
   const called = useContext(LinkedContext);
   const [isWriting, setWriting] = useState(false);
@@ -120,6 +123,15 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
       {drawn}
     </button>
   );
+  if (link)
+    return (
+      <>
+        {link}
+        <button ref={button} type="button" className="held change-it" aria-label={`Change ${calledIn(column)}`} onClick={() => write(true)}>
+          <Sign name="pen" />
+        </button>
+      </>
+    );
   const offers = (column.kind === "choice" || column.kind === "status") && !Array.isArray(value) ? offersOf(column) : [];
   if (!offers.length) return cell;
   const choose = (id: string) => (id === "other" ? write(true) : set(id === "none" ? null : (offers[Number(id)]?.name ?? null)));

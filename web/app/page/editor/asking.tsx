@@ -1,15 +1,16 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useId, useState } from "react";
 
-import type { Found, Places } from "../../../client/shapes.ts";
+import type { Found, Kinds, Places } from "../../../client/shapes.ts";
 import { lookOf } from "../../looks.ts";
-import { foundBy, placesIn } from "../../questions.ts";
+import { foundBy, KINDS, placesIn } from "../../questions.ts";
 import { useAnswer } from "../../using.tsx";
-import { insert, putLink } from "./acts.ts";
+import { putLink } from "./acts.ts";
 import type { First } from "./keys.ts";
 import { linkTo } from "./links.ts";
 import { placeOfSlash } from "./looks.ts";
 import { goal, Offers, optionId, type Line } from "./menu.tsx";
+import { add, listsOf, offersFor, type Beyond } from "./offers.ts";
 import { found, slash, type Asked } from "./slash.ts";
 
 /** Makes a page with this title below the one that is written. */
@@ -36,23 +37,30 @@ function usePages(words: string | undefined): { pages: { key: string; title: str
 }
 
 /** What stands behind a `/` or an `@`, as a list to choose from while one goes on writing. */
-export function Asking({ editor, first, onMake, say }: { editor: Editor; first: First; onMake: Make; say: (words: string) => void }) {
+export function Asking({ editor, first, beyond, onMake, say }: { editor: Editor; first: First; beyond: Beyond; onMake: Make; say: (words: string) => void }) {
   const id = useId();
   const [at, setAt] = useState(0);
   /** Where a person said with Escape that a sign is only a sign. */
   const [closed, setClosed] = useState<number>();
+  /** Where a person asked for a list and not yet said of what. */
+  const [listAt, setListAt] = useState<number>();
   const now = editor.isEditable && editor.isFocused ? slash(editor.state) : undefined;
   const asked = now?.from === closed ? undefined : now;
   const { pages, isAsking } = usePages(asked?.sign === "@" ? asked.query : undefined);
+  const isList = asked?.sign === "/" && listAt === asked.from;
+  const { value: kinds } = useAnswer<Kinds>(isList ? KINDS : null);
   const lines = !asked ? [] : asked.sign === "/" ? blocks(asked) : isAsking ? [] : offers(asked);
   const chosen = lines[Math.min(at, lines.length - 1)];
-  useEffect(() => setAt(0), [asked?.query, asked?.sign]);
+  useEffect(() => setAt(0), [asked?.query, asked?.sign, isList]);
   useEffect(() => {
-    if (!now) setClosed(undefined);
+    if (now) return;
+    setClosed(undefined);
+    setListAt(undefined);
   }, [!now]);
 
   function blocks(asked: Asked): Offer[] {
-    return found(asked.query).map((one) => ({ ...one, act: () => insert(one.id, asked)(editor.state, editor.view.dispatch) }));
+    if (isList) return listsOf(kinds?.kinds).map((one) => ({ ...one, act: () => add(editor, one, asked, beyond) }));
+    return found(asked.query, offersFor(beyond)).map((one) => ({ ...one, act: () => (one.id === "list" ? setListAt(asked.from) : add(editor, one, asked, beyond)) }));
   }
   function offers(asked: Asked): Offer[] {
     const put = (key: string, title: string) => putLink(linkTo(key, title), asked)(editor.state, editor.view.dispatch);
@@ -72,8 +80,10 @@ export function Asking({ editor, first, onMake, say }: { editor: Editor; first: 
     return [...all, { id: "new", name: `New page “${asked.query}”`, sign: "plus", act: () => void make() }];
   }
   const choose = (line: string) => {
-    lines.find(({ id }) => id === line)?.act();
-    editor.view.focus();
+    const one = lines.find(({ id }) => id === line);
+    one?.act();
+    // A window or a line for a name has the keyboard then.
+    if (!["page", "property", "tab"].includes(line)) editor.view.focus();
   };
   useEffect(() => {
     const text = editor.view.dom;
@@ -103,7 +113,7 @@ export function Asking({ editor, first, onMake, say }: { editor: Editor; first: 
       <p className="unseen" role="status">
         {chosen ? `${lines.length === 1 ? `1 ${what}` : `${lines.length} ${what}s`}. Arrow keys choose, and Enter takes one.` : ""}
       </p>
-      {chosen && asked && <Offers id={id} name={asked.sign === "@" ? "Pages" : "Blocks"} lines={lines} at={lines.indexOf(chosen)} spot={placeOfSlash(editor.view, asked.from)} onChoose={choose} />}
+      {chosen && asked && <Offers id={id} name={asked.sign === "@" ? "Pages" : isList ? "A list of" : "Add here"} lines={lines} at={lines.indexOf(chosen)} spot={placeOfSlash(editor.view, asked.from)} onChoose={choose} />}
     </>
   );
 }

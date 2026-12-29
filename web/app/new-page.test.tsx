@@ -1,0 +1,55 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+
+import type { Places } from "../client/shapes.ts";
+import { Begin, choicesOf } from "./new-page-window.tsx";
+import { opened, placeFor } from "./new-page.tsx";
+
+const listed = (key: string, title: string) => ({ key, page: { title, opens: true }, written: null, below: 0 }) as unknown as Places["places"][number];
+const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
+
+test("a new page lies in the place that is read, and not in one that has its own way to grow", () => {
+  expect(placeFor("shop/prices/coffee")).toBe("shop");
+  expect(["handbook/release", "skills/reading", "policies/refunds", "agents/planner", "sys/runs/a", null].map(placeFor)).toEqual(["", "", "", "", "", ""]);
+});
+
+// Scenario: web-pages: An empty page opens at once
+test("the alt key makes an empty page at once, and without it the window opens at the place of the plus", () => {
+  const [show, make] = [vi.fn(), vi.fn()];
+  const open = opened("shop/prices", { show, make });
+  open();
+  open("teas");
+  open("");
+  expect(show.mock.calls).toEqual([["shop"], ["teas"], [""]]);
+  expect(make).not.toHaveBeenCalled();
+  open("teas", { isAtOnce: true });
+  open(undefined, { isAtOnce: true });
+  expect(make.mock.calls).toEqual([["teas"], ["shop"]]);
+  expect(show).toHaveBeenCalledTimes(3);
+});
+
+// Scenario: web-pages: The menu for a new page
+test("the window says what one can begin with, and what each of these brings", () => {
+  const html = renderToStaticMarkup(<Begin why="" onBegin={() => undefined} />);
+  expect(plain(html)).toContain("|Begin with|Empty page|Just write|Meeting notes|The day, what we talked about, what we decided|Decision|");
+  expect([...html.matchAll(/<b>(.*?)<\/b>/g)].map(([, name]) => name)).toEqual(["Empty page", "Meeting notes", "Decision", "How we do it", "Collection"]);
+  expect(html).not.toContain("alert");
+});
+
+// Scenario: web-pages: A page did not come to be
+test("a refusal stands in the window", () => {
+  expect(renderToStaticMarkup(<Begin why="You may only read here." onBegin={() => undefined} />)).toContain('<p role="alert">You may only read here.</p>');
+});
+
+// Scenario: web-pages: A person chooses another place
+test("a page can go to each first place, to the one of the plus, and to none", () => {
+  const places = [listed("shop", "Shop"), listed("teas", "Teas"), listed("agents", "agents"), listed("handbook", "How we work")];
+  expect(choicesOf(places, "shop").map(({ id, name, isChosen }) => [id, name, isChosen])).toEqual([
+    ["shop", "Shop", true],
+    ["", "Spaces, on its own", false],
+    ["teas", "Teas", false],
+    ["handbook", "How we work", false],
+  ]);
+  expect(choicesOf(places, "teas/zhu", listed("teas/zhu", "Zhu")).map(({ name }) => name)).toEqual(["Zhu", "Spaces, on its own", "Shop", "Teas", "How we work"]);
+  expect(choicesOf(places, "")[0]).toMatchObject({ id: "", isChosen: true });
+});

@@ -3,14 +3,22 @@ import type { View } from "../views/view.ts";
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
+/** What this person asked agents to write, and has not let them write yet. */
+export const BRIEFS = "/v1/briefs";
+export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
+export const PLUGINS = "/v1/plugins";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 /** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
  * question, so each part asks the same as the first. */
 export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** The tasks of this person. The day is theirs, which can be another one than that of the server. */
+export const myTasks = (day: string): string => `/v1/my-tasks?${new URLSearchParams({ day })}`;
+/** What a yes to one thing that waits would change. */
+export const oneWaiting = (key: string): string => `/v1/today/one?${new URLSearchParams({ key })}`;
 /** One part of the trash, the newest pages first. A cursor belongs to one question, so each part asks the same as the first. */
 export const trashAfter = (after?: string): string => `/v1/trash?${new URLSearchParams({ limit: "50", ...(after !== undefined && { cursor: after }) })}`;
 export const TRASH = trashAfter();
@@ -24,6 +32,8 @@ export const pageOf = (key: string, version?: number): string => `/api/page?${ne
 export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
 export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
+/** One value of a page: who wrote it, from what, and what stood there before. */
+export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
@@ -32,7 +42,7 @@ export const besidesOf = (key: string): string => {
   return placesIn(key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "", /[a-z0-9]$/.test(before) ? before : "");
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
-export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+export const rowsOf = (asked: { in: string; kind?: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
 /** All pages of the space, as many as one answer has. */
 export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
 /** What is old when this page went to the trash or came back. */
@@ -55,6 +65,8 @@ export const KEYS = "/v1/keys";
 export const belowOf = (key: string): string => rowsOf({ in: key });
 /** The policies, and what always needs a person. */
 export const TRUST = "/v1/trust";
+/** The kinds of pages, each with its look. */
+export const KINDS = "/v1/kinds";
 /** What a person approved ahead of time. */
 export const MANDATES = "/v1/mandates";
 const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;
@@ -102,3 +114,5 @@ export function newAddress(path: string, query: URLSearchParams, hash: string): 
   if (path !== PAGES || !place) return undefined;
   return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
 }
+/** One version of a page. */
+export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);

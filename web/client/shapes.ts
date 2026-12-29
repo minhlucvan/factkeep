@@ -350,11 +350,14 @@ export type Face = {
 
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
  * `about` is the first sentence of its text. */
-export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
+export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; whole?: "table" | "tasks" | "pages"; version: number; by: Author; at: string; checked?: unknown } & Face;
 
 /** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
  * `is_collection`: its pages are the rows of its views, so the side does not show them. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
+
+/** `GET /v1/kinds`: of each kind only what the app shows so far. */
+export type Kinds = { kinds: { key: string; name: string; icon?: string; color?: string }[] };
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
@@ -403,6 +406,12 @@ export type SpaceMade = { address: string; name: string; you: string; secret: st
 
 /** The exact version of a page or a fact. */
 export type PageAt = { id?: string; key: string; version: number };
+/** What `place.move` moved. None of the pages has a new version, and `needs_yes` are those whose yes does not count there.
+ * The others are left out if there are none: open tasks that still belong at the old address, mandates that work there now
+ * or do not any more, files of a folder outside that go along, and pages that somebody wrote at the old address meanwhile. */
+export type MovedPlace = { moved: PageAt[]; needs_yes: string[]; tasks?: string[]; mandates_new?: string[]; mandates_gone?: string[]; files?: string[]; stayed?: string[] };
+/** What went to the trash with `place.trash`, or came out of it with `place.restore`. */
+export type TurnedPlace = { pages: PageAt[] };
 /** What a page says of its own sign. Only a page that says something is named. */
 export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
@@ -622,8 +631,14 @@ export type Claimed = { by: string; instance: string; until: string; agent?: Pag
 export type TaskState = "open" | { claimed: Claimed } | { waiting: string } | "done" | { dropped: string };
 export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "dropped";
 
+/** Where a task stands, in one word for people. */
+export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
+/** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
+ * it. A server of before says none of it. */
+export type TaskForPeople = { is?: TaskIs; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
+
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
-export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown };
+export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;
 
 /** `/v1/tasks`: a part of them, the newest first. Only the first part has the names, with how many tasks each has. */
 export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
@@ -667,7 +682,7 @@ export type TaskStep = { version: number; at: string; by: Author; state: TaskSta
 export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: TaskStep[]; above: TaskLine[]; below: TaskLine[]; beside: TaskLine[]; beside_more: number; arrows: { from: string; to: string; asked: boolean }[]; cut: boolean };
 
 /** `POST /v1/do/task.assign` takes several of these, and makes all or none. */
-export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
+export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; page?: string; until?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
 export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; held?: unknown };
 
 /** What the values of a property are. */
@@ -778,6 +793,28 @@ export type Under = {
   newest: number | null;
 };
 
+/** Something that was said in a thread, by a person or an agent. An answer has `doc`, its words as they are drawn. */
+export type ThreadSaid = {
+  key: string;
+  version: number;
+  by: string;
+  at: string;
+  text: string;
+  mentions?: string[];
+  is_answer?: boolean;
+  rests_on?: PageAt[];
+  work?: string[];
+  doc?: Doc;
+  links?: Page["links"];
+  kept?: number | null;
+};
+/** An agent that was asked in a thread and has not answered. */
+export type ThreadAsked = { agent: string; question: string; stage: string; heard_at?: string; quiet: boolean };
+/** What people and agents say about a page, or about words of it. The first one began it. */
+export type Thread = { thread: string; about: number; at?: PlaceIn; said: ThreadSaid[]; asked?: ThreadAsked[]; resolved?: { by: string; at: string }; may_resolve: boolean };
+/** `GET /v1/page/threads`: the open ones or those that are resolved, the one that began last first. */
+export type Threads = { threads: Thread[]; open: number; resolved: number; newest: number | null };
+
 /** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
 export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };
 
@@ -787,5 +824,60 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
 
+/** One kind of pages, as the list at the side needs it. The server says more, which the page of the kinds reads. */
+export type KindAtSide = { key: string; name: string; icon?: string; color?: string; from: "factkeep" | object; pages: number };
+
 /** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
 export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };
+
+/** One tool of a plugin: what it answers, and the places whose pages it gets. */
+export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
+export type PluginVersion = {
+  version: number;
+  state: "approved" | "let_on" | "refused" | "waiting";
+  by: string | null;
+  at: string;
+  decided_by?: string;
+  decided_at?: string;
+  bundle?: { name: string; version: string; tools: Record<string, PluginTool>; triggers: Record<string, unknown> };
+  problem?: string;
+};
+/** `GET /v1/plugins`: the tools that the team added. The version that answers stands first, and then a newer one. */
+export type PluginLine = { key: string; versions: PluginVersion[]; problem?: string; answered: number; failed: number; open: number; last: { asked_by: string; asked_at: string }[]; seen: { by: string; at: string } | null };
+export type PluginList = { plugins: PluginLine[] };
+
+/** `/v1/my-tasks`: the tasks of this person, each once. */
+export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: TaskLine[]; later_total: number; asked: TaskLine[]; asked_total: number; done: TaskLine[]; done_total: number };
+/** `/v1/do/task.move`. `undo` is the request that takes it back. */
+export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean };
+export type MovedTask = { line: TaskLine; undo?: MoveTask };
+/** `/v1/do/task.change`: only what is named changes, and `null` takes it away. */
+export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null };
+export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: string };
+export type OpenedTask = { line: TaskLine; page: PageAt };
+
+/** `/v1/today/one`: what a yes to this changes. Without `before`, all of it is new. */
+export type WaitingOne = NeedsYes & { before?: number; changes?: { property?: string; before?: string; after?: string }[]; more: number; reason?: string; reaches?: PageAt[]; reaches_total: number; shown?: string };
+/** `/v1/do/page.decide`. `decision` names what can be taken back. */
+export type DecidedPage = PageAt & { decision?: PageAt; stands?: PageAt };
+
+/** One page that an agent would write, or that a person asks for. */
+export type BriefPage = { key: string; title: string; about?: string };
+/** `/v1/brief`, and what each act on one gives: what a person needs, and the pages that an agent suggests for it. `quiet`
+ * says that the server has not heard of the agent for more than a day. */
+export type BriefShown = {
+  brief: string;
+  version: number;
+  is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
+  text: string;
+  place: string;
+  for: string;
+  heard_at?: string;
+  quiet: boolean;
+  pages: BriefPage[];
+  note?: string;
+  writes?: string;
+  reads?: string;
+};
+/** `/v1/briefs`: those that this person began and that still wait for an agent or for them. */
+export type Briefs = { briefs: BriefShown[] };
