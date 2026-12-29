@@ -1,4 +1,4 @@
-// The invented company of the films. All of its vault is in companies/fernhill, and comes in as one part, so that a note can move
+// The invented company of the films. All of its vault is in companies/fernhill.mjs, and comes in as one part, so that a note can move
 // from the inbox to where it belongs.
 const FERNHILL = {
   person: 'Ana', space: 'Fernhill', folder: 'fernhill', parts: { '.': 'notes' },
