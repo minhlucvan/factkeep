@@ -1,4 +1,4 @@
-//! Which addresses an agent in a container may never call, whatever name leads there.
+//! Which addresses an agent behind its wall may never call, whatever name leads there.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 

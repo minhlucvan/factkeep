@@ -1321,7 +1321,7 @@ const samples = /* samples */ {
         "work": {
           "runs": true, "at": "sys/messages/analyst/1", "told_at": "2026-12-29T09:00:00Z", "computer": "laptop",
           "steps": [{ "id": "1", "what": "ls", "is": "done" }],
-          "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "processors": 2, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
+          "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
         }
       }
     ]

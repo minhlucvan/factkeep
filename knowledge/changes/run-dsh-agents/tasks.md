@@ -10,22 +10,22 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 - [x] 1.4 One session over the protocol: a prompt, a cancel, an end and a return, and the settings that switch off reports and its own sandbox. The numbers in `design.md` are replaced by measured ones
 - [x] 1.5 **Stop.** The owner read the result and said to start building, on 28 December 2026
 
-## 2. The container and the proxy
+## 2. The wall and the proxy
 
 - [x] 2.1 Contract: `harness` in a bundle, and the settings of an agent with one. `cargo test -p factkeep-contract`
-- [ ] 2.2 A failing test for each scenario of `agent-container`, with a stand-in that speaks the protocol and tries to get out. The red run goes into `verification.md`. `cargo test -p factkeep`
+- [ ] 2.2 A failing test for each scenario of `agent-wall`, with a stand-in that speaks the protocol and tries to get out. The red run goes into `verification.md`. `cargo test -p factkeep`
 - [x] 2.3 Core: which host is allowed, and whether a call fits into the limit of the day, as pure rules. `cargo test -p factkeep-core`
 - [x] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
-- [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`. Built, with tests for a folder that is too large and for the space that must stay free on the computer. Open: too much memory in a real container
+- [ ] 2.5 The wall: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`. First built with containers, and built anew with the wall of macOS on 29 December 2026. Open: what `verification.md` names under "Not run"
 - [x] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`
-- [ ] 2.7 The walls of `evals/dsh/walls.py` on a computer with Linux, before anything runs on a server. Tests with a real container run in the CI on Linux. Where there is no container program they say that they did not run. `cargo xtask verify`
+- [ ] 2.7 `dsh` itself behind the wall of macOS: one small task with a stand-in for the model. It needs a download, so the owner says yes first. `python3 evals/dsh/whole.py --programs DSH NODE`
 
 ## 3. Sessions
 
 - [ ] 3.1 A failing test for each scenario of `agent-sessions`, with the stand-in. `cargo test -p factkeep` Built for all but two. Open: a server that is away when a session begins, and a runner on another computer, which is 6.1
 - [x] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`.
 - [x] 3.3 The folder that stays, the instructions and skills, and the return after a new start. `cargo test -p factkeep`
-- [ ] 3.4 Kill the runner after each step, 100 times. No task is lost or done twice, and no container is left. The numbers go into `verification.md`. `cargo test -p factkeep`
+- [ ] 3.4 Kill the runner after each step, 100 times. No task is lost or done twice, and no program is left. The numbers go into `verification.md`. `cargo test -p factkeep`
 - [ ] 3.5 The kit `kits/dsh` (built, and tried with a stand-in for the model), tried with the real program on three long tasks in a real repository, of an hour or so each, with a hand-in over MCP. The trial had only short ones. The owner names the limit of the cost first. `cargo test -p factkeep --test documents`
 
 ## 4. Messages and Stop
@@ -44,7 +44,7 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 ## 6. A computer far away, and the end
 
 - [ ] 6.1 A runner on another computer, with a network that is cut in the middle of work and of a Stop. `cargo test -p factkeep`, and once for real
-- [ ] 6.2 A guide `docs/agents-that-run.md`, `docs/limits.md`, and the words harness, container, proxy, session, message and live work in the glossary. `cargo test -p factkeep --test documents`
+- [ ] 6.2 A guide `docs/agents-that-run.md`, `docs/limits.md`, and the words harness, wall, proxy, session, message and live work in the glossary. `cargo test -p factkeep --test documents`
 - [ ] 6.3 Breaks on purpose, each caught by a test: a local address behind a public name, a call that is not counted, a key in the environment, a message given before it is marked, live work that is stored, a claim that ended while the agent goes on, and a page of a bundle that nobody approved. The runs go into `verification.md`
 - [ ] 6.4 Everything. `cargo xtask verify`
 

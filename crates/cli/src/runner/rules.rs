@@ -62,12 +62,11 @@ pub struct Start {
     /// So often it is started in one day at the most, counted in UTC. Each start can cost money.
     #[serde(default = "per_day")]
     pub per_day: u32,
-    /// The bundle whose harness runs it in a container, in place of `start`. What follows is only for that.
+    /// The bundle whose harness runs it behind a wall, in place of `start`. What follows is only for that.
     pub harness: Option<Key>,
-    /// The image of the harness, by its SHA-256.
-    pub image: Option<String>,
-    /// The image with this program for Linux, by its SHA-256. The proxy runs in it.
-    pub proxy: Option<String>,
+    /// The folders that it may read beside its own: first that of the harness, then what it runs on, such as Node.
+    #[serde(default)]
+    pub programs: Vec<PathBuf>,
     pub model: Option<String>,
     /// Where the model is, such as `https://api.deepseek.com/anthropic`.
     pub model_at: Option<String>,
@@ -77,8 +76,6 @@ pub struct Start {
     #[serde(default)]
     pub hosts: Vec<String>,
     pub tokens_per_day: Option<u64>,
-    #[serde(default = "processors")]
-    pub processors: u32,
     #[serde(default = "memory")]
     pub memory_mb: u32,
     #[serde(default = "processes")]
@@ -106,10 +103,6 @@ pub enum Takes {
 
 fn hours() -> f64 {
     4.0
-}
-
-fn processors() -> u32 {
-    2
 }
 
 fn memory() -> u32 {
@@ -215,7 +208,7 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
             if agent.at_once != 1 {
                 return Err(wrong("an agent with a harness has one folder, so `at_once` stays 1".into()));
             }
-            if [agent.processors, agent.memory_mb, agent.processes].contains(&0) || agent.disk_mb == 0 {
+            if [agent.memory_mb, agent.processes].contains(&0) || agent.disk_mb == 0 {
                 return Err(wrong("a limit of 0 lets nothing run".into()));
             }
             if !(agent.hours > 0.0 && agent.hours <= MOST_HOURS) {
@@ -228,7 +221,7 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
         }
         if agent.takes.is_some() {
             return Err(wrong(
-                "only an agent with a `harness` takes tasks by itself, because it runs in a container: leave `takes` out"
+                "only an agent with a `harness` takes tasks by itself, because it runs behind a wall: leave `takes` out"
                     .into(),
             ));
         }
@@ -457,14 +450,17 @@ fn tools(text: &mut String, tools: &BTreeMap<String, Tool>) {
 fn harness_in_words(text: &mut String, harness: &Harness, before: Option<&Harness>) {
     _ = writeln!(
         text,
-        "\nharness: {}\n  runs  {}\n  in a container, whose image is built from {}",
+        "\nharness: {}\n  runs  {}\n  behind a wall of this Mac, in the exact version of {}",
         visible(&harness.about),
         visible(&harness.run.join(" ")),
-        visible(&harness.image)
+        visible(&harness.lock)
     );
     for host in &harness.hosts {
         let is_new = before.is_some_and(|before| !before.hosts.contains(host));
         _ = writeln!(text, "  {}  {}", if is_new { "new host" } else { "wants host" }, visible(host));
+    }
+    for (name, value) in &harness.env {
+        _ = writeln!(text, "  sets  {} = {}", visible(name), visible(value));
     }
     for kept in &harness.keeps {
         _ = writeln!(text, "  keeps  {}  of its home folder", visible(kept));

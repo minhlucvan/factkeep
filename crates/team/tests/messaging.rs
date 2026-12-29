@@ -232,7 +232,7 @@ protocol = 1
 
 [harness]
 about = "Runs agents"
-image = "Containerfile"
+lock = "package-lock.json"
 run = ["dsh"]
 
 [pages.agents]
@@ -252,7 +252,7 @@ fn put_folder<S: Store>(world: &World<S>, name: &str, files: &[(&str, &str)]) ->
 /// Scenario: bundle-pages: The bundle is approved
 fn an_approved_bundle_brings_its_page<S: Store>(world: World<S>) {
     let pages = |who: &Who| block_on(world.team.bundle_pages(who)).unwrap().pages;
-    put_folder(&world, "plugins/dsh", &[("plugin.toml", DSH), ("Containerfile", "FROM scratch\n")]);
+    put_folder(&world, "plugins/dsh", &[("plugin.toml", DSH), ("package-lock.json", "{}\n")]);
     assert_eq!(pages(&ana()), [], "nobody approved it yet");
     world.judge("plugins/dsh", 1, Act::Approve);
     let shown = pages(&who("people/tom", Role::Read, "one"));
@@ -264,7 +264,7 @@ fn an_approved_bundle_brings_its_page<S: Store>(world: World<S>) {
     );
     // A newer version without a page counts only after a yes.
     let without = DSH.split("[pages").next().unwrap();
-    put_folder(&world, "plugins/dsh", &[("plugin.toml", without), ("Containerfile", "FROM scratch\n")]);
+    put_folder(&world, "plugins/dsh", &[("plugin.toml", without), ("package-lock.json", "{}\n")]);
     assert_eq!(pages(&ana()).len(), 1);
     world.judge("plugins/dsh", 1, Act::Refuse);
     assert_eq!(pages(&ana()), [], "the yes was taken back");

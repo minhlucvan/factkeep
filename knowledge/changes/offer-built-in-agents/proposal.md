@@ -8,7 +8,7 @@ A new space has one agent, admin, and it works only if a person opens a window o
 
 - **Templates for agents come with the program.** Each is a handbook and what the agent may do. The first four are admin, researcher, writer and builder.
 - **A person takes one with one press,** gives it a name, reads the handbook and says yes. Nothing starts before that yes, as today.
-- **dsh is the default.** An agent from a template runs by itself on a runner, in the container of `run-dsh-agents`. No window and no pasted text is needed.
+- **dsh is the default.** An agent from a template runs by itself on a runner, behind the wall of `run-dsh-agents`. No window and no pasted text is needed.
 - **The window stays a choice.** For each agent a person can choose "in a window of my own" instead, such as with Claude Code. Agents that exist keep the way they run.
 - **The first setup asks for three things in one place:** the key of the model, the limit for a day, and a yes to what leaves the computer. Without them nothing runs, and the window is offered.
 - **admin works without seeing the folder of the person.** The runner looks at the folder and keeps it in step, which needs no model. admin gets the names and counts, and reads the pages that a person let in.

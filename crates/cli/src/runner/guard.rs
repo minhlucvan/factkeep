@@ -63,13 +63,14 @@ pub fn guard() -> i32 {
             return code(status);
         }
         if is_gone.recv_timeout(LOOK) != Err(RecvTimeoutError::Timeout) {
-            end(&mut script);
+            end_started(&mut script);
             return 1;
         }
     }
 }
 
-fn end(script: &mut Child) {
+/// Ends a program that this one started, with its group and all that they started.
+pub fn end_started(script: &mut Child) {
     tree::end(script.id());
     script.kill().ok();
     script.wait().ok();

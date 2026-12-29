@@ -86,6 +86,7 @@ fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, 
     let (facts_at, facts) = far(facts_say.into());
     let log = Log::default();
     let door = Door {
+        secret: WORD.into(),
         hosts: vec!["localhost".into(), "a.example".into()],
         may,
         model: Forward::new(&format!("{model_at}/anthropic"), |_| true, vec![("x-api-key", KEY.into())])
@@ -107,7 +108,24 @@ fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, 
     World { place, at, model, facts, log }
 }
 
+/// The secret word of the proxies here, also as the password for a tunnel.
+const WORD: &str = "word";
+const PASSWORD: &str = "proxy-authorization: Basic YWdlbnQ6d29yZA==\r\n";
+
+/// The same call by someone who knows the word.
+fn knowing(call: &str) -> String {
+    if call.starts_with("CONNECT") {
+        call.replacen("\r\n", &format!("\r\n{PASSWORD}"), 1)
+    } else {
+        call.replacen(" /", &format!(" /{WORD}/"), 1)
+    }
+}
+
 fn say_to(at: SocketAddr, bytes: &str) -> String {
+    say_as_is(at, &knowing(bytes))
+}
+
+fn say_as_is(at: SocketAddr, bytes: &str) -> String {
     let mut to = TcpStream::connect(at).unwrap();
     to.write_all(bytes.as_bytes()).unwrap();
     let mut all = Vec::new();
@@ -248,7 +266,30 @@ fn only_a_named_host_on_the_open_internet_is_connected() {
     assert!(log.contains("b.example:443"), "a refused host is named in the log: {log}");
 }
 
-/// Scenario: agent-container: Another host at the same address
+/// Scenario: agent-wall: Another program calls the proxy
+#[test]
+fn a_stranger_on_this_computer_gets_nothing() {
+    let world = world(1000);
+    let other = "proxy-authorization: Basic YWdlbnQ6b3RoZXI=\r\n";
+    for call in [
+        written("POST /mcp", NOTHING, "{}"),
+        written("POST /other/mcp", NOTHING, "{}"),
+        written("POST /wor/mcp", NOTHING, "{}"),
+        written("POST //mcp", NOTHING, "{}"),
+        written("POST /model/v1/messages", NOTHING, r#"{"max_tokens": 50}"#),
+        // The word counts only where it belongs.
+        written("POST /mcp", PASSWORD, "{}"),
+        "CONNECT localhost:443 HTTP/1.1\r\n\r\n".into(),
+        format!("CONNECT localhost:443 HTTP/1.1\r\n{other}\r\n"),
+    ] {
+        let answer = say_as_is(world.at, &call);
+        assert!(answer.starts_with("HTTP/1.1 403") && answer.contains("started for"), "{call}: {answer}");
+    }
+    assert!(world.model.try_recv().is_err() && world.facts.try_recv().is_err(), "nothing went on");
+    assert!(world.call("POST /mcp", NOTHING, "{}").ends_with("facts"), "and the agent goes on");
+}
+
+/// Scenario: agent-wall: Another host at the same address
 #[test]
 fn a_tunnel_asks_for_no_other_host_at_the_same_address() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -257,7 +298,7 @@ fn a_tunnel_asks_for_no_other_host_at_the_same_address() {
     let world = world_with(place, 1000, NOTHING, |_| true, port);
     let say = |first: &[u8]| {
         let mut agent = TcpStream::connect(world.at).unwrap();
-        agent.write_all(b"CONNECT localhost:443 HTTP/1.1\r\n\r\n").unwrap();
+        agent.write_all(knowing("CONNECT localhost:443 HTTP/1.1\r\n\r\n").as_bytes()).unwrap();
         let mut answer = [0; 19];
         agent.read_exact(&mut answer).unwrap();
         assert!(answer.starts_with(b"HTTP/1.1 200"));
@@ -276,7 +317,7 @@ fn a_tunnel_asks_for_no_other_host_at_the_same_address() {
     assert!(log.contains("b.example"), "{log}");
 }
 
-/// Scenario: agent-container: The model would fetch or run something
+/// Scenario: agent-wall: The model would fetch or run something
 #[test]
 fn what_the_model_would_fetch_or_run_does_not_go_out() {
     let world = world(10_000, &said(200, "application/json", ANSWER));
@@ -295,7 +336,7 @@ fn what_the_model_would_fetch_or_run_does_not_go_out() {
     }
 }
 
-/// Scenario: agent-container: One call is too large
+/// Scenario: agent-wall: One call is too large
 #[test]
 fn one_call_that_is_too_large_does_not_end_the_day() {
     let world = world(1000, &said(200, "application/json", ANSWER));
@@ -473,4 +514,22 @@ fn a_new_start_forgets_nothing_and_a_damaged_count_is_not_nothing() {
     std::fs::write(again.place.path().join("used.json"), "{").unwrap();
     assert!(again.ask().starts_with("HTTP/1.1 503"));
     assert!(again.model.try_recv().is_err());
+}
+
+/// Against the examples of RFC 4648 and RFC 7617.
+#[test]
+fn a_password_is_written_as_every_program_writes_it() {
+    let known = [
+        ("", ""),
+        ("f", "Zg=="),
+        ("fo", "Zm8="),
+        ("foo", "Zm9v"),
+        ("foob", "Zm9vYg=="),
+        ("fooba", "Zm9vYmE="),
+        ("foobar", "Zm9vYmFy"),
+        ("Aladdin:open sesame", "QWxhZGRpbjpvcGVuIHNlc2FtZQ=="),
+    ];
+    for (words, written) in known {
+        assert_eq!(super::basic(words), format!("Basic {written}"));
+    }
 }

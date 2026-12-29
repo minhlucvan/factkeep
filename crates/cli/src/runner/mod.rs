@@ -6,7 +6,6 @@
 
 mod addresses;
 mod agent;
-mod container;
 pub mod guard;
 mod harness;
 pub mod proxy;
@@ -16,6 +15,7 @@ mod session;
 mod shift;
 mod staff;
 pub mod trial;
+mod wall;
 pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,7 +73,7 @@ pub fn run(
     }
 }
 
-/// Tries the walls around each agent in a container, and says what held.
+/// Tries the wall around each agent with a harness, and says what held.
 fn check(desktop: &Desktop, file: &Path) -> Result<Said, Problem> {
     let me = desktop.office_of_runner()?.me()?;
     let rules = Rules::read(file, &me)?;

@@ -1,4 +1,4 @@
-//! One stay of an agent in its container: a question, a task or the messages that wait, and what is said meanwhile.
+//! One stay of an agent behind its wall: a question, a task or the messages that wait, and what is said meanwhile.
 //!
 //! A second thread watches while the agent works. It keeps the claim, asks for orders of people, and tells what the agent
 //! does. A third one measures its folder, which can take long. The first one speaks with the harness and only looks at
@@ -24,10 +24,10 @@ use factkeep_team::{approved_version, folder_of};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::container::{Boxed, Inner, PROXY, clear};
 use super::harness::{Harnessed, hit_the_limit};
 use super::proxy;
 use super::session::{Break, OVER, Steps, Talk, model_value};
+use super::wall::{Inner, Walled, Watch, clear};
 use crate::problem::Problem;
 use crate::settings;
 use crate::team::{Desktop, Office};
@@ -36,6 +36,8 @@ use crate::team::{Desktop, Office};
 const TO_BEGIN: Duration = Duration::from_secs(120);
 /// The folder is measured so often.
 const MEASURE: Duration = Duration::from_secs(60);
+/// The memory and the number of its programs are looked at so often.
+const LOOK: Duration = Duration::from_secs(1);
 /// Orders are asked for so often.
 const ORDERS: Duration = Duration::from_secs(3);
 /// So often it looks whether its harness is still approved.
@@ -47,7 +49,7 @@ const ALONE: Duration = Duration::from_secs(60 * 60);
 /// Logs stay so long.
 const KEPT: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 
-// What lies in the folder of the agent. None of it is mounted, so the agent changes nothing there.
+// What lies in the folder of the agent. All of it lies outside its wall, so the agent changes nothing there.
 const LOGS: &str = "logs";
 const SESSION: &str = "session";
 const GIVING: &str = "giving.json";
@@ -105,8 +107,8 @@ struct Found {
     ends: Option<Instant>,
     /// When the server last said which orders there are.
     heard: Option<Instant>,
-    /// Why its folder is too large.
-    too_large: Option<String>,
+    /// Which limit of this computer it went over.
+    too_much: Option<String>,
 }
 
 impl Found {
@@ -128,7 +130,7 @@ impl Found {
         let silent = |until: &str| {
             Some(format!("the server could not be reached {until}. What it did is in its folder"))
         };
-        if let Some(why) = self.order().or(self.too_large.as_ref()) {
+        if let Some(why) = self.order().or(self.too_much.as_ref()) {
             return Some(why.clone());
         }
         // Someone else may have the task from then on.
@@ -251,7 +253,7 @@ fn hear(office: &Office, line: &Dependency, became: Became, text: &str) -> Resul
 
 /// Does what people ordered while nothing runs, and marks what a killed runner left half done. Gives what waits.
 ///
-/// The caller holds the agent, so nobody else on this computer does the same. A container can still be there, from a
+/// The caller holds the agent, so nobody else on this computer does the same. A program can still be at work, from a
 /// runner that was killed: `end` ends it before anyone hears that something is done.
 pub fn settle(
     office: &Office,
@@ -326,7 +328,7 @@ pub fn give_back(
 ) -> Result<(), Problem> {
     let file = folder.join(HOLDS);
     let Some(Holds { instance }) = read(&file) else { return Ok(()) };
-    // Its container could still hand something in.
+    // What it left behind could still hand something in.
     end().map_err(|why| Problem::new("io", why))?;
     if let Some((office, _)) = desktop.office_of_agent_as(name, instance)? {
         give_all_back(&office, "its runner ended in the middle of the work, without a result")?;
@@ -342,7 +344,7 @@ impl Shift<'_> {
     /// Works until nothing more waits. Whether a result came, the server knows.
     pub fn go(&self, work: Work<'_>) -> Result<Ended, String> {
         let _alone = self.boxed.alone()?;
-        clear(&self.boxed.place.agent)?;
+        clear(&self.boxed.place.folder)?;
         self.boxed.renew_home()?;
         self.instruct()?;
         let claimed = match work {
@@ -364,7 +366,7 @@ impl Shift<'_> {
         let calls = self.boxed.place.state().join(proxy::CALLS);
         let before = fs::metadata(&calls).map_or(0, |calls| calls.len());
 
-        let inner = Inner { image: &self.boxed.image, run: &self.boxed.run, limits: &self.boxed.limits };
+        let inner = Inner { run: &self.boxed.run, env: &self.boxed.env };
         let log = self.new_log()?;
         let found = Mutex::new(Found { heard: Some(Instant::now()), ..Found::default() });
         if let Work::Task(claimed) = work {
@@ -379,20 +381,25 @@ impl Shift<'_> {
         let mut answered = 0;
         let ran = thread::scope(|scope| {
             let (found, at, steps, is_done) = (&found, &at, &steps, &is_done);
-            // Before its container is there, so that a Stop is heard from the beginning.
+            // Before the agent is there, so that a Stop is heard from the beginning.
             scope.spawn(move || self.watch(found, at, steps, &is_over));
             let measures = scope.spawn(move || self.measure(found, is_done));
+            let mut looking = None;
             let mut speak = || {
-                let mut boxed = Boxed::start(&self.boxed.place, &self.boxed.plan, &inner)?;
-                let mut talk = Talk::with(&mut boxed.agent, &log, steps.clone())?;
-                let done = self.speak(&mut talk, work, found, at, &mut answered);
-                // Whatever it started ends with its container.
-                drop(boxed);
+                let mut walled = Walled::start(&self.boxed.place, &self.boxed.plan, &inner, None)?;
+                let watch = walled.watch();
+                let looks = scope.spawn(move || self.look(watch, found, is_done));
+                looking = Some(looks.thread().clone());
+                let mut talk = Talk::with(&mut walled.agent, &log, steps.clone())?;
+                let done = self.speak(&mut talk, &walled.door, work, found, at, &mut answered);
+                // Whatever it started ends here too.
+                drop(walled);
                 Ok::<_, String>((done, talk.last()))
             };
             let ran = speak();
             is_done.store(true, Ordering::SeqCst);
             measures.thread().unpark();
+            looking.inspect(thread::Thread::unpark);
             drop(over);
             ran
         });
@@ -566,10 +573,21 @@ impl Shift<'_> {
                 continue;
             }
             if let Some(why) = self.boxed.is_too_large(is_done) {
-                held(found).too_large = Some(why);
+                held(found).too_much = Some(why);
                 return;
             }
             last = Instant::now();
+        }
+    }
+
+    /// Runs beside the work: looks how much memory it uses and how many programs it runs.
+    fn look(&self, mut watch: Watch, found: &Mutex<Found>, is_done: &AtomicBool) {
+        while !is_done.load(Ordering::SeqCst) {
+            if let Some(why) = watch.over(&self.boxed.limits) {
+                held(found).too_much = Some(why);
+                return;
+            }
+            thread::park_timeout(LOOK);
         }
     }
 
@@ -591,6 +609,7 @@ impl Shift<'_> {
     fn session(
         &self,
         talk: &mut Talk,
+        door: &str,
         is_lasting: bool,
         begin: Instant,
         found: &Mutex<Found>,
@@ -599,8 +618,8 @@ impl Shift<'_> {
         let hello = json!({"protocolVersion": 1, "clientCapabilities": {},
             "clientInfo": {"name": "factkeep", "version": env!("CARGO_PKG_VERSION")}});
         talk.call("initialize", &hello, begin, stop)?;
-        let mut place = json!({"cwd": "/work", "mcpServers": [
-            {"type": "http", "name": "factkeep", "url": format!("{PROXY}/mcp"), "headers": []}]});
+        let mut place = json!({"cwd": self.boxed.place.work(), "mcpServers": [
+            {"type": "http", "name": "factkeep", "url": format!("{door}/mcp"), "headers": []}]});
         let mut forgot = false;
         let old = read::<String>(&self.file(SESSION)).filter(|_| is_lasting);
         let mut session = None;
@@ -633,6 +652,7 @@ impl Shift<'_> {
     fn speak(
         &self,
         talk: &mut Talk,
+        door: &str,
         work: Work<'_>,
         found: &Mutex<Found>,
         at: &Mutex<Option<Key>>,
@@ -642,7 +662,7 @@ impl Shift<'_> {
         let limit = if let Work::Question(_, limit) = work { limit } else { self.boxed.longest };
         let until = Instant::now() + limit;
         let begin = until.min(Instant::now() + TO_BEGIN);
-        let begun = self.session(talk, !is_question, begin, found);
+        let begun = self.session(talk, door, !is_question, begin, found);
         let (session, forgot) = match begun {
             Ok(begun) => begun,
             Err(_) if held(found).order().is_some() => {
@@ -772,7 +792,7 @@ impl Shift<'_> {
     }
 }
 
-/// The one call that ends this kind of task. TASK.md names a command for it, and there is none in the container.
+/// The one call that ends this kind of task. TASK.md names a command for it, and the agent has none behind its wall.
 fn how_to_end(task: &Task) -> &'static str {
     if task.under.is_some() {
         "The answer is words, and no page changes. Call `hold` with `held` as below, `do`: \"reply\", your answer in \
@@ -939,7 +959,7 @@ mod tests {
         assert!(ends(&silent(ALONE - Duration::from_secs(1))).is_none());
         let is_over = ends(&silent(ALONE));
         assert!(matches!(is_over, Some(Break::Now(why)) if why.contains("for an hour")));
-        let is_over = ends(&Found { too_large: Some("too large".into()), ..Found::default() });
+        let is_over = ends(&Found { too_much: Some("too large".into()), ..Found::default() });
         assert!(matches!(is_over, Some(Break::Now(why)) if why == "too large"));
         // Before a session is there, an order ends the work at once.
         let halted = Found { halt: Some("ana".into()), ..Found::default() };

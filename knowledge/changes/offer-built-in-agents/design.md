@@ -21,11 +21,11 @@ Rejected: a setting for the whole space. It would change agents that exist, and 
 
 ## admin has no folder
 
-Today admin runs `factkeep folder look` and `sync` in the folder of the person. In our container it cannot, and it must not: the wall that keeps the home folder out is the reason why an agent may work without asking.
+Today admin runs `factkeep folder look` and `sync` in the folder of the person. Behind our wall it cannot, and it must not: the wall that keeps the home folder out is the reason why an agent may work without asking.
 
 | Way | Why not, or why |
 | --- | --- |
-| Give the container the folder, read-only | Everything in it goes to the model before a person chose, also keys that lie there |
+| Open the wall for the folder, read-only | Everything in it goes to the model before a person chose, also keys that lie there |
 | admin stays in a window | Then the first agent of a space is not the default agent |
 | **The runner looks and keeps in step** | `look` and `sync` are programs without a model. They already hold back keys, and nothing comes in before a yes. Chosen |
 

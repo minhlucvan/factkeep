@@ -1,7 +1,8 @@
-"""One real task from the beginning to the end: a server, a runner, and `dsh` in the container of the bundle `kits/dsh`.
+"""One real task from the beginning to the end: a server, a runner, and `dsh` behind the wall of macOS, with the bundle `kits/dsh`.
 
 `whole.py` takes a stand-in for the model, which costs nothing. `whole.py --key FILE --tokens 300000` takes the real one,
-and the proxy holds it to that many tokens. `whole.py --talk` tries a task, messages and Stop with the stand-in. Needs the images `factkeep-linux` and `factkeep-dsh`, and `target/debug/factkeep`.
+and the proxy holds it to that many tokens. `whole.py --talk` tries a task, messages and Stop with the stand-in. Needs a Mac, `target/debug/factkeep`, and the folder in which the kit installed `dsh`: `--programs FOLDER`, and
+the folder of Node after it, if that is not from Homebrew.
 """
 
 import argparse
@@ -101,9 +102,8 @@ def talking(factkeep, work, env, planner, ana, home):
             time.sleep(0.3)
         print(f"{time.time() - begun:6.1f} s  {what}", flush=True)
 
-    # Only its own ones. An earlier try that was cut off can have left some.
-    box = next((home / ".config/factkeep/boxes").iterdir()).name
-    count = lambda *what: len(subprocess.run(["docker", *what, "-q", "--filter", f"label=factkeep.agent={box}"], capture_output=True, text=True, env=env).stdout.split())
+    # The runner takes a file away only when nothing stands behind that wall any more.
+    count = lambda: len(list(home.glob(".config/factkeep/boxes/*/walls/*")))
     page = work / "analyst"
     (page / "skills/count").mkdir(parents=True)
     (page / "AGENTS.md").write_text("# Analyst\n\nYou count in blue teapots.\n")
@@ -129,29 +129,26 @@ def talking(factkeep, work, env, planner, ana, home):
         factkeep("agent", "say", "analyst", "Use the prices of May", "--now", **ana)
         until("the message was answered", lambda: "done" in said()["messages"][0]["state"])
         until("the task that it kept is done", lambda: state(first)["state"] == "done")
-        until("no container runs", lambda: count("ps", "-a") == 0)
+        until("no wall stands", lambda: count() == 0)
         factkeep("agent", "say", "analyst", "What do you remember?", **ana)
         until("a message woke it and was answered", lambda: "done" in said()["messages"][1]["state"])
         print("          its answers:", [one["state"]["done"]["text"] for one in said()["messages"]])
         second = assign("two")
         until("the long command of the second task is seen", sleeps)
-        until("the container is there", lambda: count("ps") == 2)
+        until("the wall is there", lambda: count() == 1)
         factkeep("agent", "stop", "analyst", "The prices are wrong", **ana)
-        until("Stop: no container is left, with what the command left behind", lambda: count("ps", "-a") == 0, 30)
+        until("Stop: nothing is left behind the wall, also not what the command left", lambda: count() == 0, 30)
         until("Stop: the task is given back", lambda: state(second)["state"] == "open", 30)
         until("Stop: the page says that it arrived", lambda: said()["halted"]["arrived"], 30)
         print("          the note:", state(second)["note"])
         before = len(asked)
         time.sleep(8)
-        assert count("ps", "-a") == 0 and len(asked) == before, "it started again"
+        assert count() == 0 and len(asked) == before, "it started again"
         factkeep("agent", "go-on", "analyst", **ana)
         until("it began again after go on", sleeps)
     finally:
         runner.kill(), runner.wait()
-    until("the runner was killed: no container runs", lambda: count("ps") == 0, 30)
-    time.sleep(1)
-    subprocess.run([FACTKEEP, "runner", "check"], cwd=work, env=env, capture_output=True)
-    print("left:", count("ps", "-a"), "containers and", count("network", "ls"), "networks")
+    until("the runner was killed: the proxy ended all behind the wall", lambda: count() == 0, 30)
 
 
 def main():
@@ -162,16 +159,15 @@ def main():
     parse.add_argument("--keep", type=Path, help="copy the live work of the agent into this file")
     parse.add_argument("--talk", action="store_true", help="a task, messages and Stop")
     parse.add_argument("--kill", action="store_true", help="kill the runner in the middle of the work")
+    parse.add_argument("--programs", type=Path, nargs="+", required=True, help="the folder of dsh, and that of Node")
     given = parse.parse_args()
     global kill, talk
     kill, talk = given.kill, given.talk
     base = Path(tempfile.mkdtemp(prefix="fk-whole-"))
     home, work = base / "home", base / "work"
     home.mkdir(), work.mkdir()
-    # The container program finds its own settings in the real home.
     clean = {k: v for k, v in os.environ.items() if not k.startswith(("FACTKEEP", "CLAUDE")) and k != "AI_AGENT"}
-    socket = subprocess.run(["docker", "context", "inspect", "-f", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True).stdout.strip()
-    env = {**clean, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config"), "DOCKER_HOST": socket}
+    env = {**clean, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
 
     def factkeep(*words, text=None, good=(0,), **more):
         done = subprocess.run([FACTKEEP, *words], cwd=work, env={**env, **more}, input=text, capture_output=True, text=True, timeout=900)
@@ -198,8 +194,6 @@ def main():
             factkeep("artifact", "put", place, str(ROOT / folder), **planner)
             factkeep("approve", place, "--saw", "1", **ana)
             factkeep("runner", "allow", place, "--saw", "1")
-        image = {name: subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", name], capture_output=True, text=True).stdout.strip()
-                 for name in ("factkeep-dsh", "factkeep-linux")}
         key, model_at = "invented-model-key", "https://api.deepseek.com/anthropic"
         if given.key:
             key = given.key.read_text().strip()
@@ -212,8 +206,7 @@ def main():
 
 [agents."agents/analyst"]
 harness = "plugins/dsh"
-image = "{image['factkeep-dsh']}"
-proxy = "{image['factkeep-linux']}"
+programs = {json.dumps([str(folder.resolve()) for folder in given.programs])}
 model = "deepseek-flash"
 model_at = "{model_at}"
 key = "DEEPSEEK_KEY"
@@ -229,19 +222,17 @@ takes = "every task for it"
             return talking(factkeep, work, {**env, "FACTKEEP_AGENT": "agents/mac"}, planner, ana, home)
         task = json.loads(factkeep("query", "shop/plugins/sales/report", "What must we do now?", "--no-wait", "--json", **planner).stdout)["task"]
         if given.kill:
-            count = lambda *what: len(subprocess.run(["docker", *what, "-q", "--filter", "label=factkeep.agent"], capture_output=True, text=True).stdout.split())
+            count = lambda: len(list(home.glob(".config/factkeep/boxes/*/walls/*")))
             runner = subprocess.Popen([FACTKEEP, "runner"], cwd=work, env={**env, "FACTKEEP_AGENT": "agents/mac"}, stderr=subprocess.DEVNULL)
             while not any('"tool_use"' in json.dumps(one["messages"]) for one in asked) and len(asked) < 1:
                 time.sleep(0.2)
             time.sleep(4)
-            print("while it works:", count("ps"), "containers run")
+            print("while it works:", count(), "walls stand")
             runner.kill(), runner.wait()
             begun = time.time()
-            while count("ps") and time.time() - begun < 30:
+            while count() and time.time() - begun < 30:
                 time.sleep(0.2)
-            print(f"the runner was killed: {count('ps')} containers run after {time.time() - begun:.1f} s, {count('ps', '-a')} are left")
-            factkeep("runner", "check")
-            print("after the next start:", count("ps", "-a"), "containers and", count("network", "ls"), "networks are left")
+            print(f"the runner was killed: {count()} walls stand after {time.time() - begun:.1f} s")
             return
         begun = time.time()
         ran = factkeep("runner", "--once", FACTKEEP_AGENT="agents/mac")
@@ -259,8 +250,7 @@ takes = "every task for it"
             text = file.read_bytes()
             assert key.encode() not in text and login.encode() not in text, f"a key is in {file}"
         assert key not in json.dumps(asked) and login not in json.dumps(asked), "a key went to the model"
-        left = subprocess.run(["docker", "ps", "-aq", "--filter", "label=factkeep.agent"], capture_output=True, text=True).stdout.split()
-        print("no key in", box.name, "and", len(left), "containers left")
+        print("no key in", box.name, "and", len(list((box / "walls").iterdir())), "walls left")
     finally:
         server.kill()
         shutil.rmtree(base, ignore_errors=True)

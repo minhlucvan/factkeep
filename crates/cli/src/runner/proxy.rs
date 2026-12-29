@@ -1,4 +1,4 @@
-//! The only way out for an agent in a container. It lets through the hosts that this computer names, adds the keys that
+//! The only way out for an agent behind its wall. It lets through the hosts that this computer names, adds the keys that
 //! the agent never sees, and counts what the agent uses before it is used.
 //!
 //! It takes one call for each connection and writes each call anew, so nothing that the agent hides in one goes on.
@@ -8,7 +8,7 @@ mod hello;
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -16,11 +16,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use factkeep_store_remote::{Forward, May, Passed};
+use factkeep_team::files::Hash;
 use factkeep_team::{Used, may_reach, most_tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::addresses::is_public;
+use super::wall;
 
 /// Where the agent finds the model and Factkeep.
 const MODEL: &str = "/model/v1/messages";
@@ -48,11 +50,11 @@ const SHOWN: usize = 200;
 /// What it says of an address that nobody may call from here.
 pub const NOT_OPEN: &str = "is not on the open internet";
 
-/// The folder of the proxy that outlives it.
-pub const STATE: &str = "/state";
+/// Who the agent is for the proxy, beside its secret word.
+pub const NAME: &str = "agent";
 /// Its first word, when it listens. The address follows.
 pub const READY: &str = "ready ";
-/// The calls of an agent, in [`STATE`].
+/// The calls of an agent, in the folder of the proxy that outlives it.
 pub const CALLS: &str = "calls.jsonl";
 /// Those before them.
 const OLD_CALLS: &str = "calls.old.jsonl";
@@ -65,8 +67,11 @@ const MOST_WRITTEN: u64 = 64_000;
 /// command. The input then stays open for as long as the runner wants the proxy.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
-    pub listen: String,
     pub place: PathBuf,
+    /// The word without which it answers nobody. Others on this computer reach its port too.
+    pub secret: String,
+    /// The folder of the agent and the mark of its wall. When the input ends, all behind it is ended.
+    pub wall: Option<(PathBuf, PathBuf)>,
     pub hosts: Vec<String>,
     /// Where the model is.
     pub model: String,
@@ -91,6 +96,7 @@ pub fn stand() -> i32 {
         eprintln!("only `factkeep runner` starts this");
         return 1;
     };
+    let wall = plan.wall.clone();
     let begun = open(plan).and_then(|(listener, door)| {
         let at = listener.local_addr().map_err(|error| error.to_string())?;
         println!("{READY}{at}");
@@ -102,6 +108,11 @@ pub fn stand() -> i32 {
         return 1;
     }
     io::copy(&mut runner, &mut io::sink()).ok();
+    if let Some((folder, mark)) = wall.filter(|(_, mark)| mark.exists())
+        && let Err(why) = wall::end_behind(&folder, &[mark])
+    {
+        eprintln!("a program of the agent may still work: {why}");
+    }
     0
 }
 
@@ -112,6 +123,7 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
     let bearer = format!("Bearer {}", plan.login);
     let may: May = if plan.is_near { |_| true } else { is_public };
     let door = Door {
+        secret: plan.secret,
         hosts: plan.hosts,
         may: is_public,
         port: PORT,
@@ -131,8 +143,8 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
         most_log: MOST_LOG,
         inside: Inside::default(),
     };
-    let listener = TcpListener::bind(&plan.listen);
-    Ok((listener.map_err(|error| format!("{} cannot be used: {error}", plan.listen))?, door))
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0));
+    Ok((listener.map_err(|error| format!("no port of this computer can be used: {error}"))?, door))
 }
 
 /// Puts a log of calls aside that has become long. Only while no proxy writes it.
@@ -151,6 +163,8 @@ pub fn today() -> String {
 
 /// What an agent may do here.
 pub struct Door {
+    /// The word without which it answers nobody.
+    pub secret: String,
     /// The hosts that this computer allows.
     pub hosts: Vec<String>,
     /// Which addresses may be called.
@@ -209,6 +223,20 @@ struct Call {
 /// A call that goes nowhere: the status and the words for the agent.
 struct No(u16, String);
 
+/// A name and a password as a program writes them into the head of a call.
+pub fn basic(words: &str) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::from("Basic ");
+    for three in words.as_bytes().chunks(3) {
+        let bits = (0..3).fold(0, |bits, at| bits << 8 | usize::from(three.get(at).copied().unwrap_or(0)));
+        for at in 0..4 {
+            let is_there = at <= three.len();
+            text.push(if is_there { char::from(LETTERS[bits >> (18 - 6 * at) & 63]) } else { '=' });
+        }
+    }
+    text
+}
+
 fn no(status: u16, words: impl Into<String>) -> No {
     No(status, words.into())
 }
@@ -254,7 +282,7 @@ impl Door {
         caller.set_read_timeout(Some(SILENCE)).ok();
         caller.set_write_timeout(Some(SILENCE)).ok();
         let mut from = BufReader::new(caller);
-        let done = read_head(&mut from).and_then(|call| {
+        let done = read_head(&mut from).and_then(|call| self.known(call)).and_then(|call| {
             if call.method == "CONNECT" {
                 self.tunnel(&call.path, &mut from, caller)
             } else {
@@ -268,6 +296,24 @@ impl Door {
             write_head(caller, status, &[("content-type", "application/json")]).ok();
             (&*caller).write_all(said.as_bytes()).ok();
         }
+    }
+
+    /// The call without the secret word, if it had it: in the way of an address, or as the password for a tunnel.
+    fn known(&self, mut call: Call) -> Result<Call, No> {
+        let is_same = |given: &str, all: &str| Hash::of(given.as_bytes()) == Hash::of(all.as_bytes());
+        if call.method == "CONNECT" {
+            let asked = basic(&format!("{NAME}:{}", self.secret));
+            if call.headers.get("proxy-authorization").is_some_and(|given| is_same(given, &asked)) {
+                return Ok(call);
+            }
+        } else if let Some((given, path)) = call.path.strip_prefix('/').and_then(|path| path.split_once('/'))
+            && is_same(given, &self.secret)
+        {
+            call.path = format!("/{path}");
+            return Ok(call);
+        }
+        // Nothing of the call stands in the log, because a word that is almost right could be in it.
+        Err(no(403, "this proxy answers only the agent that it was started for"))
     }
 
     fn note(&self, mut line: Value) {

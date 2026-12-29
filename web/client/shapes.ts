@@ -903,7 +903,7 @@ export type BundlePages = { pages: { bundle: string; name: string; title: string
 /** Why an agent takes no work. If it has not `arrived`, the agent may still work. */
 export type Halt = { off?: boolean; by: string; at: string; why?: string; arrived: boolean };
 /** What an agent used today, and its limits, which are set at its computer. */
-export type Uses = { tokens: number; tokens_per_day: number; spent?: boolean; minutes: number; starts_per_day: number; processors: number; memory_mb: number; disk_mb: number; hosts?: string[] };
+export type Uses = { tokens: number; tokens_per_day: number; spent?: boolean; minutes: number; starts_per_day: number; memory_mb: number; disk_mb: number; hosts?: string[] };
 /** `GET /v1/work`: what an agent does right now. The server holds it in memory, and forgets it when it starts anew. */
 export type Work = { runs: boolean; at?: string; told_at?: string; steps: { id: string; what: string; is: "runs" | "done" | "failed" }[]; uses?: Uses; computer?: string };
 /** `GET /v1/bundle/agents`: the agents that a plugin runs. */
