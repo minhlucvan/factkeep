@@ -15,7 +15,7 @@
 
 ## 3. Work
 
-- [ ] 3.1 Today, with one thing after the other. Files: `web/app/today`. On hold since 29 December 2026: a first form is built, and the owner wants a better design. Its scenarios under "One thing after the other" change with it
+- [ ] 3.1 Today, with one thing after the other. Files: `web/app/today`. The design was approved on 29 December 2026. Open until the server has them: putting off, yesterday, a day for a task, small changes together, and the offer of a mandate
 - [x] 3.2 Tasks by person, by page and as a board, and giving work. Files: `web/app/tasks`
 - [x] 3.3 The journal and the activity in human words. Files: `web/app/journal`, `web/app/rest`
 

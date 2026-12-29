@@ -16,7 +16,7 @@ import { useTaskActs } from "../tasks/moving.ts";
 import { useNames } from "../tasks/names.ts";
 import { TaskWindow } from "../tasks/window.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
-import { daysAgo, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
+import { daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
 import { allThatWaits, changeInShort, dayId, daysFrom, doneToday, greeting, isElsewhere, tasksOn, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
@@ -52,12 +52,12 @@ export function Today({ query }: { query: URLSearchParams }) {
           <>
             {decides && <Beginning />}
             {value && isReady ? <Waits things={things} total={total} decides={decides} /> : <Waiting why={why} />}
-            <YourDay mine={mine.value} why={mine.why} />
+            {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
           </>
         ) : (
-          <OneDay mine={mine.value} why={mine.why} day={shown.id} />
+          !isUnknown(mine.why) && <OneDay mine={mine.value} why={mine.why} day={shown.id} />
         )}
       </div>
     </Page>

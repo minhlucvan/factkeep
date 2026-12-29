@@ -34,11 +34,17 @@ export function changeInShort({ before, changes = [], more }: Pick<WaitingOne, "
 export type Choice = "yes" | "no" | "back" | "said";
 export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered" };
 
-/** What comes after this one: the next that is open, from here on and then from the top. What was put off comes last. */
-export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>, later: readonly string[]): string | undefined {
+/** What comes after this one: the next that is open, from here on and then from the top. */
+export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {
   const place = ids.indexOf(at);
-  const open = [...ids.slice(place + 1), ...ids.slice(0, place + 1)].filter((id) => !chosen.has(id));
-  return open.find((id) => id !== at && !later.includes(id)) ?? later.find((id) => open.includes(id)) ?? open.find((id) => id !== at);
+  return [...ids.slice(place + 1), ...ids.slice(0, place)].find((id) => !chosen.has(id));
+}
+
+/** What a person reads stays there when a newer version comes, because a yes is for what was shown. The same version told
+ * again may replace it. */
+export function whatIsShown<One extends { version: number }>(before: One | undefined, now: One | undefined): { shown: One | undefined; isOlder: boolean } {
+  if (!before || !now || before.version === now.version) return { shown: now ?? before, isOlder: false };
+  return { shown: before, isOlder: true };
 }
 
 const words = (how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", how);

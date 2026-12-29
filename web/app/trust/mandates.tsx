@@ -1,15 +1,15 @@
 import { Fragment, type ReactNode } from "react";
 
 import type { MandateLine } from "../../client/shapes.ts";
-import { Button } from "../../design/button.tsx";
+import { SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
+import { Menu } from "../../design/menu.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MANDATES, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, nameOf, whyOf, wholeTime } from "../words.ts";
-import { Part } from "./part.tsx";
 import { didSoFar, pausedBy, untilWords } from "./telling.ts";
 import { inGroups, originOf, pluginName } from "./terms.ts";
 
@@ -62,40 +62,51 @@ export function WaitingMandate({ one, inner }: { one: MandateLine; inner: ReactN
   );
 }
 
+/** The three dots of the page: all of them stop, or those go on that stopped. */
+export function MandatesMenu({ all }: { all: readonly MandateLine[] }) {
+  const space = useSpace();
+  const { say, tell } = useTelling();
+  const given = all.filter(({ approved }) => approved !== undefined);
+  const canPause = given.some(({ paused, over }) => !paused && !over);
+  // One that paused itself after corrections needs a look of its own.
+  const stopped = given.filter(({ paused, over }) => paused?.by && !over);
+  if ((space.me.role !== "approve" && space.me.role !== "manage") || (!canPause && !stopped.length)) return null;
+  const pause = async () => {
+    await space.act("/v1/do/mandate.pause", {}, [MANDATES, TODAY]);
+    say({ says: "All are paused. Every change waits for a person." });
+  };
+  const goOn = async () => {
+    for (const { mandate } of stopped) await space.act("/v1/do/mandate.resume", { mandate }, [MANDATES, TODAY]);
+    say({ says: stopped.length === 1 ? "It goes on." : "They go on." });
+  };
+  return (
+    <Menu
+      trigger={<SignButton sign="more" name="More" />}
+      groups={[{ items: [canPause ? { id: "pause", name: "Pause all" } : { id: "go-on", name: "Let them go on" }] }]}
+      onChoose={() => void (canPause ? pause() : goOn()).catch((error: unknown) => tell(whyOf(error)))}
+    />
+  );
+}
+
 /** What a person approved ahead of time, one line for each. */
 export function WithoutAsking({ all, why }: { all: readonly MandateLine[] | undefined; why: unknown }) {
-  const space = useSpace();
-  const { me } = space;
+  const { me } = useSpace();
   const { link } = useGoing();
-  const { say, tell } = useTelling();
   const given = all?.filter(({ approved }) => approved !== undefined) ?? [];
-  const decides = me.role === "approve" || me.role === "manage";
-  const canPause = decides && given.some(({ paused, over }) => !paused && !over);
-  const pause = async () => {
-    try {
-      await space.act("/v1/do/mandate.pause", {}, [MANDATES, TODAY]);
-      say({ says: "All are paused. Every change waits for a person." });
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
-  // One that paused itself after corrections needs a look of its own.
-  const stopped = decides ? given.filter(({ paused, over }) => paused?.by && !over) : [];
-  const goOn = async () => {
-    try {
-      for (const { mandate } of stopped) await space.act("/v1/do/mandate.resume", { mandate }, [MANDATES, TODAY]);
-      say({ says: stopped.length === 1 ? "It goes on." : "They go on." });
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
   const begin = link("/trust?new");
   return (
-    <Part name="What agents may do without asking">
+    <section aria-label="Mandates">
+      {me.role !== "read" && (
+        <div className="trust-new">
+          <a className="button main" href={begin.href} onClick={begin.onOpen}>
+            New mandate
+          </a>
+        </div>
+      )}
       {!all && <Waiting why={why} />}
       {all && !given.length && <p>Nothing yet. Every change waits for a person.</p>}
       {given.length > 0 && (
-        <Tree name="What agents may do without asking" all={given}>
+        <Tree name="Mandates" all={given}>
           {(one, inner) => (
             <li key={one.mandate}>
               {inner}
@@ -120,15 +131,6 @@ export function WithoutAsking({ all, why }: { all: readonly MandateLine[] | unde
           )}
         </Tree>
       )}
-      <div className="acts">
-        {me.role !== "read" && (
-          <a className="button line" href={begin.href} onClick={begin.onOpen}>
-            Let something happen without asking
-          </a>
-        )}
-        {canPause && <Button onClick={() => void pause()}>Pause all</Button>}
-        {!canPause && stopped.length > 0 && <Button onClick={() => void goOn()}>Let them go on</Button>}
-      </div>
-    </Part>
+    </section>
   );
 }

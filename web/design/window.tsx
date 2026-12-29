@@ -21,19 +21,20 @@ type Own<Id extends string> = {
  * stand in one line above. */
 export function Window<Id extends string>({ name, groups, at, onChoose, isOpen, onOpen, back, children }: Own<Id>) {
   const now = groups.flatMap(({ items }) => items).find(({ id }) => id === at);
-  const chosen = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Base.Root open={isOpen} onOpenChange={onOpen}>
       <Base.Portal>
         <Base.Backdrop className="behind" />
-        <Base.Popup className="window" initialFocus={chosen} finalFocus={back}>
+        {/* The window itself has the keyboard first, so that nothing in it looks chosen by the keys. */}
+        <Base.Popup ref={popup} className="window" initialFocus={popup} finalFocus={back}>
           <Base.Title className="unseen">{name}</Base.Title>
           <nav aria-label={`Parts of ${name.toLowerCase()}`}>
             {groups.map((group) => (
               <div key={group.name}>
                 <h3>{group.name}</h3>
                 {group.items.map(({ id, name, sign }) => (
-                  <button key={id} ref={id === at ? chosen : undefined} type="button" className={id === at ? "nav on" : "nav"} aria-current={id === at ? "true" : undefined} onClick={() => onChoose(id)}>
+                  <button key={id} type="button" className={id === at ? "nav on" : "nav"} aria-current={id === at ? "true" : undefined} onClick={() => onChoose(id)}>
                     <Sign name={sign} />
                     {name}
                   </button>

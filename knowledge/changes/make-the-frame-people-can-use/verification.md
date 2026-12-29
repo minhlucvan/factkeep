@@ -28,6 +28,10 @@ pnpm test rest/activity              Tests  1 failed | 3 passed (4), for what a 
 pnpm test tasks/people today/going, after the server of the tasks was there: 2 failed. The app offered to drop what waits for a
 yes, and to begin a task that is for an agent. `doneToday` was no function.
 
+After the lead had looked at the first form, 5 of 19 tests in `today/going`, `words`, `frame/waiting` and `trust/pages` failed: a
+newer version took the place of the one that was read, a missing route was told in words, and the page of the mandates said
+its name twice. The test of the mandates failed at a mandate without numbers first, so it proves less than the others.
+
 `changeInShort` and `isElsewhere` in `today/going.ts` got their tests after the code.
 
 For the tests of part 1 no red run was kept: they were written beside the code.
@@ -36,7 +40,7 @@ For the tests of part 1 no red run was kept: they were written beside the code.
 
 ```text
 pnpm types   nothing to say
-pnpm test    Test Files 113 passed (113), Tests 668 passed (668)
+pnpm test    Test Files 115 passed (115), Tests 672 passed (672)
 ```
 
 ## Not run

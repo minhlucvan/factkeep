@@ -37,6 +37,11 @@ The side list SHALL name Policies, Mandates and Members each as one entry, and e
 - **WHEN** a person opens Policies, and then Mandates
 - **THEN** each has its own page, and its own row at the side is marked
 
+#### Scenario: The page of the mandates
+- **GIVEN** a space with a mandate, and a person who may approve
+- **WHEN** they open the page of the mandates
+- **THEN** a button there begins a new one, and the menu of the page stops all of them
+
 ### Requirement: Several pages at hand
 The web app SHALL keep several pages open as tabs of its own, and SHALL show them only when there is more than one. They MUST be there after a reload of the same tab of the browser, and MUST NOT be kept anywhere else.
 
@@ -93,6 +98,16 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages
 - **WHEN** the person goes through them and answers each
 - **THEN** the value comes first, then the question, then the pages, what they put off comes last, and at the end it says how they answered
+
+#### Scenario: A newer version comes while someone reads
+- **GIVEN** a page that waits for a yes, and a person who has it before them
+- **WHEN** a newer version of it comes
+- **THEN** the one that was shown stays there, the app says that a newer one came, and no yes can be given before the person had it shown
+
+#### Scenario: The server does not know a part yet
+- **GIVEN** a server that is older than the app
+- **WHEN** a person opens a page with a part that this server does not know
+- **THEN** the part is not there, and no words tell of an address that is missing
 
 #### Scenario: What allows something
 - **GIVEN** a handbook, a mandate, the rule of a folder or the steps of a page that wait
