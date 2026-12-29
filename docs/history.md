@@ -28,9 +28,11 @@ Later you find it under **Trash**, at the foot of the side list. Press the page,
 
 ## What can go wrong
 
-- **You want to delete something for good.** The app cannot do that, and old versions can still be read. So never write a password or a private number on a page.
-- **A mandate goes on, though its page is in the trash.** That happens if it stands below the page and the page went alone. The menu says so before. [Pause it](mandates.md#stop-it).
+- **"What is in it stays there",** in the menu of a page. Only this page goes to the trash. The pages inside stay where they are.
+- **"Mandates in it that go on: 1".** A mandate below the page goes on accepting changes. [Pause it](mandates.md#stop-it).
+- **"Its file … goes to the trash of that computer too".** The page is also a file in [a folder in step](folder.md). It comes back with the page.
+- **"You can read here, but not bring a page back".** Ask somebody who may write.
 - **A page cannot come back.** Another one has its address now. Move or rename that one first.
-- **Links to the page.** They stay as they were, and work again when it is back.
+- **You want to delete something for good.** The app cannot do that, and old versions can still be read. So never write a password or a private number on a page.
 
 To save the whole space, or to go back to last week, see [Save your facts](backup.md).

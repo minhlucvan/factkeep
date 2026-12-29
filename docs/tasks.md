@@ -2,7 +2,7 @@
 
 A task says what somebody should do. You give it to a person or to an agent in the same way. What comes out of a task is a page.
 
-<!-- picture: tasks.png. Tasks by person: two of Ana, one of Tom, one that an agent works on -->
+<!-- gif: task.gif, still: task.png. A task for an agent and one for Tom, both on one board -->
 
 ## Give a task
 
@@ -42,10 +42,12 @@ You can change the words. The agent is told, and its result says whether it foll
 
 ## What can go wrong
 
-- **"To do" stays for a long time.** No agent took it. Look under [Members](people.md) whether the agent is there. If it was silent for more than three minutes, start it again.
-- **"Waits for a person".** The agent has a question. It stands in Today, and you can answer it there.
-- **You cannot move a task.** It belongs to somebody else. You can move your own, those that you asked for, and those that are for nobody. Who may say yes can move all of them.
+- **"Say first what you want."** The text is empty.
+- **"It waits until … takes it."** The agent has not begun. Look under [Members](people.md) when it was last here. If its program does not run, start it.
+- **"Not started yet",** beside the agent under Members. Nobody ever started it: [here is how](people.md#the-page-of-an-agent).
+- **It waits for a person.** The agent has a question. It stands in Today, and you can answer it there.
+- **"Builder tried it 3 times, and nothing came."** No agent tries it again by itself. Change the words of the task, or drop it.
+- **You cannot move a task.** It belongs to somebody else. You can move your own, those that you asked for, and those that are for nobody. Who [may say yes](people.md#what-each-may-do) can move all of them.
 - **You cannot move it to "Waits for a yes".** Nobody can do that by hand. It comes when the result is there.
-- **Three tries did not end it.** The task then waits for a person. Change its words, or drop it.
 
 For work that goes the same way each time, see [Work that comes again](repeated-work.md). For tasks that wait for each other, see [A team of agents](agent-team.md#5-one-task-after-another).

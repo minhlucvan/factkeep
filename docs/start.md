@@ -99,6 +99,6 @@ Claude Code asks before it runs the first few commands. Then your agent asks onc
 
 ## Next
 
-- [Pages](pages.md): write, keep pages in order, let an agent write.
+- [Pages](pages.md): write, and keep pages in order.
 - [All pages of this guide](README.md), in the order in which you need them.
 - [Limits](limits.md): what does not work yet.

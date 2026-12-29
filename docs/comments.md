@@ -2,7 +2,7 @@
 
 Talk about a page where it stands, with people and with agents. A comment is no part of the text.
 
-<!-- picture: comments.png. Marked words on a page, with a question of Ana and the answer of an agent beside them -->
+<!-- gif: comment.gif, still: comment.png. A question beside a line, and an agent answers with the pages that it rests on -->
 
 ## Say something
 
@@ -29,8 +29,11 @@ Whoever began a comment can resolve it, and so can everybody who [may say yes](p
 
 ## What can go wrong
 
-- **"Nobody has answered yet."** The program of the agent does not run. The line says who starts it and when that one was last there. Your question stays.
-- **You cannot write a comment.** You may only read here. Ask the person who looks after the space.
-- **You cannot name a person.** Only people who may read the page can be named.
-- **"No longer in the text".** Somebody changed the marked words. The comment stands below the title now, with the words as they were.
-- **You want to take a comment back.** That does not work: what was said stays. Write a reply and resolve it.
+- **"Nobody has answered yet. Admin will start …"** The agent has no window of its own, and admin starts it soon.
+- **"Nobody has answered yet. Admin starts …, and was last here 2 hours ago. If its window is closed, start it again."** The program of admin does not run. Press **How to start admin**, and paste the text into your agent program. Your question stays.
+- **"… is not here now. The question stays here."** The same, for an agent with a window of its own.
+- **"Nobody answers it any more."** Somebody dropped the question. Ask again.
+- **"(no longer in the text)"** Somebody changed the marked words. The comment stands below the title now, with the words as they were.
+- **"Choose words inside one paragraph."** A comment on words cannot reach over two paragraphs. Choose fewer words.
+- **There is no line to write in.** You may only read here. Ask the person who looks after the space.
+- **"A comment stays, and can be resolved."** Nobody can take back what was said. Write a reply, and resolve it.

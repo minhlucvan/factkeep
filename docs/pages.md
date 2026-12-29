@@ -8,7 +8,7 @@ Everything that you write in Factkeep is a page: a note, a plan, a list of produ
 
 1. Press **New page** in the list at the side, or the plus beside a page to begin one inside it.
 2. Choose how to begin:
-   - **Say what you need,** and press **Suggest pages**. An agent writes it: see [below](#let-an-agent-write-it).
+   - **Say what you need,** and press **Suggest pages**. An agent writes it: see [Let an agent write](brief.md).
    - **Empty page,** or one of the [kinds](kinds.md) of your company. A kind brings its own text and properties.
    - **Tasks,** a page that is only a list or a board of [tasks](tasks.md).
 3. "in", at the top of the window, says where the page goes. Press it to choose another place.
@@ -44,20 +44,13 @@ The three dots beside a page in the side list open its menu, and so does a right
 - **The look:** the three dots on the page itself have the font, the width and "Lock the page", so that nobody changes it by accident. "Add a cover" stands above the title.
 - **The panel** opens with the button at the top right. It shows the headings, the comments, what the page links to and rests on, and its history.
 
-## Let an agent write it
-
-1. In the window **New page**, say what you need: "A guide for new people: the first week, who to ask and where things are".
-2. Choose the agent below the text if you want another one, and press **Suggest pages**.
-3. The agent answers with the pages that it would write. Take some off, rename them, or add your own.
-4. Press **Write this page**, or **Write these 3**. All of them come as drafts, and each waits for your yes in [Today](today.md).
-
-You can close the window at any time. Your request stands in "New page" until you answer it. If the computer of the agent is off, the window says so, and the agent begins later.
-
 ## What can go wrong
 
-- **"Someone else changed the same part."** Two people wrote in one paragraph. Both texts stand there. Choose one: nothing is saved before that.
-- **"Your last words are not saved yet."** The server does not answer. Your words stay in this window and are saved when it is back, so leave it open. If you have to sign in again, copy a long text first.
-- **"This page can only be read now."** Load it again. If it stays so, someone locked it, or you may [only read](people.md#what-each-may-do) here.
-- **A link says "no page yet".** No page has this name. If two pages have it and are equally near, the link opens a search.
+- **"Someone else changed the same part. Nothing is saved until you choose."** Two people wrote in one paragraph, and both texts stand there. Press **Keep mine**, or take theirs.
+- **"Your last words are not saved yet, because no answer came."** The server does not answer. Your words stay in this window and are saved when it is back, so leave it open. If you have to sign in again, copy a long text first.
+- **"What you wrote last is not saved, and nobody can write here now."** The page was locked, or thrown away, while you wrote. Copy your words from there.
+- **"This page can only be read now."** The sentence after it says why. Load the page again.
+- **"This page is locked. Unlock it in the menu with three dots."** Someone did that so that nobody changes it by accident. You can unlock it.
+- **"(no page yet)" behind a link.** No page has this name. Make it, or correct the name.
+- **"2 hidden notes in this text, which agents read."** Someone put words into the file that the page does not show. Press **Show them**, and read them before you say yes to the page.
 - **You want to put a file in.** The app cannot take one. [The command line](commands.md#work-in-a-team) and [a folder in step](folder.md) can. An Office file or a PDF that came in that way is a download.
-- **A page says that it has hidden notes.** Someone put words into the file that the page does not show, and agents read them. Press to see them.

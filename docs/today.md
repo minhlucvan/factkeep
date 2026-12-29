@@ -2,7 +2,7 @@
 
 Begin the day here. **Today** shows what waits for you, your tasks, and what went on without you. A number beside it in the side list says how much waits.
 
-<!-- picture: today.png. Today of Ana: four things wait, the days above, the tasks of this week below -->
+<!-- gif: today.gif, still: today.png. Four things wait. Ana says yes, yes, and no to a number that looks wrong -->
 
 ## Go through what waits
 
@@ -29,10 +29,7 @@ You say yes to exactly the version that you read, and to what stands beside it: 
 
 **Not everything asks.** A page that an agent writes beside its tasks stands under "New since you last looked" and waits for nobody. What a [mandate](mandates.md) allows does not ask either.
 
-You can also say yes on the page itself, in the box above its text.
-
-- **"Look again"** means that others changed a page after its yes. The box shows each value as it was and as it is.
-- **"Out of date"** means that something changed that the page rests on. **Still right** says yes to it with the new values.
+You can also say yes on the page itself, in the box above its text. If something changed since the last yes, that box says so too: see [What is out of date says so](out-of-date.md).
 
 ## Your day
 
@@ -42,8 +39,10 @@ You can also say yes on the page itself, in the box above its text.
 
 ## What can go wrong
 
-- **Yes cannot be pressed.** A newer version came while you read. Press "Show the newer one" and look at it.
+- **"A newer version came while you read. This is the one before it."** Press **Show the newer one,** and say yes to that.
 - **"This waits no more".** Somebody else decided it before you.
-- **An answer cannot be taken back.** Something followed from it already, for example an agent works on the task again. The message says what. Say yes or no to the next version.
-- **Nothing waits, though an agent said that it is done.** It wrote beside its task. Look under "New since you last looked".
+- **"Someone decided about … meanwhile. Nothing was undone."** An answer can be taken back only while nothing followed from it. If an agent works on it again, or somebody changed the page, it stays. Say yes or no to the next version.
+- **"You can say yes when everything below it can be read."** Something that the page rests on is missing. Open the page: it names what.
+- **"Say what is wrong first, so that someone can mend it."** A no needs words.
+- **"Nothing waits for you", though an agent said that it is done.** It wrote beside its task. Look under "New since you last looked".
 - **You see no Yes at all.** You may not say yes in this space. [Members](people.md) says who may.

@@ -51,4 +51,9 @@ The page of the work shows how far it is, what it made and what happened. Each a
 
 ## What can go wrong
 
-**You change the text later.** The page says so, and new work still follows the steps that you approved. Press "Read the steps again" and say yes to the new ones. Work that has begun keeps its own steps. [Limits](limits.md#work-that-follows-a-page) says what this cannot do yet.
+- **"The text changed. New work still follows the steps above."** You changed the page after your yes. Press **Read the steps again** and say yes to the new ones. Work that has begun keeps its own steps.
+- **"The text says the same as before. Change it, and read it again."** The program found the same steps. Correct the sentence that it did not understand.
+- **"nobody yet",** at a step. The program does not know the name in the text. Write it as it stands under [Members](people.md).
+- **"Builder tried it 3 times, and nothing came."** The step waits for a person. Send it back with other words, or choose who does it.
+
+[Limits](limits.md#work-that-follows-a-page) says what this cannot do yet.

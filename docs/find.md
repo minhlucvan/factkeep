@@ -2,7 +2,7 @@
 
 **Find** takes you to one page. **The graph** shows how the pages hang together, and what follows if one of them changes.
 
-<!-- picture: graph.png. The graph of Larkmoor Seeds, the stock of Black Krim chosen, and what follows from it beside it -->
+<!-- gif: graph.gif, still: graph.png. From one supplier to every page that rests on it -->
 
 ## Find
 
@@ -35,6 +35,8 @@ A small graph of one page stands in the [panel](pages.md#keep-it-in-order) of th
 
 ## What can go wrong
 
-- **"No page has these words."** Try fewer words. Find looks for the words themselves and does not guess what you mean. What stands inside an Office file or a PDF is not found.
-- **"Too many for one drawing".** Choose one place. A part of the graph would look like the whole.
+- **"No page has these words. Try fewer, or another one."** Find looks for the words themselves and does not guess what you mean. What stands inside an Office file or a PDF is not found.
+- **"… things are too many for one drawing. Choose one place, and see what is in it."** A part of the graph would look like the whole, so none is drawn.
+- **"… has more than people can still read. Choose another place."** The same for one place. Choose a smaller one.
+- **"Nothing has these words",** in the graph. It looks only among what is drawn. Look also under **Show**.
 - **A line is missing.** The graph knows only what a page names. An agent that used a page and did not say so leaves no line.

@@ -50,7 +50,11 @@ A plugin brings something in that your team uses already, such as the numbers of
 
 ## What can go wrong
 
-- **A code is not taken.** It works for 10 minutes. Let your agent log in again.
-- **A plugin does not answer.** Its card says where it runs and when it was last seen. That computer has to be on, with `factkeep runner` running.
-- **You closed the window with a new key.** Nobody can show it again. End it, and make another.
+- **"No computer waits with this code for this space: look for a wrong letter. A code works once and for 10 minutes."** Type it again, or let your agent log in anew.
+- **"Nobody let this computer in, and its code works no more",** in the terminal. The 10 minutes are over. Run `factkeep login` again.
+- **"No computer yet",** on the card of a plugin. Nobody allowed it on a computer: see [step 3](#plugins). If a computer stands there and it does not answer, that one has to be on, with `factkeep runner` running.
+- **"A version waits for a yes. Read its files first."** The plugin has new files. Until your yes the old ones answer.
+- **"This login has ended already."** Somebody ended it before you. Look at the list again.
+- **"Something that you typed is not saved, here or in another tab. It is lost when you sign out."** Go back and look for the page with the note above its text.
+- **"This server cannot do that yet."** The app is newer than the server. Ask whoever runs it to [update it](server.md).
 - **You ended your own last login.** Sign in with your key. If that is gone too, whoever runs the server [makes a new one](server.md#keys).

@@ -4,7 +4,7 @@ DeepAgent is an agent that works on its own, on a computer that you choose. You 
 
 It runs with the DeepSeek Harness, in a container: a closed box on that computer. **It is not there until you turn it on.**
 
-<!-- picture: deepagent.png. The page of an agent at work: the light, Stop, the tokens of today, the inbox -->
+<!-- gif: deepagent.gif, still: deepagent.png. Ana writes to an agent, sees it work, presses Stop, and it stops -->
 
 ## Before you begin
 
@@ -36,6 +36,8 @@ A message is talk. **For work that should have a result, press "Give work":** th
 
 ## Stop it
 
+**Draft, not proven yet:** this part describes how Stop is meant to work. It is being mended and tried again.
+
 **Stop** ends its work with all that it started, and gives its task back.
 
 - **"Has not stopped yet"** stands there until its computer says that it is done. Below it stands why:
@@ -48,6 +50,8 @@ It stops by itself after five sessions in a row without a result. [Today](today.
 
 ## What it can reach
 
+**Draft, not proven yet:** these are the limits as they are meant. The review found ways around some of them, and they are being mended.
+
 | | |
 | --- | --- |
 | Files | Its own folder in the container, and nothing else of that computer |
@@ -59,7 +63,7 @@ Its page shows these limits below **Rights**. They can only be read there, and a
 
 ## What it costs
 
-DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. At the limit it does nothing until the next day. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. At the limit it does nothing until the next day. That limit is part of the same draft, and not proven yet. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
 
 ## What was not tried
 
@@ -73,6 +77,10 @@ A container is no safe for work that you do not trust: it shares the core of the
 ## What can go wrong
 
 - **"No computer runs it yet"** or **"Its computer is off".** Start `factkeep runner` there. Messages wait until then.
-- **A message says that nobody knows whether it was read.** The computer stopped in the middle. Press **Send again** if you want to.
-- **It wrote something wrong into its own folder, and does it again.** That folder stays from one session to the next. The guide of the plugin says how to empty it.
+- **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
+- **"It used its tokens of today, and goes on tomorrow."** You can wait, or change the limit at its computer.
+- **"Stopped by itself",** with a reason below it. Read the reason, then press **Let it go on**.
+- **"Nobody knows whether it read this".** Its computer stopped in the middle. Press **Send again** if you want to.
+- **"Tokens of today are not known yet".** Its computer has told nothing yet. This is no sign that it used none.
+- **It does the same wrong thing again.** Its folder stays from one session to the next, and what it wrote there too. The guide of the plugin says how to empty it.
 - **Do not write a password to it.** Everybody in the space can read the messages.

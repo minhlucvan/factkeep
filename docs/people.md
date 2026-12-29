@@ -46,8 +46,11 @@ The menu with three dots has:
 
 - **"Not started yet".** Nobody pasted the text of this agent into a program. It stands on its page.
 - **"Waits for admin".** The agent has no window of its own, and admin does not run. Start admin.
-- **A key is lost.** Nobody can show it again. Make a new one, and end the old one under [Logins and keys](settings.md#safety).
-- **You cannot invite a person.** Only who looks after the space can.
-- **The tools of an agent are an instruction and no lock.** With our plugin, Claude Code also refuses what is set to no. Other programs do not.
+- **"It waits for admin, which does not work now. Start admin on its page."** You asked for a new agent, and nobody is there to prepare it. Your words stay.
+- **"Copy it now. Nobody can see it again, also not here."** That is about a new key. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety).
+- **"Someone changed meanwhile what … may do. Nothing was undone."** Look at the list again, and choose anew.
+- **"A person took back every approved version, so it gets no task until one is approved."** Read the handbook of the agent, and say yes to it.
+- **You see no Invite.** Only who looks after the space can bring people in.
+- **"For the agent this is an instruction and no lock."** That is about its tools. With our plugin, Claude Code also refuses what is set to no. Other programs do not.
 
 For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md).

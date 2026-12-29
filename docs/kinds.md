@@ -2,7 +2,7 @@
 
 A **property** is one thing that you know about a page: a price, a date, a supplier. A **kind** says which properties all pages of one sort have. Varieties have a germination, suppliers have an address. You need no kind to begin.
 
-<!-- picture: kinds.png. The map of the kinds of Larkmoor Seeds: Variety, Supplier, Task and the lines between them -->
+<!-- gif: kind.gif, still: kind.png. Someone types 940 as a germination. It is not taken -->
 
 ## Give a page a property
 
@@ -44,14 +44,29 @@ A list has views: a table, a board, cards, a list and a calendar. The plus besid
 
 Press the name of a page, and it opens beside the list. "Open as a page" makes it large.
 
+<!-- rules, begin: goes if rules are not in 0.2 -->
+
 ## What a kind does by itself
 
 Below **What it does** you can write a sentence, such as "When Stock falls below 100, make a task: order again". It is a note at first, and the page says so. A rule can be made of it, and the page then shows this rule in plain words. **Nothing happens before a person said yes to exactly this rule.** A rule makes a task or tells somebody. It never changes a page.
 
+<!-- rules, end -->
+
 ## What can go wrong
 
-- **"Germination goes from 0 to 100".** The value does not fit, so it is not taken. The value from before stays. The message says what fits.
-- **"Does not fit" stands beside an old value.** The rule came later than the value. It stays until somebody changes it, and you can change everything else on the page.
-- **Two people changed one kind at the same time.** The second is told, and nothing of the first is lost.
+When a value does not fit, it is not taken, and the value from before stays. The message says what fits:
+
+| It says | Do this |
+| --- | --- |
+| "Germination goes from 0 to 100" | Write a number between the two. "Is at least" and "is at most" name one end |
+| "Price is a number, without its unit EUR" | Write 3, and not 3 EUR |
+| "State is one of these: Ready, Growing" | Choose one of them. For a new word, add it to the kind first |
+| "Tested is a day, such as 2026-02-06" | Write the day like this, or choose it |
+| "Grower leads only to pages of the kind Grower" | Choose such a page, or make one |
+| "Grower is needed" | Fill it in. You can change it, and not empty it |
+
+- **"1 page does not fit",** beside a property of the kind. You set the limit later than that value was written. The value stays until somebody changes it, and everything else on the page can be changed meanwhile.
+- **"3 pages cannot be compared, because a value there does not fit its property."** A list leaves these pages out of a filter such as "is more than". Correct the values.
+- **"Someone else wrote “42” here. Save again to put yours in its place, or press Escape."** Two people changed one value.
 - **A kind went to the trash.** Its pages keep everything that stands in them. They have their kind again when you bring it back.
 - **An agent cannot change what a kind allows.** It can add something new. Only a person takes away or changes what is there.

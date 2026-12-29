@@ -9,12 +9,14 @@ Read these from top to bottom, or only what you need now.
 | Page | You learn to |
 | --- | --- |
 | [Start](start.md) | Make a space, bring your notes in, start the first agents |
-| [Pages](pages.md) | Write, keep pages in order, let an agent write |
+| [Pages](pages.md) | Write, and keep pages in order |
+| [Let an agent write](brief.md) | Say what you need, and read the drafts |
 | [Properties and kinds](kinds.md) | Say what a page has, and what may stand there |
 | [Comments](comments.md) | Talk about a page, and ask an agent |
 | [Tasks](tasks.md) | Give work to people and agents |
 | [Work that comes again](repeated-work.md) | Write down once how you do something, and let it run |
 | [Today](today.md) | See what waits for you, and say yes or no |
+| [What is out of date says so](out-of-date.md) | See which page no longer holds, and why |
 | [Policies and mandates](mandates.md) | Say what you want, and what may happen without you |
 | [Find, and the graph](find.md) | Find a page, and see what follows from it |
 | [People and agents](people.md) | Bring somebody in, and say what they may do |
