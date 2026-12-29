@@ -251,6 +251,11 @@ fn pause(failures: u32) -> Duration {
     Duration::from_secs(FIRST_WAIT.saturating_mul(2_u64.saturating_pow(more)).min(LONGEST_WAIT))
 }
 
+/// Whether the model does not work for this agent now. Any other refusal is about the one call, such as 400.
+fn has_failed(status: u16) -> bool {
+    matches!(status, 401 | 402 | 403 | 408 | 429 | 500..)
+}
+
 /// Counts the failures in a row.
 fn next_in(row: &AtomicU32, is_good: bool) {
     if is_good {
@@ -468,7 +473,7 @@ impl Door {
         let new_things = call.headers.get("anthropic-beta").and_then(|asked| asked::new_things(asked));
         keeps.extend(new_things.as_deref().map(|new| ("anthropic-beta", new)));
         let answer = self.model.pass("POST", "/v1/messages", &keeps, Some(body.as_bytes()));
-        let is_good = answer.as_ref().is_ok_and(|answer| answer.status < 500);
+        let is_good = answer.as_ref().is_ok_and(|answer| !has_failed(answer.status));
         next_in(&self.inside.failures, is_good);
         if !is_good {
             // A computer without a network waits too, and does not use up what may fail at the model.

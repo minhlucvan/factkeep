@@ -243,27 +243,31 @@ fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
     assert_eq!(calls().len(), 2, "it began again");
 }
 
-/// The calls after the third would wait for minutes in all.
+/// Three calls go out at once, the fourth after 5 seconds and the fifth after 10 more. The sixth waits for 20, and in
+/// that time the stop has to arrive.
 ///
 /// Scenario: agent-wall: Stop while a call waits
 #[test]
 fn stop_does_not_wait_for_a_call_that_waits() {
-    let mut world = with_page("note(began=True); note(calls=[model()[0] for _ in range(20)])");
+    let mut world = with_page("note(calls=[model()[0] for _ in range(20)])");
     let (model_at, calls) = model_that("500 X");
     world.model_at = model_at;
     world.settings(TAKES);
     let at = assign(&world);
     let _runner = Running::on(&world);
-    until("three calls failed", 30, || calls.try_iter().count() > 0 && world.lines("seen").len() > 1);
+    for number in 1..=5 {
+        assert!(calls.recv_timeout(Duration::from_secs(40)).is_ok(), "call {number} did not come");
+    }
+    let waits = Instant::now();
     sleep(Duration::from_secs(1));
-    let pressed = Instant::now();
+    assert!(calls.try_recv().is_err(), "the sixth call does not wait");
     write(&world, &json!({"stop": {"why": "The model is ill"}}));
     until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
-    assert!(pressed.elapsed() < Duration::from_secs(15), "it waited for the call");
+    assert!(waits.elapsed() < Duration::from_secs(15), "it waited for the call");
     until("it is given back", 10, || task(&world, &at)["state"] == "open");
-    calls.try_iter().count();
-    sleep(Duration::from_secs(12));
-    assert_eq!(calls.try_iter().count(), 0, "a call went out after the stop");
+    // Past the time at which the sixth call would have gone out.
+    sleep(Duration::from_secs(24).saturating_sub(waits.elapsed()));
+    assert!(calls.try_recv().is_err(), "a call went out after the stop");
 }
 
 /// Scenario: agent-messages: Stop and say this

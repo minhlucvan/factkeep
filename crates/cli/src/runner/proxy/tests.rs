@@ -503,7 +503,7 @@ fn an_answer_without_a_whole_count_costs_all_that_was_set_aside() {
 /// Scenario: agent-wall: A call fails at the model
 #[test]
 fn a_failed_call_uses_no_tokens_and_is_counted() {
-    for status in [500, 503, 529] {
+    for status in [401, 402, 403, 408, 429, 500, 503, 529] {
         let world = world(1000, &said(status, "application/json", ANSWER));
         assert!(world.ask().starts_with(&format!("HTTP/1.1 {status}")));
         assert_eq!((world.used(), world.failed()), (0, 1), "{status}");
@@ -512,6 +512,16 @@ fn a_failed_call_uses_no_tokens_and_is_counted() {
     let world = world(1000, "");
     assert!(world.ask().starts_with("HTTP/1.1 502"));
     assert_eq!((world.used(), world.failed()), (0, 1));
+}
+
+/// Scenario: agent-wall: The model refuses one call
+#[test]
+fn a_refusal_of_one_call_is_no_failure() {
+    for status in [400, 404, 413, 422] {
+        let world = world(1000, &said(status, "application/json", "{}"));
+        world.ask();
+        assert_eq!((world.used(), world.failed()), (0, 0), "{status}");
+    }
 }
 
 /// Scenario: agent-wall: Several calls fail in a row
