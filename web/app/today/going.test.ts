@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, withoutSaid } from "./going.ts";
 import { inSentences, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
@@ -246,4 +246,11 @@ test("what happened is no reason, so without one there is none", () => {
   expect(reasonOnce(undefined, undefined)).toBeUndefined();
   expect(reasonOnce("The scale was wet.", undefined)).toBe("The scale was wet.");
   expect(reasonOnce(undefined, "it moved by 40 percent")).toBe("It moved by 40 percent.");
+});
+
+/// Scenario: web-frame: What a change has reached already
+test("a page that rests on the version before is out of date already, and no yes makes it so", () => {
+  expect(oldAlready(0)).toBe("");
+  expect(oldAlready(1)).toBe("It is out of date already, because it rests on an older version.");
+  expect(oldAlready(3)).toBe("They are out of date already, because they rest on an older version.");
 });
