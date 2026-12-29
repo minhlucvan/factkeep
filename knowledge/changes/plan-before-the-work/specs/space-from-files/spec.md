@@ -2,12 +2,36 @@
 
 ## ADDED Requirements
 
+### Requirement: Files come with a message
+A person SHALL be able to attach files and folders to the message with which they give an agent work. The words MUST stand unchanged on the page of the task.
+
+#### Scenario: A message with a folder
+- **WHEN** Ana writes to admin what she needs, drops a folder on the page and sends
+- **THEN** there is one task for admin with her words and the files that she left in
+
+#### Scenario: Files before words
+- **WHEN** Ana drops a folder first and writes afterwards
+- **THEN** both stay, and nothing is sent before she sends
+
+#### Scenario: Sent without words
+- **WHEN** Ana sends files and has written nothing
+- **THEN** nothing is sent, the files stay attached, and it asks what she needs
+
+#### Scenario: The connection breaks
+- **WHEN** it breaks while the files are on their way
+- **THEN** her words and the list stay, she sees which files are missing, and no agent begins with a part of them
+
+#### Scenario: Without a mouse
+- **WHEN** Ana uses only keys
+- **THEN** she can add a folder, take a part out and send
+
 ### Requirement: Nothing is read before a person knows what and by whom
 A person SHALL see how many files of which kind there are, who will read them and about what it costs, before any word of them goes to a model.
 
 #### Scenario: Before the start
-- **WHEN** Ana chooses a folder in the browser
-- **THEN** she sees its parts with the number of files, which files have no words, and the model that would read them
+- **WHEN** Ana has attached a folder and not sent it
+- **THEN** she sees how many files it holds, what stays out, and the model that would read them
+- **AND** she can open it and see its parts, and which files have no words
 - **AND** no model was asked anything
 
 #### Scenario: A folder that looks private
@@ -15,7 +39,7 @@ A person SHALL see how many files of which kind there are, who will read them an
 - **THEN** it is not chosen, and it says why
 
 #### Scenario: Taken out
-- **WHEN** Ana takes a part out and gives the task to admin
+- **WHEN** Ana takes a part out and sends
 - **THEN** no agent of this job can read it, and it is not kept in the space
 
 #### Scenario: A key in a file

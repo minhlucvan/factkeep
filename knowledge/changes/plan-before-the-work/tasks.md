@@ -7,7 +7,7 @@ The owner has not said yes to the drawing yet. Nothing starts before that.
 - [ ] 1.1 The shapes: the plan of a task, what its yes allows, and the step that a task is from. Files: `crates/contract/src/task.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.2 Handing in, changing, saying yes and the tasks from it, on top of `page-steps`. A failing test for each scenario first. Files: `crates/team`. `cargo test -p factkeep-team`
 - [ ] 1.3 The doors: the page, Today, MCP below the limit of the descriptions, the command line. With a stranger, a reader and an agent that tries to say yes. `cargo test -p factkeep --test server`
-- [ ] 1.4 The app as drawn, for a job of any agent. `pnpm --dir web test`, and a walk
+- [ ] 1.4 The app as drawn, from the message on, for a job of any agent. `pnpm --dir web test`, and a walk
 
 ## 2. Files come in
 
@@ -15,7 +15,7 @@ Needs 2.3 and 2.4 of `write-documents-like-artifacts`.
 
 - [ ] 2.1 Look through a folder without a model: kinds, equal files, scans, names that look private. `cargo test -p factkeep-app`
 - [ ] 2.2 The words of a PDF with their page, by PDF.js, which is allowed already. First measure it with ten real layouts: columns, tables, a password
-- [ ] 2.3 Choose files or a folder in the browser, and the look before the start. `pnpm --dir web test`, and a walk
+- [ ] 2.3 The box for a message takes files and folders: dropped, pasted or by the button, one line for a folder, its parts, and the sentence before sending. The same box as in "New page". `pnpm --dir web test`, and a walk
 
 ## 3. admin makes a space
 

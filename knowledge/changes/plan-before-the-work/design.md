@@ -2,6 +2,16 @@
 
 The drawing is private and invented: Fernhill, 202 files, and two smaller jobs with the same plan. The owner looks at it before anything is built.
 
+## A job begins as a message
+
+The owner asked for this on 30 December 2026, after a first drawing with its own screen for files: "user just type message to admin and drop files as attachment like a task or page creation".
+
+- **One box for every job.** What a person writes becomes "What we want" on the page of the task, word for word. It grows out of the box in "New page".
+- **Files are attachments.** They are dropped anywhere on the page or added by a button. A browser asks for files and for a folder in two different windows, so the button offers both.
+- **A folder is one attachment, however many files it holds.** It says how many, and what stays out and why. Pressed, it shows its parts with a tick for each.
+- **Before sending,** one sentence below the box says who reads them, where, how long it takes and what it costs. That is all that is left of the screen "Look".
+- **Files go to the server when the person sends,** and no model gets a word before that.
+
 ## A plan is a page
 
 | Taken | Not taken, and why |
@@ -34,7 +44,7 @@ The page must not promise more than this table. "At most" is said only where a r
 ## From files to a space
 
 1. **Look without a model.** Names, kinds, sizes, equal files, scans without words, and names that look private, such as "Salaries". A program does this on the server, so it costs nothing. Folders that look private are not ticked.
-2. **Say who reads.** Before the first word leaves the computer, the page names the model, where it runs, about how long it takes and what it costs. The person takes folders out.
+2. **Say who reads.** Before the person sends, the sentence below the box names the model, where it runs, about how long it takes and what it costs. The person takes parts out in the attachment.
 3. **Read in parts.** admin reads the card of each file first, and whole parts only where it needs them. Each file gives a short note: what it is about, from when it is, who answers for it. The notes are kept, so that a second look costs little.
 4. **Propose.** Few pages, each from several files. Not one page for each file.
 5. **Write.** Each section is one task for one agent, with only its files. Every rule on a page leads to the file and the place in it.

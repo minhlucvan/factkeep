@@ -10,11 +10,12 @@ Three parts of this exist. A [brief](../write-from-a-brief/proposal.md) suggests
 
 ## What Changes
 
+- **Every job begins as a message to an agent,** with files or a whole folder attached, in the one box where people give agents work today. There is no other screen to bring files.
 - **A bigger job is a task with a page:** what is wanted, when it is done, and the pages below it.
 - **The plan is a page under the task.** Any agent can write one. A person comments on it, types in it, and says yes to it, as on every page. No second editor and no window of its own.
 - **A yes to a plan starts exactly that version.** It says what the agents may do, and what it may cost. Then its steps become tasks below the first one, for agents and people.
 - **Who needs more than the plan says stops and asks.** A changed plan needs a new yes, and what is done stays.
-- **A space from files** is the first job of this kind: choose files or a folder in the browser, see what is in it before anything is read, and give it to admin.
+- **A space from files** is the first job of this kind: write to admin, drop the folder into the message, see what is in it before anything is read, and send.
 - **admin proposes pages and agents,** names what disagrees or is double, and decides none of it.
 
 ## Capabilities
