@@ -311,7 +311,22 @@ If a page has a kind, the line below its title SHALL begin with it, and a press 
 #### Scenario: A value does not fit
 - **GIVEN** Germination goes from 0 to 100
 - **WHEN** Ana writes 140 there
-- **THEN** nothing is written, and the app says "Germination goes from 0 to 100". A page that already says 140 shows this beside the value
+- **THEN** nothing is written, and the app says "Germination goes from 0 to 100" and what to do, without the address of the page. A page that already says 140 shows this beside the value
+
+#### Scenario: The right value comes after a wrong one
+- **GIVEN** the app says that 960 does not fit
+- **WHEN** Ana writes 96 there, or presses Escape
+- **THEN** the words about 960 are gone. What something else said meanwhile stays
+
+#### Scenario: A refusal is closed
+- **GIVEN** the app says that 960 does not fit, and 960 still stands in the box
+- **WHEN** Ana closes these words, or presses elsewhere
+- **THEN** 960 is not sent again, and stays in the box until she changes it
+
+#### Scenario: What a page rests on has its title
+- **GIVEN** a page that rests on Black Krim, which has changed
+- **WHEN** Ana opens it
+- **THEN** it says "Black Krim, which it rests on, has changed", with the title as the link
 
 #### Scenario: Pages that lead to this one by their kind
 - **WHEN** Ana opens Saltwater Farm, which two varieties name as their supplier

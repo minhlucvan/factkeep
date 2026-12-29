@@ -64,7 +64,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   /** The version that this person wants to say yes to, though nobody asks them. */
   const [wanted, setWanted] = useState<number>();
   const part = useRef<HTMLElement>(null);
-  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review)]));
+  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : [])];
@@ -89,6 +89,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
         policy={policy}
         note={pen && <PenBox pageKey={key} pen={pen} />}
         covers={covers}
+        called={called?.names}
         decides={decides}
         isWanted={wanted === version}
         isCurrent={isCurrent}
