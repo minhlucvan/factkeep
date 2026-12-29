@@ -21,6 +21,9 @@ A paragraph that holds one link and nothing else, whose title begins with `part:
 
 **Rejected:** `![[varieties/All]]`, which describe-properties had planned. It can name only a saved view, so tasks, a kind and a page of its own would need more signs, and programs without wiki links show raw brackets. A block of code was rejected too: other programs show code to a person.
 
+- A `;` in a kind or a view is written as `%3B`, because it ends a word of the title.
+- A part stands by itself in the page. In a list, a box or a quotation the same signs are a link, and those of a tab a heading.
+
 ## A tab in the file
 
 A heading of any level that ends with `<!-- tab -->`. The first one begins the tabs, and each goes to the next one or to the end of the page. The text before the first one stands above the tabs.

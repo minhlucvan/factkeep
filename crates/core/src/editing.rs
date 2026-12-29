@@ -7,6 +7,7 @@ mod boxes;
 mod join;
 mod links;
 mod read;
+mod shown;
 mod write;
 
 use std::fmt;
@@ -18,6 +19,7 @@ pub(crate) use links::{Here, in_brackets, links_here, links_to_places};
 pub use links::{Leads, Link, Names, link_as_written, links};
 pub(crate) use read::front;
 pub use read::parts;
+pub use shown::{PagePart, Shows, as_tab, tab_of};
 pub use write::{below, saved};
 
 /// One part of a page: a paragraph, a list, a table. Between parts there are only empty lines.

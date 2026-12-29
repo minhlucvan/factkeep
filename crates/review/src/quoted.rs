@@ -7,7 +7,7 @@ use factkeep_contract::{Body, Cite, Place};
 use factkeep_core::{Block, Grid, Shape, Spot, find};
 use serde_json::{Value, json};
 
-use crate::editor::{from_editor, unboxed, with_boxes};
+use crate::editor::{dressed, from_editor, unboxed};
 
 /// A new value for the words of one citation.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +56,7 @@ pub fn with_new(text: &str, cites: &[Cite], news: &[New]) -> (Value, Vec<usize>)
         }
     }
     shown.sort_unstable();
-    (with_boxes(doc), shown)
+    (dressed(doc), shown)
 }
 
 /// The stored text with the new values in it, and the citations that go with it. Every other

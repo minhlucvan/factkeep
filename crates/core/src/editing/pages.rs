@@ -33,6 +33,16 @@ pub const PIECES: &[&str] = &[
     "Trailing spaces   ",
     "\ttab first",
 ];
+
+/// Parts that show other pages, and tabs, as programs and people write them.
+pub const PARTS: &[&str] = &[
+    "[All varieties](/varieties \"part: table; kind: variety; view: Board\")",
+    "[Tasks](#   'part:tasks ;whole')",
+    "[Old](/a \"part: chart; view: Board\")",
+    "## Selling <!-- tab -->",
+    "Growing  <!--tab-->\n---",
+];
+
 const GAPS: &[&str] = &["\n\n", "\n", "\n\n\n", "\n  \n", "\n\n\t\n"];
 const FRONTS: &[&str] = &[
     "",
