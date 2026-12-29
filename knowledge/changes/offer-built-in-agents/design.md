@@ -25,6 +25,7 @@ Rejected: a setting for the whole space. It would change agents that exist, and 
 - **researcher, writer and builder run with `dsh`.**
 - **One value says it:** `runs` in `agent.toml`. The yes can name another one with `with`, and so can the command with `--with`. No code says that admin runs with a certain one.
 - **The page gets the choice when there are two.** That needs a drawing and the owner's yes to it, because the download, the size and the price differ.
+- **They can work together, too.** The owner added: "I can test them and even let they collabration". Both stand in one space, each below its own name. admin gives a [task](../../../docs/tasks.md) to an agent on `dsh`, such as `agents/builder`, and that one hands its result in. No agent writes a message to another one. One runner on one Mac serves both, with the login of admin. By default it runs one of them at a time: `at_once` in `runner.toml` changes that.
 - **The comparison** is part 3: the same tasks, the same model and an invented space in two copies, with the marks written before any run. It costs money, so the owner names the limit first.
 
 ## admin has no folder

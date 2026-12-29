@@ -119,6 +119,11 @@ A person SHALL set up a Mac for an agent with one command, which asks for each t
 - **WHEN** the person logs in on it again
 - **THEN** the runner starts by itself, and the command said before how to end that
 
+#### Scenario: A second agent on the same Mac
+- **GIVEN** a Mac on which admin was set up
+- **WHEN** a person sets up another agent there
+- **THEN** one runner serves both, and admin goes on with its round each morning
+
 ### Requirement: admin sees only what a person let in
 admin SHALL work without a file of the person. The runner SHALL look at a folder that a person named there and keep it in step. A file MUST NOT reach a model before a person said yes to the part that it lies in.
 

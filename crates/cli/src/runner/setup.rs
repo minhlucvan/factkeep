@@ -172,7 +172,8 @@ pub fn run(
     say(&format!("\nTrying the walls around {name}. No model is asked.\n"));
     hold(desktop, &rules, &me, agent, file, brought)?;
     say("All walls hold.\n");
-    let started = start(&programs.launchctl, &address, agent, file)?;
+    let runner = runs_as(rules.agents.keys(), agent);
+    let started = start(&programs.launchctl, &address, &runner, file)?;
     let text = format!(
         "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n\n{started}\n"
     );
@@ -490,6 +491,12 @@ impl Programs {
     }
 }
 
+/// With whose login the one runner of this Mac works, for all agents that were set up here. An agent that only sees asks
+/// for no round, so admin keeps this when another one comes.
+fn runs_as<'a>(mut all: impl Iterator<Item = &'a Key>, new: &Key) -> Key {
+    all.find(|agent| agent.as_str() == ADMIN).unwrap_or(new).clone()
+}
+
 /// Lets macOS start the runner now and at each login, and says how to end that.
 #[cfg(unix)]
 fn start(launchctl: &Path, address: &str, agent: &Key, settings_file: &Path) -> Result<String, Problem> {
@@ -597,6 +604,14 @@ mod tests {
             assert!(from.starts_with(&format!("https://{FROM}/")), "{name}: {from}");
             assert!(package["integrity"].is_string(), "{name}");
         }
+    }
+
+    /// Scenario: built-in-agents: A second agent on the same Mac
+    #[test]
+    fn admin_keeps_the_runner_when_another_agent_comes() {
+        let [admin, scout] = [ADMIN, "agents/scout"].map(|name| Key::parse(name).unwrap());
+        assert_eq!(runs_as([&admin, &scout].into_iter(), &scout), admin);
+        assert_eq!(runs_as([&scout].into_iter(), &scout), scout);
     }
 
     #[test]
