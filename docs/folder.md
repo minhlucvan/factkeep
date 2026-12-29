@@ -2,7 +2,7 @@
 
 Many people already work with their agents in a folder of notes, as in Obsidian. `factkeep folder` keeps such a folder and the pages of a [server](server.md) in step, in both directions. The folder stays where it is, and every program that you use with it goes on working.
 
-**Usually admin does all of this,** the first agent of a space: [Start](start.md) shows how. A person does one thing: they say what may come in. In the app, "Start" shows each folder and whether it is in step.
+**Usually admin does all of this,** the first agent of a space: [Start](start.md) shows how. A person does one thing: they say what may come in. In the app, the page `/start` of a space shows each folder and whether it is in step.
 
 This page shows what admin runs, with an invented shop.
 
@@ -105,7 +105,7 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | changed | same | The page gets a new version |
 | same | changed | The file is written |
 | changed | changed | Lines that do not touch are joined. Else both stay as they are, and a person is asked |
-| gone | same | The page goes to [the trash](server.md#pages). Its versions stay |
+| gone | same | The page goes to [the trash](history.md#throw-a-page-away). Its versions stay |
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 | same or changed | moved | The file goes to the same place, with its name and its bytes. The folder that it left stays, also if it is empty now |

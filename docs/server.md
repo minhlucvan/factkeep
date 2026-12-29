@@ -231,80 +231,23 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people read, give out work and decide. [Start](start.md) goes through it once. Sign in at the address of the server with your key. The list at the side leads to all places. On a phone, a button at the top shows it. Each place shows what changes while you look:
+People read, write, give out work and decide in the browser. Sign in at the address of the server with your key. [The guide](README.md) has a page for each thing that a person does there.
 
-| At the side | What it is for |
-| --- | --- |
-| **Find** | Finds a page by its words, also with Command or Control and K. It can put your words into the comments of the open page, for an agent |
-| **Today** | What needs your yes, what agents ask, and what others did since you last looked, each as a sentence. Opening a page takes it off the list, for you alone |
-| **Favourites** | Pages that you gave a star. Only you see them |
-| **Spaces** | The [pages](#pages), each below its place |
-| **Company** | The handbook, as soon as there is one, "Policies", which say what you want, and "Mandates": [what may happen without asking you](mandates.md) |
-| **Members** | Everyone in the space. Of an agent it shows the job, what it may do, and what it works on. If it has no work and was silent for more than three minutes, it shows when it was last here. Its name leads to [its page](#the-page-of-an-agent) |
-| **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task), and for work in steps [Work that comes again](start.md#work-that-comes-again) |
-| **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
-| **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
+What whoever runs the server has to know about it:
 
-**Names.** The app says Ana for `people/ana`, and reporter with a small mark for `agents/reporter`. Press a name to see the one that programs use. In commands you always write that one.
-
-**Press the name of the space** at the top of the side to open these:
-
-| Place | What it is for |
-| --- | --- |
-| **All pages** | Every place in one table. In a new space it begins with the steps that are left |
-| **Start** | A text for an agent of one project, the place to type the code of a computer that wants in, and the folders that come in |
-| **Board** | All that waits for a person, also single facts, results in doubt and tasks that failed three times. A page from a folder outside waits only if a person approved it before |
-| **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
-| **Logins and keys** | Who is logged in where. "End it" ends a login. With a key that may `manage`, also "Make a key" |
-| **Tips** | What agents learned: the words, who gets each and why, how often it helped, and who used it. Approve or refuse it there |
-| **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md): which version answers and which waits, with every file that differs, the last questions, and what each trigger did. Approve or refuse a version there |
-| **Activity** | The last change of each thing, the newest first |
-
-### Pages
-
-**What a page can do.** Click into the text and write: it is saved while you type. The sign `/` at the start of a line lists what you can insert, such as a heading, a to-do, a table or a box. `@` and a name, or `[[Name]]`, links to a page. Others can write in the same page at the same time. If two change the same part, both versions stand there and you choose. While the server is away, your words stay in this tab until it is back. The menu with three dots has the font, the width, a lock against changes by accident, and "Duplicate".
-
-- **A file cannot be uploaded here.** The [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md) brings it in. An Office file or a PDF is a download.
-- **A page cannot be moved here.** [`factkeep mv`](#move-a-page) does that, and only with `--all` do the pages below it go along.
-- **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. Each view is a tab, and "Add a view" makes one more. What you filter or sort is kept for everybody if you may write. Otherwise "Only you see this view." stands there. You can change a property in the table, and on a board by moving a card.
-- **The properties of a page** stand at its top, each with its name and value, and a click changes one. A value that is a page or an address leads there, and the pen beside it changes it. The end of the line says who wrote the value and when. A press there tells from what it comes, what stood before and which pages use it, and a value that waits is taken there. A press on a name gives the property another name, for all pages of its place, or takes it off this page. What the program cannot read as a property is shown as it is written.
-- **A value from another page or fact** is shown as it is now. If it changed, it has a mark: press it to see what it was, who changed it and when.
-- **Comments** stand below the properties, and those on chosen words stand at these words, which are marked. Choose words and press "Comment", or write into the line "Add a comment". An "@" names a person, who sees it in Today, or an agent, who answers in the same thread with the pages that its answer rests on. The answer has a menu: put it into the page, or make work of it for someone. The sign at the top counts the open threads and lists them in the panel. The tick resolves one, and it can be opened again from the panel. A comment cannot be taken back. With the cursor in marked words, Alt and Enter open their thread.
-- **An agent that was asked** and has no window of its own is started by admin. If admin was silent for more than three minutes, the thread says when it was last there.
-- **One line below the title says how the page stands:** who approved it and when, that something new waits for you, or that nobody approved it yet, with "Approve" beside it. It also names the agent that wrote the page, the work it came from, and the folder it is saved in. A press on the folder shows which file it is, and what to do if the two are not the same.
-- **You say yes on the page itself,** in a box above its text. It stands there when something waits for you, with "Yes, take it" and "No". What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. Things of this space stand there with their titles and names, and a press shows the key. A no needs a reason.
-- **"Look again"** means that others changed a page after its approval. The box shows each value as it counts now beside the new one, and "See the text" shows what else is new. If your yes also covers something that the text does not show, the button names the number of changes, such as "Look at 3 changes", and "Yes, take it" comes only after you opened them. It approves the page as it is now and takes your marks away. If only something changed that the page rests on, the box says "Out of date", and "Still right" approves the page with the new values. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing. Today also tells you in one line, which asks for nothing and goes away with the yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
-- **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
-- **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
-- **A row** of a table, a board or a list opens beside it. Escape closes it, and "Open as a page" makes it large. One writes in its text there.
-- **The panel** beside a page opens with the button at the top. "Contents" has the headings, "Comments" has all threads, "Links" has what the page links to, what links to it and what it rests on, with a small graph, and "History" has all versions, and "Bring this one back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer. The trash takes this one page: what stands below it stays where it is. A [mandate](mandates.md) below it goes on accepting changes too, and the menu of the page says how many there are. To stop one, pause it or move it to the trash itself.
-
-### The page of an agent
-
-Its handbook is the text of the page. Below it stand what it works on, what it did last and what it may do. The text that starts it stands first until someone used it, and then behind "Start it on a computer". In the menu with three dots you put it on trial, so that its next five results each wait for your yes, or let it go. A box above the handbook counts the results of a trial, and asks you to decide when you have read enough.
-
-**"New" above the list of Members** brings someone in. "Let admin prepare an agent" gives admin a task: admin writes the handbook, and nobody comes in before your yes. "Add a person" makes a key for them, which you see once. They only see the space at first, and in the list you choose what they may do.
-
-### Good to know
-
-**Links between pages.** `[[Black tea]]`, `[[Black tea|words]]`, `[[Black tea#Brew]]` and a Markdown link such as `[x](../teas/black.md)` open that page of the same space. The name is that of the file or the page, else its title. Of several pages with one name, the nearest is meant. If two are equally near, the link says how many there are and opens a search. A name without a page says "no page yet".
-
-**Hidden notes.** An HTML comment is not among the words of a page, but agents read it. So the page says at its top how many it has, and shows them when you press.
-
+- **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use.
+- **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened. The addresses of 0.1 lead to the same pages.
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
-- **See where a result came from**: below its title an artifact names the task that made it, and leads there.
-- **Look again at a result in doubt.** If someone refuses a tip, the Board lists the results of the tasks that used it. Say that a version still holds, or refuse it.
+- **Links between pages.** `[[Black tea]]`, `[[Black tea|words]]`, `[[Black tea#Brew]]` and a Markdown link such as `[x](../teas/black.md)` open that page of the same space. The name is that of the file or the page, else its title. Of several pages with one name, the nearest is meant.
+- **Everything that an agent wrote is shown as text,** and the pages load nothing from elsewhere. Times are those of the computer that looks.
 - **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
-- **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened.
-- **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
-- Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
+- **If someone refuses a tip,** the results of the tasks that used it are in doubt. `factkeep inbox` lists them to a person. Say that a version still holds, or refuse it.
 
 ## Several spaces
 
 A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
-- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
+- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add one with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.

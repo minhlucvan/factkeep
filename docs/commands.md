@@ -402,7 +402,7 @@ factkeep review --by Mai
 
 ### serve
 
-`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [Start](start.md#mcp-server) explains how to set it up.
+`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [Teach your agent](your-agent.md#mcp-server) explains how to set it up.
 
 ### edge
 

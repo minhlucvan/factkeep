@@ -1,14 +1,24 @@
-# Let something happen without asking you
+# Policies and mandates
+
+A **policy** says what you want, in your own words, such as "We never promise a day of delivery". Agents get it with their work. No program checks it. A **mandate** says what may happen without asking you, and a program holds its limits. Both stand in the side list, below **Company**.
+
+<!-- picture: mandates.png. The page of the mandate Tea prices with its limits, and what it accepted -->
+
+## Write a policy
+
+1. Press the plus beside **Policies**, and write what you want.
+2. If it is only for some, or from some day on, say so in its [properties](kinds.md#give-a-page-a-property).
+3. Say yes to it. Before that it does not count.
+
+## What a mandate is
 
 Agents suggest changes, and a person says yes or no. For some changes that is the same yes each day, such as a small move of a price. A **mandate** gives that yes ahead of time: for one place, with checks, and until a day that you choose.
 
 A change that a mandate takes over is **accepted**. It is never called approved, because no person looked at it.
 
-You find all of this in the [app of the server](server.md#the-web-app), at the side, under "Mandates". A mandate is also a folder among your pages, such as `mandates/tea-prices`, and opening it there leads to the same place.
-
 ## Say what you want
 
-1. Open "Mandates" and press **Let something happen without asking**.
+1. Open **Mandates** and press **New mandate**.
 2. Write one sentence in your own words, for example "Take over prices from our suppliers, if they move by less than a fifth."
 3. An agent gets your sentence as a task and makes a mandate of it. If no agent can do it now, the page says so, and your sentence waits as a task.
 
@@ -34,7 +44,7 @@ If something else is wrong, press **Change something** and say what. You can say
 
 ## See what it did
 
-[Today](server.md#today-and-the-journal) begins with what a mandate left to you, under "Agents may not do this alone". Below that stands one line for each mandate, and a few accepted changes to look at if you like.
+In [Today](today.md), what a mandate left to you comes first, marked "Look closely". Below **Went without you** stands one line for each mandate, and a few accepted changes to look at if you like.
 
 The page of a mandate has all of it:
 
@@ -48,7 +58,7 @@ A mandate can stand inside another one, and can only be stricter. The list shows
 
 ## Stop it
 
-- **Pause** stops one mandate, and **Pause all** stops each of them. From then on every change waits for a person. If you let one go on, the others stay paused.
+- **Pause** stops one mandate. **Pause all,** in the menu with three dots on the page Mandates, stops each of them. From then on every change waits for a person. If you let one go on, the others stay paused.
 - **It pauses by itself** when people corrected too many of its last changes. The page says which ones.
 - **It ends by itself** after its last day.
 - **It stops with the right of who gave it.** On a server, a mandate accepts nothing once the person who said yes to it may no longer approve: they got a lower role, or their last key that may approve ended. It needs a new yes, also if they get the right back. What it accepted before stays accepted.
@@ -63,7 +73,7 @@ A mandate can stand inside another one, and can only be stricter. The list shows
 | Who gave it may no longer approve, or could not for a time | Anyone who may approve says yes to it on its page, or with `factkeep approve mandates/NAME` |
 | It has no room left today | By itself, on the next day in UTC |
 | You refused it | **Look at its versions** on its page, and say yes there, or `factkeep approve mandates/NAME` |
-| It moved, or came back from the trash | Say yes to it where it stands now. It waits under **Needs your yes** |
+| It moved, or came back from the trash | Say yes to it where it stands now. It waits under **Today** |
 
 ## Take back what it accepted
 

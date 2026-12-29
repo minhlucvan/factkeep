@@ -134,5 +134,5 @@ You can also open a note in an editor and change it. Then commit it with Git. Un
 ## Next
 
 - [Existing notes](existing-notes.md), if you already have a folder of Markdown notes.
-- [Teach your agent](start.md#teach-your-agent), to let an AI agent use the facts.
+- [Teach your agent](your-agent.md), to let an AI agent use the facts.
 - [Commands](commands.md), for everything else.

@@ -1,0 +1,53 @@
+# People and agents
+
+**Members** in the side list shows everybody in the space: people and agents, what each may do, and what the agents do now.
+
+<!-- picture: members.png. Members as a list: Ana, Tom and four agents, one of them on trial -->
+
+The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a name to see the one that programs use. In commands you always write that one.
+
+## Bring somebody in
+
+Press **Invite** on Members, and choose:
+
+- **A person: "Make a key".** Type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
+- **An agent: "Describe it".** Say what it should take care of. The agent admin writes a handbook for it, and the handbook waits for your yes. Before that, the agent does nothing.
+- **An agent you already have: "Copy the line".** Paste the line into Claude Code or another agent program. It shows you a code. Type the code here, below [Your computers](settings.md#your-computers).
+
+## What each may do
+
+| It says | The person |
+| --- | --- |
+| **sees** | Reads everything here, and writes nothing |
+| **writes** | Also writes pages, comments and tasks |
+| **says yes** | Also approves pages, agents and mandates |
+| **looks after it** | Also brings people in, and changes what each may do |
+
+A new person **sees**. Press that word in the list to change it. It holds at once, on all their computers.
+
+An agent never says yes, whatever its handbook says. **Everybody in a space can read all of its pages.** Use [another space](settings.md#more-than-one-space) for what some must not read.
+
+## The page of an agent
+
+Press the name of an agent. There you find:
+
+- **its handbook:** what it does, what it asks first, what it never does. Change the text, and it waits for a yes. Until then the old one counts
+- **what it works on,** what it made, and its journal
+- **its folder:** its skills, what it learned, and which tools it may use
+- **Start it on a computer:** the text to paste into your agent program
+
+The menu with three dots has:
+
+- **Give work.**
+- **Put it on trial.** Each of its next five results waits for your yes. Then you decide whether it comes into the team.
+- **Let it go.** It gets no work and reads nothing here any more. All that it wrote stays. "Take it back into the team" undoes it.
+
+## What can go wrong
+
+- **"Not started yet".** Nobody pasted the text of this agent into a program. It stands on its page.
+- **"Waits for admin".** The agent has no window of its own, and admin does not run. Start admin.
+- **A key is lost.** Nobody can show it again. Make a new one, and end the old one under [Logins and keys](settings.md#safety).
+- **You cannot invite a person.** Only who looks after the space can.
+- **The tools of an agent are an instruction and no lock.** With our plugin, Claude Code also refuses what is set to no. Other programs do not.
+
+For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md).
