@@ -1,9 +1,9 @@
 import type { Below as One, Page, Reviewed } from "../client/shapes.ts";
-import { Compared, Gone, New } from "./comparing/index.tsx";
+import { changesOf, Compared, Gone, isToldByProperties, New, type Change } from "./comparing/index.tsx";
 import { addressOf } from "./frame/index.tsx";
 import { reviewOf } from "./questions.ts";
 import { useGoing, useSpace, useWatching } from "./using.tsx";
-import { placeName } from "./words.ts";
+import { nameInWords, placeName } from "./words.ts";
 
 /** The answers so far, each by its question. */
 export type Told = Readonly<Record<string, Reviewed | undefined>>;
@@ -34,6 +34,34 @@ export const staysAsItIs = ({ key, version, newest, trashed, below = [], values 
 
 /** Whether all that moved below this page stands here, so that a yes can cover it. */
 export const showsAll = (page: Page, told: Told): boolean => !page.closed && (page.below?.length ?? 0) === (page.moved?.length ?? 0) && isAllThere(toRead(page), told);
+
+/** So many values stand in one line. */
+export const FEW = 3;
+/** One page or value that moved, as a line tells it. `hasMore`: the line does not say all of it. */
+export type Moved = { key: string; title: string; changes: Change[]; hasMore: boolean; isGone: boolean };
+
+/** What moved below a page, short enough for one line. With `isAll` nothing more is to be read. */
+export function whatMoved(page: Page, told: Told, called: Readonly<Record<string, string>> = {}): { pages: Moved[]; isAll: boolean } {
+  const { below = [], values = [], moved = [] } = page;
+  let left = FEW;
+  const pages = [...new Set([...moved, ...values].map(({ key }) => key))].map((key): Moved => {
+    const one = below.find((one) => one.key === key);
+    const its = values.filter((value) => value.key === key && value.now !== null);
+    const answer = one && isPage(one) ? told[questionOf(one)] : undefined;
+    const isRead = answer !== undefined && one !== undefined && isAllThere([one], told);
+    const fromText = its.map(({ name, was, now }): Change => ({ ...(name !== null && { name: nameInWords(name) }), was, now: now! }));
+    const isPlain = one !== undefined && !isPage(one) && one.was !== undefined && one.now !== undefined;
+    const all = isRead && answer.properties?.length ? changesOf(answer) : fromText.length ? fromText : isPlain ? [{ was: words(one.was), now: words(one.now) }] : [];
+    // The same value can stand in the text several times.
+    const changes = all.filter((one, at) => all.findIndex((other) => JSON.stringify(other) === JSON.stringify(one)) === at);
+    const few = changes.slice(0, left);
+    left -= few.length;
+    const isTold = isRead ? isToldByProperties(answer) : (one === undefined || !isPage(one)) && changes.length > 0;
+    const title = one?.title ?? its.find(({ title }) => title)?.title ?? called[key] ?? placeName(key);
+    return { key, title, changes: few, hasMore: !isTold || few.length < changes.length, isGone: moved.some((one) => one.key === key && one.version === null) };
+  });
+  return { pages, isAll: pages.length > 0 && pages.every(({ hasMore, isGone }) => !hasMore || isGone) };
+}
 
 /** Nobody says yes to what they may not read. The server tells only that there is something. */
 export const Closed = ({ page }: { page: Page }) => (page.closed ? <p>Something below this page that you may not read changed, so your yes cannot cover it. Ask someone who may read it.</p> : null);

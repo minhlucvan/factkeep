@@ -36,7 +36,9 @@ test("something new waits for whoever decides, and for the yes of a person for a
     expect(plain(drawn({ ...own, decides: true }))).toBe("Something new waits for you");
     expect(plain(drawn(own))).toBe("Waits for the yes of a person");
   }
-  // Nothing on the page changed. Only what it rests on did, and its own box says that.
+  // Nothing on the page changed. Only what it rests on did, and a line of its own says that. The dot is not green then.
+  expect(drawn({ stands: "look again", decides: true, page: page({ approved: yes({ look: true }) }) })).toContain('class="dot waits"');
+  expect(drawn({ stands: "approved", page: page({ approved: yes() }) })).toContain('class="dot"');
   expect(plain(drawn({ stands: "look again", decides: true, page: page({ approved: yes({ look: true }) }) }))).toMatch(/^Approved by Ana, /);
   expect(plain(drawn({ stands: "own", page: page({ approved: yes({ version: 2, own: true }) }) }))).toBe("Changed after your yes");
   expect(plain(drawn({ stands: "refused" }))).toBe("A person said no to it");

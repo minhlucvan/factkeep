@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Block, Comparison, Mark } from "../../client/shapes.ts";
-import { Compared } from "./index.tsx";
+import { Compared, isToldByProperties } from "./index.tsx";
 
 const drawn = (told: Comparison, isWhole = false) => renderToStaticMarkup(<Compared told={told} isWhole={isWhole} />);
 /** What a screen reader says, and what stands there without color. */
@@ -15,6 +15,31 @@ const read = (told: Comparison, isWhole = false) =>
 const words = (text: string, own: Partial<Block> = {}, ...marks: Mark[]) => ({ shape: "paragraph", text, marks, ...own }) as Block;
 const table = (own: Partial<Block>): Block => ({ shape: "table", text: "", marks: [], heading: "Prices", columns: ["Tea", "Price"], rows: [["Zhu", "1.50"], ["Assam", "2.00"], ["Odd", "3.00"]], ...own }) as Block;
 const same = { cells: [], new_rows: [], gone_rows: [], new_columns: [], gone_columns: [], reordered: null };
+
+// Scenario: web-pages: A page is out of date
+test("a property that changed is told by the name and the value that its page shows, and a link by its title", () => {
+  const properties = [
+    { name: "stock", called: "Grams left", type: "number", was: "310", now: "140" },
+    { name: "supplier", called: "Supplier", type: "page", was: null, now: "[[suppliers/hillfoot-heritage]]" },
+    { name: "asks", called: "Asks", type: "who", was: ["people/ruta"], now: null },
+  ];
+  const told: Comparison = { blocks: [words("It stays.")], properties, titles: { "suppliers/hillfoot-heritage": "Hillfoot Heritage" } };
+  expect(read(told)).toBe("Grams left gone: 310 new: 140 Supplier new: Hillfoot Heritage Asks gone: Ruta nothing now");
+  expect(isToldByProperties(told)).toBe(true);
+  for (const more of [{ blocks: [words("It came.", { change: "new" as const })] }, { not_compared: "too long" }, { also: [{ name: "title", was: "a", now: "b" }] }, { too_large: true }, { source: { lines: [words("x")], total: 1 } }]) expect(isToldByProperties({ ...told, ...more }), JSON.stringify(more)).toBe(false);
+  // A server that does not name them yet says nothing here.
+  expect(isToldByProperties({ blocks: [words("It stays.")] })).toBe(false);
+});
+
+test("a link in a text is told by the title of its page, unless only a part of it changed", () => {
+  const titles = { "varieties/red-kuri": "Red Kuri" };
+  const one = (text: string, own: Partial<Block> = {}) => read({ blocks: [words(text, { change: "new", ...own })], titles });
+  expect(one("Ask [[varieties/red-kuri]] or [[varieties/red-kuri|Red Kuri]] first")).toBe("New paragraph Ask Red Kuri or Red Kuri first");
+  // Other words do not hide where it leads, and a page that nobody named has its address in words.
+  expect(one("See [[varieties/red-kuri|this one]] and [[suppliers/mill-end]]")).toBe("New paragraph See this one (Red Kuri) and Mill end");
+  const other = { change: "changed" as const, ins: [[6, 7]] as [number, number][], was: { text: "[[teas/a]]", marks: [], del: [[7, 8]] as [number, number][] } };
+  expect(one("[[teas/b]]", other)).toContain("[[teas/");
+});
 
 test("what is new, what is gone and what is other are said in words", () => {
   const told = { blocks: [words("It stays."), words("It came.", { change: "new" }), words("It went.", { change: "gone" })] };
