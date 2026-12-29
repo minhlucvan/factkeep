@@ -215,7 +215,7 @@ Before a yes, a page SHALL list the words of its source that it does not show. T
 
 ### Requirement: A comparison names what changed as the page does
 
-A comparison of two versions of a page SHALL list each property that changed with the name that its page shows, what it was and what it is, and with its kind and its unit if somebody described them. It SHALL give the title of each page that the two versions link to, and none for a page that is not there or that the reader may not see. The lines above the text SHALL NOT be among the blocks then, unless something changed there that no property says. Then they MUST be. What a yes covers stays the same.
+A comparison of two versions of a page SHALL list each property that changed with the name that its page shows, what it was and what it is, and with its kind and its unit if somebody described them. It SHALL give the title of each page that the two versions link to, and none for a page that is not there or that the reader may not see. What a yes covers stays the same.
 
 #### Scenario: A comparison names the properties
 
@@ -223,6 +223,10 @@ A comparison of two versions of a page SHALL list each property that changed wit
 - **WHEN** a person or an agent compares the two versions
 - **THEN** the answer has "Grams left" with 310, 140 and "g", and "Supplier" with both links and the titles of both pages
 - **AND** no block has the lines of the file, and the other blocks keep their numbers
+
+### Requirement: A comparison leaves nothing above the text untold
+
+The lines above the text of a page SHALL NOT be among the blocks of a comparison if its properties say all that changed there. If something changed there that no property says, they MUST be among the blocks.
 
 #### Scenario: Nothing that changed above the text goes untold
 
