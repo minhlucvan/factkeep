@@ -15,7 +15,7 @@ const HARNESS: &str = "name = \"dsh\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[har
 /// Nobody can wait here until a computer counts as off.
 const AWAY: &str = "const asks = window.fetch; window.fetch = async (to, how) => { const answer = await asks(to, how); \
      if (!String(to).includes('/v1/bundle/agents')) return answer; const said = await answer.json(); \
-     for (const one of said.agents) if (one.agent === 'agents/courier') one.heard_at = '2026-01-05T09:00:00Z'; \
+     for (const one of said.agents) if (one.agent === 'agents/courier') one.work.told_at = '2026-01-05T09:00:00Z'; \
      return new Response(JSON.stringify(said)); };";
 
 #[track_caller]

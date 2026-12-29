@@ -90,9 +90,9 @@ function Line({ line }: { line: Harnessed }) {
 
 /** What else there is to say of an agent that does nothing now. */
 function more(line: Harnessed, { is }: Stand, now: number): string {
-  const { heard_at } = line;
+  const { told_at } = line.work;
   if (is === "itself") return whyStopped(line, now) ?? "";
   if (is === "stopping" || is === "closing") return notYet(line, now) ?? "";
-  if (is === "away" && heard_at) return `Last seen ${ago(Date.parse(heard_at), now)}`;
+  if (is === "away") return told_at ? `Last seen ${ago(Date.parse(told_at), now)}` : "Its runner has not told anything yet";
   return { ready: "Waits for work", off: "Only somebody at its computer turns it on", stopped: "Takes no work until it may go on" }[is as string] ?? "";
 }

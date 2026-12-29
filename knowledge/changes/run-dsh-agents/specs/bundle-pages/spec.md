@@ -42,6 +42,11 @@ The part `agents` SHALL list the agents of the harness of that bundle: what each
 - **WHEN** a person opens the page
 - **THEN** each of the three says so, with its tokens of the day and its limit
 
+#### Scenario: A check is no runner
+- **GIVEN** an agent whose runner is off
+- **WHEN** somebody tries its walls with `factkeep runner check`, and a person opens the page
+- **THEN** it says that the computer is off, and not that the agent is ready
+
 #### Scenario: An agent stopped by itself
 - **GIVEN** an agent that reached its limit
 - **WHEN** a person opens Today

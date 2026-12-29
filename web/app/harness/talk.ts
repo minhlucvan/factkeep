@@ -7,6 +7,10 @@ export type Harnessed = HarnessAgents["agents"][number];
 type Is = "work" | "ready" | "stopping" | "closing" | "stopped" | "itself" | "off" | "away" | "never";
 export type Stand = { is: Is; words: string };
 
+/** Whether a runner told something of this agent not long ago. A runner that waits does so at least every two minutes. That
+ * the login of the agent was used proves nothing: `factkeep runner check` uses it too. */
+const isOn = ({ told_at }: Harnessed["work"], now: number): boolean => told_at !== undefined && !isSilent(told_at, now);
+
 /** How an agent stands that a plugin runs. What a person said to it counts more than what its computer tells. */
 export function standOf({ agent, halted, heard_at, work }: Harnessed, me: string, now: number): Stand {
   // Until its runner says that all of it is gone, it may still work.
@@ -15,7 +19,7 @@ export function standOf({ agent, halted, heard_at, work }: Harnessed, me: string
   if (halted?.by === agent) return { is: "itself", words: "Stopped by itself" };
   if (halted) return { is: "stopped", words: `Stopped by ${halted.by === me ? "you" : nameOf(halted.by)}` };
   if (!heard_at) return { is: "never", words: "No computer runs it yet" };
-  if (isSilent(heard_at, now)) return { is: "away", words: "Its computer is off" };
+  if (!isOn(work, now)) return { is: "away", words: "Its computer is off" };
   if (work.runs) return { is: "work", words: "At work" };
   return isSpent(work.uses) ? { is: "itself", words: "Stopped by itself" } : { is: "ready", words: "Ready" };
 }
@@ -27,8 +31,8 @@ export function whyStopped(line: Harnessed, now: number): string | undefined {
   return line.halted ? sentence(line.halted.why || "it did not say why") : "It used its tokens of today, and goes on tomorrow.";
 }
 /** What is known of an agent that was told to stop and did not confirm it. A computer that is silent proves nothing. */
-export const notYet = ({ halted, heard_at }: Harnessed, now: number): string | undefined =>
-  !halted || halted.arrived ? undefined : heard_at && !isSilent(heard_at, now) ? "It is ending all that it started" : "Its computer does not answer, so it may still work";
+export const notYet = ({ halted, work }: Harnessed, now: number): string | undefined =>
+  !halted || halted.arrived ? undefined : isOn(work, now) ? "It is ending all that it started" : "Its computer does not answer, so it may still work";
 /** Whether only somebody at its computer lets it work again. */
 export const isOff = ({ is }: Stand): boolean => is === "off" || is === "closing";
 export const isHalted = ({ is }: Stand): boolean => is === "stopped" || is === "itself" || is === "off";
