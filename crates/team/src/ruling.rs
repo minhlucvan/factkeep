@@ -1,0 +1,691 @@
+//! What kinds of pages do by themselves, once a person said yes.
+//!
+//! It works like a trigger of a bundle, and with the same brakes: how far each rule is stands in one fact, which is
+//! written in the same commit as its tasks. So one case acts once, also with two runners or after a restart, and the key
+//! of a task follows from the case and says it a second time.
+//!
+//! A rule writes tasks and nothing else. It acts with the right of whoever said yes, sees only the pages that they may
+//! read, and does nothing for what the work on its own tasks changes.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use factkeep_app::{has_of_kind, kinds_of_pages, text_of};
+use factkeep_contract::{
+    At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes, Sentence,
+    Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, views_of,
+};
+use factkeep_core::{
+    Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
+    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop,
+};
+use serde_json::{Value, json};
+
+use crate::Error;
+use crate::asking::{Origin, event_reason};
+use crate::error::Moved;
+use crate::index::is_below;
+use crate::mandates::name_in_words;
+use crate::shapes::{ApproveRule, KindsActed, NewTask, Role, Who};
+use crate::team::{ROUNDS, Team, is_ours};
+use crate::triggering::{BEHIND, TOLD, approves, decided};
+
+/// So many pages are read at once.
+const PART: usize = 1_000;
+const DAY: i64 = 24 * 60 * 60_000;
+
+/// The views of a kind at each version, the oldest first.
+struct Kept {
+    kind: Key,
+    versions: Vec<(Record, Collection)>,
+    /// What people call the kind.
+    name: String,
+}
+
+impl Kept {
+    fn newest(&self) -> Option<&(Record, Collection)> {
+        self.versions.last()
+    }
+
+    fn at(&self, version: Version) -> Option<&Collection> {
+        self.versions.iter().find(|(record, _)| record.version == version).map(|(_, one)| one)
+    }
+
+    /// The sentence that counts now, and since when it has counted without a break.
+    fn counts(&self, id: &str, mark: &Mark, yes: &RuleYes) -> Option<(&Sentence, Since)> {
+        let approved = self.at(mark.approval)?;
+        let counted = |now| counting(now, Some(approved)).into_iter().find(|one| one.id == id);
+        let sentence = counted(&self.newest()?.1)?;
+        let run = self.versions.iter().rev().take_while(|(_, all)| counted(all).is_some());
+        let first = run.last().map(|(record, _)| record)?;
+        let is_older = first.version <= mark.approval;
+        let at = if is_older { yes.at } else { first.recorded_at };
+        let after = if is_older { mark.upto } else { first.commit.max(mark.upto) };
+        Some((sentence, Since { at: at.max(yes.at), after }))
+    }
+}
+
+/// From where on something is news to a rule.
+#[derive(Clone, Copy)]
+struct Since {
+    at: Timestamp,
+    after: CommitId,
+}
+
+impl Since {
+    fn is_news(self, record: &Record) -> bool {
+        record.commit > self.after && record.recorded_at >= self.at
+    }
+}
+
+/// A page of the kind that may have news.
+struct Seen {
+    versions: Vec<Record>,
+    fields: Vec<Field>,
+}
+
+impl Seen {
+    fn newest(&self) -> Option<&Record> {
+        self.versions.last()
+    }
+}
+
+/// Something that a rule waited for.
+struct Case {
+    record: Record,
+    fields: Vec<Field>,
+    /// What makes it this case and no other one.
+    is: Value,
+    origin: Option<Origin>,
+}
+
+#[derive(Default)]
+struct Plan {
+    writes: Vec<Write>,
+    expected: Vec<Expected>,
+    made: Vec<Key>,
+    stopped: Vec<Key>,
+    quiet: BTreeMap<String, String>,
+    /// Something was handled, so it must be remembered.
+    moved: bool,
+}
+
+/// A rule at work.
+struct Works<'a> {
+    kept: &'a Kept,
+    sentence: &'a Sentence,
+    has: &'a [Property],
+    giver: Who,
+}
+
+impl<S: Store> Team<S> {
+    /// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`, and no agent has that.
+    pub async fn approve_rule(&self, who: &Who, ask: &ApproveRule) -> Result<(), Error> {
+        self.may(who, Role::Approve, "saying yes to what a kind does")?;
+        let ApproveRule { key: kind, saw, id } = ask;
+        for _ in 0..ROUNDS {
+            let kept = self.kind(kind).await?.ok_or_else(|| Error::NotFound(kind.clone()))?;
+            let Some((record, now)) = kept.newest() else { return Err(Error::NotFound(kind.clone())) };
+            if record.version != *saw {
+                let (key, now) = (record.key.clone(), Some(record.version));
+                return Err(Error::Conflict(vec![Moved { key, saw: Some(*saw), now }]));
+            }
+            let sentence =
+                now.kind.does.iter().find(|one| one.id == *id).ok_or_else(|| {
+                    Error::Invalid("this kind has no such sentence: look at it again".into())
+                })?;
+            let Some(rule) = &sentence.rule else {
+                let help = "this sentence has no rule yet, so there is nothing to say yes to: ask an agent to make one";
+                return Err(Error::Invalid(help.into()));
+            };
+            if let Some(problem) = kind_rule_problem(rule, &now.properties) {
+                return Err(Error::Invalid(problem));
+            }
+            let at = Marks::key(kind);
+            let old = self.newest([at.clone()].into()).await?.remove(&at);
+            let mut marks = old.as_ref().and_then(|one| Marks::read(&one.fact)).unwrap_or_default();
+            // What stands there already is no news.
+            let (_, upto) = self.news(record.commit, |_| false).await?;
+            let now = self.now();
+            let today = day_of(now);
+            let asked = marks.0.get(id).filter(|mark| mark.day == today).map_or(0, |mark| mark.asked);
+            let mark = Mark {
+                upto,
+                time: None,
+                day: today,
+                asked,
+                approval: *saw,
+                last: Vec::new(),
+                yes: Some(RuleYes { by: who.name.clone(), at: now }),
+            };
+            marks.0.insert(id.clone(), mark);
+            // A sentence that is gone needs none any more. Its id is never used again.
+            marks.0.retain(|id, _| {
+                kept.newest().is_some_and(|(_, now)| now.kind.does.iter().any(|one| one.id == *id))
+            });
+            let expected = vec![
+                Expected { key: record.key.clone(), version: Some(*saw) },
+                Expected { key: at.clone(), version: old.map(|one| one.version) },
+            ];
+            if self.commit(who, vec![Write::new(at, marks.fact())], expected).await?.is_some() {
+                return Ok(());
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// The yes to each rule of these kinds that counts now, by the kind and the id of the sentence.
+    pub async fn rules_that_count(
+        &self,
+        kinds: &[Key],
+    ) -> Result<BTreeMap<Key, BTreeMap<String, RuleYes>>, Error> {
+        let known = self.newest(kinds.iter().map(Marks::key).collect()).await?;
+        let mut all = BTreeMap::new();
+        for kind in kinds {
+            let Some(marks) = known.get(&Marks::key(kind)).and_then(|one| Marks::read(&one.fact)) else {
+                continue;
+            };
+            let Some(kept) = self.kind(kind).await? else { continue };
+            let counts = marks.0.into_iter().filter_map(|(id, mark)| {
+                let yes = mark.yes.clone()?;
+                let (is_counting, able) =
+                    (kept.counts(&id, &mark, &yes).is_some(), self.still_approves(&yes.by, yes.at));
+                (is_counting && able == Ok(true)).then_some((id, yes))
+            });
+            all.insert(kind.clone(), counts.collect());
+        }
+        Ok(all)
+    }
+
+    /// Does what the rules of all kinds do, for all that happened since the last time. Needs `work`.
+    pub async fn act_for_kinds(&self, who: &Who) -> Result<KindsActed, Error> {
+        self.may_work(who, "acting for a kind").await?;
+        let mut done = KindsActed::default();
+        for key in self.all_below(Marks::SCOPE).await? {
+            let kind = key
+                .as_str()
+                .strip_prefix(Marks::SCOPE)
+                .and_then(|key| Key::parse(key.trim_start_matches('/')).ok());
+            let Some(kind) = kind.filter(is_type) else { continue };
+            let plan = self.act_for(who, &kind).await?;
+            done.made.extend(plan.made);
+            done.stopped.extend(plan.stopped);
+            done.quiet.extend(plan.quiet);
+        }
+        Ok(done)
+    }
+
+    async fn act_for(&self, who: &Who, kind: &Key) -> Result<Plan, Error> {
+        for _ in 0..ROUNDS {
+            let mut plan = self.plan_for(kind).await?;
+            if !plan.moved {
+                return Ok(plan);
+            }
+            let (writes, expected) = (std::mem::take(&mut plan.writes), std::mem::take(&mut plan.expected));
+            if self.commit(who, writes, expected).await?.is_some() {
+                return Ok(plan);
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    async fn plan_for(&self, kind: &Key) -> Result<Plan, Error> {
+        let mut plan = Plan::default();
+        let at = Marks::key(kind);
+        let Some(old) = self.newest([at.clone()].into()).await?.remove(&at) else { return Ok(plan) };
+        let (Some(mut marks), Some(kept)) = (Marks::read(&old.fact), self.kind(kind).await?) else {
+            return Ok(plan);
+        };
+        let Some((views, now)) = kept.newest() else { return Ok(plan) };
+        let mut rules = Vec::new();
+        for (id, mark) in &marks.0 {
+            let Some(yes) = &mark.yes else { continue };
+            let Some((sentence, since)) = kept.counts(id, mark, yes) else { continue };
+            let why = match self.still_approves(&yes.by, yes.at) {
+                Ok(true) => None,
+                Ok(false) => Some("may no longer approve here, or could not for a time since".to_owned()),
+                Err(why) => Some(format!("may approve here or not, and nobody can tell now: {why}")),
+            };
+            if let Some(why) = why {
+                let says = format!("{}, who said yes to it, {why}", name_in_words(&yes.by));
+                plan.quiet.insert(format!("{kind} {id}"), says);
+                continue;
+            }
+            rules.push((id.clone(), sentence, since, yes.by.clone()));
+        }
+        if rules.is_empty() {
+            return Ok(plan);
+        }
+        let today = day_of(self.now());
+        let waits_for_a_day =
+            |rule: &Sentence| matches!(when(rule), Some(When::Before { .. } | When::Quiet { .. }));
+        let looks_at_all = rules
+            .iter()
+            .any(|(id, rule, ..)| waits_for_a_day(rule) && marks.0[id].time.as_ref() != Some(&today));
+        let since = rules.iter().map(|(_, _, since, _)| since.after).min().unwrap_or(views.commit);
+        let is_about_yes = rules.iter().any(|(_, rule, ..)| matches!(when(rule), Some(When::Approved)));
+        let is_wanted = |record: &Record| {
+            may_be_of_a_kind(&record.key)
+                || is_about_yes && decided(&record.key).is_some_and(|key| may_be_of_a_kind(&key))
+        };
+        let (news, upto) = self.news(since, is_wanted).await?;
+        // After the news, so that every task is known that made some of them.
+        self.refresh().await?;
+        let mut wanted: BTreeSet<Key> = BTreeSet::new();
+        for record in &news {
+            wanted.insert(decided(&record.key).unwrap_or_else(|| record.key.clone()));
+        }
+        if looks_at_all {
+            wanted.extend(self.all_below("").await?.into_iter().filter(may_be_of_a_kind));
+        }
+        let pages = self.pages_of(kind, wanted).await?;
+        for (id, sentence, since, by) in rules {
+            let giver = Who {
+                name: by,
+                role: Role::Approve,
+                instance: format!("rule {id}"),
+                chosen: true,
+                model: None,
+            };
+            let works = Works { kept: &kept, sentence, has: &now.properties, giver };
+            let Some(mark) = marks.0.get_mut(&id) else { continue };
+            if mark.day != today {
+                (mark.day, mark.asked) = (today.clone(), 0);
+            }
+            let cases = self.cases(&works, mark, since, &pages, &news, &today).await?;
+            self.act_on(&works, mark, cases, &mut plan).await?;
+            if waits_for_a_day(sentence) && mark.time.as_ref() != Some(&today) {
+                mark.time = Some(today.clone());
+                plan.moved = true;
+            }
+            plan.moved |= upto.0.saturating_sub(mark.upto.0) > BEHIND;
+            mark.upto = upto.max(mark.upto);
+        }
+        if plan.moved {
+            plan.expected.push(Expected { key: at.clone(), version: Some(old.version) });
+            plan.expected.push(Expected { key: views.key.clone(), version: Some(views.version) });
+            plan.writes.push(Write::new(at, marks.fact()));
+        }
+        Ok(plan)
+    }
+
+    /// What happened that this rule waits for, the oldest first.
+    async fn cases(
+        &self,
+        works: &Works<'_>,
+        mark: &Mark,
+        since: Since,
+        pages: &BTreeMap<Key, Seen>,
+        news: &[Record],
+        today: &str,
+    ) -> Result<Vec<Case>, Error> {
+        let Some(when) = when(works.sentence) else { return Ok(Vec::new()) };
+        let mut cases = Vec::new();
+        for seen in pages.values() {
+            let Some(newest) = seen.newest() else { continue };
+            // They hear of no page that they may not read.
+            if !newest.id.as_ref().is_some_and(|id| self.reads_page(&works.giver, id)) {
+                continue;
+            }
+            match when {
+                When::Becomes { .. } | When::Changes { .. } => {
+                    let texts: Vec<Vec<Field>> = seen.versions.iter().map(fields_of).collect();
+                    for (at, record) in seen.versions.iter().enumerate().filter(|(_, one)| since.is_news(one))
+                    {
+                        let before = at.checked_sub(1).map(|at| &texts[at][..]).unwrap_or_default();
+                        if !kind_rule_happens(when, works.has, before, &texts[at]) {
+                            continue;
+                        }
+                        let Some(origin) = self.led_by(works, record).await? else { continue };
+                        let is = json!(record.version);
+                        cases.push(Case { record: record.clone(), fields: texts[at].clone(), is, origin });
+                    }
+                }
+                When::Approved => {
+                    let yes = news.iter().filter(|said| since.is_news(said)).filter_map(|said| {
+                        let (key, version) = approves(said, &self.index().names)?;
+                        (key == newest.key).then_some(version)
+                    });
+                    for version in yes.collect::<Vec<_>>() {
+                        let Some(record) = seen.versions.iter().find(|one| one.version == version) else {
+                            continue;
+                        };
+                        let is = json!(["yes", version]);
+                        // A person decided it, so no chain goes on by itself.
+                        cases.push(Case {
+                            record: record.clone(),
+                            fields: fields_of(record),
+                            is,
+                            origin: None,
+                        });
+                    }
+                }
+                When::Before { .. } | When::Quiet { .. } => {
+                    let day = |record: &Record, fields: &[Field]| {
+                        kind_rule_day(when, works.has, fields, record.recorded_at)
+                    };
+                    let Some(due) = day(newest, &seen.fields).filter(|due| due.as_str() <= today) else {
+                        continue;
+                    };
+                    // The day of the yes itself still counts.
+                    let last = mark.time.clone().unwrap_or_else(|| day_of(before(since.at)));
+                    let last = last.max(day_of(before(since.at)));
+                    let comes_now = due > last;
+                    // Somebody wrote a day whose time to tell is over, and that is still ahead.
+                    let is_near = || {
+                        let was = seen.versions.iter().rev().find(|one| !since.is_news(one));
+                        let is_new = seen.versions.iter().any(|one| since.is_news(one))
+                            && was.and_then(|was| day(was, &fields_of(was))).as_ref() != Some(&due);
+                        let ends = When::Before { property: property_of(when).into(), days: 0 };
+                        let end = kind_rule_day(&ends, works.has, &seen.fields, newest.recorded_at);
+                        is_new && end.is_some_and(|end| end.as_str() >= today)
+                    };
+                    if comes_now || is_near() {
+                        let is = json!(["day", due]);
+                        cases.push(Case {
+                            record: newest.clone(),
+                            fields: seen.fields.clone(),
+                            is,
+                            origin: None,
+                        });
+                    }
+                }
+            }
+        }
+        cases.sort_by_key(|case| case.record.commit);
+        Ok(cases)
+    }
+
+    /// What a case comes from, or nothing if it comes from the work on a task of this same rule.
+    async fn led_by(&self, works: &Works<'_>, record: &Record) -> Result<Option<Option<Origin>>, Error> {
+        let (makers, depth, known) = {
+            let index = self.index();
+            let makers: Vec<Key> = index.makers(record).into_iter().cloned().collect();
+            let depth = makers.iter().filter_map(|task| index.depth(task)).max();
+            (makers, depth, index.maker(&record.key, record.version).cloned())
+        };
+        let own = format!("{},", works.reason(&json!([])).trim_end_matches("[]]").trim_end_matches(','));
+        let mut above: BTreeSet<Key> = makers.into_iter().collect();
+        for _ in 0..=MOST_DEPTH {
+            if above.is_empty() {
+                break;
+            }
+            let tasks = self.newest(std::mem::take(&mut above)).await?;
+            for task in tasks.values().filter_map(|task| Task::read(&task.fact)) {
+                if task.reason.is_some_and(|why| why.starts_with(&own)) {
+                    return Ok(None);
+                }
+                above.extend(task.parent);
+            }
+        }
+        Ok(Some(depth.map(|depth| Origin { key: known, depth, asked: 0, step: None })))
+    }
+
+    /// Makes a task for each case, until the rule must stop.
+    async fn act_on(
+        &self,
+        works: &Works<'_>,
+        mark: &mut Mark,
+        cases: Vec<Case>,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
+        if cases.is_empty() {
+            return Ok(());
+        }
+        let (ended, why) = self.ended(mark).await?;
+        for case in cases {
+            plan.moved = true;
+            let above = case.origin.as_ref().map(|origin| origin.depth);
+            if let Some(stopped) = stop(&ended, mark.asked, None, above) {
+                self.tell_stop(works, mark, stopped, &why, plan).await?;
+                if stopped == Stop::Depth {
+                    continue;
+                }
+                // The same holds for all that came after it.
+                break;
+            }
+            let new = self.task_for(works, &case);
+            let making = self.make_from(&works.giver, &[new], case.origin, None).await?;
+            let Some(task) = making.keys.last().filter(|key| !making.known.contains(key)) else { continue };
+            // Two writes on one day can mean the same.
+            if plan.made.contains(task) {
+                continue;
+            }
+            mark.asked += 1;
+            mark.last.push(task.clone());
+            plan.made.push(task.clone());
+            plan.writes.extend(making.writes);
+            plan.expected.extend(making.expected);
+        }
+        Ok(())
+    }
+
+    fn task_for(&self, works: &Works<'_>, case: &Case) -> NewTask {
+        let id = case.record.id.as_ref();
+        let reads = |who: &Key| {
+            let who = Who {
+                name: who.clone(),
+                role: Role::Read,
+                instance: String::new(),
+                chosen: true,
+                model: None,
+            };
+            id.is_some_and(|id| self.reads_page(&who, id))
+        };
+        let named = |whom: &Whom| match whom {
+            Whom::Is(key) => Some(key.clone()),
+            Whom::Property(id) => {
+                let has = works.has.iter().find(|one| one.id == *id && !one.removed)?;
+                let held = case.fields.iter().find(|one| has.has(&one.name)).map(|one| &one.held)?;
+                let word = match held {
+                    FieldValue::One(word) => word,
+                    FieldValue::Many(words) => words.first()?,
+                    FieldValue::Nothing | FieldValue::AsIs(_) => return None,
+                };
+                let word = word.trim().trim_start_matches("[[").trim_end_matches("]]");
+                Key::parse(word).ok().filter(|key| is_below(key, "people") || is_below(key, "agents"))
+            }
+        };
+        let (words, agent, is_told) = match works.sentence.rule.as_ref().map(|rule| &rule.then) {
+            Some(Then::Task { words, whom }) => {
+                (words.trim(), whom.as_ref().and_then(named).filter(reads), false)
+            }
+            Some(Then::Tell { words, whom }) => {
+                // Nobody stands there, or they may not read the page: then whoever said yes hears of it.
+                let whom = named(whom).filter(reads).unwrap_or_else(|| works.giver.name.clone());
+                (words.trim(), Some(whom), true)
+            }
+            None => ("", None, false),
+        };
+        let from = format!(
+            "It comes from “{}”, which the kind {} says.",
+            works.sentence.words.trim(),
+            works.kept.name
+        );
+        let ends = if is_told { " It only tells you: move it to done when you have read it." } else { "" };
+        NewTask {
+            name: "rule".into(),
+            title: words.to_owned(),
+            goal: format!("{words}\n\n{from}{ends}"),
+            agent,
+            page: Some(case.record.key.clone()),
+            inputs: vec![Input {
+                key: case.record.key.clone(),
+                version: Some(case.record.version),
+                newest: false,
+            }],
+            reason: Some(works.reason(&json!([case.record.id, case.is]))),
+            ..empty()
+        }
+    }
+
+    /// Leaves one task that says to whoever said yes why their rule stopped. For each stop there is one.
+    async fn tell_stop(
+        &self,
+        works: &Works<'_>,
+        mark: &Mark,
+        stopped: Stop,
+        why: &str,
+        plan: &mut Plan,
+    ) -> Result<(), Error> {
+        let (of, words) = match stopped {
+            Stop::Failures => {
+                let why: String = why.chars().filter(|c| !c.is_control()).take(TOLD).collect();
+                let of = mark.yes.as_ref().map(|yes| yes.at.to_string());
+                (
+                    json!(["failures", of]),
+                    format!(
+                        "its last {MOST_FAILURES} tasks were dropped. The last time: {why}. It does nothing more until you say \
+                     yes again"
+                    ),
+                )
+            }
+            Stop::Day => (
+                json!(["day", mark.day]),
+                format!(
+                    "it made {MOST_PER_DAY} tasks on {}, and no rule makes more on one day. It goes on with what happens on \
+                 the next",
+                    mark.day
+                ),
+            ),
+            Stop::Depth => (
+                json!(["depth", mark.day]),
+                format!(
+                    "tasks led to each other {MOST_DEPTH} deep, so it made no other one. See whether two rules start each other"
+                ),
+            ),
+        };
+        let new = NewTask {
+            name: "rule-stopped".into(),
+            title: "A rule stopped".into(),
+            goal: format!(
+                "“{}”, which the kind {} says, stopped: {words}. This only tells you: move it to done when you have read it.",
+                works.sentence.words.trim(),
+                works.kept.name
+            ),
+            agent: Some(works.giver.name.clone()),
+            reason: Some(works.reason(&of)),
+            ..empty()
+        };
+        let mut making = self.make_from(&works.giver, &[new], None, None).await?;
+        if !making.writes.is_empty() && !plan.stopped.contains(&making.keys[0]) {
+            plan.stopped.append(&mut making.keys);
+            plan.writes.append(&mut making.writes);
+            plan.expected.append(&mut making.expected);
+        }
+        Ok(())
+    }
+
+    /// A kind with all that it has, or nothing if nobody made anything of it.
+    async fn kind(&self, kind: &Key) -> Result<Option<Kept>, Error> {
+        if !is_type(kind) {
+            return Ok(None);
+        }
+        let views = views_of(Some(kind));
+        let mut histories = self.history(&[views, kind.clone()]).await?;
+        let page = histories.pop().unwrap_or_default().pop();
+        let page = page.and_then(|page| factkeep_contract::Artifact::read(&page.fact)?.ok());
+        if page.as_ref().is_some_and(|page| page.trashed) {
+            return Ok(None);
+        }
+        let name = page.map_or_else(
+            || kind.as_str().rsplit('/').next().unwrap_or_default().to_owned(),
+            |page| page.title,
+        );
+        let versions = histories.pop().unwrap_or_default().into_iter().filter_map(|record| {
+            let mut all = Collection::read(&record.fact)?.ok()?;
+            all.properties = has_of_kind(kind, all.properties);
+            Some((record, all))
+        });
+        Ok(Some(Kept { kind: kind.clone(), versions: versions.collect(), name }))
+    }
+
+    /// Those of these pages that are of this kind, with all their versions. What is in the trash is none.
+    async fn pages_of(&self, kind: &Key, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Seen>, Error> {
+        let keys: Vec<Key> = keys.into_iter().collect();
+        let mut found = BTreeMap::new();
+        for part in keys.chunks(PART) {
+            let known = self.newest(part.iter().cloned().collect()).await?;
+            let pages: Vec<(Key, Vec<Field>)> = known
+                .into_iter()
+                .filter_map(|(key, record)| Some((key, fields(text_of(&record.fact)?))))
+                .collect();
+            let of = kinds_of_pages(self.store(), pages.clone()).await?;
+            let own = pages.into_iter().zip(of).filter(|(_, of)| of.as_ref() == Some(kind));
+            let (own, fields): (Vec<Key>, Vec<Vec<Field>>) = own.map(|(page, _)| page).unzip();
+            let histories = self.history(&own).await?;
+            for ((key, versions), fields) in own.into_iter().zip(histories).zip(fields) {
+                found.insert(key, Seen { versions, fields });
+            }
+        }
+        Ok(found)
+    }
+
+    /// The keys of everything below this place, or of everything there is.
+    async fn all_below(&self, place: &str) -> Result<Vec<Key>, Error> {
+        let scope = Key::parse(place).ok();
+        let (mut all, mut after) = (Vec::new(), None);
+        loop {
+            let page = Page { after, limit: PART, which: factkeep_contract::Which::default() };
+            let keys = self.store().scan(scope.as_ref(), page, At::Latest).await?;
+            let is_last = keys.len() < PART;
+            after = keys.last().cloned();
+            all.extend(keys);
+            if is_last {
+                return Ok(all);
+            }
+        }
+    }
+}
+
+impl Works<'_> {
+    /// Why a task is there. The same case never makes a second one.
+    fn reason(&self, case: &Value) -> String {
+        event_reason(&json!(["kind", self.kept.kind, self.sentence.id, case]))
+    }
+}
+
+fn empty() -> NewTask {
+    NewTask {
+        name: String::new(),
+        title: String::new(),
+        goal: String::new(),
+        agent: None,
+        page: None,
+        until: None,
+        after: Vec::new(),
+        inputs: Vec::new(),
+        scope: None,
+        locks: Vec::new(),
+        needs_tip: false,
+        needs_yes: false,
+        gives: Vec::new(),
+        reason: None,
+    }
+}
+
+fn when(sentence: &Sentence) -> Option<&When> {
+    sentence.rule.as_ref().map(|rule| &rule.when)
+}
+
+fn property_of(when: &When) -> &str {
+    match when {
+        When::Becomes { property, .. } | When::Changes { property } | When::Before { property, .. } => {
+            property
+        }
+        When::Approved | When::Quiet { .. } => "",
+    }
+}
+
+/// Whether a page can stand here that has a kind. What stands below a kind is about the kind itself.
+fn may_be_of_a_kind(key: &Key) -> bool {
+    !is_ours(key) && !is_of_a_bundle(key) && !is_below(key, "types")
+}
+
+fn fields_of(record: &Record) -> Vec<Field> {
+    text_of(&record.fact).map(fields).unwrap_or_default()
+}
+
+/// The same time on the day before.
+fn before(moment: Timestamp) -> Timestamp {
+    Timestamp::from_millis(moment.as_millis() - DAY).unwrap_or(moment)
+}

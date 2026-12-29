@@ -41,7 +41,7 @@ pub use following::{
 };
 pub use kinds::{
     ApproveRule, BeginPage, ChangeKind, ChangedKind, DoesStand, KindChange, KindDoes, KindFrom, KindList,
-    KindOfPage, KindProperty, KindSet, KindShown, KindWorks, LeadingPage, LedHere, MakeKind, PutBackSet,
+    KindOfPage, KindProperty, KindSet, KindShown, KindWorks, KindsActed, LeadingPage, LedHere, MakeKind, PutBackSet,
     PutSetBack, StaysKind, TakeSet, TakeValue, TookSet, Unfit, ValueAsk, ValueFrom, ValueStory, ValueThen,
     ValueWaits,
 };

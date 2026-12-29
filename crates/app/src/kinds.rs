@@ -87,6 +87,25 @@ pub async fn fits_their_kinds<S: Store>(
     if unfit.is_empty() { Ok(()) } else { Err(Error::DoesNotFit(unfit)) }
 }
 
+/// The kind that each of these pages has, by the place where the kind stands, given what stands in the pages.
+pub async fn kinds_of_pages<S: Store>(
+    store: &S,
+    pages: Vec<(Key, Vec<Field>)>,
+) -> Result<Vec<Option<Key>>, Error> {
+    let mut kinds = Kinds::new(store, &[]);
+    let said = pages.into_iter().map(|(key, fields)| (key, word(&fields))).collect();
+    Ok(kinds.of(said).await?.into_iter().map(|of| of.map(|of| of.at)).collect())
+}
+
+/// What each page of a kind has, given what is stored beside the kind. Some of it comes with Factkeep.
+#[must_use]
+pub fn has_of_kind(kind: &Key, stored: Vec<Property>) -> Vec<Property> {
+    match standard().iter().find(|one| one.key == *kind) {
+        Some(standard) => with_standard(standard, &stored),
+        None => stored,
+    }
+}
+
 /// A page that gets other fields.
 struct Page {
     key: Key,
@@ -96,7 +115,7 @@ struct Page {
 }
 
 /// The text of a page. What is in the trash is nobody's page.
-fn text_of(fact: &Fact) -> Option<&str> {
+pub fn text_of(fact: &Fact) -> Option<&str> {
     // Most facts are no pages, and reading one whole costs more than this.
     fact.value
         .get("_artifact")?
@@ -205,10 +224,7 @@ impl<'a, S: Store> Kinds<'a, S> {
     /// What each page of this kind has. Read its views first.
     fn properties(&self, kind: &Key) -> Vec<Property> {
         let stored = self.collection(Some(kind)).map(|one| one.properties).unwrap_or_default();
-        match standard().iter().find(|one| one.key == *kind) {
-            Some(standard) => with_standard(standard, &stored),
-            None => stored,
-        }
+        has_of_kind(kind, stored)
     }
 
     /// The kind of each of these pages, given what each says itself.

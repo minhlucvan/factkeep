@@ -27,6 +27,7 @@ mod plugins;
 mod pushing;
 mod querying;
 mod reviewing;
+mod ruling;
 pub mod shapes;
 mod standing;
 mod steps;

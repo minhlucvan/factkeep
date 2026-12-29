@@ -24,6 +24,11 @@ A rule MUST do nothing until a person who may approve said yes to exactly this r
 - **WHEN** a rule names nothing that the kind has, a value that cannot be compared, or somebody who is no person and no agent
 - **THEN** it is refused with what is wrong
 
+#### Scenario: Two rules wait
+- **GIVEN** two sentences whose rules both wait
+- **WHEN** a person says yes to one of them
+- **THEN** only that one counts
+
 #### Scenario: What a rule names changes
 - **GIVEN** an approved rule that names Stock
 - **WHEN** somebody gives Stock another word in the pages or another type, changes or takes off one of its choices, or takes it off
@@ -44,7 +49,46 @@ For each case a rule SHALL act once, also with two runners and after a restart. 
 #### Scenario: A day comes
 - **GIVEN** a rule for a week before the next visit
 - **WHEN** that day comes, and the runner looks three times
-- **THEN** the person in Contact is told once
+- **THEN** the person in Contact is told once. If nobody stands there, whoever said yes is told
+
+#### Scenario: A day is near already
+- **GIVEN** the same rule
+- **WHEN** somebody writes a next visit that is in three days
+- **THEN** the person is told at once, and not again when something else on the page changes
+
+#### Scenario: Nobody wrote for a while
+- **GIVEN** a rule for pages in which nobody wrote for 30 days
+- **WHEN** 30 days are over
+- **THEN** it acts once, and again only after somebody wrote and 30 more days
+
+#### Scenario: A person approves a page
+- **GIVEN** a rule for approved pages
+- **WHEN** a person approves a page of the kind
+- **THEN** it acts once, and not for pages that were approved before
+
+#### Scenario: It is switched off for a while
+- **WHEN** a sentence is switched off, its case comes, and it is switched on again
+- **THEN** nothing happens for what came meanwhile
+
+#### Scenario: A kind with Factkeep
+- **GIVEN** a sentence that somebody added to Project
+- **WHEN** its case comes
+- **THEN** it acts as for any other kind
+
+### Requirement: A rule comes to an end
+A rule MUST NOT act on what the work on its own tasks changes. It SHALL stop after five of its tasks in a row were dropped, after 100 tasks on one day, and where tasks led to each other ten deep, and SHALL tell whoever said yes, once.
+
+#### Scenario: A value goes back and forth
+- **WHEN** a person writes a value ten times back and forth, and the work on one of the tasks does the same
+- **THEN** there are ten tasks for what the person wrote, and none for the work
+
+#### Scenario: Two rules feed each other
+- **WHEN** the work on the task of one rule sets off another one, and its work the first
+- **THEN** it ends by itself
+
+#### Scenario: A rule that goes wrong
+- **WHEN** five of its tasks in a row were dropped
+- **THEN** it makes no more, whoever said yes hears why, and a new yes begins anew
 
 ### Requirement: A rule has no more right than its person
 A rule SHALL stop when whoever approved it may no longer approve, and MUST NOT change a page.
@@ -52,3 +96,7 @@ A rule SHALL stop when whoever approved it may no longer approve, and MUST NOT c
 #### Scenario: The person left
 - **WHEN** they lose the right to approve
 - **THEN** the rule does nothing more, and the kind says why
+
+#### Scenario: A closed page
+- **WHEN** the case comes on a page that whoever said yes may not read
+- **THEN** nothing happens. If only the person whom it names may not read it, whoever said yes is told instead

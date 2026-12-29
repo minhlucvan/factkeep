@@ -15,6 +15,10 @@
 - **What it makes says why:** the kind, the sentence and the version of the page. The words of the page stand beside the task as data and never as an order.
 - **Rights:** it acts with the right of whoever said yes, and stops when they may no longer approve, as a mandate does.
 
-**What counts:** a sentence that is on, whose rule is the same in the newest version and in the newest version that a person approved. Switching off works at once. Changing words or a rule stops it until the next yes.
+**Where the yes stands:** in the marks of the rule (`Mark.yes`), with the version of the kind that the person read. A yes to the whole page of the kind is none, because there can be two rules and one was read. A new place below `sys/` was not needed.
+
+**What it makes** is a task on the page, as `give-tasks-to-people` has them, asked for by whoever said yes. To tell someone is a task that only tells. It names no words of the page.
+
+**What counts:** a sentence that is on, whose rule is the same in the newest version and in the one that got its yes. Switching off works at once. Changing words or a rule stops it until the next yes.
 
 **Who makes the rule:** `kind.change` with `does` asks an agent of the space that is there for questions, as `question.ask` does. Its answer is `kind.change` with `rule`. If no agent is there, the sentence says `note`.

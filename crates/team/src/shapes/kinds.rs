@@ -2,6 +2,8 @@
 //!
 //! The examples in `kinds/examples.json` are read by a test, so they are always true.
 
+use std::collections::BTreeMap;
+
 use factkeep_contract::{
     Author, Choice, FactId, FieldKind, Key, KindRule, Sentence, Timestamp, Value, Version,
 };
@@ -25,7 +27,7 @@ pub struct KindList {
 pub struct KindShown {
     /// Its page, such as `types/variety`.
     pub key: Key,
-    /// The version of that page. A kind with Factkeep that nobody changed has none, and its page can be opened all the
+    /// The version of that page. A kind with Factkeep that nobody changed has none, and the app opens its page all the
     /// same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<Version>,
@@ -254,6 +256,19 @@ pub struct ApproveRule {
     pub saw: Version,
     /// The id of the sentence.
     pub id: String,
+}
+
+/// What the rules of kinds did.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct KindsActed {
+    /// The tasks that they made, and those that tell someone.
+    pub made: Vec<Key>,
+    /// The tasks that say why a rule stopped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped: Vec<Key>,
+    /// Why a rule with a yes does nothing now, by the kind and the id of its sentence.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub quiet: BTreeMap<String, String>,
 }
 
 /// Takes a ready-made set: each of its kinds that is not there yet. Needs `work`.
