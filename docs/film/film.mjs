@@ -177,8 +177,8 @@ fs.writeFileSync(work + '/list.txt', text);
 const film = `${work}/${name}.mp4`, gif = `${to}/${name}.gif`, still = `${to}/${name}.png`, ff = (...a) => execFileSync('ffmpeg', ['-y', '-v', 'error', ...a]), size = f => fs.statSync(f).size;
 ff('-f', 'concat', '-safe', '0', '-i', work + '/list.txt', '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv444p', '-c:v', 'libx264', '-qp', '0', '-preset', 'veryfast', '-an', '-t', (at(end) - start).toFixed(2), film);
 // Nothing is lost before this step: each picture that differs a little from the one before makes the GIF larger.
-// As good as it can be below the limit: first fewer colours, then fewer pictures a second.
-for (const [fps, colours] of [[15, 128], [12, 128], [12, 80], [10, 64], [8, 48]]) {
+// As good as it can be below the limit: first fewer pictures a second, then fewer colours, because a thin line or a small dot loses its colour first.
+for (const [fps, colours] of [[15, 128], [12, 128], [10, 128], [10, 112], [10, 80], [8, 48]]) {
   ff('-i', film, '-vf', `fps=${fps},scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colours}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`, gif);
   log(id, `${fps} pictures a second, ${colours} colours: ${(size(gif) / 1e6).toFixed(2)} MB`); if (size(gif) <= MOST) break;
 }

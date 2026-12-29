@@ -11,7 +11,8 @@
 #file.on{opacity:1;transform:none}#file b{display:block;font-size:18px;padding:11px 16px;border-bottom:1px solid var(--line)}#file pre{margin:0;padding:13px 16px 16px;font:22px/1.65 ui-monospace,Menlo,monospace}#file mark{background:#fbe9a9;border-radius:4px;padding:1px 5px}
 #side{position:absolute;display:none;overflow:hidden;background:#fff;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 18px 50px #23211e1f;font-size:15px;line-height:21.6px}#side b{display:block;padding:11px 14px 9px;border-bottom:1px solid var(--line);margin-bottom:7px;font-size:15px}
 #side p{margin:0;padding:0 8px 0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .5s}#side p.dir{font-weight:600}#side p.new{background:#fbe9a9}#side p i{font-style:normal;color:var(--soft);font-weight:400;float:right}
-.two #file{margin-left:-306px;width:880px}.dark #side{background:#191918}.dark #side p.new{background:#5d4a12}
+#win,#side{transition:opacity .4s,transform .5s cubic-bezier(.4,0,.2,1)}.only #win,.beside #win{opacity:0}.only #side{transform:translateX(482px)}
+.two #file{margin-left:-306px;width:880px}.beside #file{margin-left:-332px;width:948px;top:20px}.dark #side{background:#191918}.dark #side p.new{background:#5d4a12}
 #cur{position:absolute;z-index:40;width:28px;height:28px;pointer-events:none;filter:drop-shadow(0 2px 3px #0005);opacity:0;transition:opacity .25s}
 #rip{position:absolute;z-index:39;width:46px;height:46px;border-radius:50%;background:#1f5fbf55;opacity:0;pointer-events:none}
 #key{position:absolute;z-index:41;left:50%;translate:-50%;padding:9px 20px;border-radius:12px;background:#23211ee6;color:#fff;font-size:24px;font-weight:600;opacity:0;transition:opacity .15s}
@@ -28,7 +29,9 @@ const dot=document.body.appendChild(document.createElement('div'));dot.style.css
 const $=i=>document.getElementById(i);let cx=640,cy=360,rest;
 function lay({x,y,w,h,scale,cap,size}){Object.assign($('win').style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});Object.assign($('app').style,{width:w/scale+'px',height:h/scale+'px',transform:`scale(${scale})`});$('cap').style.height=cap+'px';$('cap').style.fontSize=size+'px';$('key').style.bottom=cap+26+'px'}
 /** The folder on the disk, as the film reads it: `rows` have a depth, a name, and what stands at the right. */
-function side(at,name,rows){const s=$('side');document.body.className='two';Object.assign(s.style,{display:'block',left:at.x+'px',top:at.y+'px',width:at.w+'px',height:at.h+'px'});const b=document.createElement('b');b.textContent=name;s.replaceChildren(b,...rows.map(r=>{const p=document.createElement('p');p.style.paddingLeft=14+r.depth*17+'px';p.className=(r.dir?'dir ':'')+(r.lit?'new':'');const i=document.createElement('i');i.textContent=r.more??'';p.append(i,r.name);return p}))}
+function side(at,name,rows){const s=$('side');document.body.classList.add('two');Object.assign(s.style,{display:'block',left:at.x+'px',top:at.y+'px',width:at.w+'px',height:at.h+'px'});const b=document.createElement('b');b.textContent=name;s.replaceChildren(b,...rows.map(r=>{const p=document.createElement('p');p.style.paddingLeft=14+r.depth*17+'px';p.className=(r.dir?'dir ':'')+(r.lit?'new':'');const i=document.createElement('i');i.textContent=r.more??'';p.append(i,r.name);return p}))}
+/** What is there beside the app: `only` the folder, in the middle, or the folder and room `beside` it. With nothing the app comes in. */
+function stands(how){document.body.classList.remove('only','beside');if(how)document.body.classList.add(how)}
 const near=(k,tx,ty)=>$('near').style.transform=k===1?'none':`translate(${tx}px,${ty}px) scale(${k})`;
 const cap=t=>{const s=$('cap').firstElementChild;s.style.opacity=0;setTimeout(()=>{s.textContent=t;s.style.opacity=1},160)};
 /** The words before and after a story. Both begin and end as the empty ground, so the picture goes round without a jump. */

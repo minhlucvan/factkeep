@@ -31,11 +31,13 @@ const COST = 'notes/prices/what-a-sensor-costs-us', QUAY = 'notes/customers/nort
 const LOOK = 'factkeep folder look .';
 const look = (world, lines = 7) => world.run(LOOK.split(' ').slice(1), undefined, { FACTKEEP_AGENT: 'agents/admin' }).split('\n').slice(0, lines).join('\n').replaceAll('`', '');
 const agentSees = (o, text) => o.st('file', 'The window of your agent', text);
-/** A person gives a task in the window for it. */
-async function gives(o, words, agent) {
-  await o.press({ css: 'button', has: 'New task' }, 200); await o.type(words, 18); await o.press({ css: '[role=dialog] button', has: 'Whoever fits' }, 200);
-  await o.press({ css: '[role=menuitem],[role=menuitemradio],[role=option]', has: agent }, 200); await o.still(); await o.press('Give it', 250);
+/** A person opens the window for a new task, and picks who does it. */
+async function asks(o, agent) {
+  await o.press({ css: 'button', has: 'New task' }, 200); await o.press({ css: '[role=dialog] button', has: 'Whoever fits' }, 200);
+  await o.press({ css: '[role=menuitem],[role=menuitemradio],[role=option]', has: agent }, 200);
 }
+/** They say what they want, and give it. */
+async function says(o, words) { await o.press({ css: '[role=dialog] textarea' }, 100); await o.type(words, 22); await o.w(300); await o.still(); await o.press('Give it', 250); }
 const BUYER = `# buyer
 
 ## Role
@@ -61,22 +63,25 @@ async function costs(world, title, was, now, wasAll, nowAll) {
 /** `first` is the job, `who` is what a person says, and `last` is the result. `needs` are the addresses that the program must have. */
 export const flows = [
   { id: 'main', isBare: true, most: 3e6, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Your folder of notes,<br>looked after by agents.', who: 'Also if it is an Obsidian vault.', last: 'Your files stay yours.', note: NOTE,
-    see: 'A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.',
-    before: async o => { await o.folder(); await o.open('/today'); },
+    see: 'A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links, and a graph shows how they belong together. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.',
+    before: async o => { await o.folder(); await o.st('stands', 'only'); await o.open('/today'); },
     beats: [
-      { seconds: 3, words: 'Your agent looks at your folder.',
+      { seconds: 1.4, words: 'A folder of notes on your computer.', play: async o => { await o.w(900); await o.still(); } },
+      { seconds: 2.8, words: 'Your agent looks at your folder.',
         play: async o => {
-          await agentSees(o, '$ ' + LOOK); await o.w(700); await agentSees(o, `$ ${LOOK}\n${look(o.world)}\n…`); await o.w(1200); await o.still(); } },
+          await o.st('stands', 'beside'); await o.w(450); await agentSees(o, '$ ' + LOOK); await o.w(700); await agentSees(o, `$ ${LOOK}\n${look(o.world)}\n…`); await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You say what may come in.',
-        before: async o => { await o.st('file'); o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
-        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
+        before: async o => { o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
+        play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.6, words: 'Each note is a page, and the links work.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/notes/customers/north-quay-marina'); await o.see('Ruth Ellery'); },
-        play: async o => { await o.w(800); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); await o.w(900); } },
-      { seconds: 4, words: '“Sort my inbox notes and link them.”',
-        before: async o => { await o.world.yes(CELLS); await o.open('/tasks?view=board'); await o.see('New task'); },
-        play: async o => { await gives(o, 'Sort my inbox notes and link them.', 'keeper'); } },
-      { seconds: 3.4, words: 'The notes find their place. So do the files.',
+        play: async o => { await o.w(800); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); await o.w(700); } },
+      { seconds: 2, words: 'And this is how they belong together.',
+        before: async o => { await o.open('/graph'); await o.see(' things, '); await o.W(1200); }, play: async o => { await o.w(1500); await o.still(); } },
+      { seconds: 2.8, words: '“Sort my inbox notes and link them.”',
+        before: async o => { await o.world.yes(CELLS); await o.open('/today'); await asks(o, 'keeper'); },
+        play: async o => { await says(o, 'Sort my inbox notes and link them.'); } },
+      { seconds: 3, words: 'The notes find their place. So do the files.',
         before: async o => { await files(o.world); await o.open('/pages/notes/products/bilge-sensor'); await o.see('New:'); },
         play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1700); await o.still(); } },
       { seconds: 4, words: 'What changed waits for your yes.',
@@ -106,15 +111,15 @@ export const flows = [
 
   { id: 'vault', isBare: true, side: ['Customers', 'Inbox', 'Suppliers'], first: 'Bring your vault in.', who: 'You paste one line into your agent.', last: 'Your notes are pages.<br>Your files stay where they are.', note: NOTE,
     see: 'An agent lists what is in a folder of 34 notes and suggests what comes in. A person says yes, and each note is a page.',
-    before: async o => { await o.folder(); await o.open('/today'); },
+    before: async o => { await o.folder(); await o.st('stands', 'beside'); await o.open('/today'); },
     beats: [
       { seconds: 3.6, words: 'You paste one line. Your agent looks.',
         play: async o => {
           const { text } = await o.world.ask('ana', '/v1/start-text?agent=agents/admin'), line = text.split('. ')[0] + '. …';
           await agentSees(o, '> ' + line); await o.w(1300); await agentSees(o, `> ${line}\n\n$ ${LOOK}\n${look(o.world, 5)}\n…`); await o.w(1500); await o.still(); } },
       { seconds: 3, words: 'You read what may come in, and say yes.',
-        before: async o => { await o.st('file'); o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
-        play: async o => { await o.w(1200); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
+        before: async o => { o.world.suggest(); await o.open('/w/sys/folders/fernhill'); await o.see('fernhill'); },
+        play: async o => { await o.st('file'); await o.st('stands'); await o.w(1500); await o.still(); await o.press({ css: 'main button', has: 'Yes' }, 400); } },
       { seconds: 3.4, words: 'Each note is a page, with its links.', face: true,
         before: async o => { await o.until('the yes counts', async () => (await o.world.ask('ana', '/v1/beginning')).folders[0].approved); o.world.sync(); await o.open('/pages/' + QUAY); await o.see('Ruth Ellery'); },
         play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main .men', has: 'Offer for North Quay' }, 300); await o.see('4,140'); } },
@@ -122,9 +127,9 @@ export const flows = [
 
   { id: 'inbox', side: ['Customers', 'Inbox', 'Suppliers'], first: 'Keep it in order.', who: 'You say: “Sort my inbox notes and link them to what we have.”', last: 'Your inbox is empty.', note: NOTE,
     see: 'Five loose notes lie in the inbox. An agent moves each to its place and links it, and the files in the folder move too.',
-    before: async o => { await o.world.yes(CELLS); await o.folder(); await o.open('/tasks?view=board'); await o.see('New task'); },
+    before: async o => { await o.world.yes(CELLS); await o.folder(); await o.open('/today'); await asks(o, 'keeper'); },
     beats: [
-      { seconds: 4.4, words: 'Five loose notes, and one sentence.', play: async o => { await gives(o, 'Sort my inbox notes and link them to what we have.', 'keeper'); } },
+      { seconds: 3.4, words: 'Five loose notes, and one sentence.', play: async o => { await says(o, 'Sort my inbox notes and link them to what we have.'); } },
       { seconds: 3.4, words: 'Each note finds its place. So does its file.', face: true,
         before: async o => { await files(o.world); await o.open('/pages/notes/customers/gull-point-sailing-school'); await o.see('New:'); },
         play: async o => { await o.w(500); o.world.sync(); await o.folder(...FILED.map(([name]) => name), 'Products', 'Meetings'); await o.w(1400); await o.still(); } },
@@ -157,8 +162,8 @@ export const flows = [
         before: async o => { await o.st('file'); o.world.sync(); await o.open('/pages/' + COST); await o.see('36.90'); },
         play: async o => { await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You ask an agent for the new text.',
-        before: async o => { await o.open('/tasks?view=board'); await o.see('New task'); },
-        play: async o => { await gives(o, 'Bring our costs up to date.', 'keeper'); } },
+        before: async o => { await o.open('/today'); await asks(o, 'keeper'); },
+        play: async o => { await says(o, 'Bring our costs up to date.'); } },
       { seconds: 3.4, words: 'You read it, and approve it.',
         before: async o => { await costs(o.world, null, '11.40', '13.20', '36.90', '38.70'); await o.open('/today'); await o.see('What a sensor costs us', 'main'); },
         play: async o => {

@@ -6,7 +6,7 @@ One film for each job in the README. Each has the job as its title, the sentence
 
 | Film | What a person says | What is seen | State |
 | --- | --- | --- | --- |
-| main | "Sort my inbox notes and link them." | The folder beside the app. An agent looks at it, the person says what comes in, notes are pages with links, the inbox is filed and the files move, a new price waits for a yes | Written |
+| main | "Sort my inbox notes and link them." | The folder alone. An agent looks at it, the app comes in beside it, the person says what comes in, notes are pages with links and stand in the graph, the inbox is filed and the files move, a new price waits for a yes | Written |
 | process | "Start release 15." | The page "How we release", three steps by agents, the person signs | Written |
 | vault | Pastes one line into the agent | What would come in, the yes, the pages | Written |
 | inbox | "Sort my inbox notes and link them to what we have." | Five notes find their place, in the app and in the folder | Written |

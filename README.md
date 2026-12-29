@@ -8,7 +8,7 @@ Point Factkeep at a folder or an Obsidian vault. Agents file, link and update it
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/main-dark.png">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/main.png">
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/main-dark.gif">
-  <img src="docs/pictures/main.gif" alt="A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.">
+  <img src="docs/pictures/main.gif" alt="A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links, and a graph shows how they belong together. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.">
 </picture>
 
 *Fernhill, the company in all pictures, is invented. The program is real, and a script plays the agents.*
