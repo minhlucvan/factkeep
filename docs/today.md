@@ -37,6 +37,7 @@ You can also say yes on the page itself, in the box above its text. If something
 
 Below what waits stand a few quiet lines. They ask for nothing, and the number beside **Today** does not count them.
 
+- **"This value changed after a yes, and nobody approved the new one"** stands first, with the approved number and the new one. A value alone asks nobody, and agents work with the new number. Open it to say yes or no. To be asked about such values, write a [mandate](mandates.md): what it leaves to you waits for you.
 - **"2 pages that you approved are out of date"** names pages that rest on something that changed since. Open one to see what: [What is out of date says so](out-of-date.md). In a space that is too large for one [graph](find.md#the-graph) this line is missing.
 - **"You changed … which you had approved, and nobody approved the new version."** Say yes on the page if it should count.
 

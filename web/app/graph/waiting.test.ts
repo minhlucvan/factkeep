@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 
 import type { Graph, GraphThing, Today } from "../../client/shapes.ts";
 import { build } from "../drawing/index.ts";
-import { waitsForMe } from "../waits.ts";
+import { overYes, waitsForMe, withToday } from "../waits.ts";
 import { choose, countOf, FIRST } from "./choosing.ts";
-import { waitsIn, withToday } from "./waiting.ts";
-import { firstWords, heldWords, stateWords, sumWords, viewWords } from "./words.ts";
+import { waitsIn } from "./waiting.ts";
+import { belowName, firstWords, heldWords, stateWords, sumWords, viewWords } from "./words.ts";
 
 const thing = (key: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title: key, kind: "page", place: "varieties", standing: "waits", version: 2, ...more });
 const few = (...keys: string[]) => ({ list: keys.map((key) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at: "2026-12-29T04:00:00Z" })), total: keys.length, complete: true });
@@ -71,4 +71,22 @@ test("a page is called by its title and a person by their name", () => {
   const prices = graph(thing("prices/blue-lake", { kind: "value", title: "blue-lake", standing: "nobody" }), thing("prices/chioggia", { kind: "value", title: "chioggia" }));
   const waits = day({ stopped: { ...few("prices/chioggia"), list: [{ key: "prices/chioggia", title: "What a kilo of Chioggia costs us" }] } });
   expect(build(withToday(prices, waits, true), []).things.map(({ title }) => title)).toEqual(["Blue lake", "What a kilo of Chioggia costs us"]);
+});
+
+/// Scenario: web-frame: A value changed after a yes
+/// Scenario: web-graph: A value that nobody is asked about
+test("a value that somebody changed after a yes waits in neither, and both show it with what was approved", () => {
+  const value = (key: string, more: Partial<GraphThing> = {}) => thing(key, { kind: "value", title: key.split("/")[1]!, value: "88", waits_value: "61", ...more });
+  const garden = graph(value("seeds/germination"), value("seeds/stopped"), value("seeds/later"), value("seeds/new", { standing: "nobody", value: "3", waits_value: undefined }), thing("beds/plan"));
+  const now = day({ yes: few(), stopped: few("seeds/stopped"), aside: [{ key: "seeds/later", version: 2, title: "later", until: "2027-01-04" }] });
+  expect(overYes(garden, now, true)).toEqual([{ key: "seeds/germination", was: "88", now: "61" }]);
+  expect(overYes(garden, now, false)).toEqual([]);
+  expect(overYes(garden, undefined, true)).toEqual([]);
+  const { things } = build(withToday(garden, now, true), []);
+  const [germination] = things;
+  expect(countOf(things, FIRST, "waits", waitsIn(now, true))).toBe(1);
+  expect(belowName(germination!, true)).toBe("88, 61 is not approved");
+  // It is found among what is not approved, and not only by its colour.
+  expect([...choose(things, FIRST, "none").shown].map(({ key }) => key)).toEqual(["seeds/germination", "seeds/later", "seeds/new", "beds/plan"]);
+  expect(viewWords("none", true)).toBe("Not approved yet");
 });

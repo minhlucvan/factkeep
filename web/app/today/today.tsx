@@ -18,7 +18,7 @@ import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, w
 import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, oldPages, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
-import { asksOf, needed } from "../waits.ts";
+import { asksOf, needed, overYes } from "../waits.ts";
 import { useRowOf } from "./thing.ts";
 import "./today.css";
 
@@ -46,9 +46,11 @@ export function Today({ query }: { query: URLSearchParams }) {
   const { value: doubts, why: whyNoDoubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
   const again = doubtsBeside(doubts?.doubted ?? [], things);
   const { value: inbox, why: whyNoInbox } = useAnswer<Undecided>(decides ? INBOX : null);
-  const values = valuesBeside(inbox ?? {}, again, things);
-  const isKnown = !decides || ((inbox !== undefined || whyNoInbox !== undefined) && (doubts !== undefined || whyNoDoubts !== undefined));
-  const top = topOf({ all, doubts: again.length, tips: values.tips, isKnown });
+  const { value: graph, why: whyNoGraph } = useAnswer<Graph>(decides ? graphOf() : null);
+  const changed = graph && value ? overYes(graph, value, decides) : [];
+  const values = valuesBeside(inbox ?? {}, again, things, changed);
+  const isKnown = !decides || ((inbox !== undefined || whyNoInbox !== undefined) && (doubts !== undefined || whyNoDoubts !== undefined) && (graph !== undefined || whyNoGraph !== undefined));
+  const top = topOf({ all, doubts: again.length, tips: values.tips, changed: changed.length, isKnown });
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
   if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
@@ -66,7 +68,8 @@ export function Today({ query }: { query: URLSearchParams }) {
             ) : (
               <Waits things={things} total={total} all={all} decides={decides} day={value} />
             )}
-            {isReady && decides && <OutOfDate />}
+            {isReady && changed.length > 0 && <Changed all={changed} />}
+            {isReady && graph && <OutOfDate graph={graph} />}
             {isReady && again.length > 0 && <LookAgain all={again} />}
             {isReady && values.total > 0 && <NewValues {...values} />}
             {isReady && values.tips > 0 && <NewTips />}
@@ -243,12 +246,20 @@ function LookAgain({ all }: { all: readonly Doubt[] }) {
   );
 }
 
+/** The values that somebody changed after a yes. By the rule of what waits nobody is asked about a value alone, but this line
+ * comes first, so that no new number stands in the place of an approved one unseen. */
+function Changed({ all }: { all: readonly { key: string; was: string; now: string }[] }) {
+  const called = useNames(all.map(({ key }) => key));
+  const says = all.length === 1 ? "This value changed after a yes, and nobody approved the new one" : `${all.length.toLocaleString("en-GB")} values changed after a yes, and nobody approved the new ones`;
+  return <Quiet says={says} list={all.map(({ key, was, now }) => ({ key, name: called(key), more: `${shortly(was)} → ${shortly(now)}`, about: wayName(key), to: `/w/${key}` }))} />;
+}
+const shortly = (value: string): string => ([...value].length > 24 ? `${[...value].slice(0, 24).join("")}…` : value);
+
 /** The pages that this person approved and that rest on something newer now. Nothing waits for them, so they are one quiet
  * line. If a space is too large for its graph, the server names none, and nothing stands here. */
-function OutOfDate() {
+function OutOfDate({ graph }: { graph: Graph }) {
   const { me } = useSpace();
-  const { value } = useAnswer<Graph>(graphOf());
-  const list = value ? oldPages(value, me.name) : [];
+  const list = oldPages(graph, me.name);
   if (!list.length) return null;
   return <Quiet says={list.length === 1 ? "A page that you approved is out of date" : `${list.length.toLocaleString("en-GB")} pages that you approved are out of date`} list={list.map(({ key, title }) => ({ key, name: title, to: pageAddress(key) }))} />;
 }
@@ -264,14 +275,17 @@ function NewValues({ list, total }: { list: readonly { key: string }[]; total: n
 }
 
 /** One line that asks for nothing, with the names in it or behind a press. */
-function Quiet({ says, list, total = list.length }: { says: string; list: readonly { key: string; name: string; about?: string; to: string }[]; total?: number }) {
+function Quiet({ says, list, total = list.length }: { says: string; list: readonly { key: string; name: string; more?: string; about?: string; to: string }[]; total?: number }) {
   const { link } = useGoing();
-  const way = ({ name, about, to }: (typeof list)[number]) => {
+  const way = ({ name, more, about, to }: (typeof list)[number]) => {
     const { href, onOpen } = link(to);
     return (
-      <a href={href} title={about} onClick={onOpen}>
-        <bdi>{name}</bdi>
-      </a>
+      <>
+        <a href={href} title={about} onClick={onOpen}>
+          <bdi>{name}</bdi>
+        </a>
+        {more && <bdi>{` ${more}`}</bdi>}
+      </>
     );
   };
   if (total <= IN_LINE)

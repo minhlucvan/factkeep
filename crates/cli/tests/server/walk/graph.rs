@@ -21,7 +21,8 @@ fn page(title: &str, icon: &str, words: &str) -> Value {
 }
 
 /// `plan` rests on a number that Ana approved, `order` rests on `plan`, and an agent wrote another number after that.
-fn a_garden() -> Tab {
+/// With the key of that agent.
+fn a_garden() -> (Tab, String) {
     let (tab, address) = Tab::in_a_new_space("Garden");
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
     let ana = tab.key.clone();
@@ -36,7 +37,7 @@ fn a_garden() -> Tab {
     write(&tab, &ana, "beds/tools", None, &page("Tools", "box", "A spade."), &json!([]));
     write(&tab, &ana, "beds/alone", None, &page("Alone", "sun", "Nothing leads here."), &json!([]));
     write(&tab, &writer, "seeds/germination", Some(1), &json!(61), &json!([]));
-    tab
+    (tab, writer)
 }
 
 /// Scenario: web-graph: Opening the graph
@@ -46,7 +47,7 @@ fn a_garden() -> Tab {
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_goes_through_the_graph_with_keys_only() {
-    let mut tab = a_garden();
+    let (mut tab, _) = a_garden();
     tab.go("/today", "document.querySelector('#side a[href$=\"/graph\"]')");
     let loaded = "performance.getEntriesByType('resource').some(({ name }) => name.includes('/graph-'))";
     assert_eq!(tab.run(loaded), false, "it comes only when somebody opens it");
@@ -85,31 +86,44 @@ fn a_person_goes_through_the_graph_with_keys_only() {
 
 /// Scenario: web-graph: What waits and what is out of date
 /// Scenario: web-graph: The graph and Today say the same
+/// Scenario: web-graph: A value that nobody is asked about
 /// Scenario: web-graph: What a value that waits has done already
 /// Scenario: web-graph: Yes to a value
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_says_yes_to_a_value_in_the_graph() {
-    let mut tab = a_garden();
+    let (mut tab, writer) = a_garden();
+    // A page that somebody changes after a yes is asked about, and a value alone is not. Both are told.
+    tab.post("/v1/team/review", &json!({"key": "beds/tools", "saw": 1, "act": "approve"}));
+    write(&tab, &writer, "beds/tools", Some(1), &page("Tools", "box", "A spade and a rake."), &json!([]));
     tab.go("/today", "document.querySelector('.today h2')?.textContent === '1 thing waits for you'");
+    tab.until("document.querySelector('.own-changes')?.textContent === 'This value changed after a yes, and nobody approved the new one: Germination 88 → 61'");
     tab.go("/graph", ALL);
-    // Both views have what the one of before had: one that waits, and two that are out of date.
     tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Out of date 2')");
     tab.run("[...document.querySelectorAll('.graph-views button')].find((it) => it.textContent === 'Waits for you 1').click()");
+    tab.until(&format!("{CHOSEN} === 'Tools' && {PANEL}.includes('Waits for you')"));
+    tab.run("document.querySelector('.graph-panel .closes').click()");
+    tab.run("[...document.querySelectorAll('.graph-views button')].find((it) => it.textContent.startsWith('Not approved yet')).click()");
+    tab.browser.press(&["/"]);
+    tab.browser.write("germination");
+    tab.until("document.querySelectorAll('.graph-hits button').length === 1");
+    tab.browser.press(&["Enter"]);
     tab.until("[...document.querySelectorAll('.graph-acts button')].some((it) => it.textContent === 'Yes, take 61')");
     let says = tab.run(PANEL).as_str().unwrap().to_owned();
-    for wanted in ["Waits for you", "88", "These rest on the version before", "Order", "Plan"] {
+    assert!(!says.contains("Waits for you"), "Today does not ask about it: {says}");
+    for wanted in ["Nobody approved this version", "88", "These rest on the version before", "Order", "Plan"]
+    {
         assert!(says.contains(wanted), "{wanted} is not in {says}");
     }
     can_be_read(&mut tab);
 
     tab.run("[...document.querySelectorAll('.graph-acts button')].find((it) => it.textContent === 'Yes, take 61').click()");
-    tab.until(&format!("{PANEL}.includes('Approved') && !{PANEL}.includes('Waits for you')"));
+    tab.until(&format!("{PANEL}.includes('Approved') && !{PANEL}.includes('Nobody approved')"));
     let held = tab.get("/v1/graph");
     let things = held["things"].as_array().unwrap();
     let value = things.iter().find(|one| one["key"] == "seeds/germination").unwrap();
     assert_eq!((&value["standing"], &value["value"]), (&json!("approved"), &json!("61")));
-    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Waits for you 0')");
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Waits for you 1')");
     // The yes changed nothing for what rests on it.
     tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Out of date 2')");
     tab.ends_clean();
@@ -119,9 +133,9 @@ fn a_person_says_yes_to_a_value_in_the_graph() {
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
-    let mut tab = a_garden();
+    let (mut tab, _) = a_garden();
     tab.go(
-        "/graph?view=waits&of=seeds/germination",
+        "/graph?view=none&of=seeds/germination",
         &format!("{CHOSEN} && document.querySelectorAll('.graph-acts button').length === 3"),
     );
     // Whoever chooses a page has the keyboard in its part. The list of pages lies before that, and it can be long.

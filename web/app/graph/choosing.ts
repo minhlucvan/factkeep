@@ -1,7 +1,7 @@
 import { followsFrom, groupOf, isTie, isWho, needsLook, type ColorsBy, type Drawn, type LineKind, type Thing } from "../drawing/index.ts";
 
 export type Mode = "map" | "trace";
-export const VIEWS = { all: "Everything", waits: "Waits for you", old: "Out of date", none: "Nobody looked yet", alone: "Not connected" } as const;
+export const VIEWS = { all: "Everything", waits: "Waits for you", old: "Out of date", none: "Not approved yet", alone: "Not connected" } as const;
 export type ViewName = keyof typeof VIEWS;
 export type Beside = "value" | "task" | "who";
 
@@ -49,7 +49,7 @@ export function choose(things: readonly Thing[], wanted: Filters, view: ViewName
     // All that rests on it is out of date too, so it is here by itself.
     shown = only((one) => !!one.out_of_date);
   } else if (view === "none") {
-    shown = only(({ standing }) => standing === "nobody");
+    shown = only(({ standing, isApart }) => standing === "nobody" || !!isApart);
   } else if (view === "alone") {
     const tied = new Set(between(base).flatMap(({ from, to }) => [from, to]));
     shown = only((one) => !tied.has(one));

@@ -6,6 +6,7 @@ import { Drawing, isWho, trace, useLaid, type Board, type Laid, type Thing } fro
 import { SideButton, useIsBehind, Waiting } from "../frame/index.tsx";
 import { graphOf, placesIn, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { withToday } from "../waits.ts";
 import { many, placeName } from "../words.ts";
 import { addressTo, whereIn } from "./address.ts";
 import { Bar } from "./bar.tsx";
@@ -14,7 +15,7 @@ import { coveredBy, NARROW } from "./covering.ts";
 import { Panel } from "./panel.tsx";
 import { ShowBox } from "./show-box.tsx";
 import { maySayYes } from "./taking.ts";
-import { waitsIn, withToday } from "./waiting.ts";
+import { waitsIn } from "./waiting.ts";
 import { belowName, sumWords } from "./words.ts";
 import "./graph.css";
 

@@ -24,7 +24,7 @@ The app SHALL have a page "Graph", below "Today" in the list at the side, that d
 - **THEN** the page has this sign in the lists, in a trace, and on the map as soon as it is large enough there, in the colour that it would have as a dot
 
 ### Requirement: The graph shows what needs a look
-The graph SHALL have five views: everything, what waits for this person, what is out of date, what nobody looked at yet, and what is not connected. Each says how many things it has. For what waits, the graph and Today SHALL use the same words and show the same number.
+The graph SHALL have five views: everything, what waits for this person, what is out of date, what is not approved yet, and what is not connected. Each says how many things it has. For what waits, the graph and Today SHALL use the same words and show the same number.
 
 #### Scenario: What waits and what is out of date
 - **WHEN** a person who may say yes opens the view "Waits for you", and then "Out of date"
@@ -34,6 +34,11 @@ The graph SHALL have five views: everything, what waits for this person, what is
 - **GIVEN** a person who changed a page after their own yes, so that Today says that nothing waits, and an agent that asks them something
 - **WHEN** they look at the graph
 - **THEN** the page does not wait there and says that nobody approved this version, the number beside "Waits for you" is the one of Today, and the view says how much of it is in Today alone
+
+#### Scenario: A value that nobody is asked about
+- **GIVEN** a value that an agent changed after a yes, and about which Today asks nobody
+- **WHEN** a person looks at it in the graph
+- **THEN** it does not say that it waits for them. It stands in the view "Not approved yet" with the approved number and the new one, and a person who may approve can say yes or no there
 
 #### Scenario: Names and no addresses
 - **GIVEN** a page with a link to a supplier and with a person in its properties

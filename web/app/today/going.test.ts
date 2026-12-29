@@ -71,6 +71,8 @@ test("values that nobody decided on are counted without those that stand above",
   // Only the oldest are listed, and what an agent learned is new. It is told all the same, and is still no value.
   expect(valuesBeside({ person: { facts, facts_total: 30, tips_total: 2 } }, [], [])).toEqual({ list: facts, total: 28, tips: 2 });
   expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0, tips: 0 });
+  // One that had a yes before is told in another line, also if it is not among the oldest.
+  expect(valuesBeside({ person: { facts, facts_total: 30 } }, [], [], [{ key: "rent" }, { key: "newer" }])).toMatchObject({ list: facts.slice(0, 2), total: 28 });
 });
 
 test("after each answer the next one that is open comes, and then it is over", () => {
@@ -226,6 +228,7 @@ test("Today is calm only when it is known that nothing lies there", () => {
   expect(topOf(nothing)).toBe("calm");
   expect(topOf({ ...nothing, tips: 1 }), "a tip has its own line").toBe("quiet");
   expect(topOf({ ...nothing, doubts: 1 }), "a doubt has its own part").toBe("quiet");
+  expect(topOf({ ...nothing, changed: 1 }), "a value that changed after a yes has its own line").toBe("quiet");
   expect(topOf({ ...nothing, isKnown: false }), "a tip can still come").toBe("unknown");
   for (const more of [{}, { tips: 1 }, { doubts: 1 }, { isKnown: false }]) expect(topOf({ ...nothing, all: 2, ...more })).toBe("waits");
 });
