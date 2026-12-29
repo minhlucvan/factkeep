@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::actions::act;
-use crate::client::{Answer, Folder, Server};
+use crate::client::{Answer, Folder, Server, WAIT, until_ready};
 use crate::keys::origin;
 use crate::people::sign_in;
 use crate::reads::look;
@@ -70,7 +70,10 @@ impl World {
     }
 
     fn keep(&self, key: &str, keep: bool) {
-        self.app("/api/favourites/keep", &json!({"key": key, "keep": keep})).is(200);
+        // It looks for the page in the lists, and says so if they are behind. Nothing is kept then, so it can be asked
+        // again.
+        let ask = || self.app("/api/favourites/keep", &json!({"key": key, "keep": keep}));
+        until_ready(WAIT, "the favourites", ask).is(200);
     }
 
     fn kept(&self) -> Vec<String> {

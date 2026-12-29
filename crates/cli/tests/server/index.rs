@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -129,6 +129,32 @@ fn log(server: &Server) -> String {
     server.log.lock().unwrap().join("\n")
 }
 
+/// Sees whether an index is still being written, however long a busy computer takes for that.
+struct Goes {
+    files: [PathBuf; 2],
+    was: Vec<Option<(u64, SystemTime)>>,
+    since: Instant,
+}
+
+impl Goes {
+    fn new(folder: &Folder, space: &str) -> Self {
+        // A part is one transaction, and what it has so far stands in the log beside the file.
+        let files = ["index.db", "index.db-wal"].map(|name| file(folder, space).with_file_name(name));
+        Self { files, was: Vec::new(), since: Instant::now() }
+    }
+
+    /// Fails if nothing was written for a long time. What a server writes that failed once is no progress.
+    fn look(&mut self, server: &Server) {
+        let said = log(server);
+        let one = |path: &PathBuf| fs::metadata(path).ok().map(|it| (it.len(), it.modified().unwrap()));
+        let now: Vec<_> = self.files.iter().map(one).collect();
+        if now != self.was && !said.contains("the index cannot follow") {
+            (self.was, self.since) = (now, Instant::now());
+        }
+        assert!(self.since.elapsed() < WAIT, "nothing was written to the index for {WAIT:?}: {said}");
+    }
+}
+
 /// Scenario: saved-index: The server is killed while it builds
 /// Scenario: saved-index: A large space is built
 #[test]
@@ -142,9 +168,8 @@ fn a_building_that_was_stopped_goes_on() {
     forget(&folder, "acme");
 
     let (mut was, mut halves) = (0, 0);
-    let end = Instant::now() + WAIT;
+    // Each round takes in one part more, so it ends.
     loop {
-        assert!(Instant::now() < end, "it is never done");
         let server = folder.serve();
         // The first one who asks opens the space. A page opens and is saved, however far the lists are.
         ask(&server, &ana, "/v1/page?key=teas/p7").is(200);
@@ -173,13 +198,14 @@ fn a_building_that_was_stopped_goes_on() {
             }
         }
         // It is killed as soon as it is a little further.
+        let mut goes = Goes::new(&folder, "acme");
         let now = loop {
             let now = stands(&folder).unwrap_or((0, false));
             assert!(now.0 >= was, "it began anew: {now:?} after {was}");
             if now.0 > was || now.1 {
                 break now;
             }
-            assert!(Instant::now() < end, "it does not go on after {was}");
+            goes.look(&server);
             thread::sleep(Duration::from_millis(1));
         };
         let said = log(&server);
@@ -223,6 +249,11 @@ fn whoever_is_killed_again_and_again_says_the_same_as_a_new_one() {
                 });
             }
             thread::sleep(Duration::from_millis(250 + 70 * round));
+            // A busy computer has saved hardly anything by then, and nothing can get lost that is not there.
+            let end = Instant::now() + WAIT;
+            while saved.lock().unwrap().len() < 4 && Instant::now() < end {
+                thread::sleep(Duration::from_millis(1));
+            }
             server.child.kill().unwrap();
             stop.store(true, Ordering::SeqCst);
         });
@@ -300,7 +331,17 @@ fn without_room_for_the_index_the_rest_goes_on() {
     ask(&server, &ana, "/v1/page?key=teas/p7").is(200);
     drop(server);
     // With room again it needs nobody.
-    assert_eq!(soon(&folder.serve(), &ana, "/v1/find?words=leaf&limit=1")["total"], 1_001);
+    let server = folder.serve();
+    let mut goes = Goes::new(&folder, "acme");
+    let found = loop {
+        let found = ask(&server, &ana, "/v1/find?words=leaf&limit=1");
+        if !found.is_behind() {
+            break found;
+        }
+        goes.look(&server);
+        thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(found.is(200).json()["total"], 1_001);
 }
 
 /// Scenario: saved-index: Two spaces are mixed up
