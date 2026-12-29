@@ -86,8 +86,8 @@ fn small_changes_come_with_a_tick_each() {
     let says = tab.run(&format!("{row}.innerText")).as_str().unwrap().to_owned();
     assert!(says.contains("writer, in Assam, Oolong and Sencha"), "{says}");
     let day = tab.run("document.querySelector('#main').innerText").as_str().unwrap().to_owned();
-    // The handbook of the builder waits too.
-    assert!(day.contains("5 things wait for you"), "{day}");
+    // The handbook of the builder waits too, and the proposed page of the handbook.
+    assert!(day.contains("6 things wait for you"), "{day}");
     assert!(day.contains("writer wrote to you: \u{201c}@Ana is this the new harvest?\u{201d}"), "{day}");
 
     // Ana takes her task for this day, and puts it back.
@@ -433,8 +433,8 @@ fn today_and_the_journal_say_what_each_thing_is() {
     let heard = tab.browser.heard();
     for wanted in [
         "main \"\"",
-        "heading \"4 things wait for you\" level=2",
-        "region \"4 things wait for you\"",
+        "heading \"5 things wait for you\" level=2",
+        "region \"5 things wait for you\"",
         "list \"What waits for you\"",
         "link \"Go through them\"",
         "link \"Spring offer\"",
@@ -491,7 +491,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
-    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('4 things wait for you')"), true);
+    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('5 things wait for you')"), true);
 
     tab.go("/journal", &format!("{ROWS} > 5"));
     let heard = tab.browser.heard();
