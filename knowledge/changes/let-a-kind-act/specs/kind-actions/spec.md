@@ -113,7 +113,7 @@ A rule SHALL stop when whoever approved it may no longer approve, and MUST NOT c
 - **THEN** nothing happens. If only the person whom it names may not read it, whoever said yes is told instead
 
 ### Requirement: A yes belongs to the kind and not to its address
-A yes to a rule SHALL go along when a person gives its kind another address. A new kind at the address that was left MUST NOT have it.
+A yes to a rule SHALL go along when a person gives its kind another address. A new kind at the address that was left MUST NOT have it. If a move left a yes behind, the rule SHALL go on with what happens from then on, and MUST NOT act on the time in which it was silent. A move MUST NOT make a yes more than it was: person, date and approved version stay.
 
 #### Scenario: A kind gets another address
 - **GIVEN** an approved rule for a stock below 100
@@ -122,4 +122,22 @@ A yes to a rule SHALL go along when a person gives its kind another address. A n
 
 #### Scenario: A new kind stands at the old address
 - **WHEN** somebody makes a kind with the same sentence and the same rule at the address that was left
-- **THEN** that rule does nothing until a person says yes to it
+- **THEN** that rule does nothing until a person says yes to it, and that yes changes nothing for the kind that went away
+
+#### Scenario: A move by a version that took no yes along
+- **GIVEN** a kind that was moved with 0.2, and a stock that has fallen since
+- **WHEN** the newer version starts, and later another stock falls
+- **THEN** it makes a task for the second one and none for the first
+
+#### Scenario: A version that waits is moved
+- **GIVEN** a rule that was approved and then changed, and nobody approved the change
+- **WHEN** a person moves the kind
+- **THEN** the changed rule still waits, and the yes names the same person, date and version as before
+
+#### Scenario: An agent moves a kind
+- **WHEN** an agent gives a kind another address
+- **THEN** it is refused, and nothing moves
+
+#### Scenario: A kind goes where no kind can be
+- **WHEN** a person moves a kind with an approved rule to `notes/variety`
+- **THEN** the rule does nothing, the page says that its rules rest and why, and they go on when it comes back

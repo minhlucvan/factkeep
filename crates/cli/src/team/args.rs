@@ -1,8 +1,9 @@
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 use clap::Subcommand;
 use factkeep_app::{Place, Source};
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{CellAt, DocumentPart, Key, Version};
 
 use crate::args::{Dry, version};
 
@@ -816,6 +817,22 @@ pub enum ArtifactCommand {
         #[arg(long, value_name = "PATH")]
         into: Option<PathBuf>,
     },
+    /// Show what an artifact is and which parts it has, or read one part of it
+    #[command(after_help = "\
+Examples:
+  factkeep artifact read reports/weekly
+  factkeep artifact read reports/weekly 'lines 1-40'
+  factkeep artifact read sales/may 'May!A1:C20'
+The parts: `# Prices` for a heading, `lines 200-400`, `May!A1:C20` for cells, `paragraphs 1-20` or `slide 2`.")]
+    Read {
+        /// Its key, or its key and a version such as reports/weekly@2
+        key: Source,
+        /// The part, with the words that the list of parts shows. Without it, that list
+        part: Option<DocumentPart>,
+        /// The file, if the artifact is a folder
+        #[arg(long, value_name = "NAME")]
+        file: Option<String>,
+    },
     /// Write a file or a folder as an artifact
     #[command(after_help = "Example: factkeep artifact put reports/weekly weekly.md --saw 2")]
     Put {
@@ -833,10 +850,11 @@ pub enum ArtifactCommand {
         #[arg(long)]
         approve: bool,
     },
-    /// Change words of a page or a table without sending all of it. All edits are written, or none
-    #[command(
-        after_help = "Example: factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'"
-    )]
+    /// Change words or cells without sending all of it. All edits are written, or none
+    #[command(after_help = "\
+Examples:
+  factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'
+  factkeep artifact edit sales/may --saw 1 --cell 'May!B7' --value 443")]
     Edit {
         #[arg(value_parser = Key::parse)]
         key: Key,
@@ -849,7 +867,20 @@ pub enum ArtifactCommand {
         /// What stands there instead, or '' for nothing
         #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
         new: Vec<String>,
-        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        /// A cell of a workbook, such as May!B7. Give --cell and --value once for each
+        #[arg(long, value_name = "CELL")]
+        cell: Vec<CellAt>,
+        /// What the cell holds: a number, words, or '' for nothing. '"7"' is words too
+        #[arg(long, value_name = "VALUE", allow_hyphen_values = true)]
+        value: Vec<String>,
+        /// The file that all these edits are in, if the artifact is a folder
+        #[arg(long, value_name = "NAME", conflicts_with = "edits")]
+        file: Option<String>,
+        /// The slide that all these words are on, in a presentation
+        #[arg(long, value_name = "NUMBER", conflicts_with = "edits")]
+        slide: Option<NonZeroU32>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}, {"cell": "May!B7", "value": 443}], in a file or - for standard
+        /// input
         #[arg(long, value_name = "FILE")]
         edits: Option<PathBuf>,
         /// The task that you do this for, with the version of your claim

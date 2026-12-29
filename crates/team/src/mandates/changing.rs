@@ -105,6 +105,7 @@ impl<S: Store> Team<S> {
             used: Vec::new(),
             artifacts: vec![Made { key: key.clone(), saw: Some(newest.version), artifact: value }],
             edits: Vec::new(),
+            rests_on: std::collections::BTreeMap::new(),
             facts: Vec::new(),
             done: false,
             note: String::new(),

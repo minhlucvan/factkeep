@@ -549,6 +549,39 @@ fn a_kind_acts_after_a_yes() {
     assert_eq!(does(&kind(&all.server, &all.ana, "types/seed"))["last_task"], task["key"]);
 }
 
+/// Scenario: kind-actions: A kind gets another address
+/// Scenario: kind-actions: A kind goes where no kind can be
+#[test]
+fn a_page_says_that_the_rules_of_its_kind_rest() {
+    let all = World::new();
+    let say =
+        json!({"key": "types/seed", "saw": 1, "what": {"does": "When germination is low, test it again"}});
+    let now = all.done(&all.ana, "kind.change", &say)["kind"].clone();
+    let id = now["does"][0]["id"].clone();
+    let when = json!({"becomes": {"property": "g", "test": "under", "value": "60"}});
+    let rule = json!({"when": when, "then": {"task": {"words": "Test it again"}}});
+    let rule = json!({"key": "types/seed", "saw": now["saw"], "what": {"rule": {"id": id, "rule": rule}}});
+    let now = all.done(&all.agent, "kind.change", &rule)["kind"].clone();
+    let go = |from: &str, to: &str| all.done(&all.ana, "place.move", &json!({"key": from, "to": to}));
+    let rests = |at: &str| {
+        look(&all.server, &all.ana, &format!("page?key={at}")).is(200).json()["text"]["rules_rest"].clone()
+    };
+    // Nobody said yes, so nothing rests.
+    go("types/seed", "notes/seed");
+    assert_eq!(rests("notes/seed"), Value::Null);
+    go("notes/seed", "types/seed");
+    all.done(&all.ana, "kind.approve_rule", &json!({"key": "types/seed", "saw": now["saw"], "id": id}));
+    assert_eq!(rests("types/seed"), Value::Null);
+    go("types/seed", "types/bean");
+    assert_eq!(kind(&all.server, &all.ana, "types/bean")["does"][0]["stands"], "counts");
+    assert_eq!(rests("types/bean"), Value::Null);
+    go("types/bean", "notes/seed");
+    assert_eq!(rests("notes/seed"), true);
+    go("notes/seed", "types/seed");
+    assert_eq!(rests("types/seed"), Value::Null);
+    assert_eq!(kind(&all.server, &all.ana, "types/seed")["does"][0]["stands"], "counts");
+}
+
 /// Scenario: page-kinds: A set is taken and put back
 /// Scenario: page-kinds: A new variety
 #[test]

@@ -583,6 +583,7 @@ dependencies = [
  "factkeep-contract",
  "factkeep-core",
  "factkeep-example",
+ "factkeep-office",
  "factkeep-store-memory",
  "pollster",
  "rustix",

@@ -169,7 +169,7 @@ fn an_unchanged_artifact_moves_meanwhile() {
 #[test]
 fn an_edit_never_goes_over_a_newer_version() {
     let edit = |old: &str, new: &str| {
-        let edits = vec![Edit { old: old.into(), new: new.into() }];
+        let edits = vec![Edit { old: old.into(), new: new.into() }.into()];
         Push { edits: vec![EditedPage { key: key("report"), saw: Version(1), edits }], ..nothing(None) }
     };
     at_every_call(

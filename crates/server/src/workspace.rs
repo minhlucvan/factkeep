@@ -77,6 +77,7 @@ impl Workspace {
         let files = Arc::new(files);
         let kept = Arc::clone(&files);
         let small = Arc::clone(&files);
+        let whole = Arc::clone(&files);
         let made = Arc::clone(&files);
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (keys, space) = (Arc::clone(keys), name.clone());
@@ -84,6 +85,7 @@ impl Workspace {
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |_, value| all_here(&kept, value))
             .with_reader(move |sha256| small.small(sha256))
+            .with_opener(move |sha256| whole.whole(sha256))
             .with_keeper(move |mut bytes| {
                 let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
                 made.put(&mut bytes, None, size).map(|_| ()).map_err(|error| error.to_string())

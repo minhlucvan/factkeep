@@ -19,19 +19,19 @@ use factkeep_team::shapes::{
     AskedForMandate, AskedPage, Assign, Assigned, BeginPage, BeginThread, BeginTry, Beginning, BriefAsk,
     BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection, ChangeKind, ChangeMandate, ChangeTask,
     ChangedCollection, ChangedKind, ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage,
-    CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage, DropBrief, FolderRound,
-    Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HarnessAgents, HarnessAsk, HearMessage, Inbox,
-    KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages,
-    MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask,
-    OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
-    PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadFrom,
-    ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
-    SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
-    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack, TakeForDay,
-    TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList,
-    TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace, Under, UndoMandate,
-    Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry,
-    Work, WriteBrief, WriteMessage,
+    CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief,
+    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HarnessAgents, HarnessAsk,
+    HearMessage, Inbox, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
+    MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
+    NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
+    ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine,
+    RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember,
+    SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop,
+    SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
+    TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread,
+    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside,
+    WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -558,6 +558,18 @@ pub(crate) const ROUTES: &[Route] = &[
             "way",
             "Says how one accepted version came: its source, who wrote it, the checks, the mandate and who gave that.",
             || get(read_work::way),
+        )
+    },
+    Route {
+        takes: json::<ReadDocument>(),
+        gives: json::<DocumentRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/document",
+            "ask_document",
+            "Says what a document is and which parts it has, or gives one part of it as text.",
+            || post(pages::document),
         )
     },
     Route {

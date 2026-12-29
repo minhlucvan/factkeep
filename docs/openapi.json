@@ -2666,6 +2666,19 @@
         ],
         "type": "object"
       },
+      "CellAt": {
+        "description": "A cell of a workbook with its sheet, such as `May!B7` or `'May 2026'!B7`.",
+        "pattern": "^.+![A-Za-z]{1,3}[1-9][0-9]{0,6}$",
+        "type": "string"
+      },
+      "CellValue": {
+        "description": "What a cell is set to: a number, words, or `null` for nothing. Words are never read as a number or a formula. One day such as `2026-05-03` becomes a date if the cell shows dates.",
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
+      },
       "Change": {
         "description": "What became of a part since the older version. A part without it is the same.",
         "oneOf": [
@@ -3339,8 +3352,22 @@
       "ChangedText": {
         "description": "What one edit did.",
         "properties": {
+          "at": {
+            "description": "The place in an Office file, such as `May!B7` or `paragraph 3`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "The file, in a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "line": {
-            "description": "Where the new words begin in the new version. The first line is 1.",
+            "description": "Where the new words begin in the new version. The first line is 1. It is 0 for what has no lines, and `at` says\nwhere it is.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
@@ -5086,6 +5113,13 @@
               "string",
               "null"
             ]
+          },
+          "unseen": {
+            "description": "The files that nobody can look into for keys and passwords, or not in all of them. An empty name is the page\nitself. Only whoever may approve is told.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "utc_offset": {
             "description": "How many minutes their days are ahead of UTC.",
@@ -7229,6 +7263,13 @@
             },
             "type": "array"
           },
+          "unseen": {
+            "description": "The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.",
+            "items": {
+              "$ref": "#/components/schemas/Unseen"
+            },
+            "type": "array"
+          },
           "written": {
             "description": "Every artifact and fact with its version.",
             "items": {
@@ -7999,6 +8040,159 @@
         ],
         "type": "object"
       },
+      "DocumentEdit": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "description": "Puts new words for old ones.",
+            "properties": {
+              "file": {
+                "description": "The file, if the document is a folder, such as `app.js`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "new": {
+                "description": "The new words. Empty takes the old ones out.",
+                "type": "string"
+              },
+              "old": {
+                "description": "The old words, exactly as they stand there, and there only once.",
+                "type": "string"
+              },
+              "slide": {
+                "description": "The slide, in a presentation.",
+                "format": "uint32",
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "old",
+              "new"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Sets one cell of a workbook. It keeps its look.",
+            "properties": {
+              "cell": {
+                "$ref": "#/components/schemas/CellAt",
+                "description": "The cell."
+              },
+              "file": {
+                "description": "The file, if the document is a folder.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "$ref": "#/components/schemas/CellValue",
+                "description": "What it holds from now on."
+              }
+            },
+            "required": [
+              "cell",
+              "value"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "One edit of a document: new words for old ones, or a new value for one cell.\n\nAs JSON it is `{\"old\": \"440 pots\", \"new\": \"443 pots\"}` or `{\"cell\": \"May!B7\", \"value\": 443}`."
+      },
+      "DocumentPart": {
+        "description": "A part of a document: `# Prices` for what stands under a heading, `lines 200-400`, `May!A1:C20` for cells, `paragraphs 1-20` or `slide 2`.",
+        "pattern": "^(#{1,6} .*\\S.*|(line|paragraph|slide)s? [1-9][0-9]*(-[1-9][0-9]*)?|.+![A-Za-z]{1,3}[1-9][0-9]{0,6}(:[A-Za-z]{1,3}[1-9][0-9]{0,6})?)$",
+        "type": "string"
+      },
+      "DocumentRead": {
+        "description": "The card of a document, or one part of it.",
+        "properties": {
+          "file": {
+            "description": "The file that was read, in a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The document."
+          },
+          "more": {
+            "description": "On the card: how many more parts there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "notes": {
+            "description": "What a reader should know, such as that it holds macros.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part that is given."
+          },
+          "parts": {
+            "description": "On the card: its parts.",
+            "items": {
+              "$ref": "#/components/schemas/PartLine"
+            },
+            "type": "array"
+          },
+          "rest": {
+            "description": "What had no room in the answer, to be asked for next.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPart"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "What this part says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was read. An edit names it as `saw`."
+          },
+          "what": {
+            "description": "On the card: what it is, such as `Excel`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title"
+        ],
+        "type": "object"
+      },
       "DoesStand": {
         "description": "How a sentence stands.",
         "oneOf": [
@@ -8205,6 +8399,13 @@
             "$ref": "#/components/schemas/Key",
             "description": "The page, or its draft."
           },
+          "notes": {
+            "description": "What a person should know, such as a chart that keeps old numbers until Excel opens the file.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its new version."
@@ -8222,9 +8423,9 @@
         "description": "A page that changes in small steps, without sending all of it.",
         "properties": {
           "edits": {
-            "description": "What changes, one after the other.",
+            "description": "What changes, one after the other: words, or cells of a workbook.",
             "items": {
-              "$ref": "#/components/schemas/Edit"
+              "$ref": "#/components/schemas/DocumentEdit"
             },
             "type": "array"
           },
@@ -16637,6 +16838,37 @@
         ],
         "type": "object"
       },
+      "PartLine": {
+        "description": "One part on the card of a document.",
+        "properties": {
+          "file": {
+            "description": "The file, in a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part, to be asked for with the same words."
+          },
+          "says": {
+            "description": "What it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "type": "object"
+      },
       "PastDay": {
         "description": "What a person did on a day, and what went without a person. Nothing that came later changes it.",
         "properties": {
@@ -17913,6 +18145,19 @@
             "description": "What was done, or what is left.",
             "type": "string"
           },
+          "rests_on": {
+            "additionalProperties": false,
+            "description": "What an artifact of this push rests on, by its key. For a task it is added to what the task works from. Else it\ntakes the place of what the version before rested on, which stays if nothing is said.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "items": {
+                  "$ref": "#/components/schemas/Input"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
           "stays": {
             "additionalProperties": false,
             "description": "If the task is a step of a run and ends: each artifact that it should have changed and did not, with the reason.",
@@ -18166,6 +18411,49 @@
             "type": "string"
           }
         ]
+      },
+      "ReadDocument": {
+        "additionalProperties": false,
+        "description": "Asks for a document in parts. Without a part it is the card, which names all parts that there are.",
+        "properties": {
+          "file": {
+            "description": "The file, if the document is a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The document."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part, with the words of the card."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its version, or else the newest."
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
       },
       "ReadSteps": {
         "additionalProperties": false,
@@ -25606,6 +25894,31 @@
         ],
         "type": "object"
       },
+      "Unseen": {
+        "description": "Something in a document that nobody can look into for keys and passwords.",
+        "properties": {
+          "file": {
+            "description": "The file, in a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The document."
+          },
+          "says": {
+            "description": "Why, or which part of it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "says"
+        ],
+        "type": "object"
+      },
       "UnsureStep": {
         "description": "Something in the words that a person should look at.",
         "properties": {
@@ -28065,6 +28378,158 @@
           }
         },
         "summary": "Lists the agents, with whose each is and how it stands.",
+        "x-role": "read"
+      }
+    },
+    "/v1/ask/document": {
+      "post": {
+        "operationId": "ask_document",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRead"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what a document is and which parts it has, or gives one part of it as text.",
         "x-role": "read"
       }
     },

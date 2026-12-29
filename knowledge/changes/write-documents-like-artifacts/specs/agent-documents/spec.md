@@ -40,6 +40,69 @@ A change MUST name the version that was read. If there is a newer one, nothing S
 - **WHEN** a person saved version 4 while the agent works on 3
 - **THEN** the change of the agent is refused with what differs, and the words of the person stand
 
+#### Scenario: What a person changed on a page
+- **WHEN** a person wrote another price, took a line out and gave the page a new title
+- **THEN** the answer names each line with the old and the new words, and the new title
+
+#### Scenario: What a person changed in an Office file
+- **WHEN** a person changed a cell, and a formula has another result because of it
+- **THEN** the answer names the cell first and the formula last. In a Word file, a new first paragraph does not make all others look changed
+
+#### Scenario: What a person changed in a folder
+- **WHEN** a person changed one file, added one and took one away
+- **THEN** the answer names the lines in the first one, and says which file is new and which is gone. A file that cannot be compared is named too
+
+#### Scenario: Only something beside the words changed
+- **WHEN** a person gave a workbook another look or another name
+- **THEN** the answer says so, and that its words are the same if only the look is another
+
+#### Scenario: Very much was changed
+- **WHEN** 100 lines are others
+- **THEN** the answer shows 20 changes, says how many more there are, and cuts long lines
+
+### Requirement: No key comes in with a document
+A document or an edit in which something looks like a key or a password MUST be refused, whichever way it comes in. The refusal SHALL say where that is, and never what stands there.
+
+#### Scenario: A key in a new document
+- **WHEN** an agent puts in a folder with a key in line 3 of `js/app.js`, or a workbook with one in a comment
+- **THEN** it is refused with the file, and with the line if it is a text
+
+#### Scenario: A key in an edit
+- **WHEN** an edit writes a key into a page, a file of a folder, a cell or a paragraph
+- **THEN** it is refused. A key that was there before does not stop an edit of other words
+- **AND** a block of a private key with the same first line and another body is another key
+
+#### Scenario: A file that nobody can look into
+- **WHEN** a folder has a PDF and a workbook with macros
+- **THEN** both are named as files in which nobody can look for keys, and pictures are not
+
+#### Scenario: A person decides about a file that nobody can look into
+- **WHEN** a person who may approve opens such a folder
+- **THEN** one line where the person says yes names both files. Whoever may not approve is not asked to look
+
+### Requirement: Office files leave a folder only with a yes that says so
+A folder that is kept in step SHALL hold Office files back unless its rule says that they come in, and a person approved that version. One with a key, with macros, or with a part that nobody can look into SHALL stay in the folder under every rule. A page SHALL never write an Office file.
+
+#### Scenario: A rule from before Office files
+- **WHEN** a person approved a rule that says nothing of Office files
+- **THEN** they stay in the folder, and the rule reads and is written as before, to the byte
+
+#### Scenario: Office files under a rule that says so
+- **WHEN** an agent hands in a rule that lets them in, and later a person approves it
+- **THEN** nothing comes in before the yes, and after it each file is a page with the same bytes. Under a rule without it again, the files and their pages stay as they are
+
+#### Scenario: A person reads what the yes lets in
+- **WHEN** a person opens a rule that lets Office files in
+- **THEN** one plain line before the yes says that Excel, Word and PowerPoint files come in too, and that a change in the space never reaches the file
+
+#### Scenario: An Office file that stays in the folder
+- **WHEN** a folder with such a rule has a workbook with a key in a comment, one with macros and an old `.xls`
+- **THEN** all three stay, each with its reason, and none says what the key is
+
+#### Scenario: A program that is older than the rule
+- **WHEN** a program reads an approved rule with a word that it does not know
+- **THEN** it does nothing in that folder and says that it has to be updated. It never goes on under an older version of the rule
+
 ### Requirement: Long documents are read in parts
 A read SHALL name the parts of a document first, and give a part by its address.
 

@@ -59,6 +59,9 @@ A program cannot know what is private. Leave out what is about private people, o
         /// What stays out inside a part, and why. Repeat for more
         #[arg(long, value_name = "PATH=WHY", value_parser = out)]
         out: Vec<LeftOut>,
+        /// Excel, Word and PowerPoint files come in too. Update the program on the server and on each computer first
+        #[arg(long)]
+        office: bool,
     },
     /// Do one round: send what changed in the folder, and write what changed in the space
     #[command(after_help = "Example: factkeep folder sync shop --watch")]
@@ -315,8 +318,8 @@ fn problem(error: factkeep_sync::Error) -> Problem {
 pub fn folder(command: &FolderCommand, desktop: &Desktop, json: bool) -> Result<Said, Problem> {
     match command {
         FolderCommand::Look { folder } => look_at(&desktop.here.join(folder)),
-        FolderCommand::Suggest { name, folder, part, out } => {
-            hand_in(name, &desktop.here.join(folder), part, out, desktop)
+        FolderCommand::Suggest { name, folder, part, out, office } => {
+            hand_in(name, &desktop.here.join(folder), part, out, *office, desktop)
         }
         FolderCommand::Sync(asked) => {
             let job = Job::new(&asked.which, desktop)?;
@@ -364,12 +367,13 @@ fn hand_in(
     folder: &Path,
     parts: &[(String, Key)],
     out: &[LeftOut],
+    office: bool,
     desktop: &Desktop,
 ) -> Result<Said, Problem> {
     let side = space(name, desktop)?;
     let state = state_of(&settings::folder()?, &side.space, name).map_err(problem)?;
     let place = Place { name, root: folder, state: &state, space: &side.space };
-    let suggested = suggest(&side.store, &place, parts.to_vec(), out.to_vec(), side.by.clone());
+    let suggested = suggest(&side.store, &place, parts.to_vec(), out.to_vec(), office, side.by.clone());
     let (version, rule, look) = block_on(suggested).map_err(problem)?;
     let key = rule_key(name).map_err(problem)?;
     let mut text = format!("{key} version {} names {}:\n", version.0, files(look.files.len()));
@@ -378,6 +382,10 @@ fn hand_in(
     }
     for out in &rule.out {
         text += &format!("  {} stays here: {}\n", quoted(&out.path), visible(&out.why));
+    }
+    if rule.office {
+        text += "  Excel, Word and PowerPoint files come in too. They go one way: a change in the space never reaches the \
+                 file\n";
     }
     text += &format!("  {} keeps it in step, and nobody else may\n", rule.kept_by);
     let held = look.held.iter().map(|(path, why)| format!("{}: {}", visible(path), visible(why)));

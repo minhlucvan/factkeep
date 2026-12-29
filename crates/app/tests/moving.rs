@@ -628,7 +628,7 @@ fn a_page_that_is_a_file_stays_in_its_part() {
     let rule = "sys/folders/shop";
     let part = |path: &str, to: &str| Part { path: path.into(), to: key(to), files: 1 };
     let parts = vec![part("Notes", "wiki/notes"), part("Tips", "wiki/tips")];
-    let folder = Folder { parts, out: Vec::new(), held: None, kept_by: key("agents/admin") };
+    let folder = Folder { parts, out: Vec::new(), held: None, office: false, kept_by: key("agents/admin") };
     let folder = Fact::new(folder.to_value(), Kind::Derived, Status::Proposed);
     let file = |path: &str| {
         let from = FromFile { folder: key(rule), path: path.into(), sha256: "0f".repeat(32) };

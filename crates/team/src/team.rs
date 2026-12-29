@@ -53,6 +53,7 @@ pub struct Team<S> {
     clock: Clock,
     files: Files,
     reader: Reader,
+    opener: Reader,
     keeper: Keeper,
     carers: Carers,
     approvers: Approvers,
@@ -77,6 +78,7 @@ impl<S: Store> Team<S> {
             clock,
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
+            opener: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
             carers: Arc::new(|_| Ok(None)),
             approvers: Arc::new(|_, _| Ok(true)),
@@ -102,6 +104,12 @@ impl<S: Store> Team<S> {
     /// bundles and no playbooks.
     pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
         Self { reader: Arc::new(read), ..self }
+    }
+
+    /// The same team, which reads whole documents with this function, by their SHA-256. Without it, no file is read or
+    /// changed in parts.
+    pub fn with_opener(self, open: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
+        Self { opener: Arc::new(open), ..self }
     }
 
     /// The same team, which keeps small files with this function. Without it, no words in a folder change with a yes.
@@ -149,6 +157,11 @@ impl<S: Store> Team<S> {
 
     pub(crate) fn small_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
         (self.reader)(sha256)
+    }
+
+    /// A file of a document, which can be large.
+    pub(crate) fn whole_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        (self.opener)(sha256)
     }
 
     pub(crate) fn keep_file(&self, bytes: &[u8]) -> Result<(), String> {

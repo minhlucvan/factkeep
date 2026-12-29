@@ -6,12 +6,13 @@ What does not work in Factkeep 0.2, what can surprise you, and what nobody has t
 
 - **No package.** You build the program from this repository.
 - **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
-- **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **The app only stores Office files and PDFs and downloads them.** It does not open them, and no search finds words in them. An agent reads and changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-read) or over HTTP. Nobody can do that with a PDF. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out, unless [its rule says](folder.md#excel-word-and-powerpoint-files) that Excel, Word and PowerPoint files come in.
 - **Nobody looks for keys and passwords in a picture,** also not in one inside of an Office file. Most hold only what a person sees. But the kinds EMF and WMF, which Office makes when you paste a table as a picture, can hold its words as text.
 - **Two kinds of parted keys in an Office file are not found,** even by the part of Factkeep that reads such files. Word can store one word in pieces. A key in pieces is missed if it stands directly behind another word without a space, or if a field of Word, such as a link or a page number, stands between its pieces.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
+- **`factkeep mv` on a vault, without a [server](server.md), leaves the yes to the rules and the checks of a kind behind.** They go on when a server next runs over that vault, and only with what happens from then on. For what happened in between, the rules make no task, and the checks refused nothing. A move in the app or through a server has no such gap.
 - **No mandate decides by a script of yours:** it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
-- **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
+- **An agent without a shell cannot put in a file,** such as a picture or an Excel file. It hands in pages, and changes files that are there.
 - **A letter made with two keys can get lost in a page that is not there yet.** If you press New page and begin at once with a letter such as é, typed as an accent and then the letter, look whether the title has it. As soon as you see the title, nothing gets lost.
 - **Tabs of the app are in one window only.** They go when you close it.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](repeated-work.md).
@@ -142,7 +143,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
 - **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell. With `factkeep artifact edit`, only what changes can lose its type: a new cell is a number if its whole column holds numbers.
-- **`factkeep artifact edit` changes words.** One call has at most 200 edits. A CSV or HTML file of more than 64 KB that a folder keeps in step is changed in the folder.
+- **`factkeep artifact edit` changes words and cells,** and not the look of a file, its formulas or its charts. One call has at most 200 edits. A page in JSON goes in as a whole.
+- **Only documents that somebody hands in are looked through for keys and passwords,** by the command line, a push over HTTP or MCP, or a folder in step. What a person types in the editor of the app is not, and neither is a document that comes in with the tool `write` or with `factkeep add`, `set` and `apply`.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.

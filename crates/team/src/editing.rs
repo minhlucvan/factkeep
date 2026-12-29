@@ -1,13 +1,14 @@
 //! Changing a page with old words and new words. Each page becomes a whole one here, and then goes the way of every push.
 
+use std::collections::BTreeSet;
+
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_app::{DocumentChange, DocumentError, change_document};
+use factkeep_app::{DocumentChange, DocumentError, DocumentNote, change_document};
 use factkeep_contract::{Artifact, Body, Bytes, DocumentEdit, Drafted, File, Key, Store};
 
-use crate::artifact::ending;
 use crate::placing::is_draft;
-use crate::shapes::{Changed, Edit, EditedPage, Made, Push, Who};
+use crate::shapes::{Changed, EditedPage, Made, Push, Who};
 use crate::team::{Team, is_ours};
 use crate::{Error, Moved};
 
@@ -18,7 +19,7 @@ impl<S: Store> Team<S> {
     /// The same push with each edited page as a whole one, and what the edits did. The versions that were read are
     /// kept, so the push refuses if a page moves later. A refusal says what is on a page, so the caller must have
     /// checked that this one may work here.
-    pub(crate) async fn edited(&self, who: &Who, push: &Push) -> Result<(Push, Vec<Vec<Changed>>), Error> {
+    pub(crate) async fn edited(&self, who: &Who, push: &Push) -> Result<(Push, Vec<Done>), Error> {
         let count: usize = push.edits.iter().map(|page| page.edits.len()).sum();
         if count > MOST_EDITS {
             return Err(Error::Invalid(format!(
@@ -58,10 +59,11 @@ impl<S: Store> Team<S> {
         }
         let mut whole = Push { edits: Vec::new(), ..push.clone() };
         let mut all = Vec::new();
+        let mut pages = Vec::new();
         for page in &push.edits {
             let artifact = known.get(&real(&page.key)).and_then(|record| Artifact::read(&record.fact));
-            let (artifact, changes) = match artifact {
-                Some(Ok(artifact)) => put_on(page, artifact)?,
+            pages.push(match artifact {
+                Some(Ok(artifact)) => (page, artifact),
                 Some(Err(problem)) => return Err(Error::Invalid(format!("`{}`: {problem}", page.key))),
                 None => {
                     return Err(Error::Invalid(format!(
@@ -69,8 +71,12 @@ impl<S: Store> Team<S> {
                         page.key
                     )));
                 }
-            };
-            all.push(changes);
+            });
+        }
+        not_too_much(pages.iter().map(|(page, artifact)| (*page, artifact)))?;
+        for (page, artifact) in pages {
+            let (artifact, done) = self.put_on(page, artifact)?;
+            all.push(done);
             whole.artifacts.push(Made {
                 key: page.key.clone(),
                 saw: Some(page.saw),
@@ -81,69 +87,92 @@ impl<S: Store> Team<S> {
     }
 }
 
-/// Puts the edits on one page.
-pub(crate) fn put_on(page: &EditedPage, mut artifact: Artifact) -> Result<(Artifact, Vec<Changed>), Error> {
-    let EditedPage { key, saw, edits } = page;
-    let whole = format!("hand in the whole page: factkeep artifact put {key} PATH --saw {}", saw.0);
-    let wrong = |problem: String| Error::Invalid(problem);
-    if edits.is_empty() {
-        return Err(wrong(format!("`{key}` names no edit: give old words and new words")));
-    }
-    if artifact.trashed {
-        return Err(wrong(format!("`{key}` is in the trash: to bring it back, {whole}")));
-    }
-    let was_kept_here = matches!(&artifact.body, Body::File(File { bytes: Bytes::Base64(_), .. }));
-    if let Body::File(file) = &artifact.body
-        && !(was_kept_here && is_text(&file.name))
-    {
-        return Err(wrong(format!("`{key}` is a file that cannot be edited by its words: {whole}")));
-    }
-    if matches!(artifact.body, Body::Json(_) | Body::Folder(_)) {
-        return Err(wrong(format!(
-            "`{key}` is no page in Markdown or HTML and no table, so its words cannot be edited: {whole}"
+/// The most that the files of one push have together, if several of its pages are files.
+const MOST_BYTES: u64 = 64_000_000;
+
+fn not_too_much<'a>(pages: impl Iterator<Item = (&'a EditedPage, &'a Artifact)>) -> Result<(), Error> {
+    let size = |(page, artifact): (&EditedPage, &Artifact)| match &artifact.body {
+        Body::File(File { bytes: Bytes::Outside { size, .. }, .. }) => *size,
+        Body::Folder(files) => {
+            let named = page.edits.iter().filter_map(|edit| match edit {
+                DocumentEdit::Words { file, .. } | DocumentEdit::Cell { file, .. } => file.as_ref(),
+            });
+            let named: BTreeSet<&String> = named.collect();
+            named.into_iter().filter_map(|name| files.get(name)).map(|file| file.size).sum()
+        }
+        _ => 0,
+    };
+    let sizes: Vec<u64> = pages.map(size).filter(|size| *size > 0).collect();
+    // One that is too large by itself hears of it with its own words.
+    if sizes.len() > 1 && sizes.iter().sum::<u64>() > MOST_BYTES {
+        return Err(Error::Invalid(format!(
+            "the files that this push edits have more than {} MB together, and nothing was written: make several \
+             pushes",
+            MOST_BYTES / 1_000_000
         )));
     }
-    let edits: Vec<DocumentEdit> = edits
-        .iter()
-        .map(|Edit { old, new }| DocumentEdit::Words {
-            file: None,
-            slide: None,
-            old: old.clone(),
-            new: new.clone(),
-        })
-        .collect();
-    let mut bring = |bytes: &Bytes| match bytes {
-        Bytes::Base64(text) => BASE64_STANDARD.decode(text).map_err(|problem| problem.to_string()),
-        Bytes::Outside { .. } => Err("it is kept outside the store".into()),
-    };
-    let done = change_document(&artifact, &edits, &mut bring).map_err(|refusal| {
-        wrong(match refusal {
-            DocumentError::Edit { number, of, problem } => {
-                format!("edit {number} of {of} of `{key}`: {problem}")
-            }
-            DocumentError::NoTable => format!("`{key}`: {refusal}, or {whole}"),
-            DocumentError::NoWords(_) | DocumentError::Bytes(_) => {
-                format!("`{key}` is a file that cannot be edited by its words: {whole}")
-            }
-            other => format!("`{key}`: {other}"),
-        })
-    })?;
-    artifact = done.artifact;
-    // A small file stays in the store.
-    if let (Body::File(file), Some(new)) = (&mut artifact.body, done.files.first()) {
-        file.bytes = Bytes::Base64(BASE64_STANDARD.encode(&new.bytes));
-    }
-    let line = |at: &str| at.strip_prefix("line ").and_then(|line| line.parse().ok()).unwrap_or_default();
-    let one = |did: DocumentChange| Changed {
-        line: line(&did.at),
-        old: did.old.unwrap_or_default(),
-        new: did.new.unwrap_or_default(),
-    };
-    Ok((artifact, done.changes.into_iter().map(one).collect()))
+    Ok(())
 }
 
-fn is_text(name: &str) -> bool {
-    matches!(&*ending(name).to_ascii_lowercase(), ".md" | ".markdown" | ".html" | ".htm" | ".csv")
+impl<S: Store> Team<S> {
+    /// Puts the edits on one page. A new file is kept at once, because a page can only name what is there. Until the page
+    /// is written nothing names it, as with a file that somebody sent and then did not push.
+    pub(crate) fn put_on(&self, page: &EditedPage, artifact: Artifact) -> Result<(Artifact, Done), Error> {
+        let EditedPage { key, saw, edits } = page;
+        let whole = format!("hand in the whole page: factkeep artifact put {key} PATH --saw {}", saw.0);
+        let wrong = |problem: String| Error::Invalid(problem);
+        if edits.is_empty() {
+            return Err(wrong(format!("`{key}` names no edit: give old words and new words")));
+        }
+        if artifact.trashed {
+            return Err(wrong(format!("`{key}` is in the trash: to bring it back, {whole}")));
+        }
+        let was_kept_here = matches!(&artifact.body, Body::File(File { bytes: Bytes::Base64(_), .. }));
+        let done = change_document(&artifact, edits, &mut |bytes| self.bring(bytes));
+        let done = done.map_err(|refusal| match refusal {
+            busy if busy.is_busy() => Error::Later(busy.to_string()),
+            DocumentError::Edit { number, of, problem } => {
+                wrong(format!("edit {number} of {of} of `{key}`: {problem}"))
+            }
+            plain @ (DocumentError::Edits(_) | DocumentError::Key(_) | DocumentError::KeyFile(_)) => {
+                wrong(format!("`{key}`: {plain}"))
+            }
+            other => wrong(format!("`{key}`: {other}. Or {whole}")),
+        })?;
+        let mut artifact = done.artifact;
+        for file in &done.files {
+            // A small file stays in the store.
+            if let (true, Body::File(kept)) = (was_kept_here, &mut artifact.body) {
+                kept.bytes = Bytes::Base64(BASE64_STANDARD.encode(&file.bytes));
+            } else {
+                self.keep_file(&file.bytes)
+                    .map_err(|problem| wrong(format!("`{key}`: its new file cannot be kept: {problem}")))?;
+            }
+        }
+        let one = |did: DocumentChange| {
+            let line = did.at.strip_prefix("line ").and_then(|line| line.parse().ok());
+            Changed {
+                line: line.unwrap_or_default(),
+                file: did.file,
+                at: line.is_none().then_some(did.at),
+                old: did.old.unwrap_or_default(),
+                new: did.new.unwrap_or_default(),
+            }
+        };
+        let note = |note: DocumentNote| match note.file {
+            Some(file) => format!("`{file}`: {}", note.says),
+            None => note.says,
+        };
+        let changes = done.changes.into_iter().map(one).collect();
+        Ok((artifact, Done { changes, notes: done.notes.into_iter().map(note).collect() }))
+    }
+}
+
+/// What the edits of one page did.
+#[derive(Debug, Default)]
+pub(crate) struct Done {
+    pub changes: Vec<Changed>,
+    pub notes: Vec<String>,
 }
 
 #[cfg(test)]

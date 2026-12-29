@@ -59,7 +59,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read a document whole, or a file in it.",
+      "description": "Read a document, or a `file` or `part` of it.",
       "inputSchema": {
         "properties": {
           "file": {
@@ -72,8 +72,10 @@
           "key": {
             "type": "string"
           },
+          "part": {
+            "type": "string"
+          },
           "version": {
-            "description": "Else the newest",
             "type": "integer"
           }
         },
@@ -89,7 +91,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Give back what you made, all or nothing. `done` ends the task.",
+      "description": "Hand in documents or changes, all or nothing. `done` ends your task.",
       "inputSchema": {
         "properties": {
           "documents": {
@@ -105,6 +107,13 @@
                 "markdown": {
                   "description": "The whole text",
                   "type": "string"
+                },
+                "rests_on": {
+                  "description": "Keys, or key@3",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "saw": {
                   "description": "The version you changed, if not new",
@@ -124,6 +133,13 @@
           },
           "done": {
             "type": "boolean"
+          },
+          "edits": {
+            "description": "Changes: {\"key\", \"saw\", \"edits\": [{\"old\", \"new\"}, {\"cell\": \"May!B7\", \"value\": 4}]}",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
           },
           "facts": {
             "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Else as in `write`",
@@ -153,33 +169,18 @@
             "type": "array"
           },
           "held": {
-            "description": "The `held` that `claim` or your last call gave",
-            "properties": {
-              "by": {
-                "type": "string"
-              },
-              "claim": {
-                "type": "integer"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "task",
-              "claim"
-            ],
+            "description": "The whole `held` of your task, as you last got it",
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if",
+            "description": "Tips for next time: key (sales/tips/ask), title, when, do, why, ends_if",
             "items": {
               "type": "object"
             },
             "type": "array"
           },
           "note": {
-            "description": "What you did, and what is left",
+            "description": "What you did, what is left",
             "type": "string"
           },
           "stays": {
@@ -190,25 +191,14 @@
             "description": "Words for a page that only you try: see `manual`",
             "type": "object"
           },
-          "tried": {
-            "description": "The suggestion behind `documents`",
-            "type": "string"
-          },
           "used": {
             "description": "Tips you used",
             "items": {
               "type": "string"
             },
             "type": "array"
-          },
-          "words": {
-            "type": "integer"
           }
         },
-        "required": [
-          "held",
-          "note"
-        ],
         "type": "object"
       },
       "name": "push"

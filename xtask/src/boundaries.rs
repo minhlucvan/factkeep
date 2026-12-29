@@ -169,7 +169,11 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ("factkeep", &["factkeep-conformance", "factkeep-example", "rusqlite"]),
     ("factkeep-example", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
-    ("factkeep-sync", &["factkeep-example", "factkeep-store-memory", "pollster", "tempfile"]),
+    (
+        "factkeep-sync",
+        // The invented Office files are made with it.
+        &["factkeep-example", "factkeep-office", "factkeep-store-memory", "pollster", "tempfile"],
+    ),
     (
         "factkeep-team",
         &[

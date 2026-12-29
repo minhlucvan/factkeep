@@ -1,20 +1,25 @@
 //! Reading a document in parts, and changing one part of it. It is the same for every kind of document, so that every
 //! door gives the same answers.
 //!
-//! Nothing here stores anything. A change gives the new artifact and the new files, and whoever asked for it looks for
-//! keys in them, keeps the files, and writes the artifact over the version that was read, and over no other one.
+//! Nothing here stores anything. A change gives the new artifact and the new files, in which it found no new key. Whoever
+//! asked for it keeps the files, and writes the artifact over the version that was read, and over no other one.
+
+mod keys;
+mod since;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use factkeep_contract::{Artifact, Body, Bytes, Cell, CellBlock, DocumentEdit, DocumentPart, FileRef, Span};
-use factkeep_core::{NoSuchPart, WordEdits, lines_of, near, nearly, sections, text_part};
+use factkeep_core::{NoSuchPart, WordEdits, added_key, lines_of, near, nearly, sections, text_part};
 use factkeep_office as office;
 use office::{Area, Place, Refusal};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::csv::{edited, to_csv};
+pub use keys::{look_for_keys, look_for_new_keys, unseen_files};
+pub use since::{DocumentDiffers, what_differs};
 
 /// The most bytes of a card as JSON.
 const MOST_CARD: usize = 2_000;
@@ -161,6 +166,15 @@ pub enum DocumentError {
     /// It is data, and nobody could say that it is still good data after an edit of its words.
     #[error("{0} can be read here, but not changed in parts: put it in again as a whole")]
     OnlyRead(&'static str),
+    /// Something in it looks like a key or a password. This is where, and never what.
+    #[error(
+        "{0} holds something that looks like a key or a password. Nothing was written: take that out, and say only \
+         where it is kept"
+    )]
+    Key(String),
+    /// A file has a name that only a file with keys or logins has.
+    #[error("`{0}` has the name of a file for keys or logins. Nothing was written: leave that file out")]
+    KeyFile(String),
     /// A table would be none after the edits.
     #[error(
         "this would be no table any more, such as a row with a cell too many or a quote that never ends: nothing was \
@@ -186,6 +200,13 @@ pub enum DocumentError {
     /// The bytes of a file did not come, or are not those that the document names.
     #[error("{0}")]
     Bytes(String),
+}
+
+impl DocumentError {
+    /// Whether the same call can work in some seconds, because another file is being opened now.
+    pub fn is_busy(&self) -> bool {
+        matches!(self, Self::Office(Refusal::Busy))
+    }
 }
 
 fn meant(near: &[String]) -> String {
@@ -314,6 +335,9 @@ pub fn change_document(
                 let pairs: Vec<(&str, &str)> = pairs.collect::<Result<_, _>>()?;
                 let edited =
                     WordEdits::on(&text, &pairs).map_err(|(number, problem)| named(number - 1, problem))?;
+                if let Some(line) = added_key(&text, &edited.text) {
+                    return Err(keys::refusal(file.or(name_of(artifact)), Some(line)));
+                }
                 put_text(&mut done, file, &text, &edited)?;
                 let one = |((old, new), line): (&(&str, &str), usize)| {
                     (format!("line {line}"), Some(cut(old)), Some(cut(new)))
@@ -336,6 +360,14 @@ pub fn change_document(
     }
     done.changes = changes.into_values().collect();
     Ok(done)
+}
+
+/// The name of a document that is one file.
+fn name_of(artifact: &Artifact) -> Option<&str> {
+    match &artifact.body {
+        Body::File(file) => Some(&file.name),
+        _ => None,
+    }
 }
 
 /// Where an edit was made, and what stood and stands there.
@@ -418,6 +450,7 @@ fn change_office(
         }
         whole => DocumentError::Office(whole),
     })?;
+    keys::no_key_added(file.or(name_of(&done.artifact)), bytes, &changed.bytes)?;
     put_file(done, file, changed.bytes);
     let mut notes = changed.notes;
     if changed.results_removed > 0 {
@@ -448,6 +481,32 @@ fn with_a_hint(bytes: &[u8], refusal: Refusal) -> String {
         }
         None => said,
     }
+}
+
+/// Whether the name is that of an Excel, Word or PowerPoint file. What is in it can still be something else.
+pub fn is_office(name: &str) -> bool {
+    let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
+    matches!(
+        ending.as_str(),
+        "xlsx"
+            | "xlsm"
+            | "xltx"
+            | "xltm"
+            | "xlsb"
+            | "xls"
+            | "docx"
+            | "docm"
+            | "dotx"
+            | "dotm"
+            | "doc"
+            | "pptx"
+            | "pptm"
+            | "potx"
+            | "potm"
+            | "ppsx"
+            | "ppsm"
+            | "ppt"
+    )
 }
 
 /// Finds the document or the file, and brings its bytes if it can be read here.
@@ -492,8 +551,7 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
     }
     let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
     match ending.as_str() {
-        "xlsx" | "xlsm" | "xltx" | "xltm" | "xlsb" | "xls" | "docx" | "docm" | "dotx" | "dotm" | "doc"
-        | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" | "ppt" => return Ok(Held::Office(brought)),
+        _ if is_office(name) => return Ok(Held::Office(brought)),
         "pdf" => return other("a PDF", format!("`{name}`")),
         _ => {}
     }

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
-    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
+    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Input, Key, Kind, Mandate, Recipe,
     Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::editing::Done;
 use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
@@ -56,7 +57,12 @@ impl<S: Store> Team<S> {
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
                     .zip(changes)
-                    .map(|(page, changes)| Edited { key: page.key.clone(), version: page.version, changes })
+                    .map(|(page, Done { changes, notes })| Edited {
+                        key: page.key.clone(),
+                        version: page.version,
+                        changes,
+                        notes,
+                    })
                     .collect();
                 return Ok(pushed);
             }
@@ -124,6 +130,18 @@ impl<S: Store> Team<S> {
         for used in &mut push.used {
             *used = index.names.link(used);
         }
+        let named = std::mem::take(&mut push.rests_on).into_iter();
+        // A source without a version is what stands at that address now. One with a version can have moved since.
+        let source = |input: Input| match input.version {
+            Some(version) => {
+                let link = index.names.link(&Dependency::new(input.key, version));
+                Input { key: link.key, ..input }
+            }
+            None => input,
+        };
+        push.rests_on = named
+            .map(|(key, on)| Ok((now(&key)?, on.into_iter().map(source).collect())))
+            .collect::<Result<_, Error>>()?;
         let stays = std::mem::take(&mut push.stays).into_iter();
         push.stays = stays.map(|(key, why)| Ok((now(&key)?, why))).collect::<Result<_, Error>>()?;
         Ok(push)
@@ -152,6 +170,10 @@ impl<S: Store> Team<S> {
             return wrong(format!(
                 "a push has at most {MOST_CHANGES} facts and artifacts, and this one has {changes}: make several"
             ));
+        }
+        let made: BTreeSet<&Key> = push.artifacts.iter().map(|made| &made.key).collect();
+        if let Some(key) = push.rests_on.keys().find(|key| !made.contains(key)) {
+            return wrong(format!("`rests_on` names `{key}`, and no artifact of this push has that key"));
         }
         if push.done && push.held.is_none() {
             return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
@@ -309,8 +331,10 @@ impl<S: Store> Team<S> {
         let own = |key: &Key| seen.contains_key(key);
         let mut same = Vec::new();
         let mut changes = Vec::new();
-        for made in &push.artifacts {
-            let mut change = change(who, made, holding.as_ref(), known.get(&made.key), own);
+        let named_for = &asked_for.rests_on;
+        for (asked, made) in asked_for.artifacts.iter().zip(&push.artifacts) {
+            let named = named_for.get(&asked.key).map(Vec::as_slice);
+            let mut change = change(who, made, holding.as_ref(), known.get(&made.key), named, own);
             change.made = from.cloned();
             match known.get(&made.key).filter(|record| repeats(&change, record)) {
                 Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
@@ -472,7 +496,17 @@ impl<S: Store> Team<S> {
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, new_words, held }));
+            return Ok(Some(Pushed {
+                written,
+                drafts,
+                edited,
+                tasks,
+                existed,
+                locked,
+                unseen: Vec::new(),
+                new_words,
+                held,
+            }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -481,6 +515,7 @@ impl<S: Store> Team<S> {
         });
         let existed = self.existing(&making.known).await?;
         Ok(Some(Pushed {
+            unseen: Vec::new(),
             written,
             drafts,
             edited: Vec::new(),
@@ -550,6 +585,7 @@ fn change(
     made: &Made,
     holding: Option<&Holding>,
     before: Option<&Record>,
+    named: Option<&[Input]>,
     pushed: impl Fn(&Key) -> bool,
 ) -> Change {
     let rests_on = match holding {
@@ -563,6 +599,7 @@ fn change(
             };
             sources(&holding.task.inputs, own)
         }
+        None if named.is_some() => Vec::new(),
         None => {
             let mut links = before.map(|record| record.fact.rests_on.clone()).unwrap_or_default();
             // The plugin brought the version before, and not this one.
@@ -570,14 +607,23 @@ fn change(
             links
         }
     };
+    // Each source once. Both are at their addresses of now, because `led_on` and `Names` led them there. What the task
+    // gave stays in the version that it gave.
+    let of_task: BTreeSet<Key> = rests_on.iter().map(|link| link.key.clone()).collect();
+    let more = named.into_iter().flatten().filter(|one| !of_task.contains(&one.key));
+    let more: Vec<Source> = more.map(|one| Source { key: one.key.clone(), version: one.version }).collect();
     let task = holding.map(|holding| Evidence { source: holding.key.to_string(), quote: None });
-    let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };
+    let kind = if is_agent(who) || !rests_on.is_empty() || !more.is_empty() {
+        Kind::Derived
+    } else {
+        Kind::Asserted
+    };
     let source = |link: Dependency| Source { key: link.key, version: Some(link.version) };
     let set = Fields {
         value: Some(from_file(&made.artifact, before)),
         kind: Some(kind),
         status: Some(Status::Supported),
-        rests_on: Some(rests_on.into_iter().map(source).collect()),
+        rests_on: Some(rests_on.into_iter().map(source).chain(more).collect()),
         evidence: Some(task.into_iter().collect()),
         ..Fields::default()
     };

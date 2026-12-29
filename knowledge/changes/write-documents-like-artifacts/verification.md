@@ -167,6 +167,93 @@ The limit was 64 MiB, and a refusal called it 68 MB. It is 64,000,000 bytes now.
 
 Four more breaks on purpose, and all are noticed. One of the 32 before went, with the refusal that it broke. The numbers below are from before this. After it, all tests of `factkeep-app` ran again, and `clippy` for it and for `factkeep-team`. The tests of the other crates did not.
 
+## 1.4 Keys, and what differs
+
+`change_document` refuses an edit that brings in what looks like a key, in a text, a table and an Office file. So no door can forget it. This holds for `artifact edit` too, which did not look for keys before. `look_for_keys` does the same for a whole document that is put in, and names what nobody can look into. `what_differs` says what changed between two versions. `joined_lines` in `crates/core` and it now find other lines with one function, `other_lines`.
+
+**Red.** Seven tests in `crates/app/tests/document_checks.rs`, with functions that do nothing:
+
+```text
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+**Green.** All nine tests of today pass. One of the seven failed at first because of its own fixture. Two came with the breaks, and one of those found a fault: a file that only had a new name was also called changed in its look.
+
+**Breaks on purpose.** 34. Seven were not noticed at first, each has a case now, and all are noticed.
+
+All tests of `factkeep-core` and `factkeep-app` ran: 684 passed, 0 failed, 5 ignored. `cargo clippy` for both: nothing found. **Not run:** the tests of `factkeep-team` and all above it, although `artifact edit` refuses more now.
+
+## 1.4 again, after the review of `85e4aa80`
+
+The review saw that a key which is only seen over two lines was missed if another key stood there before. That is so. A second gap was beside it: a block of a private key with the same first line and another body passed as the old one. `added_key` stands in `crates/core` now, beside `looks_like_a_key`, and compares whole blocks. Its test failed first:
+
+```text
+assertion `left == right` failed: "tea" -> "tea\nsk-ant-invented0invented0invented0"
+test result: FAILED. 20 passed; 1 failed
+```
+
+## 1.5 Office files in a folder that is kept in step
+
+`Folder` has `office`, which is written only when it is true. The test of the bytes of a rule passed at once, because the field came with it. The three tests of whole rounds failed first:
+
+```text
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 111 filtered out
+```
+
+An older program is played by this one with a word that it does not know. No program of 0.2.0 ran against such a rule.
+
+**Breaks on purpose** for both: 17. One was not noticed at first, that a newer program looks again, and has a case now.
+
+All tests of `factkeep-contract`, `factkeep-core`, `factkeep-app` and `factkeep-sync`: 939 passed, 0 failed, 5 ignored. `cargo clippy` for these four: nothing found. **Not run:** `factkeep-team`, whose tests got the new field and were not compiled, and all above it.
+
+## 1.6 The line on the page of the folder
+
+`web/app/thing` says in plain words that Office files come in too, and that they go one way. This worktree has no web modules: `pnpm install --offline --frozen-lockfile --ignore-scripts` stopped, because its check of the lock file wants data on two packages that is not on this computer. So there was no red run, and the session that leads this release ran the web part of `ce1c53fa` in its own worktree, on 29 December 2026 at 22:28:
+
+- `vitest`: 911 of 911 passed, with the new test
+- `tsc --noEmit` and the build: both ended with 0
+
+`factkeep folder suggest --office` came after it. Red first, with `cargo test -p factkeep --test server folders::office`:
+
+```text
+crates/cli/tests/server/folders.rs:195:5:
+it is an Office file, and the rule does not say that these come in: a person has to approve a rule that does
+```
+
+Green with the tests of `factkeep-core`, `factkeep-sync` and `factkeep`: 1,603 passed, none failed.
+
+**In a browser,** the walk `a_rule_says_that_office_files_come_in` opens the page at 1130 and 375 pixels, light and dark. The line stands above the yes, nothing is wider than the screen, and it can be read well. This walk ran with the web part that the lead had built from `ce1c53fa`, put in place for the look only. It fails with the built app of this commit, which does not have the line yet, and passes once the app is built anew.
+
+## 2.0 A refused push says what another one changed
+
+Red with `cargo test -p factkeep-team --test editing`: `no method named push_told found for struct Team<S>`. Green with the tests of `factkeep-team`, `factkeep-server` and `factkeep`: 2,773 passed, none failed. The words come only after the refusal, for at most three pages, and only to whoever may read them: a team whose walls let nobody read says the two versions and nothing else.
+
+## 2.1 HTTP and the command line
+
+`POST /v1/ask/document` and `factkeep artifact read` give the card of a document or one part of it. `edits` in a push and `factkeep artifact edit` set cells, change words on a slide and change one file of a folder. A push over HTTP, `factkeep artifact put` and `factkeep push` refuse a document in which something new looks like a key, and name what nobody can look into.
+
+**There was no red run.** The code was there before its tests. Instead eight breaks on purpose ran one by one against `cargo test -p factkeep-team --test documents`, and each was noticed: no look at whole documents, keys from before that count as new, what nobody can look into left out of the answer, walls that are not asked, an older version that gives the newest, a new file that is not kept, a small file that leaves the store, and no look at the size of all files together.
+
+All tests of `factkeep-app`, `factkeep-team`, `factkeep-server`, `factkeep-sync` and `factkeep`: 3,076 passed and 5 failed. Three of them were real: the help was 5 characters too long, an example in `docs/commands.md` could not run, and a refusal showed the wrong example. They pass since. The other two, `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`, compare `docs/openapi.json`. It is left to the session that joins the branches, so **they still fail here**.
+
+## 2.2 MCP, and the mark where a person says yes
+
+`push` without `held` takes documents and small changes, and allows what `factkeep artifact put` with the same login allows. `read` takes a `part`. No tool was added.
+
+Red with `cargo test -p factkeep --test server mcp_documents::`: 1 passed, 12 failed, with ``unknown field `rests_on` `` or `` `held` is missing``. The one that passed says that a reader has no `push`, which was so before. Each rule is asked at both doors: the role, the scope, the locks, the mandates, an agent on trial and one that is out, the wait for a yes, `sys/`, keys, and a newer version. In three things MCP is narrower: an agent that holds a task has to name it, whatever belongs to a claim is refused without one, and a new document says what it rests on.
+
+The mark was written before its test, so it has no red run. The server names the files under `unseen` in `/api/artifact`, only for whoever may approve. `web/app/page/warnings.tsx` shows one line. **No test, type check or build of the web part ran here, and nobody has looked at the line in a browser yet.**
+
+Eight breaks on purpose were each noticed: a task that is held is not asked for, what needs a claim is taken, a new document says no sources, no look for keys, sources that are not written, a mark for everybody, a PDF without a mark, a broken workbook without a mark.
+
+The descriptions of all tools take 9,648 characters, one more than before. No limit was raised. For the room, `held` lost its inner fields in the description, and `tried` and `words` stand only in the manual.
+
+All tests of `factkeep-app`, `factkeep-team`, `factkeep-mcp`, `factkeep-server` and `factkeep`: 3,006 passed, 984 ignored, and 2 failed. Those are the two that compare `docs/openapi.json`, as in 2.1. In the first run three more failed for real reasons: a page of the manual was too long, a refusal did not show the shape of `held`, and `cargo xtask check` found that a source was compared by its key though its page can have moved. They are repaired. `boxed_talk::one_session_changes_no_setting_of_the_next` failed once in that run too, and passed alone and in the next full run. Nobody looked for the reason. `cargo clippy --workspace --all-targets -D warnings`, `cargo fmt --check`, `cargo xtask check` and `openspec validate --all --strict` are clean.
+
+## Everything, together with release/0.3.0
+
+On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.
+
 ## Green
 
 After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.
@@ -189,8 +276,8 @@ One more break was left out: looking for the parts that were not read one by one
 
 ## Not covered
 
-- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to look for keys in a new file before they keep it.
-- A refused change does not say yet what a person changed since. That comes with the doors too.
+- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to call `look_for_keys` before they keep a new document.
+- No refusal of a push calls `what_differs` yet. That is task 2.0.
 - Headers, footers and notes of a Word file have no address of their own. They come behind the last paragraph.
 - A long document is opened anew for each part.
 - Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.

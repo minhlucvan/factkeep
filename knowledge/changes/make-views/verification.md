@@ -181,8 +181,17 @@ Two tests came after that run, for the title of another page and for the seventh
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
 - 3.3, 3.4 and all after them are not built.
 
-### Task 2.2b is a draft
+### Task 2.2b
 
-- **`factkeep-app`, `factkeep-team`, `factkeep-review` and `factkeep-server` were not compiled with it,** and their new tests never ran, neither red nor green. When there is a slot, run the new tests first against the code of before, and keep that output here.
-- Its small part in the core and the contract was compiled: 431 and 93 unit tests passed. The core test `a_kind_that_was_wrong_before_can_still_be_changed` was written together with its code, so it was never seen red.
-- **A kind gets another address: written as a test and never run.** From reading, `act_for_kinds` finds the marks at the old address, `Team::kind` finds no kind there, and the rule does nothing without a word. `a_yes_goes_along_with_its_kind` in `crates/team/tests/kind_rules.rs` asks only what 0.2.0 has too, so it can run there. `a_new_kind_at_an_old_address_has_no_yes` should be green before and after the repair.
+Red first, the new tests of `factkeep-app` on the `kinds.rs` of `release/0.3.0`:
+
+```text
+a_kind_is_stored_only_as_its_formulas_say        FAILED  (it took a formula that cannot be)
+a_check_counts_after_a_yes_and_for_what_is_new   FAILED  (it took a page that breaks a check)
+test result: FAILED. 8 passed; 2 failed
+```
+
+- `nobody_writes_a_worked_out_value` was green there already: task 2.2a holds it.
+- `a_check_has_a_yes_of_its_own` was not seen red as a whole, because the old code has no `approve_check`. Its part about a kind that moves fails if `yes_along` is switched off.
+- `a_kind_that_was_wrong_before_can_still_be_changed` in the core was written together with its code, so it was never seen red.
+- Task 2.2b2 went in alone, as a fault of 0.2: see `let-a-kind-act`.

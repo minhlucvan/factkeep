@@ -121,7 +121,8 @@ factkeep add price/domain --value 12 --kind extracted --source https://names.exa
 - Use `factkeep apply` to write several facts at once. Either all of them are written or none.
 - If you do not know whether a change was written, read the fact before you try again. If it was, trying again with the old `--saw` gives a conflict with your own change.
 - Do not correct a fact by adding a second one. Use `set` on the first.
-- To change a few words of a page, do not send all of it: use [`factkeep artifact edit`](commands.md#artifact-edit).
+- Do not read all of a long document: [`factkeep artifact read`](commands.md#artifact-read) lists its parts and gives you one.
+- To change a few words or cells, do not send all of it: use [`factkeep artifact edit`](commands.md#artifact-edit).
 
 ## A conflict
 
@@ -452,8 +453,8 @@ On a server you have these too, for the work of a team:
 | `map` | Shows what is in the space or in one place, how much of it a person approved, and which rules hold there. Look at it before you search |
 | `inbox` | Shows the tasks that you hold and those that you can claim |
 | `claim` | Takes a task and gives its goal, its inputs with their texts, and what was learned before |
-| `read` | Reads a document, or a file in it, and says what a person decided about that version |
-| `push` | Gives back documents, facts and what was learned, and ends the task with `done` |
+| `read` | Reads a document, or a file or a part of it, such as a few cells of an Excel file, and says what a person decided about that version |
+| `push` | Hands in documents, or changes a few words or cells of one, also without a task. For a task it takes facts and what was learned too, and ends it with `done` |
 | `assign` | Asks for new tasks |
 | `hold` | Asks for more time, asks a person, answers a question about a page, sends work back to an earlier step, or gives a task up |
 | `query` | Asks a tool that the team added, and gives its answer |
