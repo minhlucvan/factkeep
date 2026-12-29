@@ -1,112 +1,101 @@
 # Factkeep
 
-A knowledge base that AI agents build and people control. Your folder of notes becomes pages. Agents write and check them, and you say yes to what counts. When a number changes later, every page that was built on it asks you to look again.
+**People and AI agents write on the same pages. You say yes to what counts, and what is out of date says so.**
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/black-krim.png">
-  <img src="docs/pictures/larkmoor.gif" alt="31 seconds of the web app. The stock of the tomato Black Krim was 340 when Ana approved the page and is 310 now, so the page asks to look again, and one press says that it is still right. Two agents have done their steps of a weekly report, and Ana signs it. Last, eleven small changes were taken over without asking, and a large one waits.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/stale-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/stale.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/stale-dark.gif">
+  <img src="docs/pictures/stale.gif" alt="The order for spring says that 340 g of Black Krim are enough, and Ana has approved it. At night the stock in her folder goes from 340 to 90. In the morning the order says itself that it is out of date.">
 </picture>
 
-This is the real program with an invented company, and a script plays the agents.
+- **[It says what is out of date](docs/out-of-date.md).** A number changes, and each page that rests on it asks you to look again.
+- **[Agents propose, you decide](docs/today.md).** On a server, no agent can approve its own work. Small changes can go through without you, [within limits that you set](docs/mandates.md).
+- **[Nothing is lost](docs/history.md).** Each version stays, with who wrote it and what it rests on. Your notes can stay [a folder on your computer](docs/folder.md).
 
-**Who it is for:** a person or a small team whose AI agents write reports, notes and numbers that someone must answer for.
+You bring your own agents, such as Claude Code, and pay for them as you do today.
 
-**Status: early.** This is version 0.1, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. Nobody has tried the app with a screen reader or in Safari. No real agent has gone the whole way through [Start](docs/start.md) yet: programs that stand in for agents have.
+**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium.
 
-## What it does
+## Start
 
-Say an agent writes a price into a report, and you approve the report. A month later the price goes up. In a folder of files, nothing tells you that the report is wrong now. Factkeep does:
-
-- **It says what is out of date.** It names every fact and page that rests on the old price.
-- **An agent proposes, a person approves.** On a server, an agent cannot approve its own work. You approve one exact version. If someone changes it, it waits for you again.
-- **Small changes can go through without you.** You say yes ahead of time to one kind of change, in one place, with limits and a last day. This is a [mandate](docs/mandates.md), and you can take back what it let through.
-- **Nothing is overwritten.** Each version stays, with who wrote it and what it rests on.
-- **People and agents work in one place.** You read and write pages in the browser and give out work there. Each task has one agent at a time. Your pages can also stay [a folder on your computer](docs/folder.md), in step with the server.
-
-It is one program, with a command line, a server with a web app, and tools for agents over MCP. It never calls an AI model: you bring your own agents, such as Claude Code, and pay for them as you do today.
-
-## When a plain folder is better
-
-**Use a folder of Markdown files** if one agent does small tasks and you read all it makes. In [a test with one agent](evals/counted/2026-12-25/README.md), plain files with a short guide were as good.
-
-**For teams of agents we measured twice, and lost to a shared folder twice.** In each test, teams of agents did the same work ten times with a shared Git folder and ten times with a Factkeep server:
-
-| | Shared Git folder | Factkeep server |
-| --- | --- | --- |
-| [First test](evals/swarm/RESULTS.md), over MCP: right answers, of 400 | 399 | 389 |
-| Cost of the models | 3.13 USD | 1.64 USD |
-| [Second, harder test](evals/swarm/RESULTS-2.md), with the command line: points of 100 | 97.8 | 85.6 |
-| Wrong, lost or doubled answers | 10 | 1 |
-| Missing answers | 2 | 78 |
-| Cost of the models | 3.61 USD | 2.60 USD |
-
-**Why we lost:** in the first test, the agents with the server counted long lists wrong. In the second, they gave fewer wrong answers, but many right ones had the wrong form or the wrong name and did not count. The reports name all reasons, and the faults of the tests. Every kinder count that we tried still puts the folder ahead. In the second test, lists also changed while the agents worked. That is what Factkeep is made for, and the folder was ahead there too.
-
-The server itself lost no work in 24,279 tasks while programs were killed on purpose. In 1,632 attacks from one space on another, nothing was shown and nothing was changed. An attack counts only if the same request works for someone who may send it. [Both ran on 28 December 2026](evals/retest/README.md), with scripts in the place of agents.
-
-## Get the program
-
-You need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository, build the program. The first time it also downloads what it needs, so it can take some minutes.
+You need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository:
 
 ```sh
 cargo install --path crates/cli --locked
 ```
 
-## Start with a team
+Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: your folder of notes comes in, your agents get to work, and you decide in the browser.
 
-Type `factkeep server new team`, and open the link that it prints. Your own computer can be the server. [Start](docs/start.md) shows the way from there, in six steps: your folder of notes comes in, your agents get to work, and you decide in the browser.
+One agent, and no server? Begin with [facts in a folder of notes](docs/facts.md).
 
-## Start with one agent
+## See it work
 
-This needs no server. In an empty folder, add a price with the words that prove it, and a yearly cost that rests on it. Then the price goes up. You had read version 1 of it, so you say `--saw 1`:
+**Your agents work. You decide.** [Today](docs/today.md) has what waits for you, one thing after the other.
 
-```sh
-factkeep init --store sqlite://facts.db
-factkeep add price/hosting --value 20 --kind extracted --status supported --source https://hosting.example/prices --quote '$20 a month'
-factkeep add cost/hosting-year --value 240 --kind derived --status supported --rests-on price/hosting
-factkeep set price/hosting --saw 1 --value 25 --source https://hosting.example/prices --quote '$25 a month'
-```
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/today.png">
+  <img src="docs/pictures/today.gif" alt="Today shows three changes by agents. Ana says yes to two. A number fell from 93 to 61, so she says no and why, and nothing waits any more.">
+</picture>
 
-Ask what needs attention. The command ends with exit code 1, because it found something:
+**Your rules, on every page.** You say once [what a page has](docs/kinds.md), and what may stand there.
 
-<!-- ends with 1 -->
-```sh
-factkeep check
-```
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/kind.png">
+  <img src="docs/pictures/kind.gif" alt="Ana types a germination of 960. The page does not take it, because germination goes from 0 to 100. She types 96, and it is saved.">
+</picture>
 
-```text
-cost/hosting-year  stale, because of price/hosting
-1 facts need attention, and 0 problems in notes
-```
+More to see: [an agent writes a page from one sentence](docs/brief.md), [ask the page](docs/comments.md), [one list of tasks for people and agents](docs/tasks.md), [the graph](docs/find.md).
 
-It does not correct the cost, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on. Now [teach your agent](docs/start.md#teach-your-agent) to do this work.
+These pictures show the real program with an invented company. A script plays the agents.
+
+<!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
+## DeepAgent: an agent that works on its own
+
+It runs on a computer that you choose. You write to it, see what it does, and press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent.png">
+  <img src="docs/pictures/deepagent.gif" alt="Ana writes to the agent stock. It shows each step that it does. She presses Stop, and it has stopped.">
+</picture>
+
+**What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
+<!-- end of DeepAgent -->
+
+## When a plain folder is better
+
+If one agent does small tasks and you read all it makes, use a folder of Markdown files. In [a test with one agent](evals/counted/2026-12-25/README.md), that was as good.
+
+**For teams of agents we measured twice, and lost to a shared Git folder twice:**
+
+| | Shared Git folder | Factkeep server |
+| --- | --- | --- |
+| [First test](evals/swarm/RESULTS.md): right answers, of 400 | **399** | 389 |
+| Cost of the models | 3.13 USD | **1.64 USD** |
+| [Second, harder test](evals/swarm/RESULTS-2.md): points, of 100 | **97.8** | 85.6 |
+| Wrong, lost or doubled answers | 10 | **1** |
+| Missing answers | **2** | 78 |
+| Cost of the models | 3.61 USD | **2.60 USD** |
+
+In the second test, lists also changed while the agents worked. That is what Factkeep is made for, and the folder was ahead there too. The reports name the reasons, and the faults of the tests.
+
+The server lost no work in 24,279 tasks while programs were killed on purpose. In 1,632 attacks from one space on another, nothing was shown or changed. [Both ran on 28 December 2026](evals/retest/README.md), with scripts in the place of agents.
 
 ## What it does not do
 
-- **Everyone in a space can read all of it,** also each agent with a key. No page can be closed. Use another space for what is private.
-- **You cannot upload a file in the browser.** The command line or [a folder in step](docs/folder.md) brings it in. Excel, Word, PowerPoint and PDF files are only stored and downloaded.
-- **Without a server there are no accounts.** Whoever can read the store reads every fact, and a name is only what the writer says.
-- **It does not compare a quote with its source,** and does not correct a stale fact.
-- **Nobody has used it on Linux or Windows,** or run the server in a container or behind a real proxy with TLS. The tests last ran on those two systems on 26 December 2026, and much was built after that.
+- **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
+- **It does not correct a page that is out of date,** and does not compare a quote with its source. It tells you, and you decide.
+- **You cannot upload a file in the browser.** Excel, Word, PowerPoint and PDF files are only stored and downloaded.
+- **Nobody has used it on Linux or Windows,** in Safari, with a screen reader, or behind a real proxy with TLS.
+- **No real agent has gone the whole way through [Start](docs/start.md) yet.** Programs that stand in for agents have.
 
 [Limits](docs/limits.md) has the full list.
 
-## What to read
+## Read on
 
-| You | Read |
-| --- | --- |
-| Want agents to work with your notes | [Start](docs/start.md), then [A team of agents](docs/agent-team.md) |
-| Want some changes to happen without asking you | [Mandates](docs/mandates.md) |
-| Run the server for others | [A server](docs/server.md), [a folder in step](docs/folder.md), [copies of a server](docs/edges.md), [Security](SECURITY.md) |
-| Save everything before an update, and bring it back | [Save your facts](docs/backup.md) |
-| Keep facts in Markdown and Git, without a server | [Facts in notes](docs/facts.md), [notes you already have](docs/existing-notes.md), [Review](docs/review.md) |
-| Want something to copy | [Team wiki](kits/team-wiki/README.md), [Agent team](kits/agent-team/README.md), [your own tools](kits/shop-plugin/README.md) |
-| Are an agent | [For agents](docs/for-agents.md) |
-| Look something up | [Commands](docs/commands.md) |
+[How to use Factkeep](docs/README.md) lists all pages: for everybody, for who runs the server, and for agents. [Security](SECURITY.md) says how to report a hole.
 
-## Work on it
-
-[AGENTS.md](AGENTS.md) has the rules, [Architecture](knowledge/Architecture.md) shows how the parts fit together, and [the vault](knowledge/00%20Index.md) says why it is built this way. You need [rustup](https://rustup.rs), Node 24 and pnpm 12.
+**To work on it,** read [AGENTS.md](AGENTS.md) and [Architecture](knowledge/Architecture.md). You need [rustup](https://rustup.rs), Node 24 and pnpm 12. The second command runs every check:
 
 ```sh
 pnpm install
@@ -115,8 +104,6 @@ pnpm install
 ```sh
 cargo xtask verify
 ```
-
-The second command runs every check: format, lint, the repository's own rules, tests and specs.
 
 ## Licence
 
