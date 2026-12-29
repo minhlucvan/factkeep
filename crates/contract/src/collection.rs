@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, PageKind, Pointer, Property, is_type};
+use crate::{AddUp, Artifact, Body, Fact, InvalidShape, Key, Means, PageKind, Pointer, Property, is_type};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -170,8 +170,8 @@ impl FieldKind {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Collection {
-    /// [`Collection::FORMAT`], or [`Collection::KINDS`] if it says what only that one knows. A program refuses one that it
-    /// does not know.
+    /// [`Collection::FORMAT`], or a later one if it says what only that one knows: see [`Collection::needs`]. A program
+    /// refuses one that it does not know.
     pub format: u64,
     /// What the fields of the pages mean. A field without an entry is shown as it is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -338,6 +338,9 @@ impl Collection {
     pub const FORMAT: u64 = 2;
     /// The format with what makes a kind. A program from before says to update, and never drops a part of it.
     pub const KINDS: u64 = 3;
+    /// The format with values that are worked out, and with checks. A program from before would let people write such a
+    /// value by hand.
+    pub const WORKED: u64 = 4;
     /// The most conditions in one view.
     pub const MOST_ASKED: usize = 50;
     /// How deep "and", "or" and "not" may stand in each other.
@@ -360,11 +363,13 @@ impl Collection {
     fn from_data(data: Value) -> Result<Self, String> {
         let read = match data.get("format") {
             None => serde_json::from_value::<Views>(data).map(Self::from),
-            Some(format) if *format == Self::FORMAT || *format == Self::KINDS => serde_json::from_value(data),
+            Some(format) if [Self::FORMAT, Self::KINDS, Self::WORKED].iter().any(|one| *format == *one) => {
+                serde_json::from_value(data)
+            }
             Some(format) => {
                 return Err(format!(
                     "it has the format {format}, and this program knows only {} and those before: update Factkeep",
-                    Self::KINDS
+                    Self::WORKED
                 ));
             }
         };
@@ -375,6 +380,9 @@ impl Collection {
     /// The oldest format that says all that is here, so that programs of before read what they can.
     #[must_use]
     pub fn needs(&self) -> u64 {
+        if !self.kind.checks.is_empty() || self.properties.iter().any(Property::is_worked_out) {
+            return Self::WORKED;
+        }
         let is_new = !self.kind.is_empty() || self.properties.iter().any(|one| one.needed);
         if is_new { Self::KINDS } else { Self::FORMAT }
     }
@@ -429,6 +437,7 @@ impl Collection {
             })
             .or_else(|| self.unclear_meaning())
             .or_else(|| self.unclear_type())
+            .or_else(|| self.unclear_worked())
             .or_else(|| {
                 let many = self.pages.len();
                 (many > Self::MOST_PAGES).then(|| {
@@ -461,6 +470,30 @@ impl Collection {
             }
         }
         None
+    }
+
+    /// What a value cannot be beside being worked out. Whether its formula can be says `settled` in `factkeep-core`.
+    fn unclear_worked(&self) -> Option<String> {
+        self.properties.iter().filter(|one| !one.removed && one.is_worked_out()).find_map(|one| {
+            let has_limits = one.min.is_some() || one.max.is_some();
+            let asks = one.needed || one.only_one || has_limits || !one.choices.is_empty() || one.to.is_some();
+            let from = one.from.as_ref();
+            let why = if one.formula.is_some() && from.is_some() {
+                "has a formula and is added up from other pages: choose one of them"
+            } else if asks {
+                "is worked out, so nobody can be asked for its value: take off its limits, its choices and that it is \
+                 needed, and write a check instead"
+            } else if from.is_some_and(|from| !is_type(&from.kind.key)) {
+                "is added up from pages of a kind, and this is none: a kind stands at an address such as `types/batch`"
+            } else if from.is_some_and(|from| (from.how == AddUp::Count) == from.field.is_some()) {
+                "is added up from a property of other pages: name one, and for a count of the pages name none"
+            } else {
+                let size = from.and_then(|from| from.only.as_ref()).map(Condition::size).unwrap_or_default();
+                let is_too_much = size.asked > Self::MOST_ASKED || size.levels > Self::MOST_LEVELS;
+                (is_too_much || size.has_empty).then_some("asks too much of these pages, or has an empty group")?
+            };
+            Some(format!("the property `{}` {why}", one.field))
+        })
     }
 
     fn unclear_type(&self) -> Option<String> {
@@ -564,6 +597,16 @@ struct Size {
 }
 
 impl Condition {
+    /// Each single thing that it asks.
+    #[must_use]
+    pub fn asks(&self) -> Vec<&Ask> {
+        match self {
+            Self::All(inner) | Self::Any(inner) => inner.iter().flat_map(Self::asks).collect(),
+            Self::Not(inner) => inner.asks(),
+            Self::One(ask) => vec![ask],
+        }
+    }
+
     fn each_ask(&mut self, change: &mut impl FnMut(&mut Ask)) {
         match self {
             Self::All(inner) | Self::Any(inner) => inner.iter_mut().for_each(|one| one.each_ask(change)),

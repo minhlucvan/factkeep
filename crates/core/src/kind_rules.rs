@@ -72,7 +72,7 @@ fn in_reach(least: u32, days: u32) -> Result<(), String> {
 }
 
 /// Whether this can be asked of the property.
-fn can_ask(property: &Property, test: Test, value: &str) -> Result<(), String> {
+pub(crate) fn can_ask(property: &Property, test: Test, value: &str) -> Result<(), String> {
     let name = short(property.called());
     let needs_value = !matches!(test, Test::Filled | Test::Empty | Test::Missing | Test::Unfit);
     if needs_value && value.trim().is_empty() {

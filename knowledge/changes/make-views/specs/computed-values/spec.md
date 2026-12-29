@@ -92,6 +92,39 @@ A formula MUST have only the signs and words that the guide names. A circle SHAL
 - **WHEN** a shop, an agency, a clinic desk, a workshop and a software team write their formulas and checks
 - **THEN** each gives the right value, without a script
 
+#### Scenario: What others are added up from
+- **GIVEN** Kept of a Variety adds up the Weight of its batches in g
+- **WHEN** somebody takes Weight off the batches, or gives it the unit kg
+- **THEN** it is refused, and the answer names Kept of Variety
+
+#### Scenario: A program of before meets a worked-out value
+- **WHEN** a program that knows no worked-out values opens such a kind
+- **THEN** it says to update, and lets nobody write such a value by hand
+
+### Requirement: A kind can check several values with a formula
+A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or no. The same check MUST be asked at every way in. It counts only after a person approved it, with all that it asks.
+
+#### Scenario: The end before the beginning
+- **WHEN** a person, an agent or a folder writes an end that is before the beginning
+- **THEN** each gets the sentence of the check, and the value of before stays
+
+#### Scenario: Pages from before a check
+- **WHEN** a check is added that 4 pages do not hold
+- **THEN** they stay as they are until somebody changes a value that the check asks
+
+#### Scenario: A check over other pages
+- **WHEN** somebody writes a check of a value that is added up from other pages
+- **THEN** it is refused, and the answer says to let a rule wait for it
+
+#### Scenario: A check that nobody approved
+- **WHEN** an agent adds a check
+- **THEN** it keeps nobody from writing until a person says yes
+
+#### Scenario: What a formula stands on changes
+- **GIVEN** an approved rule or check that asks Left, and Left is worked out from Good
+- **WHEN** somebody changes the formula of Good
+- **THEN** the rule and the check stop until the next yes
+
 ### Requirement: Rules can wait for a worked-out value
 A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.
 

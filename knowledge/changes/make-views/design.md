@@ -291,7 +291,18 @@ holds = "State != \"Done\" or not empty(Release)"
 
 ### How it is stored
 
-A formula is written with the names that people see. Stored, each name is the id of its property in braces, as in `{p-1} * {p-2} / 100`, so it goes on after a new name. A name with a sign or a word of the formula in it stands in square brackets: `[Cost/h]`, `[Time and place]`.
+- **By ids.** A formula is written with the names that people see. Stored, each name is the id of its property in braces, as in `{p-1} * {p-2} / 100`, so it goes on after a new name. A name with a sign or a word of the formula in it stands in square brackets: `[Cost/h]`, `[Time and place]`.
+- **With its kind and its unit.** A worked-out property says both, as every other one does. So a table, a view and a rule need to know nothing of formulas.
+- **One function decides:** `settled` in `crates/core` gets the kind and all others as they will stand, and gives what to store, or one sentence that says what cannot be. It finds circles through other pages too, such as a Total that adds up the Total of the pages below it.
+- **A change that another kind cannot follow is refused.** Whoever turns Weight from g into kg changes the sum of it in the same write.
+- **In a format of its own.** A program of 0.2 would let people write such a value by hand, so it says "update" instead. Kinds without any stay readable for it.
+- **What stood in a page before its property got a formula** stays there, and never counts.
+
+### A yes for a check
+
+- **An agent may add a check, and it waits for a yes,** as a rule does. Else an agent could keep a team from writing. Only a person changes one or takes it away.
+- **The yes ends** when the check says something else, or when a property that it asks does: another formula, unit, field or kind, also two steps away.
+- **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 

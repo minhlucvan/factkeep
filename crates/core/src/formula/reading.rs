@@ -1,5 +1,6 @@
 //! From the words of a formula to what it says. Whatever is wrong with it is said here, before it is stored.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use factkeep_contract::{FieldKind, Property};
@@ -185,25 +186,49 @@ fn looks_like_a_day(text: &str) -> bool {
 /// What a formula says, what it gives, and where it names which property.
 pub(super) type Read = (Said, Gives, Vec<(Range<usize>, String)>);
 
-pub(super) fn read(text: &str, properties: &[Property]) -> Result<Read, String> {
+/// Why a formula was not read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Unread {
+    /// It names this property, by its id, and nobody knows yet what that gives.
+    Waits(String),
+    /// It cannot be.
+    Wrong(String),
+}
+
+/// Reads a formula. `open` has the worked-out properties of which nobody knows yet what they give.
+pub(super) fn read(text: &str, properties: &[Property], open: &BTreeSet<String>) -> Result<Read, Unread> {
+    let wrong = |why: String| Err(Unread::Wrong(why));
     if text.chars().count() > LONGEST {
-        return Err(format!("a formula has at most {LONGEST} signs"));
+        return wrong(format!("a formula has at most {LONGEST} signs"));
     }
-    let tokens = tokens(text)?;
+    let tokens = tokens(text).map_err(Unread::Wrong)?;
     if tokens.is_empty() {
-        return Err("the formula is empty".into());
+        return wrong("the formula is empty".into());
     }
-    let mut reader = Reader { text, tokens, at: 0, deep: 0, values: 0, properties, named: Vec::new() };
-    let (said, gives) = reader.any()?;
+    let mut reader =
+        Reader { text, tokens, at: 0, deep: 0, values: 0, properties, named: Vec::new(), open, waits: None };
+    let read = reader.any();
+    if let Some(id) = reader.waits.take() {
+        return Err(Unread::Waits(id));
+    }
+    let (said, gives) = read.map_err(Unread::Wrong)?;
     if let Some(rest) = reader.next_words() {
         let help = if rest == ")" { "there is no bracket before it" } else { "a sign is missing before it" };
-        return Err(format!("“{}” cannot stand there: {help}", short(rest)));
+        return wrong(format!("“{}” cannot stand there: {help}", short(rest)));
     }
     match &gives {
-        Gives::Nothing(why) => Err(format!("a formula cannot give this: {why}")),
-        Gives::People => Err(format!("{} names people, and a formula cannot give them", short(text.trim()))),
+        Gives::Nothing(why) => wrong(format!("a formula cannot give this: {why}")),
+        Gives::People => {
+            wrong(format!("{} names people, and a formula cannot give them", short(text.trim())))
+        }
         _ => Ok((said, gives, reader.named)),
     }
+}
+
+/// The ids that a stored formula names.
+pub(crate) fn ids_in(text: &str) -> Vec<String> {
+    let ids = tokens(text).unwrap_or_default().into_iter().filter(|(token, _)| *token == Token::Id);
+    ids.map(|(_, place)| text[place.start + 1..place.end - 1].trim().to_owned()).collect()
 }
 
 /// Whether a name can stand in a formula without square brackets.
@@ -224,6 +249,8 @@ struct Reader<'a> {
     values: usize,
     properties: &'a [Property],
     named: Vec<(Range<usize>, String)>,
+    open: &'a BTreeSet<String>,
+    waits: Option<String>,
 }
 
 type Part = Result<(Said, Gives), String>;
@@ -489,6 +516,10 @@ impl<'a> Reader<'a> {
     fn found(&mut self, place: Range<usize>, property: &Property) -> Part {
         if property.removed {
             return Err(format!("“{}” was taken off", short(property.called())));
+        }
+        if self.open.contains(&property.id) {
+            self.waits = Some(property.id.clone());
+            return Err("nobody knows yet what it gives".into());
         }
         self.named.push((place, property.id.clone()));
         Ok((Said::Property(property.id.clone()), of_property(property)))

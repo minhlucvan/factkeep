@@ -70,7 +70,7 @@ pub use fields::{
     Field, FieldChange, FieldValue, Said, Unwritten, beside_fields, field_changes, fields, fits,
     is_same_value, said_of, with_field, with_fields_of,
 };
-pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes};
+pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes, unfit_checks};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
@@ -78,8 +78,8 @@ pub use folder::{
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use formula::{
-    Added, Exact, Formula, Got, Lack, LeftOut, Moment, Worked, added, formula_circle, same_unit, share,
-    work_out, written,
+    Added, Exact, Formula, Got, KindOf, Lack, LeftOut, Moment, Settled, Worked, added, formula_circle,
+    same_unit, settled, share, work_out, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
@@ -100,8 +100,8 @@ pub use numbers::Judged;
 pub use order::{in_order, put_after};
 pub use outlet::{Aside, Used, host_problem, may_reach, most_tokens};
 pub use page_kinds::{
-    Fixed, Standard, beyond_an_agent, counting, is_standard, kind_by_place, standard, standard_page_problem,
-    with_standard, word_for,
+    Fixed, Standard, beyond_an_agent, checks_that_count, counting, is_standard, kind_by_place, standard,
+    standard_page_problem, with_standard, word_for,
 };
 pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};

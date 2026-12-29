@@ -15,12 +15,14 @@ use crate::fields::{Field, FieldValue, Said as Stands, said_of};
 use crate::plain::short;
 
 mod exact;
-mod reading;
+mod kinds;
+pub(crate) mod reading;
 mod units;
 
 use exact::Unmoved;
 pub use exact::{Exact, Moment};
-use reading::{Gives, Said, Sign, kind_of};
+pub use kinds::{KindOf, Settled, settled};
+use reading::{Gives, Said, Sign, Unread, kind_of};
 use units::Unit;
 
 /// A value to reckon with.
@@ -162,12 +164,13 @@ impl Worked {
     }
 }
 
-/// What a page itself says of a property.
+/// What a page itself says of a property. Of one that is worked out it says nothing, whatever stands there.
 #[must_use]
 pub fn written(property: &Property, fields: &[Field]) -> Worked {
     let name = || property.called().to_owned();
     let held = match said_of(property, fields) {
         _ if property.removed => return Worked::lacks(Lack::Gone(name())),
+        _ if property.is_worked_out() => return Worked::lacks(Lack::Missing(name())),
         Stands::Missing | Stands::Empty => return Worked::lacks(Lack::Missing(name())),
         Stands::Both(_) => return Worked::lacks(Lack::Twice(name())),
         Stands::Held(held) => held,
@@ -233,7 +236,14 @@ impl Formula {
     ///
     /// Says in a sentence for people what is wrong, such as a name that nothing has, or two units that are added.
     pub fn read(text: &str, properties: &[Property]) -> Result<Self, String> {
-        let (said, gives, named) = reading::read(text, properties)?;
+        Self::read_beside(text, properties, &BTreeSet::new()).map_err(|why| match why {
+            Unread::Wrong(why) | Unread::Waits(why) => why,
+        })
+    }
+
+    /// The same, while nobody knows yet what the properties in `open` give.
+    fn read_beside(text: &str, properties: &[Property], open: &BTreeSet<String>) -> Result<Self, Unread> {
+        let (said, gives, named) = reading::read(text, properties, open)?;
         Ok(Self { text: text.into(), said, gives, named })
     }
 
@@ -382,10 +392,13 @@ pub fn formula_circle(formulas: &BTreeMap<String, Formula>, properties: &[Proper
         let property = properties.iter().find(|one| one.id == id);
         short(property.map_or(id, Property::called))
     };
-    let next = circle.iter().skip(1).chain(circle.first());
-    let needs: Vec<_> =
-        circle.iter().zip(next).map(|(id, next)| format!("{} needs {}", name(id), name(next))).collect();
-    Some(format!("{}: a formula cannot go in a circle", needs.join(", and ")))
+    Some(circle_in_words(&circle.into_iter().map(name).collect::<Vec<_>>()))
+}
+
+fn circle_in_words(names: &[String]) -> String {
+    let next = names.iter().skip(1).chain(names.first());
+    let needs: Vec<_> = names.iter().zip(next).map(|(name, next)| format!("{name} needs {next}")).collect();
+    format!("{}: a value cannot go in a circle", needs.join(", and "))
 }
 
 /// The values of many pages as one.
