@@ -132,12 +132,22 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 - **THEN** the rule and the check stop until the next yes
 
 ### Requirement: Each reader gets their own values
-A worked-out value SHALL count only pages that whoever asks may read, at each step of a sum of sums. A kept copy MUST NOT be used for a reader with other rights.
+A worked-out value SHALL count only pages that whoever asks may read, at each step of a sum of sums. The same SHALL hold for all that is said beside the value: how many pages have nothing, how many have something that cannot be read, whether it was rounded, and why there is no value. A page that the reader may not read MUST NOT change any of it. A kept copy MUST NOT be used for a reader with other rights.
 
 #### Scenario: Two readers with different rights
 - **GIVEN** a batch of 300 g that Ana may read and Ben may not
 - **WHEN** Ana and then Ben open the Variety, and then the other way round
 - **THEN** only the sum of Ana has the 300 g, in both orders, and Ben is not told how much is hidden
+
+#### Scenario: The pages that a sum left out
+- **GIVEN** a Variety with two batches without a weight, and Ben may read only one of them
+- **WHEN** Ben opens the Variety
+- **THEN** the sum says that 1 page has no weight, and nothing says that there is another one
+
+#### Scenario: The same answer without the hidden pages
+- **GIVEN** two spaces that are the same, but one of them never had the pages that Ben may not read
+- **WHEN** Ben asks both for the worked-out values of a kind, and for a view with them
+- **THEN** both whole answers are equal: values, units, counts, reasons, rounding, order and groups
 
 #### Scenario: A right is taken away
 - **GIVEN** Ben has just seen a sum

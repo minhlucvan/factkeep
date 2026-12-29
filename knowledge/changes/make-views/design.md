@@ -359,6 +359,7 @@ Rejected: a lock in the server, because two programs can use one store. Rejected
 - **A worked-out value follows the same rule,** so Kept can differ between two people. A rule or a mandate that uses it takes the rights of whoever gave the yes.
 - **An answer that is kept** is kept for one set of rights, and is dropped when a page in it or a right changes.
 - **Views ask one function for the worked-out values of a kind:** it takes the reader, the kind and the pages, and gives each value by the id of its property, with its unit, what was left out and whether it was rounded. The pages below a sum are filtered for that reader first, and only then counted. That holds for each step of a sum of sums, so a sum never takes the kept answer of another reader.
+- **This function alone can keep the counts clean.** `Worked` carries what was left out, whether it was rounded and why there is no value, and a view passes all of it on. The core sees only finished values, so it cannot notice that a hidden page is among them. For the same reason a link to a hidden page gives the same words as one that leads nowhere.
 - **The index keeps only what stands on one page,** and sums in it only beside the set of rights that they were made for. The key of a kept answer has the whole set in it, so a reader with other rights cannot meet it. If the rights of a reader are not known, nothing kept is used.
 
 ## Who can do what
