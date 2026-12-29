@@ -12,5 +12,5 @@
 - [x] 1.8 The tests that stop a round at every call, and those with two computers, with approved and waiting pages. Files: `crates/sync/tests/round.rs`. `cargo test -p factkeep-sync`
 - [x] 1.9 `kept_back` and `not_approved` with each round, with a stranger, a reader, a closed place and an older program. Files: `crates/team/src/shapes`, `crates/server/src/in_step.rs`, `crates/cli/tests/server/folders.rs`. `cargo test -p factkeep --test server folders`
 - [x] 1.10 The words of the command and of the page. Files: `crates/cli/src/folder.rs`, `web/app/page`. `web/node_modules/.bin/vitest run --root web`
-- [ ] 1.11 Measure the first round and a quiet one with 5,000 notes, before and after, and write both into `docs/limits.md`
-- [ ] 1.12 Change `docs/folder.md` and `docs/limits.md`, which say that a file does not wait for a yes. Say there too that the program must be updated on each computer
+- [x] 1.11 Measure the first round and a quiet one with 5,000 notes, before and after, and write both into `docs/limits.md`
+- [x] 1.12 Change `docs/folder.md` and `docs/limits.md`, which say that a file does not wait for a yes. Say there too that the program must be updated on each computer

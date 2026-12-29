@@ -39,3 +39,4 @@ Rejected as a whole: to write the new text with a line on top that it waits, and
 - **A file stays old, and the person does not know why.** The command and the page say it, and Today has the change.
 - **More reads in each round.** Only pages with news are read again. The first round reads all. It is measured with 5,000 notes, as in `docs/limits.md`.
 - **Two programs of different age on two computers.** The old one still writes waiting text on its own computer. It changes nothing on the other one.
+- **A round is stopped after it wrote a file for the first time, and before it wrote that down.** If the page then gets another text, nobody can say who wrote the file. So it stays, and a person is asked. If the page moves away before the next round, the file comes in as a page of its own. 0.2.0 does the same.

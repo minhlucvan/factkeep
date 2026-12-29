@@ -97,7 +97,35 @@ $ cargo test -p factkeep-sync
 test result: ok. 100 passed; 0 failed
 ```
 
+### Everything, from 1.7 to 1.12
+
+- `cargo test --workspace` without the four tests below: 4,153 passed, 3 failed. Two of the three named the old format of the file of keys, and one wanted the command before an output in `docs/folder.md`. All three pass now, with everything beside them in the same places: 7, 23 and 15 passed.
+- The long run of `whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in`: 3,012 worlds with 60 steps each, 0 failed. Earlier long runs ended at what the test itself had wrong: it did not know the question about many files, and it took a second page of the same name for the first one. A usual run has 20 worlds.
+- `vitest run --root web`: 896 passed, and `tsc` found nothing.
+- Three invented pages in the browser: one with a change that waits, one with a change that got a no, and one whose file somebody had changed. Each has its one quiet line, and a press shows the file.
+
+Measured with 5,000 notes, a server on the same computer, and release builds of 0.2.0 and of this change:
+
+```text
+0.2.0: first round: 1.2 s, sent 5000, written 0, in step 5000
+0.2.0: quiet: 0.3 s, sent 0, written 0, in step 5000
+0.2.0: quiet again: 0.2 s, sent 0, written 0, in step 5000
+0.2.0: after 5,000 yes: 0.8 s, sent 0, written 0, in step 5000
+0.2.0: quiet, all approved: 0.3 s, sent 0, written 0, in step 5000
+update: first round of the new program: 0.6 s, sent 0, written 0, in step 5000
+update: quiet: 0.3 s, sent 0, written 0, in step 5000
+new: first round: 1.2 s, sent 5000, written 0, in step 5000
+new: quiet: 0.2 s, sent 0, written 0, in step 5000
+new: quiet again: 0.2 s, sent 0, written 0, in step 5000
+new: after 5,000 yes: 1.7 s, sent 0, written 0, in step 5000
+new: quiet, all approved: 0.4 s, sent 0, written 0, in step 5000
+new: quiet, all approved, again: 0.5 s, sent 0, written 0, in step 5000
+new: into an empty folder, all approved: 22.5 s, sent 0, written 5000, in step 5000
+```
+
 ## Not run
 
+- `cargo xtask verify` as a whole, because it runs the four tests below
+- The tests of vaults and the walks in a browser, which are ignored in a usual run
 - `cargo xtask archive`, and so 1.1
 - Four tests of DeepAgent that the owner has not allowed: `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`

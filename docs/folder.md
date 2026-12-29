@@ -78,7 +78,7 @@ After the yes: factkeep folder sync shop
 A person reads the rule in the browser and says yes. It stands under "Today", as "The folder shop", with "folder suggested what comes in". It shows the parts with their numbers of files, and how many things the program holds back and why, but not their names. In a terminal it needs their own key:
 
 ```sh
-ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
+export ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
 FACTKEEP_KEY=$ANA factkeep approve sys/folders/shop --saw 1
 ```
 
@@ -104,14 +104,51 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | In the folder | In the space | What happens |
 | --- | --- | --- |
 | changed | same | The page gets a new version |
-| same | changed | The file is written |
-| changed | changed | Lines that do not touch are joined. Else both stay as they are, and a person is asked |
+| same | changed | The file is written, if [this text may go there](#which-text-a-file-has) |
+| changed | changed | Lines that do not touch are joined in the page. Else both stay as they are, and a person is asked |
 | gone | same | The page goes to [the trash](history.md#throw-a-page-away). Its versions stay |
-| same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
+| same | in the trash | With an approved page, only after a yes to it: the file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 | same or changed | moved | The file goes to the same place, with its name and its bytes. The folder that it left stays, also if it is empty now |
 
-**The file gets each change of its page with the next round, also one that still waits for a yes or was refused.** So do not sell, send or decide by a file alone: look at the page first. The page has the newest text too, but it says whether that waits, was approved or was refused. The file does not say it. After a no, the refused text stays in the file until the page gets another version.
+### Which text a file has
+
+**A file of a page that was ever approved gets only approved text.** While a change waits for a yes, or after a no, the file keeps the approved text. With the yes, it gets the new one in the next round. That holds for the move of a page to the trash too.
+
+| The page | Its file has |
+| --- | --- |
+| Nobody ever approved it | The newest text. So a folder of notes that nobody approves works as before |
+| Has an approved version | The newest approved text |
+| Every yes was taken back | What it had |
+
+The yes of a person counts, and that of a [mandate](mandates.md) where it stands. If somebody approves an older version than the file has, the file goes back to that one.
+
+**What you type yourself stays in the file.** It goes to the page as a new version and waits there, and no answer takes it out of your file, also no `no`. It changes only when a newer version of the page gets a yes. If a change of somebody else waits at the same time, the page gets both, and your file still has only yours. If both changed the same lines, neither side is touched, and you are asked.
+
+Here Ana approves the page, and then somebody types into its file:
+
+```sh
+FACTKEEP_KEY=$ANA factkeep approve notes/plan --saw 1
+echo 'We sell seed and tea.' > shop/notes/Plan.md
+factkeep folder sync shop
+```
+
+```text
+notes/plan  version 1  approved
+Sent 1 file:
+  notes/Plan.md
+1 file in step
+These files have a text that nobody approved:
+  notes/Plan.md (page notes/plan)
+These stay here:
+  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
+```
+
+The files that keep the approved text while a newer one waits stand in a list of their own. `factkeep folder status shop` names both kinds at any time, and each page says it below its title.
+
+So a file can have a text that nobody approved: of a page without any yes, or what somebody typed on this computer. Before you sell, send or decide by a file alone, look at the page.
+
+**Update the program on each computer that keeps the folder in step.** An older one still writes text that waits, on its own computer. The first round of the new program puts the approved text back where the older one had written another. Where it cannot know that nobody typed there, it leaves the file and names it. If that are many files, a person is asked first. An older program refuses the record that a newer one wrote.
 
 A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
 
@@ -135,7 +172,7 @@ If a person says that this is right, run `factkeep folder sync shop --anew`, on 
 
 ### What a page says about it
 
-With each round the program tells the server which pages are not the same as their file. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
+With each round the program tells the server which pages are not the same as their file, which files have the approved text while a newer one has no yes, and which have a text that nobody approved. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
 
 ## An Obsidian vault
 
