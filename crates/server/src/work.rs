@@ -132,7 +132,6 @@ mod tests {
             spent: true,
             minutes: 240,
             starts_per_day: 50,
-            processors: 2,
             memory_mb: 2_048,
             disk_mb: 10_240,
             hosts: Vec::new(),

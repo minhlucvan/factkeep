@@ -131,9 +131,7 @@ pub struct Uses {
     pub minutes: u32,
     /// So often is it started in one day at the most.
     pub starts_per_day: u32,
-    /// So many processors it has.
-    pub processors: u32,
-    /// So much memory.
+    /// So much memory may it use.
     pub memory_mb: u32,
     /// So large may its folder become.
     pub disk_mb: u64,

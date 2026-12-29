@@ -17,8 +17,8 @@ What the trial found stands in [verification](verification.md).
 ## Who does what
 
 ```text
- person ── page ── server ◄── calls ── runner ──┬─ lines of JSON ── container: dsh, one folder
-                                                └─ starts ── proxy ◄── all traffic of the container
+ person ── page ── server ◄── calls ── runner ──┬─ lines of JSON ── wall: dsh, one folder
+                                                └─ starts ── proxy ◄── all traffic of the agent
                                                                ├─► the model      (adds the key, counts)
                                                                ├─► Factkeep /mcp  (adds the login)
                                                                └─► allowed hosts
@@ -26,7 +26,12 @@ What the trial found stands in [verification](verification.md).
 
 - **The server starts nothing.** It keeps messages and tasks and passes on the live work.
 - **The runner** claims, starts, stops and asks the server for news with the waiting call that we have.
-- **The proxy** is `factkeep` in a second container. That one is joined to the closed network of the agent and to the outside. The container of the agent is joined only to the closed one. This held on a Mac. A computer with Linux was not tried.
+- **The proxy** is `factkeep` itself, as a second program outside of the wall. It listens on one port of this computer, the only one that the wall lets the agent reach, and answers only to the secret word of this start. It stands behind a wall of its own, which leaves it its folder for the log and the count, and the ports of the allowed hosts, the model and Factkeep.
+- **The keeper** is a third small program of ours that nobody can speak to. If the runner is killed, it ends what is left behind the wall of the agent. The proxy cannot do that, because its own wall lets it start nothing.
+  - **Who ends it:** the runner. When a session ends, the runner ends all behind the wall, takes the mark of that wall away and closes the input of the keeper. The keeper finds no mark and ends. If the runner could not end everything, the mark stays, and the keeper tries once more before it ends.
+  - **If it is killed itself,** nothing changes for a Stop, because the runner does that alone. Only if the runner is killed too, a program of the agent can go on. Its proxy ended with the runner, so it has no model, no login and no network. The next start of the runner finds the mark and ends it before anything else. Nobody watches the keeper meanwhile. The agent cannot kill it: its wall lets it send signals only to what stands behind the same wall.
+  - **What it ends:** only what macOS says stands behind the one wall whose mark the runner named, over its input, before the agent began. Each start has a mark with a new name, in the folder of its own agent. A program that may also read the file beside the marks, which every ordinary program may, is left alone. Right before each signal it looks whether the number still belongs to the same program.
+- **The wall** is `sandbox-exec` of macOS with a profile of ours. The trial and the first version used containers. The owner decided on 29 December 2026 to drop Docker: see [D-the-wall-is-ours](../../decisions/D-the-wall-is-ours.md).
 
 ## How we speak with dsh
 
@@ -37,16 +42,16 @@ What the trial found stands in [verification](verification.md).
 | Its web app | Opens a port that controls the agent. The published hole was there |
 | **Agent Client Protocol over standard input and output** | Sessions that come back, live news, cancel, MCP servers. Chosen |
 
-It takes one prompt at a time for each session. So a message during work waits until that turn ends, and "Stop and say this" cancels first. The answer to a request for permission is always no, because inside the container nothing should ask.
+It takes one prompt at a time for each session. So a message during work waits until that turn ends, and "Stop and say this" cancels first. The answer to a request for permission is always no, because behind the wall nothing should ask.
 
 **The trial showed four things that the runner must do:**
 
-- **Stop ends the container, not only the turn.** A cancel ended the turn in 3 seconds and the command with it, but a program that the command had put into the background went on. So the runner cancels, and then ends the container. The session comes back in a new one with all that was said.
-- **The end of a turn is not the end of the work.** The agent started a command, ended its turn, and the command went on. So a task ends with its container, and "Stop" is there as long as the container is.
+- **Stop ends everything behind the wall, not only the turn.** A cancel ended the turn in 3 seconds and the command with it, but a program that the command had put into the background went on. So the runner cancels, and then ends all that stands behind the wall, also what left its parent and its group. The session comes back behind a new one with all that was said.
+- **The end of a turn is not the end of the work.** The agent started a command, ended its turn, and the command went on. So a task ends with its wall, and "Stop" is there as long as something runs behind it.
 - **The runner names the model.** This protocol takes `deepseek-v4-flash` if nobody does.
 - **The runner looks for the server first.** `dsh` begins no session if an MCP server is away.
 
-**The exact version counts.** The makers promise breaking changes, so the image is named by its SHA-256. A new version is a new image, a new version of the bundle, and two new approvals.
+**The exact version counts.** The makers promise breaking changes, so the bundle names its lock file. The one on the computer must be the same, byte by byte. A new version is a new lock file, a new version of the bundle, and two new approvals. The installed programs themselves are not compared.
 
 ## The bundle
 
@@ -57,9 +62,12 @@ protocol = 1
 
 [harness]
 about = "Runs agents with the DeepSeek Harness"
-image = "Containerfile"
+lock = "package-lock.json"
 run = ["dsh", "--profile", "acp"]
 keeps = [".dsh/sessions", ".dsh/storages"]
+
+[harness.env]
+DEEPSEEK_BASE_URL = "{proxy}/model"
 
 [pages.agents]
 title = "DeepAgent"
@@ -68,9 +76,9 @@ shows = "agents"
 
 `shows` names a part that the app has. In this change there is one, `agents`. We add a second one when a second bundle needs it. A page made by the bundle itself was rejected: code of a plugin in the browser would act with the rights of the person who looks.
 
-The image has a fixed `dsh`, and a settings file that switches off its reports of use, its web app and its own sandbox. That sandbox does not work inside most containers, and it is not the wall.
+`[harness.env]` switches off its reports of use and its questions for a permission. It cannot set what the wall and the proxy need, such as `PATH` and `HOME`. Its own sandbox is not the wall.
 
-**The settings begin anew each time.** `dsh` writes them into its home folder, so an agent could change them. Before each start the home folder is emptied, except for what `keeps` names: the sessions. `dsh` then lays its settings out again from the image.
+**The settings begin anew each time.** `dsh` writes them into its home folder, so an agent could change them. Before each start the home folder is emptied, except for what `keeps` names: the sessions. `dsh` then lays its settings out again.
 
 ## The settings of the computer
 
@@ -81,14 +89,12 @@ env = { DEEPSEEK_KEY = "…" }
 
 [agents."agents/builder"]
 harness = "plugins/dsh"
-image = "sha256:…"
-proxy = "sha256:…"
+programs = ["/the/folder/of/dsh", "/the/folder/of/node"]
 model = "deepseek-flash"
 model_at = "https://api.deepseek.com/anthropic"
 key = "DEEPSEEK_KEY"
 hosts = ["github.com", "registry.npmjs.org"]
 tokens_per_day = 5_000_000
-processors = 2
 memory_mb = 2048
 processes = 256
 disk_mb = 10_240
@@ -97,11 +103,11 @@ takes = "every task for it"
 hours = 4
 ```
 
-`proxy` is the image of Factkeep for Linux, from `deploy/Containerfile`. `model_at` stands here and not in the bundle, because the key goes there. Without `takes` it does no task that is not a question to a tool. `hours` is a number up to 24, for one task or for the answer to one message.
+`programs` names the only folders beside those of the system that the agent may read and run. The first one holds the harness. `model_at` stands here and not in the bundle, because the key goes there. Without `takes` it does no task that is not a question to a tool. `hours` is a number up to 24, for one task or for the answer to one message.
 
-In the trial, 2 processors, 2 GB and 256 processes were enough, and the most that was used was 337 MB. Large builds need more, and then the owner of the computer writes more. 5 million tokens are about 140 tasks as small as those of the trial. `hours` and `disk` are still guesses. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
+In the trial, which ran in containers, 2 processors, 2 GB and 256 processes were enough, and the most that was used was 337 MB. Large builds need more, and then the owner of the computer writes more. 5 million tokens are about 140 tasks as small as those of the trial. `hours` and `disk` are still guesses. Without `tokens_per_day` or `programs` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
 
-`factkeep runner check` starts a container in the place of the agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed, and a name of the internet. For the addresses, the proxy of this check allows their names, so it is the address that is refused. It says in one line each what held. What tries them is Factkeep itself, from the image of the proxy, so it needs nothing from the image of the harness. The runner does the same once after each start, before the first work of an agent.
+`factkeep runner check` stands in the place of the agent and tries the walls: the files, ports, sockets, services and programs of this computer, the internet, its names, the proxy without its secret word, hosts that are not allowed, and a program that left. For the addresses, the proxy of this check allows their names, so it is the address that is refused. It says in one line each what held. What tries them is Factkeep itself, so it needs nothing from the harness. The runner does the same once after each start, before the first work of an agent.
 
 **An agent answers a tool first.** The runner of 0.1 starts an agent when a question to a tool waits for it. An agent with a harness takes the same way, so it does not wait for the runner for any task. Each question gets a new session in the same folder: old talk would only cost tokens and mix two questions. Tasks and messages share one session that lasts.
 
@@ -109,22 +115,23 @@ In the trial, 2 processors, 2 GB and 256 processes were enough, and the most tha
 
 | Danger | What holds it | What is left |
 | --- | --- | --- |
-| It reads files of the computer | Only its own folder is there. No home, no key, no control of the container program | A hole in the system itself: a container shares its core |
+| It reads files of the computer | Only its own folder and the programs are open. No home, no key, no keychain | A hole in macOS itself: the agent runs as the person |
 | It reaches the server or other computers nearby | The proxy refuses private and local addresses, also if a name leads there | Only `/mcp` of its own space, with its own login |
 | It sends something out | Only allowed hosts, on port 443, and the name inside the connection must be the same | **Whoever may write to an allowed host can send data there.** The page of the runner says so |
-| It takes a key | It has none. The proxy listens only in the closed network of this one agent | It can use up the limit of the day |
-| It lets the model reach out | Each call is written anew: the model of the settings, only known fields, only tools that run in the container, no address to fetch | What it reads still goes to the model |
+| It takes a key | It has none. The proxy answers only to the secret word that this one agent has | It can use up the limit of the day |
+| It lets the model reach out | Each call is written anew: the model of the settings, only known fields, only tools that run behind the wall, no address to fetch | What it reads still goes to the model |
 | It spends too much | Before each call the proxy sets aside the most that it can cost, and refuses if that is over the limit | The counts are those of the model's own answer. A call that the model refuses with 400 to 499 counts as nothing, and one that fails counts whole |
-| It fills the disk | The system is read-only. The folder is measured each minute, and too much stops the session. What cannot be measured counts as too much | It can be over for a minute. The runner starts nothing if the disk has too little left |
+| It fills the disk | It can write only in its own folder. The folder is measured each minute, and too much stops the session. What cannot be measured counts as too much | It can be over for a minute. The runner starts nothing if the disk has too little left |
 | Text gives it orders | It can only propose, and reads facts as data | It can still do bad work. A person or a mandate sees it |
-| The runner's user is powerful | On Linux the container program must run without the rights of root, or the runner refuses | On a Mac it runs in a small machine of its own |
+| It uses up the computer | Memory and programs are counted once a second, and too much ends it. It comes after the person's own programs | It can be over for a second. Nothing holds the processors |
+| The runner's user is powerful | The runner refuses to run as root | The agent has the user of the person, and only the wall between |
 
-**For work or code that nobody trusts, use a computer of its own.** We say so in the guide, and do not call the container safe against it.
+**For work or code that nobody trusts, use a computer of its own.** We say so in the guide, and do not call the wall safe against it.
 
 ## Sessions
 
 - **One agent, one folder, one session** on a runner. `at_once` stays 1 for an agent with a harness. Two copies in one folder would write over each other.
-- **What starts it:** a task for it, or a message. Without either, nothing runs and nothing is paid. The container ends as soon as nothing more waits, and the session comes back with the next one in about a second. So an idle container costs nothing, and what a turn left running ends too. The spec allows ten minutes.
+- **What starts it:** a task for it, or a message. Without either, nothing runs and nothing is paid. The harness ends as soon as nothing more waits, and the session comes back with the next one in about a second. So an idle container costs nothing, and what a turn left running ends too. The spec allows ten minutes.
 - **Work:** the runner claims, gives the task as a prompt, and renews the claim while the agent works, up to `hours`. The agent hands in over MCP. If the turn ends without that, the task is given back with the reason, as the runner does today.
 - **Its instructions** are the approved version of its folder, with its skills. They are written into its own folder in the forms `AGENTS.md` and `SKILL.md`, which `dsh` reads.
 - **The server cannot be reached:** the agent goes on until its claim ends. Then the runner stops it, because someone else may have the task. So "Stop" reaches a lost computer at that time at the latest, and the page says that it has not arrived yet. Work without a claim, such as an answer to a message, ends after an hour without the server.
@@ -135,7 +142,7 @@ In the trial, 2 processors, 2 GB and 256 processes were enough, and the most tha
 
 | Button | What happens | What starts it again |
 | --- | --- | --- |
-| Stop | The turn is cancelled and the container is ended, with all that it started. Its task is given back | A message, or "Go on" |
+| Stop | The turn is cancelled and everything behind its wall is ended. Its task is given back | A message, or "Go on" |
 | Turn off | The same, and it starts no more | Only someone at that computer |
 
 ## Messages
@@ -144,9 +151,9 @@ A message is one record below `sys/messages/`, under the name `_message`: who, w
 
 - **People with `work` or more write.** Whoever reads the space reads the messages.
 - **An agent is given only messages to itself.** It answers with the last words of its turn. This is no wall: `factkeep find --scope sys/messages`, the history and the store show all messages to every key that reads the space, also to other agents. Walls for places come after 0.2.
-- **What nobody but the runner may say** ("on", "go on", "done") does not leave the container: the proxy lets only `/mcp` through, and no tool there writes a message. The login itself could say it.
+- **What nobody but the runner may say** ("on", "go on", "done") does not come from behind the wall: the proxy lets only `/mcp` through, and no tool there writes a message. The login itself could say it.
 - **Marked first, then given.** If the runner dies in between, the message says "It is not known whether the agent read this". It is not sent again by itself, because an order that is done twice can do harm.
-- **An order is done first, then marked as done.** So "arrived" means that the container is gone: the runner ends what is there before it marks anything, also after it was killed. If the container program fails or hangs, nothing is marked.
+- **An order is done first, then marked as done.** So "arrived" means that nothing is left behind the wall: the runner ends what is there before it marks anything, also after it was killed. If the container program fails or hangs, nothing is marked.
 - **At most 20 messages wait** for one agent. A Stop always gets through.
 - **An answer that could not be sent** lies in the folder of the agent and goes out before its next work.
 - **A message is no task.** If the agent should make something that lasts, it asks for a task, as any agent can. Then the work has an owner, a claim and a result.

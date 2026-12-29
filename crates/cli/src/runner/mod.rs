@@ -6,7 +6,6 @@
 
 mod addresses;
 mod agent;
-mod container;
 pub mod guard;
 mod harness;
 pub mod proxy;
@@ -16,6 +15,7 @@ mod session;
 mod shift;
 mod staff;
 pub mod trial;
+pub mod wall;
 pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,14 +66,14 @@ pub fn run(
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
-        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Probe) => {
+        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Keeper | RunnerCommand::Probe) => {
             Err(Problem::new("usage", "only `factkeep runner` starts this"))
         }
         None => Runner { office: &desktop.office_of_runner()?, file: &file, desktop }.go_on(once),
     }
 }
 
-/// Tries the walls around each agent in a container, and says what held.
+/// Tries the wall around each agent with a harness, and says what held.
 fn check(desktop: &Desktop, file: &Path) -> Result<Said, Problem> {
     let me = desktop.office_of_runner()?.me()?;
     let rules = Rules::read(file, &me)?;

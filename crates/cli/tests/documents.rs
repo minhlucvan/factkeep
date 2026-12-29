@@ -115,13 +115,13 @@ cd ..
         "a server with a person and an agent belongs to it, as in the shop plugin. boxed.rs does the same",
     ),
     (
-        "docker build -q -f dsh/Containerfile dsh\ndocker build -q -f deploy/Containerfile .\n",
-        "it needs Docker, which downloads what it builds on",
+        "mkdir -p ~/agents/dsh\ncp dsh/package.json dsh/package-lock.json ~/agents/dsh\nnpm ci --prefix ~/agents/dsh\n",
+        "it downloads the harness",
     ),
     ("factkeep login --as agents/analyst\n", "it needs the server above. boxed.rs logs an agent in"),
     (
         "factkeep runner check\nfactkeep runner\n",
-        "it needs Docker. evals/dsh/whole.py runs both with real containers",
+        "it needs a Mac with the harness. boxed.rs runs both with a stand-in for it",
     ),
 ];
 

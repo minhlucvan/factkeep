@@ -6,7 +6,7 @@ import { inboxOf, limitsOf, notYet, outboxOf, standOf, tokensOf, unreadIn, whySt
 const NOW = Date.parse("2026-12-29T10:30:00Z");
 type Line = HarnessAgents["agents"][number];
 const STOCK = "agents/stock";
-const uses = { tokens: 1_200_000, tokens_per_day: 5_000_000, minutes: 240, starts_per_day: 50, processors: 2, memory_mb: 2048, disk_mb: 10_240, hosts: [] };
+const uses = { tokens: 1_200_000, tokens_per_day: 5_000_000, minutes: 240, starts_per_day: 50, memory_mb: 2048, disk_mb: 10_240, hosts: [] };
 const line = (more: Partial<Line> = {}): Line => ({ agent: STOCK, heard_at: "2026-12-29T10:29:30Z", work: { runs: false, steps: [], uses, computer: "Office" }, ...more });
 const said = (key: string, more: Partial<MessageLine>): MessageLine => ({ key, version: 1, by: "people/ana", at: "2026-12-29T09:00:00Z", says: { words: { text: key } }, state: { waits: {} }, ...more });
 
@@ -63,7 +63,7 @@ test("nobody reads a number that nobody told", () => {
   expect(tokensOf({ ...uses, tokens: 5_100_000 })).toMatchObject({ part: 100, isSpent: true });
   expect(tokensOf({ ...uses, tokens: 900, tokens_per_day: 20_000 }).words).toBe("900 of 20 k");
   expect(tokensOf(undefined)).toEqual({ words: "Not known yet", part: undefined, isSpent: false });
-  expect(limitsOf(uses).map(({ value }) => value)).toEqual(["5 million", "4 hours", "50", "2, and 2 GB", "10 GB", "Only Factkeep and its model"]);
+  expect(limitsOf(uses).map(({ value }) => value)).toEqual(["5 million", "4 hours", "50", "2 GB", "10 GB", "Only Factkeep and its model"]);
 });
 
 /// Scenario: bundle-pages: Inbox and Outbox

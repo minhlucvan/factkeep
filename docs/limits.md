@@ -37,11 +37,11 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
 
-**An agent in a container reads its messages from anyone who may work in the space.** Whoever may give it a task can also write to it. Its answers are read by everyone who reads the space.
+**An agent that runs by itself reads its messages from anyone who may work in the space.** Whoever may give it a task can also write to it. Its answers are read by everyone who reads the space.
 
 **Messages to an agent are not private.** Every person, agent and key that reads the space can find them, with their old versions. Do not write a password or anything secret to an agent.
 
-**Whoever holds the login of an agent can let it go on after a Stop, or turn it on again.** The container never holds that login: it lies on the computer of its runner. If you also log the same agent in elsewhere, such as in Claude Code, whoever has that login can do this too.
+**Whoever holds the login of an agent can let it go on after a Stop, or turn it on again.** Such an agent never holds that login: it lies on the computer of its runner. If you also log the same agent in elsewhere, such as in Claude Code, whoever has that login can do this too.
 
 **What such an agent does right now is held in the memory of the server,** the last 200 steps of each agent. It is gone when the server starts again. The whole log stays on the computer of the agent for 14 days.
 
@@ -178,12 +178,15 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
 - **An agent that the runner starts has more than a script.** It gets the environment of the runner, without what begins with `FACTKEEP_`, because its program needs its own settings and login. So it can read what you can read, and also the logins in your settings folder.
 - **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
-- **An agent in a container has less, and is still not safe against everything.** It shares the core of the system with the computer that it runs on. What it reads goes to its model, and whoever may write to an allowed host can send data there. It can use up its limit of the day. For work that nobody trusts, use a computer of its own.
+- **An agent with a harness, such as DeepAgent, has less, and is still not safe against everything.** It runs on your Mac as you do, behind the wall of macOS, and one hole in that system is enough to get out. What it reads goes to its model, and whoever may write to an allowed host can send data there. It can use up its limit of the day. For work that nobody trusts, use a computer of its own.
 - **An allowed host can still be a way to another one.** The proxy looks at the name with which a connection begins, and refuses another name and a hidden one. What is said after that is encrypted. If many sites share one service, a request inside can ask that service for another site.
 - **What such an agent wrote into its folder for work stays there.** The next session reads it again, so a bad session can leave bad words behind. Its settings and programs in the home folder go at each start. To begin anew, delete the folder `work` of that agent below `boxes`.
 - **If the server cannot be reached, a Stop cannot be heard.** The agent then ends by itself after an hour.
-- **Three walls of such an agent were not tried with a real container yet:** that others on the same computer cannot use its proxy, that it can look up no name of the internet, and the whole check of the walls in its newest form. Until then only our tests with a stand-in say so.
-- **Containers were tried on a Mac only.** On Linux the runner refuses a container program with the rights of root. Without them nobody has tried it yet. On Windows no such agent starts.
+- **Memory and the number of programs are looked at once a second.** So such an agent can be far over its limit for a moment, if it is fast, and memory that macOS has compressed is not counted. Nothing holds the processors: the agent only comes after your own programs.
+- **Other programs on the same Mac can reach the port of its proxy.** macOS chooses another port at each start, and the proxy answers only to a secret word that is new each time. The proxy stands behind a wall of its own: it reads no file of yours and starts no program. Such an agent can open no port of its own, so it cannot try a web page that it built.
+- **Such an agent learns a little about your Mac.** It cannot read the arguments, the environment, the names or the open files of your other programs, and not the clipboard, the keychain, the open apps or the serial number. It can learn the name, the model and the hardware number (UUID) of the Mac, the names of its disks, your user number, and whether a program with a certain number runs.
+- **The wall is `sandbox-exec`, which Apple calls deprecated.** The runner asks macOS in a way that Apple does not document which programs stand behind a wall. If a new macOS changes either, no such agent starts, or a Stop says that it is not proven.
+- **DeepAgent works only on a Mac for now.** On Linux and Windows no such agent starts, and the runner says so.
 - **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
 - **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
 - **A trigger asks in the name of the runner, with its rights.** What it asks looks in the history as if the runner had asked by itself. The event of the question says which trigger it was.

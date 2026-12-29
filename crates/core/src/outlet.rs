@@ -1,4 +1,4 @@
-//! What an agent in a container may reach, and how much it may use in a day. The proxy asks here before each call, and
+//! What an agent behind its wall may reach, and how much it may use in a day. The proxy asks here before each call, and
 //! nothing that the agent does changes the answer.
 
 /// The only port that is open.

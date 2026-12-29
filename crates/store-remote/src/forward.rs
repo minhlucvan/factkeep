@@ -14,8 +14,6 @@ use ureq::{Agent, Body};
 const CONNECT: Duration = Duration::from_secs(15);
 /// How long the other side may be silent. A model can think for minutes before its first word.
 const SILENCE: Duration = Duration::from_secs(300);
-/// The name by which a container calls the computer that it runs on. Such a call never leaves that computer.
-pub const THIS_COMPUTER: &str = "host.docker.internal";
 
 /// Which addresses may be called.
 pub type May = fn(IpAddr) -> bool;
@@ -78,8 +76,7 @@ impl Forward {
         let is_whole = |uri: &Uri| uri.host().is_some_and(|host| !host.is_empty()) && uri.query().is_none();
         let uri: Option<Uri> = address.parse().ok().filter(is_whole);
         // Without TLS the key would lie open on the way. Whether an address without it may be called at all, `may` says.
-        let is_local =
-            |uri: &Uri| matches!(uri.host(), Some("localhost" | "127.0.0.1" | "[::1]" | THIS_COMPUTER));
+        let is_local = |uri: &Uri| matches!(uri.host(), Some("localhost" | "127.0.0.1" | "[::1]"));
         let good = uri.is_some_and(|uri| match uri.scheme_str() {
             Some("https") => true,
             Some("http") => is_local(&uri),

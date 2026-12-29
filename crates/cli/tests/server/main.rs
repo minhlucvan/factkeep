@@ -6,8 +6,11 @@ mod after_a_move;
 mod agent_tools;
 mod app;
 mod attacks;
+#[cfg(target_os = "macos")]
 mod boxed;
+#[cfg(target_os = "macos")]
 mod boxed_talk;
+#[cfg(target_os = "macos")]
 mod boxed_work;
 mod briefs;
 mod bundles;

@@ -7,7 +7,7 @@ How an agent with a harness stays between pieces of work, does tasks by itself, 
 ## ADDED Requirements
 
 ### Requirement: An agent works by itself
-An agent with a harness SHALL do a task from the claim to the result without asking for permission inside its container. What it hands in MUST be a proposal under its own name, as with every agent.
+An agent with a harness SHALL do a task from the claim to the result without asking for permission behind its wall. What it hands in MUST be a proposal under its own name, as with every agent.
 
 #### Scenario: A task from the beginning to the end
 - **GIVEN** an allowed agent, and a task for it that needs a file to be written and a command to be run
@@ -33,15 +33,15 @@ An agent with a harness SHALL do a task from the claim to the result without ask
 - **THEN** the approved instructions and skill are in its folder, and the newer ones are not
 
 ### Requirement: Nothing runs without work
-A container SHALL start only for a task or a message, and SHALL end when neither came for ten minutes.
+The harness SHALL start only for a task or a message, and SHALL end when neither came for ten minutes.
 
 #### Scenario: A quiet day
 - **GIVEN** an allowed agent without a task or a message
 - **WHEN** a day passes
-- **THEN** no container was started and no token was used
+- **THEN** no harness was started and no token was used
 
 #### Scenario: Work after a pause
-- **GIVEN** an agent whose container ended after a pause
+- **GIVEN** an agent whose harness ended after a pause
 - **WHEN** a message comes
 - **THEN** the same session goes on, with the files and the talk from before
 
@@ -62,12 +62,12 @@ The runner SHALL renew the claim while the agent works, up to the hours that the
 - **THEN** the task is given back, and after five such sessions in a row the agent starts no more until a person looks
 
 ### Requirement: A failure doubles nothing
-After the runner, the container or the computer failed, no container MUST be left without a runner, and no task MUST be lost or handed in twice.
+After the runner, the harness or the computer failed, no program of an agent MUST be left without a runner once a runner starts again, and no task MUST be lost or handed in twice.
 
 #### Scenario: The runner is killed
 - **GIVEN** an agent at work
 - **WHEN** the runner is killed and starts again
-- **THEN** the old container is gone, the session comes back, and the task gets one result
+- **THEN** what was left of the old one is gone, the session comes back, and the task gets one result
 
 #### Scenario: The session cannot come back
 - **WHEN** the harness says that it does not know the session any more
@@ -110,7 +110,7 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 - **THEN** that task is given back too, with the reason, and no task that another start of the agent or a person holds
 
 #### Scenario: Stop is not proven
-- **GIVEN** a container that cannot be ended
+- **GIVEN** a program behind the wall that cannot be ended
 - **WHEN** a person presses Stop
 - **THEN** the page does not say that it arrived, until nothing of the agent is left
 
@@ -120,8 +120,8 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 
 #### Scenario: The turn ended and a command goes on
 - **GIVEN** an agent that started a program and ended its turn
-- **WHEN** its task is handed in or given back, or the container was idle for ten minutes
-- **THEN** the program is ended with the container, and the page showed until then that something still ran
+- **WHEN** its task is handed in or given back, or the harness was idle for ten minutes
+- **THEN** the program is ended with the harness, and the page showed until then that something still ran
 
 #### Scenario: Stop reaches what a command left behind
 - **GIVEN** an agent whose shell started a program that goes on by itself
