@@ -242,6 +242,11 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 - **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
 - **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
 
+#### Scenario: Nobody said where the pages go
+
+- **WHEN** Ana presses "Suggest pages" for a page that goes into no other
+- **THEN** the window says that she has to choose a place first, nothing is sent, and her words stay in the box
+
 #### Scenario: The list is changed
 
 - **GIVEN** three suggested pages

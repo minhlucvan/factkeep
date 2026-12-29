@@ -6,7 +6,7 @@ import { Button } from "../design/button.tsx";
 import { Menu } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile } from "../design/tile.tsx";
-import { changesIn, isStill, MOST, NONE, pagesOf, placeOfBrief, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, isStill, MOST, NONE, pagesOf, whyNoPlace, rowsOf, type Changes } from "./brief.ts";
 import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -46,11 +46,14 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
     if (isSending) return;
     if (!text.trim()) return setWhy("Say first what you need.");
     if (!who) return setWhy("The agents are not here yet. Try again in a moment.");
+    const isSame = again && isStill(again) && again.for === who && (!below || again.place === below);
+    // Said before anything is sent, so that nothing is taken back for a question that cannot be asked.
+    const noPlace = isSame ? undefined : places ? whyNoPlace(below, places.places.length) : below ? undefined : "The pages are not here yet. Try again in a moment.";
+    if (noPlace) return setWhy(noPlace);
     setSending(true);
     try {
-      const isSame = again && isStill(again) && again.for === who && (!below || again.place === below);
       if (again && isStill(again) && !isSame) await act("drop", { brief: again.brief, saw: again.version }, again.brief);
-      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", { text, place: placeOfBrief(text, below, places?.places.map(({ key }) => key) ?? []), for: who });
+      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", { text, place: below, for: who });
       setText("");
       onAsked(brief);
     } catch (error) {

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
-import { changesIn, isStill, NONE, pagesOf, placeOfBrief, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, isStill, NONE, pagesOf, whyNoPlace, rowsOf, type Changes } from "./brief.ts";
 import { Suggested, Thinking } from "./brief-window.tsx";
 
 const page = (key: string, title: string, about = "") => ({ key, title, about });
@@ -10,12 +10,11 @@ const brief = (more: Partial<BriefShown> = {}): BriefShown => ({ brief: "sys/tas
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 const show = (one: BriefShown, changes: Changes = NONE) => renderToStaticMarkup(<Suggested brief={one} changes={changes} onChange={() => undefined} onWrite={() => undefined} onAgain={() => undefined} onDrop={() => undefined} why="" />);
 
-test("the pages lie in the place that was chosen, and else at a free one with the first words", () => {
-  expect(placeOfBrief("An open day in June: who comes", "shop", [])).toBe("shop");
-  expect(placeOfBrief("An open day in June: who comes, and when", "", [])).toBe("an-open-day-in-june");
-  expect(placeOfBrief("Compare our suppliers. Soon.", "", ["compare-our-suppliers"])).toBe("compare-our-suppliers-2");
-  // No words of which an address can be made.
-  expect(placeOfBrief("？", "", [])).toBe("page");
+// Scenario: web-pages: Nobody said where the pages go
+test("an agent writes only below a page that is there, and the window says what to do", () => {
+  expect(whyNoPlace("shop", 3)).toBeUndefined();
+  expect(whyNoPlace("", 3)).toBe("Choose at the top where the pages go. An agent writes only in a place that is there.");
+  expect(whyNoPlace("", 0)).toBe("Make the first page yourself. Then an agent can write below it.");
 });
 
 // Scenario: web-pages: An agent suggests pages

@@ -158,7 +158,15 @@ $ pnpm exec vitest run app/brief app/new-page
      Tests  11 passed (11)
 ```
 
-The server has no briefs yet, so the window leaves the box out until `GET /v1/briefs` answers. That address is a wish of this change and not agreed yet. The pictures use invented answers in the shapes of `write-from-a-brief`. In the real app: ask by the keyboard, load the page again, find the suggestion in "New page", tick one off, add one, close and open the window with all of it still there, let it write, and take it back with an undo that gives the words back.
+The server has no briefs yet, so the window leaves the box out until `GET /v1/briefs` answers. The server part of `write-from-a-brief` has that address since `def29175`, and the two have not run together. The pictures use invented answers in the shapes of `write-from-a-brief`. In the real app: ask by the keyboard, load the page again, find the suggestion in "New page", tick one off, add one, close and open the window with all of it still there, let it write, and take it back with an undo that gives the words back.
+
+Those pictures ask for pages that go into no other page. The real server refuses that, because the place has to be there. The window now says so before it sends anything, and keeps the words:
+
+```text
+$ pnpm exec vitest run app/brief
+TypeError: whyNoPlace is not a function
+      Tests  1 failed | 5 passed (6)
+```
 
 The design has a line "Tasks" in the list. A brief can only name pages, so the line is left out.
 

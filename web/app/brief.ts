@@ -28,11 +28,10 @@ function free(name: string, taken: (key: string) => boolean): string {
   }
 }
 
-/** Where the pages lie. On their own they need a place that is not there yet, and it is called after the first words. */
-export function placeOfBrief(text: string, below: string, places: readonly string[]): string {
-  if (below) return below;
-  const [first = ""] = text.trim().split(/[.:;,!?\n]/);
-  return free(nameFrom(first), (key) => places.includes(key));
+/** What keeps an agent from being asked: the server takes only a place that has a page. `places` counts those to choose from. */
+export function whyNoPlace(below: string, places: number): string | undefined {
+  if (below) return undefined;
+  return places ? "Choose at the top where the pages go. An agent writes only in a place that is there." : "Make the first page yourself. Then an agent can write below it.";
 }
 
 /** The page that holds all the others, if there is one. */
