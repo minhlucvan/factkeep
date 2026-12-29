@@ -1479,9 +1479,9 @@ async function look(step) {
     is("the headings", all("#side h2").filter((it) => it.checkVisibility()).map((it) => it.textContent).join() === "Spaces,Company,Team");
     const at = (words) => all("#side .row").find((it) => it.textContent.trim() === words);
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
-    is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
+    is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["Members", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
+    const signs = ["Notes", "Handbook", "Members", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
     is("four signs", new Set(signs).size === 4);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
@@ -1505,12 +1505,12 @@ async function look(step) {
   });
   await step("the side of each older page has the entries of the app, and no two of them lie on each other", async () => {
     // Which places are open differs, and so do the pages in them.
-    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|People and agents|Skills|Tasks|Journal|Trash.*)$/;
+    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|Members|Skills|Tasks|Journal|Trash.*)$/;
     const entries = () => all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".top, .menu")).map((it) => it.textContent.trim()).filter((it) => OWN.test(it));
     await load("/today");
     await until("all of the side", () => entries().includes("Handbook") && entries().at(-1).startsWith("Trash"));
     const wanted = entries();
-    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,People and agents,Tasks,Journal");
+    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,Members,Tasks,Journal");
     for (const path of ["/w/agents/buyer", "/start", "/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/trash"]) {
       await load(path);
       for (const height of ["900px", "640px", "500px", "300px"]) {
@@ -1650,7 +1650,7 @@ async function spaces(step) {
 
   await step("people and agents stand in one list, in plain words", async () => {
     await load("/pages");
-    await click("People and agents");
+    await click("Members");
     await until("the list", () => lines().length === 6);
     is("what they may do", text().includes("looks after it") && row("people/bo").textContent.includes("sees"));
     is("an agent has no choice here", !right("agents/writer"));
@@ -1693,7 +1693,7 @@ async function spaces(step) {
     is("nowhere else", !page.documentElement.outerHTML.includes(secret) && !all("input").some((box) => box.value === secret));
   });
   await step("the page that is open goes on in its own space", async () => {
-    await click("People and agents");
+    await click("Members");
     await until("still the first space", () => lines().length === 7 && page.location.pathname.startsWith("/s/"));
     is("a new tab of the browser opens this space too", all("#side a").every((it) => it.getAttribute("href").startsWith("/s/")));
     await toSpace();

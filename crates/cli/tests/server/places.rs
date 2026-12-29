@@ -24,7 +24,9 @@ impl World {
         let other = folder.key("other", "people/eve", "manage").1;
         let server = folder.serve();
         let all = Self { _folder: folder, server, ana, bo, other };
-        for (who, key) in [(&all.ana, "teas/black"), (&all.ana, "teas/green/sencha"), (&all.other, "teas/black")] {
+        for (who, key) in
+            [(&all.ana, "teas/black"), (&all.ana, "teas/green/sencha"), (&all.other, "teas/black")]
+        {
             let page = json!({"key": key, "title": key, "text": "Mild"});
             all.done(who, "page.save", &page);
         }
@@ -90,9 +92,12 @@ fn nothing_moves_to_where_something_stands() {
     // It is there on the way back too, although no list shows it.
     all.done(&all.ana, "page.trash", &json!({"key": "shop/teas/old", "saw": 1}));
     act(&all.server, &all.ana, "place.move", &there).refused(409, "exists");
-    act(&all.server, &all.ana, "place.move", &json!({"key": "teas", "to": "teas/in"})).refused(400, "invalid");
-    act(&all.server, &all.ana, "place.move", &json!({"key": "none", "to": "some"})).refused(404, "unknown_name");
-    act(&all.server, &all.ana, "place.move", &json!({"key": "teas", "to": "sys/tasks"})).refused(400, "invalid");
+    act(&all.server, &all.ana, "place.move", &json!({"key": "teas", "to": "teas/in"}))
+        .refused(400, "invalid");
+    act(&all.server, &all.ana, "place.move", &json!({"key": "none", "to": "some"}))
+        .refused(404, "unknown_name");
+    act(&all.server, &all.ana, "place.move", &json!({"key": "teas", "to": "sys/tasks"}))
+        .refused(400, "invalid");
     assert_eq!(all.page(&all.ana, "teas/black")["key"], json!("teas/black"));
 }
 

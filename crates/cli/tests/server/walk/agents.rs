@@ -101,7 +101,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     for wanted in [
         "note \"\"",
         "link \"Read it and decide\"",
-        "link \"People and agents\"",
+        "link \"Members\"",
         "heading \"builder\" level=1",
         "region \"Handbook\"",
         "heading \"Role\" level=2",
