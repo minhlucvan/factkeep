@@ -139,6 +139,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person who may approve looks at Today
 - **THEN** the result stands there once with the name of the tip, and its page asks whether that version still holds
 
+#### Scenario: A value that nobody decided on
+- **GIVEN** twelve values that an agent proposed, and that nobody approved or refused
+- **WHEN** a person who may approve looks at Today
+- **THEN** one quiet line below what waits says that there are twelve, opens to all of them, and each is gone after a decision
+
 #### Scenario: The day before
 - **GIVEN** a day on which this person said yes and no, and a mandate accepted a change
 - **WHEN** they look at yesterday

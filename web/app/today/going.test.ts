@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { PastDay, Today } from "../../client/shapes.ts";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, whatIsShown, type Choice } from "./going.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, whatIsShown, type Choice } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -29,6 +29,14 @@ test("a result in doubt is told of once, and not where its yes waits anyway", ()
   const because = { key: "prices/tips/ask", version: 1 };
   const doubted = [{ key: "new", version: 1, because }, { key: "new", version: 2, because }, { key: "far", version: 1, because }];
   expect(doubtsBeside(doubted, allThatWaits(day, true)).map(({ key, version }) => `${key}@${version}`)).toEqual(["new@1", "far@1"]);
+});
+
+/// Scenario: web-frame: A value that nobody decided on
+test("values that nobody decided on are counted without those that stand above", () => {
+  const facts = ["old", "far", "rent"].map((key) => ({ key, version: 1 }));
+  const doubts = [{ key: "far", version: 1, because: { key: "prices/tips/ask", version: 1 } }];
+  expect(valuesBeside({ person: { facts, facts_total: 30 } }, doubts, allThatWaits(day, true))).toEqual({ list: [{ key: "rent", version: 1 }], total: 28 });
+  expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0 });
 });
 
 test("after each answer the next one that is open comes, and then it is over", () => {

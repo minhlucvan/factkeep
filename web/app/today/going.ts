@@ -1,4 +1,4 @@
-import type { AgentAsks, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Doubt, Few, JournalEntry, MyTasks, NeedsYes, PastDay, TaskLine, Today, Undecided, WaitingOne, WaitsForMe } from "../../client/shapes.ts";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { dayId, mandateAddress, mandateName, many, plainTitle } from "../words.ts";
@@ -22,6 +22,14 @@ export function allThatWaits(day: Today, decides: boolean, few: Few<Both | Waits
 /** The results to look at again, without those that wait for a yes anyway: a yes or a no there settles the doubt too. */
 export const doubtsBeside = (doubted: readonly Doubt[], things: readonly OneThing[]): Doubt[] =>
   doubted.filter(({ key, version }) => !things.some((thing) => thing.is === "yes" && thing.one.key === key && thing.one.version === version));
+
+/** The values that nobody said yes or no to, without those that stand above for another reason. */
+export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], things: readonly OneThing[]): { list: { key: string; version: number }[]; total: number } {
+  const above = new Set([...doubts.map(({ key }) => key), ...things.flatMap((thing) => (thing.is === "yes" ? [thing.one.key] : []))]);
+  const all = person?.facts ?? [];
+  const list = all.filter(({ key }) => !above.has(key));
+  return { list, total: (person?.facts_total ?? 0) - (all.length - list.length) };
+}
 
 /** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate and steps are read and decided on
  * a page of their own, where all that they allow stands. */

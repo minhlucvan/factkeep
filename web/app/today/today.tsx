@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, Aside, Beginning as Space, Doubt, Doubts, Few, MandateDay, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, WaitingOne } from "../../client/shapes.ts";
+import type { Accepted, Aside, Beginning as Space, Doubt, Doubts, Few, MandateDay, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, Undecided, WaitingOne } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -9,11 +9,11 @@ import { toPage } from "../heights.ts";
 import { whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { useAll } from "../parts.ts";
-import { acceptedBy, BEGINNING, DOUBTS, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
+import { acceptedBy, BEGINNING, DOUBTS, INBOX, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
 import { dayName, mayMove, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
-import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, pastRows, tasksOn, type Day, type OneThing } from "./going.ts";
+import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, pastRows, tasksOn, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
@@ -41,6 +41,8 @@ export function Today({ query }: { query: URLSearchParams }) {
   const start = query.get("go");
   const { value: doubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
   const again = doubtsBeside(doubts?.doubted ?? [], things);
+  const { value: inbox } = useAnswer<Undecided>(decides ? INBOX : null);
+  const values = valuesBeside(inbox ?? {}, again, things);
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
   if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
@@ -53,6 +55,7 @@ export function Today({ query }: { query: URLSearchParams }) {
             {decides && <Beginning />}
             {value && isReady && again.length > 0 && !total ? null : value && isReady ? <Waits things={things} total={total} decides={decides} aside={value.aside} /> : <Waiting why={why} />}
             {isReady && again.length > 0 && <LookAgain all={again} />}
+            {isReady && values.total > 0 && <NewValues {...values} />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
@@ -171,6 +174,47 @@ function LookAgain({ all }: { all: readonly Doubt[] }) {
         })}
       </ul>
     </Section>
+  );
+}
+
+/** So many names stand in the line itself. More open with a press. */
+const IN_LINE = 3;
+
+/** The values that nobody decided on. Nothing waits for them, so they stay one quiet line. */
+function NewValues({ list, total }: { list: readonly { key: string }[]; total: number }) {
+  const called = useNames(list.map(({ key }) => key));
+  const { link } = useGoing();
+  const to = (key: string) => {
+    const { href, onOpen } = link(`/w/${key}`);
+    return (
+      <a href={href} title={wayName(key)} onClick={onOpen}>
+        <bdi>{called(key)}</bdi>
+      </a>
+    );
+  };
+  const says = `Nobody approved ${total === 1 ? "this value" : total <= IN_LINE ? "these values" : `${total.toLocaleString("en-GB")} values`} yet`;
+  if (total <= IN_LINE)
+    return (
+      <p className="own-changes soft small">
+        {says}:{" "}
+        {list.map(({ key }, place) => (
+          <Fragment key={key}>
+            {place > 0 && ", "}
+            {to(key)}
+          </Fragment>
+        ))}
+      </p>
+    );
+  return (
+    <details className="own-changes soft small">
+      <summary>{says}</summary>
+      <ul aria-label={says}>
+        {list.map(({ key }) => (
+          <li key={key}>{to(key)}</li>
+        ))}
+      </ul>
+      {total > list.length && <p>{`These are the first ${list.length}.`}</p>}
+    </details>
   );
 }
 

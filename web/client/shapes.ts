@@ -766,6 +766,9 @@ export type TipLine = {
   /** A newer version that waits for a person. */
   newer: { version: number; by: string | null; tip: Tip } | null;
 };
+/** The part of `GET /v1/inbox` that says which values nobody approved or refused: the oldest, and how many there are.
+ * Only who may approve is told. */
+export type Undecided = { person?: { facts: { key: string; version: number }[]; facts_total: number } };
 /** `GET /api/doubts`: results to look at again, each with the tip that its task used and that a person refused. */
 export type Doubt = { key: string; version: number; because: { key: string; version: number } };
 export type Doubts = { doubted: Doubt[] };
