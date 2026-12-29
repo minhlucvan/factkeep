@@ -72,6 +72,11 @@ impl World {
         asked
     }
 
+    /// What the trash lists for an agent.
+    fn trash(&self) -> Vec<(String, u64)> {
+        of(&look(&self.server, &self.scout, "trash").is(200).json()["pages"])
+    }
+
     fn page(&self, who: &str, key: &str) -> Value {
         look(&self.server, who, &format!("page?key={key}")).is(200).json()
     }
@@ -305,6 +310,8 @@ fn a_person_answers_whether_a_page_may_go() {
         let all = World::new();
         all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 1, "act": "approve"}));
         all.done(&all.scout, "page.trash", &json!({"key": "teas/black", "saw": 1}));
+        // An agent takes "not in the trash" to mean that it waits.
+        assert_eq!(all.trash(), []);
         // Nobody can say that it is still right before they answered.
         act(&all.server, &all.ana, "page.still_right", &json!({"key": "teas/black", "saw": 2, "moved": []}))
             .refused(400, "invalid");
@@ -312,6 +319,8 @@ fn a_person_answers_whether_a_page_may_go() {
         let told = all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 2, "act": act_of}));
         assert_eq!(told["stands"]["version"], json!(3), "{told}");
         assert_eq!(all.is_trashed("teas/black"), act_of == "approve");
+        let listed = if act_of == "approve" { at(&[("teas/black", 3)]) } else { Vec::new() };
+        assert_eq!(all.trash(), listed);
         assert_eq!(all.asked(), Vec::<String>::new());
         let page = all.page(&all.ana, "teas/black");
         assert!(page["asks"].is_null(), "{page}");
@@ -330,6 +339,7 @@ fn an_agent_brings_back_only_what_it_threw_away() {
     let back = all.done(&all.scout, "page.restore", &json!({"key": "teas/black", "saw": 2}));
     assert_eq!((&back["waits"], &back["version"]), (&json!(true), &json!(3)), "{back}");
     assert!(all.is_trashed("teas/black"));
+    assert_eq!(all.trash(), at(&[("teas/black", 3)]), "it is there until the yes");
     assert_eq!(all.asked(), ["teas/black"]);
     all.done(&all.ana, "page.decide", &json!({"key": "teas/black", "saw": 3, "act": "approve"}));
     assert!(!all.is_trashed("teas/black"));
