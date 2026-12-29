@@ -8,7 +8,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{FileShown, Form, Home, Saved};
-use factkeep_team::shapes::{Outbox, ValueAsk, ValueStory, address};
+use factkeep_team::shapes::{DocumentRead, Outbox, ReadDocument, ValueAsk, ValueStory, address};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -53,6 +53,18 @@ pub(crate) struct OfPage {
     /// Where it stands, or stood before. Name this or the `id`.
     #[serde(default, deserialize_with = "address")]
     pub(super) key: Option<Key>,
+}
+
+/// The card of a document or one part of it. Opening an Office file takes a moment, so it runs on a thread that may
+/// block.
+pub(crate) async fn document(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<DocumentRead> {
+    let ask: ReadDocument = unknown::content(request.into_body()).await?;
+    let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.read_document(&caller.who, &ask))?);
+    Ok(Json(caller.run(&server, work).await?))
 }
 
 pub(crate) async fn versions(

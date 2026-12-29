@@ -16,7 +16,7 @@ use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
-use crate::shapes::{Held, LockedPage, Made, NewTask, NewWords, Push};
+use crate::shapes::{Held, LockedPage, Made, NewTask, NewWords, Push, Unseen};
 
 /// The folder for what an agent keeps for itself. A push never looks into it.
 pub(super) const SCRATCH: &str = "scratch";
@@ -63,6 +63,9 @@ pub struct Sent {
     /// Those of them that a person locked in the app.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// What came in and nobody can look into for keys and passwords.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unseen: Vec<Unseen>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
     /// What a person changed about the task since it was claimed, if the work does not follow it yet.
@@ -167,6 +170,7 @@ impl Workspace {
             written: before.clone().unwrap_or_default(),
             drafts: Vec::new(),
             locked: Vec::new(),
+            unseen: Vec::new(),
             tasks: Vec::new(),
             new_words: None,
             finished: self.list.finished,
@@ -216,6 +220,7 @@ impl Workspace {
         self.settle(sending, &pushed.written, pushed.held)?;
         sent.drafts = pushed.drafts;
         sent.locked = pushed.locked;
+        sent.unseen = pushed.unseen;
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
         sent.new_words = pushed.new_words;

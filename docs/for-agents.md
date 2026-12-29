@@ -121,7 +121,8 @@ factkeep add price/domain --value 12 --kind extracted --source https://names.exa
 - Use `factkeep apply` to write several facts at once. Either all of them are written or none.
 - If you do not know whether a change was written, read the fact before you try again. If it was, trying again with the old `--saw` gives a conflict with your own change.
 - Do not correct a fact by adding a second one. Use `set` on the first.
-- To change a few words of a page, do not send all of it: use [`factkeep artifact edit`](commands.md#artifact-edit).
+- Do not read all of a long document: [`factkeep artifact read`](commands.md#artifact-read) lists its parts and gives you one.
+- To change a few words or cells, do not send all of it: use [`factkeep artifact edit`](commands.md#artifact-edit).
 
 ## A conflict
 

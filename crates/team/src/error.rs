@@ -121,6 +121,9 @@ pub enum Error {
     /// The request makes no sense.
     #[error("{0}")]
     Invalid(String),
+    /// Something that is done one at a time is being done for somebody else.
+    #[error("{0}")]
+    Later(String),
     /// Others wrote at the same moment, again and again.
     #[error("too many others wrote at the same moment: try again")]
     Busy,
@@ -195,7 +198,7 @@ impl Error {
             Self::WordsGone(_) => "words_gone",
             Self::Conflict(_) | Self::ConflictWith { .. } => "conflict",
             Self::Invalid(_) => "invalid",
-            Self::Busy => "busy",
+            Self::Busy | Self::Later(_) => "busy",
             Self::Facts(error) => error.report().code,
             Self::Store(error) => factkeep_app::Error::from(error.clone()).report().code,
         }

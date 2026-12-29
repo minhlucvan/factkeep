@@ -8,8 +8,11 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 - Excel, Word and PowerPoint files can come in from a folder in step: hand in its rule with `factkeep folder suggest --office`, and a person says yes to it. The page of the rule says so before the yes. Each file is looked through for keys, and one with macros stays in the folder. They go one way: a change of the page never reaches the file. **Update the server and every computer that keeps the folder in step first.** An older program does nothing in a folder with such a rule, and says that it must be updated.
 
+- Read a document in parts, and change one cell or a few words of it, also in an Excel, Word or PowerPoint file and in one file of a folder: `factkeep artifact read` and `factkeep artifact edit`. Over HTTP it is `POST /v1/ask/document`, and `edits` in a push.
+
 ### Changed
 
+- **A document in which something new looks like a key or a password is refused** when it comes in by the command line or a push. What nobody can look into, such as a PDF, comes in and is named in the answer.
 - **A file in a folder in step gets only approved text,** once its page was approved. A change that waits or was refused stays in the page, and the file keeps the approved text until a yes. What you type into a file yourself stays there. Pages that nobody ever approved work as before. [Which text a file has](docs/folder.md#which-text-a-file-has) says it all. **Update the server first, and then the program on each computer that keeps a folder in step:** an older one goes on writing text that waits. The first round after the update puts approved text back where the program had written another one, and asks a person first if that are many files.
 - A push that is refused because somebody was faster says what they changed, line by line or cell by cell, for up to three pages.
 - `factkeep artifact edit` refuses new words that look like a key or a password. What stood on the page before does not stop an edit of other words.

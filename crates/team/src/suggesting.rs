@@ -17,7 +17,6 @@ use factkeep_core::{
 };
 
 use crate::asking::{is_agent, too_long};
-use crate::editing::put_on;
 use crate::files::Hash;
 use crate::index::{TryAt, by_a_person, cannot_be_read, is_below};
 use crate::placing::is_draft;
@@ -392,9 +391,10 @@ impl<S: Store> Team<S> {
         let edits = whole(&one.edits);
         let same = || Err(Error::Invalid("the edits change nothing together: say what changes".into()));
         let Some(path) = path else {
+            let edits = edits.into_iter().map(Into::into).collect();
             let page = EditedPage { key: key.clone(), saw: record.version, edits };
             let old = artifact.body.clone();
-            let (new, _) = put_on(&page, artifact)?;
+            let (new, _) = self.put_on(&page, artifact)?;
             return if new.body == old { same() } else { Ok((new, None)) };
         };
         let text = self.words_of(&artifact, Some(&path))?;

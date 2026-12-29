@@ -4,11 +4,11 @@ use std::fmt::Write as _;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_app::{DocumentDiffers, what_differs};
-use factkeep_contract::{Artifact, At, Bytes, Record, Store, Version};
+use factkeep_app::{DocumentDiffers, DocumentNote, look_for_new_keys, what_differs};
+use factkeep_contract::{Artifact, At, Bytes, Fact, Kind, Record, Status, Store, Version};
 use serde_json::Value;
 
-use crate::shapes::{Push, Pushed, Who};
+use crate::shapes::{Made, Push, Pushed, Unseen, Who};
 use crate::team::Team;
 use crate::{Error, Moved};
 
@@ -16,10 +16,14 @@ use crate::{Error, Moved};
 const MOST_COMPARED: usize = 3;
 
 impl<S: Store> Team<S> {
-    /// [`Team::push`] for whoever reads the refusal: if somebody was faster, it says what they changed. It reads files of
-    /// Office, so call it where a thread may wait.
+    /// [`Team::push`] for the doors where somebody hands in documents from outside. It takes none in which something new
+    /// looks like a key or a password, it names what nobody can look into, and if somebody was faster it says what they
+    /// changed. It reads files of Office, so call it where a thread may wait.
     pub async fn push_told(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
+        self.may_work(who, "pushing").await?;
+        let unseen = self.look_into(push).await?;
         match self.push(who, push).await {
+            Ok(pushed) => Ok(Pushed { unseen, ..pushed }),
             Err(Error::Conflict(moved)) => {
                 let changed = self.what_changed(who, &moved).await;
                 Err(if changed.is_empty() {
@@ -28,8 +32,28 @@ impl<S: Store> Team<S> {
                     Error::ConflictWith { pages: moved, changed }
                 })
             }
-            done => done,
+            Err(other) => Err(other),
         }
+    }
+
+    /// Looks for keys in the whole documents of a push. Edits are looked at where they are made.
+    async fn look_into(&self, push: &Push) -> Result<Vec<Unseen>, Error> {
+        let mut unseen = Vec::new();
+        for Made { key, artifact: value, .. } in &push.artifacts {
+            // What is no document is refused by the push itself, with better words.
+            let fact = Fact::new(value.clone(), Kind::Asserted, Status::Proposed);
+            let Some(Ok(new)) = Artifact::read(&fact) else { continue };
+            let there = self.store().get_many(std::slice::from_ref(key), At::Latest).await?.pop().flatten();
+            let old = there.and_then(|record| Artifact::read(&record.fact)?.ok());
+            let notes = look_for_new_keys(old.as_ref(), &new, &mut |bytes| self.bring(bytes));
+            let notes = notes.map_err(|refusal| match refusal {
+                busy if busy.is_busy() => Error::Later(busy.to_string()),
+                other => Error::Invalid(format!("`{key}`: {other}")),
+            })?;
+            let named = |note: DocumentNote| Unseen { key: key.clone(), file: note.file, says: note.says };
+            unseen.extend(notes.into_iter().map(named));
+        }
+        Ok(unseen)
     }
 
     /// In words, for each page of which this one may read both versions. What cannot be read is left out, because the

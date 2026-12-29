@@ -41,7 +41,7 @@ const PAGE: &str = "reports/may";
 const WORDS: &str = "# May\n\nBasil sold 440 pots.\nMint sold 120 pots.\n";
 
 fn edits(name: &str, saw: u64, pairs: &[(&str, &str)]) -> EditedPage {
-    let edit = |&(old, new): &(&str, &str)| Edit { old: old.into(), new: new.into() };
+    let edit = |&(old, new): &(&str, &str)| Edit { old: old.into(), new: new.into() }.into();
     EditedPage { key: key(name), saw: Version(saw), edits: pairs.iter().map(edit).collect() }
 }
 
@@ -81,7 +81,7 @@ fn third<S: Store>(world: &World<S>) {
 }
 
 fn changed(line: usize, old: &str, new: &str) -> Changed {
-    Changed { line, old: old.into(), new: new.into() }
+    Changed { line, old: old.into(), new: new.into(), file: None, at: None }
 }
 
 /// Scenario: artifacts: Several edits go in one call
@@ -211,12 +211,12 @@ fn a_file_of_text_is_edited_too<S: Store>(world: World<S>) {
 fn what_has_no_words_is_refused<S: Store>(world: World<S>) {
     let file = |name: &str, bytes: Value| json!({"file": {"name": name, "media": "a/b", "bytes": bytes}});
     let outside = json!({"sha256": "0f".repeat(32), "size": 9});
+    // What cannot be changed in parts goes in as a whole.
     let all = [
-        file("a.png", json!({"base64": "YWJj"})),
+        file("a.png", json!({"base64": "iVBORw0KGgo="})),
         file("may.xlsx", json!({"base64": "YWJj"})),
         file("big.csv", json!({"outside": outside})),
         file("odd.html", json!({"base64": "/w=="})),
-        json!({"folder": {"a.md": outside}}),
         json!({"json": {"abc": 1}}),
     ];
     for (number, body) in all.into_iter().enumerate() {
@@ -225,6 +225,9 @@ fn what_has_no_words_is_refused<S: Store>(world: World<S>) {
         let said = refused(&world, edits(&name, 1, &[("abc", "abd")]));
         assert!(said.contains(&format!("factkeep artifact put {name} PATH --saw 1")), "{said}");
     }
+    put(&world, "files/folder", None, json!({"folder": {"a.md": outside}}));
+    let said = refused(&world, edits("files/folder", 1, &[("abc", "abd")]));
+    assert!(said.contains("name one of its files, such as `a.md`"), "{said}");
     let fact = json!({"key": "price/basil", "set": {"value": "abc", "kind": "asserted"}});
     world.push(&agent("writer"), &Push { facts: vec![fact], ..nothing(None) }).unwrap();
     let said = refused(&world, edits("price/basil", 1, &[("abc", "abd")]));

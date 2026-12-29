@@ -228,6 +228,14 @@ Green with the tests of `factkeep-core`, `factkeep-sync` and `factkeep`: 1,603 p
 
 Red with `cargo test -p factkeep-team --test editing`: `no method named push_told found for struct Team<S>`. Green with the tests of `factkeep-team`, `factkeep-server` and `factkeep`: 2,773 passed, none failed. The words come only after the refusal, for at most three pages, and only to whoever may read them: a team whose walls let nobody read says the two versions and nothing else.
 
+## 2.1 HTTP and the command line
+
+`POST /v1/ask/document` and `factkeep artifact read` give the card of a document or one part of it. `edits` in a push and `factkeep artifact edit` set cells, change words on a slide and change one file of a folder. A push over HTTP, `factkeep artifact put` and `factkeep push` refuse a document in which something new looks like a key, and name what nobody can look into.
+
+**There was no red run.** The code was there before its tests. Instead eight breaks on purpose ran one by one against `cargo test -p factkeep-team --test documents`, and each was noticed: no look at whole documents, keys from before that count as new, what nobody can look into left out of the answer, walls that are not asked, an older version that gives the newest, a new file that is not kept, a small file that leaves the store, and no look at the size of all files together.
+
+All tests of `factkeep-app`, `factkeep-team`, `factkeep-server`, `factkeep-sync` and `factkeep`: 3,076 passed and 5 failed. Three of them were real: the help was 5 characters too long, an example in `docs/commands.md` could not run, and a refusal showed the wrong example. They pass since. The other two, `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`, compare `docs/openapi.json`. It is left to the session that joins the branches, so **they still fail here**.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

@@ -24,6 +24,7 @@ mod members;
 mod messaging;
 mod moving;
 mod names;
+mod opening;
 mod placing;
 mod playbooks;
 mod plugins;

@@ -274,6 +274,7 @@ impl Desk for Office {
         let mut written = task.outputs.split_off(before);
         written.extend(task.tips.learned.split_off(learned));
         Ok(Pushed {
+            unseen: Vec::new(),
             written,
             drafts: vec![],
             edited: vec![],

@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::editing::Done;
 use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
@@ -56,7 +57,12 @@ impl<S: Store> Team<S> {
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
                     .zip(changes)
-                    .map(|(page, changes)| Edited { key: page.key.clone(), version: page.version, changes })
+                    .map(|(page, Done { changes, notes })| Edited {
+                        key: page.key.clone(),
+                        version: page.version,
+                        changes,
+                        notes,
+                    })
                     .collect();
                 return Ok(pushed);
             }
@@ -472,7 +478,17 @@ impl<S: Store> Team<S> {
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, new_words, held }));
+            return Ok(Some(Pushed {
+                written,
+                drafts,
+                edited,
+                tasks,
+                existed,
+                locked,
+                unseen: Vec::new(),
+                new_words,
+                held,
+            }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -481,6 +497,7 @@ impl<S: Store> Team<S> {
         });
         let existed = self.existing(&making.known).await?;
         Ok(Some(Pushed {
+            unseen: Vec::new(),
             written,
             drafts,
             edited: Vec::new(),

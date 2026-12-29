@@ -14,7 +14,17 @@ const PICTURES: &[&str] = &[".png", ".jpg", ".jpeg", ".gif", ".webp"];
 ///
 /// An edit needs no call of this, because [`change_document`](super::change_document) looks for itself.
 pub fn look_for_keys(artifact: &Artifact, bring: &mut Bring<'_>) -> Result<Vec<DocumentNote>, DocumentError> {
-    if looks_like_a_key(&artifact.title) {
+    look_for_new_keys(None, artifact, bring)
+}
+
+/// The same for a document that takes the place of another. What stood there before is not looked at again, because
+/// whoever puts in something else cannot take it out: every version stays.
+pub fn look_for_new_keys(
+    old: Option<&Artifact>,
+    artifact: &Artifact,
+    bring: &mut Bring<'_>,
+) -> Result<Vec<DocumentNote>, DocumentError> {
+    if looks_like_a_key(&artifact.title) && old.is_none_or(|old| old.title != artifact.title) {
         return Err(DocumentError::Key("the title".into()));
     }
     let files: Vec<Option<&str>> = match &artifact.body {
@@ -24,6 +34,9 @@ pub fn look_for_keys(artifact: &Artifact, bring: &mut Bring<'_>) -> Result<Vec<D
     let mut unseen = Vec::new();
     for file in files {
         let name = file.or(name_of(artifact));
+        if old.is_some_and(|old| is_same(old, artifact, file)) {
+            continue;
+        }
         if name.is_some_and(looks_like_a_key) {
             return Err(DocumentError::Key("the name of a file".into()));
         }
@@ -33,14 +46,25 @@ pub fn look_for_keys(artifact: &Artifact, bring: &mut Bring<'_>) -> Result<Vec<D
         let mut note = |says| unseen.push(DocumentNote { file: file.map(str::to_owned), says });
         match open(artifact, file, bring)? {
             Held::Text { text, .. } => {
-                if let Some(line) = added_key("", &text) {
+                let line = added_key("", &text).and_then(|_| {
+                    let old = old.and_then(|old| open(old, file, bring).ok());
+                    let old = if let Some(Held::Text { text, .. }) = old { text } else { String::new() };
+                    added_key(&old, &text)
+                });
+                if let Some(line) = line {
                     return Err(refusal(name, Some(line)));
                 }
             }
             Held::Office(bytes) => match key_lines(&bytes) {
-                Ok((lines, _)) if looks_like_a_key(lines.text()) => return Err(refusal(name, None)),
-                Ok((_, parts)) if parts.is_empty() => {}
-                Ok((_, parts)) => {
+                Ok((lines, parts)) => {
+                    if looks_like_a_key(lines.text()) {
+                        let old = old.and_then(|old| open(old, file, bring).ok());
+                        let Some(Held::Office(old)) = old else { return Err(refusal(name, None)) };
+                        no_key_added(name, &old, &bytes)?;
+                    }
+                    if parts.is_empty() {
+                        continue;
+                    }
                     let named: Vec<String> = parts.iter().take(5).map(|part| quoted(part)).collect();
                     let more = parts.len() - named.len();
                     let more = if more == 0 { String::new() } else { format!(" and {more} more") };
@@ -58,6 +82,16 @@ pub fn look_for_keys(artifact: &Artifact, bring: &mut Bring<'_>) -> Result<Vec<D
         }
     }
     Ok(unseen)
+}
+
+/// Whether a file, or the whole document if it is none, is the same in both and has the same name.
+fn is_same(old: &Artifact, new: &Artifact, file: Option<&str>) -> bool {
+    match (&old.body, &new.body, file) {
+        (Body::Folder(old), Body::Folder(new), Some(file)) => {
+            old.get(file).is_some_and(|old| Some(old) == new.get(file))
+        }
+        (old, new, _) => old == new,
+    }
 }
 
 /// Refuses the new bytes of an Office file if they have a key that the old ones had not. All words in it count, also

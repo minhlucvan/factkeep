@@ -5,8 +5,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, Bundle, Closed, CommitId, Dependency, Drafted, Event, FactId, Input, Key, Place, Question,
-    State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    Act, Author, Bundle, Closed, CommitId, Dependency, DocumentEdit, DocumentPart, Drafted, Event, FactId,
+    Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -672,15 +672,15 @@ pub struct Made {
 }
 
 /// A page that changes in small steps, without sending all of it.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditedPage {
     /// The page, or the place where a draft of the held task should stand.
     pub key: Key,
     /// The version that was read.
     pub saw: Version,
-    /// What changes, one after the other.
-    pub edits: Vec<Edit>,
+    /// What changes, one after the other: words, or cells of a workbook.
+    pub edits: Vec<DocumentEdit>,
 }
 
 /// Words that stand on a page exactly once, and what stands there instead.
@@ -693,6 +693,82 @@ pub struct Edit {
     pub new: String,
 }
 
+impl From<Edit> for DocumentEdit {
+    fn from(Edit { old, new }: Edit) -> Self {
+        Self::Words { file: None, slide: None, old, new }
+    }
+}
+
+/// Asks for a document in parts. Without a part it is the card, which names all parts that there are.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadDocument {
+    /// The document.
+    pub key: Key,
+    /// Its version, or else the newest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// The file, if the document is a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The part, with the words of the card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<DocumentPart>,
+}
+
+/// The card of a document, or one part of it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct DocumentRead {
+    /// The document.
+    pub key: Key,
+    /// The version that was read. An edit names it as `saw`.
+    pub version: Version,
+    /// What a person calls it.
+    pub title: String,
+    /// The file that was read, in a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// On the card: what it is, such as `Excel`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what: Option<String>,
+    /// On the card: its parts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<PartLine>,
+    /// On the card: how many more parts there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more: usize,
+    /// The part that is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<DocumentPart>,
+    /// What this part says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// What had no room in the answer, to be asked for next.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rest: Vec<DocumentPart>,
+    /// What a reader should know, such as that it holds macros.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// One part on the card of a document.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PartLine {
+    /// The file, in a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The part, to be asked for with the same words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<DocumentPart>,
+    /// What it is.
+    pub says: String,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde asks for it")]
+fn is_zero(count: &usize) -> bool {
+    *count == 0
+}
+
 /// What the edits of one page did.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Edited {
@@ -702,14 +778,24 @@ pub struct Edited {
     pub version: Version,
     /// One for each edit, in the same order.
     pub changes: Vec<Changed>,
+    /// What a person should know, such as a chart that keeps old numbers until Excel opens the file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 /// What one edit did.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[schemars(rename = "ChangedText")]
 pub struct Changed {
-    /// Where the new words begin in the new version. The first line is 1.
+    /// Where the new words begin in the new version. The first line is 1. It is 0 for what has no lines, and `at` says
+    /// where it is.
     pub line: usize,
+    /// The file, in a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The place in an Office file, such as `May!B7` or `paragraph 3`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
     /// The old words, cut if they are long.
     pub old: String,
     /// The new words, cut if they are long.
@@ -776,12 +862,27 @@ pub struct Pushed {
     /// the person, or take back what was not meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unseen: Vec<Unseen>,
     /// What a person changed about the task since it was claimed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_words: Option<NewWords>,
     /// The claim to name from now on, unless the task is finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
+}
+
+/// Something in a document that nobody can look into for keys and passwords.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Unseen {
+    /// The document.
+    pub key: Key,
+    /// The file, in a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Why, or which part of it.
+    pub says: String,
 }
 
 /// The tasks that were made.

@@ -18,7 +18,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::csv::{edited, to_csv};
-pub use keys::look_for_keys;
+pub use keys::{look_for_keys, look_for_new_keys};
 pub use since::{DocumentDiffers, what_differs};
 
 /// The most bytes of a card as JSON.
@@ -200,6 +200,13 @@ pub enum DocumentError {
     /// The bytes of a file did not come, or are not those that the document names.
     #[error("{0}")]
     Bytes(String),
+}
+
+impl DocumentError {
+    /// Whether the same call can work in some seconds, because another file is being opened now.
+    pub fn is_busy(&self) -> bool {
+        matches!(self, Self::Office(Refusal::Busy))
+    }
 }
 
 fn meant(near: &[String]) -> String {
