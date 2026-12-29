@@ -15,6 +15,7 @@ mod boxed_work;
 mod briefs;
 mod bundles;
 mod by_hand;
+mod bytes_once;
 mod changed;
 mod client;
 mod collections;

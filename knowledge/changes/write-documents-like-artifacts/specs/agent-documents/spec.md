@@ -167,11 +167,61 @@ An edit SHALL either put new words for old ones or set one cell. What a cell can
 - **THEN** it is refused, because it would stand there as words and count nothing
 
 ### Requirement: Bytes come in once and only there
-An address for bytes MUST take one file of the named size for the named document, once, and within ten minutes.
+An address for bytes MUST take one file of the named size for the named document, once, and within ten minutes. What counts MUST be the right at the moment when the bytes come. It MUST go through the same checks as every other way in, and MUST give no right to read.
+
+#### Scenario: A file is sent
+- **WHEN** an agent asks over MCP for an address for a PDF and sends the file there
+- **THEN** the document has a new version that waits for a yes, and the answer names what nobody can look into
 
 #### Scenario: Used again
 - **WHEN** the address is used a second time, too late, or for more bytes
 - **THEN** it is refused and nothing is stored
+
+#### Scenario: Two at the same time
+- **WHEN** several send a file to the same address at the same time
+- **THEN** one of them writes one version, and all others are refused
+
+#### Scenario: Other bytes than announced
+- **WHEN** fewer bytes come than were named, more, or none, or the line breaks
+- **THEN** nothing is stored, nothing stays on the disk, and the address is used up
+
+#### Scenario: The right is gone
+- **WHEN** the key ends, the key that it came from ends, it may only read now, or its agent is out, before the bytes come or while they do
+- **THEN** nothing is stored
+
+#### Scenario: The task is gone
+- **WHEN** an address was made for a task, and the task was given back or somebody else took it
+- **THEN** nothing is stored
+
+#### Scenario: The page changed meanwhile
+- **WHEN** the page has a newer version, left its address, is locked, or a page stands now where none was
+- **THEN** nothing is written over it, and the refusal says why and quotes nothing
+
+#### Scenario: A password in the file
+- **WHEN** the file holds something that looks like a password
+- **THEN** it is refused, nothing stays on the disk, and the refusal does not repeat it
+
+#### Scenario: The secret goes nowhere else
+- **WHEN** an address is open
+- **THEN** its secret is in no log, no list, no answer to somebody else, no file of the server and no backup, and it opens nothing else
+
+#### Scenario: A false host
+- **WHEN** a request names another host than that of the server
+- **THEN** the answer names no host, and only the path
+
+#### Scenario: A name that is a command
+- **WHEN** the name of the file holds signs that a shell understands
+- **THEN** the command in the answer does not have the name in it
+- **AND** a name with a path or a line break is refused
+
+#### Scenario: Too many addresses
+- **WHEN** a key has 8 addresses open, or a person has 32 with all their agents
+- **THEN** no further one is made
+- **AND** asking again for the same document ends the older one of the same running copy, and no other
+
+#### Scenario: Too many uploads
+- **WHEN** the server takes as many uploads as it may
+- **THEN** the next one is told to try again, and its address still works later
 
 ### Requirement: A document says what it rests on
 Over MCP, a new document without a task SHALL say what it rests on, or that it rests on nothing. The command line and HTTP do not ask for it.

@@ -259,6 +259,10 @@ Red with `cargo test -p factkeep-team --test editing`, each over the memory and 
 
 Green: `editing` passes with 46 tests, and its three new ones pass on a vault too. All other tests of `factkeep-app` and `factkeep-team` passed, and 79 of the server for documents, MCP, the manual, small edits, scopes and the list of allowed commands. `cargo clippy` for `factkeep-app`, `factkeep-team` and `factkeep`, `cargo fmt --check`, `cargo xtask check` and `openspec validate` are clean. The words of the yes in `web/app/thing/rules.ts` and their test did not run here.
 
+## 2.3 The address for bytes, before the code
+
+18 tests stand in `crates/cli/tests/server/bytes_once.rs`. **They were never compiled and never run.** That an address ends after ten minutes, also in the middle of a file, is not among them: the server that these tests start has the clock of the computer. That test comes with the code, where a clock can be given.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

@@ -10,7 +10,7 @@ put   shop/terms   terms.docx  rests on policies/shipping@4
 
 - **`saw` is always there for a change.** If somebody was faster, nothing is written, and the answer says what changed since, so that the agent can go on in one more call.
 - **An edit that does not fit says why and shows the nearest place,** as `artifact edit` does today.
-- **The address for bytes** holds for one key, one document, one size and ten minutes. It gives no right to read, and stands in no log.
+- **The address for bytes** holds for one key, one document, one size and ten minutes. It gives no right to read, and stands in no log. More [below](#the-address-that-takes-bytes-once).
 - **The same checks as for every other way in:** keys and passwords, kinds, rights, scopes, locks and mandates. In an Office file also the words in comments and charts are looked at for keys. A part that cannot be read is named.
 
 ## The doors, before they are built
@@ -32,6 +32,40 @@ put   shop/terms   terms.docx  rests on policies/shipping@4
 Only MCP asks it, for a new document without a task. The command line and HTTP do not, so whoever puts a file in by hand goes on as today. The owner decided on 30 December 2026 that the command line need not ask.
 
 **The cost:** an agent that uses the command line or HTTP can leave the sources out too, and nobody is told that they are missing. Such a document is not found when one of its sources changes.
+
+## The address that takes bytes once
+
+Over MCP, `push` takes one document with `file`, its name and size, in place of the text. It writes nothing and gives the path `/v1/bytes`, a secret and the time when it ends. The agent sends the file there from its shell. Over HTTP nothing is new: whoever has a key uses `PUT /v1/files/{sha}` and `push`.
+
+**What it holds,** only in the memory of the server, by the SHA-256 of the secret: the key by its id, the space, the name and the running copy, the document with the version seen or that nothing stood there, the name of the file, its exact size, the title, the sources with their versions, the claim if there is one, and when it was made. Never `done`. So no backup and no past view can hold it, and a restart ends all of them.
+
+**What happens when bytes come:**
+
+1. It is taken out under one lock, so one of two wins. It is used up from here, also if the line breaks.
+2. The key is asked for again, with its role of now and whether the agent is out. The same once more after the last byte.
+3. The bytes go into the folder for unfinished files. It ends at the first byte too many, after 20 seconds without a byte, and when the ten minutes are over.
+4. The whole push is tried while the file has no name yet. If it is refused, the unfinished file goes.
+5. The file gets its name, and the same `push_told` as at every other door writes it. A small text becomes a page, as with `artifact put`.
+
+**What it says and does not say:**
+
+- **The secret stands in the header, never in the path,** so it is in no log of a proxy and in no Referer.
+- **No answer names a host.** The server does not know its own address, and a header that says one can be false. The agent puts the path behind the server that it talks to already.
+- **The command has the fixed word `FILE`,** and the name of the file stands apart. It reads the header from its input, `curl -T FILE -H @-`, so the secret is not in the list of programs. A name with a path or with signs that nobody sees is refused.
+- **A refusal here says the reason and quotes nothing,** not the page, a task, a lock or what looked like a password. Whoever has the address has no right to read.
+- **Used, too late and never there** get the same answer.
+
+**The limits:**
+
+- 8 open or in use for each key, and 32 for a person with all their agents and computers.
+- Asking again for the same document ends the older address only for the same key and the same running copy, if that copy says which it is, and never one that takes bytes just now.
+- 16 uploads at the same time on the whole server, and together at most four times the largest file. Who comes when it is full is told to try again, and their address is not used up.
+
+**What stays open, and is accepted:**
+
+- **A file without a version.** If somebody changes the page between 4 and 5, the push is refused and the file keeps its name in the folder. `PUT /v1/files` leaves the same after each refused push today. It is not removed, because another push may name the same bytes just then, and a backup counts on it that no named file goes. No document names it. Whoever has a key of this space and knows the SHA-256 of all its bytes can get it with `GET /v1/files/{sha}`, as every other file of the space. Nobody else can.
+- **The secret stands in the answer of MCP,** so also in what the agent's own program keeps of its conversation. It works once and for ten minutes.
+- **An agent behind our wall cannot use it.** It reaches only its proxy, and that passes on only the model and `/mcp`. All else gets 403. This was read in the code and not tried. No wall was opened for it.
 
 ## Office files in a folder that is kept in step
 
