@@ -268,6 +268,11 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **WHEN** a person and an agent read it
 - **THEN** both get each start, end, return and signature with who, when, the reason and the result, in order
 
+#### Scenario: A finished work says who signed it
+- **GIVEN** a run that Ana signed
+- **WHEN** a person opens its page, or opens it beside the list of the work
+- **THEN** both show its steps, what it made and "Signed by Ana" with the time. Neither says that it is a draft, and neither offers "Approve"
+
 #### Scenario: What happened is news
 - **GIVEN** work in which others finished a step, sent it back or signed since Ana last looked
 - **WHEN** Ana opens Today

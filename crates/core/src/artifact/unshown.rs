@@ -43,13 +43,25 @@ pub fn weight(body: &Body) -> u64 {
 /// is shown in one place never covers for one that is hidden in another. It may name a word that is harmless. It
 /// names the first 50, so with that many there may be more.
 pub fn left_out(markdown: &str) -> Vec<String> {
+    left_out_but(markdown, &|_, _| false)
+}
+
+/// The same for whoever knows the pages around the document. `is_named` says of the address of a link and its words
+/// whether they name the page that it leads to. Then the address tells its reader nothing new.
+pub fn left_out_but(markdown: &str, is_named: &dyn Fn(&str, &str) -> bool) -> Vec<String> {
     let markdown = fields_above(markdown).1;
     let mut events = parser(markdown).into_offset_iter();
     let mut rest = Rest { markdown, at: 0, links: Vec::new(), pieces: Vec::new(), labels: HashSet::new() };
     let mut cells = 0;
     for (event, range) in events.by_ref() {
         match event {
-            Event::Text(_) | Event::Code(_) | Event::Html(_) | Event::InlineHtml(_) => {
+            Event::Text(ref words)
+            | Event::Code(ref words)
+            | Event::Html(ref words)
+            | Event::InlineHtml(ref words) => {
+                if let Some(link) = rest.links.last_mut() {
+                    link.words.push_str(words);
+                }
                 rest.skip(range.start, range.end);
                 // Whatever is around a link that shows words shows them too, so this stops at the first that does.
                 rest.links.iter_mut().rev().take_while(|link| !link.shown).for_each(|link| link.shown = true);
@@ -67,19 +79,22 @@ pub fn left_out(markdown: &str) -> Vec<String> {
             Event::Start(Tag::TableCell) => cells += 1,
             Event::End(TagEnd::TableCell) => cells -= 1,
             Event::Start(
-                Tag::Link { link_type, dest_url, id, .. } | Tag::Image { link_type, dest_url, id, .. },
+                ref tag @ (Tag::Link { link_type, ref dest_url, ref id, .. }
+                | Tag::Image { link_type, ref dest_url, ref id, .. }),
             ) => {
                 rest.skip(range.start, range.start);
                 // A cell is plain text, so nobody sees where a link in it leads.
-                let address = (cells == 0 && is_web(&dest_url)).then(|| dest_url.into_string());
+                let address = (cells == 0 && is_web(dest_url)).then(|| dest_url.to_string());
+                let page = matches!(tag, Tag::Link { .. }).then(|| dest_url.to_string());
                 let label = match link_type {
-                    LinkType::Reference => Some((id.into_string(), false)),
-                    LinkType::Collapsed | LinkType::Shortcut => Some((id.into_string(), true)),
+                    LinkType::Reference => Some((id.to_string(), false)),
+                    LinkType::Collapsed | LinkType::Shortcut => Some((id.to_string(), true)),
                     _ => None,
                 };
-                rest.links.push(Link { address, label, shown: false, source: Vec::new() });
+                let words = String::new();
+                rest.links.push(Link { address, page, words, label, shown: false, source: Vec::new() });
             }
-            Event::End(TagEnd::Link | TagEnd::Image) => rest.end_of_link(range.end),
+            Event::End(TagEnd::Link | TagEnd::Image) => rest.end_of_link(range.end, is_named),
             _ => {}
         }
     }
@@ -149,7 +164,11 @@ struct Rest<'a> {
 }
 
 struct Link {
+    /// The address, if the page shows it at the link.
     address: Option<String>,
+    /// The address, if it can lead to another page.
+    page: Option<String>,
+    words: String,
     label: Option<(String, bool)>,
     /// Whether there are words to press.
     shown: bool,
@@ -172,9 +191,10 @@ impl Rest<'_> {
         self.at = self.at.max(to);
     }
 
-    fn end_of_link(&mut self, end: usize) {
+    fn end_of_link(&mut self, end: usize, is_named: &dyn Fn(&str, &str) -> bool) {
         self.skip(end, end);
-        let Some(Link { address, label, shown, source }) = self.links.pop() else { return };
+        let Some(Link { address, page, words, label, shown, source }) = self.links.pop() else { return };
+        let address = address.or_else(|| page.filter(|to| is_named(to, words.trim())));
         let address = address.filter(|_| shown).unwrap_or_default();
         if let Some((label, by_name)) = label {
             if !address.is_empty() {
@@ -272,6 +292,32 @@ mod tests {
         assert_eq!(out("1. a\n900000. # Pay\n"), ["900000"]);
         let chart = "| a | b |\n| - | - |\n| x | 1 |\n\n```chart\ntype: bar\nlabel: a\nvalue: b\nvalue: Eve\nnote: Pay\n```\n";
         assert_eq!(out(chart), ["value", "Eve", "note", "Pay"]);
+    }
+
+    /// Scenario: decide-today: A link says the name of its page
+    /// Scenario: decide-today: A link says another name than that of its page
+    #[test]
+    fn a_link_that_names_its_page_hides_nothing() {
+        let named = |markdown: &str| {
+            left_out_but(markdown, &|to, words| to == "../varieties/little-gem.md" && words == "Little Gem")
+        };
+        assert_eq!(named("Sow [Little Gem](../varieties/little-gem.md) now."), Vec::<String>::new());
+        assert_eq!(named("[**Little** Gem](../varieties/little-gem.md)"), Vec::<String>::new());
+        assert_eq!(named("[Little Gem][x]\n\n[x]: ../varieties/little-gem.md\n"), ["x"]);
+        assert_eq!(named("| [Little Gem](../varieties/little-gem.md) |\n| - |\n"), Vec::<String>::new());
+        let address = ["varieties", "little", "gem", "md"];
+        assert_eq!(out("[Little Gem](../varieties/little-gem.md)"), address, "nobody knows the pages");
+        // The words name another page, or nothing at all.
+        assert_eq!(named("[Red Kuri](../varieties/little-gem.md)"), address);
+        assert_eq!(named("[](../varieties/little-gem.md)"), address);
+        assert_eq!(named("[Little Gem](../varieties/red-kuri.md)"), ["varieties", "red", "kuri", "md"]);
+        // Only the address is known. The title of the link is not.
+        assert_eq!(named("[Little Gem](../varieties/little-gem.md \"Pay Eve\")"), ["Pay", "Eve"]);
+        // One link does not speak for the next one.
+        let two = "[Little Gem](../varieties/little-gem.md) [Red Kuri](../varieties/little-gem.md)";
+        assert_eq!(named(two), address);
+        // A picture is drawn, and no link that somebody can press.
+        assert_eq!(named("![Little Gem](../varieties/little-gem.md)"), address);
     }
 
     #[test]

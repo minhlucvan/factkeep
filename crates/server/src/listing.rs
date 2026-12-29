@@ -11,7 +11,9 @@ use factkeep_contract::{
     Artifact, At, Author, Body, Color, Cover, Face, FactId, Folder, Key, Part as FolderPart, Record,
     Store as _, Timestamp, Version, is_views,
 };
-use factkeep_review::{Leads, Names, face, field, fields, in_order, links, page_key};
+use factkeep_review::{
+    Leads, Names, face, field, fields, in_order, is_only_a_path, link_as_written, links, page_key,
+};
 use factkeep_team::shapes::OfWork;
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -325,6 +327,34 @@ pub(crate) fn leads(
         Some((written.clone(), told))
     });
     Some(told.collect())
+}
+
+/// Whether the words of a Markdown link name the page that its address leads to, as `[[words]]` would find it from there.
+/// If two pages can be meant, or nobody knows the pages yet, they do not: the reader is told the address then.
+pub(crate) fn names_its_page(
+    caller: &Caller,
+    record: &Record,
+    page: &Artifact,
+    to: &str,
+    words: &str,
+) -> bool {
+    if words.is_empty() || !is_only_a_path(to) {
+        return false;
+    }
+    let Some(known) = if_known(caller) else { return false };
+    let [Some(by_path), Some(by_name)] = [to, &format!("[[{words}]]")].map(link_as_written) else {
+        return false;
+    };
+    let line = known.pages.get(&record.key);
+    let line = line.filter(|line| record.id.as_ref() == Some(&line.id) && line.version == record.version);
+    let from = line.map_or_else(
+        || vec![Names::new(&record.key, &page.title, page.from_file.as_ref())],
+        |line| line.froms(),
+    );
+    match (known.leads(&by_path, &from), known.leads(&by_name, &from)) {
+        (Leads::To(path), Leads::To(name)) => path == name,
+        _ => false,
+    }
 }
 
 /// What people call each of these, if it is a page that this space lists. Nobody waits long for a name: whoever shows

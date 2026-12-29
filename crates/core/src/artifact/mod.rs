@@ -17,4 +17,4 @@ pub use standing::{
     that_stand, verdicts,
 };
 pub(crate) use standing::{counts, kept};
-pub use unshown::{left_out, weight};
+pub use unshown::{left_out, left_out_but, weight};

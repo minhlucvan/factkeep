@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import type { Called, Page as PageShown, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
 import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
-import { calledOf, reviewOf } from "../questions.ts";
+import { calledOf, reviewOf, runOf } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
+import { signedBy } from "../work/index.tsx";
 import { runWith } from "../words.ts";
 import { Above } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
@@ -25,7 +26,11 @@ export const isResult = (key: string): boolean => key.startsWith("sys/drafts/") 
 const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
 
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
-type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; isList?: boolean; of: OfWork | undefined; touched: readonly string[]; does: Does };
+type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; isList?: boolean; run: RunOf; of: OfWork | undefined; touched: readonly string[]; does: Does };
+
+/** The work whose page this is, if it is one, and `null` as long as nobody knows. */
+export type RunOf = string | null | undefined;
+export const runIn = ({ value, why }: { value?: PageSteps | undefined; why?: unknown }): RunOf => (value ? value.run : why === undefined ? null : undefined);
 
 export type Judged = {
   /** Stands below the title: how the page stands, in one line. */
@@ -41,7 +46,7 @@ export type Judged = {
 };
 
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
-export function useJudged({ page, policy, isBehind, writing, isPlain, isList = false, of, touched, does }: Own): Judged {
+export function useJudged({ page, policy, isBehind, writing, isPlain, isList = false, run, of, touched, does }: Own): Judged {
   const space = useSpace();
   const asks = of?.asks;
   const { key, version, approved } = page;
@@ -79,10 +84,12 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
   const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
+  const { value: work } = useAnswer<RunStory>(run ? runOf(run) : null);
+  const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
-  const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  const state = <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
       {own && <Marked review={own} />}
@@ -115,7 +122,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     </>
   );
   const below = !isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />;
-  const menu = isPlain || page.trashed ? [] : menuOfYes(page, review, decides, me);
+  const menu = isPlain || page.trashed ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
   const onMenu = (id: string): boolean => {
     if (id === "yes") setWanted(version);
     else if (id === "no") refuse();
@@ -126,8 +133,11 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */
-const useIsSaved = (writing: Writing | undefined, version: number): boolean =>
-  useSyncExternalStore(
+const useIsSaved = (writing: Writing | undefined, version: number): boolean => {
+  const now = () => !writing || (writing.isSaved && writing.version === version);
+  return useSyncExternalStore(
     useCallback((tell: () => void) => writing?.watch(tell) ?? (() => undefined), [writing]),
-    () => !writing || (writing.isSaved && writing.version === version),
+    now,
+    now,
   );
+};

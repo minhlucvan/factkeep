@@ -1,7 +1,7 @@
 //! Where links between pages lead.
 
 use factkeep_contract::{FromFile, Key};
-use factkeep_core::{Leads, Names, link_as_written, links};
+use factkeep_core::{Leads, Names, is_only_a_path, link_as_written, links};
 
 fn key(name: &str) -> Key {
     Key::parse(name).expect("a key")
@@ -227,5 +227,31 @@ fn a_link_is_read_from_how_it_is_written() {
     for none in ["https://example.com/a.md", "mailto:a@example.com", "//example.com/a", "", "[[]]", "[[|x]]"]
     {
         assert_eq!(link_as_written(none), None, "{none}");
+    }
+}
+
+/// Scenario: decide-today: A link says another name than that of its page
+#[test]
+fn an_address_can_hold_more_than_the_way_to_a_page() {
+    for plain in
+        ["little-gem.md", "./little-gem.md", "../../varieties/Little%20Gem.md", "/varieties/little-gem.md"]
+    {
+        assert!(is_only_a_path(plain), "{plain}");
+    }
+    let more = [
+        "little-gem.md?pay=eve",
+        "little-gem.md#pay-eve",
+        "little-gem.md#^pay",
+        "pay-eve/../little-gem.md",
+        "../pay%2F..%2Flittle-gem.md",
+        "pay//little-gem.md",
+        "pay/./little-gem.md",
+        "../pay.py",
+        "https://a.example/little-gem.md",
+        "javascript:pay.md",
+        "",
+    ];
+    for more in more {
+        assert!(!is_only_a_path(more), "{more}");
     }
 }

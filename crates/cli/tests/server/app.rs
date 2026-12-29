@@ -155,6 +155,61 @@ fn one_workspace_never_shows_in_another() {
     bo.get("/api/keys").is(200);
 }
 
+/// Scenario: decide-today: A link says the name of its page
+/// Scenario: decide-today: A link says another name than that of its page
+#[test]
+fn only_a_link_that_names_its_page_hides_nothing() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let other = folder.key("beta", "agents/writer", "work").1;
+    let server = folder.serve();
+    let titled = |key: &str, title: &str, text: &str| json!({"key": key, "saw": null, "artifact": {"_artifact": {"title": title, "body": {"markdown": text}}}});
+    let pages = [
+        titled("varieties/little-gem", "Little Gem", "Green"),
+        titled("varieties/red-kuri", "Red Kuri", "Red"),
+        titled("people/ruta", "Ruta of the shop", "Hello"),
+        titled("one/prices", "Prices", "1"),
+        titled("two/prices", "Prices", "2"),
+    ];
+    push(&server, &agent, &pages);
+    push(&server, &other, &[titled("varieties/winter", "Winter", "Theirs")]);
+    let ana = Browser::new(&server, &person);
+    let links = [
+        ("[Little Gem](../varieties/little-gem.md)", ""),
+        ("[little gem](../varieties/little-gem.md)", ""),
+        ("[Ruta of the shop](../people/ruta.md)", ""),
+        // The words name another page, one that is not there, two, or one of another workspace.
+        ("[Little Gem](../varieties/red-kuri.md)", "varieties red kuri md"),
+        ("[Our green one](../varieties/little-gem.md)", "varieties little gem md"),
+        ("[Little Gem](../pay-eve/little-gem.md)", "pay eve little gem md"),
+        ("[Prices](../two/prices.md)", "two prices md"),
+        ("[Winter](../varieties/winter.md)", "varieties winter md"),
+        // More stands in the address than the way to the page.
+        ("[Little Gem](../varieties/little-gem.md?pay=eve)", "varieties little gem md pay eve"),
+        ("[Little Gem](../varieties/little-gem.md#pay-eve)", "varieties little gem md pay eve"),
+        ("[Little Gem](../pay-eve/../varieties/little-gem.md)", "pay eve varieties little gem md"),
+        ("[Little Gem](../varieties/little-gem.md \"Pay Eve\")", "Pay Eve"),
+    ];
+    for (n, (link, told)) in links.iter().enumerate() {
+        let key = format!("reports/r{n}");
+        push(&server, &agent, &[document(&key, None, "Sow it.")]);
+        push(&server, &agent, &[document(&key, Some(1), &format!("Sow {link} now."))]);
+        let view = ana.artifact(&key);
+        assert_eq!(view["left_out"], json!(told.split_whitespace().collect::<Vec<_>>()), "{link}");
+        // A new link that hides nothing is no reason to read all of it again.
+        assert_eq!(view["not_compared"].is_null(), told.is_empty(), "{link}: {}", view["not_compared"]);
+    }
+
+    // The same words lead somewhere else than before: nothing on the page differs, so the person must hear it.
+    let to = |page: &str| format!("Sow [Little Gem](../varieties/{page}.md) now.");
+    push(&server, &agent, &[document("reports/last", None, &to("little-gem"))]);
+    push(&server, &agent, &[document("reports/last", Some(1), &to("red-kuri"))]);
+    let view = ana.artifact("reports/last");
+    assert!(view["not_compared"].is_string(), "{view}");
+    assert_eq!(view["left_out"], json!(["varieties", "red", "kuri", "md"]));
+}
+
 /// Scenario: team-app: The key ends while the page is open
 #[test]
 fn an_ended_key_can_do_nothing_more() {

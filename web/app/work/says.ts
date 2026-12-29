@@ -122,6 +122,13 @@ export function saidBack({ happened = [] }: RunStory, step: string): { by: strin
   return last?.why && (last.what === "sent_back" || last.what === "refused") ? { by: last.by, why: last.why } : undefined;
 }
 
+/** Who signed this work last, and when, once it is over. As long as something is still to do, its steps say how it stands. */
+export function signedBy(run: RunStory): { by: string; at: string } | undefined {
+  if (run.stopped || placeNow(run) < run.steps.length) return undefined;
+  const last = run.happened?.findLast(({ what }) => what === "signed" || what === "sent_back" || what === "refused");
+  return last?.what === "signed" ? { by: last.by, at: last.at } : undefined;
+}
+
 /** One line of what happened: who, and what they did. `why` are the words of whoever did it. What was signed stands above, in
  * the list of what the work made. */
 export type Told = { by: string; did: string; isStart: boolean; why?: string; at: string; gave: PageAt[] };

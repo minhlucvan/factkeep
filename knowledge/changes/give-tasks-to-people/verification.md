@@ -51,6 +51,8 @@ test one_title_for_both::memory ... FAILED
 
 **With the server and the command line.** `cargo test -p factkeep-server -p factkeep`, with `by_hand` for this change: all green but the two of the last line below. The tests of `factkeep-contract`, `factkeep-core`, `factkeep-team`, `factkeep-app`, `factkeep-review` and `factkeep-mcp` together: 2307 passed, 0 failed. With `docs/openapi.json` written for one run, those two were green too, and the file was put back.
 
+**The own page of a task ends it.** Red in the app, `web/app/tasks/task.test.tsx`: `expected ' It waits until Ana takes it. ' to contain 'This task is yours.'`. Green with "Done" on the page.
+
 ## Not run
 
 - The tests over a vault, which are ignored by default

@@ -11,7 +11,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
-    blocks, find, in_words, left_out, problems, review, that_stand, weight,
+    blocks, find, in_words, left_out_but, problems, review, that_stand, weight,
 };
 use serde_json::json;
 
@@ -434,15 +434,17 @@ impl<S: Store> Desk<S> {
                     "version {version} is too large, or cannot be read, so the two were not compared"
                 ));
             }
-            let unseen = |artifact: &Artifact| match &artifact.body {
-                Body::Markdown(text) => left_out(text),
+            let unseen = |record: &Record, artifact: &Artifact| match &artifact.body {
+                Body::Markdown(text) => left_out_but(text, &|to, words| {
+                    self.names_its_page.as_ref().is_some_and(|names| names(record, artifact, to, words))
+                }),
                 _ => Vec::new(),
             };
-            let left_out = unseen(&artifact);
-            if let Some((old, before)) = &old_artifact
+            let left_out = unseen(record, &artifact);
+            if let (Some((old, before)), Some(was)) = (&old_artifact, old)
                 && old.body != artifact.body
                 && matches!(artifact.body, Body::Markdown(_))
-                && (*before == new || unseen(old) != left_out)
+                && (*before == new || unseen(was, old) != left_out)
             {
                 view.not_compared =
                     Some("the source of the text also changed in a way that this page cannot mark".into());

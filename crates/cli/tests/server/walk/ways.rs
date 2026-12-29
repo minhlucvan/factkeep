@@ -55,6 +55,17 @@ impl Shop {
         Self { tab, builder, checker }
     }
 
+    /// The page of a work here says who signed it, with its steps, and asks for nothing.
+    fn is_signed(&mut self, part: &str) {
+        self.tab.until(&format!(
+            "document.querySelector('{part} .state')?.innerText.startsWith('Signed by Ana') && document.querySelector('{part}').innerText.includes('All steps are done.')"
+        ));
+        let approve = format!(
+            "[...document.querySelectorAll('{part} button')].some((it) => it.innerText === 'Approve') || document.querySelector('{part}').innerText.includes('Draft, only')"
+        );
+        assert_eq!(self.tab.run(&approve), false, "{part}");
+    }
+
     /// The same, and Ana said yes to the steps.
     fn ready() -> Self {
         let shop = Self::new();
@@ -226,6 +237,15 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.tab.until("document.body.innerText.includes('2 results are in their places now.')");
     shop.way_says("In Handbook");
     shop.has_acts(&json!([]));
+
+    // The page of the work says who signed it, and so does the same page beside another one, with its steps.
+    shop.is_signed("#main");
+    let own = story["work"]["page"]["key"].as_str().unwrap().to_owned();
+    shop.tab.go(
+        &format!("/pages/news?beside={}", own.replace('/', "%2F")),
+        "document.querySelector('#beside .state')",
+    );
+    shop.is_signed("#beside");
 
     // The page shows how much went this way, and the next one is stopped.
     shop.tab.opens(PAGE);

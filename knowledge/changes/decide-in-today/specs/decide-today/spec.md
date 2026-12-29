@@ -197,6 +197,22 @@ Every count of what waits for a yes SHALL follow the rule of Today. A proposed p
 - **WHEN** the inbox and Today are read
 - **THEN** both count that nothing waits for a yes, and the inbox still lists the two as proposals
 
+### Requirement: A link hides nothing if it says where it leads
+
+Before a yes, a page SHALL list the words of its source that it does not show. The address of a link SHALL NOT be among them if the link leads to a page of this space that the reader may see, and its words name exactly that page, as a link by name would find it. Every other address of a link to a page MUST be listed.
+
+#### Scenario: A link says the name of its page
+
+- **GIVEN** a page with a link that says "Little Gem" and leads to the page Little Gem
+- **WHEN** a person reads it before a yes
+- **THEN** nothing is said about words that are not shown
+
+#### Scenario: A link says another name than that of its page
+
+- **GIVEN** links that say "Little Gem" and lead to the page Red Kuri, to no page at all, or to Little Gem by an address with more words in it
+- **WHEN** a person reads the page before a yes
+- **THEN** the words of each such address are listed as not shown
+
 ### Requirement: A yes covers what moved below only if it was seen
 
 A page that is out of date SHALL get a yes only together with what changed below it, old and new, beside its text. That yes SHALL also say that the page is still right, for exactly the versions that the person was shown and for no others. The program MUST NOT say on its own that a page is up to date.

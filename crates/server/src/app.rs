@@ -23,7 +23,7 @@ use crate::caller::Caller;
 use crate::keys::{Change, KeyLine};
 use crate::refused::Refused;
 use crate::workspace::Guarded;
-use crate::{Server, login, start};
+use crate::{Server, listing, login, start};
 
 /// How many commits back the activity begins, and how many changes it shows at most.
 const BACK: u64 = 200;
@@ -688,7 +688,12 @@ pub(crate) fn settle(caller: &Caller, SettleAsk { key }: &SettleAsk) -> Result<V
 
 /// The person at the artifacts of their workspace. The desk only reads here: what a person does is written by the team.
 pub(crate) fn desk(caller: &Caller) -> Desk<Guarded> {
-    Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room))
+    let desk =
+        Desk::new(Arc::new(caller.store()), caller.key.name.to_string(), Arc::clone(&caller.workspace.room));
+    let caller = caller.clone();
+    desk.with_names(Arc::new(move |record, page, to, words| {
+        listing::names_its_page(&caller, record, page, to, words)
+    }))
 }
 
 #[cfg(test)]

@@ -171,6 +171,8 @@ Green: the small crates together, 2476 passed, 0 failed, 772 ignored. The app: 8
 
 **1.13 and 1.14 with the server and the command line, on 82eebf96.** `holds`: 23 passed, 0 failed. `cargo test -p factkeep-server -p factkeep`, in parts beside each other: 1048 passed, 7 failed, 183 ignored. All 7 compare answers with `docs/openapi.json`, which does not know `rule` and `closed` yet. With that file written for one run, the 7 were green, and the file was put back. Clippy is clean on the whole workspace, and `cargo xtask check` passes.
 
+**A link that names its page is no hidden word.** Somebody who had never seen the app was told "The source of this text holds words that are not shown: varieties little gem md". Red in the rules: `a_link_that_names_its_page_hides_nothing`, `left: ["varieties", "little", "gem", "md"], right: []`. The guard, red with "any page will do" in the server: `only_a_link_that_names_its_page_hides_nothing`, `[Little Gem](../varieties/red-kuri.md)`, `left: [], right: ["varieties", "red", "kuri", "md"]`. Both green with the rule. The test also holds a page that is not there, two pages with one name, a page of another workspace, and more words in the address after `?`, after `#` and in a folder that `..` leaves again.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag

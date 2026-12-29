@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Result, RunLine, RunStep, RunStory } from "../../client/shapes.ts";
-import { beforeIt, hasYesAhead, isLeftOut, madeBy, placeNow, saidBack, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
+import { beforeIt, hasYesAhead, isLeftOut, madeBy, placeNow, saidBack, signed, signedBy, standAt, toSign, trailOf, turnOf } from "./says.ts";
 import { whoCan } from "./who.ts";
 
 const step = (at: number, more: Partial<RunStep> = {}): RunStep => ({ name: `step-${at}`, title: `Step ${at}`, task: `sys/tasks/x/step-${at}`, stage: "blocked", ...more });
@@ -24,6 +24,19 @@ test("a work is at the step that the server names, also after it was sent back",
   expect(placeNow(run(0, [step(1), step(2, { stage: "passed" })]))).toBe(0);
   expect(placeNow(run(9, [step(1, { stage: "passed" }), step(2, { stage: "skipped" })]))).toBe(2);
   expect(placeNow(run(9, [step(1, { stage: "passed" }), step(2)]))).toBe(1);
+});
+
+// Scenario: page-runs: A finished work says who signed it
+test("only a work that is over was signed, and not one that was sent back or stopped", () => {
+  const at = "2026-02-06T10:00:00Z";
+  const over = [step(1, { stage: "passed" }), step(2, { stage: "passed" })];
+  const sign = { what: "signed", at, by: "people/ana" } as const;
+  const back = { what: "sent_back", at, by: "people/ben" } as const;
+  expect(signedBy(run(9, over, { happened: [back, sign] }))).toEqual({ by: "people/ana", at });
+  expect(signedBy(run(9, over, { happened: [sign, back] }))).toBeUndefined();
+  expect(signedBy(run(9, over)), "no step of it was a yes").toBeUndefined();
+  expect(signedBy(run(1, [over[0]!, step(2)], { happened: [sign] })), "a step comes after the yes").toBeUndefined();
+  expect(signedBy(run(9, over, { happened: [sign], stopped: { by: "people/ana", at, why: "No tea" } }))).toBeUndefined();
 });
 
 test("it says whose turn it is", () => {

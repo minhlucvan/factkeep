@@ -27,7 +27,7 @@ import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, standsInTable, tableAddress } from "./inside.tsx";
 import { CommentOnChosen, CommentsButton, CommentsHere, CommentWindow, useComments } from "./comments.tsx";
-import { isResult, useJudged } from "./judged.tsx";
+import { isResult, runIn, useJudged } from "./judged.tsx";
 import { itsKind, PagesThatLead } from "./kind.tsx";
 import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
@@ -215,7 +215,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, isList: isList || (isNew && (below?.all ?? 0) > 0), of: ofWork, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, isList: isList || (isNew && (below?.all ?? 0) > 0), run: isNew || trashed || isOld ? undefined : runIn({ value: steps, why: whyNoSteps }), of: ofWork, touched, does });
   const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
   const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
   /** What the text has at this moment, while someone writes in it. */

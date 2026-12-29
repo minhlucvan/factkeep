@@ -21,6 +21,10 @@ type Own = {
   decides: boolean;
   /** Says yes to what stands there, or shows first what that covers. */
   onApprove: (() => void) | undefined;
+  /** Whether the page is that of one work. Then its steps say how it stands, and a signature ends it, so nobody approves it. */
+  isWork?: boolean;
+  /** Who signed that work, and when. */
+  signed?: { by: string; at: string } | undefined;
   /** The work that the page came from. */
   work?: { key: string; title: string } | undefined;
   /** What people call these, by key. */
@@ -29,17 +33,17 @@ type Own = {
 
 /** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
  * its own below the line. */
-export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, called = {} }: Own) {
+export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, isWork = false, signed, called = {} }: Own) {
   const { by, from_file: file } = page;
   const isOld = page.version !== page.newest;
   const isUnwritten = isList && page.version === 0;
-  const isQuiet = isUnwritten || (isSaid && !page.trashed);
+  const isQuiet = isUnwritten || (isSaid && !page.trashed) || (isWork && !signed && stands === "nothing" && !page.trashed);
   if (isQuiet && !page.kind && !work && !file && !isAgent(by.agent ?? "")) return null;
   return (
     <div className="state">
       {page.kind && <OfKind kind={page.kind} />}
-      {!isOld && !isQuiet && <Standing {...{ page, stands, me, decides, called }} />}
-      {!isOld && !page.trashed && stands === "nothing" && page.version > 0 && onApprove && (
+      {!isOld && !isQuiet && <Standing {...{ page, stands, me, decides, signed, called }} />}
+      {!isOld && !page.trashed && !isWork && stands === "nothing" && page.version > 0 && onApprove && (
         <button type="button" className="lk" onClick={onApprove}>
           Approve
         </button>
@@ -67,7 +71,7 @@ const Waits = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-function Standing({ page, stands, me, decides, called }: Pick<Own, "page" | "stands" | "me" | "decides"> & { called: Readonly<Record<string, string>> }) {
+function Standing({ page, stands, me, decides, signed, called }: Pick<Own, "page" | "stands" | "me" | "decides" | "signed"> & { called: Readonly<Record<string, string>> }) {
   const { approved: yes, accepted, version, history, trashed } = page;
   if (trashed) return <span>In the trash</span>;
   if (yes && (stands === "approved" || (stands === "look again" && yes.version === version)))
@@ -87,6 +91,16 @@ function Standing({ page, stands, me, decides, called }: Pick<Own, "page" | "sta
     return (
       <span>
         Accepted under <To to={mandateAddress(accepted.mandate.key)}><bdi>{mandateName(accepted.mandate.key, called[accepted.mandate.key])}</bdi></To>, and approved by nobody
+      </span>
+    );
+  if (signed)
+    return (
+      <span>
+        <Dot />
+        Signed by{" "}
+        <b>
+          <bdi>{nameOf(signed.by)}</bdi>, <When at={signed.at} />
+        </b>
       </span>
     );
   if (version === 0) return <span>Nobody has written here yet</span>;

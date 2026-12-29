@@ -1,20 +1,21 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import type { Called, Page as PageShown } from "../../client/shapes.ts";
+import type { Called, Page as PageShown, PageSteps } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Below, hasWords, opener, queryIn, partsOf, Text, withBeside } from "../folder/index.tsx";
 import { addressOf, Waiting, wayTo, type KindOfProperty } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { usePlace } from "../place.ts";
-import { calledOf, pageOf } from "../questions.ts";
+import { calledOf, pageOf, stepsOf } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
+import { Way } from "../work/index.tsx";
 import { CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { usePolicy } from "./holding.tsx";
-import { useJudged } from "./judged.tsx";
+import { runIn, useJudged } from "./judged.tsx";
 import { useOfWork } from "./of-work.tsx";
 import { storedAddress } from "./parts.tsx";
 import { ToWhatIsThere } from "./empty.tsx";
@@ -77,7 +78,9 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
   const ofWork = useOfWork(key);
   const touched = touchedIn(key);
   const does = useDoes(touched);
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing: undefined, isPlain: false, of: ofWork, touched, does });
+  const { value: steps, why: whyNoSteps } = useAnswer<PageSteps>(page.trashed ? null : stepsOf(key));
+  const run = page.trashed ? undefined : runIn({ value: steps, why: whyNoSteps });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing: undefined, isPlain: false, run, of: ofWork, touched, does });
   const [adding, setAdding] = useState<KindOfProperty>();
   const above = parents(key);
   const { value: called } = useAnswer<Called>(calledOf(above));
@@ -87,6 +90,7 @@ function Inside({ page, waits, onShow }: { page: PageShown; waits: string | unde
   return (
     <>
       {judged.state}
+      {run && <Way page={key} title={page.title} said={steps} onRead={() => undefined} />}
       {waits && (
         <Banner>
           <p>{waits}</p>
