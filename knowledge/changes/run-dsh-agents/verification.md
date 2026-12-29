@@ -337,3 +337,29 @@ That one has nothing to do with agents. Alone it passed six times out of six. Th
 - **Not proven:** that the runner ends programs that left the group of the agent, or that a killed runner left behind, and that it stops an agent with too much memory or too many programs. The tests are `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`. They wait for the word of the owner. So these scenarios are not proven: "Children that left", "Stop", "Stop reaches what a command left behind", "The runner is killed", "Too much memory or too many processes".
 - `dsh` itself behind the wall.
 - `cargo xtask verify` as a whole. Its parts for these crates ran as above.
+
+### What a program gets without opening a file
+
+A review of `034dd021` found that a program behind either wall could ask macOS for the environment of every program of the person (`KERN_PROCARGS2`). A small program of ours repeated it with an invented word in a Python that was started for it, and tried 60 other ways, with and without the wall.
+
+| Behind the wall | Before | Now |
+| --- | --- | --- |
+| Arguments and environment of another program | read | refused |
+| The list of programs, their names, paths and open files | read | refused |
+| The network connections of the computer, its addresses | read | refused |
+| Memory that programs share by a number, message queues | open | refused |
+| The serial number | read | another one comes back |
+| Clipboard, keychain, open apps, windows, settings of other apps, notifications, 23 services by name | refused | refused |
+| Whether a number belongs to a program, its priority; name, model and UUID of the computer; names of the disks | read | read |
+
+**Red:** with the old walls `runner check` said "OPEN  the settings of other programs", and `a_fault_in_the_proxy_gets_no_settings_of_other_programs` failed with "own read". **Green** with the new ones. The first narrower wall of the proxy broke it, because it could not ask about itself, and `runner check` noticed that. With the last one a call over TLS came back with 200, and a certificate that is not good was refused.
+
+Behind the wall these work now: Node with a child and a worker, Python with its pool, Git, the C compiler, `make`, `rg`, `npm`. In Node, `os.networkInterfaces()` fails.
+
+**The whole run** of cli and server, without the four tests: 1064 passed, 1 failed, 183 ignored. The failed one, `only_a_few_large_bodies_are_held_at_the_same_time`, had a flaw of its own: its last call could overtake one before it. It waits for each place now, and passed 60 times out of 60. After that the 65 tests of the program passed five times. The three walks passed.
+
+### Stop and limits, tried once by hand
+
+The owner allowed one run of a script of its own, which finds the programs behind a wall as the runner does, but is not the runner. Seven of seven programs of an agent ended in 0.01 seconds, two of them had left its group, and another agent went on. A chain of programs that renews itself ended too. One that took 500 MB with a limit of 200 MB was ended when it had 484 MB, 0.2 seconds after its start. So a fast program can go far over the limit before it is seen. Nothing of macOS holds the size of a file: the runner must measure the folder.
+
+This says that the way works. The four tests named above, which try it in the runner, were still not run.

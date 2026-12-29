@@ -377,22 +377,24 @@ fn only_a_few_large_bodies_are_held_at_the_same_time() {
     let open: Vec<_> = (0..MOST_LARGE)
         .map(|_| {
             let mut one = TcpStream::connect(world.at).unwrap();
-            one.write_all(head.as_bytes()).unwrap();
+            // The answer comes only when it has its place. Else a later one could take that.
+            let asks = head.replacen("\r\n", "\r\nexpect: 100-continue\r\n", 1);
+            one.write_all(asks.as_bytes()).unwrap();
+            let mut answer = [0; 12];
+            one.read_exact(&mut answer).unwrap();
+            assert_eq!(&answer, b"HTTP/1.1 100");
             one
         })
         .collect();
     // One that gets a place hears nothing, because its body never comes.
     let is_refused = || {
         let mut one = TcpStream::connect(world.at).unwrap();
-        one.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+        one.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         one.write_all(head.as_bytes()).unwrap();
         let mut answer = [0; 12];
         one.read_exact(&mut answer).is_ok() && &answer == b"HTTP/1.1 503"
     };
-    let until = Instant::now() + Duration::from_secs(5);
-    while !is_refused() {
-        assert!(Instant::now() < until, "each one is held");
-    }
+    assert!(is_refused(), "each one is held");
     assert!(world.call("POST /mcp", NOTHING, "{}").ends_with("facts"), "a small one goes on");
     drop(open);
     let until = Instant::now() + Duration::from_secs(5);
