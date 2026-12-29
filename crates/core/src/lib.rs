@@ -13,6 +13,7 @@ mod found;
 mod gates;
 mod hints;
 mod holds;
+mod kind_rules;
 mod kind_sets;
 mod kind_words;
 mod mandates;
@@ -75,6 +76,7 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use kind_rules::{kind_rule_day, kind_rule_happens, kind_rule_in_words, kind_rule_problem};
 pub use kind_sets::{ReadyKind, ReadySet, ready_sets};
 pub use kind_words::{SaidKind, kind_in_words};
 pub use mandates::words::{check_told, covers_in_words, in_one_line, told};

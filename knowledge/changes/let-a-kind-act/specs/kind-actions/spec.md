@@ -16,6 +16,14 @@ A rule MUST do nothing until a person who may approve said yes to exactly this r
 - **WHEN** an agent writes a rule, switches a sentence on, or changes a rule that a person approved
 - **THEN** nothing happens until a person says yes
 
+#### Scenario: A rule in plain words
+- **WHEN** an agent writes the rule: Stock under 100, make the task "Order again"
+- **THEN** people read "When Stock falls below 100 g: make the task “Order again”, open to everybody." before their yes
+
+#### Scenario: A rule that cannot be
+- **WHEN** a rule names nothing that the kind has, a value that cannot be compared, or somebody who is no person and no agent
+- **THEN** it is refused with what is wrong
+
 #### Scenario: What a rule names changes
 - **GIVEN** an approved rule that names Stock
 - **WHEN** somebody gives Stock another word in the pages or another type, changes or takes off one of its choices, or takes it off
