@@ -79,7 +79,7 @@ cost/hosting-year  stale, because of price/hosting
 1 facts need attention, and 0 problems in notes
 ```
 
-It does not correct the cost, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on. Now [teach your agent](docs/start.md#teach-your-agent) to do this work.
+It does not correct the cost, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on. Now [teach your agent](docs/your-agent.md) to do this work.
 
 ## What it does not do
 

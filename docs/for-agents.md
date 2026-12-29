@@ -1,6 +1,6 @@
 # For agents
 
-You are an AI agent, and this page is for you. It says how to use Factkeep with the command `factkeep`, or over [MCP](#over-mcp) if you have no shell. If a person sets you up, their part is in [Start](start.md#teach-your-agent).
+You are an AI agent, and this page is for you. It says how to use Factkeep with the command `factkeep`, or over [MCP](#over-mcp) if you have no shell. If a person sets you up, their part is in [Teach your agent](your-agent.md).
 
 ## What do you have?
 

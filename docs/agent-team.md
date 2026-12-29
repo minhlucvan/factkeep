@@ -61,13 +61,11 @@ FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month.
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** press "New" under "Tasks", choose `researcher`, and write one line. It says all that the agent hears, and its result waits for your yes:
+Then ask for the task. **In the browser,** press "New task" under "Tasks", write this, and choose `researcher`. These words are all that the agent hears, and its result waits for your yes:
 
 > Write what hosting costs in a year from price/hosting, as the document reports/hosting
 
 **On the command line,** a task can say more: a goal of many lines, what to work from, tasks that [wait for others](#5-one-task-after-another), and whether it needs your yes. It is a file:
-
-**On the command line,** the same task is a file:
 
 ```sh
 cat > hosting.json <<'END'
@@ -126,7 +124,12 @@ cd ..
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report is under "Today", below "Needs your yes". Open it and read it. "Versions, sources and how it is stored" below the text leads to the price that it used. Then press "Yes, this is right", or "No" and write what is wrong. Single facts, such as a price, wait on the "Board", in the menu behind the name of the space.
+**In the browser,** it depends on how you gave the task:
+
+- **Given in the browser, or with `"needs_yes": true`:** the report is a draft and waits in [Today](today.md). Read it there, and press **Yes**, or **No, and say why**.
+- **Given with the file above:** the report waits for nobody. It stands in Today under "New since you last looked". Open it, and press **Approve** above its text.
+
+The panel of the report has the price that it used, below **Links**. Single facts, such as a price, are in your inbox on the command line, each with the address of its page.
 
 **On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 
@@ -305,7 +308,7 @@ FACTKEEP_KEY=$ANA_KEY factkeep artifact put agents/researcher researcher --title
 - **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
 - **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
 - **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
-- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, its name under "Members" leads to [its page](server.md#the-page-of-an-agent), where a new version waits for your yes.
+- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, its name under "Members" leads to [its page](people.md#the-page-of-an-agent), where a new version waits for your yes.
 - **What it may do** stands in a file `agent.toml` beside it: [The place of an agent](server.md#the-place-of-an-agent).
 - **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 
