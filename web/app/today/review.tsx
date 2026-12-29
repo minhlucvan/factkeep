@@ -14,7 +14,7 @@ import { whatIsShown } from "../deciding.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
+import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, yesesOf, type Choice, type OneThing } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -652,7 +652,7 @@ function Why({ one: { reason, reaches = [], reaches_total, why, place, from = []
               );
             })}
         {reaches_total > reaches.length && ` and ${reaches_total - reaches.length} more`}
-        {reaches_total > 0 && `. ${reaches_total === 1 ? "It is" : "They are"} out of date as soon as you say yes.`}
+        {reaches_total > 0 && `. ${oldAlready(reaches_total)}`}
         {holds_up.map(({ task, title }, at) => {
           const { href, onOpen } = link(taskAddress(task));
           return (

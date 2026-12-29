@@ -163,6 +163,11 @@ export function oldPages({ things, lines }: Pick<Graph, "things" | "lines">, me:
   return things.filter(({ kind, out_of_date: isOld }, at) => kind === "page" && isOld && mine.has(at));
 }
 
+/** What is said of the pages that a waiting version touches. The server names only those that rest on an older one, and they
+ * went out of date when it was written: a yes changes nothing about that. */
+export const oldAlready = (count: number): string =>
+  count === 0 ? "" : count === 1 ? "It is out of date already, because it rests on an older version." : "They are out of date already, because they rest on an older version.";
+
 /** What stands at the top of Today. It says "Nothing waits for you" only when that is known, and when nothing below it asks to
  * be read: a tip and a doubt have a line of their own, and that one is enough. */
 export function topOf({ all, doubts, tips, isKnown }: { all: number; doubts: number; tips: number; isKnown: boolean }): "waits" | "calm" | "quiet" | "unknown" {

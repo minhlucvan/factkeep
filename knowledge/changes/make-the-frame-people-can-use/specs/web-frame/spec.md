@@ -134,6 +134,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person comes to it
 - **THEN** below its name stands who changed it and when, and no "Why". What its writer or a mandate gave as a reason stands there as "Why"
 
+#### Scenario: What a change has reached already
+- **GIVEN** a page that rests on the version before the one that waits
+- **WHEN** a person comes to the one that waits
+- **THEN** it names that page as out of date already, and nothing says that the yes would make it so
+
 #### Scenario: Pages that went out of date
 - **GIVEN** two pages that are out of date, one approved by this person and one by somebody else
 - **WHEN** this person looks at Today
