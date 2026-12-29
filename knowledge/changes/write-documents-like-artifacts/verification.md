@@ -146,6 +146,27 @@ test result: FAILED. 0 passed; 12 failed; 0 ignored; 0 measured; 0 filtered out;
 
 **Breaks on purpose.** 32 in `documents.rs` and `csv.rs`. Four were not noticed at first: a size that is not compared, a binary file that is good UTF-8, the note on formulas without a result, and a table that would be none after an edit. The tests have a case for each now, and notice all 32.
 
+## 1.3 again, after the review of `c4bafd46`
+
+The review found three faults. A test for each failed first:
+
+```text
+test a_change_of_many_large_files_is_refused ... FAILED
+test a_note_names_its_file ... FAILED
+test data_can_be_read_and_not_changed_in_parts ... FAILED
+test result: FAILED. 16 passed; 3 failed
+```
+
+- The files of one change have at most 64 MB together. That is known before the first one is opened.
+- A note names its file.
+- A page in JSON is refused with words that are true: it can be read in parts, and not changed in parts.
+
+The limit was 64 MiB, and a refusal called it 68 MB. It is 64,000,000 bytes now.
+
+**Whether a block can miss a cell** in a file whose cells have another order: no. The reader refuses such a sheet. The new test `a_sheet_out_of_order_is_refused` passed at once.
+
+Four more breaks on purpose, and all are noticed. One of the 32 before went, with the refusal that it broke. The numbers below are from before this. After it, all tests of `factkeep-app` ran again, and `clippy` for it and for `factkeep-team`. The tests of the other crates did not.
+
 ## Green
 
 After the merge and task 1.3: all tests of `factkeep-contract`, `factkeep-core`, `factkeep-office`, `factkeep-app` and `factkeep-team` together: 2,557 passed, 0 failed, 773 ignored. All of `factkeep`, which has the command line and the server: 948 passed, 0 failed, 191 ignored. Of the ignored ones, 760 use a vault and 174 a browser. They did not run. `cargo clippy` for these five, with all targets and `-D warnings`: nothing found. `cargo xtask check`: all checks say `ok`.
