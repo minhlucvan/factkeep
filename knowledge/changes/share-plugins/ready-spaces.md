@@ -77,7 +77,7 @@ For people who come from Obsidian.
 | Views of one's own: calendar beside a sum | | Yes | |
 | Reading receipts and offers in Word, Excel, PDF | | Look at them. An agent reads all but PDF | Words of a PDF |
 | All of it as one folder that is added in one step | | The folder | `share-plugins` |
-| **Work at fixed times**, such as each morning | Only from outside | | **Needed for all five** |
+| Work at a fixed time each day | Yes, by a plugin, while a runner is on | | A choice in the app, days of the week, and the time where you live |
 | **Mail, calendar, bank export, Notion export** coming in | | | `add-sources`, as plugins |
 | Sending a mail or publishing after a yes | | | An action with a yes for exactly this text |
 
