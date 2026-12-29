@@ -232,6 +232,15 @@ a.button.line {
   background: var(--yellow);
   font-size: 0.90625rem;
 }
+/* Words with a link or a bold word in them are one text, and no row of parts. */
+p.yellow {
+  display: block;
+  margin-bottom: 12px;
+}
+.yellow a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
 .yellow > p {
   flex: 1 1 200px;
 }

@@ -27,3 +27,21 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.made-page {
+  width: 100%;
+  height: 70vh;
+  min-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.made-picture {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+/* A long name of a folder breaks, so that all of the table is in sight on a phone. */
+.thing .table :is(th, td) {
+  min-width: 4.5em;
+  overflow-wrap: anywhere;
+}

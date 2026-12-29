@@ -11,9 +11,9 @@ Point Factkeep at a folder or an Obsidian vault. Agents file, link and update it
   <img src="docs/pictures/main.gif" alt="A folder of notes on a computer, and beside it the app. An agent suggests what comes in, and a person says yes. Each note is a page now, with its links, and a graph shows how they belong together. An agent files the notes of the inbox, and the files move in the folder too. What changed waits, and the person says yes to a new price.">
 </picture>
 
-*Fernhill, the company in all pictures, is invented. The program is real, and a script plays the agents.*
+*Fernhill, the company in these films, is invented. The program is real, and a script plays the agents.*
 
-**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. You bring your own agents, such as Claude Code, and pay for them as you do today.
+**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. No real agent has gone the whole way through [Start](docs/start.md) yet: programs that stand in for agents have. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
@@ -24,6 +24,8 @@ cargo install --path crates/cli --locked
 ```
 
 Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: you paste one line into your agent, it suggests what comes in from your folder, and you say yes in the browser.
+
+All that you can do has a page in [the guide](docs/README.md). Only want facts in a folder, without a server? Read [Facts in a folder of notes](docs/facts.md).
 
 ## What people use it for
 
@@ -38,6 +40,8 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <img src="docs/pictures/vault.gif" loading="lazy" alt="An agent lists what is in a folder of 34 notes and suggests what comes in. A person says yes, and each note is a page.">
 </picture>
 
+More: [Start](docs/start.md), and [what happens to an Obsidian vault](docs/folder.md#an-obsidian-vault).
+
 ### Keep it in order
 
 **You say:** "Sort my inbox notes and link them to what we have."
@@ -48,6 +52,8 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/inbox.png">
   <img src="docs/pictures/inbox.gif" loading="lazy" alt="Five loose notes lie in the inbox. An agent moves each to its place and links it, and the files in the folder move too.">
 </picture>
+
+More: [after a note moved](docs/folder.md#after-a-note-moved), and [the graph](docs/find.md).
 
 ### Hire an agent
 
@@ -60,6 +66,8 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <img src="docs/pictures/hire.gif" loading="lazy" alt="A person describes an agent for the suppliers. The agent admin writes its handbook, and the handbook waits for a yes.">
 </picture>
 
+More: [people and agents](docs/people.md).
+
 ### Run a process
 
 **You say:** "Start release 15."
@@ -70,6 +78,8 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/process.png">
   <img src="docs/pictures/process.gif" loading="lazy" alt="The page How we release says who does what. A person starts release 15. Agents do one step after the other, and the person signs.">
 </picture>
+
+More: [work that comes again](docs/repeated-work.md).
 
 ### Keep the docs true
 
@@ -82,6 +92,8 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <img src="docs/pictures/true-docs.gif" loading="lazy" alt="A price changes. The page that an agent made from it says that it is out of date. An agent writes the new text, and a person approves it.">
 </picture>
 
+More: [what is out of date says so](docs/out-of-date.md).
+
 ### Ask your company
 
 **You say:** "What did we promise this customer?"
@@ -93,17 +105,16 @@ Then type `factkeep server new team`, and open the link that it prints. [Start](
   <img src="docs/pictures/ask.gif" loading="lazy" alt="On the page of a customer a person asks what was promised. An agent answers, and names the notes of the meeting.">
 </picture>
 
+More: [comments](docs/comments.md), or [let an agent write it down](docs/brief.md).
+
 <!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
 ## DeepAgent: an agent without an open window
 
-It runs on a Mac that you choose, and for now only there. You see each step, and you can press **Stop**. It is off until you turn it on. [How it works, and what was not tried](docs/deepagent.md).
+It runs on a Mac that you choose, and for now only there. You write to it, and see on its page what it does. It is off until you turn it on.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/deepagent-work.png">
-  <img src="docs/pictures/deepagent-work.gif" loading="lazy" alt="DeepAgent compares the suppliers. A person watches its steps, stops it, writes one sentence, and it answers.">
-</picture>
+![The page of the agent scout in another invented company. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
 
-In this picture, a script plays the agent. The runner, the wall around the agent and Stop are the real ones.
+**Not all of it is proven yet.** Nobody has run the real harness behind its wall, and four of our tests did not run, also the one of the button Stop. [How it works, and what was not tried](docs/deepagent.md).
 
 **What it reads goes to the model of DeepSeek,** and each piece of work costs money there. Do not use it in a space with pages that must not leave your company.
 <!-- end of DeepAgent -->
@@ -114,16 +125,17 @@ If one agent does small tasks and you read all it makes, a folder of Markdown fi
 
 **For teams of agents we measured twice, and lost to a shared Git folder twice:** 389 right answers against 399 of 400 in [the first test](evals/swarm/RESULTS.md), and 85.6 points against 97.8 of 100 in [the second](evals/swarm/RESULTS-2.md). The models cost less with Factkeep both times. The reports name the reasons.
 
+The server lost no work in 24,279 tasks while programs were killed on purpose. In 1,632 attacks from one space on another, nothing was shown and nothing was changed. [Both ran on 28 December 2026](evals/retest/README.md), with scripts in the place of agents.
+
 ## What it does not do
 
 - **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
-- **It has no calendar.** Nothing starts each Monday by itself.
+- **It starts nothing at a set time,** such as each Monday. A timer of your computer, such as `cron`, can start an agent.
 - **It cannot tell that every page is out of date.** It knows this for pages that an agent made in a task with named sources, not for notes that only link to each other.
 - **It does not correct a page that is out of date,** and does not compare a quote with its source. It tells you, and you decide.
 - **You cannot upload a file in the browser.** Excel, Word, PowerPoint and PDF files are only stored and downloaded.
 - **Nobody has tried it with Obsidian open.** Its folder is the plain folder that we tried.
 - **Nobody has used it on Linux or Windows,** in Safari, with a screen reader, or behind a real proxy with TLS.
-- **No real agent has gone the whole way through [Start](docs/start.md) yet.** Programs that stand in for agents have.
 
 [Limits](docs/limits.md) has the full list.
 

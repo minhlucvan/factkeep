@@ -86,9 +86,9 @@ fn an_earlier_program_refuses_the_second_format() {
     assert_eq!(Views::read(&stored(second_format())), None);
     assert!(Views::read(&stored(first_format())).is_some());
     // The program of today does the same with one that comes after it.
-    for newer in [json!({"format": 3, "properties": [], "views": []}), json!({"format": 3, "new": 1})] {
+    for newer in [json!({"format": 4, "properties": [], "views": []}), json!({"format": 4, "new": 1})] {
         let refused = Collection::read(&stored(newer)).unwrap().unwrap_err().to_string();
-        assert!(refused.contains("format 3") && refused.contains("update"), "{refused}");
+        assert!(refused.contains("format 4") && refused.contains("update"), "{refused}");
     }
     for odd in [
         json!({"format": 0, "views": []}),
@@ -377,4 +377,25 @@ fn everything_that_a_view_asks_is_found_and_can_be_replaced() {
     let mut plain: SavedView =
         serde_json::from_value(json!({"id": "a", "name": "All", "layout": "table"})).unwrap();
     plain.each_ask(|_| panic!("it asks nothing"));
+}
+
+/// Scenario: page-kinds: A program of before meets a kind
+#[test]
+fn only_what_a_kind_adds_needs_the_third_format() {
+    let plain = read(second_format());
+    assert_eq!(plain.needs(), 2, "a folder of 0.1 stays readable for 0.1");
+    let mut needed = plain.clone();
+    needed.properties[0].needed = true;
+    assert_eq!(needed.needs(), 3);
+    let does = json!({
+        "format": 3,
+        "properties": [{"id": "p-1", "field": "stock", "type": "number", "needed": true}],
+        "kind": {
+            "does": [{"id": "s-1", "words": "When Stock falls below 100, order again", "on": true, "rule": {
+                "when": {"becomes": {"property": "p-1", "test": "under", "value": "100"}},
+                "then": {"task": {"words": "Order again", "for": {"is": "agents/stock"}}}}}],
+            "works": ["agents/stock"], "at": [290, 40], "set": "A shop"},
+    });
+    assert_eq!(json!(read(does.clone())), does);
+    assert_eq!(read(does).needs(), 3);
 }

@@ -61,6 +61,8 @@ A save answers with what it wrote and with `hints`: the property, what is unusua
 
 **Rejected:** refuse a page that does not fit, as the decision says today. People would leave the words outside, and an agent would write something wrong that fits.
 
+**Since kinds, this holds for folders only.** What a folder says about its properties stays a hint. The kind of a page can refuse a value: only a new or changed one, with a sentence that says what fits, and never at the cost of a text. A person makes a kind on purpose and sees its rules on its page, so nobody meets a wall that they did not set up. See [make-kinds-of-pages](../make-kinds-of-pages/design.md), section 3.
+
 ## 5. Strict places
 
 Facts that machines read may need a wall. So `collection.rules` can hold:

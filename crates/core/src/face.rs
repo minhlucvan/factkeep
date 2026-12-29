@@ -9,7 +9,8 @@ use crate::fields::{Field, FieldValue, Unwritten, fields, with_field};
 
 const WORDS: [&str; 3] = [Face::ICON, Face::COLOR, Face::COVER];
 
-/// The look that a page chose. `is_taken` says whether a word is a property here, because somebody described it or a view
+/// The look that a page chose, without a picture of its own: where a link leads, only who knows the other pages can say.
+/// `is_taken` says whether a word is a property here, because somebody described it or a view
 /// asks for it. See [`Collection::takes`](factkeep_contract::Collection::takes).
 #[must_use]
 pub fn face(page: &[Field], is_taken: &dyn Fn(&str) -> bool) -> Face {
@@ -26,6 +27,7 @@ pub fn face(page: &[Field], is_taken: &dyn Fn(&str) -> bool) -> Face {
     Face {
         color: color.and_then(|word| Color::ALL.into_iter().find(|one| one.word() == word)),
         cover: one(Face::COVER).and_then(|word| Cover::ALL.into_iter().find(|one| one.word() == word)),
+        picture: None,
         icon,
     }
 }
@@ -33,7 +35,7 @@ pub fn face(page: &[Field], is_taken: &dyn Fn(&str) -> bool) -> Face {
 /// The fields of this page that only say how it looks. Whoever shows its properties leaves them out.
 #[must_use]
 pub fn face_words(page: &[Field], is_taken: &dyn Fn(&str) -> bool) -> BTreeSet<&'static str> {
-    let Face { icon, color, cover } = face(page, is_taken);
+    let Face { icon, color, cover, .. } = face(page, is_taken);
     let is_there = [icon.is_some(), color.is_some(), cover.is_some()];
     WORDS.into_iter().zip(is_there).filter_map(|(word, is_there)| is_there.then_some(word)).collect()
 }
@@ -68,12 +70,16 @@ pub fn with_face(text: &str, wanted: &Face, is_taken: &dyn Fn(&str) -> bool) -> 
     if wanted.color.is_some() && wanted.icon.is_none() {
         return Err(Unwritten::Unsayable("a colour stands behind a sign: choose a sign too"));
     }
+    if wanted.cover.is_some() && wanted.picture.is_some() {
+        return Err(Unwritten::Unsayable("a page has one cover: leave out `cover` or `picture`"));
+    }
     let page = fields(text);
     let now = face(&page, is_taken);
     let looks = face_words(&page, is_taken);
     let words = |face: &Face| {
-        let (color, cover) = (face.color.map(Color::word), face.cover.map(Cover::word));
-        [face.icon.clone(), color.map(str::to_owned), cover.map(str::to_owned)]
+        let own = face.picture.as_ref().map(|image| format!("[[{image}]]"));
+        let cover = face.cover.map(|one| one.word().to_owned()).or(own);
+        [face.icon.clone(), face.color.map(|one| one.word().to_owned()), cover]
     };
     let mut made = text.to_owned();
     for ((word, was), new) in WORDS.into_iter().zip(words(&now)).zip(words(wanted)) {

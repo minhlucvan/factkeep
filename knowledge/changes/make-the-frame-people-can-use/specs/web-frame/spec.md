@@ -47,6 +47,11 @@ The side list SHALL name Policies, Mandates and Members each as one entry, and e
 - **WHEN** a person opens Kinds at the side
 - **THEN** both stand below it with their own signs, and the menu of the one from Factkeep offers no other name and no trash
 
+#### Scenario: The side waits for its pages
+- **GIVEN** a server that still prepares the lists of a space
+- **WHEN** a person opens the space
+- **THEN** a quiet line at the side says that their pages are being opened, after a few seconds it says what the server says, and only a space without pages says that there are none
+
 ### Requirement: Several pages at hand
 The web app SHALL keep several pages open as tabs of its own, and SHALL show them only when there is more than one. They MUST be there after a reload of the same tab of the browser, and MUST NOT be kept anywhere else.
 
@@ -96,6 +101,11 @@ The web app SHALL have one window to invite a person or an agent, and SHALL show
 - **WHEN** a person looks at the plugins
 - **THEN** its card says what it does and that it is connected, and its page says that a version waits
 
+#### Scenario: A plugin that stopped by itself
+- **GIVEN** a plugin that asks by itself, and whose last five questions failed
+- **WHEN** a person who may approve opens it in the settings
+- **THEN** it says why it stopped and how its last questions ended, and one press starts it again
+
 ### Requirement: One thing after the other
 Today SHALL lead a person through all that waits for them, one thing after the other, and SHALL show what a yes changes before it can be said. A yes MUST name the version that is shown.
 
@@ -103,6 +113,16 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a page in which an agent changed 88 % to 61 %
 - **WHEN** a person looks at Today
 - **THEN** its row says who did it and "88 % → 61 %"
+
+#### Scenario: A row keeps its reason
+- **GIVEN** a report that an agent finished, which goes to Trials with a yes, and a price that a mandate left to a person
+- **WHEN** the person reads Today, and the details of both come a moment later
+- **THEN** the row of the report reads as before, with where it goes. The row of the price still says why it waits, and what changed is added behind that
+
+#### Scenario: A page that nobody approved was changed
+- **GIVEN** a page that a person wrote and nobody approved, and that an agent changed
+- **WHEN** the person looks at Today, and opens it there
+- **THEN** its row says that it was changed and not "a new page", and the open page says that it was there before. A draft is a new page until a yes puts it somewhere
 
 #### Scenario: Going through what waits
 - **GIVEN** a value that a mandate left to a person, a question of an agent and two changed pages
@@ -113,6 +133,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a page that waits for a yes, and a person who has it before them
 - **WHEN** a newer version of it comes
 - **THEN** the one that was shown stays there, the app says that a newer one came, and no yes can be given before the person had it shown
+
+#### Scenario: All that a yes covers stands before it
+- **GIVEN** a new page of an agent, and a changed page in which only the place where a link leads is different
+- **WHEN** a person comes to each of them
+- **THEN** all of the new page and the new address of the link stand there with what the yes covers besides, and no yes can be given before that
 
 #### Scenario: The server does not know a part yet
 - **GIVEN** a server that is older than the app
@@ -128,6 +153,41 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **GIVEN** a task of this person that ends the day after tomorrow
 - **WHEN** they look at Today
 - **THEN** a dot stands at that day, and the day shows the task
+
+#### Scenario: Something is put aside until a day
+- **GIVEN** a page that waits for a yes
+- **WHEN** a person chooses Later and a day
+- **THEN** it goes from what waits to a line below it with that day, and one press brings it back
+
+#### Scenario: A result in doubt comes back
+- **GIVEN** a result that was made with a tip, and a person who refused that tip later
+- **WHEN** a person who may approve looks at Today
+- **THEN** the result stands there once with the name of the tip, and its page asks whether that version still holds
+
+#### Scenario: A value that nobody decided on
+- **GIVEN** twelve values that an agent proposed, and that nobody approved or refused
+- **WHEN** a person who may approve looks at Today
+- **THEN** one quiet line below what waits says that there are twelve, opens to all of them, and each is gone after a decision
+
+#### Scenario: The day before
+- **GIVEN** a day on which this person said yes and no, and a mandate accepted a change
+- **WHEN** they look at yesterday
+- **THEN** they read what they decided, what they finished and what went without them, and nothing of another day
+
+#### Scenario: A task for today
+- **GIVEN** a task of this person that comes up later
+- **WHEN** they choose to do it today
+- **THEN** it stands in their day, a press on "Not today" puts it back among what comes up, and the last day of the task stays as it was for everyone
+
+#### Scenario: Small changes with a tick each
+- **GIVEN** three pages in which one agent changed only the same property
+- **WHEN** a person goes through what waits
+- **THEN** the three stand in one place with what each of them changes, each can be left out, and the yes counts only for those that are ticked, each for the version that was shown
+
+#### Scenario: What waits for an answer
+- **GIVEN** a comment that names this person, and pages that an agent would make for them
+- **WHEN** they look at Today
+- **THEN** both stand among what waits and in its number, one leads to the page, and the other opens the window that says which pages these are
 
 ### Requirement: Tasks that people can read and move
 The web app SHALL show all tasks by who does them, by their page and on a board. It MUST NOT offer a move that the server refuses.
@@ -197,6 +257,16 @@ Every address of a page SHALL be drawn by the web app, also those of before. The
 - **GIVEN** a new version of a handbook with a new, a changed and a removed file
 - **WHEN** a person opens it
 - **THEN** every file is named with what became of it, the text for the agent and its settings come first, and the yes comes after they were read
+
+#### Scenario: What an agent may do is read in words
+- **GIVEN** the folder of an agent that waits for a yes
+- **WHEN** a person opens it
+- **THEN** after the words of its handbook they read whether it may write, and what each of its tools may do, before they say yes
+
+#### Scenario: A page or a file that is no text
+- **GIVEN** a page of HTML that an agent made, a picture, and a file of Excel
+- **WHEN** a person opens each
+- **THEN** the page stands in a closed frame without scripts, forms or network, the picture is shown, the file is named with its type and size and can be downloaded, and no yes can be given before what can be shown stands there
 
 #### Scenario: What a folder brings in
 - **GIVEN** a newer rule of a folder on a computer

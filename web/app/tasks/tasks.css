@@ -336,6 +336,9 @@
   color: var(--soft);
   font-size: 0.84375rem;
 }
+.tl .asks-you {
+  color: inherit;
+}
 .tr {
   display: flex;
   flex: none;
@@ -343,14 +346,24 @@
   align-items: center;
   font-size: 0.875rem;
 }
+/* It is drawn as in the design, and a little more around it can be pressed. */
 .ck {
+  position: relative;
   display: grid;
   flex: none;
+  isolation: isolate;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  margin: -2px;
+}
+.ck::before {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
   border: 1.6px solid var(--soft);
   border-radius: 6px;
+  content: "";
 }
 .ck .i {
   width: 14px;
@@ -358,9 +371,11 @@
   stroke-width: 2.6;
 }
 .ck[aria-pressed="true"] {
+  color: var(--on);
+}
+.ck[aria-pressed="true"]::before {
   border-color: var(--act);
   background: var(--act);
-  color: var(--on);
 }
 .ck:disabled {
   opacity: 0.45;
@@ -486,6 +501,11 @@
 @media (max-width: 800px) {
   .tl {
     flex-wrap: wrap;
+  }
+  .tr .came {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .tr {
     flex: 1 0 100%;

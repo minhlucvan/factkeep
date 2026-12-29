@@ -188,6 +188,19 @@ The one walk counted key presses through the side, and the new row adds one. The
 
 The page is as the design: ten pictures, light, dark, wide and phone, were laid beside it. 500 things come in 0.8 seconds and 2,000 in 3.8 seconds, in a browser without a graphics card.
 
+**Two faults seen while filming, mended on 29 December 2026.** Web tests, red first:
+
+```text
+AssertionError: dot: expected [ '../page/page.css', …(1) ] to deeply equal [ '../../design/drawing.css' ]
+AssertionError: 375 x 640: expected 0.44416 to be greater than 0.5
+```
+
+The dots in the box "Show" were all green as soon as a page had been open, because the styles of a page have a `.dot` too. They have a
+name of their own now, and a test holds that name. The first line above is from an earlier form of that test, which read the styles of
+all features. `cargo xtask check` refuses that, so it reads only the shared ones now. In a trace the panel takes at most 34 % of the width or 36 % of the
+height, and a trace that is wider than the room leaves none of it empty. Looked at in Chrome at 1000, 960 and 375 pixels. The walks of the
+graph have not run on this.
+
 ## Not run
 
 - `cargo xtask verify`.

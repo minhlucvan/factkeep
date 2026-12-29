@@ -6,22 +6,25 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Choice, Collection, Condition, FactId, FieldKind, Key, Only, Property,
-    SavedView, Sort, Timestamp, Version, View, Views, views_of,
+    Artifact, At, Author, Body, Choice, Collection, Condition, FactId, FieldKind, GivenType, Key, Only,
+    Pointer, Property, SavedView, Sort, Timestamp, Version, View, Views, is_type, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gone, PageRow, Said, Seen, fits, put_after, said_of, seen, with_field,
+    Field, FieldValue, Gone, PageRow, Said, Seen, fits, is_standard, put_after, said_of, seen, with_field,
+    word_for,
 };
 use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Number, json};
 
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
-use crate::editor::{TRIES, history, write};
+use crate::editor::{TRIES, history};
 use crate::index::Line;
 use crate::keys::random;
+use crate::kinds::changing::with_page;
+use crate::kinds::{Kinds, no_kind};
 use crate::listing::look;
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -260,8 +263,15 @@ pub(crate) fn store(
     caller: &Caller,
     place: Option<&Key>,
     saw: Option<Version>,
-    mut now: Collection,
+    now: Collection,
 ) -> Result<Option<(Version, Collection)>, Refused> {
+    let (artifact, now) = as_page(place, now)?;
+    let written = with_page(caller, place, saw, artifact)?;
+    Ok(written.map(|written| (written, now)))
+}
+
+/// The collection in the format of now, as it is written.
+pub(crate) fn as_page(place: Option<&Key>, mut now: Collection) -> Result<(Artifact, Collection), Refused> {
     let mut ids = Ids::new()?;
     now.describe(|| ids.next());
     let has_no_name = |view: &SavedView| view.name.trim().is_empty() || view.name.chars().count() > MOST_NAME;
@@ -278,11 +288,14 @@ pub(crate) fn store(
     if let Some(problem) = now.problem().or_else(|| now.clash()) {
         return Err(Refused::invalid(problem));
     }
+    now.format = now.needs();
+    if let Some(problem) = now.kind.problem() {
+        return Err(Refused::invalid(problem));
+    }
     let title = format!("The views of {}", place.map_or("the space", Key::as_str));
     let body = Body::Json(json!(now));
     let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
-    let written = write(caller, &views_of(place), saw, &artifact)?;
-    Ok(written.map(|written| (written, now)))
+    Ok((artifact, now))
 }
 
 /// Changes the collection, or tries it, and says how many values fit before and after.
@@ -328,6 +341,28 @@ fn changed(
     kept: &Kept,
 ) -> Result<Option<ChangedCollection>, Refused> {
     let mut ids = Ids::new()?;
+    let kind = place.as_ref().filter(|place| is_type(place));
+    // Most places have nothing to do with kinds.
+    let needs = kind.is_some() || kept.now.gives.is_some();
+    let kinds = needs.then(|| Kinds::all(caller)).transpose()?;
+    let kinds = kinds.as_ref();
+    if let Some(kind) =
+        kind.filter(|kind| !is_standard(kind) && kinds.is_none_or(|all| all.line(kind).is_none()))
+    {
+        return Err(no_kind(kind));
+    }
+    let of_kind = kind.zip(kinds).map(|(kind, kinds)| kinds.pages(kind));
+    let stored = kept;
+    let kept = &Kept {
+        now: Collection {
+            properties: kinds.map_or_else(
+                || kept.now.properties.clone(),
+                |kinds| kinds.of_kind(kind, &kept.now.properties),
+            ),
+            ..kept.now.clone()
+        },
+        ..Kept::default()
+    };
     let (after, before_fit, after_fit) = look(caller, |pages| {
         if let CollectionChange::Put { page, after } = what {
             let pages = placed(pages, place.as_ref(), &kept.now.pages, page, after.as_ref())?;
@@ -341,11 +376,40 @@ fn changed(
             change.set(&mut now.page);
             return Ok((now, None, None));
         }
-        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+        if let CollectionChange::Gives { kind } = what {
+            let place = place.as_ref().filter(|place| !is_type(place));
+            place.ok_or_else(|| Refused::invalid("name in `in` a place that is no kind"))?;
+            let gives = kind.as_ref().map(|kind| known_kind(pages, kind).map(GivenType::Type)).transpose()?;
+            return Ok((Collection { gives, ..kept.now.clone() }, None, None));
+        }
+        if let Some(kinds) = kinds.filter(|_| kind.is_none()) {
+            let all = kinds.of_place(place.as_ref(), &kept.now.properties);
+            if let CollectionChange::Views(views) = what {
+                // A view of a place can ask for what the kind of its pages has.
+                let mut after = Collection { properties: all, ..kept.now.clone() };
+                with_views(&mut after, views)?;
+                return Ok((Collection { properties: kept.now.properties.clone(), ..after }, None, None));
+            }
+            let is_named = |one: &&Property| what.property() == Some(&one.id);
+            let own = || kept.now.properties.iter().any(|one| is_named(&one));
+            if let Some(one) = all.iter().find(is_named).filter(|_| !own()) {
+                let gives = kinds.given(place.as_ref()).map(|kind| format!(" `{kind}`")).unwrap_or_default();
+                let help =
+                    format!("{} belongs to the kind of these pages{gives}: change it there", one.called());
+                return Err(Refused::invalid(help));
+            }
+        }
+        let below = |key: &Key| match &of_kind {
+            Some(pages) => pages.contains(key),
+            None => place.as_ref().is_none_or(|place| key != place && key.is_within(place)),
+        };
         let rows: Vec<PageRow<'_>> =
             pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
         let seen_before = seen(&rows, &kept.now.properties);
         let mut after = kept.now.clone();
+        if let CollectionChange::LeadsTo { kind: Some(kind), .. } = what {
+            known_kind(pages, kind)?;
+        }
         let Some(at) = with(&mut after, what, &seen_before, &mut ids)? else {
             return Ok::<_, Refused>((after, None, None));
         };
@@ -359,19 +423,38 @@ fn changed(
         let [was, is] = [was, is].map(|one| one.map(|one| counted(&rows, one)));
         Ok((after, was, is))
     })??;
+    if let Some((kind, kinds)) = kind.zip(kinds) {
+        let is_other = |one: &&Property| kinds.is_locked(kind, &one.id) && !after.properties.contains(one);
+        if let Some(one) = kept.now.properties.iter().find(is_other) {
+            let help = format!(
+                "Factkeep itself needs {}, so it stays as it is. You can add other things",
+                one.called()
+            );
+            return Err(Refused::invalid(help));
+        }
+    }
     let mut answer = ChangedCollection {
-        saw: kept.saw,
+        saw: stored.saw,
         tried: *is_try,
         before: before_fit,
         after: after_fit,
         collection: None,
     };
     if !is_try && after != kept.now {
-        let Some((written, now)) = store(caller, place.as_ref(), kept.saw, after)? else { return Ok(None) };
+        let Some((written, now)) = store(caller, place.as_ref(), stored.saw, after)? else { return Ok(None) };
         answer.saw = Some(written);
         answer.collection = Some(without_order(&now));
     }
     Ok(Some(answer))
+}
+
+/// The kind at this address, as others lead to it.
+fn known_kind(pages: &BTreeMap<Key, Line>, kind: &Key) -> Result<Pointer, Refused> {
+    let id = pages.get(kind).filter(|_| is_type(kind)).map(|line| line.id.clone());
+    if id.is_none() && !is_standard(kind) {
+        return Err(Refused::not_found("there is no such kind: choose one of those on the page Kinds"));
+    }
+    Ok(Pointer { id, key: kind.clone() })
 }
 
 /// A collection as an answer has it. The order of the pages is the order of `pages`, and the ids here could name one that
@@ -422,7 +505,26 @@ fn with(
     ids: &mut Ids,
 ) -> Result<Option<usize>, Refused> {
     let at = match what {
-        CollectionChange::Put { .. } | CollectionChange::Page(_) => return Ok(None),
+        CollectionChange::Put { .. } | CollectionChange::Page(_) | CollectionChange::Gives { .. } => {
+            return Ok(None);
+        }
+        CollectionChange::Add { name, kind } => {
+            let name = said(name)?;
+            let field = new_word(&name, &all.properties, seen);
+            let name = Some(name).filter(|name| *name != field);
+            all.properties.push(Property {
+                id: ids.next(),
+                name,
+                field,
+                kind: Some(*kind),
+                ..Property::default()
+            });
+            all.properties.len() - 1
+        }
+        CollectionChange::BringBack { property } => {
+            let at = all.properties.iter().position(|one| one.id == *property);
+            at.ok_or_else(|| Refused::not_found("this collection never had such a property"))?
+        }
         CollectionChange::Views(views) => {
             with_views(all, views)?;
             return Ok(None);
@@ -433,6 +535,10 @@ fn with(
         | CollectionChange::Choice { property, .. }
         | CollectionChange::AddChoice { property, .. }
         | CollectionChange::RemoveChoice { property, .. }
+        | CollectionChange::Choices { property, .. }
+        | CollectionChange::Needed { property, .. }
+        | CollectionChange::Limits { property, .. }
+        | CollectionChange::LeadsTo { property, .. }
         | CollectionChange::Remove { property } => find(all, property, seen)?,
     };
     let property = &mut all.properties[at];
@@ -462,10 +568,56 @@ fn with(
             choice_of(property, choice)?.removed = true;
         }
         CollectionChange::Remove { .. } => property.removed = true,
-        CollectionChange::Put { .. } | CollectionChange::Page(_) | CollectionChange::Views(_) => {}
+        CollectionChange::BringBack { .. } => property.removed = false,
+        CollectionChange::Needed { is, .. } => property.needed = *is,
+        CollectionChange::Limits { min, max, .. } => {
+            let number = |one: &Option<Number>| one.as_ref().and_then(Number::as_f64);
+            if number(min).zip(number(max)).is_some_and(|(min, max)| min > max) {
+                return Err(Refused::invalid("the least is more than the most: turn them round"));
+            }
+            (property.min, property.max) = (min.clone(), max.clone());
+        }
+        CollectionChange::Choices { words, .. } => {
+            describe_choices(property, seen, ids);
+            with_choices(property, words, ids)?;
+        }
+        CollectionChange::LeadsTo { kind, .. } => {
+            property.to = kind.clone().map(|key| Pointer { id: None, key });
+        }
+        CollectionChange::Put { .. }
+        | CollectionChange::Page(_)
+        | CollectionChange::Views(_)
+        | CollectionChange::Gives { .. }
+        | CollectionChange::Add { .. } => {}
     }
     // A try says it too, and not only the save.
     all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))
+}
+
+/// Offers these words in this order. One that is there keeps its id, and one that is missing is offered no longer.
+fn with_choices(property: &mut Property, words: &[String], ids: &mut Ids) -> Result<(), Refused> {
+    let mut old = std::mem::take(&mut property.choices);
+    for word in words {
+        let word = said(word)?;
+        if property.choices.iter().any(|one| one.word == word) {
+            continue;
+        }
+        let known = old.iter().position(|one| one.word == word);
+        property.choices.push(match known {
+            Some(at) => Choice { removed: false, ..old.remove(at) },
+            None => Choice { id: ids.next(), word, ..Choice::default() },
+        });
+    }
+    property.choices.extend(old.into_iter().map(|one| Choice { removed: true, ..one }));
+    Ok(())
+}
+
+/// A word in the pages for a new property with this name, which means nothing else there.
+fn new_word(name: &str, properties: &[Property], seen: &[Seen]) -> String {
+    let is_taken = |word: &str| {
+        properties.iter().any(|one| one.has(word)) || seen.iter().any(|one| one.property.has(word))
+    };
+    word_for(name, is_taken)
 }
 
 /// Puts another word in the place of one. The one of before still counts.

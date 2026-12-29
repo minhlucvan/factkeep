@@ -1,6 +1,6 @@
 # Vision
 
-Accepted by the owner on 25 December 2026, and made wider by the owner on 26 December 2026: from a knowledge base to the shared mind of a team of agents. The owner changes it; the team proposes.
+Accepted by the owner on 25 December 2026, and made wider by the owner on 26 December 2026: from a knowledge base to the shared mind of a team of agents. On 28 December 2026 the owner allowed agents that keep running, and messages to them. The owner changes it; the team proposes.
 
 ## The problem
 
@@ -35,4 +35,4 @@ The shared mind is a plan: goals, roles and ways of working together are not bui
 
 ## What it is not
 
-An agent manager: people start their agents with their own tools, or with a manager that connects to it. One thing is different since 26 December 2026. A runner that someone turned on may start the scripts and agents of an approved plugin bundle, when it is asked, at an event or at a time of day ([[D-a-runner-does-the-work]]). It may also start the agents that the settings of its own computer name, for ordinary tasks ([[D-paste-first-manager-if-wanted]]). Nobody needs it: pasting one text into an agent program is enough. The server itself runs no such code. Also not a hosted service, a chat app, a notes editor, a general scheduler, a vector database, a replacement for Git, or a tool that calls a model by itself.
+An agent manager: people start their agents with their own tools, or with a manager that connects to it. One thing is different since 26 December 2026. A runner that someone turned on may start the scripts and agents of an approved plugin bundle, when it is asked, at an event or at a time of day ([[D-a-runner-does-the-work]]). It may also start the agents that the settings of its own computer name, for ordinary tasks ([[D-paste-first-manager-if-wanted]]). It may keep such an agent running between tasks, behind a wall and with limits, and people may write to an agent on its own page ([[D-the-wall-is-ours]]). There are no channels, no talks between people, and no chat in front. This is planned and not built. Nobody needs it: pasting one text into an agent program is enough. The server itself runs no such code. Also not a hosted service, a chat app, a notes editor, a general scheduler, a vector database, a replacement for Git, or a tool that calls a model by itself.

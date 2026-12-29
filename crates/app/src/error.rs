@@ -2,7 +2,7 @@ use factkeep_contract::tree::Refused;
 use factkeep_contract::{CommitId, Key, Record, StoreError, Timestamp, Version};
 use serde::Serialize;
 
-use crate::AnyStore;
+use crate::{AnyStore, PageUnfit};
 
 /// Why a question or a change was refused.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -43,6 +43,9 @@ pub enum Error {
         /// The scopes of the tasks that the agent holds.
         scopes: Vec<Key>,
     },
+    /// A page would get values that its kind does not take. Nothing was written.
+    #[error("{}", unfit(.0))]
+    DoesNotFit(Vec<PageUnfit>),
     /// A change was asked of a past view.
     #[error("this is a view of the past, which is read-only: make the change without a past date")]
     PastView,
@@ -110,6 +113,15 @@ fn outside(key: &Key, scopes: &[Key]) -> String {
     )
 }
 
+fn unfit(pages: &[PageUnfit]) -> String {
+    let one = |page: &PageUnfit| {
+        let all: Vec<&str> = page.values.iter().map(|value| value.fits.as_str()).collect();
+        format!("{} (`{}`)", all.join(". "), page.key)
+    };
+    let pages: Vec<String> = pages.iter().map(one).collect();
+    format!("{}. Nothing was written: change this, and try again", pages.join(". "))
+}
+
 fn foreign(commit: CommitId, name: Option<&str>, facts: &[Key]) -> String {
     let what = named(facts).map(|facts| format!(", and changed {facts}")).unwrap_or_default();
     let (which, keep) = match name {
@@ -145,6 +157,20 @@ pub struct Report {
     /// The fact as it is now, if the change must be redone from it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current: Option<Record>,
+    /// The values that do not fit, if that is why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<UnfitValue>,
+}
+
+/// A value that the kind of its page does not take.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct UnfitValue {
+    /// The page.
+    pub key: Key,
+    /// The word in the page.
+    pub name: String,
+    /// What fits, in a sentence for people.
+    pub fits: String,
 }
 
 impl Error {
@@ -166,7 +192,11 @@ impl Error {
             Self::Conflict { current, .. } => current.as_deref().cloned(),
             _ => None,
         };
-        Report { code: self.code(), message: self.to_string(), current }
+        let values = match self {
+            Self::DoesNotFit(pages) => pages.iter().flat_map(PageUnfit::told).collect(),
+            _ => Vec::new(),
+        };
+        Report { code: self.code(), message: self.to_string(), current, values }
     }
 
     fn code(&self) -> &'static str {
@@ -178,6 +208,7 @@ impl Error {
             Self::Store(StoreError::Tree(Refused::MovedSince { .. })) => "conflict",
             Self::Locked { .. } => "locked",
             Self::OutsideScope { .. } => "outside_scope",
+            Self::DoesNotFit(_) => "does_not_fit",
             Self::PastView => "past_view",
             Self::FixedView => "fixed_view",
             Self::Busy => "busy",

@@ -9,6 +9,8 @@ export const AGENTS = "/v1/team/agents {}";
 export const BRIEFS = "/v1/briefs";
 export const briefOf = (brief: string): string => `/v1/brief?${new URLSearchParams({ brief })}`;
 export const AT_WORK = "/api/agents";
+/** The folders on computers of which something comes in, each with its rule. */
+export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
 /** The texts that begin the work of an agent. */
@@ -35,7 +37,8 @@ export const pageOf = (key: string, version?: number): string => `/api/page?${ne
 /** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
 export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
-export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
+/** Without a version, the newest. */
+export const reviewOf = (key: string, version?: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, ...(version && { version: String(version) }), ...(since && { since: String(since) }) })}`;
 /** One value of a page: who wrote it, from what, and what stood there before. */
 export const valueOf = (key: string, name: string): string => `/v1/page/value?${new URLSearchParams({ key, name })}`;
 /** Who changed a page, and when. */
@@ -64,6 +67,10 @@ export const GOING_ON = "/v1/runs?going=true";
 export const graphOf = (place?: string | null): string => `/v1/graph${place ? `?${new URLSearchParams({ in: place })}` : ""}`;
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
+/** What this login should look at. Of it the app takes only the values that nobody decided on. The answer is `Undecided`. */
+export const INBOX = "/v1/inbox";
+/** Every result that was made with a tip that a person refused later. The answer is `Doubts`. */
+export const DOUBTS = "/api/doubts";
 export const ACTIVITY = "/api/activity";
 export const LOGINS = "/v1/logins";
 export const KEYS = "/v1/keys";
@@ -83,6 +90,11 @@ export const acceptedBy = (key: string): string => aboutMandate("accepted", key)
 export const triedOf = (says: unknown, days: number, at: string): string => `/v1/ask/mandate ${JSON.stringify({ says, days, at })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
+/** A day that is over, such as `2026-12-28`. */
+export const ALIKE = "/v1/today/alike";
+/** How many minutes the clock here is ahead of that of the server, which counts in UTC. */
+export const minutesAhead = (now: Date): number => -now.getTimezoneOffset() || 0;
+export const pastDay = (day: string, offset: number): string => `/v1/today/past?${new URLSearchParams({ day, offset: String(offset) })}`;
 /** One part of the journal. `after` is where the part before it ends. */
 export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
 /** What a person pastes to start this agent. */
@@ -102,6 +114,13 @@ export const FOLLOWABLE = "/v1/steps";
 /** All work that follows this page, or that was made below it. */
 export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
 export const runOf = (run: string): string => `/v1/run?${new URLSearchParams({ run })}`;
+
+/** The pages that approved plugins bring. */
+export const BROUGHT = "/v1/bundle/pages";
+/** The agents that a plugin runs. */
+export const harnessOf = (bundle: string): string => `/v1/bundle/agents?${new URLSearchParams({ bundle })}`;
+export const messagesOf = (agent: string): string => `/v1/messages?${new URLSearchParams({ agent })}`;
+export const workOf = (agent: string): string => `/v1/work?${new URLSearchParams({ agent })}`;
 
 const [PAGES, BELOW] = ["/pages", "/pages/"];
 /** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */

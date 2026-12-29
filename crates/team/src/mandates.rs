@@ -28,8 +28,9 @@ mod changing;
 mod files;
 
 pub(crate) use bringing::{Brought, plugin_of};
+pub use files::name_in_words;
 pub use files::{MandateFiles, Unread, mandate_from, read_mandate};
-pub(crate) use files::{first_title, name_in_words, title_in, title_of_words};
+pub(crate) use files::{first_title, title_in, title_of_words};
 
 /// A mandate is given for at most so long.
 const LONGEST: i64 = 366 * 24 * 3_600_000;

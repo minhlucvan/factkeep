@@ -8,7 +8,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{ArtifactShown, FileShown, Form, Home, Saved};
-use factkeep_team::shapes::{Outbox, address};
+use factkeep_team::shapes::{Outbox, ValueAsk, ValueStory, address};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,7 @@ use crate::favourites::{self, Favourites};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::today::{not_begun, own_today};
-use crate::{space, web};
+use crate::{space, values, web};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -63,6 +63,19 @@ pub(crate) async fn versions(
         let page = there_or_today(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = editor::versions(caller, &page.key)?;
         Ok(Of { page, more })
+    })
+    .await
+}
+
+/// Who wrote one value, from what, and what stood there before.
+pub(crate) async fn value(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<ValueStory> {
+    on(server, &caller, query, |_, caller, ask: &ValueAsk| {
+        let page = there_or_today(caller, None, Some(&ask.key))?;
+        values::story(caller, &page.key, &ask.name)
     })
     .await
 }

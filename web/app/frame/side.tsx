@@ -11,10 +11,12 @@ import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
+import { SideAgents } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
 import { addressOf, Company, hereOf, Places, useRowMenu } from "./places.tsx";
+import { canPass, WaitsAtSide } from "./waiting.tsx";
 
 type Side = {
   isShown: boolean;
@@ -48,10 +50,10 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
       <div className="mid" ref={list}>
         <div ref={all}>
-          <button type="button" className="nav" onClick={onFind}>
+          <button type="button" className="nav" aria-keyshortcuts="Meta+K Control+K" onClick={onFind}>
             <Sign name="find" />
             Find
-            <kbd>⌘K</kbd>
+            <kbd aria-hidden="true">⌘K</kbd>
           </button>
           {adds}
           <Line to="/today" name="Today" sign="sun">
@@ -60,15 +62,16 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           <Line to="/graph" name="Graph" sign="graph" />
           <PlaceMenu>
             <Kept />
-            <h2>
-              Spaces
+            <div className="side-head">
+              <h2>Spaces</h2>
               {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
-            </h2>
+            </div>
             <Places place="" depth={0} />
             <Company />
           </PlaceMenu>
           <h2>Team</h2>
           <Team to="/people" name="Members" look={LOOKS.people} />
+          <SideAgents />
           <Team to="/tasks" name="Tasks" look={LOOKS.tasks} />
           <Team to="/journal" name="Journal" look={LOOKS.journal} />
         </div>
@@ -115,8 +118,20 @@ function Count() {
 }
 
 /** What this person keeps at the side. Nobody else sees it. */
-function Kept() {
-  const { value } = useAnswer<Favourites>(FAVOURITES);
+export function Kept() {
+  const { value, why } = useAnswer<Favourites>(FAVOURITES);
+  // Most people wait only a moment, and some keep nothing here or may not. So it says something only while the server cannot
+  // answer yet.
+  if (!value && why !== undefined && canPass(why)) {
+    return (
+      <>
+        <h2>Favourites</h2>
+        <ul>
+          <WaitsAtSide why={why} what="your favourites" />
+        </ul>
+      </>
+    );
+  }
   if (!value?.favourites.length) return null;
   const nameOf = namesIn(value.favourites);
   return (

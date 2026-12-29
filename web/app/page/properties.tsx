@@ -53,10 +53,11 @@ export const olderIn = (properties: readonly { id: string; was?: string[]; remov
 
 export type Row = { column: Column; value: Held; changed?: ChangedField; own?: OneProperty };
 /** The rows above the text, and what changed and has no row any more. */
-export function rowsIn({ properties: { list }, fields = [], look }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
+export function rowsIn({ properties: { list }, fields = [], look, kind }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
   // They are drawn, and are no rows. All three can also be what the page is about, and only the server can tell.
   const drawn = Object.keys(look);
-  const seen = list.filter(({ name }) => !drawn.includes(name));
+  // Which kind it is stands as a word below the title.
+  const seen = list.filter(({ name }) => !drawn.includes(name) && !(kind?.own && name === "type"));
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
   const rows: Row[] = seen.map((own) => {
@@ -313,23 +314,31 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
 /** Whoever only reads presses the value itself. */
 function Leads({ all }: { all: readonly Lead[] }) {
   const { link } = useGoing();
-  return all.map(({ name, to, isOutside }, at) => {
-    const { href, onOpen } = link(to);
-    return (
-      <Fragment key={to}>
-        {at > 0 && ", "}
-        {isOutside ? (
-          <a href={to} target="_blank" rel="noopener noreferrer">
-            {name}
-          </a>
-        ) : (
-          <a href={href} onClick={onOpen}>
-            <bdi>{name}</bdi>
-          </a>
-        )}
-      </Fragment>
-    );
-  });
+  return (
+    <span className="leads">
+      {all.map(({ name, to, isOutside }, at) => {
+        const { href, onOpen } = link(to);
+        // The space stands between two of them, so that a line ends there and not within a name.
+        return (
+          <Fragment key={to}>
+            {at > 0 && " "}
+            <span>
+              {isOutside ? (
+                <a href={to} target="_blank" rel="noopener noreferrer">
+                  {name}
+                </a>
+              ) : (
+                <a href={href} onClick={onOpen}>
+                  <bdi>{name}</bdi>
+                </a>
+              )}
+              {at < all.length - 1 && ","}
+            </span>
+          </Fragment>
+        );
+      })}
+    </span>
+  );
 }
 
 /** The row of a property that has no name yet. Enter makes it, and Escape leaves it. */

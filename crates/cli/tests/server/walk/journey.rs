@@ -16,7 +16,7 @@ use crate::spaces;
 /// What comes in from the company. Its customers are private people.
 const PARTS: [(&str, &str); 5] = [
     ("README.md", "readme"),
-    ("how we work", "how-we-work"),
+    ("how we work", "handbook"),
     ("notes", "notes"),
     ("trials", "trials"),
     ("varieties", "varieties"),

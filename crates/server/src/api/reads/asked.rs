@@ -76,6 +76,7 @@ impl<'de> Deserializer<'de> for Word {
 
     parsed! {
         deserialize_bool visit_bool
+        deserialize_i32 visit_i32
         deserialize_u32 visit_u32
         deserialize_u64 visit_u64
     }
@@ -103,7 +104,26 @@ impl<'de> Deserializer<'de> for Word {
     }
 
     forward_to_deserialize_any! {
-        i8 i16 i32 i64 u8 u16 f32 f64 char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct
+        i8 i16 i64 u8 u16 f32 f64 char str string bytes byte_buf unit unit_struct seq tuple tuple_struct map struct
         identifier ignored_any
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+    use factkeep_team::shapes::DayAsk;
+
+    use super::asked;
+
+    /// Scenario: decide-today: The morning far from UTC
+    #[test]
+    fn a_clock_ahead_or_behind_is_read() {
+        let offset = |query: &str| asked::<DayAsk>(query).map(|ask| ask.offset);
+        assert_eq!(offset("day=2026-12-28&offset=420").ok(), Some(Some(420)));
+        assert_eq!(offset("day=2026-12-28&offset=-300").ok(), Some(Some(-300)));
+        assert_eq!(offset("day=2026-12-28").ok(), Some(None));
+        assert!(offset("day=2026-12-28&offset=soon").is_err());
     }
 }

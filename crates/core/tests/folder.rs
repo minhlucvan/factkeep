@@ -3,7 +3,8 @@
 use factkeep_contract::{Folder, Key, LeftOut, Part, is_views};
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
+    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, takes_its_file_along,
+    too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
@@ -49,6 +50,21 @@ fn only_what_the_rule_names_comes_in() {
     ] {
         assert_eq!(part_of(&rule, path), None, "{path}");
     }
+}
+
+/// Scenario: folder-sync: Folders side by side
+#[test]
+fn a_page_that_cannot_go_to_another_part_says_what_would_help() {
+    let rule = rule(&[("Inbox", "wiki/inbox"), ("Projects", "wiki/projects")], &[]);
+    let why = |to: &str| takes_its_file_along(&rule, "Inbox/tea.md", &key(to)).unwrap_err();
+    assert!(
+        why("wiki/projects/tea").contains("one part that holds both folders"),
+        "{}",
+        why("wiki/projects/tea")
+    );
+    // No rule would help here, so it only says where the page can go.
+    assert!(why("shop/tea").ends_with("name a place at or below `wiki/inbox`"), "{}", why("shop/tea"));
+    assert_eq!(takes_its_file_along(&rule, "Inbox/tea.md", &key("wiki/inbox/old/tea")), Ok(true));
 }
 
 #[test]

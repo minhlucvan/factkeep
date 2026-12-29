@@ -110,6 +110,19 @@ cd ..
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
         "it needs Caddy and a name on the internet",
     ),
+    (
+        "factkeep artifact put plugins/dsh dsh\nfactkeep approve plugins/dsh --saw 1\nfactkeep runner allow plugins/dsh --saw 1\n",
+        "a server with a person and an agent belongs to it, as in the shop plugin. boxed.rs does the same",
+    ),
+    (
+        "mkdir -p ~/agents/dsh\ncp dsh/package.json dsh/package-lock.json ~/agents/dsh\nnpm ci --prefix ~/agents/dsh\n",
+        "it downloads the harness",
+    ),
+    ("factkeep login --as agents/analyst\n", "it needs the server above. boxed.rs logs an agent in"),
+    (
+        "factkeep runner check\nfactkeep runner\n",
+        "it needs a Mac with the harness. boxed.rs runs both with a stand-in for it",
+    ),
 ];
 
 /// Documents for the people who make Factkeep, not for its users.
@@ -558,7 +571,8 @@ fn the_reference_names_everything() {
 #[test]
 fn a_block_that_is_not_run_is_still_in_a_document() {
     let documents = documents().into_iter().map(|(_, document)| document);
-    let all: String = documents.chain([read("kits/agent-team/README.md")]).collect();
+    let all: String =
+        documents.chain(["agent-team", "dsh"].map(|kit| read(&format!("kits/{kit}/README.md")))).collect();
     for (block, _) in NOT_RUN {
         assert!(all.contains(&format!("```sh\n{block}```")), "remove this from NOT_RUN: {block}");
     }

@@ -1592,6 +1592,8 @@ $ cargo test -p factkeep --test server (after the test takes that table out too)
 554 passed, 0 failed, 100 ignored
 ```
 
+**Folders between which notes move belong into one part.** Red: `a_page_that_cannot_go_to_another_part_says_what_would_help` got only the place where the page can go, and `a_look_knows_folders_side_by_side` failed. `two_parts_become_one_and_a_note_moves_between_them` was green at its first run: the program could do it, and nobody said so. Green: `cargo test -p factkeep-core -p factkeep-sync`, 512 passed, 0 failed, 1 ignored. The line of `folder look` and the order of admin were not compiled or run then.
+
 ## Not run
 
 ### The look of the design, and favourites

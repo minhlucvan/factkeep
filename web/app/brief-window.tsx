@@ -6,7 +6,7 @@ import { Button } from "../design/button.tsx";
 import { Menu } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile } from "../design/tile.tsx";
-import { changesIn, isStill, MOST, NONE, pagesOf, whyNoPlace, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, homeOf, isStill, MOST, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
 import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -46,14 +46,15 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
     if (isSending) return;
     if (!text.trim()) return setWhy("Say first what you need.");
     if (!who) return setWhy("The agents are not here yet. Try again in a moment.");
-    const isSame = again && isStill(again) && again.for === who && (!below || again.place === below);
     // Said before anything is sent, so that nothing is taken back for a question that cannot be asked.
-    const noPlace = isSame ? undefined : places ? whyNoPlace(below, places.places.length) : below ? undefined : "The pages are not here yet. Try again in a moment.";
-    if (noPlace) return setWhy(noPlace);
+    if (again && !places) return setWhy("The pages are not here yet. Try again in a moment.");
+    const isThere = places?.places ?? [];
+    const place = again ? homeOf(below, isThere) : below;
+    const isSame = again && isStill(again) && again.for === who && homeOf(again.place, isThere) === place;
     setSending(true);
     try {
       if (again && isStill(again) && !isSame) await act("drop", { brief: again.brief, saw: again.version }, again.brief);
-      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", { text, place: below, for: who });
+      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", questionOf(text, who, place));
       setText("");
       onAsked(brief);
     } catch (error) {
@@ -180,7 +181,8 @@ export function Suggested({ brief, changes, why, onChange, onWrite, onAgain, onD
   const count = pagesOf(brief, changes).length;
   const line = (id: string, isBelow: boolean, isOn: boolean, tick: ReactNode, title: string, onTitle: (title: string) => void, about: string) => (
     <li key={id} className={[isBelow && "sub", !isOn && "off"].filter(Boolean).join(" ") || undefined}>
-      {tick}
+      {/* All around the box is pressed too, or a finger misses it. */}
+      <label className="tick">{tick}</label>
       <Tile look={{ sign: "doc", tone: "grey" }} />
       <input value={title} aria-label="Title" onChange={({ target }) => onTitle(target.value)} />
       <span className="soft">{about}</span>

@@ -951,13 +951,16 @@ fn a_mandate_goes_on_when_the_file_of_keys_is_updated() {
         keys.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)).unwrap()
     };
     {
-        // What the version before kept: the same tables without what format 10 added.
+        // What version 0.1 kept: the same tables without what came since.
         let keys = rusqlite::Connection::open(&path).unwrap();
-        assert_eq!(format(&keys), 10);
-        keys.execute_batch("ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;").unwrap();
+        assert_eq!(format(&keys), 11);
+        keys.execute_batch(
+            "DROP TABLE aside; DROP TABLE task_days; ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;",
+        )
+        .unwrap();
     }
     shop.server = shop.folder.serve();
-    assert_eq!(format(&rusqlite::Connection::open(&path).unwrap()), 10);
+    assert_eq!(format(&rusqlite::Connection::open(&path).unwrap()), 11);
     // Both keys work still, and nobody has to say yes again.
     shop.write(&shop.writer, TEA, &json!(4));
     assert!(shop.is_accepted(TEA));

@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
+    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Message, Page, Record, Review, Store,
     StoreError, Suggestion,
 };
 use factkeep_review::Room;
@@ -20,6 +20,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
 
+use crate::acting::Acting;
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::index::{Bell, Follower};
@@ -37,7 +38,9 @@ const MOST_ANSWER: usize = 64 * 1024 * 1024;
 pub(crate) struct Workspace {
     pub store: Arc<ReadOnly>,
     pub files: Arc<Files>,
-    pub team: Team<Told>,
+    pub team: Arc<Team<Told>>,
+    /// Does what kinds do by themselves.
+    _acting: Acting,
     /// What the lists and the search read.
     pub(crate) index: Follower,
     /// What everyone who looks at its artifacts in a browser shares.
@@ -100,6 +103,7 @@ impl Workspace {
                 })
             })
             .with_pages();
+        let team = Arc::new(team);
         let kept = Arc::clone(&files);
         let read = Box::new(move |sha: &str, size: u64| {
             let Some((file, found)) =
@@ -120,6 +124,13 @@ impl Workspace {
             factkeep_review::Files::kept(read, files_at),
             factkeep_team::mandate_from,
         ));
+        let (of, newest) = (name.clone(), Arc::clone(&store));
+        let acting = Acting::start(
+            Arc::clone(&team),
+            move || CommitId(newest.last.load(Ordering::SeqCst)),
+            move |what| eprintln!("factkeep: workspace {of}: {what}"),
+        )
+        .map_err(|error| Error::Address(format!("the rules of a space cannot start: {error}")))?;
         let say = move |what: &str| eprintln!("factkeep: workspace {name}: {what}");
         let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
             .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
@@ -127,6 +138,7 @@ impl Workspace {
             store: Arc::new(ReadOnly(store)),
             files,
             team,
+            _acting: acting,
             index,
             room,
             seen: AtomicU64::new(0),
@@ -313,6 +325,9 @@ pub(crate) fn not_yours(key: &str) -> String {
             "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person \
              decides about them with `factkeep suggestion yes`"
         );
+    }
+    if is_within(key, Message::SCOPE) {
+        return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
     }
     format!(
         "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \

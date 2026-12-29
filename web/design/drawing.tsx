@@ -16,7 +16,7 @@ export const Dot = ({ color, mark }: { color: DotColor; mark?: Mark | undefined 
       {"own" in mark ? mark.own : <Sign name={mark.sign} />}
     </span>
   ) : (
-    <i className={`dot dot-${color}`} aria-hidden="true" />
+    <i className={`drawn-dot dot-${color}`} aria-hidden="true" />
   );
 
 /** Words on the ground that says how something stands. */

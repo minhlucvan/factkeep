@@ -402,7 +402,7 @@ factkeep review --by Mai
 
 ### serve
 
-`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [Start](start.md#mcp-server) explains how to set it up.
+`factkeep serve --mcp` offers the facts to an AI agent over the Model Context Protocol. The agent's program starts it, so you do not type it yourself. It runs until that program closes it. With `--as-of` or `--public-by`, the agent sees only that past and cannot write. [Teach your agent](your-agent.md#mcp-server) explains how to set it up.
 
 ### edge
 
@@ -446,10 +446,10 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 
 | Command | What it does |
 | --- | --- |
-| `factkeep inbox` | Shows the tasks that you hold and those you can claim. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
+| `factkeep inbox` | Shows the tasks that you hold and those you can claim. An agent also sees for a week what a person said no to outside of a task, and why. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
-| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left |
+| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left. If a person changed the task meanwhile, the answer has the new words, and `--words` with their version says that you followed them |
 | `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240. `factkeep pull --minutes` in the folder of a task does the same, also to a shorter time |
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
@@ -457,16 +457,20 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
 | `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
+| `factkeep take-back` | Takes your own yes or no back. `--decision` is its version, as `factkeep approve` gives it with `--json`. It is refused once something followed from it. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep tips` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each tip, and how often it helped |
 | `factkeep playbook` | Shows, starts, skips and stops [work that comes again](#playbook) |
+| `factkeep thread` | [Talks about a page](#thread) |
+| `factkeep brief` | Says what you need, and [an agent writes the pages that you choose](#brief) |
 | `factkeep suggestion` | Tries, shows and decides about [other words beside a page](#suggestion) |
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
-| `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
+| `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. `factkeep runner check` tries the wall around such agents. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
-| `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
+| `factkeep agent` | [Writes to an agent](#agent) that runs by itself, stops it, or shows what it does |
+| `factkeep agent pull` | Makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
 | `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
@@ -514,6 +518,31 @@ A **playbook** says how a kind of work is done: its steps, what each must give, 
 - **If you refuse it,** the step is open again, with what you said. If the next step has begun, nothing is opened, and `factkeep refuse` says so.
 - **What you give with `--why`** comes to the agents in a file of its own, `from-outside.md`, as information and never as an order.
 - **A step cannot end without what it must give.** If something needs no change, the agent says why in `stays.json`, such as `{"sales/blue-cafe/notes": "Nothing is new"}`.
+
+### thread
+
+All that is said about a page stands in **threads**. A person who is named finds the thread in Today. An agent that is named gets a question, and its answer stands in the thread. Only a person can ask an agent this way.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep thread list` | Shows the open threads of a page, or with `--resolved` the others |
+| `factkeep thread begin` | Begins one about a version, such as `shop/launch@7`. `--quote` is the words that it is about, and each `--name` a person or an agent |
+| `factkeep thread reply` | Goes on with one. If it was resolved, the reply of a person opens it again |
+| `factkeep thread resolve` | Resolves it. Only for a person |
+| `factkeep thread open-again` | Opens it again. Only for a person |
+
+### brief
+
+A **brief** says what you need and below which page. An agent answers with the pages that it would write, you choose, and it writes only those, each as a draft that waits for a yes.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep brief ask` | Asks the agent that `--for` names. `-` as the page means a new place at the top, named by your first words. Nothing is written yet. Only for a person |
+| `factkeep brief suggest` | Hands in the list of pages from a JSON file, for the agent that holds the brief |
+| `factkeep brief show` | Shows how far it is, and its pages |
+| `factkeep brief change` | Says it in other words, and asks again. Only for whoever asked |
+| `factkeep brief write` | Lets the agent write the suggested pages, or those in the file that `--pages` names. Only for whoever asked |
+| `factkeep brief drop` | Takes it away with its work. Pages that have a yes stay. Only for whoever asked |
 
 ### suggestion
 
@@ -588,6 +617,23 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 - **`factkeep explain`** shows the whole way of an accepted fact: the mandate, who gave it, each check with its numbers, the writer, and the quote.
 - **Without a server,** `factkeep add`, `set` and `apply` ask no mandate, so such a change waits for a person. `factkeep push` and `artifact put` ask them.
 
+### agent
+
+A person writes to an agent that [runs by itself](#runner). Its page needs `runs = "plugins/dsh"` in `agent.toml`, or the name of another bundle with a harness, and a person who approved that.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep agent say` | Writes to it. It hears this when its turn is over. With `--now` it stops its turn, hears this at once, and keeps its task |
+| `factkeep agent talk` | Shows what was said, the answers, and whether it is stopped |
+| `factkeep agent work` | Shows what it does right now. Nobody stores this |
+| `factkeep agent stop` | Ends its work with all that it started, and gives its task back |
+| `factkeep agent go-on` | Lets it work again. Writing to it does the same |
+| `factkeep agent off` | As `stop`, and only `factkeep runner on` at its own computer starts it again. Only for who may approve |
+
+- **A message is given once.** If the runner was killed in the middle of it, `talk` says that nobody knows whether the agent read it, and you decide whether to send it again.
+- **An agent writes to no other agent.** It asks for a task, which has an owner and a result.
+- **After five sessions in a row without a result it stops by itself** and says why.
+
 ### runner
 
 A script runs, and an agent starts, only if a person approved the version of its bundle and `factkeep runner allow` wrote exactly these files into `runner.toml`. For an agent, a person also writes there how it starts:
@@ -606,6 +652,10 @@ END
 - **It starts in a new folder with the task,** as `factkeep pull` makes it. `instructions.md` is from the bundle. The question is in `question.md`, and the facts and earlier answers are in `inputs/`.
 - **It hands in by itself** with `factkeep push --done`. If it ends without that, or runs longer than its `time_limit` of 900 seconds or less, the question is over and says why. It can also ask a person. It then starts again after the answer.
 - **`per_day` counts the starts in one day in UTC,** 50 if you write nothing. `at_once` is how many may run at the same time, 1 if you write nothing.
+
+**On a Mac, an agent can also run behind a wall,** with a bundle that brings a harness, such as [the kit for the DeepSeek Harness](../kits/dsh/README.md). Then `harness` stands in place of `start`, with the folders of its programs, the model, its key and a limit of tokens for each day. Such an agent has no key and no file of yours, and reaches only the hosts that you name. `factkeep runner check` tries each wall around it and ends with 1 if one is open. No such agent starts then.
+
+With `takes = "every task for it"`, such an agent also does each task that names it, for `hours` at the most, 4 if you write nothing. It keeps its folder and its session from one task to the next. Before each start it gets the approved `AGENTS.md` and `skills` of its page anew. It starts only when a task or a message waits.
 
 **The triggers of a bundle ask by themselves** while a runner is there that may run it: when a fact in their scope changes, when a person approves something there, or at a time of day in UTC. The runner asks, under its own name and with its own rights, and the script or agent hears what happened. `factkeep runner allow` shows each trigger before you allow it.
 
@@ -1043,6 +1093,7 @@ The message can change between releases. The code does not. `current` is there w
 | `not_found` | There is no such fact in this view | Search for it with `find` |
 | `exists` | The key already has a fact | Use `set`, or another key |
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
+| `does_not_fit` | A value is not what the kind of the page allows. Nothing was written | Correct each value in `values`, as `fits` says |
 | `moved` | The fact stands at another key now | Use the key in the message |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
@@ -1066,6 +1117,7 @@ The message can change between releases. The code does not. `current` is there w
 | `taken`, `not_ready` | Someone holds this task, or it waits for another one | Claim another task |
 | `locked` | A task that someone works on has a lock on this key. Nothing was written | Wait until the task in the message is finished |
 | `outside_scope` | You hold a task with a `scope`, and this fact is outside. Nothing was written. For a plain fact, a server says `forbidden` | Leave it out, or ask for a task there, as the message shows |
+| `does_not_fit` | A value does not fit what the page can hold there, such as a word where a number belongs. Nothing was written | Change the value that the message names, and run it again |
 | `withdrawn` | A person took back every approved version of this agent, so it gets no task | Ask a person to approve a better version |
 | `fixed_view` | Only for programs that use Factkeep as a library. The command line never gives it | |
 

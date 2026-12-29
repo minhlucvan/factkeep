@@ -5,9 +5,11 @@
 
 use std::collections::BTreeMap;
 
+use factkeep_app::fits_their_kinds;
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Record,
-    Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
+    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Message,
+    Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version,
+    Write, Wrote,
 };
 use factkeep_core::{
     Approval, NotNow, OnlyPeople, approval, artifacts, asks, asks_the_same, can, judged, verdicts,
@@ -25,6 +27,10 @@ use crate::shapes::{
 };
 use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::{Error, Moved};
+
+mod values;
+
+pub use values::WaitingValue;
 
 /// How many ideas an agent tries at once, on all pages.
 const MOST_OPEN: usize = 10;
@@ -47,6 +53,9 @@ pub(crate) fn only_through(key: &Key) -> String {
             "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person decides \
              about them with `factkeep suggestion yes`"
         );
+    }
+    if is_below(key, Message::SCOPE) {
+        return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
     }
     format!("`{key}` changes only when someone claims, pushes or answers")
 }
@@ -94,7 +103,7 @@ impl PageNow {
         ];
         let mut writes = vec![Write::new(self.key.clone(), fact)];
         if approved {
-            let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+            let said = Review::new(Act::Approve, who.name.to_string());
             let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
             yes.rests_on = vec![Dependency::new(self.key.clone(), next(newest.version))];
             writes.push(Write { anew: !newest.before.is_empty(), ..Write::new(decision, yes) });
@@ -521,6 +530,7 @@ impl<S: Store> Team<S> {
                     let mut fact = Fact { value: artifact.to_value(), ..old.fact.clone() };
                     fact.evidence = sources(&old.fact.evidence, &found, words);
                     let (new, unmoved) = self.written(who, page, fact, approved)?;
+                    fits_their_kinds(self.store(), &new, Key::clone).await?;
                     writes = new;
                     expected.extend(unmoved.into_iter().chain(unlocked).chain(gave.iter().map(as_judged)));
                     wrote = Some(Wrote { version: next(newest), before: newest });

@@ -18,6 +18,7 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ kind: "folder", key: "sys/folders/shop", version: 1, by: "agents/admin" })).toEqual(["The folder shop", "admin suggested what comes in", "/w/sys/folders/shop"]);
   expect(says({ kind: "folder", key: "sys/folders/shop" })).toEqual(["The folder shop", "writer changed what comes in", "/w/sys/folders/shop"]);
   expect(says({ kind: "playbook", key: "playbooks/month", version: 1, title: "Each month" })).toEqual(["Each month", "writer wrote this playbook", "/pages/playbooks/month"]);
+  expect(says({ kind: "rule", key: "policies/travel", version: 1, title: "Travel" })).toEqual(["Travel", "writer wrote this for all agents. Is it right?", "/pages/policies/travel"]);
   expect(says({})).toEqual(["Zhu", "writer changed it after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop" })).toEqual(["Zhu", "It changed in the folder shop, after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop", trashed: true })).toEqual(["Zhu", "It went to the trash, as in the folder shop", "/pages/teas/zhu"]);
@@ -50,7 +51,7 @@ test("a row has the sign of its page, and a draft that of the page that it chang
 });
 
 test("a question stands there in the words of the agent", () => {
-  const line = { key: "sys/tasks/a", version: 2, title: "North", asked_by: ME, for: "agents/writer", changed_at: at } as const;
+  const line = { key: "sys/tasks/a", version: 2, title: "North", asked_by: ME, for: "agents/writer", changed_at: at, is: "waits" } as const;
   expect(askRow({ ...line, state: { waiting: "Which money?" } }, ME)).toMatchObject({ name: "Which money?", says: [], about: "About North", by: "writer", at, to: "/t/a" });
   const long = askRow({ ...line, for: null, state: { waiting: "x".repeat(500) } } as AgentAsks, ME);
   expect([long.name.length, long.by]).toEqual([401, "An agent"]);

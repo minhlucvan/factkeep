@@ -219,7 +219,9 @@ fn a_yes_says_what_it_covers() {
     tab.sees("This changed while you had it open.");
     assert_eq!(tab.run(still), true, "it is there, and grey until this person read what is new");
     tab.presses("I read it");
-    tab.until("document.querySelector('.asks .diff').innerText.includes('Ask')");
+    tab.until(
+        "[...document.querySelectorAll('.asks .diff')].some((it) => it.innerText.includes('Ask first.'))",
+    );
     assert_eq!(
         tab.run("document.querySelector('.asks a[href*=\"side=1\"]').innerText"),
         "Both versions side by side"
@@ -296,10 +298,12 @@ fn a_comment_is_about_the_second_of_two_equal_words() {
     tab.ends_clean();
 }
 
-/// What a page was made from and what it rests on is told with the yes, and nobody says yes while a source has moved.
+/// What a page was made from and what it rests on is told with the yes. If a source moves while the page is open, nobody
+/// says yes before they read what moved, and a yes after that covers it.
+/// Scenario: decide-today: Something below changes after it was shown
 #[test]
 #[ignore = "it needs a browser"]
-fn nobody_says_yes_to_a_page_whose_source_moved() {
+fn nobody_says_yes_before_they_read_what_moved_below() {
     let (mut tab, _) = Tab::in_a_new_space("Seeds");
     write(&tab, "prices/leek", None, &json!(3), &json!([]));
     let leek = &document("seeds/leek", "Leek", "Leeks are easy.\n")["artifact"];
@@ -339,7 +343,33 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
     tab.until(&format!("{yes}?.disabled === false"));
     write(&tab, "prices/leek", Some(1), &json!(4), &json!([]));
     tab.until(&format!("{yes}?.disabled === true"));
-    tab.sees("It can be approved when it is brought up to date with what it rests on.");
+    // Old and new stand there, and what the yes says of them. It stays off until this person says that they read it.
+    let has = |was: u8, now: u8| {
+        format!(
+            "(() => {{ const at = document.querySelector('.asks .below'); return at.querySelector('del').innerText.includes('{was}') && at.querySelector('ins').innerText.includes('{now}'); }})()"
+        )
+    };
+    tab.until(&has(3, 4));
+    tab.sees("Your yes also says that this page is still right with what changed below it.");
+    tab.sees("This changed while you had it open. Read what is new before you say yes.");
+    assert_eq!(tab.run(&format!("{yes}.disabled")), true);
+    tab.presses("I read it");
+    tab.until(&format!("{yes}?.disabled === false"));
+    // What moves after that has to be read again.
+    write(&tab, "prices/leek", Some(2), &json!(5), &json!([]));
+    tab.until(&format!("{yes}?.disabled === true"));
+    tab.until(&has(3, 5));
+    assert_eq!(version_of(&tab, "seeds/leek"), 1, "nothing was written before the yes");
+    tab.presses("I read it");
+    tab.until(&format!("{yes}?.disabled === false"));
+    tab.presses("Yes, take it");
+    tab.sees("Approved by Ana");
+    // The yes covers the value that stood there, and nothing says any more that the page is behind.
+    tab.until(&format!("!document.querySelector('#main .below') && !{LOOK_AGAIN}"));
+    let now =
+        tab.post("/v1/store/get", &json!({"keys": ["seeds/leek"], "at": "latest"}))["records"][0]["fact"]
+            .clone();
+    assert_eq!(now["rests_on"][0]["version"], 3, "{now}");
     tab.ends_clean();
 }
 

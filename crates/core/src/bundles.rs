@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Bundle, Key, Tool, ToolAnswer, Trigger};
+use factkeep_contract::{AppPart, Bundle, BundlePage, Harness, Key, Tool, ToolAnswer, Trigger};
 
 use crate::circle;
+use crate::outlet::host_problem;
 use crate::triggers::trigger_problem;
 
 /// So many seconds may a script take at most.
@@ -19,6 +20,11 @@ const MOST_TOOLS: usize = 50;
 const MOST_WORDS: usize = 100;
 const MOST_READS: usize = 20;
 const MOST_FIRST: usize = 20;
+/// So many places stay of the home folder of an agent.
+const MOST_KEPT: usize = 8;
+const MOST_HOSTS: usize = 50;
+const MOST_PAGES: usize = 5;
+const LONGEST_TITLE: usize = 60;
 const AGENTS: &str = "agents/";
 /// The settings of the computer and those of ours. A bundle cannot ask for them.
 const OWN: [&str; 2] = ["PATH", "HOME"];
@@ -40,9 +46,20 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         let (is, knows) = (bundle.protocol, Bundle::PROTOCOL);
         return Some(format!("`protocol` is {is}, and this version of Factkeep knows only {knows}"));
     }
-    if bundle.tools.is_empty() || bundle.tools.len() > MOST_TOOLS {
+    if let Some(harness) = &bundle.harness
+        && let Some(problem) = harness_problem(harness)
+    {
+        return Some(format!("`harness`: {problem}"));
+    }
+    if bundle.tools.is_empty() && bundle.harness.is_none() || bundle.tools.len() > MOST_TOOLS {
         let has = bundle.tools.len();
         return Some(format!("it has {has} tools, and needs 1 to {MOST_TOOLS}: add one as `[tools.NAME]`"));
+    }
+    if bundle.pages.len() > MOST_PAGES {
+        return Some(format!("it brings more than {MOST_PAGES} pages: put some together"));
+    }
+    if let Some(problem) = bundle.pages.iter().find_map(|(name, page)| page_problem(name, page, bundle)) {
+        return Some(problem);
     }
     let scope = Bundle::scope(key);
     let wrong = |(name, tool): (&String, &Tool)| {
@@ -67,15 +84,73 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         .or_else(|| bundle.triggers.iter().find_map(wrong_trigger))
 }
 
+fn page_problem(name: &str, page: &BundlePage, bundle: &Bundle) -> Option<String> {
+    let title = page.title.trim();
+    let problem = if !is_name(name, LONGEST_NAME) {
+        format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`")
+    } else if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.chars().any(char::is_control)
+    {
+        format!("`title` must be one line of 1 to {LONGEST_TITLE} characters")
+    } else if page.shows == AppPart::Agents && bundle.harness.is_none() {
+        "it shows the agents of a harness, and this bundle has no `[harness]`".into()
+    } else {
+        return None;
+    };
+    Some(format!("`pages.{name}`: {problem}"))
+}
+
+fn harness_problem(harness: &Harness) -> Option<String> {
+    if let Some(problem) = about_problem(&harness.about) {
+        return Some(problem);
+    }
+    let is_inside = |part: &str| !matches!(part, "" | "." | "..") && !part.contains(['\\', '\0']);
+    if !harness.lock.split('/').all(is_inside) {
+        return Some("`lock` must be the path of a file in the bundle, such as package-lock.json".into());
+    }
+    if let Some(bad) = harness.env.keys().find(|name| !is_setting(name)) {
+        return Some(format!(
+            "`env` names `{bad}`: use a name of A-Z, 0-9 and `_` that is not one of the computer or of Factkeep"
+        ));
+    }
+    if harness.env.len() > MOST_WORDS || harness.env.values().any(|value| value.contains('\0')) {
+        return Some(format!("`env` holds at most {MOST_WORDS} settings, each of them text"));
+    }
+    if harness.run.first().is_none_or(String::is_empty) || !are_words(&harness.run) {
+        return Some(format!(
+            "`run` must be a program and its words, at most {MOST_WORDS}, such as [\"dsh\", \"--profile\", \
+             \"acp\"]"
+        ));
+    }
+    if harness.hosts.len() > MOST_HOSTS {
+        return Some(format!(
+            "`hosts` names more than {MOST_HOSTS}: name only those that it cannot do without"
+        ));
+    }
+    if harness.keeps.len() > MOST_KEPT || !harness.keeps.iter().all(|kept| kept.split('/').all(is_inside)) {
+        return Some(format!(
+            "`keeps` names at most {MOST_KEPT} places inside the home folder of the agent, such as .dsh/sessions"
+        ));
+    }
+    harness.hosts.iter().find_map(|host| host_problem(host)).map(|problem| format!("`hosts`: {problem}"))
+}
+
+fn about_problem(about: &str) -> Option<String> {
+    let about = about.trim();
+    let is_wrong =
+        about.is_empty() || about.chars().count() > LONGEST_ABOUT || about.chars().any(char::is_control);
+    is_wrong.then(|| format!("`about` must say what it does, in one line of 1 to {LONGEST_ABOUT} characters"))
+}
+
+fn are_words(run: &[String]) -> bool {
+    run.len() <= MOST_WORDS && !run.iter().any(|word| word.contains('\0'))
+}
+
 fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> {
     if !is_name(name, LONGEST_NAME) {
         return Some(format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`"));
     }
-    let about = tool.about.trim();
-    if about.is_empty() || about.chars().count() > LONGEST_ABOUT || about.chars().any(char::is_control) {
-        return Some(format!(
-            "`about` must say what it answers, in one line of 1 to {LONGEST_ABOUT} characters"
-        ));
+    if let Some(problem) = about_problem(&tool.about) {
+        return Some(problem);
     }
     match (tool.run.is_empty(), &tool.agent) {
         (true, None) => return Some("it has neither `run` nor `agent`: give one".into()),
@@ -90,10 +165,7 @@ fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> 
             "`first` names more than {MOST_FIRST} tools: let one of them put some together"
         ));
     }
-    if tool.run.first().is_some_and(String::is_empty)
-        || tool.run.len() > MOST_WORDS
-        || tool.run.iter().any(|word| word.contains('\0'))
-    {
+    if tool.run.first().is_some_and(String::is_empty) || !are_words(&tool.run) {
         return Some(format!(
             "`run` must be a program and its words, at most {MOST_WORDS}, such as [\"python3\", \"lines.py\"]"
         ));
@@ -218,6 +290,34 @@ mod tests {
         assert_eq!(bundle(|_| ()), None);
     }
 
+    /// Scenario: bundle-pages: A part that the app does not have
+    /// Scenario: bundle-pages: A page with a script
+    #[test]
+    fn a_page_names_a_part_and_holds_no_code() {
+        let harness = json!({"about": "Runs agents", "lock": "package-lock.json", "run": ["dsh"]});
+        let read = |page: serde_json::Value, harness: &serde_json::Value| {
+            let value = json!({"name": "dsh", "version": "1", "protocol": 1, "harness": harness, "pages": {"agents": page}});
+            let bundle: Bundle = serde_json::from_value(value).map_err(|error| error.to_string())?;
+            bundle_problem(&Key::parse("plugins/dsh").unwrap(), &bundle).map_or(Ok(()), Err)
+        };
+        let good = json!({"title": "DeepAgent", "shows": "agents"});
+        assert_eq!(read(good.clone(), &harness), Ok(()));
+        let unknown = read(json!({"title": "A", "shows": "map"}), &harness).unwrap_err();
+        assert!(unknown.contains("`map`") && unknown.contains("`agents`"), "{unknown}");
+        for field in ["script", "style", "html", "url"] {
+            let mut page = good.clone();
+            page[field] = json!("https://example.com/a.js");
+            let refused = read(page, &harness).unwrap_err();
+            assert!(refused.contains(&format!("`{field}`")), "{refused}");
+        }
+        for title in ["", " ", "a\nb", &"x".repeat(61)] {
+            let refused = read(json!({"title": title, "shows": "agents"}), &harness).unwrap_err();
+            assert!(refused.contains("`pages.agents`") && refused.contains("`title`"), "{refused}");
+        }
+        let none = read(good, &serde_json::Value::Null).unwrap_err();
+        assert!(none.contains("harness") || none.contains("tools"), "{none}");
+    }
+
     #[test]
     fn each_wrong_part_is_named() {
         for (path, value, named) in [
@@ -327,6 +427,41 @@ mod tests {
         assert!(found.contains("`triggers.morning`") && found.contains("`at`"), "{found}");
         let found = bundle(|bundle| bundle["tools"]["lines"]["first"] = json!(["gone"])).unwrap();
         assert!(found.contains("`gone`"), "{found}");
+    }
+
+    #[test]
+    fn a_harness_needs_no_tool_and_each_wrong_part_is_named() {
+        let only = |change: fn(&mut serde_json::Value)| {
+            bundle(|bundle| {
+                bundle["tools"] = json!({});
+                bundle["harness"] = json!({"about": "Runs agents", "lock": "package-lock.json",
+                    "env": {"DSH_HOME": "{home}/.dsh"},
+                    "run": ["dsh", "--profile", "acp"], "hosts": ["api.deepseek.com"]});
+                change(&mut bundle["harness"]);
+            })
+        };
+        assert_eq!(only(|_| ()), None);
+        type Change = fn(&mut serde_json::Value);
+        let changes: [(Change, &str); 14] = [
+            (|harness| harness["about"] = json!(" "), "`about`"),
+            (|harness| harness["about"] = json!("a\nb"), "`about`"),
+            (|harness| harness["lock"] = json!("../package-lock.json"), "`lock`"),
+            (|harness| harness["env"] = json!({"PATH": "/"}), "`PATH`"),
+            (|harness| harness["env"] = json!({"FACTKEEP_KEY": "a"}), "`FACTKEEP_KEY`"),
+            (|harness| harness["keeps"] = json!([".dsh/../.."]), "`keeps`"),
+            (|harness| harness["keeps"] = json!(["/etc"]), "`keeps`"),
+            (|harness| harness["keeps"] = json!([""]), "`keeps`"),
+            (|harness| harness["keeps"] = json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]), "`keeps`"),
+            (|harness| harness["run"] = json!([]), "`run`"),
+            (|harness| harness["run"] = json!(["a\0"]), "`run`"),
+            (|harness| harness["hosts"] = json!(["*.deepseek.com"]), "`*.deepseek.com`"),
+            (|harness| harness["hosts"] = json!(["10.0.0.1"]), "`10.0.0.1`"),
+            (|harness| harness["hosts"] = json!(vec!["a.example"; 51]), "`hosts`"),
+        ];
+        for (change, named) in changes {
+            let found = only(change).unwrap_or_else(|| panic!("{named} is taken"));
+            assert!(found.contains("`harness`") && found.contains(named), "{named}: {found}");
+        }
     }
 
     #[test]

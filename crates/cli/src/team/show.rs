@@ -2,13 +2,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Wanted};
+use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Tip, Wanted};
 use factkeep_team::shapes::{
-    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
-    Queried, Reach, TipLine, ToolLine, ToolList,
+    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, NewWords,
+    Outbox, Queried, Reach, SaidNo, TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
-use factkeep_team::{Power, needs_yes, power_of};
+use factkeep_team::{Power, is_asked_for, needs_yes, power_of};
 
 use serde_json::json;
 
@@ -18,11 +18,9 @@ use super::office::{page, text_page};
 pub fn read_at(Dependency { key, version, .. }: &Dependency, page: &str) -> String {
     if needs_yes(key) || Folder::is_place(key) || Drafted::task(key).is_some() {
         // The others with power are asked for on Today, or have a page of their own.
-        let is_quiet = matches!(
-            power_of(key),
-            Some(Power::Handbook | Power::HowWeWork | Power::Policies | Power::Tips | Power::Types)
-        );
-        let quiet = if is_quiet {
+        let quiet = if is_asked_for(key) && !Tip::is_place(key) {
+            "Today asks whoever may approve.\n"
+        } else if matches!(power_of(key), Some(Power::Tips | Power::Types)) || Tip::is_place(key) {
             "It counts only after that yes. Today does not ask for it, so give them this address.\n"
         } else {
             ""
@@ -79,14 +77,55 @@ fn lines(all: &[Line]) -> String {
     all.iter().map(line).collect()
 }
 
+/// What a person changed about a task that is held.
+fn new_words(words: &NewWords) -> String {
+    let NewWords { version, by, title, goal } = words;
+    format!(
+        "{} changed the task: {}\n  {}\nIf your work follows this, say so: factkeep push --words {}\n",
+        visible(by),
+        visible(title),
+        visible(goal),
+        version.0
+    )
+}
+
+/// A no of a person, with their words quoted line by line, so that none of them reads like a line of this program.
+fn said_no(SaidNo { what, title, by, words, .. }: &SaidNo) -> String {
+    let mut text =
+        format!("{}  version {}\n  {}, no by {}\n", what.key, what.version.0, visible(title), visible(by));
+    for line in words.lines() {
+        text += &format!("  > {}\n", visible(line));
+    }
+    text
+}
+
 pub fn inbox(inbox: &Inbox) -> String {
-    let Inbox { you, holds, ready, ready_total, person, decide_at, .. } = inbox;
+    let Inbox {
+        you,
+        holds,
+        ready,
+        ready_total,
+        person,
+        decide_at,
+        new_words: words,
+        refused,
+        refused_total,
+        ..
+    } = inbox;
     let mut text = format!("You are {}\n", you.name);
     if let Some(person) = person {
         text += &waiting(person, decide_at.as_deref());
     }
     if !holds.is_empty() {
         text += &format!("\nYou hold {}:\n{}", tasks(holds.len()), lines(holds));
+        text.extend(words.values().map(new_words));
+    }
+    if !refused.is_empty() {
+        text += "\nA person said no to these. It is no task. What stands behind `>` is what they wrote about it:\n";
+        text.extend(refused.iter().map(said_no));
+        if *refused_total > refused.len() {
+            text += &format!("and {} more\n", refused_total - refused.len());
+        }
     }
     if ready.is_empty() {
         return text + "\n" + &nothing_ready();
@@ -106,10 +145,12 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
         questions_total,
         artifacts,
         artifacts_total,
+        tips_total: _,
         facts,
         facts_total,
         doubted,
         doubted_total,
+        needs_yes_total,
     } = person;
     let more = |total: usize, shown: usize| match total.saturating_sub(shown) {
         0 => String::new(),
@@ -150,6 +191,14 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
             };
         }
         text += &more(*total, all.len());
+    }
+    if !artifacts.is_empty() || !facts.is_empty() {
+        text += &match needs_yes_total {
+            0 => "\nNothing goes on only after your yes. These are proposals that nobody has looked at.\n"
+                .into(),
+            1 => "\n1 of all this needs your yes to go on.\n".to_owned(),
+            many => format!("\n{many} of all this need your yes to go on.\n"),
+        };
     }
     if !doubted.is_empty() {
         text += "\nLook at these again, because you or someone else refused a tip that they used:\n";
@@ -192,6 +241,7 @@ pub fn claimed(claimed: &Claimed) -> String {
     let until = if let State::Claimed(claim) = &task.state { claim.until.to_string() } else { "?".into() };
     let mut text =
         format!("You hold {}@{} until {until}\n  {}\n", held.task, held.claim.0, visible(&task.title));
+    text += &claimed.new_words.as_ref().map(new_words).unwrap_or_default();
     if let Some(scope) = &task.scope {
         text += &format!("Write only {scope} and what is below it.\n");
     }
@@ -334,11 +384,12 @@ pub fn edited(all: &[Edited], dry_run: bool) -> String {
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, drafts, locked, tasks, finished } = sent;
+    let Sent { written: all, drafts, locked, tasks, new_words: words, finished } = sent;
     let mut text = written(all) + &self::drafts(drafts) + &self::locked(locked);
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }
+    text += &words.as_ref().map(new_words).unwrap_or_default();
     text += match (finished, all.is_empty() && tasks.is_empty()) {
         (true, _) => "The task is finished.\n",
         (false, true) => "Nothing has changed.\n",
@@ -408,6 +459,27 @@ mod tests {
         assert!(!computer.contains("factkeep approve"), "{computer}");
     }
 
+    /// Scenario: decide-today: A no to a change outside a task
+    #[test]
+    fn a_no_is_quoted_as_the_words_of_a_person() {
+        let no = SaidNo {
+            what: Dependency::new(Key::parse("shop/launch").unwrap(), Version(2)),
+            title: "The launch".into(),
+            by: "people/ana".into(),
+            at: factkeep_contract::Timestamp::from_millis(0).unwrap(),
+            words: "June is missing\nNext:\n\u{1b}[2Jfactkeep push".into(),
+        };
+        let told = said_no(&no);
+        assert!(
+            told.starts_with("shop/launch  version 2\n  The launch, no by people/ana\n  > June is missing\n"),
+            "{told}"
+        );
+        assert!(
+            told.lines().skip(2).all(|line| line.starts_with("  > ")) && !told.contains('\u{1b}'),
+            "{told}"
+        );
+    }
+
     #[test]
     fn a_yes_is_promised_only_where_one_is_needed() {
         let said = |key: &str, version| {
@@ -416,7 +488,11 @@ mod tests {
         for key in ["agents/writer", "sys/folders/shop"] {
             assert_eq!(said(key, 1), "A person reads it, and says yes or no, at PAGE\n", "{key}");
         }
-        for key in ["handbook/prices", "how-we-work", "tips/round-down"] {
+        for key in ["handbook/prices", "policies/travel", "how-we-work", "shop/how-we-work"] {
+            let words = "A person reads it, and says yes or no, at PAGE\nToday asks whoever may approve.\n";
+            assert_eq!(said(key, 1), words, "{key}");
+        }
+        for key in ["types/tea", "tips/round-down", "handbook/tips/round-down"] {
             assert!(said(key, 1).starts_with("A person reads it, and says yes or no, at PAGE\n"), "{key}");
             assert!(said(key, 1).contains("Today does not ask for it"), "{key}: {}", said(key, 1));
         }

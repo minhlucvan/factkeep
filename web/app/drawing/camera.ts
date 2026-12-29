@@ -18,6 +18,15 @@ export function around(points: readonly Point[], room: Room, [padX, padY]: Point
 /** So that this point stands in the middle of the room. */
 export const middle = ([x, y]: Point, { left, top, width, height }: Room, scale: number): Camera => ({ scale, x: left + width / 2 - x * scale, y: top + height / 2 - y * scale });
 
+/** For points that need more width than the room has: moves them so far to one side that none of the room stays empty while
+ * others are out of sight on the other side. */
+export function besideIt(camera: Camera, points: readonly Point[], room: Room, padX: number): Camera {
+  const at = points.map(([x]) => x * camera.scale + camera.x);
+  const pad = padX * camera.scale;
+  const [atLeft, atRight] = [Math.min(...at) - pad - room.left, room.left + room.width - Math.max(...at) - pad];
+  return { ...camera, x: camera.x + (atLeft > 0 ? -atLeft : atRight > 0 ? atRight : 0) };
+}
+
 /** Closer or further away, while the point under the hand stays there. */
 export function zoomed(camera: Camera, by: number, [x, y]: Point): Camera {
   const scale = between(LEAST, camera.scale * by, MOST);

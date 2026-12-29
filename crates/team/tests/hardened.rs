@@ -347,7 +347,7 @@ fn never_approved<S: Store>(world: World<S>) {
     assert_eq!(agent_of(&world), None);
     world.push(&agent("writer"), &one("agents/writer", None, "mine")).unwrap();
     assert_eq!(agent_of(&world), None);
-    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Approve, "people/ana");
     let mut forged = fact(review.to_value(), Status::Supported);
     forged.rests_on = vec![at("agents/writer", 1)];
     world.put_as(an_agent(), "sys/reviews/agents/writer/decision", forged);
@@ -368,7 +368,7 @@ fn only_a_person_decides<S: Store>(world: World<S>) {
     };
     world.put("price", fact(json!(20), Status::Proposed));
     assert_eq!(decided(), None);
-    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let review = Review::new(Act::Approve, "people/ana");
     let mut forged = fact(review.to_value(), Status::Supported);
     forged.rests_on = vec![at("price", 1)];
     world.put_as(an_agent(), "sys/reviews/price/decision", forged);

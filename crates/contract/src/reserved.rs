@@ -6,7 +6,8 @@
 use serde_json::Value;
 
 use crate::{
-    Drafted, Folder, Key, Lock, Marks, Member, Ruling, Run, Steps, StoreError, Suggestion, Tally, Task, Tip,
+    Drafted, Folder, Key, Lock, Marks, Member, Message, Ruling, Run, Steps, StoreError, Suggestion, Tally,
+    Task, Tip,
 };
 
 pub(crate) const ARTIFACT: &str = "_artifact";
@@ -23,6 +24,7 @@ pub(crate) const RULING: &str = "_ruling";
 pub(crate) const TALLY: &str = "_tally";
 pub(crate) const SUGGESTION: &str = "_suggestion";
 pub(crate) const EDGE: &str = "_edge";
+pub(crate) const MESSAGE: &str = "_message";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 /// The one key that says what an edge is a copy of. There is no place below it.
@@ -38,6 +40,7 @@ const OLD_TIP: &str = "_playbook";
 /// The names a value may have. A new one is one more line here.
 const VALUES: &[&str] = &[
     ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, STEPS, FOLDER, MEMBER, RULING, TALLY, SUGGESTION,
+    MESSAGE,
 ];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
@@ -52,6 +55,7 @@ const PLACES: &[&str] = &[
     Drafted::SCOPE,
     Tally::SCOPE,
     Suggestion::SCOPE,
+    Message::SCOPE,
     TODAY,
 ];
 
@@ -117,7 +121,7 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft, a suggestion, the triggers of
+/// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft, a suggestion, a message, the triggers of
 /// a bundle, the tally of a mandate or the Today of a person. Only a team changes those, because each change has rules of
 /// its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
@@ -130,6 +134,7 @@ pub fn belongs_to_tasks(key: &Key) -> bool {
         Member::SCOPE,
         Drafted::SCOPE,
         Suggestion::SCOPE,
+        Message::SCOPE,
         Tally::SCOPE,
         TODAY,
     ]

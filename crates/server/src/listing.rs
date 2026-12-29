@@ -34,6 +34,8 @@ const PATIENCE: Duration = Duration::from_secs(2);
 const HASTE: Duration = Duration::from_millis(500);
 /// The same where the facts themselves can answer too. Reading them all takes about as long as this in a large space.
 const BRIEFLY: Duration = Duration::from_millis(100);
+/// The same for a page that someone opens. What was just saved is known by then, unless something is wrong.
+const AT_ONCE: Duration = Duration::from_millis(250);
 /// How many names one answer has.
 const MOST: usize = 200;
 /// How many pages one search shows.
@@ -62,6 +64,9 @@ pub(crate) struct PageLine {
     /// The picture above the page.
     #[serde(skip_serializing_if = "Option::is_none")]
     cover: Option<Cover>,
+    /// What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    whole: Option<String>,
     /// The approval that counts, if there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     checked: Option<CheckedBy>,
@@ -107,6 +112,7 @@ impl AtHand {
             icon: look.icon,
             color: look.color,
             cover: look.cover,
+            whole: None,
             checked: None,
         });
         Ok(Self { key: key.clone(), page, written: None })
@@ -178,6 +184,7 @@ impl Line {
             icon: look.icon,
             color: look.color,
             cover: look.cover,
+            whole: self.whole.clone(),
             checked,
         }
     }
@@ -210,6 +217,12 @@ pub(crate) fn known(caller: &Caller) -> Result<Arc<Known>, Refused> {
 pub(crate) fn if_known(caller: &Caller) -> Option<Arc<Known>> {
     let space = &caller.workspace;
     space.index.wait(space.store.last(), patience(caller)).ok()
+}
+
+/// The same for a page that someone opens. It must be there at once, also while the index is far behind.
+pub(crate) fn soon_known(caller: &Caller) -> Option<Arc<Known>> {
+    let space = &caller.workspace;
+    space.index.soon(space.store.last(), patience(caller).min(AT_ONCE))
 }
 
 /// The same, with an answer from the file of the index of that moment. `ask` may be called again.
@@ -615,12 +628,24 @@ fn drafts(caller: &Caller, asked: &Asked) -> Result<Vec<FoundDraft>, Refused> {
         if !has_all(&format!("{title} {text}")) {
             return None;
         }
-        let Face { icon, color, cover } = face(&fields(text), &|_| false);
+        let Face { icon, color, cover, picture: _ } = face(&fields(text), &|_| false);
         let line = line_with(text, asked);
         let opens = matches!(body, Body::Markdown(_));
         let table = matches!(body, Body::Table(_));
-        let page =
-            PageLine { id: id?, version, by, at, title, opens, table, icon, color, cover, checked: None };
+        let page = PageLine {
+            id: id?,
+            version,
+            by,
+            at,
+            title,
+            opens,
+            table,
+            icon,
+            color,
+            cover,
+            whole: None,
+            checked: None,
+        };
         Some(FoundDraft { found: FoundPage { key, page, line }, work: one.work })
     });
     Ok(found.take(MOST_DRAFTS).collect())

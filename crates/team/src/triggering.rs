@@ -27,9 +27,9 @@ use crate::team::{ROUNDS, Team, is_ours};
 
 /// How far a trigger is gets written when it asks or stops. Else it is written only after so many commits, because each
 /// one is news to every runner.
-const BEHIND: u64 = 1_000;
+pub(crate) const BEHIND: u64 = 1_000;
 /// So many characters of a failure are told.
-const TOLD: usize = 300;
+pub(crate) const TOLD: usize = 300;
 const REVIEWS: &str = "sys/reviews/";
 
 /// Something that a trigger waited for.
@@ -124,6 +124,7 @@ impl<S: Store> Team<S> {
                     asked: known.filter(|mark| mark.day == today).map_or(0, |mark| mark.asked),
                     approval: approval.version,
                     last: Vec::new(),
+                    yes: None,
                 },
             };
             if mark.day != today {
@@ -396,6 +397,8 @@ impl<S: Store> Team<S> {
             needs_tip: false,
             needs_yes: false,
             gives: Vec::new(),
+            page: None,
+            until: None,
             reason: Some(note(key, name, kind, &of)),
         };
         let mut making = self.make_from(who, &[new], None, None).await?;
@@ -421,12 +424,12 @@ pub(crate) fn note(bundle: &Key, trigger: &str, kind: &str, of: &str) -> String 
 }
 
 /// The fact that a decision is about, given the key of the decision.
-fn decided(key: &Key) -> Option<Key> {
+pub(crate) fn decided(key: &Key) -> Option<Key> {
     Key::parse(key.as_str().strip_prefix(REVIEWS)?.strip_suffix("/decision")?).ok()
 }
 
 /// What a person approves with this decision.
-fn approves(record: &Record, names: &Names) -> Option<(Key, Version)> {
+pub(crate) fn approves(record: &Record, names: &Names) -> Option<(Key, Version)> {
     let of = decided(&record.key)?;
     let said = Review::read(&record.fact)?.ok()?;
     let version = names.about(&of, &record.fact.rests_on)?.version;

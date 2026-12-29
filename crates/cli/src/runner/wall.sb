@@ -1,0 +1,61 @@
+(version 1)
+(deny default)
+; The wall around an agent. What is not named here is refused: every other file, every service of the computer such as the
+; keychain and the clipboard, and the network but for one port. Whatever the agent starts stands behind the same wall.
+(define (programs what)
+  (allow what
+    (subpath "/bin") (subpath "/sbin") (subpath "/usr/bin") (subpath "/usr/sbin") (subpath "/usr/lib") (subpath "/usr/libexec")
+    (subpath "/usr/share") (subpath "/System/Library") (subpath "/System/Cryptexes")
+    (subpath "/System/Volumes/Preboot/Cryptexes") (subpath "/private/var/db/dyld")
+    (subpath "/Library/Developer/CommandLineTools")
+    (subpath "/opt/homebrew/bin") (subpath "/opt/homebrew/Cellar") (subpath "/opt/homebrew/lib") (subpath "/opt/homebrew/opt")
+    (subpath "/usr/local/bin") (subpath "/usr/local/Cellar") (subpath "/usr/local/lib") (subpath "/usr/local/opt")
+    ;PROGRAMS
+    ))
+(programs file-read*)
+(programs process-exec)
+(programs file-map-executable)
+(allow file-read*
+  (literal "/") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+  (literal "/private/etc/protocols") (literal "/private/etc/services") (literal "/private/etc/ssl/cert.pem")
+  (literal "/private/etc/ssl/openssl.cnf") (literal "/private/var/select/sh") (literal "/private/var/db/xcode_select_link")
+  (subpath "/opt/homebrew/etc/openssl@3") (subpath "/opt/homebrew/etc/ca-certificates")
+  (subpath "/usr/local/etc/openssl@3") (subpath "/usr/local/etc/ca-certificates"))
+; Only whether they are there, for programs that walk down a path.
+(allow file-read-metadata
+  (path-ancestors (param "WORK")) (literal "/tmp") (literal "/var") (literal "/etc") (literal "/private/etc") (literal "/usr")
+  (literal "/usr/local") (literal "/System") (literal "/Library") (literal "/Library/Developer") (literal "/opt/homebrew")
+  (literal "/private/var/db") (literal "/private/var/select")
+  ;ANCESTORS
+  )
+; Its own folder.
+(allow file-read* file-write* file-map-executable process-exec
+  (subpath (param "WORK")) (subpath (param "HOME")) (subpath (param "TMP")))
+(allow file-write-data file-ioctl (literal "/dev/null"))
+(deny file-write-setugid)
+; By this file the runner finds all that stands behind this wall. No other program may read it and not the one beside it.
+(allow file-read-data (literal (param "MARK")))
+; Its own children, and nobody else.
+(allow process-fork)
+(allow signal (target same-sandbox))
+; A list of names, because among all of them are the arguments and the environment of every program of the person, and often a
+; key stands there. That needs the denial below too: neither of the two is enough alone.
+(allow sysctl-read
+  (sysctl-name-prefix "hw.") (sysctl-name-prefix "machdep.cpu.")
+  (sysctl-name "kern.argmax") (sysctl-name "kern.bootargs") (sysctl-name "kern.boottime") (sysctl-name "kern.hostname")
+  (sysctl-name "kern.iossupportversion") (sysctl-name "kern.maxfilesperproc") (sysctl-name "kern.maxproc")
+  (sysctl-name "kern.ngroups") (sysctl-name "kern.osproductversion") (sysctl-name "kern.osrelease")
+  (sysctl-name "kern.ostype") (sysctl-name "kern.osvariant_status") (sysctl-name "kern.osversion")
+  (sysctl-name "kern.secure_kernel") (sysctl-name "kern.usrstack64") (sysctl-name "kern.version")
+  (sysctl-name "kern.sysv.semmns") (sysctl-name "kern.willshutdown") (sysctl-name "sysctl.proc_native") (sysctl-name "sysctl.proc_translated")
+  (sysctl-name "vm.loadavg") (sysctl-name "vm.pagesize") (sysctl-name "vm.swapusage"))
+(deny process-info*)
+(allow process-info* (target same-sandbox))
+; Not the number of this computer, and no memory that programs share by a number.
+(deny iokit-get-properties)
+(deny ipc-sysv*)
+; The locks of Python between its own programs.
+(allow ipc-posix-sem* (ipc-posix-name-regex #"^/mp-"))
+; Its proxy.
+(allow network-outbound (remote tcp (string-append "localhost:" (param "PORT"))))
+(allow system-socket (socket-domain AF_INET) (socket-domain AF_INET6))

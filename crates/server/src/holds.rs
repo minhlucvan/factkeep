@@ -4,9 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
+use factkeep_app::{Facts, Reason, Seen};
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Meant, Record, Review, Ruling,
-    Status, Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, CommitId, Dependency, Drafted, Expected, Key, Meant, Record, Review,
+    Ruling, Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_review::{
     Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Past, Renewed, Stood, accepted_by, approval,
@@ -26,7 +27,7 @@ use crate::editor::{Opened, at, gone, history, opened, page, stands};
 use crate::kept;
 use crate::refused::Refused;
 use crate::routes::is_here;
-use crate::workspace::Guarded;
+use crate::workspace::{Guarded, is_within};
 
 /// For how long a value that changed has a mark, in milliseconds, if nobody waits for a new look at the page.
 const MARKED: u64 = 7 * 24 * 60 * 60_000;
@@ -96,6 +97,12 @@ fn moved(caller: &Caller, record: &Record) -> Result<(Vec<Moved>, Vec<Key>), Ref
         one.used = history.into_iter().find(|record| record.version == one.version);
     }
     Ok((changed, stand))
+}
+
+/// What of this someone may read, and how much there is that they may not. Of that nothing is told, not even its name.
+fn open(moved: Vec<Moved>, may_see: impl Fn(&Key) -> bool) -> (Vec<Moved>, usize) {
+    let (open, closed): (Vec<_>, Vec<_>) = moved.into_iter().partition(|one| may_see(one.now()));
+    (open, closed.len())
 }
 
 /// The words of this page whose source says something else now, or can.
@@ -189,10 +196,15 @@ fn works_by_approved(key: &Key) -> bool {
 pub(crate) struct Holds {
     /// The words of the page whose source says something else now. The text has the new ones, each with a mark.
     values: Vec<NewValue>,
-    /// What the page rests on.
+    /// What the page rests on, as far as whoever asks may read it.
     rests_on: Vec<Key>,
     /// What of that has moved.
     moved: Vec<MovedTo>,
+    /// The same, with what each said when the page used it and what it says now.
+    below: Vec<Below>,
+    /// How much more of it has moved that whoever asks may not read. Their yes cannot cover it.
+    #[serde(skip_serializing_if = "is_none")]
+    closed: usize,
     /// The properties that someone else changed, and whoever asks has not seen yet.
     fields: Vec<ChangedField>,
     /// How the newest version stands.
@@ -237,6 +249,49 @@ pub(crate) struct NewValue {
 pub(crate) struct MovedTo {
     key: Key,
     version: Option<Version>,
+}
+
+/// What a person compares before they say that a page is still right.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Below {
+    /// Where it stands now.
+    key: Key,
+    /// The version that the page used.
+    used: Version,
+    /// The version now. Nothing, if it was taken out of the store.
+    version: Option<Version>,
+    /// Its title, if it is a page. Compare the two versions of it, because its words are not here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    /// The value then, if it is a plain fact and can still be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    was: Option<Value>,
+    /// The value now, if it is a plain fact.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    now: Option<Value>,
+    by: Option<Author>,
+    at: Option<Timestamp>,
+}
+
+impl From<&Moved> for Below {
+    fn from(one: &Moved) -> Self {
+        let title = |record: &Record| Some(Artifact::read(&record.fact)?.ok()?.title);
+        let plain = |record: &Option<Record>| {
+            let record = record.as_ref().filter(|record| Artifact::read(&record.fact).is_none())?;
+            Some(record.fact.value.clone())
+        };
+        let newest = one.newest.as_ref();
+        Self {
+            key: one.now().clone(),
+            used: one.version,
+            version: newest.map(|record| record.version),
+            title: newest.and_then(title),
+            was: plain(&one.used),
+            now: plain(&one.newest),
+            by: newest.map(|record| record.by.clone()),
+            at: newest.map(|record| record.recorded_at),
+        }
+    }
 }
 
 /// A property that someone changed.
@@ -294,12 +349,15 @@ pub(crate) fn add(
 ) -> Result<Option<Holds>, Refused> {
     let Some(newest) = history.last() else { return Ok(None) };
     let (artifact, text) = page(newest)?;
-    let (moved, rests_on) = moved(caller, newest)?;
+    let (moved, mut rests_on) = moved(caller, newest)?;
+    let (moved, closed) = open(moved, |key| caller.may_see(key));
+    rests_on.retain(|key| caller.may_see(key));
+    let has_moved = closed > 0 || !moved.is_empty();
     let news = news(&artifact, &text, &moved);
     let decisions = decisions(caller, newest)?;
     let (yes, is_refused) = yes(history, &decisions);
     let is_brought = |version| brought.contains_key(&version);
-    let own = moved.is_empty()
+    let own = !has_moved
         && is_all_their_own(history, &decisions, by_a_person, is_brought, caller.key.name.as_str());
     let from: Vec<Record> = moved.iter().filter_map(|one| one.newest.clone()).collect();
     let from = from.iter().map(|one| Ok((&one.key, folders(caller, std::slice::from_ref(one))?)));
@@ -341,8 +399,7 @@ pub(crate) fn add(
     };
     let past = Past { versions: history, decisions: &decisions, rulings: &rulings };
     let accepted = accepted_by(newest.version, past).map(|(_, ruling)| ruling);
-    let look =
-        !is_refused && !own && yes.is_some() && (!is_approved && accepted.is_none() || !moved.is_empty());
+    let look = !is_refused && !own && yes.is_some() && (!is_approved && accepted.is_none() || has_moved);
     let needs = !own && !look && block_on(caller.workspace.team.needs_a_yes(&caller.who, &newest.key))?;
     let approved = yes.map(|yes| -> Result<ApprovedPage, Refused> {
         // What was approved can have been something else than a text.
@@ -370,6 +427,8 @@ pub(crate) fn add(
         values: news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect(),
         rests_on,
         moved: moved.iter().map(source).collect(),
+        below: moved.iter().map(Below::from).collect(),
+        closed,
         fields: marks(server, caller, history, brought, if waits { since } else { newest.version })?,
         standing: if is_refused {
             Stood::Refused
@@ -386,6 +445,11 @@ pub(crate) fn add(
         may_approve: caller.who.role >= Role::Approve,
         approved: approved.transpose()?,
     }))
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde asks for it")]
+fn is_none(count: &usize) -> bool {
+    *count == 0
 }
 
 /// Whether this author is whoever asks.
@@ -551,15 +615,7 @@ pub(crate) fn confirmed(
         );
         return Err(Refused::invalid_as("not_approved", &help));
     }
-    let (moved, _) = moved(caller, newest)?;
-    let now: Option<Vec<Dependency>> = moved
-        .iter()
-        .map(|one| Some(Dependency::new(one.now().clone(), one.newest.as_ref()?.version)))
-        .collect();
-    let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
-    if now != read {
-        return Err(faster(key));
-    }
+    let (moved, now) = moved_as_read(caller, newest, read)?;
     let version = if moved.is_empty() {
         newest.version
     } else {
@@ -567,6 +623,82 @@ pub(crate) fn confirmed(
     };
     approve(caller, desk, key, version)?;
     Ok(version)
+}
+
+/// What moved below this page and where it is now, if the person was shown just that.
+fn moved_as_read(
+    caller: &Caller,
+    newest: &Record,
+    read: &[Dependency],
+) -> Result<(Vec<Moved>, Vec<Dependency>), Refused> {
+    let (moved, _) = moved(caller, newest)?;
+    as_read(&newest.key, open(moved, |key| caller.may_see(key)), read)
+}
+
+fn as_read(
+    page: &Key,
+    (moved, closed): (Vec<Moved>, usize),
+    read: &[Dependency],
+) -> Result<(Vec<Moved>, Vec<Dependency>), Refused> {
+    if closed > 0 {
+        return Err(cannot("something that it rests on changed, and you may not read it"));
+    }
+    let now: Option<Vec<Dependency>> = moved
+        .iter()
+        .map(|one| Some(Dependency::new(one.now().clone(), one.newest.as_ref()?.version)))
+        .collect();
+    let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
+    if now != read { Err(faster(page)) } else { Ok((moved, now)) }
+}
+
+/// Makes the version that a yes to a page out of date is about: the same page, resting on what is below it now. The
+/// person has seen the page as `shown` and what moved as `read`, or nothing is written. It gives that version, and what
+/// a screen would show of it. The yes itself comes after this, with all of its checks.
+pub(crate) fn brought_up(
+    server: &Server,
+    caller: &Caller,
+    key: &Key,
+    saw: Version,
+    shown: Option<String>,
+    read: &[Dependency],
+) -> Result<(Version, Option<String>), Refused> {
+    app::may_review(caller)?;
+    let history = history(caller, key)?;
+    let newest = history.last().ok_or_else(|| gone(key))?;
+    if newest.version != saw {
+        return Err(faster(key));
+    }
+    let desk = app::desk(caller);
+    if let Some(shown) = &shown
+        && on_screen(&desk, key, saw)? != *shown
+    {
+        return Err(faster(key));
+    }
+    let (moved, now) = moved_as_read(caller, newest, read)?;
+    if moved.is_empty() {
+        return Ok((saw, shown));
+    }
+    if is_within(key.as_str(), Drafted::SCOPE) {
+        return Err(cannot("it is a draft of a task"));
+    }
+    let (artifact, text) = page(newest)?;
+    stands(key, &artifact)?;
+    // What rests on something out of date is out of date itself, and nobody was shown what is further down.
+    let keys: Vec<Key> = now.iter().map(|one| one.key.clone()).collect();
+    let below = block_on(Facts::new(caller.store(), server.clock().clone()).get(&keys))?;
+    let is_stale = |one: &Seen| one.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
+    if let Some(one) = below.iter().flatten().find(|one| is_stale(one)) {
+        return Err(cannot(&format!("`{}`, which it rests on, is out of date itself", one.record.key)));
+    }
+    let version = renew_page(caller, newest, artifact, &text, &moved, &now)?;
+    Ok((version, Some(on_screen(&desk, key, version)?)))
+}
+
+/// What names all that a screen shows of this version.
+fn on_screen(desk: &Desk<Guarded>, key: &Key, version: Version) -> Result<String, Refused> {
+    let query = format!("key={}&version={}", key.as_str().replace('/', "%2F"), version.0);
+    let view = block_on(desk.answer(Asked { post: false, path: "/api/artifact", query: &query, body: b"" }));
+    Ok(said(&view.body, view.status)?["shown"].as_str().unwrap_or_default().to_owned())
 }
 
 fn cannot(why: &str) -> Refused {
@@ -627,9 +759,7 @@ fn renew_page(
 
 /// The same approval as on the page for decisions, with all of its checks.
 fn approve(caller: &Caller, desk: &Desk<Guarded>, key: &Key, version: Version) -> Result<(), Refused> {
-    let query = format!("key={}&version={}", key.as_str().replace('/', "%2F"), version.0);
-    let view = block_on(desk.answer(Asked { post: false, path: "/api/artifact", query: &query, body: b"" }));
-    let shown = said(&view.body, view.status)?["shown"].clone();
+    let shown = on_screen(desk, key, version)?;
     let body = json!({"act": "approve", "key": key, "version": version, "shown": shown}).to_string();
     let decide = Asked { post: true, path: "/api/decide", query: "", body: body.as_bytes() };
     let done = app::review(caller, desk, decide)?;
@@ -644,4 +774,30 @@ fn said(body: &[u8], status: u16) -> Result<Value, Refused> {
     let words = said["problem"].as_str().unwrap_or("the page cannot be approved now");
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::CONFLICT);
     Err(Refused::new(status, "conflict", words))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
+
+    use super::*;
+
+    /// Scenario: decide-today: Something below is closed to the person
+    #[test]
+    fn what_a_person_may_not_read_is_counted_and_never_told() {
+        let key = |text: &str| Key::parse(text).unwrap();
+        let moved = || -> Vec<Moved> {
+            let one = |name| Moved { key: key(name), version: Version(1), used: None, newest: None };
+            ["prices/milk", "shut/wages"].map(one).into()
+        };
+        let may_see = |one: &Key| !one.is_within(&key("shut"));
+        let (seen, closed) = open(moved(), may_see);
+        assert_eq!((seen.iter().map(Moved::now).collect::<Vec<_>>(), closed), (vec![&key("prices/milk")], 1));
+
+        let page = key("notes/shop");
+        let read = [Dependency::new(key("prices/milk"), Version(2))];
+        let refused = as_read(&page, open(moved(), may_see), &read).err().unwrap();
+        assert!(refused.is("not_right"), "a yes cannot cover it");
+        assert!(!refused.json().contains("wages"), "{}", refused.json());
+    }
 }

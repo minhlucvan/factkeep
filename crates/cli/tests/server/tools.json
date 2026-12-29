@@ -183,15 +183,15 @@
             "type": "string"
           },
           "stays": {
-            "description": "Keys to give that need no change, each with why",
+            "description": "Wanted keys that need no change, with why",
             "type": "object"
           },
           "suggest": {
-            "description": "Other words for a page, which only you try: see `manual`",
+            "description": "Words for a page that only you try: see `manual`",
             "type": "object"
           },
           "tried": {
-            "description": "The suggestion whose words made `documents`",
+            "description": "The suggestion behind `documents`",
             "type": "string"
           },
           "used": {
@@ -200,6 +200,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "words": {
+            "type": "integer"
           }
         },
         "required": [
@@ -313,7 +316,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up` so that another can try, `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
+      "description": "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question on a page, `send_back` work to an earlier `step`, or `comment`. Only `renew` and `comment` keep it.",
       "inputSchema": {
         "properties": {
           "do": {
@@ -322,7 +325,9 @@
               "ask",
               "give_up",
               "reply",
-              "send_back"
+              "send_back",
+              "suggest",
+              "comment"
             ]
           },
           "held": {
@@ -334,7 +339,7 @@
             "type": "integer"
           },
           "rests_on": {
-            "description": "For `reply`: each page it rests on, as key@3",
+            "description": "For `reply`: pages it rests on, as key@3",
             "items": {
               "type": "string"
             },

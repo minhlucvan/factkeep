@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 
-import type { Column, HasProperty, Kinds, OneProperty, Page } from "../../client/shapes.ts";
+import type { Column, KindProperty, KindList, KindShown, OneProperty, Page } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { GoingContext, type Going, TellingContext } from "../using.tsx";
 import { whyOf } from "../words.ts";
@@ -18,10 +18,10 @@ const shown = (what: React.ReactNode) =>
   );
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").trim();
 
-const STOCK: HasProperty = { id: "p-4", name: "Stock", field: "stock", type: "number" };
-const FARM: HasProperty = { id: "p-5", name: "Supplier", field: "supplier", type: "page", to: "types/supplier" };
-const variety = { key: "types/variety", saw: 5, name: "Variety", icon: "leaf", color: "green", has: [STOCK, FARM], places: ["teas"] };
-const kinds: Kinds = { kinds: [variety], writes: true };
+const STOCK: KindProperty = { id: "p-4", name: "Stock", field: "stock", type: "number" };
+const FARM: KindProperty = { id: "p-5", name: "Supplier", field: "supplier", type: "page", to: "types/supplier" };
+const variety: KindShown = { key: "types/variety", saw: 5, name: "Variety", icon: "leaf", color: "green", has: [STOCK, FARM], places: ["teas"], from: "factkeep", does: [], works: [], pages: 1, begins: "" };
+const kinds: KindList = { kinds: [variety], sets: [], writes: true };
 const page = (list: OneProperty[], more: object = {}) => ({ key: "teas/zhu", title: "Zhu", version: 3, newest: 3, trashed: false, writes: true, look: {}, links: {}, from_file: null, fields: [], properties: { list, beside: [] }, kind: { key: "types/variety", name: "Variety", icon: "leaf", own: false }, ...more }) as unknown as Page;
 
 // Scenario: web-pages: The line below the title names the kind
@@ -79,4 +79,16 @@ test("the pages that lead here stand below what people call them, and it says if
   expect(plain(html)).toBe("Varieties Zhu And 2 more pages.");
   expect(html).toContain('href="/pages/teas/zhu"');
   expect(shown(<PagesThatLead all={[]} />)).toBe("");
+});
+
+// Scenario: web-pages: A property leads to several pages
+test("each of several links stands in one piece, with the comma behind it", () => {
+  const words = ["[[a]]", "[[b]]"];
+  const links = { "[[a]]": { to: "suppliers/ardent", title: "Ardent Cells" }, "[[b]]": { to: "suppliers/lowfield", title: "Lowfield Sensors" } };
+  const list = [{ name: "rests_on", called: "Rests on", held: words }] as unknown as OneProperty[];
+  for (const writes of [true, false]) {
+    const html = shown(<Properties page={{ ...page(list), links, writes } as never} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
+    // The row lays out what stands right in it side by side, so all of them are one thing there.
+    expect(html).toMatch(/<span class="value"><span class="leads"><span><a [^>]*><bdi>Ardent Cells<\/bdi><\/a>,<\/span> <span><a [^>]*><bdi>Lowfield Sensors<\/bdi><\/a><\/span><\/span>/);
+  }
 });

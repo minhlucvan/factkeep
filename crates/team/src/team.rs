@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
-    StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
+    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees,
+    State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -15,7 +15,8 @@ use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
 use crate::journal::Log;
 use crate::shapes::{
-    Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
+    Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, SaidNo, Stage, Step, Story,
+    Who,
 };
 
 /// How often something is planned again because others wrote at the same moment. Each time, one of them got on.
@@ -23,8 +24,10 @@ pub(crate) const ROUNDS: usize = 100;
 /// How many changes the index takes in at once.
 const PART: usize = 5_000;
 /// How many lines an inbox or an outbox shows.
-const SHOWN: usize = 20;
+pub(crate) const SHOWN: usize = 20;
 const ASKED_SHOWN: usize = 100;
+/// How long a no stands in the inbox of the agent that it is for, in milliseconds: a week.
+const A_NO_IS_NEWS: u64 = 7 * 24 * 60 * 60 * 1000;
 const MOST_CHANGES: usize = 1_000;
 const MOST_LINES: usize = 200;
 
@@ -189,19 +192,76 @@ impl<S: Store> Team<S> {
             place => Some(place?),
         };
         let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
-        let (now, index) = (self.now(), self.index());
-        let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
-        let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
-        let (mut ready, mut ready_total) = (Vec::new(), 0);
-        if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
-            for key in index.ready(who, place, now) {
-                ready_total += 1;
-                if ready.len() < SHOWN {
-                    ready.extend(line(key));
+        let (holds, ready, ready_total) = {
+            let (now, index) = (self.now(), self.index());
+            let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
+            let holds: Vec<Line> = index.held(&who.name, &who.instance, now).filter_map(line).collect();
+            let (mut ready, mut ready_total) = (Vec::new(), 0);
+            if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
+                for key in index.ready(who, place, now) {
+                    ready_total += 1;
+                    if ready.len() < SHOWN {
+                        ready.extend(line(key));
+                    }
                 }
             }
+            (holds, ready, ready_total)
+        };
+        let mut inbox = Inbox {
+            you: who.clone(),
+            agent,
+            holds,
+            ready,
+            ready_total,
+            refused: Vec::new(),
+            refused_total: 0,
+            person,
+            decide_at: None,
+            new_words: BTreeMap::new(),
+        };
+        self.tell_new_words(&mut inbox).await?;
+        if place.is_some() && is_agent(who) {
+            (inbox.refused, inbox.refused_total) = self.said_no(who).await?;
         }
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person, decide_at: None })
+        Ok(inbox)
+    }
+
+    /// To what of this agent people said no in the last days, with their words. Only the newest are told, with how many there are.
+    async fn said_no(&self, who: &Who) -> Result<(Vec<SaidNo>, usize), Error> {
+        let now = self.now();
+        let mut all = self.index().refused(who.name.as_str());
+        all.retain(|(.., at)| now.as_millis().abs_diff(at.as_millis()) <= A_NO_IS_NEWS);
+        let total = all.len();
+        all.truncate(SHOWN);
+        let both = all.iter().flat_map(|(what, ..)| [what.key.clone(), Review::decision_key(&what.key)]);
+        let found = self.newest(both.collect()).await?;
+        let mut told = Vec::new();
+        for (what, no, at) in all {
+            let both = (found.get(&what.key), found.get(&Review::decision_key(&what.key)));
+            let (Some(about), Some(decision)) = both else { continue };
+            // Someone can have written or decided again since the index was read.
+            if (about.version, decision.version) != (what.version, no) {
+                continue;
+            }
+            let words = self.words(about, Act::Refuse, decision).await?.unwrap_or_default();
+            let title = self.index().title_or_name(&what.key);
+            told.push(SaidNo { what, title, by: decision.by.person.clone().unwrap_or_default(), at, words });
+        }
+        Ok((told, total))
+    }
+
+    /// Adds what people changed about the tasks that are held. Most have no change, and then nothing is read.
+    async fn tell_new_words(&self, inbox: &mut Inbox) -> Result<(), Error> {
+        let told = |line: &&Line| matches!(&line.state, State::Claimed(claim) if claim.words.is_some());
+        let keys: BTreeSet<Key> = inbox.holds.iter().filter(told).map(|line| line.key.clone()).collect();
+        if keys.is_empty() {
+            return Ok(());
+        }
+        for (key, record) in self.newest(keys).await? {
+            let words = self.task_in(&record).and_then(|task| Self::new_words(&task, record.version));
+            inbox.new_words.extend(words.map(|words| (key, words)));
+        }
+        Ok(())
     }
 
     /// What only a person can move on. Whoever calls this knows that a person who may approve will see it.
@@ -213,6 +273,10 @@ impl<S: Store> Team<S> {
         let mut person = ForPerson { doubted_total: doubted.len(), ..ForPerson::default() };
         doubted.truncate(SHOWN);
         person.doubted = doubted;
+        // A change that a mandate stopped is told apart there, and waits for a yes all the same.
+        let mut needs_yes: BTreeSet<Key> = index.needs_a_person().into_keys().collect();
+        needs_yes.extend(index.stopped().into_iter().map(|one| one.what.key));
+        person.needs_yes_total = needs_yes.len();
         for key in index.questions(now) {
             person.questions_total += 1;
             if person.questions.len() < SHOWN {
@@ -220,6 +284,7 @@ impl<S: Store> Team<S> {
             }
         }
         for (at, _, artifact) in index.undecided() {
+            person.tips_total += usize::from(Tip::is_place(&at.key) && !needs_yes.contains(&at.key));
             let (shown, total) = if artifact {
                 (&mut person.artifacts, &mut person.artifacts_total)
             } else {
@@ -270,10 +335,14 @@ impl<S: Store> Team<S> {
         let (now, index) = (self.now(), self.index());
         let missing = || Error::NotFound(key.clone());
         let line = index.line(key, now).ok_or_else(missing)?;
+        if !index.entry(key).is_some_and(|entry| self.sees(who, &index, entry)) {
+            return Err(missing());
+        }
         let (record, task) = versions.into_iter().next_back().ok_or_else(missing)?;
         let task = index.task_now(task, record.commit);
         let lines = |keys: Vec<Key>| -> Vec<Line> {
-            keys.iter().filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
+            let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
+            keys.iter().filter(seen).filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
         };
         let ((above, cut_above), (below, cut_below)) = (index.above(key), index.below(key));
         Ok(Story { line, task, steps, above: lines(above), below: lines(below), cut: cut_above || cut_below })
@@ -292,7 +361,7 @@ impl<S: Store> Team<S> {
         let all = [Stage::Ready, Stage::Blocked, Stage::Claimed, Stage::Waiting, Stage::Done, Stage::Dropped];
         let mut counts: BTreeMap<Stage, usize> = all.map(|stage| (stage, 0)).into();
         let (mut keys, mut total, mut more) = (Vec::new(), 0, false);
-        for (key, entry, stage) in index.stages(now) {
+        for (key, entry, stage) in index.stages(now).filter(|(_, entry, _)| self.sees(who, &index, entry)) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
                 || (ask.questions && entry.question.is_none())
@@ -301,6 +370,11 @@ impl<S: Store> Team<S> {
                     .scope
                     .as_ref()
                     .is_some_and(|wanted| entry.scope.as_ref().is_none_or(|scope| !scope.is_within(wanted)))
+                || ask.page.as_ref().is_some_and(|wanted| {
+                    entry.stands_on().is_none_or(|page| !page.is_within(wanted)) || entry.is_under
+                })
+                || (ask.for_nobody && entry.agent.is_some())
+                || ask.is.is_some_and(|wanted| wanted != index.is(entry, stage))
                 || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != entry.agent.as_ref())
                 || ask.asked_by.as_ref().is_some_and(|wanted| *wanted != entry.asked_by)
             {
@@ -314,7 +388,8 @@ impl<S: Store> Team<S> {
             }
         }
         let next = keys.last().filter(|_| more).map(|&key| key.clone());
-        let [agents, askers, scopes] = if ask.names { index.names() } else { Default::default() };
+        let [agents, askers, scopes] =
+            if ask.names { index.names(|entry| self.sees(who, &index, entry)) } else { Default::default() };
         Ok(Board {
             counts,
             lines: keys.into_iter().filter_map(|key| index.line(key, now)).collect(),
@@ -627,9 +702,13 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Committed>, Error> {
         let accepting = self.by_mandates(who, &writes, &author(who)).await?;
         let own = writes.len();
+        let mut writes = writes;
+        self.same_title_here(&mut writes);
+        let (titles, unmoved) = self.same_titles(&writes).await?;
+        let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
         let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
-        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).collect();
+        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).chain(titles).collect();
         let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),

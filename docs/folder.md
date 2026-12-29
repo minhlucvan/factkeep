@@ -1,8 +1,8 @@
 # A folder in step with a space
 
-Many people already work with their agents in a folder of notes, as in Obsidian. `factkeep folder` keeps such a folder and the pages of a [server](server.md) in step, in both directions. The folder stays where it is, and every program that you use with it goes on working.
+Many people already work with their agents in a folder of notes. If yours is an Obsidian vault, read [that part](#an-obsidian-vault) before you say what may come in. `factkeep folder` keeps such a folder and the pages of a [server](server.md) in step, in both directions. The folder stays where it is, and every program that you use with it goes on working.
 
-**Usually admin does all of this,** the first agent of a space: [Start](start.md) shows how. A person does one thing: they say what may come in. In the app, "Start" shows each folder and whether it is in step.
+**Usually admin does all of this,** the first agent of a space: [Start](start.md) shows how. A person does one thing: they say what may come in. In the app, the page `/start` of a space shows each folder and whether it is in step.
 
 This page shows what admin runs, with an invented shop.
 
@@ -45,6 +45,7 @@ factkeep folder look shop
   `CLAUDE.md` to wiki/claude: 1 file
   `notes` to wiki/notes: 1 file
   `private` to wiki/private: 1 file
+A page moves only inside its part. If notes shall move between two of these folders, such as from an inbox to a project, name one part that holds both: `--part '.=wiki'` is the whole folder, and `--out 'PATH=WHY'` leaves something out
 These are never written from a page, because they give orders to agents, run or set something:
   CLAUDE.md
 These stay here:
@@ -105,12 +106,16 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | changed | same | The page gets a new version |
 | same | changed | The file is written |
 | changed | changed | Lines that do not touch are joined. Else both stay as they are, and a person is asked |
-| gone | same | The page goes to [the trash](server.md#pages). Its versions stay |
+| gone | same | The page goes to [the trash](history.md#throw-a-page-away). Its versions stay |
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 | same or changed | moved | The file goes to the same place, with its name and its bytes. The folder that it left stays, also if it is empty now |
 
+**The file gets each change of its page with the next round, also one that still waits for a yes or was refused.** So do not sell, send or decide by a file alone: look at the page first. The page has the newest text too, but it says whether that waits, was approved or was refused. The file does not say it. After a no, the refused text stays in the file until the page gets another version.
+
 A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
+
+**Folders between which notes shall move belong into one part,** such as an inbox and your projects. If they came in as two at the places that `folder look` named, a new rule with `--part '.=wiki'` makes them one, and no page is made anew. But what you add to the whole folder later comes in too, without another yes, unless `--out` names it.
 
 If many files are gone, a disk may be missing. If many pages change, move or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
 
@@ -131,6 +136,48 @@ If a person says that this is right, run `factkeep folder sync shop --anew`, on 
 ### What a page says about it
 
 With each round the program tells the server which pages are not the same as their file. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
+
+## An Obsidian vault
+
+A vault is a folder of Markdown files, so all of this page holds for it. You keep it where it is, and go on writing in Obsidian.
+
+**Nobody has tried this with the Obsidian program yet.** What stands here about Factkeep comes from its source, and [which folders were tried](limits.md#a-folder-in-step) stands in the limits. What Obsidian shows after a change is only what we expect.
+
+1. Make a copy of the vault first.
+2. Let admin look, as in [step 2](#2-look), and read what could come in.
+3. **Put all folders between which notes shall move into one part.** A page can only move inside its part. If `Inbox` and `Projects` are two parts, no agent can file a note from one into the other. `--part '.=notes'` is the whole vault.
+4. Leave out what is no knowledge, such as `--out 'Templates=only for new notes'`. Say yes to the rule, and let the first round run.
+
+| In the vault | What happens |
+| --- | --- |
+| Notes | Each is a page, with [the properties](kinds.md) at its top |
+| `.obsidian`, `.trash` and all else that begins with a dot | Stays on your computer |
+| Pictures: PNG, JPEG, GIF and WebP | Come in if they lie inside a part, up to 20 MB each, each as a page of its own. A note does not show them in the app: `![[teapot.png]]` stays as these words |
+| PDF, sound, film and Office files | Stay on your computer |
+| Templates | Come in like any note, because nothing marks them. Leave their folder out |
+| A canvas | Comes in as a file of text, up to 2 MB, and not as a drawing. Its page has only a link that opens the file. A change in the app is not written back |
+| A block of code that a plugin runs, such as a query | Comes in as text. The app shows the code and not its result |
+
+### Links
+
+Factkeep never changes the text of a link in a note, so Obsidian finds in each note what you wrote.
+
+- **In the app,** `[[Name]]`, `[[Name|words]]` and `[[Name#Heading]]` open the page. So does a Markdown link. The name is that of the file or the page, else its title. If several fit, the nearest is meant.
+- **Not known:** the `aliases` of a note, and a link to one block, such as `[[Name#^b1]]`, which opens the page at its top.
+- **A page that began in the app** as an empty page or a page of a kind gets a file such as `untitled-n84fnw.md`, and keeps this name when you give it a title. `[[Black tea]]` finds it in the app by its title. Obsidian looks for the name of the file and does not find it. There, write `[[untitled-n84fnw|Black tea]]`. A file with a good name comes from a note that begins in Obsidian, or from an agent that writes the page.
+
+### After a note moved
+
+If an agent or a person moves a page in the space, the next round moves the file to the same folder, with its name and its bytes. If only the address of the page changes and not its folder, the file stays as it is. [Pages that a person approved](server.md#move-a-page) are moved only by a person who may approve. Then:
+
+| A link to it | In the app | In Obsidian |
+| --- | --- | --- |
+| `[[Name]]` | Works | Should work, if no other note has this name |
+| With a folder, such as `[[Inbox/Name]]` or `[x](../Inbox/Name.md)` | Works | Leads to the old place. Correct it by hand, or ask an agent to |
+
+A link with a path that begins at the note itself, such as `../`, also breaks in Obsidian when the note that holds it moves. Obsidian can correct links when you move a note in Obsidian itself. Here another program moves the file.
+
+**Move a note in the app and not in Obsidian.** If you move or rename the file in Obsidian, its page goes to the trash, and a new page begins, without the old versions, comments and approval. The old page keeps them.
 
 ## What never leaves the folder
 

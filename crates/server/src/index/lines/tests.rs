@@ -104,6 +104,30 @@ fn a_link_to_a_page_that_cannot_be_read_leads_nowhere() {
     assert_eq!(to(), "one of 2");
 }
 
+/// Scenario: page-kinds: Someone who may not see it
+#[test]
+fn a_closed_page_is_known_to_nobody_who_may_not_see_it() {
+    let shelf = Shelf::new();
+    shelf.save("teas/ash", page("Ash", "x"));
+    shelf.save("closed/plan", page("Secret plan", "---\nabout: \"[[Ash]]\"\n---\n"));
+    shelf.save("notes/may", page("May", "---\nabout: \"[[Ash]]\"\nfrom: \"[[Secret plan]]\"\n---\n"));
+    let known = Arc::new(Followed::new(&shelf).known);
+    let who = |known: &Known, of: &str| -> Vec<String> {
+        crate::kinds::leading(known, &key(of)).into_iter().map(|(page, _)| page.to_string()).collect()
+    };
+    assert_eq!(who(&known, "teas/ash"), ["closed/plan", "notes/may"]);
+    let all = Arc::clone(&known).seen(|_| true);
+    assert!(Arc::ptr_eq(&all, &known), "nothing is copied for whoever may see all");
+
+    let seen = known.seen(|key| !key.as_str().starts_with("closed/"));
+    assert_eq!(keys_of(&seen.pages), ["notes/may", "teas/ash"]);
+    assert_eq!(who(&seen, "teas/ash"), ["notes/may"]);
+    assert!(who(&seen, "closed/plan").is_empty());
+    let links = links("[[Secret plan]]");
+    assert_eq!(seen.leads(&links["[[Secret plan]]"], &seen.pages[&key("notes/may")].froms()), Leads::Nowhere);
+    assert!(!format!("{:?}", seen.called).to_lowercase().contains("secret"));
+}
+
 /// Scenario: identity: A page moves
 #[test]
 fn a_page_that_moved_leaves_no_old_line() {

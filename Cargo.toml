@@ -43,7 +43,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # Keys and files are known by their SHA-256.
 sha2 = "0.11"
 # Asks the system for more open files, for the connections of the server.
-rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
+rustix = { version = "1.1", default-features = false, features = ["fs", "process", "std"] }
 # `aws_lc_rs` also protects against computers that may break the older key exchange later.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 # Describes our shapes. It is in the lock file anyway, because `rmcp` uses it.

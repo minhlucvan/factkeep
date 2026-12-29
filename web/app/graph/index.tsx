@@ -10,14 +10,12 @@ import { many, placeName } from "../words.ts";
 import { addressTo, whereIn } from "./address.ts";
 import { Bar } from "./bar.tsx";
 import { beginning, choose, FIRST, withThing, type Filters, type Mode, type ViewName } from "./choosing.ts";
+import { coveredBy, NARROW } from "./covering.ts";
 import { Panel } from "./panel.tsx";
 import { ShowBox } from "./show-box.tsx";
 import { maySayYes } from "./taking.ts";
 import { belowName, sumWords } from "./words.ts";
 import "./graph.css";
-
-/** With less room the panel lies below the drawing. The styles have the same number. */
-const NARROW = 720;
 
 /** All of a space as a drawing: what rests on what, what links to what, and what needs a look. */
 export function GraphPage({ query }: { query: URLSearchParams }) {
@@ -146,8 +144,7 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
   };
 
   const hasBox = isWide !== undefined && isBoxOpen;
-  /** The sizes stand in the styles too. On a small screen the panel lies below the drawing. */
-  const covers = (width: number, height: number) => (width > NARROW ? { left: hasBox ? 235 : 14, right: chosen ? 355 : 14, below: 44 } : { left: 14, right: 14, below: chosen ? height * 0.52 : 44 });
+  const covers = (width: number, height: number) => coveredBy({ hasBox, hasPanel: chosen !== undefined, isTrace: mode === "trace" }, width, height);
   const says = traced ? `${sideOf(traced, -1)} below it, ${sideOf(traced, 1)} that follow` : sumWords(chosenNow.shown.size, chosenNow.lines.length, isWhole);
   const refits = [isWide, mode, view, isBoxOpen, mode === "trace" ? [chosen?.id, [...opened], Object.values(seen.lines)] : ""].join(" ");
   return (
@@ -165,7 +162,7 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
           onChoose={fromList}
         />
       </header>
-      <div className={["graph-stage", hasBox && "has-box", chosen && "has-panel"].filter(Boolean).join(" ")} inert={isBehind}>
+      <div className={["graph-stage", hasBox && "has-box", chosen && "has-panel", mode === "trace" && "is-trace"].filter(Boolean).join(" ")} inert={isBehind}>
         <Drawing
           things={things}
           places={places}

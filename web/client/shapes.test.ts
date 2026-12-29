@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -39,9 +39,9 @@ const samples = /* samples */ {
     "properties": {
       "beside": [],
       "list": [
-        { "name": "kind", "held": "green" },
-        { "name": "seen", "held": ["ana", "ben"], "choice": true },
-        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "kind", "held": "green", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "raw", "held": { "as_is": "{a: 1}" }, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
         { "name": "left", "held": null }
       ]
     },
@@ -55,7 +55,7 @@ const samples = /* samples */ {
     "history": [
       { "version": 1, "fr\u006fm": 1, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } }
     ],
-    "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
+    "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "below": [], "rests_on": [],
     "upto": 1
   },
   "reviewed": {
@@ -104,9 +104,9 @@ const samples = /* samples */ {
     "properties": {
       "beside": [],
       "list": [
-        { "name": "kind", "held": "green" },
-        { "name": "seen", "held": ["ana", "ben"], "choice": true },
-        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "kind", "held": "green", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+        { "name": "raw", "held": { "as_is": "{a: 1}" }, "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
         { "name": "left", "held": null }
       ]
     },
@@ -214,7 +214,10 @@ const samples = /* samples */ {
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
   "day": {
+    "aside": [],
+    "aside_total": 0,
     "complete": true,
+    "mentions_total": 0,
     "mine": { "complete": true, "list": [], "total": 0 },
     "news": {
       "complete": true,
@@ -262,6 +265,7 @@ const samples = /* samples */ {
           "asked_by": "people/ana",
           "changed_at": "2026-02-06T09:00:00Z",
           "for": "agents/writer",
+          "is": "waits",
           "key": "sys/tasks/2026-02-06-1a2b3c/count",
           "state": { "waiting": "Which ones?" },
           "title": "Count",
@@ -420,7 +424,10 @@ const samples = /* samples */ {
         "changed_at": "2026-02-06T09:00:00Z",
         "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
         "for": "agents/writer",
+        "is": "waits",
         "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+        "made": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+        "page": "teas",
         "scope": "teas",
         "stage": "done",
         "state": "done",
@@ -442,6 +449,7 @@ const samples = /* samples */ {
         "blocked_by": ["sys/tasks/week-48-1a2b3c4d5e6f"],
         "changed_at": "2026-02-06T09:00:00Z",
         "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+        "is": "to_do",
         "key": "sys/tasks/2026-02-06-1a2b3c/join",
         "state": "open",
         "title": "Join",
@@ -456,7 +464,10 @@ const samples = /* samples */ {
       "changed_at": "2026-02-06T09:00:00Z",
       "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
       "for": "agents/writer",
+      "is": "waits",
       "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+      "made": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+      "page": "teas",
       "scope": "teas",
       "stage": "done",
       "state": "done",
@@ -534,7 +545,9 @@ const samples = /* samples */ {
     "changed_at": "2026-02-06T09:00:00Z",
     "commit": 5,
     "for": "agents/writer",
+    "is": "to_do",
     "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+    "page": "teas",
     "scope": "teas",
     "state": "open",
     "title": "North",
@@ -1293,6 +1306,34 @@ const samples = /* samples */ {
     "records": [
       null
     ]
+  },
+  "bundle_pages": {
+    "pages": [{ "bundle": "plugins/box", "name": "agents", "title": "DeepAgent", "shows": "agents" }],
+    "complete": true, "upto": 9
+  },
+  "harness_agents": {
+    "bundle": "plugins/box",
+    "agents": [
+      {
+        "agent": "agents/analyst",
+        "halted": { "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "why": "it used its tokens", "arrived": false },
+        "heard_at": "2026-12-29T09:00:00Z",
+        "work": {
+          "runs": true, "at": "sys/messages/analyst/1", "told_at": "2026-12-29T09:00:00Z", "computer": "laptop",
+          "steps": [{ "id": "1", "what": "ls", "is": "done" }],
+          "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
+        }
+      }
+    ]
+  },
+  "talk": {
+    "agent": "agents/analyst",
+    "halted": { "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "why": "it used its tokens", "arrived": false },
+    "heard_at": "2026-12-29T09:00:00Z",
+    "messages": [
+      { "key": "sys/messages/analyst/1", "version": 3, "by": "people/ana", "at": "2026-12-29T09:00:00Z", "says": { "words": { "text": "Hello", "now": true } }, "state": { "done": { "at": "2026-12-29T09:00:00Z", "text": "Here." } } },
+      { "key": "sys/messages/analyst/2", "version": 1, "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "says": { "stop": { "why": "it used its tokens" } }, "state": { "waits": {} } }
+    ]
   }
 } /* end */ satisfies {
   graph: Graph;
@@ -1362,6 +1403,9 @@ const samples = /* samples */ {
   work_news: NewsLine[];
   run_changed: RunChanged;
   stored: StoredThere;
+  bundle_pages: BundlePages;
+  harness_agents: HarnessAgents;
+  talk: Messages;
 };
 
 test("the samples are JSON, as the server would send them", () => {

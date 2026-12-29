@@ -36,6 +36,12 @@ pub fn show(file: &File) -> Show {
     }
 }
 
+/// Whether it is a picture that a page can show. A drawing of SVG can hold a program, and is none.
+#[must_use]
+pub fn is_picture(file: &File) -> bool {
+    matches!(show(file), Show::Image)
+}
+
 /// The type to send a file as: one from our own list, never the text in the record.
 pub fn media(file: &File) -> &'static str {
     let documents = ["a.xlsx", "a.docx", "a.pptx", "a.pdf"].into_iter().filter_map(document_type);

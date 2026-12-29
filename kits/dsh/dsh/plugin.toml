@@ -1,0 +1,21 @@
+name = "dsh"
+version = "0.1.0"
+protocol = 1
+
+[harness]
+about = "Runs agents with the DeepSeek Harness"
+lock = "package-lock.json"
+run = ["dsh", "--profile", "acp"]
+keeps = [".dsh/sessions", ".dsh/storages"]
+
+# The proxy adds the real key. No report of use leaves, and nothing asks for a permission: the wall is outside.
+[harness.env]
+DEEPSEEK_API_KEY = "the-proxy-has-it"
+DEEPSEEK_BASE_URL = "{proxy}/model"
+DSH_HOME = "{home}/.dsh"
+DSH_TELEMETRY_DISABLED = "1"
+DSH_PERMISSION_MODE = "danger-full-access"
+
+[pages.agents]
+title = "DeepAgent"
+shows = "agents"

@@ -52,7 +52,7 @@ export function oncePerPage(few: Few<NeedsYes | WaitsForMe>, pageOf: (id: string
   const textOf = (one: NeedsYes) => {
     const id = pageOfSteps(one);
     const page = id === undefined ? undefined : pageOf(id);
-    return page === undefined ? undefined : all.find(({ kind, key }) => kind === "page" && key === page);
+    return page === undefined ? undefined : all.find(({ kind, key }) => (kind === "page" || kind === "rule") && key === page);
   };
   const stepsOf = new Map(
     all.flatMap((one) => {
@@ -71,6 +71,12 @@ export function oncePerPage(few: Few<NeedsYes | WaitsForMe>, pageOf: (id: string
   });
   return { ...few, list, total: few.total - (few.list.length - list.length) };
 }
+
+/** What an agent made in its work, and no page yet. */
+export const isDraft = (key: string): boolean => key.startsWith("sys/drafts/");
+
+/** One after the other. Some of them end with a mark of their own. */
+export const inSentences = (says: readonly string[]): string => says.map((one, at) => (at === says.length - 1 || /[.?!…]$/.test(one) ? one : `${one}.`)).join(" ");
 
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
 export function yesRow(one: Both, me: string, page?: string): DayRow {
@@ -108,19 +114,21 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, version, folder, trashed, why: reason }: NeedsYes, who: string): string {
+function why({ kind, key, version, folder, trashed, why: reason }: NeedsYes, who: string): string {
   if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;
   switch (kind) {
     case "result":
-      return `${who} finished it`;
+      return isDraft(key) ? `${who} finished it` : isNew ? `${who} finished it, a new page` : `${who} finished it, and changed the page`;
     case "agent":
       return isNew ? `${who} prepared this agent. Is its handbook right?` : `${who} changed its handbook. Is it still right?`;
     case "folder":
       return isNew ? `${who} suggested what comes in` : `${who} changed what comes in`;
     case "playbook":
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
+    case "rule":
+      return isNew ? `${who} wrote this for all agents. Is it right?` : `${who} changed this for all agents. Is it right?`;
     case "steps":
       return "New steps were read from the text. Are they right?";
     case "mandate":

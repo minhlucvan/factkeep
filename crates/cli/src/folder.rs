@@ -332,6 +332,11 @@ fn look_at(folder: &Path) -> Result<Said, Problem> {
     for part in &parts {
         text += &format!("  {} to {}: {}\n", quoted(&part.path), part.to, files(part.files as usize));
     }
+    if seen.has_folders_side_by_side() {
+        text += "A page moves only inside its part. If notes shall move between two of these folders, such as from an inbox \
+                 to a project, name one part that holds both: `--part '.=wiki'` is the whole folder, and `--out \
+                 'PATH=WHY'` leaves something out\n";
+    }
     let only_in = seen.only_in.iter().map(|path| visible(path));
     text += &list(
         "These are never written from a page, because they give orders to agents, run or set something",

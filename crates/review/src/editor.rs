@@ -1,17 +1,18 @@
 //! A page in the shape that an editor in the browser takes and gives back.
 //!
-//! The names are those of Tiptap. Two are ours: `asIs` for what the editor does not know, and `front` for the fields
-//! above the text. The number of a part is its place in the document.
+//! The names are those of Tiptap. Three are ours: `asIs` for what the editor does not know, `front` for the fields
+//! above the text, and `part` for a part that shows other pages. The number of a part is its place in the document.
 
 use factkeep_core::{
-    Boxed, Fold, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Word, boxed, parts, saved, tone,
+    Boxed, Fold, Item, Kind, Left, Line, Look, PagePart, Part, Row, Says, Shows, Side, Word, as_tab, boxed,
+    parts, saved, tab_of, tone,
 };
 use serde_json::{Value, json};
 
 /// The page as the document of an editor.
 #[must_use]
 pub fn to_editor(text: &str) -> Value {
-    with_boxes(unboxed(text))
+    dressed(unboxed(text))
 }
 
 /// The same with each box as the quotation that it is in the page. Citations find their words in this one.
@@ -19,9 +20,65 @@ pub(crate) fn unboxed(text: &str) -> Value {
     json!({"type": "doc", "content": parts(text).iter().map(|part| shown(&part.kind)).collect::<Vec<_>>()})
 }
 
+/// The document as a person sees it: with parts, tabs and boxes. A part and a tab stand by themselves in the page, and
+/// in a list or a quotation the same signs are a link and a heading.
+pub(crate) fn dressed(mut doc: Value) -> Value {
+    if let Some(nodes) = doc["content"].as_array_mut() {
+        nodes.iter_mut().for_each(|node| {
+            if let Some(new) = part_or_tab(node) {
+                *node = new;
+            }
+        });
+    }
+    with_boxes(doc)
+}
+
+fn part_or_tab(node: &Value) -> Option<Value> {
+    match written(node).ok()? {
+        Kind::Heading(level, line) => {
+            let attrs = json!({"level": level, "tab": true});
+            Some(self::node("heading", Some(attrs), words(&tab_of(&line)?)))
+        }
+        kind @ Kind::Paragraph(_) => {
+            let PagePart { shows, to, title, kind, view, whole } = PagePart::of(&kind)?;
+            let attrs = json!({
+                "show": shows.word(), "to": to, "title": title, "kind": kind, "view": view, "whole": whole,
+            });
+            Some(self::node("part", Some(attrs), Vec::new()))
+        }
+        _ => None,
+    }
+}
+
+/// What a node is that stands by itself in the page.
+fn written_alone(node: &Value) -> Result<Kind, String> {
+    let kind = match name(node) {
+        "part" => return as_link(node),
+        _ => written(node)?,
+    };
+    Ok(match kind {
+        Kind::Heading(level, line) if node["attrs"]["tab"] == true => Kind::Heading(level, as_tab(line)),
+        kind => kind,
+    })
+}
+
+fn as_link(node: &Value) -> Result<Kind, String> {
+    let shows = Shows::ALL.into_iter().find(|one| one.word() == attr(node, "show"));
+    let named = |name: &str| node["attrs"][name].as_str().map(str::to_owned);
+    let part = PagePart {
+        shows: shows.ok_or("a part shows `table`, `tasks` or `pages`: choose one, and save again")?,
+        to: attr(node, "to").to_owned(),
+        title: attr(node, "title").to_owned(),
+        kind: named("kind"),
+        view: named("view"),
+        whole: node["attrs"]["whole"] == true,
+    };
+    part.kind().map_err(str::to_owned)
+}
+
 /// Each quotation that is a box becomes a `callout`, or a `toggle` if it opens. Both keep what is not seen in their
 /// attributes: the word as it is written, and what stands between the title and the words below it.
-pub(crate) fn with_boxes(mut node: Value) -> Value {
+fn with_boxes(mut node: Value) -> Value {
     let found = match name(&node) {
         "blockquote" => several(inside(&node)).ok().and_then(|parts| boxed(&parts)),
         _ => None,
@@ -79,7 +136,7 @@ pub fn from_editor(text: &str, left: &Value) -> Result<String, String> {
         let number = |name: &str| one[name].as_u64().and_then(|number| usize::try_from(number).ok());
         match (number("same"), one.get("node")) {
             (Some(number), None) => Ok(Left::Same(number)),
-            (None, Some(node)) => Ok(Left::New(number("was"), written(node)?)),
+            (None, Some(node)) => Ok(Left::New(number("was"), written_alone(node)?)),
             _ => {
                 Err("each part is either `same` with its number, or `node` with what stands there now".into())
             }
@@ -205,6 +262,7 @@ fn written(node: &Value) -> Result<Kind, String> {
         "bulletList" => Kind::List(None, items(node)?),
         "orderedList" => Kind::List(Some(node["attrs"]["start"].as_u64().unwrap_or(1)), items(node)?),
         "table" => table(node)?,
+        "part" => return Err("a part that shows pages stands by itself in a page: take it out of the box or the list, and save again".into()),
         _ => return Err(unknown(node, "as a part")),
     })
 }

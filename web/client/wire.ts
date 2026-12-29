@@ -11,7 +11,8 @@ export class Refusal extends Error {
   readonly fits: readonly string[];
 
   constructor(status: number, { code, message, now, values = [] }: Refused & Partial<FieldRefused> & { values?: { fits: string }[] }) {
-    super(message);
+    // What fits is said for people. The message of the server names the address of the page too, for programs.
+    super(values.length ? values.map(({ fits }) => `${fits}.`).join(" ") : message);
     this.status = status;
     this.code = code;
     this.now = now;
@@ -129,6 +130,11 @@ export class Wire {
   /** Does something that is no commit, such as giving a right. */
   act<Value>(path: string, body: unknown): Promise<Value> {
     return this.#post<Value>(path, body);
+  }
+
+  /** What is stored, as the bytes that it is. */
+  async file(path: string): Promise<Blob> {
+    return (await this.#send(this.#space + path, {})).blob();
   }
 
   /** Sent twice, it is done once: the server sees that the new value stands there already. */

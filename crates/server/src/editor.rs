@@ -4,11 +4,17 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, is_today, views_of,
+    Artifact, At, Author, Body, CommitId, Face, Fact, Frame, FromFile, Key, Kind, Property as Described,
+    Recipe, Record, Status, Timestamp, Version, is_today, views_of,
 };
-use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
+use factkeep_review::{
+    Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
+    with_fields_of,
+};
 use factkeep_team::Error;
-use factkeep_team::shapes::{LockedPage, Made, Push, Role};
+use factkeep_team::shapes::{
+    KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit, ValueWaits,
+};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -16,14 +22,18 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::collection::{PropertyValue, on_page};
-use crate::faces::Collections;
+use crate::collection::{PropertyValue, meant_with, on_page};
+use crate::faces::{Collections, look_of};
 use crate::holds::{self, Holds};
 use crate::in_step::{self, PageRound};
+use crate::kinds::changing::standard_page;
+use crate::kinds::{self, OfPage};
 use crate::listing::{LeadsTo, is_listed, leads};
+use crate::properties::{above, meant};
 use crate::refused::Refused;
 use crate::routes::may_write;
 use crate::today::{begun, may_change, not_begun, own_today};
+use crate::values::{Texts, waiting};
 
 /// How often to join anew if someone else saves in the same moment.
 pub(crate) const TRIES: usize = 20;
@@ -46,9 +56,19 @@ pub(crate) fn opened(
     version: Option<Version>,
 ) -> Result<Opened, Refused> {
     let history = history(caller, key)?;
+    if let Some(record) = unwritten(caller, key).filter(|_| history.is_empty() && version.is_none()) {
+        return Ok(Opened {
+            shown: shown(caller, &record, record.version, &[])?,
+            round: None,
+            trashed: false,
+            history: Vec::new(),
+            only_words_of_folder: false,
+            holds: None,
+        });
+    }
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
-    let mut shown = shown(caller, record, newest)?;
+    let mut shown = shown(caller, record, newest, &history)?;
     // An older version says where it was written.
     if let Some(newest) = history.last() {
         shown.key.clone_from(&newest.key);
@@ -75,6 +95,26 @@ pub(crate) fn opened(
         history: told(&history, &brought),
         only_words_of_folder: is_only && brought.contains_key(&record.version),
         holds,
+    })
+}
+
+/// A page that nobody wrote yet and that everybody can open: that of a kind with Factkeep. It is version 0, and the first
+/// words make version 1.
+fn unwritten(caller: &Caller, key: &Key) -> Option<Record> {
+    let page = caller.may_see(key).then(|| standard_page(key))??;
+    Some(Record {
+        id: None,
+        key: key.clone(),
+        version: Version(0),
+        commit: CommitId(0),
+        recorded_at: Timestamp::from_millis(0).ok()?,
+        by: Author::default(),
+        made: None,
+        trashed: false,
+        since: Vec::new(),
+        addresses: Vec::new(),
+        before: Vec::new(),
+        fact: Fact::new(page.to_value(), Kind::Asserted, Status::Proposed),
     })
 }
 
@@ -141,6 +181,15 @@ pub(crate) struct Shown {
     #[serde(skip_serializing_if = "Option::is_none")]
     locked: Option<LockedPage>,
     properties: Properties,
+    /// Which kind of page it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<KindOfPage>,
+    /// Whether nobody can say yet what kind it is and which pages lead here, because the lists are being prepared.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    kind_unknown: bool,
+    /// The pages that lead here by a property of their kind.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    led_here: Vec<LedHere>,
 }
 
 /// What stands above the text of a page.
@@ -169,6 +218,24 @@ pub(crate) struct Property {
     /// The other words here that mean the same property and say something else.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) both: Vec<String>,
+    /// What somebody said about it: its kind of values, its choices, its limits, and whether it is needed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) has: Option<KindProperty>,
+    /// What fits, in a sentence, if this value does not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fits: Option<String>,
+    /// Whether the kind of the page has it and the page does not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) missing: bool,
+    /// Who wrote this value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) by: Option<Author>,
+    /// When.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) at: Option<Timestamp>,
+    /// The newest value that waits there for a yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) waits: Option<ValueWaits>,
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -308,9 +375,13 @@ pub(crate) struct Save {
 
 /// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
-    let Saved { record, newest, written, joined } =
+    let Saved { record, newest, written, joined, not_taken } =
         saved(caller, key, *saw, title.as_deref(), &Now::Parts(left))?;
-    Ok(answer(shown(caller, &record, newest)?, written, joined))
+    let mut answer = answer(shown(caller, &record, newest, &history(caller, key)?)?, written, joined);
+    if !not_taken.is_empty() {
+        answer["not_taken"] = json!(not_taken);
+    }
+    Ok(answer)
 }
 
 /// What shall stand on a page.
@@ -327,6 +398,8 @@ pub(crate) struct Saved {
     newest: Version,
     pub(crate) written: bool,
     pub(crate) joined: bool,
+    /// The values that its kind does not take. It has what stood there before.
+    pub(crate) not_taken: Vec<Unfit>,
 }
 
 /// The one way in which a whole text is saved, whoever sends it.
@@ -355,6 +428,7 @@ pub(crate) fn saved(
                 return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
             }
             (None, None) if is_today(key) => (begun(), String::new()),
+            (None, None) if let Some(first) = unwritten(caller, key) => page(&first)?,
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
@@ -382,20 +456,49 @@ pub(crate) fn saved(
         }
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
             let (record, newest) = (newest.clone(), newest.version);
-            return Ok(Saved { record, newest, written: false, joined: faster });
+            return Ok(Saved { record, newest, written: false, joined: faster, not_taken: Vec::new() });
         }
         if newest.is_none() && is_today(key) && text.is_empty() && title == artifact.title {
             return Err(not_begun());
         }
-        (artifact.title, artifact.body) = (title, Body::Markdown(text));
-        if let Some(written) = write(caller, key, now, &artifact)? {
+        let is_same_title = title == artifact.title;
+        (artifact.title, artifact.body) = (title, Body::Markdown(text.clone()));
+        let (wrote, not_taken) = match write(caller, key, now, &artifact) {
+            Err(refused) if !refused.unfit().is_empty() => {
+                // A bad value costs nobody their words. If it is all that was brought, there is nothing to save.
+                let not_taken = refused.unfit();
+                let properties = meant_with(caller, key, &fields(&text))?;
+                let text = with_those_of(&text, &stored, &not_taken, &properties);
+                let Some(text) = text else { return Err(refused) };
+                if text == stored && is_same_title && newest.is_some() {
+                    return Err(refused);
+                }
+                artifact.body = Body::Markdown(text);
+                (write(caller, key, now, &artifact)?, not_taken)
+            }
+            wrote => (wrote?, Vec::new()),
+        };
+        if let Some(written) = wrote {
             let history = self::history(caller, key)?;
             let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
             let record = at(&history, written)?.clone();
-            return Ok(Saved { record, newest, written: true, joined: faster });
+            return Ok(Saved { record, newest, written: true, joined: faster, not_taken });
         }
     }
     Err(Refused::busy("many people save this page at this moment: save it again"))
+}
+
+/// The text with these values as the page has them, each under the word and in the lines that stand there. Nothing, if
+/// that would change more.
+fn with_those_of(text: &str, stored: &str, values: &[Unfit], properties: &[Described]) -> Option<String> {
+    values.iter().try_fold(text.to_owned(), |text, Unfit { name, .. }| {
+        let property = meant(properties, name);
+        let is_one = |word: &str| property.map_or(word == name, |property| property.has(word));
+        // A page that never had one keeps the word, with nothing behind it.
+        let is_new = !fields(stored).iter().any(|field| is_one(&field.name));
+        let empty = is_new.then(|| with_field(&text, name, &FieldValue::Nothing).ok()).flatten();
+        empty.or_else(|| with_fields_of(&text, stored, is_one))
+    })
 }
 
 /// Refuses what we keep for ourselves.
@@ -416,6 +519,17 @@ pub(crate) fn write(
     saw: Option<Version>,
     artifact: &Artifact,
 ) -> Result<Option<Version>, Refused> {
+    write_from(caller, key, saw, artifact, None)
+}
+
+/// The same, with what whoever writes says of where it comes from.
+pub(crate) fn write_from(
+    caller: &Caller,
+    key: &Key,
+    saw: Option<Version>,
+    artifact: &Artifact,
+    from: Option<&Recipe>,
+) -> Result<Option<Version>, Refused> {
     if is_today(key) {
         // The team takes the place from the name of whoever writes, so it is their own.
         return Ok(block_on(caller.workspace.team.write_today(&caller.who, saw, artifact))?);
@@ -430,9 +544,10 @@ pub(crate) fn write(
         note: String::new(),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        words: None,
         dry_run: false,
     };
-    match block_on(caller.workspace.team.push(&caller.who, &push)) {
+    match block_on(caller.workspace.team.push_from(&caller.who, &push, from)) {
         Err(Error::Conflict(_)) => Ok(None),
         Err(error) => Err(error.into()),
         Ok(pushed) => Ok(Some(pushed.written.first().ok_or_else(|| gone(key))?.version)),
@@ -506,7 +621,43 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
     }
 }
 
-fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
+/// Says of each value who wrote it, and of the newest page what waits there.
+fn tell_who(
+    caller: &Caller,
+    record: &Record,
+    newest: Version,
+    history: &[Record],
+    of: Option<&OfPage>,
+    list: &mut [Property],
+) -> Result<(), Refused> {
+    if list.is_empty() {
+        return Ok(());
+    }
+    let page = record.now();
+    let kind = of.and_then(|of| of.kind.as_ref()).map(|has| &has.kind.at);
+    let meant_here = match of {
+        Some(of) => of.kinds.of_page(page, kind),
+        None => above(caller, page)?,
+    };
+    let means = |name: &str| meant(&meant_here, name).cloned().unwrap_or_else(|| Described::by_word(name));
+    let until = history.iter().position(|one| one.version == record.version).map_or(0, |at| at + 1);
+    let versions = Texts::of(&history[..until]);
+    for one in list.iter_mut() {
+        let wrote = versions.wrote(&means(&one.name));
+        one.by = wrote.map(|record| record.by.clone());
+        one.at = wrote.map(|record| record.recorded_at);
+    }
+    if record.version == newest {
+        let all: Vec<Described> = list.iter().map(|one| means(&one.name)).collect();
+        let mut waiting = waiting(caller, page, &all)?;
+        for (one, means) in list.iter_mut().zip(&all) {
+            one.waits = waiting.remove(&means.field).and_then(|all| all.into_iter().next());
+        }
+    }
+    Ok(())
+}
+
+fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
     let mut links = leads(caller, record, &artifact, &text);
     let properties = fields(&text);
@@ -525,10 +676,13 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
             });
         }
     }
-    let (look, words) = Collections::of(caller, &record.key)?.apart(&record.key, &properties);
-    let mut list = on_page(caller, &record.key, &properties)?;
+    let above = Collections::of(caller, &record.key)?;
+    let (look, words) = look_of(caller, &above, record.now(), &properties)?;
+    let of = kinds::of_page(caller, record.now(), &properties)?;
+    let mut list = on_page(caller, record.now(), &properties, of.as_ref())?;
     list.retain(|one| !words.contains(&*one.name));
-    let views = history(caller, &views_of(Some(record.now())))?;
+    tell_who(caller, record, newest, history, of.as_ref(), &mut list)?;
+    let views = self::history(caller, &views_of(Some(record.now())))?;
     Ok(Shown {
         frame: views.last().map(|views| Frame::of(&views.fact)).unwrap_or_default(),
         locked: LockedPage::read(record.now(), &views),
@@ -545,5 +699,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         properties: Properties { list, beside: beside_fields(&text) },
         title: artifact.title,
         from_file: artifact.from_file,
+        kind_unknown: of.is_none(),
+        kind: of.as_ref().and_then(|of| Some(of.kinds.told(of.kind.as_ref()?))),
+        led_here: of.map(|of| of.led_here).unwrap_or_default(),
     })
 }

@@ -1,0 +1,109 @@
+# DeepAgent
+
+**It works only on a Mac for now, and its key costs money.** See [what you need](#before-you-begin). Without it, all your other agents work as before.
+
+DeepAgent is an agent that works on its own, on a Mac that you choose. You write to it, see what it does, and press **Stop**. Your other agents need a window that somebody keeps open. This one starts when there is something to do, and ends after that.
+
+It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS that keeps it in one folder. **It is not there until you turn it on.**
+
+**Not all of it is proven yet.** Nobody has run the real harness behind this wall, and four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
+
+![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
+
+## Before you begin
+
+- **A Mac that stays on.** On Linux and Windows no such agent starts, and the runner says so.
+- **Three programs on it:** Factkeep, Node, and the DeepSeek Harness. The harness comes from npm into a folder of its own, in exactly the versions that a person approved.
+- **A key of DeepSeek.** Each piece of work costs money there.
+- **Two people, or one who is both:** one who may say yes in the space, and one who can type commands on that Mac.
+- **A decision: DeepSeek may read what this agent reads.** Every page that it opens goes to the model of DeepSeek. If a page must not leave your company, do not use DeepAgent in that space.
+
+## Turn it on
+
+[The guide of the plugin](../kits/dsh/README.md) has every command. In short:
+
+1. An agent hands the plugin in, and you say yes to it. **DeepAgent** then stands in the side list. Somebody also allows the plugin on that Mac.
+2. Install the harness there.
+3. Log the agent in. A new one first needs [a handbook with your yes](people.md#bring-somebody-in). Then write its entry into the file `runner.toml`: the folders of its programs, the model with its key, and the limit of tokens for a day.
+4. Give the agent to the plugin: the file `agent.toml` in its folder in the space gets the line `runs = "plugins/dsh"`, and that waits for your yes. Without step 3, this line starts nothing.
+5. Try the walls with `factkeep runner check`. It starts no agent and costs nothing. If a wall is open, no agent starts.
+6. Start `factkeep runner`, and leave it running.
+
+## Write to it
+
+Open the agent below **DeepAgent**, and write in the field below **Inbox**.
+
+- **Send:** it reads your words when it is done with what it does now. If it does nothing, it starts and answers.
+- **Interrupt it:** this button is there only while the agent works. It stops what it does, reads your words now, and keeps its task.
+
+**Inbox** has what people wrote to it, and what became of each message. **Outbox** has its answers.
+
+A message is talk. **For work that should have a result, press "Give work":** that makes a [task](tasks.md). What comes out of it waits for your yes like the work of any agent. Whether it takes tasks is set on its computer.
+
+## Stop it
+
+**Read the page of the agent after a Stop, and do not only trust the button.** Our test of the whole Stop [did not run yet](#what-was-not-tried).
+
+**Stop** ends its work with all that it started, and gives back every task that it holds.
+
+- **"Has not stopped yet"** stands there until its computer says that it is done. Below it stands why:
+  - **"It is ending all that it started".** Wait a moment.
+  - **"Its computer does not answer, so it may still work".** Nobody can stop it from here. Go to that Mac. If the runner still runs there and cannot reach Factkeep for an hour, it ends the work by itself.
+- **"Stopped by you"** means that its computer confirmed it. It starts again when you press **Let it go on**, or when somebody writes to it.
+- **Turn off,** in the menu with three dots, also keeps messages from starting it. Only who [may say yes](people.md#what-each-may-do) sees it. To turn it on again, somebody types `factkeep runner on agents/NAME` at its computer.
+
+It stops by itself after five sessions in a row without a result. [Today](today.md) then says why.
+
+## What it can reach
+
+| | |
+| --- | --- |
+| Files | Its own folder. It can also run and read the programs of macOS, of Homebrew, and those that you named. Your own files are closed to it |
+| Pages | All pages of its space, as [everybody there](people.md#what-each-may-do). It can only propose |
+| Network | Factkeep and its model, through a small program that stands between: its proxy. Others only if somebody names them on its Mac |
+| Keys | None. The key of the model and its login to Factkeep stay with the proxy and the runner. It cannot read the settings of your other programs, the keychain or the clipboard |
+
+Its page shows these limits below **Rights**. They can only be read there, and are changed on its Mac.
+
+### What the wall does not hold
+
+- **What it reads can leave.** It goes to its model, and it can go to every host that somebody named.
+- **It runs as you do.** One hole in macOS is enough to get out. For work that you do not trust, use a Mac of its own.
+- **It learns a little about the Mac,** such as its name and model.
+- **Memory is looked at once a second.** A fast program can go far over its limit before it is ended.
+- **Apple calls this kind of wall deprecated.** A new macOS can end it. Then no such agent starts, or a Stop says that it is not proven.
+
+[The limits](limits.md#scripts-of-a-team) have the whole list.
+
+## What it costs
+
+DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. We tried that with a stand-in for the model. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+
+## What was not tried
+
+- **The DeepSeek Harness itself behind this wall, and the real model.** In our tests of the wall, a small program of ours played both.
+- **Four tests of Stop and of the limits.** They were written and not run in this form of the program. So it is not proven that:
+  - Stop ends the work, all that a command left behind, and gives the task back
+  - programs that left the agent end with it
+  - nothing goes on, and no message is given twice, when the runner is killed
+  - an agent with too much memory or too many programs is stopped
+- **Work that takes hours.**
+
+We tried the way in which Stop finds and ends programs once by hand, with a script of its own: all seven programs of an agent ended, and another agent went on. The runner itself was not part of that.
+
+All of this was on one version of macOS, 27.0.1.
+
+What did run, with the real wall: the agent sees its own folder and finds no way out, and `factkeep runner check` notices an open wall.
+
+## What can go wrong
+
+- **"No computer runs it yet"** or **"Its computer is off".** Start `factkeep runner` there. Messages wait until then.
+- **"Ready", and nothing happens.** The page says "Its computer is off" only after three minutes without a sign from its runner. So look whether `factkeep runner` is on. `factkeep runner check` is no such sign, because it starts nothing. When the server has just started, the page can say "Its computer is off" for up to two minutes, although the runner is on.
+- **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
+- **"Stopped by itself".** The reason stands below it:
+  - **"It used its tokens of today, and goes on tomorrow."** There is no button for this, and messages wait until the next day. Somebody can change the limit at its computer.
+  - **It had no result five times in a row.** Read what it wrote, then press **Let it go on**.
+- **"It is not known whether the agent read this, because its runner ended in the middle of it."** Press **Send again** if you want to.
+- **"Tokens of today are not known yet".** Its computer has told nothing yet. This is no sign that it used none.
+- **It does the same wrong thing again.** The folder of its work stays from one session to the next, and what it wrote there too. To begin anew, delete the folder `work` of that agent on its computer, in `boxes` beside the file `runner.toml`. What is only there and not in Factkeep is then gone.
+- **Do not write a password to it.** Everybody in the space can read the messages.

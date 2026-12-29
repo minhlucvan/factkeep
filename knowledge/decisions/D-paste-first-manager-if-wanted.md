@@ -15,7 +15,7 @@ The owner described this on 26 December 2026 and accepted the plan `start-with-o
 - **The simplest way comes first.** A person opens Claude Code, Codex or another agent program and pastes a text from our page. It begins a project, sets up one that exists, sets up a workflow, does a task or takes the next one.
 - **Four ways, the same work.** Paste, a runner on the own computer, the same runner on a server, or a manager such as Paperclip. Tasks, claims, history and approval do not differ, so a team can change or mix them.
 - **No key in the pasted text.** It stays in the history of a chat. The computer asks to join, and a person types its code on the page.
-- **The runner may start agents for ordinary tasks,** if the settings of its own computer say so. This widens [[D-a-runner-does-the-work]]. A page can stop it, and never start it or allow more.
+- **The runner may start agents for ordinary tasks,** if the settings of its own computer say so. This widens [[D-a-runner-does-the-work]]. The computer decides which agents may run and within which limits, and no page can widen that. A page can stop an agent. Since 28 December 2026, a message from a person may also wake one within these limits: [[D-the-wall-is-ours]].
 - **We do not build a manager of our own** with org charts and budgets. We work under those that exist, as [[D-beside-the-teams-tools]] says of trackers.
 - **The desktop app waits.** It comes up again when people who tried the service still miss it.
 

@@ -8,14 +8,18 @@
 //! They use a browser that is on this computer, with an empty profile and without its window. Without one they fail.
 
 mod agents;
+mod asked;
 mod browser;
 mod day;
+mod demo;
 mod door;
 mod folder;
 mod frame;
 mod graph;
+mod harness;
 mod holding;
 mod journey;
+mod kinds;
 mod mandates;
 mod news;
 mod parts;

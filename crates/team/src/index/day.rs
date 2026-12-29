@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Steps, Version};
-use factkeep_core::is_stuck;
+use factkeep_core::{is_asked_for, is_stuck};
 
 use super::{Draft, Entry, Index, Page};
 use crate::members::is_an_agent;
@@ -12,7 +12,8 @@ use crate::shapes::{NeedsYes, News, SeenBy, Wants};
 impl Index {
     /// Everything that a person must approve before something goes on. Each fact is there once.
     ///
-    /// A proposal alone needs no yes, or each page of a folder and each fact of an agent would wait for one.
+    /// A proposal alone needs no yes, or each page of a folder and each fact of an agent would wait for one. The pages that
+    /// all agents work by are the exception, unless a folder brought them.
     pub fn needs_a_person(&self) -> BTreeMap<Key, NeedsYes> {
         let mut all = BTreeMap::new();
         let tasks: BTreeSet<&Key> = self.promised.values().flatten().collect();
@@ -39,16 +40,18 @@ impl Index {
 
     /// Whether this one is among them, without looking at all others.
     pub fn needs_a_yes(&self, key: &Key) -> bool {
-        let is_result = |task: &Key| {
-            let entry = self.entry(task).filter(|entry| entry.state == State::Done);
-            entry.is_some_and(|entry| {
-                self.to_decide(entry)
-                    .iter()
-                    .any(|gave| gave.key == *key && self.result(task, entry, gave).is_some())
-            })
+        self.need(key).is_some()
+    }
+
+    /// This one, if it is among them.
+    pub fn need(&self, key: &Key) -> Option<NeedsYes> {
+        let result = |task: &Key| {
+            let entry = self.entry(task).filter(|entry| entry.state == State::Done)?;
+            let gave = self.to_decide(entry).into_iter().filter(|gave| gave.key == *key);
+            gave.filter_map(|gave| self.result(task, entry, &gave)).next()
         };
-        self.promised.get(key).is_some_and(|tasks| tasks.iter().any(is_result))
-            || self.undecided_of(key).is_some()
+        let tasks = self.promised.get(key).into_iter().flatten();
+        tasks.filter_map(result).next().or_else(|| self.undecided_of(key))
     }
 
     /// A proposal that something waits for, and that nobody decided on.
@@ -172,8 +175,11 @@ impl Index {
             Some(Wants::Agent)
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
+        } else if was_approved() {
+            Some(Wants::Page)
         } else {
-            was_approved().then_some(Wants::Page)
+            let page = self.pages.get(key).filter(|_| is_asked_for(key))?;
+            self.came_from(page).is_none().then_some(Wants::Rule)
         }
     }
 

@@ -501,9 +501,15 @@ fn one_sentence_says_what_counts_without_a_look() {
 
 #[test]
 fn nothing_of_our_own_is_ever_covered() {
-    for name in
-        ["sys/suggestions/a", "sys/steps/a", "sys/access/a", "sys/views/a", "sys/anything-new/a", "sys"]
-    {
+    for name in [
+        "sys/suggestions/a",
+        "sys/messages/agents/a/1",
+        "sys/steps/a",
+        "sys/access/a",
+        "sys/views/a",
+        "sys/anything-new/a",
+        "sys",
+    ] {
         assert!(needs_a_person_always(&key(name)), "{name}");
     }
     // Neither is a draft, such as a page that came with sending work back, by a mandate for all that agents write.

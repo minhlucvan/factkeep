@@ -122,7 +122,7 @@ fn the_plugin_gets_a_new_version<S: Store>(world: World<S>) {
     says(&world, ONE, 1, Act::Approve).unwrap();
     try_put(&world, PLUGIN, Some(1), plugin("0.2.0", &[("tea-prices", &of(50)), ("stock", &same)])).unwrap();
     // This time the yes comes as a plain commit, as another program would send it.
-    let yes = factkeep_contract::Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let yes = factkeep_contract::Review::new(Act::Approve, "people/ana");
     let mut fact = Fact::new(yes.to_value(), Kind::Asserted, Status::Supported);
     fact.rests_on = vec![common::at(PLUGIN, 2)];
     let decision = factkeep_contract::Review::decision_key(&key(PLUGIN));

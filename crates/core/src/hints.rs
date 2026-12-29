@@ -66,7 +66,7 @@ pub enum Why {
 }
 
 /// The words in the front matter of a note that a vault reads as part of its fact, and not as a property.
-const OF_VAULT: [&str; 11] = [
+pub(crate) const OF_VAULT: [&str; 11] = [
     "key",
     "kind",
     "status",

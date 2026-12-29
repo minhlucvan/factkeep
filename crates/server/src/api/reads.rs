@@ -17,6 +17,7 @@ pub(crate) mod asked;
 pub(crate) mod changed;
 pub(crate) mod following;
 pub(crate) mod lists;
+pub(crate) mod messages;
 pub(crate) mod named;
 pub(crate) mod news;
 pub(crate) mod pages;

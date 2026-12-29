@@ -3,6 +3,7 @@
 //! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
 //! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
+mod acting;
 mod api;
 mod app;
 mod asking;
@@ -24,6 +25,7 @@ mod index;
 mod join;
 mod kept;
 mod keys;
+mod kinds;
 mod line;
 mod listing;
 mod load;
@@ -50,7 +52,9 @@ mod today;
 mod tools;
 mod trash;
 mod trust;
+mod values;
 mod web;
+mod work;
 mod workspace;
 
 use std::collections::HashMap;
@@ -65,6 +69,7 @@ use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::refused::Refused;
 use crate::space::Link;
+use crate::work::Works;
 use crate::workspace::Workspace;
 
 pub use factkeep_team::shapes::Role;
@@ -95,6 +100,8 @@ pub(crate) struct Server {
     mcp: mcp::Slot,
     /// The most bytes that a file may have.
     most_file: u64,
+    /// What agents with a harness do right now.
+    works: Works,
     /// Turns to `true` when the server shall stop.
     stop: watch::Sender<bool>,
 }

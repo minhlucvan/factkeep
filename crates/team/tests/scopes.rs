@@ -17,6 +17,7 @@ use factkeep_team::{Error, Team};
 use serde_json::json;
 
 over_both! {
+    a_rule_whose_yes_was_taken_back
     work_is_divided
     a_scope_is_not_for_tasks
     the_board_shows_one_scope
@@ -524,4 +525,22 @@ fn an_agent_hands_work_on_through_a_child<S: Store>(world: World<S>) {
     let next = vec![scoped("c", "reports")];
     let away = world.push(&me, &Push { next, ..done(&below) }).unwrap().tasks.remove(0);
     is_kept_from(&world, &me, &away, &held.task);
+}
+
+/// Scenario: decide-today: Everything that rests on a yes stops
+fn a_rule_whose_yes_was_taken_back<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    for name in ["how-we-work", "agents/writer"] {
+        page(&world, &ana(), name, None, "One");
+        world.judge(name, 1, Act::Approve);
+    }
+    let working = || block_on(world.team.inbox(&me)).unwrap().agent;
+    assert_eq!(working(), Some(at("agents/writer", 1)));
+    for name in ["how-we-work", "agents/writer"] {
+        world.take_back(name, 1).unwrap();
+    }
+    assert_eq!(working(), None);
+    let task = world.assign(vec![new("a")]).remove(0);
+    let claimed = world.claim_named(&me, &task).unwrap();
+    assert!(claimed.task.applies.iter().all(|one| !one.approved), "{:?}", claimed.task.applies);
 }

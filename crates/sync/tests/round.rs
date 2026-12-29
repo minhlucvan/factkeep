@@ -15,7 +15,7 @@ use factkeep_contract::{
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
-use factkeep_sync::{Error, Files, How, Place, Round, round};
+use factkeep_sync::{Error, Files, How, Place, Round, look, round};
 use pollster::block_on;
 
 type Moment = Box<dyn FnMut(&[Key]) + Send>;
@@ -212,7 +212,7 @@ impl World {
     /// Someone says something about a version of the rule.
     fn say(&self, act: Act, of: Dependency, by: Author) {
         let name = by.agent.clone().or(by.person.clone()).unwrap();
-        let said = Review { act, at: None, by: name, seal: None };
+        let said = Review::new(act, name);
         let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Proposed);
         fact.rests_on = vec![of];
         write_by(&self.space.store, Review::decision_key(&key(RULE)).as_str(), fact, by);
@@ -975,6 +975,43 @@ fn a_new_part_brings_in_pages_that_were_there() {
     world.allow();
     let round = world.round();
     assert_eq!((round.sent, round.written), (vec!["plans/b.md".to_owned()], vec!["plans/old.md".to_owned()]));
+}
+
+/// Whoever chose two folders as two parts can still choose the one above both: at the places that a look names, no page is
+/// made anew, and then a note goes from one to the other.
+/// Scenario: folder-sync: Two folders become one part
+#[test]
+fn two_parts_become_one_and_a_note_moves_between_them() {
+    let files: [(&str, &[u8]); 2] = [("Inbox/tea.md", b"tea"), ("Projects/shop.md", b"shop")];
+    let mut world = World::new(&files);
+    world.rule.parts = vec![part("Inbox", "wiki/inbox"), part("Projects", "wiki/projects")];
+    world.allow();
+    assert_eq!(world.round().sent.len(), 2);
+    world.rule.parts = vec![part(".", "wiki")];
+    world.allow();
+    world.assert_quiet();
+    assert_eq!(world.pages(), ["wiki/inbox/tea", "wiki/projects/shop"]);
+    world.go("wiki/inbox/tea", "wiki/projects/tea");
+    world.round();
+    assert_eq!(world.paths(), ["Projects/shop.md", "Projects/tea.md"]);
+}
+
+/// Scenario: folder-sync: Folders side by side
+#[test]
+fn a_look_knows_folders_side_by_side() {
+    let is_side_by_side = |files: &[(&str, &[u8])]| {
+        let world = World::new(files);
+        look(&world.root(), &world.home.path().join("looks")).unwrap().has_folders_side_by_side()
+    };
+    assert!(is_side_by_side(&[("Inbox/a.md", b"a"), ("Projects/b.md", b"b")]));
+    for one in [
+        &[("Inbox/a.md", &b"a"[..]), ("Inbox/deep/b.md", b"b")][..],
+        &[("Inbox/a.md", b"a"), ("README.md", b"b")],
+        // Nothing of the second one can come in.
+        &[("Inbox/a.md", b"a"), (".obsidian/b.md", b"b")],
+    ] {
+        assert!(!is_side_by_side(one), "{one:?}");
+    }
 }
 
 #[test]
@@ -2263,4 +2300,67 @@ fn a_text_that_was_left_waits_for_the_word() {
     world.assert_went_back();
     assert_eq!(world.try_with(How { anew: true, ..how() }).unwrap().saved.len(), 1);
     assert_eq!(world.trash().into_values().collect::<Vec<_>>(), ["typed at that moment"]);
+}
+
+/// What a kind of page takes: a germination of at most 100, for every page that says `type: seed`.
+fn with_seeds(world: &World) {
+    let page = |body: serde_json::Value| {
+        let value = serde_json::json!({"_artifact": {"title": "Seed", "body": body}});
+        Fact::new(value, Kind::Derived, Status::Supported)
+    };
+    let has = serde_json::json!({"format": 2, "properties": [
+        {"id": "g", "name": "Germination", "field": "germination", "type": "number", "max": 100}
+    ]});
+    world.write("types/seed", page(serde_json::json!({"markdown": "A seed.\n"})));
+    world.write("types/seed/collection.views", page(serde_json::json!({"json": has})));
+}
+
+fn seed(germination: u32, words: &str) -> String {
+    format!("---\ntype: seed\ngermination: {germination}\n---\n\n{words}\n")
+}
+
+/// Scenario: kind-values: A file in a folder that is followed
+#[test]
+fn a_file_with_a_value_that_does_not_fit_waits_alone() {
+    let bad = seed(120, "Krim");
+    let world = World::new(&[
+        ("notes/krim.md", bad.as_bytes()),
+        ("notes/lake.md", seed(90, "Lake").as_bytes()),
+        ("notes/other.md", b"No seed\n"),
+    ]);
+    with_seeds(&world);
+    let round = world.round();
+    assert_eq!(round.sent, ["notes/lake.md", "notes/other.md"]);
+    assert_eq!(round.waits.len(), 1, "{round:?}");
+    assert_eq!(round.waits[0].path, "notes/krim.md");
+    assert!(round.waits[0].why.contains("Germination is at most 100"), "{}", round.waits[0].why);
+    assert_eq!(world.file("notes/krim.md"), bad);
+    assert_eq!(world.page("wiki/notes/krim"), None);
+    // As soon as it fits, it goes.
+    world.save("notes/krim.md", seed(100, "Krim"));
+    assert_eq!(world.round().sent, ["notes/krim.md"]);
+    world.assert_quiet();
+}
+
+/// Scenario: kind-values: A file in a folder that is followed
+#[test]
+fn a_join_that_does_not_fit_changes_neither_side() {
+    let words = |first: &str, last: &str| format!("{first}\n\nTwo\n\nThree\n\nFour\n\n{last}");
+    let world = World::new(&[("notes/krim.md", seed(90, &words("One", "Five")).as_bytes())]);
+    with_seeds(&world);
+    world.round();
+    let (file, page) = (seed(120, &words("One", "Five")), seed(90, &words("One", "Fifth")));
+    world.save("notes/krim.md", &file);
+    world.edit("wiki/notes/krim", &page);
+    for _ in 0..2 {
+        let round = world.round();
+        assert!(round.joined.is_empty(), "{round:?}");
+        assert_eq!(round.waits.len(), 1, "{round:?}");
+        assert!(round.waits[0].why.contains("Germination is at most 100"), "{}", round.waits[0].why);
+        assert_eq!(world.file("notes/krim.md"), file);
+        assert_eq!(world.page("wiki/notes/krim").as_ref(), Some(&page));
+    }
+    world.save("notes/krim.md", seed(95, &words("One", "Five")));
+    assert_eq!(world.round().joined, ["notes/krim.md"]);
+    assert_eq!(world.page("wiki/notes/krim"), Some(seed(95, &words("One", "Fifth"))));
 }

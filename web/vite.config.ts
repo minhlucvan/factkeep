@@ -6,7 +6,7 @@ import { inRem } from "./design/rem.ts";
 
 const shared: BuildEnvironmentOptions = { emptyOutDir: true, modulePreload: { polyfill: false }, target: "es2023" };
 
-const BESIDE_EDITOR = /\/(app\/moved|app\/page\/icon|client\/which|design\/notes)\.tsx?$/;
+const BESIDE_EDITOR = /\/(app\/moved|app\/folder\/shown|app\/page\/(aim|icon)|client\/which|design\/notes)\.tsx?$/;
 
 /** What `cargo xtask app` puts into the program. A name changes with the content, so a browser may keep the file. */
 const app: BuildEnvironmentOptions = {

@@ -146,7 +146,7 @@ fn what_a_newer_program_wrote_is_not_replaced() {
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
     push(&server, &key, &[("ash", "stock: 5")]);
-    let newer = json!({"format": 3, "new": 1});
+    let newer = json!({"format": 4, "new": 1});
     put_views(&server, &key, None, &newer);
     let ana = Person(&server, sign_in(&server, &key));
     let seen = ana.look(&json!({"in": "teas"}));

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    At, Body, Choice, Collection, CommitId, Condition, FieldKind, Key, Layout, Property, Record, SavedView,
-    Unreadable, Version, View, Views,
+    At, Body, Choice, Collection, CommitId, Condition, FieldKind, Key, Layout, Property, Recipe, Record,
+    SavedView, Unreadable, Version, View, Views, is_today, is_type,
 };
 use factkeep_review::{
     Field, FieldValue, Gone, Group, PageRow, Said, Seen, answered, face_columns, fields, fits, repeats,
@@ -20,9 +20,10 @@ use crate::api::lists::{Part, Question, few};
 use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
-use crate::editor::{TRIES, stands, write};
+use crate::editor::{TRIES, stands, write_from};
 use crate::faces::Collections;
 use crate::index::Line;
+use crate::kinds::{Kinds, OfPage};
 use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
 use crate::properties::{
     GoneShown, Kept, above, by_now, faster, in_words, is_unfit, joined, kept, meant, names, others, row,
@@ -81,6 +82,8 @@ struct Viewed {
     view: SavedView,
     /// What the view asks for and nobody can answer.
     gone: Vec<Gone>,
+    /// If the place is a kind, its pages, wherever they stand.
+    of_kind: Option<BTreeSet<Key>>,
 }
 
 impl Viewed {
@@ -93,9 +96,16 @@ impl Viewed {
     ) -> Result<Self, Refused> {
         let kept = kept(caller, place)?;
         let mut now = kept.now.clone();
+        let mut of_kind = None;
+        let kind = place.filter(|place| is_type(place));
+        if kind.is_some() || now.gives.is_some() {
+            let kinds = Kinds::all(caller)?;
+            now.properties = kinds.of_place(place, &now.properties);
+            of_kind = kind.map(|kind| kinds.pages(kind));
+        }
         if now.views.is_empty() {
             let repeats = |pages: &BTreeMap<Key, Line>| {
-                let below = pages.iter().filter(|(key, _)| is_below(key, place));
+                let below = pages.iter().filter(|(key, line)| is_row(key, line, place, of_kind.as_ref()));
                 repeats(&below.map(|(key, line)| row(key, line)).collect::<Vec<_>>())
             };
             let plain = plain(look_at_pages(caller, repeats)?);
@@ -113,7 +123,7 @@ impl Viewed {
             view = without(&view, &gone);
             gone.clear();
         }
-        Ok(Self { kept, now, view, gone })
+        Ok(Self { kept, now, view, gone, of_kind })
     }
 
     /// The ids of the properties that the order needs, and of all that decide something.
@@ -133,6 +143,12 @@ impl Viewed {
         self.view.only.iter().for_each(|only| asks(only, &mut all));
         (order, all)
     }
+}
+
+/// Whether this page is a row of the collection. The page of a part only shows the others.
+fn is_row(key: &Key, line: &Line, place: Option<&Key>, of_kind: Option<&BTreeSet<Key>>) -> bool {
+    let is_here = of_kind.map_or_else(|| is_below(key, place), |pages| pages.contains(key));
+    is_here && line.whole.is_none()
 }
 
 fn is_below(key: &Key, place: Option<&Key>) -> bool {
@@ -412,7 +428,7 @@ pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, R
 pub(crate) fn part(caller: &Caller, ask: &AskRows) -> Result<Part<Rows>, Refused> {
     let place = ask.place.as_ref();
     let viewed = Viewed::of(caller, place, (ask.view.as_ref(), None), ask.kinds.as_ref(), ask.without)?;
-    has_all(caller, ask, &viewed.kept.now.properties)?;
+    has_all(caller, ask, &viewed)?;
     let (words, month) = (&*ask.words, ask.month.as_deref());
     let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
     in_parts(caller, &viewed, wanted, ask.cursor.as_deref())
@@ -460,7 +476,7 @@ fn in_parts(
 
 /// Refuses a view in words that asks for a property that no page has and nobody described. It would only look like an
 /// answer.
-fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<(), Refused> {
+fn has_all(caller: &Caller, ask: &AskRows, viewed: &Viewed) -> Result<(), Refused> {
     let view = ask.view.as_ref().filter(|view| view.get("id").is_none());
     let view = view.map(View::deserialize).transpose();
     let view = view.map_err(|error| misread("this is no view", &error.to_string()))?;
@@ -476,11 +492,13 @@ fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<()
         words.extend(hide);
     }
     look_at_pages(caller, |pages| {
-        let below = || pages.iter().filter(|(key, _)| is_below(key, ask.place.as_ref()));
+        let below = || {
+            pages.iter().filter(|(key, line)| is_row(key, line, ask.place.as_ref(), viewed.of_kind.as_ref()))
+        };
         if below().next().is_none() {
             return Ok(());
         }
-        let used = properties.iter().filter(|one| !one.removed);
+        let used = viewed.now.properties.iter().filter(|one| !one.removed);
         let mut known: BTreeSet<&str> =
             used.flat_map(|one| one.was.iter().chain([&one.field])).map(String::as_str).collect();
         known.extend(below().flat_map(|(_, line)| &line.fields).map(|field| &*field.name));
@@ -490,14 +508,17 @@ fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<()
 }
 
 fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arranged, Refused> {
-    let Viewed { kept, now, view, gone } = viewed;
+    let Viewed { kept, now, view, gone, .. } = viewed;
     let last = if let From::Last(last) = wanted.from { Some(last) } else { None };
     let gone = if gone.is_empty() { Vec::new() } else { told_gone(caller, wanted.place, gone)? };
     let (order, used) = viewed.used();
     let Having { known, keys: having, searched } = having(caller, wanted.words)?;
     let pages = &known.pages;
     {
-        let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| is_below(key, wanted.place)).collect();
+        let all: Vec<(&Key, &Line)> = pages
+            .iter()
+            .filter(|(key, line)| is_row(key, line, wanted.place, viewed.of_kind.as_ref()))
+            .collect();
         let rows: Vec<PageRow<'_>> = all.iter().map(|(key, line)| row(key, line)).collect();
         let mut seen = seen(&rows, &now.properties);
         for one in &mut seen {
@@ -773,11 +794,20 @@ fn in_line(held: &FieldValue) -> String {
 }
 
 /// The properties of a page in the editor, by the words of the page, with what the place says of them.
-pub(crate) fn on_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Vec<OnPage>, Refused> {
-    if own.is_empty() {
+pub(crate) fn on_page(
+    caller: &Caller,
+    page: &Key,
+    own: &[Field],
+    of: Option<&OfPage>,
+) -> Result<Vec<OnPage>, Refused> {
+    let kind = of.and_then(|of| of.kind.as_ref()).map(|has| &has.kind.at);
+    if own.is_empty() && kind.is_none() {
         return Ok(Vec::new());
     }
-    let properties = above(caller, page)?;
+    let properties = match of {
+        Some(of) => of.kinds.of_page(page, kind),
+        None => above(caller, page)?,
+    };
     let place = page.as_str().rsplit_once('/').map(|(place, _)| Key::parse(place)).transpose();
     let place = place.map_err(|error| Refused::invalid(error.to_string()))?;
     let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
@@ -799,15 +829,44 @@ pub(crate) fn on_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Vec<
             choice: seen.iter().any(is_choice),
             unfit: false,
             both: Vec::new(),
+            has: None,
+            fits: None,
+            missing: false,
+            by: None,
+            at: None,
+            waits: None,
         };
         let Some(property) = meant(&properties, &field.name) else { return told_field };
         told_field.held = told(&by_now(property, &field.held));
         told_field.called = Some(property.called().to_owned()).filter(|called| *called != field.name);
         told_field.unfit = is_unfit(property, &field.held);
+        told_field.has = of.map(|of| of.kinds.thing_of_page(kind, property));
+        told_field.fits = of.and_then(|of| of.kinds.unfit(page, property, &field.held));
+        told_field.unfit |= told_field.fits.is_some();
         told_field.both = others(property, own, &field.name).into_iter().map(str::to_owned).collect();
         told_field
     };
-    Ok(own.iter().map(told_field).collect())
+    let mut all: Vec<OnPage> = own.iter().map(told_field).collect();
+    let Some((of, kind)) = of.zip(kind) else { return Ok(all) };
+    let is_there = |property: &Property| own.iter().any(|field| property.has(&field.name));
+    // What Factkeep needs of a task or a mandate does not stand in the text.
+    let is_missing = |one: &&Property| !one.removed && !is_there(one) && !of.kinds.is_locked(kind, &one.id);
+    let of_kind = of.kinds.properties(kind);
+    all.extend(of_kind.iter().filter(is_missing).map(|property| OnPage {
+        name: property.field.clone(),
+        called: Some(property.called().to_owned()).filter(|called| *called != property.field),
+        held: PropertyValue::Nothing(()),
+        choice: matches!(property.kind, Some(FieldKind::Choice | FieldKind::Many | FieldKind::Status)),
+        unfit: false,
+        both: Vec::new(),
+        has: Some(of.kinds.thing_of_page(Some(kind), property)),
+        fits: None,
+        missing: true,
+        by: None,
+        at: None,
+        waits: None,
+    }));
+    Ok(all)
 }
 
 /// What a property holds.
@@ -892,6 +951,9 @@ pub(crate) struct SetField {
     pub(crate) was: Value,
     #[serde(default)]
     pub(crate) now: Value,
+    /// From what the value comes, in the words of whoever writes it.
+    #[serde(default)]
+    pub(crate) from: Option<String>,
 }
 
 /// Puts another value in one property. Every other byte of the page stays.
@@ -909,7 +971,7 @@ pub(crate) struct Put {
 
 pub(crate) fn put_field(
     caller: &Caller,
-    SetField { key, name, place, was, now }: &SetField,
+    SetField { key, name, place, was, now, from }: &SetField,
 ) -> Result<Put, Refused> {
     may_write(&caller.who)?;
     may_change(caller, key)?;
@@ -924,10 +986,11 @@ pub(crate) fn put_field(
         }
         _ => return Err(Refused::invalid("`now` is nothing, one text, or a list of texts")),
     };
-    let properties = match place {
-        Some(place) => kept(caller, Some(place))?.now.properties,
-        None => above(caller, key)?,
-    };
+    let from = from.as_ref().map(|words| Recipe::Formula { words: words.trim().to_owned() });
+    if from.is_some() && is_today(key) {
+        return Err(Refused::invalid("your Today keeps no sources: leave `from` out"));
+    }
+    let properties = meant_there(caller, key, place.as_ref())?;
     let undescribed = Property::by_word(name);
     let property = meant(&properties, name).unwrap_or(&undescribed);
     for _ in 0..TRIES {
@@ -950,7 +1013,7 @@ pub(crate) fn put_field(
                 return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": stands})));
             }
             artifact.body = Body::Markdown(new.clone());
-            version = write(caller, key, version, &artifact)?;
+            version = write_from(caller, key, version, &artifact, from.as_ref())?;
             stored = &new;
         } else if version.is_none() {
             return Err(not_begun());
@@ -961,6 +1024,32 @@ pub(crate) fn put_field(
         }
     }
     Err(Refused::busy("many people change this page at this moment: try it again"))
+}
+
+/// What the words of a page mean, as a place shows it or as the page itself does.
+pub(crate) fn meant_there(caller: &Caller, key: &Key, place: Option<&Key>) -> Result<Vec<Property>, Refused> {
+    let stored = place.map(|place| kept(caller, Some(place))).transpose()?.map(|kept| kept.now);
+    // Without the lists nobody can say its kind, and the value is written all the same.
+    if if_known(caller).is_none() {
+        return stored.map_or_else(|| above(caller, key), |now| Ok(now.properties));
+    }
+    let kinds = Kinds::for_change(caller, key, place)?;
+    if let Some(now) = stored {
+        return Ok(kinds.of_place(place, &now.properties));
+    }
+    let own = kinds.line(key).map(|line| line.fields.clone()).unwrap_or_default();
+    let kind = kinds.kind(key, &own).map(|has| has.kind.at);
+    Ok(kinds.of_page(key, kind.as_ref()))
+}
+
+/// The same for a page that says this, which it may not say yet.
+pub(crate) fn meant_with(caller: &Caller, key: &Key, own: &[Field]) -> Result<Vec<Property>, Refused> {
+    if if_known(caller).is_none() {
+        return above(caller, key);
+    }
+    let kinds = Kinds::for_change(caller, key, None)?;
+    let kind = kinds.kind(key, own).map(|has| has.kind.at);
+    Ok(kinds.of_page(key, kind.as_ref()))
 }
 
 /// The values of a page under the words of now, and under its own.
