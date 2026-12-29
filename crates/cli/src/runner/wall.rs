@@ -1,8 +1,8 @@
 //! The wall around one agent, its proxy, and the end of all that stands behind it.
 //!
-//! macOS holds the wall: `sandbox-exec` puts it up, and nothing that was started behind it can leave it. The proxy is an
-//! ordinary program of this computer, on the one port that the wall leaves open. Both end with the runner, because the
-//! input of the proxy ends then, and it ends the rest.
+//! macOS holds the wall: `sandbox-exec` puts it up, and nothing that was started behind it can leave it. The proxy stands
+//! behind another one, on the one port that the wall of the agent leaves open. If the runner is killed, the proxy ends
+//! with its input, and a third program, the keeper, ends what is left of the agent. Nobody can speak to the keeper.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -20,6 +20,7 @@ use crate::settings;
 const WALL: &str = "/usr/bin/sandbox-exec";
 const ASKS: &str = "/usr/bin/osascript";
 const PROFILE: &str = include_str!("wall.sb");
+const PROXY_PROFILE: &str = include_str!("proxy.sb");
 const BEHIND: &str = include_str!("behind.js");
 /// Where the programs of the system and of Homebrew lie.
 const PATH: &str = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
@@ -81,6 +82,7 @@ pub struct Walled {
     mark: PathBuf,
     folder: PathBuf,
     proxy: Child,
+    keeper: Child,
     pub agent: Child,
     /// Where the proxy answers this agent, with its secret word.
     pub door: String,
@@ -361,15 +363,14 @@ impl Walled {
         let plan = proxy::Plan {
             place: place.state(),
             secret: secret.clone(),
-            wall: Some((folder.clone(), mark.clone())),
+            beside: folder.clone(),
             ..plan.clone()
         };
-        let own = std::env::current_exe().map_err(lost)?;
-        let mut command = Command::new(own);
-        command.args(["runner", "proxy"]).env_clear();
-        apart(&mut command);
-        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut proxy = command.spawn().map_err(|error| format!("the proxy did not start: {error}"))?;
+        let own = std::env::current_exe().and_then(|own| own.canonicalize()).map_err(lost)?;
+        let state = folder.join("state");
+        let mut proxy = proxy_behind(&own, &state, &plan)?
+            .spawn()
+            .map_err(|error| format!("the proxy did not start: {error}"))?;
         let at = match is_ready(&mut proxy, &plan) {
             Ok(at) => at,
             Err(why) => {
@@ -379,18 +380,27 @@ impl Walled {
                 return Err(why);
             }
         };
-        let mut command = walled(place, &folder, &mark, at, &secret, inner, also);
-        let agent = match command.spawn() {
-            Ok(agent) => agent,
-            Err(error) => {
+        // The keeper is there before the agent is, so nothing is ever left alone.
+        let begun = keeper(&own, &folder, &mark).and_then(|mut keeper| {
+            let agent = walled(place, &folder, &mark, at, &secret, inner, also).spawn();
+            let agent = agent.map_err(|error| {
+                keeper.kill().ok();
+                keeper.wait().ok();
+                format!("`{WALL}` cannot be started: {error}")
+            })?;
+            Ok((keeper, agent))
+        });
+        let (keeper, agent) = match begun {
+            Ok(both) => both,
+            Err(why) => {
                 proxy.kill().ok();
                 proxy.wait().ok();
                 std::fs::remove_file(&mark).ok();
-                return Err(format!("`{WALL}` cannot be started: {error}"));
+                return Err(why);
             }
         };
         let door = format!("http://{at}/{secret}");
-        let mut walled = Self { mark, folder, proxy, agent, door };
+        let mut walled = Self { mark, folder, proxy, keeper, agent, door };
         walled.is_known()?;
         Ok(walled)
     }
@@ -416,6 +426,72 @@ impl Walled {
         let (folder, mark) = (self.folder.clone(), self.mark.clone());
         Watch { folder, mark, outside: BTreeSet::new(), inside: BTreeSet::new() }
     }
+}
+
+/// The proxy with its own wall around it.
+fn proxy_behind(own: &Path, state: &Path, plan: &proxy::Plan) -> Result<Command, String> {
+    let mut command = in_proxy_wall(own, state, &[port_of(&plan.model)?, port_of(&plan.facts)?]);
+    command.args(["runner", "proxy"]).env_clear();
+    apart(&mut command);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    Ok(command)
+}
+
+/// This one program behind the wall of a proxy, with this one folder and these ports.
+fn in_proxy_wall(own: &Path, state: &Path, ports: &[String]) -> Command {
+    let mut command = Command::new(WALL);
+    for (name, value) in [("SELF", own), ("STATE", state)] {
+        let mut word = std::ffi::OsString::from(format!("{name}="));
+        word.push(value);
+        command.arg("-D").arg(word);
+    }
+    command.args(["-p", &PROXY_PROFILE.replace(";PORTS", &ports.join(" "))]).arg(own);
+    command
+}
+
+/// The port of this address, as a rule of a wall. macOS knows only this computer and every computer.
+fn port_of(address: &str) -> Result<String, String> {
+    let wrong = || format!("`{address}` is no address that a proxy can call");
+    let (scheme, rest) = address.split_once("://").ok_or_else(wrong)?;
+    let host = rest.split('/').next().unwrap_or_default();
+    // An address of the newest kind has colons too, but within its brackets.
+    let (name, port) = match host.rsplit_once(':').filter(|(_, port)| !port.ends_with(']')) {
+        Some((name, port)) => (name, port.parse::<u16>().map_err(|_| wrong())?),
+        None => (host, if scheme == "https" { 443 } else { 80 }),
+    };
+    let to = if matches!(name, "localhost" | "127.0.0.1" | "[::1]") { "localhost" } else { "*" };
+    Ok(format!("(remote tcp \"{to}:{port}\")"))
+}
+
+/// Starts the program that ends what is left of an agent when its runner is gone.
+fn keeper(own: &Path, folder: &Path, mark: &Path) -> Result<Child, String> {
+    let lost = |error: std::io::Error| format!("the keeper of the agent did not start: {error}");
+    let mut command = Command::new(own);
+    command.args(["runner", "keeper"]).stdout(Stdio::null()).stderr(Stdio::null());
+    apart(&mut command);
+    let mut keeper = command.stdin(Stdio::piped()).spawn().map_err(lost)?;
+    let mut line = serde_json::to_vec(&(folder, mark)).map_err(|error| error.to_string())?;
+    line.push(b'\n');
+    if let Some(into) = &mut keeper.stdin {
+        into.write_all(&line).map_err(lost)?;
+    }
+    Ok(keeper)
+}
+
+/// Waits until the runner is gone, ends what is left behind the wall that it was told, and gives the code that the program
+/// ends with.
+pub fn keep() -> i32 {
+    let mut runner = BufReader::new(std::io::stdin());
+    let mut line = String::new();
+    let told = runner.read_line(&mut line).ok();
+    let Some((folder, mark)) = told.and_then(|_| serde_json::from_str::<(PathBuf, PathBuf)>(&line).ok())
+    else {
+        eprintln!("only `factkeep runner` starts this");
+        return 1;
+    };
+    std::io::copy(&mut runner, &mut std::io::sink()).ok();
+    // The runner takes the mark away when it has done this itself.
+    i32::from(mark.exists() && end_behind(&folder, &[mark]).is_err())
 }
 
 /// The program with its wall around it, and with nothing of the environment of the runner.
@@ -508,12 +584,17 @@ fn is_ready(proxy: &mut Child, plan: &proxy::Plan) -> Result<SocketAddr, String>
 
 impl Drop for Walled {
     fn drop(&mut self) {
-        // What this runner started, and then whatever left it.
-        end_started(&mut self.agent);
-        let gone = end_behind(&self.folder, std::slice::from_ref(&self.mark));
-        // Its input ends with it, and then it would look once more.
+        // First its only way out. What is missed after that has no model, no login and no network.
         self.proxy.kill().ok();
         self.proxy.wait().ok();
+        // Then what this runner started, and whatever left it.
+        end_started(&mut self.agent);
+        let gone = end_behind(&self.folder, std::slice::from_ref(&self.mark));
+        // Its input ends now. If something is left, it tries once more.
+        drop(self.keeper.stdin.take());
+        if gone.is_ok() {
+            self.keeper.wait().ok();
+        }
         // Nobody hears that a Stop is done before [`clear`] did what failed here.
         if let Err(why) = gone {
             eprintln!("A program of an agent could not be ended, and may still work: {why}");
@@ -558,6 +639,49 @@ mod tests {
         for wrong in ["", "undefined", "behind seven"] {
             assert!(named(wrong).unwrap_err().contains("does not say"), "{wrong}");
         }
+    }
+
+    /// Scenario: agent-wall: A fault in the proxy
+    #[test]
+    fn the_proxy_may_call_only_the_ports_that_it_needs() {
+        for (address, rule) in [
+            ("https://api.example/anthropic", "*:443"),
+            ("https://api.example:8443/anthropic", "*:8443"),
+            ("http://127.0.0.1:7700", "localhost:7700"),
+            ("http://localhost/x:9", "localhost:80"),
+            ("http://[::1]:7700/a", "localhost:7700"),
+            ("https://[2001:db8::1]", "*:443"),
+        ] {
+            assert_eq!(port_of(address), Ok(format!("(remote tcp \"{rule}\")")), "{address}");
+        }
+        for wrong in ["api.example", "http://localhost:x\") (allow default", "http://a:99999"] {
+            assert!(port_of(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    /// Scenario: agent-wall: A fault in the proxy
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_fault_in_the_proxy_gets_no_file_and_no_program() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = place.path().canonicalize().unwrap();
+        let state = folder.join("state");
+        std::fs::create_dir(&state).unwrap();
+        for file in [state.join("mine"), folder.join("beside")] {
+            std::fs::write(file, "invented").unwrap();
+        }
+        // An ordinary program takes the place of the proxy, as one that somebody took over.
+        let does = |program: &str, words: &[&str]| {
+            let mut command = in_proxy_wall(Path::new(program), &state, &[]);
+            command.args(words).stdin(Stdio::null()).output().unwrap().status.success()
+        };
+        let at = |path: PathBuf| path.display().to_string();
+        assert!(does("/bin/cat", &[&at(state.join("mine"))]), "its own folder must be open");
+        assert!(!does("/bin/cat", &[&at(folder.join("beside"))]));
+        assert!(!does("/bin/ls", &[&at(folder.clone())]));
+        assert!(does("/usr/bin/touch", &[&at(state.join("new"))]));
+        assert!(!does("/usr/bin/touch", &[&at(folder.join("new"))]));
+        assert!(!does("/usr/bin/env", &["/usr/bin/true"]), "it started a program");
     }
 
     /// Scenario: agent-wall: The number of a program is given again

@@ -292,6 +292,9 @@ Examples:
     /// Stands between an agent behind its wall and everything else
     #[command(hide = true)]
     Proxy,
+    /// Ends what is left of an agent when its runner is gone
+    #[command(hide = true)]
+    Keeper,
     /// Tries to get out of a wall
     #[command(hide = true)]
     Probe,

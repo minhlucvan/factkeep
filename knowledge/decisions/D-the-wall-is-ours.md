@@ -36,7 +36,7 @@ Containers were built first, and the owner found Docker and OrbStack too costly 
 - The agent runs as the person. One hole in the core of macOS is enough to get out.
 - Memory and the number of programs are looked at from outside, so an agent can be over a limit for a moment. Nothing holds the processors.
 - The agent cannot open a port of its own, so it cannot try a web page that it built.
-- The proxy is an ordinary program of the person. Others on the computer can reach its port, so it asks for a secret word.
+- Others on the computer can reach the port of the proxy, so it asks for a secret word. It stands behind a wall of its own, so a fault in it does not have the rights of the person.
 - Apple calls `sandbox-exec` deprecated, and does not document how to ask which programs stand behind a wall.
 
 ## What would reverse it

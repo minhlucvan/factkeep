@@ -15,7 +15,7 @@ mod session;
 mod shift;
 mod staff;
 pub mod trial;
-mod wall;
+pub mod wall;
 pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,7 +66,7 @@ pub fn run(
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
-        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Probe) => {
+        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Keeper | RunnerCommand::Probe) => {
             Err(Problem::new("usage", "only `factkeep runner` starts this"))
         }
         None => Runner { office: &desktop.office_of_runner()?, file: &file, desktop }.go_on(once),

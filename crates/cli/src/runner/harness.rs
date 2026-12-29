@@ -188,7 +188,7 @@ impl Harnessed {
                 // These three are new at each start.
                 place: PathBuf::new(),
                 secret: String::new(),
-                wall: None,
+                beside: PathBuf::new(),
                 hosts: start.hosts.clone(),
                 is_near: model_at.starts_with("http://"),
                 model: model_at.clone(),

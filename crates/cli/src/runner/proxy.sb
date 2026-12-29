@@ -1,0 +1,27 @@
+(version 1)
+(deny default)
+; The wall around the proxy of an agent. The proxy holds the keys and reads what the agent sends, so a fault in it must not
+; have the rights of the person. It starts no program, and reads and writes nothing but its own folder.
+(allow process-exec (literal (param "SELF")))
+(allow file-read* file-map-executable
+  (literal (param "SELF")) (subpath "/usr/lib") (subpath "/System/Library") (subpath "/System/Cryptexes")
+  (subpath "/System/Volumes/Preboot/Cryptexes") (subpath "/private/var/db/dyld"))
+(allow file-read*
+  (literal "/") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (literal "/private/etc/hosts")
+  (literal "/private/etc/resolv.conf") (literal "/private/var/run/resolv.conf") (literal "/private/etc/services")
+  (literal "/private/etc/protocols") (literal "/private/etc/localtime"))
+(allow file-read-metadata
+  (literal "/etc") (literal "/var") (path-ancestors (param "SELF")) (path-ancestors (param "STATE")))
+; The log of the calls and the count of the day.
+(allow file-read* file-write* (subpath (param "STATE")))
+(deny file-write-setugid)
+(allow sysctl-read)
+; macOS says whether a certificate is good.
+(allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent"))
+; The names of the internet, the port of every allowed host, and those of the model and of Factkeep.
+(allow system-socket (socket-domain AF_INET) (socket-domain AF_INET6))
+(allow network-outbound (literal "/private/var/run/mDNSResponder") (remote tcp "*:443")
+  ;PORTS
+  )
+; Its agent calls it, on this computer only.
+(allow network-bind network-inbound (local tcp "localhost:*"))

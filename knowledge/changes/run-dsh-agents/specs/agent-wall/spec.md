@@ -69,6 +69,11 @@ The agent SHALL reach the network only through the proxy of the runner, on one p
 - **WHEN** a program on the same computer calls the proxy without its secret word, or with that of another agent
 - **THEN** the proxy refuses, and nothing reaches the model or Factkeep
 
+#### Scenario: A fault in the proxy
+- **GIVEN** the proxy behind a wall of its own
+- **WHEN** something makes it look for the files of the person, start a program, or call another port than those of the allowed hosts, the model and Factkeep
+- **THEN** macOS refuses, and a proxy without that wall does not begin to answer
+
 #### Scenario: A name leads to a local address
 - **GIVEN** an allowed name that now leads to an address of the local network
 - **WHEN** the agent asks for it
@@ -159,12 +164,17 @@ The runner SHALL look about once a second at the memory and the number of progra
 - **THEN** no agent starts, and the runner says what is missing
 
 ### Requirement: The end takes everything along
-When a session ends, for a Stop or by itself, the runner SHALL end all that stands behind the wall of this agent, also what left its group. Right before each signal it MUST make sure that this is still the same program behind the same wall. It MUST NOT end anything else, and a Stop counts as done only when nothing is left.
+When a session ends, for a Stop or by itself, the runner SHALL first close the proxy, and then end all that stands behind the wall of this agent, also what left its group. Right before each signal it MUST make sure that this is still the same program behind the same wall. It MUST NOT end anything else, and a Stop counts as done only when nothing is found there any more. If the runner is killed, another program of ours SHALL do the same.
 
 #### Scenario: Children that left
 - **GIVEN** an agent that started a program with a session of its own, without its parent and with an empty environment
 - **WHEN** its session ends
 - **THEN** that program is gone too, and a program of another agent goes on
+
+#### Scenario: One that was missed
+- **GIVEN** a program of the agent that goes on although its session ended
+- **WHEN** it calls the model, Factkeep or an allowed host
+- **THEN** nobody answers, because the proxy ended first, and the page says that the agent has not stopped yet
 
 #### Scenario: The number of a program is given again
 - **GIVEN** a program of the agent that ended after it was found

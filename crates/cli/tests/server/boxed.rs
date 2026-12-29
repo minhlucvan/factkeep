@@ -526,6 +526,28 @@ fn the_walls_can_be_tried() {
     assert!(world.lines("seen").is_empty() && world.model.try_iter().count() == 0);
 }
 
+/// Scenario: agent-wall: A fault in the proxy
+#[test]
+fn a_proxy_without_its_own_wall_answers_nobody() {
+    let place = tempfile::tempdir().unwrap();
+    let plan = json!({
+        "place": place.path(), "secret": "word", "beside": place.path(), "hosts": [], "model": "https://model.example",
+        "model_name": "small", "is_near": false, "model_key": MODEL_KEY, "facts": "https://facts.example",
+        "login": "invented-login", "instance": "one", "limit": 1000
+    });
+    let mut proxy = Command::new(env!("CARGO_BIN_EXE_factkeep"))
+        .args(["runner", "proxy"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(proxy.stdin.take().unwrap(), "{plan}").unwrap();
+    let output = proxy.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty() && err(&output).contains("does not hold"), "{}", err(&output));
+}
+
 /// The folder of Python and its program, by their real places. The wall goes by those.
 fn python() -> &'static (String, String) {
     static FOUND: OnceLock<(String, String)> = OnceLock::new();

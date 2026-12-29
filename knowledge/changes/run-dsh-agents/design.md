@@ -26,7 +26,8 @@ What the trial found stands in [verification](verification.md).
 
 - **The server starts nothing.** It keeps messages and tasks and passes on the live work.
 - **The runner** claims, starts, stops and asks the server for news with the waiting call that we have.
-- **The proxy** is `factkeep` itself, as a second program outside of the wall. It listens on one port of this computer, the only one that the wall lets the agent reach, and answers only to the secret word of this start.
+- **The proxy** is `factkeep` itself, as a second program outside of the wall. It listens on one port of this computer, the only one that the wall lets the agent reach, and answers only to the secret word of this start. It stands behind a wall of its own, which leaves it its folder for the log and the count, and the ports of the allowed hosts, the model and Factkeep.
+- **The keeper** is a third small program of ours that nobody can speak to. If the runner is killed, it ends what is left behind the wall of the agent. The proxy cannot do that, because its own wall lets it start nothing.
 - **The wall** is `sandbox-exec` of macOS with a profile of ours. The trial and the first version used containers. The owner decided on 29 December 2026 to drop Docker: see [D-the-wall-is-ours](../../decisions/D-the-wall-is-ours.md).
 
 ## How we speak with dsh

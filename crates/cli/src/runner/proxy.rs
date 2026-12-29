@@ -22,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::addresses::is_public;
-use super::wall;
 
 /// Where the agent finds the model and Factkeep.
 const MODEL: &str = "/model/v1/messages";
@@ -70,8 +69,8 @@ pub struct Plan {
     pub place: PathBuf,
     /// The word without which it answers nobody. Others on this computer reach its port too.
     pub secret: String,
-    /// The folder of the agent and the mark of its wall. When the input ends, all behind it is ended.
-    pub wall: Option<(PathBuf, PathBuf)>,
+    /// A folder that the wall around this proxy keeps it out of. If it can look into it, there is no wall.
+    pub beside: PathBuf,
     pub hosts: Vec<String>,
     /// Where the model is.
     pub model: String,
@@ -96,7 +95,10 @@ pub fn stand() -> i32 {
         eprintln!("only `factkeep runner` starts this");
         return 1;
     };
-    let wall = plan.wall.clone();
+    if std::fs::read_dir(&plan.beside).is_ok() {
+        eprintln!("the wall around it does not hold");
+        return 1;
+    }
     let begun = open(plan).and_then(|(listener, door)| {
         let at = listener.local_addr().map_err(|error| error.to_string())?;
         println!("{READY}{at}");
@@ -108,11 +110,6 @@ pub fn stand() -> i32 {
         return 1;
     }
     io::copy(&mut runner, &mut io::sink()).ok();
-    if let Some((folder, mark)) = wall.filter(|(_, mark)| mark.exists())
-        && let Err(why) = wall::end_behind(&folder, &[mark])
-    {
-        eprintln!("a program of the agent may still work: {why}");
-    }
     0
 }
 

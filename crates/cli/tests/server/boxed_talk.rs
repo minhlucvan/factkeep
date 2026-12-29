@@ -359,6 +359,7 @@ fn stop_holds_for_a_question_to_a_tool() {
 }
 
 /// Scenario: agent-sessions: Stop is not proven
+/// Scenario: agent-wall: One that was missed
 #[test]
 fn a_stop_is_done_only_when_nothing_is_left() {
     let world = with_page("pass");
@@ -371,6 +372,10 @@ fn a_stop_is_done_only_when_nothing_is_left() {
     write(&world, &json!({"off": {}}));
     let (ran, _) = world.run();
     assert!(ran.to_string().contains("cannot be read"), "{ran}");
+    // What was missed would find nobody at the door that it knew.
+    let new = world.seen("new");
+    let door = new["mcpServers"][0]["url"].as_str().unwrap().split('/').nth(2).unwrap().to_owned();
+    assert!(std::net::TcpStream::connect(door).is_err(), "its proxy still answers");
     assert_eq!(talk(&world)["halted"]["arrived"], false, "nobody knows that it has stopped");
     fs::set_permissions(&left, fs::Permissions::from_mode(0o700)).unwrap();
     world.run();

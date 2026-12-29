@@ -19,7 +19,7 @@ use crate::page::page;
 use crate::problem::Problem;
 use crate::review::{Review, review};
 use crate::runner::guard::guard;
-use crate::runner::{proxy, walls};
+use crate::runner::{proxy, wall, walls};
 use crate::settings::Agents;
 use crate::setup::setup;
 use crate::start::{learn_tools, start};
@@ -33,6 +33,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         match inner {
             RunnerCommand::Guard => std::process::exit(guard()),
             RunnerCommand::Proxy => std::process::exit(proxy::stand()),
+            RunnerCommand::Keeper => std::process::exit(wall::keep()),
             RunnerCommand::Probe => std::process::exit(walls::probe()),
             RunnerCommand::Allow { .. } | RunnerCommand::Check | RunnerCommand::On { .. } => {}
         }

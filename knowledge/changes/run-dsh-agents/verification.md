@@ -304,3 +304,19 @@ For these runs `docs/openapi.json` and the built app were made anew, and then pu
 - **The one that failed** is `holds::a_yes_covers_what_moved_below_as_it_was_shown`. It asked for a space that does not exist. Work has mended it in ddef337f or before, and that is joined now.
 
 **Not run:** server and cli after the last join (2b889f19), which brings a change in `crates/server/src/holds.rs`. There were 9 GB free, too few to build. In that state only the 14 checks, the types and the web tests ran.
+
+## The wall of macOS in place of containers
+
+Written on 29 December 2026, after the owner dropped Docker. **The runner is not compiled in this state.** What the sections above say of containers was true for the version before.
+
+**The profile of the wall was tried by hand** on macOS 27.0.1, with a script and not yet by the runner: each try to get out succeeded without the wall where it could be tried there, and was refused behind it. Four tries (an Apple event, opening an app, a job for `launchctl`, a wider sandbox) were made only behind it, and refused. Seven of seven programs that an agent started were found from outside, two of them had left its group.
+
+**The wall of the proxy was tried by hand** with `Forward`, the code that calls the model. Behind it a call over TLS to `example.com` came back with 200, a certificate that is not good was refused, it listened and was called, and it wrote its folder. The home folder, a file beside its own, a shell, itself as a second program, port 80 on the internet and another port of the computer were refused. All of these were open without the wall.
+
+**Green:** contract, core, team, store-remote and the tests of the app.
+
+**Not run:**
+
+- Everything in `crates/cli` and its tests with the server. They wait for a place to build.
+- `dsh` itself behind the wall.
+- **Not proven:** that the runner ends programs that left the group of the agent, or that a killed runner left behind. The tests are `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed` and `stop_ends_the_work_and_gives_the_task_back`. They end programs that are found by their wall, and wait for the word of the owner. So these scenarios are not proven: "Children that left", "Stop", "Stop reaches what a command left behind", "The runner is killed".
