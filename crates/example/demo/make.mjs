@@ -135,7 +135,7 @@ async function report() {
   const key = 'handbook/weekly-report';
   await act(ME, 'steps.read', { key });
   await act(ME, 'steps.decide', { key, saw: 1, what: 'approve' });
-  const { tasks } = await act(ME, 'run.follow', { key, line: `Week ${week(0)}` });
+  const { tasks } = await act(ME, 'run.follow', { key, line: `Week ${week(0)}`, list: 'reports/in-the-making' });
   const does = async (agent, task, artifacts, note) => push(agent, artifacts, { held: (await act(agent, 'task.claim', { task })).held, done: true, note });
   await does('agents/reporter', tasks['step-1'], [{ key: `reports/week-${week(0)}`, artifact: page(`Week ${week(0)}`, REPORT) }], 'All twelve tests are in it.');
   await does('agents/stock', tasks['step-2'], [], 'Each number is the one of its page.');
@@ -216,7 +216,7 @@ async function check() {
       if (!one.page && !['agents', 'types', 'handbook', 'policies', 'mandates'].includes(one.key)) wrong.push(`${one.key} has no title of its own`);
       if (/\.\w{2,4}$|^[a-z0-9-]+$/.test(one.page?.title ?? '') && !one.key.startsWith('agents/')) wrong.push(`${one.key} is called like a file: ${one.page.title}`);
       // An agent and a mandate are files, and the app itself draws the page of a work.
-      if (one.page && !/^(agents|mandates|work-[^/]+)(\/|$)/.test(one.key)) {
+      if (one.page && !/^(agents|mandates|reports\/in-the-making\/[^/]+)(\/|$)/.test(one.key)) {
         const text = (await ask(ME, `/v1/page?key=${one.key}`)).text?.markdown ?? '';
         if (!text.replace(/^---\n[^]*?\n---\n/, '').trim()) wrong.push(`${one.key} is empty`);
       }

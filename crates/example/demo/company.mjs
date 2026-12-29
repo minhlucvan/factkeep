@@ -277,6 +277,7 @@ Ruta and Tobias went through the list. Nine photos are missing, and the printer 
 - What has no photo by the end of the month gets a drawing.
 `],
   ['reports', 'Reports', '---\nicon: sheet\ncolor: teal\n---\n\nOne page for each week in the beds. [The weekly report](handbook/weekly-report.md) says how it is made.\n'],
+  ['reports/in-the-making', 'Reports in the making', '---\nicon: list\ncolor: teal\n---\n\nWho is at which step of a report. The finished ones stand in [Reports](../reports.md).\n'],
   ['reports/{week -2}', 'Week {no -2}', `## What was done
 
 - The last carrots are out, and 14 kg are in sand.
@@ -349,7 +350,7 @@ export const VARIETIES = [
 
 /** What a kilo costs us, before and now. All but one move a little. */
 export const PRICES = [
-  ['Blue Lake', 38, 39], ['Cherokee Trail', 44, 43], ['Painted Lady', 41, 42], ['Kentish Blue', 29, 30], ['Telephone', 27, 27.5], ['Chioggia', 62, 88],
+  ['Blue Lake', 38, 39], ['Cherokee Trail', 44, 43], ['Painted Lady', 41, 42], ['Kentish Blue', 29, 30], ['Telephone', 27, 27.5], ['Chioggia', 50, 70],
 ];
 
 export const ORDER = ['projects/order-for-spring', 'Order for spring', `---
@@ -371,7 +372,8 @@ What we have to buy before the catalogue goes out.
 export const TASKS = [
   ['photos', 'Take the nine photos that are missing', 'In daylight, on the grey table. The list is in the notes of the meeting.', 'people/tobias', 6, 'in_work'],
   ['paper', 'Ask for the price of recycled paper', 'For 1,200 catalogues with 32 pages.', 'people/tobias', 3, 'done'],
-  ['order', 'Choose the order of the pages', 'What is sown first comes first.', 'people/ana', 10, 'to_do'],
+  ['order', 'Choose the order of the pages', 'What is sown first comes first.', 'people/ana', 2, 'to_do'],
+  ['printer', 'Tell the printer when we send the pages', 'They need three weeks, and one day more for recycled paper.', 'people/ana', 0, 'to_do'],
   ['prices', 'Check every price', 'Against the list of this year, and not of the last one.', 'people/ruta', 24, 'to_do'],
 ];
 
