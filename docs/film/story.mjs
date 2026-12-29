@@ -61,7 +61,7 @@ const next = async o => { if (await o.isThere('Next one')) await o.press('Next o
 
 /** `first` is the problem and `last` the relief. `needs` are the addresses that the program must have. */
 export const flows = [
-  { id: 'today', first: 'Three agents worked all night.', last: 'Your agents work.<br>You decide.', needs: ['/v1/today/one'],
+  { id: 'today', first: 'Three agents worked all night. Now what?', last: 'Your agents work.<br>You decide.', needs: ['/v1/today/one'],
     see: 'Today shows three changes by agents. Ana says yes to two. A number fell from 93 to 61, so she says no and why, and nothing waits any more.',
     before: async o => { await changes(o.world); await o.open('/today'); await o.see('3 things wait'); },
     beats: [
@@ -95,7 +95,7 @@ export const flows = [
         play: async o => { await o.w(1200); await o.still(); } },
     ] },
 
-  { id: 'stale', first: 'The order is approved. Then something changes.', last: 'It tells you<br>before a customer does.',
+  { id: 'stale', first: 'You approved it. Then a number changed.', last: 'The page<br>tells you itself.',
     see: 'The order for spring says that 340 g of Black Krim are enough, and Ana has approved it. At night the stock in her folder goes from 340 to 90. In the morning the order says itself that it is out of date.',
     before: async o => { await o.world.yes(FIRST); await order(o.world); await o.open('/pages/' + ORDERED); await o.see('340 g'); },
     beats: [
@@ -113,7 +113,7 @@ export const flows = [
         play: async o => { await o.w(500); await o.near({ css: '.old', has: 'Out of date' }, 1.3); await o.w(900); await o.still(); } },
     ] },
 
-  { id: 'kind', first: 'One wrong number spoils the list.', last: 'Your rules,<br>on every page.', needs: ['/v1/kinds'],
+  { id: 'kind', first: 'One typing error, and customers see it.', last: 'Your rules,<br>on every page.', needs: ['/v1/kinds'],
     see: 'Ana types a germination of 960. The page does not take it, because germination goes from 0 to 100. She types 96, and it is saved.',
     before: async o => { await kind(o.world); await o.open('/pages/' + FIRST); await o.see('Germination'); },
     beats: [

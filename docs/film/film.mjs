@@ -1,5 +1,5 @@
-// Plays the flows of story.mjs in the real program. For each it makes a GIF and a still beside it, or with --stills only one
-// picture of each beat. Each flow has a new company, so none needs another.
+// Plays the flows of story.mjs in the real program. For each it makes a GIF and a still beside it, or with --stills only
+// pictures: 0 the first line, then each beat, and 9 the last line. Each flow has a new company, so none needs another.
 //   node film.mjs --program FILE --example FILE --work FOLDER [--web WORKTREE] [--flow stale,kind] [--dark] [--practice]
 //                 [--stills] [--drawings FOLDER] [--to FOLDER]
 // SCRIPT.md has the stories. README.md says how to run it.
@@ -141,12 +141,14 @@ async function drawn({ words, drawing: { file, look } }, to) {
   await st('cap', words); await ev(top, `$('cap').lastElementChild.innerHTML='<b style="color:#b3261e">Drawing of the design.<br>Not the program yet.</b>'`); await W(400); await picture(to);
   made.closeAllConnections?.(); made.close();
 }
+const cardOf = last => last ? `<h1>${flow.last}</h1><p>Factkeep</p><small>${TRUE}</small>` : `<h1>${flow.first}</h1>`;
+async function cardStill(last) { await st('card', cardOf(last), true, true); await st('says', true); await W(500); await picture(`${pictures}/${id}-${last ? 9 : 0}.png`); await st('card', null, false, true); }
 let failed = false;
 try {
   if (!missing.length) await flow.before(o);
-  if (STILLS) await st('card', null, false, true);
+  if (STILLS) { await cardStill(false); await cardStill(true); }
   else {
-    await st('card', `<h1>${flow.first}</h1>`, true, true); await st('cap', flow.beats[0].words); await W(500);
+    await st('card', cardOf(false), true, true); await st('cap', flow.beats[0].words); await W(500);
     await send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
     await W(200); await st('says', true); await W(1700); await st('says', false); await W(200); await st('card', null, false); await W(200);
   }
@@ -164,7 +166,7 @@ try {
 } catch (e) { failed = true; left.push([id, left.length + 1, 'failed', e.message.split('\n')[0]]); log('FAILED', id, e.message.slice(0, 500)); await picture(`${pictures}/${id}-failed.png`).catch(() => { }); }
 if (wrong.length) log('errors in the page:', [...new Set(wrong)].slice(0, 5));
 if (STILLS || failed) { fs.writeFileSync(`${pictures}/${id}.json`, J(left)); process.exit(failed ? 1 : 0); }
-await st('card', `<h1>${flow.last}</h1><p>Factkeep</p><small>${TRUE}</small>`, true); await W(200); await st('says', true); await W(2200); await st('says', false); await W(300);
+await st('card', cardOf(true), true); await W(200); await st('says', true); await W(2200); await st('says', false); await W(300);
 const end = Date.now() / 1000; await send('Page.stopScreencast');
 
 const lost = t => cuts.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0), at = t => t - lost(t), start = at(frames[0][1]);
