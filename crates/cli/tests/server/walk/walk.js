@@ -2157,7 +2157,7 @@ async function attacks(step) {
     await click(/^Look at \d+ changes$/);
     await openAll();
     is(`nothing can act in what it covers: ${couldAct()[0]}`, !couldAct().length && !ran);
-    await click("Still right");
+    await click("Yes, take it");
     await until("an answer", () => told.length || !asked());
     await openAll();
     is(`nothing can act: ${couldAct()[0]}`, !couldAct().length && !ran);

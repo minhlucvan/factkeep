@@ -101,7 +101,7 @@ impl Tab {
         // What the menu has comes with the answer about the yes.
         self.until("document.querySelector('#under') !== null");
         for _ in 0..20 {
-            if self.run("[...document.querySelectorAll('.banner button')].some((it) => it.innerText === 'Yes, this is right')") == true {
+            if self.run("[...document.querySelectorAll('.asks button')].some((it) => it.innerText === 'Yes, take it')") == true {
                 return;
             }
             self.run("document.querySelector('#bar button[aria-label=More]').focus()");
@@ -109,7 +109,7 @@ impl Tab {
             self.until("document.querySelector('[role=menuitem]') !== null");
             if self.run("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.innerText.startsWith('Say yes to this page'))") == true {
                 self.presses("Say yes to this page");
-                self.sees("Yes, this is right");
+                self.sees("Yes, take it");
                 return;
             }
             self.browser.press(&["Escape"]);
@@ -432,17 +432,17 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     };
     said(&tab, "approve", 1);
     tab.opens("teas/green");
-    tab.sees("said yes, ");
+    tab.sees("Approved by Ana");
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong").replace("3.20", "9.90"));
-    tab.sees("Changed since");
+    tab.sees("approved it before that");
     has(&tab.browser.heard(), "note \"Look again\"");
     tab.presses("See the text");
-    tab.until("document.querySelector('.banner .diff').innerText.includes('Strong')");
-    let same = "document.querySelector('.banner .diff').innerText.includes('Keep it dry')";
+    tab.until("document.querySelector('.asks .diff').innerText.includes('Strong')");
+    let same = "document.querySelector('.asks .diff').innerText.includes('Keep it dry')";
     assert_eq!(tab.run(same), false, "only what changed stands there");
     tab.sees("was 3.20, changed");
     can_be_read(&mut tab);
-    tab.presses("No, something is wrong");
+    tab.presses("No");
     tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
     // Without a reason nobody can mend it.
     tab.presses("Say no");
@@ -460,11 +460,11 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     // Now a yes, to the version that stands there. Ben wrote it while the page was open, so it has to be read first.
     // Nobody asks for one after a no, so it is in the menu.
     tab.wants_to_say_yes();
-    assert_eq!(tab.run("[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Yes, this is right')?.disabled ?? true"), true);
+    assert_eq!(tab.run("[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'Yes, take it')?.disabled ?? true"), true);
     tab.presses("I read it");
-    tab.presses("Yes, this is right");
-    tab.sees("said yes, ");
-    assert_eq!(tab.run("document.querySelector('.banner')"), Value::Null);
+    tab.presses("Yes, take it");
+    tab.sees("Approved by Ana");
+    assert_eq!(tab.run("document.querySelector('.asks')"), Value::Null);
     // A comment is about the words that were chosen.
     tab.run(&format!(
         "(() => {{ const words = [...{TEXT}.children].find((it) => it.textContent.startsWith('Strong')).firstChild; getSelection().setBaseAndExtent(words, 0, words, 6); }})()"
@@ -499,11 +499,11 @@ fn an_older_version_and_a_page_in_the_trash_come_back() {
     tab.sees("Mild and light.");
     tab.run("history.back()");
     tab.until(&format!("{TEXT}?.innerText.includes('Strong')"));
-    tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.banner') !== null");
+    tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.old') !== null");
     tab.sees("This is how the page was then.");
     tab.sees("Mild and light.");
     assert_eq!(tab.run(TEXT), Value::Null, "nobody writes in the past");
-    tab.presses("Bring it back");
+    tab.presses("Bring this one back");
     tab.until(&format!("{TEXT}?.innerText.includes('Mild')"));
     // All of its parts are written anew, so the line between two of them is the usual one.
     let anew = PAGE.replace("---\n# ", "---\n\n# ");
@@ -632,12 +632,12 @@ fn without_the_editor_the_page_is_read_and_gets_its_yes() {
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#main [role=alert]') !== null");
     tab.sees("This page can only be read now.");
     tab.sees("Strong and light.");
-    tab.sees("Changed since");
+    tab.sees("approved it before that");
     assert_eq!(tab.run(TEXT), Value::Null);
     tab.presses("See the text");
     tab.sees("Mild");
-    tab.presses("Still right");
-    tab.sees("said yes, ");
+    tab.presses("Yes, take it");
+    tab.sees("Approved by Ana");
     tab.ends_clean();
 }
 
@@ -687,7 +687,7 @@ fn pictures_of_a_page() {
     all(
         &mut tab,
         "page-look-again",
-        "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'See the text')?.click()",
+        "[...document.querySelectorAll('.asks button')].find((it) => it.innerText === 'See the text')?.click()",
     );
 }
 

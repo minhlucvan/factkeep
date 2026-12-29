@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 
 import type { Called, Page as PageShown, Policy, Reviewed } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
-import { useDeciding, type Pen } from "../deciding.tsx";
+import { PenBox, useDeciding, type Pen } from "../deciding.tsx";
 import { calledOf, reviewOf } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { runWith } from "../words.ts";
 import { Above } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
-import { hasSeen, isRead, mayApprove, menuOfYes, passageOf, seenOf } from "./says.ts";
+import { useMadeIn, type OfWork } from "./of-work.tsx";
+import { hasSeen, isRead, mayApprove, menuOfYes, passageOf, seenOf, standsNow } from "./says.ts";
+import { State } from "./state.tsx";
 import { Said } from "./yes.tsx";
 
 /** Whether this page is a result that is still with its work. The yes to it is the signature of that work, or somebody
@@ -20,9 +22,11 @@ export const isResult = (key: string): boolean => key.startsWith("sys/drafts/") 
 const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
 
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
-type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; asks: number | undefined; touched: readonly string[]; does: Does };
+type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; of: OfWork | undefined; touched: readonly string[]; does: Does };
 
 export type Judged = {
+  /** Stands below the title: how the page stands, in one line. */
+  state: ReactNode;
   /** Stands above the text: what one has to know before one trusts it, and the yes if somebody has to say one. */
   above: ReactNode;
   /** Stands below the text: why somebody said no, and the comments. */
@@ -38,8 +42,9 @@ export type Judged = {
 };
 
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
-export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touched, does }: Own): Judged {
+export function useJudged({ page, policy, isBehind, writing, isPlain, of, touched, does }: Own): Judged {
   const space = useSpace();
+  const asks = of?.asks;
   const { key, version, approved } = page;
   const me = space.me.name;
   const isDraft = isResult(key) && asks !== version;
@@ -71,18 +76,25 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touc
     begin("comment", at && words ? { quote: words.quote } : {}, "/api/comment", { at: at ?? null }, "Your comment is saved.");
   };
   const isCurrent = !isBehind && isSaved;
+  const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
+  const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
+  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
+  const made = useMadeIn(page, of, review);
+  /** What a yes covers and the text does not show has to be seen first. */
+  const approveNow = () => (isReady && !covers.length && !review?.made ? void approve() : setWanted(version));
+  const state = <State page={page} stands={stands} me={me} decides={decides} onApprove={decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <Above
-      page={isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page}
+      page={asked}
       review={review}
       me={me}
       policy={policy}
-      called={called?.names}
+      note={pen?.what === "no" && <PenBox pageKey={key} pen={pen} />}
       covers={covers}
       decides={decides}
       isWanted={wanted === version}
       isCurrent={isCurrent}
-      isReady={isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead)}
+      isReady={isReady}
       isSeen={hasSeen(page, seen, me)}
       hasRead={hasRead}
       news={news?.version === version && news.since === read ? news : undefined}
@@ -104,7 +116,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touc
     else return false;
     return true;
   };
-  return { above, below, review, menu, onMenu, pen: isPlain ? undefined : pen, onComment: review && may ? comment : undefined };
+  return { state, above, below, review, menu, onMenu, pen: isPlain || pen?.what === "no" ? undefined : pen, onComment: review && may ? comment : undefined };
 }
 
 /** So much of what stands before the chosen words tells them apart from equal ones. */

@@ -1,0 +1,107 @@
+import type { ReactNode } from "react";
+
+import type { Page } from "../../client/shapes.ts";
+import { Small } from "../../design/small.tsx";
+import { LivesIn, stepOf } from "../folder/index.tsx";
+import { folderAddress } from "../questions.ts";
+import { isAgent, lastPart, mandateAddress, mandateName, nameOf } from "../words.ts";
+import { To, When } from "./parts.tsx";
+import type { Stands } from "./says.ts";
+
+type Own = {
+  page: Page;
+  stands: Stands;
+  me: string;
+  /** Whether this person decides here. */
+  decides: boolean;
+  /** Says yes to what stands there, or shows first what that covers. */
+  onApprove: (() => void) | undefined;
+  /** The work that the page came from. */
+  work?: { key: string; title: string } | undefined;
+  /** What people call these, by key. */
+  called?: Readonly<Record<string, string>> | undefined;
+};
+
+/** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
+ * its own below the line. */
+export function State({ page, stands, me, decides, onApprove, work, called = {} }: Own) {
+  const { by, from_file: file } = page;
+  const isOld = page.version !== page.newest;
+  return (
+    <div className="state">
+      {!isOld && <Standing {...{ page, stands, me, decides, called }} />}
+      {!isOld && !page.trashed && stands === "nothing" && page.version > 0 && onApprove && (
+        <button type="button" className="lk" onClick={onApprove}>
+          Approve
+        </button>
+      )}
+      {by.agent && isAgent(by.agent) && (
+        <span>
+          Written by <To to={`/${by.agent}`}>{nameOf(by.agent)}</To>
+        </span>
+      )}
+      {work && (
+        <span>
+          From <To to={folderAddress(work.key)}><bdi>{work.title}</bdi></To>
+        </span>
+      )}
+      {file && <Kept page={page} />}
+    </div>
+  );
+}
+
+const Dot = ({ waits = false }: { waits?: boolean }) => <i className={waits ? "dot waits" : "dot"} aria-hidden="true" />;
+const Waits = ({ children }: { children: ReactNode }) => (
+  <span>
+    <Dot waits />
+    <b>{children}</b>
+  </span>
+);
+
+function Standing({ page, stands, me, decides, called }: Pick<Own, "page" | "stands" | "me" | "decides"> & { called: Readonly<Record<string, string>> }) {
+  const { approved: yes, accepted, version, history, trashed } = page;
+  if (trashed) return <span>In the trash</span>;
+  if (yes && (stands === "approved" || (stands === "look again" && yes.version === version)))
+    return (
+      <span>
+        <Dot />
+        Approved by{" "}
+        <b>
+          {yes.by ? <bdi>{nameOf(yes.by)}</bdi> : "a person"}, <When at={yes.at} />
+        </b>
+      </span>
+    );
+  if (stands === "look again" || stands === "waits") return decides ? <Waits>Something new waits for you</Waits> : <span><Dot waits />Waits for the yes of a person</span>;
+  if (stands === "own") return <Waits>Changed after your yes</Waits>;
+  if (stands === "refused") return <Waits>A person said no to it</Waits>;
+  if (stands === "accepted" && accepted)
+    return (
+      <span>
+        Accepted under <To to={mandateAddress(accepted.mandate.key)}><bdi>{mandateName(accepted.mandate.key, called[accepted.mandate.key])}</bdi></To>, and approved by nobody
+      </span>
+    );
+  if (version === 0) return <span>Nobody has written here yet</span>;
+  const isMine = history.length > 0 && history.every(({ by }) => by.person === me && !by.agent);
+  return <span>{isMine ? "Draft, only you wrote here" : "Nobody has approved it yet"}</span>;
+}
+
+/** Where the page is kept outside. A press shows which file it is, and what to do if the two are not the same. */
+function Kept({ page }: { page: Page }) {
+  const { round } = page;
+  const folder = lastPart(page.from_file!.folder);
+  const isWrong = round !== undefined && stepOf(round, folder, Date.now()).next !== undefined;
+  const says = !isWrong ? `Saved in the folder ${folder}` : round.silent ? <>The folder {folder} was last looked at <When at={round.at} /></> : "Not the same as its file";
+  return (
+    <Small
+      name="Its file"
+      trigger={
+        <button type="button" className="kept">
+          {isWrong && <Dot waits />}
+          {says}
+        </button>
+      }
+    >
+      <LivesIn page={page} />
+    </Small>
+  );
+}

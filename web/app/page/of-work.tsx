@@ -2,8 +2,6 @@ import type { Page, PageStep, PageStepsRead, Reviewed, RunStory } from "../../cl
 import { keptSteps, runOf } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { nameOf, runWith } from "../words.ts";
-import { When } from "./parts.tsx";
-import { standsNow } from "./says.ts";
 import { above, hasYesAhead, madeBy, PageLink, useNames } from "../work/index.tsx";
 
 /** A result of work that follows a page. `asks` is the version for whose yes its step waits, as that of an agent on trial
@@ -37,37 +35,18 @@ export const placedBy = (run: RunStory | undefined, key: string): Pick<OfWork, "
   return one && run.work && { by: one.by, work: { key: run.work.page.key, title: run.work.title } };
 };
 
-/** The one line below the title: which work made the page, and who said yes to it as it stands. */
-export function Strip({ page, of, review }: { page: Page; of: OfWork | undefined; review: Reviewed | undefined }) {
+/** The work that made this page before it went to its place, if one did. */
+export function useMadeIn(page: Page, of: OfWork | undefined, review: Reviewed | undefined): Pick<OfWork, "by" | "work"> | undefined {
   const draft = of ? undefined : draftIn(review?.evidence);
   const { value: run } = useAnswer<RunStory>(draft === undefined ? null : runOf(runWith(draft)!));
-  if (of) return <MadeFor result={of} letOn={review?.version === page.version && review.decision?.act === "let_on" ? (review.decision.by ?? null) : undefined} />;
-  const made = placedBy(run, page.key);
-  const { approved } = page;
-  if (!made && !isApproved(page)) return null;
-  // The file that a page is stands in that line already.
-  return (
-    <div id={page.from_file ? undefined : "strip"}>
-      <p className={page.from_file ? "soft small approved" : "soft path"}>
-        <span>
-          {made && (
-            <>
-              Made{made.by && <> by <bdi>{nameOf(made.by)}</bdi></>} in <PageLink page={made.work.key}>{made.work.title}</PageLink>.{" "}
-            </>
-          )}
-          {isApproved(page) && (
-            <>
-              {approved?.by ? <bdi>{nameOf(approved.by)}</bdi> : "A person"} said yes{made ? "." : <>, <When at={approved!.at} />.</>}
-            </>
-          )}
-        </span>
-      </p>
-    </div>
-  );
+  return placedBy(run, page.key);
 }
 
-/** Whether a person approved the page exactly as it stands there. */
-const isApproved = (page: Page): boolean => standsNow(page, undefined) === "approved";
+/** The line of a result that is still with its work. */
+export function Strip({ page, of, review }: { page: Page; of: OfWork | undefined; review: Reviewed | undefined }) {
+  if (!of) return null;
+  return <MadeFor result={of} letOn={review?.version === page.version && review.decision?.act === "let_on" ? (review.decision.by ?? null) : undefined} />;
+}
 
 /** The line below the title of a result: who made it, for which work, and what a yes does with it. `letOn` is who let the
  * work go on with it before the signature. Nobody approved it by that, so the word does not stand here. */

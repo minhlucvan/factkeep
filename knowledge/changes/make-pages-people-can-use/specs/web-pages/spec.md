@@ -41,3 +41,29 @@ If work can follow a page, a person who may write SHALL be able to start it on t
 #### Scenario: Work starts in the list of its kind
 - **WHEN** Ana presses "New" in the list of this work
 - **THEN** the same line asks what it is, and the new work lies in that list
+
+## ADDED Requirements
+
+### Requirement: The head of a page says how it stands
+Below the title of a page SHALL stand one line that says how the page stands, who wrote it, from which work it came, and where it is saved. What needs an answer SHALL stand in one box below that line and nowhere else. The line MUST NOT say that a page is approved if a person approved only an older version of it.
+
+#### Scenario: One line says how a page stands
+- **WHEN** Ana opens a page that Ben approved, one that nobody approved, and one that only she wrote
+- **THEN** the line says "Approved by Ben" with the time, "Nobody has approved it yet", and "Draft, only you wrote here". Where she may decide, "Approve" stands beside the last two
+
+#### Scenario: Something new waits for a person
+- **GIVEN** a page that Ana approved, and a new value of an agent
+- **WHEN** Ana opens it
+- **THEN** the line says "Something new waits for you". The box shows the value that counts now beside the new one, who wrote it and when, with "Yes, take it" and "No". A reader sees both values and no button
+
+#### Scenario: A page is out of date
+- **WHEN** a value changed that an approved page shows, and the page itself did not
+- **THEN** a box says "Out of date", what the page says, and what the newest is, with "Still right"
+
+#### Scenario: A person says no
+- **WHEN** Ana presses "No"
+- **THEN** the same box asks what is wrong. What she typed is still there after she went to another page, and nothing is sent before "Say no"
+
+#### Scenario: One line says where a page is saved
+- **WHEN** Ana opens a page that is a file in a folder
+- **THEN** the line says "Saved in the folder larkmoor", and a press shows which file it is. If the two are not the same, or nobody looked at the folder for a while, the line says that instead, and the press says what to do

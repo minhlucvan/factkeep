@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, hasWords, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, hasWords, LinkedContext, linkedIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
@@ -219,7 +219,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, asks: ofWork?.asks, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, of: ofWork, touched, does });
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
@@ -291,7 +291,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
-      <LivesIn page={page} />
+      {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
@@ -324,17 +324,13 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
         </Banner>
       )}
       {isOld && (
-        <Banner>
+        <div className="old then" role="note">
           <p>
-            <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b> {version === 1 ? "made" : "changed"} the page, <When at={page.at} />. <WasThen policy={policy} version={version} />
+            <b>You look at the version of <When at={page.at} /></b>, by {nameOf(page.by.agent ?? page.by.person ?? "someone")}. <WasThen policy={policy} version={version} />
           </p>
-          {page.writes && !trashed && (
-            <Press kind="solid" onClick={() => void bringBack()}>
-              Bring it back
-            </Press>
-          )}
-          <Press onClick={() => go(folderAddress(key))}>Back to now</Press>
-        </Banner>
+          <Press onClick={() => go(folderAddress(key))}>Back to the newest</Press>
+          {page.writes && !trashed && <Press onClick={() => void bringBack()}>Bring this one back</Press>}
+        </div>
       )}
       {judged.above}
       <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
