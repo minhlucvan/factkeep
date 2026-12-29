@@ -42,9 +42,15 @@ pub fn takes_its_file_along(rule: &Folder, path: &str, to: &Key) -> Result<bool,
         ));
     }
     if moved_path(part, to, path, std::iter::empty()).is_none() {
+        let is_in_another = rule.parts.iter().any(|other| other != part && to.is_within(&other.to));
+        let help = if is_in_another {
+            ". It can go to another part only after a person approved a rule with one part that holds both folders"
+        } else {
+            ""
+        };
         return Err(format!(
             "it is also the file {path:?}, which goes along and stays in its part of the folder: name a place at or below \
-             `{}`",
+             `{}`{help}",
             part.to
         ));
     }

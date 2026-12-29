@@ -15,7 +15,7 @@ use factkeep_contract::{
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
-use factkeep_sync::{Error, Files, How, Place, Round, round};
+use factkeep_sync::{Error, Files, How, Place, Round, look, round};
 use pollster::block_on;
 
 type Moment = Box<dyn FnMut(&[Key]) + Send>;
@@ -975,6 +975,43 @@ fn a_new_part_brings_in_pages_that_were_there() {
     world.allow();
     let round = world.round();
     assert_eq!((round.sent, round.written), (vec!["plans/b.md".to_owned()], vec!["plans/old.md".to_owned()]));
+}
+
+/// Whoever chose two folders as two parts can still choose the one above both: at the places that a look names, no page is
+/// made anew, and then a note goes from one to the other.
+/// Scenario: folder-sync: Two folders become one part
+#[test]
+fn two_parts_become_one_and_a_note_moves_between_them() {
+    let files: [(&str, &[u8]); 2] = [("Inbox/tea.md", b"tea"), ("Projects/shop.md", b"shop")];
+    let mut world = World::new(&files);
+    world.rule.parts = vec![part("Inbox", "wiki/inbox"), part("Projects", "wiki/projects")];
+    world.allow();
+    assert_eq!(world.round().sent.len(), 2);
+    world.rule.parts = vec![part(".", "wiki")];
+    world.allow();
+    world.assert_quiet();
+    assert_eq!(world.pages(), ["wiki/inbox/tea", "wiki/projects/shop"]);
+    world.go("wiki/inbox/tea", "wiki/projects/tea");
+    world.round();
+    assert_eq!(world.paths(), ["Projects/shop.md", "Projects/tea.md"]);
+}
+
+/// Scenario: folder-sync: Folders side by side
+#[test]
+fn a_look_knows_folders_side_by_side() {
+    let is_side_by_side = |files: &[(&str, &[u8])]| {
+        let world = World::new(files);
+        look(&world.root(), &world.home.path().join("looks")).unwrap().has_folders_side_by_side()
+    };
+    assert!(is_side_by_side(&[("Inbox/a.md", b"a"), ("Projects/b.md", b"b")]));
+    for one in [
+        &[("Inbox/a.md", &b"a"[..]), ("Inbox/deep/b.md", b"b")][..],
+        &[("Inbox/a.md", b"a"), ("README.md", b"b")],
+        // Nothing of the second one can come in.
+        &[("Inbox/a.md", b"a"), (".obsidian/b.md", b"b")],
+    ] {
+        assert!(!is_side_by_side(one), "{one:?}");
+    }
 }
 
 #[test]
