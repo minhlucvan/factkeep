@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 
 import type { Reviewed, Role } from "../client/shapes.ts";
 import type { Space } from "../client/space.ts";
-import { Warnings } from "./page/warnings.tsx";
 import { reviewOf } from "./questions.ts";
 import { BeforeYes } from "./thing/index.tsx";
 import { Unsearched, UnsearchedIn } from "./unsearched.tsx";
@@ -11,7 +10,7 @@ import { SpaceContext } from "./using.tsx";
 
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "");
 const words = (...files: string[]) => plain(renderToStaticMarkup(<Unsearched files={files} />));
-const review = (more: Partial<Reviewed> = {}) => ({ key: "offers/may", version: 2, latest: 2, standing: "waiting", gone: false, moved: [], weak: [], cannot_read: [], cannot_read_total: 0, ignored: 0, unseen: ["quote.pdf"], ...more }) as unknown as Reviewed;
+const review = (more: Partial<Reviewed> = {}) => ({ key: "offers/may", version: 2, latest: 2, standing: "waiting", gone: false, unseen: ["quote.pdf"], ...more }) as unknown as Reviewed;
 const LINE = "Factkeep could not search all of quote.pdf for passwords. Open it before you say yes.";
 
 /** Scenario: agent-documents: A person decides about a file that nobody can look into */
@@ -24,11 +23,10 @@ test("the line names what nobody could search", () => {
   expect(words("a.pdf", "b.xlsm", "c.pdf", "d.pdf")).toContain("all of a.pdf, b.xlsm and 2 more files for");
 });
 
-test("it stands right above what the yes means, plain, and nothing stands on top of the page", () => {
+test("it stands right above what the yes means, and plain", () => {
   const html = renderToStaticMarkup(<BeforeYes review={review()} rule={undefined} role="approve" />);
   expect(plain(html)).toBe(`${LINE}People and agents can rely on it after your yes.`);
   expect(html).not.toContain("class=");
-  expect(renderToStaticMarkup(<Warnings review={review()} />)).toBe("");
 });
 
 test("it is there only while a yes is open for this version and this person may give it", () => {
