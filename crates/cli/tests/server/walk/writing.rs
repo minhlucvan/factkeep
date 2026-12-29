@@ -545,6 +545,29 @@ fn who_only_reads_gets_the_same_page_without_a_box() {
     tab.ends_clean();
 }
 
+/// Scenario: web-pages: To name somebody asks them
+#[test]
+#[ignore = "it needs a browser"]
+fn a_name_begun_before_the_list_is_there_is_offered_when_it_comes() {
+    let mut tab = a_tea();
+    tab.door.folder().key(&tab.space(), "people/ben", "work");
+    tab.go("/today", "document.querySelector('#side a[href*=\"teas\"]')");
+    tab.run("window.held = new Promise((done) => { window.letGo = done; }); { const old = window.fetch; window.fetch = async (to, how) => { const it = await old(to, how); if (String(to?.url ?? to).includes('/v1/members')) await window.held; return it; }; } 0");
+    // In the same window, or what holds the list back is gone.
+    tab.run("history.pushState(null, '', location.pathname.replace('/today', '/pages/teas/green')); dispatchEvent(new PopStateEvent('popstate')); 0");
+    let line = "document.querySelector('[aria-label=\"Add a comment\"]')";
+    tab.until(&format!("{line} !== null"));
+    tab.run(&format!("{line}.focus()"));
+    tab.browser.write("@be");
+    tab.until(&format!("{line}.value === '@be'"));
+    assert_eq!(tab.run("document.querySelector('.ats')"), Value::Null);
+    tab.run("window.letGo(); 0");
+    tab.until("document.querySelector('.ats')?.innerText.includes('Ben')");
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("{line}.value === '@Ben '"));
+    tab.ends_clean();
+}
+
 /// The first agent that is asked is here, and answers as a real one does.
 /// Scenario: page-questions: A person asks
 /// Scenario: page-questions: It goes into the page
