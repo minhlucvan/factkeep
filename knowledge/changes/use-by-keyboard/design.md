@@ -86,7 +86,24 @@ Two faults came up when the playable page was made, and each has a scenario: aft
 
 It stands in the bar at the top and covers no text. It is a message for a screen reader too. "Take back" in it is a button, and `Z` does the same, as does `⌘Z` outside of a text. Inside a text `⌘Z` belongs to the text. **The word about a yes or a no stays when the next key does nothing,** because else nobody notices a yes by mistake.
 
+## Nothing jumps under the hand
+
+A second tester found five faults in the page that one can play, on 29 December 2026. The app gets a test for each before the part with it is built:
+
+| Seen | Rule |
+| --- | --- |
+| A button moved when the panel of keys changed its height, and "Send back" was not hit | The panel has one height. What changes in it, or in the answer at the top, moves no button of the page |
+| Letters that came after that miss decided something | A press that hit nothing leaves the place where one was, and the letters that follow are typing without a cursor |
+| A double click on Yes took two entries | An act that takes an entry away takes no second click or press until the next entry stands still. The second press of a double click never counts |
+| A button came where another one had been | Where a button was that decides, no other button that decides stands at once. The next entry takes nothing for 0.4 seconds |
+| A lesson went on after a wrong step | A step is done when its command ran, and not when any key was pressed |
+
+**A lesson has examples of its own.** It never works on what really waits, because someone who learns presses `Y` to see what happens. The examples exist only in the app, are marked as examples, and send nothing to the server.
+
 ## Giving a job to an agent
+
+What is said here is for a job to one agent. The change `talk-to-agents-anywhere` makes the same box one for questions, teams and whole conversations. If both are built, there is one box, and its words count.
+
 
 `H` or the button "Give to an agent" opens the window that is there already, `GiveWork` in `tasks/giving.tsx`, with the agents to choose from below the words. `A` `T` opens the same one for a task that is for anybody. There are not two windows.
 
