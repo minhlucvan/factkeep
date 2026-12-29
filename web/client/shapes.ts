@@ -644,7 +644,7 @@ export type Aside = { key: string; version: number; title: string; until: string
 export type PastDay = { day: string; decided: JournalEntry[]; decided_total: number; finished: JournalEntry[]; finished_total: number; without: { mandate: string; title: string; accepted: number; some: PageAt[] }[] };
 
 /** What this person has put aside is in none of the other lists. A server that cannot do it does not name `aside`. */
-export type Today = { aside?: Aside[]; aside_total?: number; mentions_total?: number; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+export type Today = { briefs?: BriefShown[]; aside?: Aside[]; aside_total?: number; mentions_total?: number; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };

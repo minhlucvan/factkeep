@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
+import type { BriefShown } from "../client/shapes.ts";
 import type { Space } from "../client/space.ts";
 import { Sign } from "../design/signs.tsx";
 import { isApart } from "./frame/index.tsx";
@@ -21,17 +22,17 @@ export async function makeNamed(space: Pick<Space, "act">, here: string | null, 
 }
 
 /** Begins a page in this place: `""` is beside the first places, and without one it goes where the reader is. `isAtOnce`,
- * for the alt key, opens an empty one without a question. */
-export type NewPage = (below?: string, how?: { isAtOnce?: boolean }) => void;
+ * for the alt key, opens an empty one without a question. `brief` opens the window with what an agent suggests for it. */
+export type NewPage = (below?: string, how?: { isAtOnce?: boolean; brief?: BriefShown }) => void;
 
 const NewPageContext = createContext<NewPage | undefined>(undefined);
 /** What each plus and each "New page" calls. Nothing for whoever may only read: they see no such button. */
 export const useNewPage = (): NewPage | undefined => useContext(NewPageContext);
 
 export const opened =
-  (here: string | null, { show, make }: Record<"show" | "make", (below: string) => void>): NewPage =>
-  (below = placeFor(here), { isAtOnce = false } = {}) =>
-    (isAtOnce ? make : show)(below);
+  (here: string | null, { show, make }: { show: (below: string, brief: BriefShown | undefined) => void; make: (below: string) => void }): NewPage =>
+  (below = placeFor(here), { isAtOnce = false, brief } = {}) =>
+    isAtOnce ? make(below) : show(below, brief);
 
 const useWindow = coming(() => import("./new-page-window.tsx"));
 
@@ -41,6 +42,7 @@ export function NewPageWindow({ children }: { children: ReactNode }) {
   const { place, go } = useGoing();
   const { tell } = useTelling();
   const [below, setBelow] = useState<string>();
+  const [first, setFirst] = useState<BriefShown>();
   const isMaking = useRef(false);
   const { part, why } = useWindow(below !== undefined);
   useEffect(() => {
@@ -63,11 +65,15 @@ export function NewPageWindow({ children }: { children: ReactNode }) {
   };
   const here = placeIn(place.path, place.query);
   const isWriting = space.me.role !== "read";
-  const open = useMemo(() => (isWriting ? opened(here, { show: setBelow, make: (below) => void make("page", below).catch((error: unknown) => tell(whyOf(error))) }) : undefined), [here, isWriting, space, go]);
+  const show = (below: string, brief: BriefShown | undefined) => {
+    setFirst(brief);
+    setBelow(below);
+  };
+  const open = useMemo(() => (isWriting ? opened(here, { show, make: (below) => void make("page", below).catch((error: unknown) => tell(whyOf(error))) }) : undefined), [here, isWriting, space, go]);
   return (
     <NewPageContext value={open}>
       {children}
-      {below !== undefined && part && <part.Window below={below} onPlace={setBelow} onBegin={(kind) => make(kind, below)} onClose={() => setBelow(undefined)} />}
+      {below !== undefined && part && <part.Window key={first?.brief ?? ""} below={below} first={first} onPlace={setBelow} onBegin={(kind) => make(kind, below)} onClose={() => setBelow(undefined)} />}
     </NewPageContext>
   );
 }

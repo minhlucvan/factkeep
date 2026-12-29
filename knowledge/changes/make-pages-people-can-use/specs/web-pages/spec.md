@@ -255,7 +255,17 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 #### Scenario: Nobody said where the pages go
 
 - **WHEN** Ana presses "Suggest pages" for a page that goes into no other
-- **THEN** the window says that she has to choose a place first, nothing is sent, and her words stay in the box
+- **THEN** the agent is asked, and the first page that it suggests stands on its own beside the first places
+
+#### Scenario: The words of a brief are changed
+
+- **WHEN** Ana presses "Change what I said" and sends other words to the same agent and the same place
+- **THEN** it is the same brief, with the new words, and no second one waits
+
+#### Scenario: A brief is opened from elsewhere
+
+- **WHEN** Ana presses the row of suggested pages on Today
+- **THEN** the window opens with that list, as she left it
 
 #### Scenario: The list is changed
 
