@@ -46,7 +46,7 @@ export function StoppedThemselves() {
                 <bdi>{why}</bdi>
               </p>
               <a className="button line" href={href} onClick={onOpen}>
-                Open <bdi>{nameOf(agent)}</bdi>
+                <bdi>{`Open ${nameOf(agent)}`}</bdi>
               </a>
             </li>
           );

@@ -283,6 +283,13 @@ The new server tests, against the runner of 5bafdc64:
 
 **Green, in the joined state:** the crates contract, core, team, review and store-remote: 80 test programs, 2,325 passed, 0 failed, 733 left out. The web tests: 797 passed, and the types are good. 14 checks, the format, and 58 specs. After the change for the brief, only the 33 tests of that file and the lint of the crate team ran again.
 
-**Not run:** the crates server and cli are not even compiled in this state. So the tests of the runner, all tests through the server and every walk are open. `docs/openapi.json` and the built app are not made anew.
+**After that, with a large build slot,** also a18cdc68 of work, which adds only a test:
 
-**Known gap:** the runner tells its agent how to hand in, but not that an answer to a comment goes through `hold` with `reply`, and the pages of a brief through `hold` with `suggest`. Whether an agent finds this by itself was not tried.
+- **Red:** `an_agent_in_a_box_hears_how_to_answer_a_brief_and_a_comment`: `the agent ended its turn without a result`, because the first words of the runner named only `push`. Now they name the one call that ends this kind of task.
+- **Red:** the walk `each_agent_says_how_it_is`: `this never came: document.querySelector('[aria-label="Stopped by itself"]')`. Today has the section now, at the place and with the words of the approved drawing, so the walk also looks for "Open scale".
+- **Green:** the crates server, cli, mcp, app and sync: 19 test programs, 1,234 passed, 0 failed, 183 left out. The lint of server, cli and team without a warning. The web tests: 797 passed. The three walks of the agents. 14 checks and 58 specs.
+- Looked at in a browser: the section on Today, light and dark, wide and as a phone.
+
+For these runs `docs/openapi.json` and the built app were made anew, and then put back: whoever joins the branches makes them. **Without that, two tests are red:** `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`, and the walk shows the old Today.
+
+**Not run:** `cargo xtask verify` as one command, the crates conformance and example and the three stores, the other walks, the tests that are left out for being slow, and a real container.
