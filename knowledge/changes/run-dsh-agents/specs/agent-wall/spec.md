@@ -132,8 +132,25 @@ Before each call to the model the proxy SHALL set aside the most tokens that it 
 - **THEN** that call is refused, and the agent goes on with smaller ones
 
 #### Scenario: The model gives no count
-- **WHEN** an answer of the model comes without a count, or breaks off
+- **WHEN** an answer of the model has begun, and comes without a count or breaks off
 - **THEN** all that was set aside for it counts as used
+
+### Requirement: Failed calls have a limit of their own
+A call that fails at the model before an answer begins SHALL use no tokens of the day, and SHALL count as a failed call. After three in a row the proxy SHALL wait before each further call, up to one minute, until one succeeds. After 100 on one day the agent MUST stop until the next day in UTC. This count SHALL last through a new start of the runner.
+
+#### Scenario: A call fails at the model
+- **WHEN** the model answers with an error of its own, or cannot be reached
+- **THEN** no tokens are counted for that call, and it counts as failed
+
+#### Scenario: Several calls fail in a row
+- **GIVEN** three calls in a row that failed
+- **WHEN** the agent makes the next one
+- **THEN** it goes out only after a wait, which grows with each further failure and ends with the first success
+
+#### Scenario: Too many calls failed today
+- **GIVEN** an agent with 100 failed calls today
+- **WHEN** it makes another one
+- **THEN** the call does not reach the model, the agent stops, its task is given back, and its page says that its model failed too often
 
 ### Requirement: The computer stays usable
 The runner SHALL look about once a second at the memory and the number of programs of an agent, and often at the size of its folder. An agent that goes over a limit MUST be stopped without harm to the runner or to other agents. The runner MUST NOT start one if the disk has less left than its settings say.

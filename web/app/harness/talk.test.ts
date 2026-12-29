@@ -70,6 +70,14 @@ test("an agent without tokens stopped by itself, and goes on tomorrow", () => {
   expect(whyStopped(line({ halted: { by: "people/ana", at: "2026-12-29T10:00:00Z", arrived: true } }), NOW)).toBeUndefined();
 });
 
+/// Scenario: agent-wall: Too many calls failed today
+test("an agent whose model failed too often says that, and not that its tokens are used", () => {
+  const failing = line({ work: { runs: false, told_at: TOLD, steps: [], uses: { ...uses, failing: true } } });
+  expect(standOf(failing, "people/ana", NOW)).toEqual({ is: "itself", words: "Stopped by itself" });
+  expect(whyStopped(failing, NOW)).toBe("Its model failed too often today, so it goes on tomorrow.");
+  expect(tokensOf(failing.work.uses).isSpent).toBe(false);
+});
+
 /// Scenario: bundle-pages: The server began anew
 test("nobody reads a number that nobody told", () => {
   expect(tokensOf(uses)).toEqual({ words: "1.2 M of 5 M", part: 24, isSpent: false });

@@ -226,6 +226,14 @@ pub fn turn_on(folder: &Path) -> Result<bool, String> {
     Ok(was_off)
 }
 
+/// Why nothing goes on after too many calls failed at the model.
+pub fn failing() -> String {
+    let most = proxy::MOST_FAILED;
+    format!(
+        "{most} calls to its model failed today, so it goes on tomorrow in UTC. Look whether the model has a fault"
+    )
+}
+
 /// Remembers that a call on this day was over this limit.
 pub fn spend(folder: &Path, day: &str, limit: u64) {
     write(&folder.join(SPENT), &(day, limit)).ok();
@@ -420,7 +428,10 @@ impl Shift<'_> {
             Err(Over::Failed(why)) => (format!("the agent was ended without {result}: {why}"), true),
         };
         let is_spent = hit_the_limit(&calls, before);
-        let why = if is_spent {
+        let why = if is_spent && proxy::is_failing(&self.boxed.place.state()) {
+            counts = false;
+            failing()
+        } else if is_spent {
             counts = false;
             let limit = self.boxed.plan.limit;
             format!(

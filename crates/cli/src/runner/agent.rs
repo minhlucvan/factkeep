@@ -14,6 +14,7 @@ use factkeep_team::workspace::{From, Workspace};
 
 use super::guard::Plan;
 use super::harness::Harnessed;
+use super::proxy;
 use super::rules::{Rules, Start, how_to_start};
 use super::script::{Ended, tail, watch};
 use super::shift::{self, Shift, Work};
@@ -99,9 +100,12 @@ impl Agent {
         self.boxed.as_ref()?.problem()
     }
 
-    /// Why it has no tokens left today, if so.
+    /// Why its model takes no more calls of it today, if so: no tokens are left, or too many calls failed.
     pub fn is_spent(&self) -> Option<String> {
         let boxed = self.boxed.as_ref()?;
+        if proxy::is_failing(&boxed.place.state()) {
+            return Some(format!("`{}` stopped: {}", self.name, shift::failing()));
+        }
         let limit = boxed.plan.limit;
         shift::is_spent(&boxed.place.folder, &self.day(), limit).then(|| {
             format!(
@@ -205,7 +209,7 @@ impl Agent {
 
     /// Does not start it again today if a call was over the limit.
     fn remember(&self, boxed: &Harnessed, ended: &shift::Ended) {
-        if ended.is_spent {
+        if ended.is_spent && !proxy::is_failing(&boxed.place.state()) {
             shift::spend(&boxed.place.folder, &self.day(), boxed.plan.limit);
         }
     }

@@ -55,6 +55,7 @@ pub fn uses(start: &Start, folder: &Path) -> Option<Uses> {
     Some(Uses {
         tokens: proxy::used_today(&folder.join("state")),
         spent: shift::is_spent(folder, &proxy::today(), start.tokens_per_day?),
+        failing: proxy::is_failing(&folder.join("state")),
         tokens_per_day: start.tokens_per_day?,
         // A number that is no time was refused with the settings.
         minutes: (start.hours * 60.0).round() as u32,
@@ -212,7 +213,8 @@ impl Harnessed {
 
     /// What it used today, and its limits.
     pub fn uses(&self) -> Uses {
-        Uses { tokens: proxy::used_today(&self.place.state()), ..self.seen.clone() }
+        let state = self.place.state();
+        Uses { tokens: proxy::used_today(&state), failing: proxy::is_failing(&state), ..self.seen.clone() }
     }
 
     /// Whether it can start here now: its program is the approved one, and no wall is open. Once they held, they are not tried

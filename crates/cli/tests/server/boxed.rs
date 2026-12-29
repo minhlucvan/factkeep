@@ -85,7 +85,7 @@ pub struct World {
     pub shop: Shop,
     pub at: TempDir,
     model: Receiver<String>,
-    model_at: String,
+    pub model_at: String,
 }
 
 impl World {

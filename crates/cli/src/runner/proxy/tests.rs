@@ -80,6 +80,21 @@ fn world_in(place: tempfile::TempDir, limit: u64, model_says: &str, may: May) ->
 }
 
 fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, port: u16) -> World {
+    world_of(place, limit, model_says, may, port, |_| Duration::ZERO)
+}
+
+fn world_that(limit: u64, model_says: &str, pause: fn(u32) -> Duration) -> World {
+    world_of(tempfile::tempdir().unwrap(), limit, model_says, |_| true, PORT, pause)
+}
+
+fn world_of(
+    place: tempfile::TempDir,
+    limit: u64,
+    model_says: &str,
+    may: May,
+    port: u16,
+    pause: fn(u32) -> Duration,
+) -> World {
     let (model_at, model) = far(model_says.into());
     let facts_say =
         "HTTP/1.1 200 X\r\nmcp-session-id: s1\r\nset-cookie: a=b\r\nconnection: close\r\n\r\nfacts";
@@ -98,6 +113,7 @@ fn world_with(place: tempfile::TempDir, limit: u64, model_says: &str, may: May, 
         most_written: 100,
         used: place.path().join("used.json"),
         today: || "2026-12-28".into(),
+        pause,
         log: Mutex::new(Box::new(log.clone())),
         most_log: 2000,
         inside: Inside::default(),
@@ -152,6 +168,14 @@ impl World {
     }
 
     fn used(&self) -> u64 {
+        self.count().tokens
+    }
+
+    fn failed(&self) -> u64 {
+        self.count().failed.into()
+    }
+
+    fn count(&self) -> Used {
         // The answer is with the agent a moment before the count is written.
         let read = || read_used(&std::fs::read(self.place.path().join("used.json")).ok()?);
         let mut last = None;
@@ -159,7 +183,7 @@ impl World {
             thread::sleep(Duration::from_millis(10));
             last = read();
         }
-        last.unwrap().tokens
+        last.unwrap()
     }
 }
 
@@ -453,7 +477,6 @@ fn an_answer_without_a_whole_count_costs_all_that_was_set_aside() {
         (200, "application/json", "{}", ASIDE),
         (200, "application/json", "no json", ASIDE),
         (200, "text/event-stream", broken, ASIDE),
-        (500, "application/json", "{}", ASIDE),
         // It refused before it began.
         (429, "application/json", "{}", 0),
         (400, "application/json", "{}", 0),
@@ -467,6 +490,61 @@ fn an_answer_without_a_whole_count_costs_all_that_was_set_aside() {
     let world = world(1000, cut);
     world.ask();
     assert_eq!(world.used(), ASIDE);
+}
+
+/// Scenario: agent-wall: A call fails at the model
+#[test]
+fn a_failed_call_uses_no_tokens_and_is_counted() {
+    for status in [500, 503, 529] {
+        let world = world(1000, &said(status, "application/json", ANSWER));
+        assert!(world.ask().starts_with(&format!("HTTP/1.1 {status}")));
+        assert_eq!((world.used(), world.failed()), (0, 1), "{status}");
+    }
+    // It answers nothing at all.
+    let world = world(1000, "");
+    assert!(world.ask().starts_with("HTTP/1.1 502"));
+    assert_eq!((world.used(), world.failed()), (0, 1));
+}
+
+/// Scenario: agent-wall: Several calls fail in a row
+#[test]
+fn the_wait_begins_after_three_failures_and_grows_to_a_minute() {
+    let waits: Vec<u64> = [0, 1, 2, 3, 4, 5, 6, 7, 8, u32::MAX].map(|row| pause(row).as_secs()).into();
+    assert_eq!(waits, [0, 0, 0, 5, 10, 20, 40, 60, 60, 60]);
+    let long = |row| if row == 3 { Duration::from_millis(400) } else { Duration::ZERO };
+    let world = world_that(1000, &said(500, "application/json", "{}"), long);
+    let time = || {
+        let begun = Instant::now();
+        world.ask();
+        begun.elapsed() >= Duration::from_millis(400)
+    };
+    assert_eq!([time(), time(), time(), time()], [false, false, false, true]);
+}
+
+#[test]
+fn a_success_ends_the_wait() {
+    let row = AtomicU32::new(5);
+    next_in(&row, false);
+    assert_eq!(row.load(Ordering::SeqCst), 6);
+    next_in(&row, true);
+    assert_eq!(row.load(Ordering::SeqCst), 0);
+}
+
+/// Scenario: agent-wall: Too many calls failed today
+#[test]
+fn after_too_many_failures_no_call_goes_out_also_after_a_new_start() {
+    let place = tempfile::tempdir().unwrap();
+    let count = json!({"day": "2026-12-28", "tokens": 7, "failed": MOST_FAILED - 1}).to_string();
+    std::fs::write(place.path().join("used.json"), count).unwrap();
+    let first = world_in(place, 1000, &said(500, "application/json", "{}"), |_| true);
+    assert!(first.ask().starts_with("HTTP/1.1 500"));
+    let again = world_in(first.place, 1000, &said(200, "application/json", ANSWER), |_| true);
+    let answer = again.ask();
+    assert!(answer.starts_with("HTTP/1.1 402") && answer.contains("failed"), "{answer}");
+    assert!(again.model.try_recv().is_err());
+    assert_eq!((again.used(), again.failed()), (7, u64::from(MOST_FAILED)));
+    // The runner looks for this word to stop the agent.
+    assert!(String::from_utf8(held(&again.log.0).clone()).unwrap().contains(r#""no":"limit""#));
 }
 
 #[test]

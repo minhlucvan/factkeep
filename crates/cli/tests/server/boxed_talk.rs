@@ -208,6 +208,41 @@ fn an_agent_without_tokens_says_so_and_waits_for_no_word() {
     assert_eq!(uses().get("spent"), None, "a larger limit counts at once");
 }
 
+/// Scenario: agent-wall: Too many calls failed today
+#[test]
+fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
+    let mut world = with_page("note(calls=[model()[0], model()[0]])");
+    // Nobody listens there.
+    world.model_at = "http://127.0.0.1:9".into();
+    world.settings(TAKES);
+    let calls = || -> Vec<Value> {
+        world.lines("seen").iter().filter_map(|line| line.get("calls").cloned()).collect()
+    };
+    words(&world, "Hello", false);
+    let (ran, said) = world.run();
+    assert_eq!(calls(), [json!([502, 502])], "{ran} {said}");
+    let count = world.seat().join("state/used.json");
+    let mut used: Value = serde_json::from_slice(&fs::read(&count).unwrap()).unwrap();
+    assert_eq!((&used["tokens"], &used["failed"]), (&json!(0), &json!(2)));
+    used["failed"] = 99.into();
+    fs::write(&count, used.to_string()).unwrap();
+    let at = assign(&world);
+    let (ran, said) = world.run();
+    assert_eq!(calls().last(), Some(&json!([502, 402])), "{ran} {said}");
+    let given = task(&world, &at);
+    assert_eq!(given["state"], "open", "{given}");
+    assert!(given["note"].as_str().unwrap().contains("100 calls to its model failed today"), "{given}");
+    world.run();
+    let path = format!("/v1/work?agent={NAME}");
+    let uses = world.shop.server.get_once(&world.shop.ana, &path).is(200).json()["uses"].clone();
+    assert_eq!(
+        (&uses["failing"], &uses["tokens"], uses.get("spent")),
+        (&json!(true), &json!(0), None),
+        "{uses}"
+    );
+    assert_eq!(calls().len(), 2, "it began again");
+}
+
 /// Scenario: agent-messages: Stop and say this
 /// Scenario: agent-messages: Someone watches
 /// Scenario: agent-messages: Someone looks for the work in the store

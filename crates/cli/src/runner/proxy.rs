@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -61,6 +61,12 @@ const OLD_CALLS: &str = "calls.old.jsonl";
 const USED: &str = "used.json";
 /// So many tokens may the model write in one answer.
 const MOST_WRITTEN: u64 = 64_000;
+/// So many calls may fail at the model on one day. They use no tokens, so without this nothing would end them.
+pub const MOST_FAILED: u32 = 100;
+/// After so many failures in a row each further call waits: at first so long, then twice as long each time.
+const FAILURES_BEFORE_A_WAIT: u32 = 3;
+const FIRST_WAIT: u64 = 5;
+const LONGEST_WAIT: u64 = 60;
 
 /// What a proxy may do. It is the first line of its input, because anyone on the computer can read the words of a
 /// command. The input then stays open for as long as the runner wants the proxy.
@@ -136,6 +142,7 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
         most_written: MOST_WRITTEN,
         used: plan.place.join(USED),
         today,
+        pause,
         log: Mutex::new(Box::new(log)),
         most_log: MOST_LOG,
         inside: Inside::default(),
@@ -180,6 +187,8 @@ pub struct Door {
     pub used: PathBuf,
     /// The day in UTC.
     pub today: fn() -> String,
+    /// How long a call waits after so many failures in a row.
+    pub pause: fn(u32) -> Duration,
     /// What happened, one line of JSON each. No key and no word of a prompt stands there.
     pub log: Mutex<Box<dyn Write + Send>>,
     /// So many bytes are written there. After that only the end of the day's limit is, once.
@@ -195,6 +204,8 @@ pub struct Inside {
     /// Held while a call is taken apart, which can need many times its size.
     reading: Mutex<()>,
     large: AtomicUsize,
+    /// The failures in a row at the model.
+    failures: AtomicU32,
     logged: AtomicU64,
     /// Whether the log says that the limit is reached.
     is_over: AtomicBool,
@@ -232,6 +243,21 @@ pub fn basic(words: &str) -> String {
         }
     }
     text
+}
+
+/// How long the next call waits after so many failures in a row.
+fn pause(failures: u32) -> Duration {
+    let Some(more) = failures.checked_sub(FAILURES_BEFORE_A_WAIT) else { return Duration::ZERO };
+    Duration::from_secs(FIRST_WAIT.saturating_mul(2_u64.saturating_pow(more)).min(LONGEST_WAIT))
+}
+
+/// Counts the failures in a row.
+fn next_in(row: &AtomicU32, is_good: bool) {
+    if is_good {
+        row.store(0, Ordering::SeqCst);
+    } else {
+        row.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 fn no(status: u16, words: impl Into<String>) -> No {
@@ -421,9 +447,18 @@ impl Door {
             let limit = self.limit;
             return Err(no(413, format!("this call alone could use half of the {limit} tokens for a day")));
         }
+        thread::sleep((self.pause)(self.inside.failures.load(Ordering::SeqCst)));
         let most = most_tokens(body.len(), most_written);
-        let mut aside = None;
-        self.count(|used, today| aside = used.set_aside(today, most, self.limit))?;
+        let (mut aside, mut is_failing) = (None, false);
+        self.count(|used, today| {
+            is_failing = used.day == today && used.failed >= MOST_FAILED;
+            if !is_failing {
+                aside = used.set_aside(today, most, self.limit);
+            }
+        })?;
+        if is_failing {
+            return Err(no(402, format!("{MOST_FAILED} calls to the model failed today, so no more go out")));
+        }
         let aside = aside.ok_or_else(|| {
             no(402, format!("the limit of {} tokens for today has no room for this call", self.limit))
         })?;
@@ -431,12 +466,17 @@ impl Door {
         let mut keeps = kept(call, &["accept", "content-type", "anthropic-version"]);
         let new_things = call.headers.get("anthropic-beta").and_then(|asked| asked::new_things(asked));
         keeps.extend(new_things.as_deref().map(|new| ("anthropic-beta", new)));
-        let mut answer = self
-            .model
-            .pass("POST", "/v1/messages", &keeps, Some(body.as_bytes()))
-            .map_err(|why| no(502, why))?;
+        let answer = self.model.pass("POST", "/v1/messages", &keeps, Some(body.as_bytes()));
+        let is_good = answer.as_ref().is_ok_and(|answer| answer.status < 500);
+        next_in(&self.inside.failures, is_good);
+        if !is_good {
+            self.count(|used, _| used.fail(&aside))?;
+        }
+        let mut answer = answer.map_err(|why| no(502, why))?;
         let counted = self.model_answers(&mut answer, caller)?;
-        self.count(|used, _| used.settle(aside, counted))?;
+        if is_good {
+            self.count(|used, _| used.settle(aside, counted))?;
+        }
         self.note(json!({"model": answer.status, "tokens": counted, "aside": most}));
         Ok(())
     }
@@ -462,7 +502,7 @@ impl Door {
         if stream(&mut answer.body, caller, |part| counts.read(part)).is_err() {
             return Ok(None);
         }
-        // A model that refuses a call has not begun with it. One that fails may have.
+        // A model that refuses a call has not begun with it. One that fails was counted before.
         if (400..500).contains(&answer.status) { Ok(Some(0)) } else { Ok(counts.end()) }
     }
 
@@ -480,7 +520,9 @@ impl Door {
         let new = self.used.with_extension("new");
         let write = || {
             let mut file = std::fs::File::create(&new)?;
-            file.write_all(json!({"day": used.day, "tokens": used.tokens}).to_string().as_bytes())?;
+            file.write_all(
+                json!({"day": used.day, "tokens": used.tokens, "failed": used.failed}).to_string().as_bytes(),
+            )?;
             file.sync_all()?;
             std::fs::rename(&new, &self.used)
         };
@@ -494,9 +536,21 @@ pub fn used_today(place: &Path) -> u64 {
     used.filter(|used| used.day == today()).map_or(0, |used| used.tokens)
 }
 
+/// Whether so many calls failed today that no more go out, by the same count.
+pub fn is_failing(place: &Path) -> bool {
+    let used = std::fs::read(place.join(USED)).ok().and_then(|text| read_used(&text));
+    used.is_some_and(|used| used.day == today() && used.failed >= MOST_FAILED)
+}
+
 fn read_used(text: &[u8]) -> Option<Used> {
     let value: Value = serde_json::from_slice(text).ok()?;
-    Some(Used { day: value.get("day")?.as_str()?.to_owned(), tokens: value.get("tokens")?.as_u64()? })
+    // A count of an older version says nothing of failures.
+    let failed = value.get("failed").map_or(Some(0), Value::as_u64)?;
+    Some(Used {
+        day: value.get("day")?.as_str()?.to_owned(),
+        tokens: value.get("tokens")?.as_u64()?,
+        failed: u32::try_from(failed).unwrap_or(u32::MAX),
+    })
 }
 
 /// Finds the count in the answer of a model while it goes by.
