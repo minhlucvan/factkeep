@@ -29,11 +29,14 @@ export const isAllThere = (all: readonly One[], told: Told): boolean =>
 
 /** Whether a yes can say that this page is still right with what moved below it. A draft goes back to its task, and nobody
  * can tell what a word says now whose value is gone. */
-export const staysAsItIs = ({ key, version, newest, trashed, below = [], values = [] }: Page): boolean =>
-  below.length > 0 && version === newest && !trashed && !key.startsWith("sys/drafts/") && below.every((one) => one.version !== null) && values.every(({ now }) => now !== null);
+export const staysAsItIs = ({ key, version, newest, trashed, below = [], values = [], closed = 0 }: Page): boolean =>
+  below.length > 0 && !closed && version === newest && !trashed && !key.startsWith("sys/drafts/") && below.every((one) => one.version !== null) && values.every(({ now }) => now !== null);
 
 /** Whether all that moved below this page stands here, so that a yes can cover it. */
-export const showsAll = (page: Page, told: Told): boolean => (page.below?.length ?? 0) === (page.moved?.length ?? 0) && isAllThere(toRead(page), told);
+export const showsAll = (page: Page, told: Told): boolean => !page.closed && (page.below?.length ?? 0) === (page.moved?.length ?? 0) && isAllThere(toRead(page), told);
+
+/** Nobody says yes to what they may not read. The server tells only that there is something. */
+export const Closed = ({ page }: { page: Page }) => (page.closed ? <p>Something below this page that you may not read changed, so your yes cannot cover it. Ask someone who may read it.</p> : null);
 
 /** Asks for all comparisons. */
 export function useBelow(all: readonly One[]): Told {

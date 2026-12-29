@@ -141,3 +141,11 @@ export function reasonOnce(reason: string, why: string | undefined): string {
   if (bare(why).includes(bare(reason))) return why;
   return `${reason.trim()} ${why}`;
 }
+
+/** What stands at the top of Today. It says "Nothing waits for you" only when that is known, and when nothing below it asks to
+ * be read: a tip and a doubt have a line of their own, and that one is enough. */
+export function topOf({ all, doubts, tips, isKnown }: { all: number; doubts: number; tips: number; isKnown: boolean }): "waits" | "calm" | "quiet" | "unknown" {
+  if (all > 0) return "waits";
+  if (doubts > 0 || tips > 0) return "quiet";
+  return isKnown ? "calm" : "unknown";
+}

@@ -56,6 +56,23 @@ A message during work SHALL wait until the agent ends its turn. "Stop and say th
 - **WHEN** two people write to the same agent at the same moment
 - **THEN** it gets both messages, one after the other, each with the name of who wrote it
 
+### Requirement: An agent hears of a no once
+When an agent with a harness starts for a task or a message, its first words SHALL name what a person refused of its work outside of a task since it was last told, with the words of that person as a quote. A no MUST NOT start the agent, let it go on after a Stop, or stand among its messages.
+
+#### Scenario: A person says no while it is stopped
+- **GIVEN** a stopped agent, and a page that it wrote
+- **WHEN** a person refuses that page with a reason, and later lets the agent go on
+- **THEN** the agent does not start for that, reads the no with the reason when it starts for a message, and does not read it again at the start after that
+
+#### Scenario: A question to a tool comes in between
+- **GIVEN** a no that the agent has not been told
+- **WHEN** it starts for a question to a tool, and later for a message
+- **THEN** the no stands in the words of the message, and not in those of the question
+
+#### Scenario: A no without a reason
+- **WHEN** a person refuses a page and gives no reason
+- **THEN** the agent reads only which page it was, and that it was refused
+
 ### Requirement: People see the work, and the store does not keep it
 The page SHALL show which tool the agent uses now and how the last ones ended, at most five seconds late. The live work MUST NOT be written to the store. The full log SHALL stay on the computer of the runner and be deleted after 14 days.
 

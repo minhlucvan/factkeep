@@ -212,15 +212,33 @@ A page that is out of date SHALL get a yes only together with what changed below
 - **WHEN** a person opens it, or comes to it in Today, and the comparison with what moved is not there yet
 - **THEN** no yes can be pressed before all of it is there
 
+#### Scenario: Something below is closed to the person
+
+- **GIVEN** a page that is out of date because of something that this person may not read
+- **WHEN** they open the page, or say yes with what they were shown
+- **THEN** the page says that something changed which they may not read, without its name, title or value, and the yes is refused and writes nothing
+
+#### Scenario: The yes is refused after all
+
+- **GIVEN** a yes with all that moved, for which the page was written anew with what is below it now
+- **WHEN** the yes itself is then refused
+- **THEN** the new version waits for a yes, for this person and for others, and the approved version stays the one from before
+
 ### Requirement: Today leads to what agents learned
 
-Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it.
+Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it. While the line stands there, or it is not known yet whether it will, Today MUST NOT say that nothing waits.
 
 #### Scenario: An agent wrote down a tip
 
 - **GIVEN** a tip of an agent that nobody approved or refused
 - **WHEN** a person who may approve opens Today
 - **THEN** the line stands there and leads to the tips, also if many older proposals lie there, and it is gone after a yes or a no
+
+#### Scenario: Only a tip lies there
+
+- **GIVEN** a tip that nobody decided on, and nothing that waits
+- **WHEN** a person who may approve opens Today
+- **THEN** the line of the tip stands there without "Nothing waits for you", and what they put aside still stands there too
 
 ### Requirement: A no reaches the agent that wrote it
 

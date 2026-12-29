@@ -147,6 +147,8 @@ export type Page = {
   values?: NewValue[];
   moved?: { key: string; version: number | null }[];
   below?: Below[];
+  /** How much more of it moved that whoever asks may not read. */
+  closed?: number;
   rests_on?: string[];
   /** Up to where this person has seen the page. */
   upto?: Commit;

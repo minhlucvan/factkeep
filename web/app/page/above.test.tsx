@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { GoingContext, type Going } from "../using.tsx";
 import { Above } from "./above.tsx";
+import { mayApprove } from "./says.ts";
 
 const going = { link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going;
 const page = (more: object = {}) =>
@@ -191,4 +192,19 @@ test("a page that is out of date gets its yes beside what changed below it", () 
   expect(plain(drawn({ page: never({ moved, below }), review: old }))).toContain("Your yes also says that this page is still right with what changed below it.");
   // What moved further down has to be mended there first.
   expect(plain(drawn({ page: never(), review: old, isReady: false }))).toContain("It can be approved when what it rests on is up to date.");
+});
+
+// Scenario: decide-today: Something below is closed to the person
+test("what a person may not read is told, and no yes covers it", () => {
+  const below = [{ key: "prices/milk", used: 1, version: 2, was: 1.2, now: 1.5, by: { person: "people/ben" }, at: null }];
+  const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
+  for (const more of [{ moved: [], below: [] }, { moved: [{ key: "prices/milk", version: 2 }], below }]) {
+    const closed = { ...more, closed: 1 };
+    for (const [one, name] of [[page({ approved: yes, ...closed }), "Still right"], [page(closed), "Yes, take it"], [never(closed), "Yes, take it"]] as const) {
+      const old = { ...review, version: one.version, moved: ["prices/milk"] } as unknown as Reviewed;
+      const html = drawn({ page: one, review: old, isReady: mayApprove(one, old, one.version, true) });
+      expect(plain(html), name).toContain("that you may not read changed");
+      expect(button(html, name) ?? "disabled", name).toContain("disabled");
+    }
+  }
 });
