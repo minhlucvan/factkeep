@@ -4647,6 +4647,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "unit": {
+            "description": "The unit of its numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "values": {
             "description": "The values to choose from, if they are few.",
             "items": {
@@ -15234,6 +15241,13 @@
               }
             ],
             "description": "What changed in the page, if this is about one that changed. Nothing stands here if there is no version to\ncompare with, if that one cannot be read, or if neither a property nor the title nor the text is another.\nWhat waits for a yes never has it: `page` tells what changed since the last yes."
+          },
+          "checks": {
+            "description": "The sentences of the checks of a kind that wait. A person says yes to each on the page of the kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "folder": {
             "anyOf": [
@@ -26835,6 +26849,13 @@
             },
             "type": "array"
           },
+          "checks": {
+            "description": "The sentences of the checks of a kind that wait. A person says yes to each on the page of the kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "folder": {
             "anyOf": [
               {
@@ -27268,6 +27289,11 @@
           {
             "const": "suggestion",
             "description": "Other words that an agent tried, with all results that a person wants to read.",
+            "type": "string"
+          },
+          {
+            "const": "check",
+            "description": "Checks of a kind that nobody said yes to as they are now.",
             "type": "string"
           }
         ]
