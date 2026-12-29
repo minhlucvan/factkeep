@@ -110,6 +110,8 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | gone | changed | Nothing happens, and a person is asked |
 | same or changed | moved | The file goes to the same place, with its name and its bytes. The folder that it left stays, also if it is empty now |
 
+**The file gets each change of its page with the next round, also one that still waits for a yes or was refused.** So do not sell, send or decide by a file alone: look at the page first. The page has the newest text too, but it says whether that waits, was approved or was refused. The file does not say it. After a no, the refused text stays in the file until the page gets another version.
+
 A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
 
 If many files are gone, a disk may be missing. If many pages change, move or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.

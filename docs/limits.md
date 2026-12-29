@@ -87,6 +87,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
+- **A file does not say whether a person said yes to it.** It gets each change of its page, also one that still waits for a yes or was refused. So do not sell, send or decide by a file alone: [look at the page first](folder.md#5-keep-both-in-step).
 - **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, one that is a single plain word such as `password: teapotlid`, or one in a picture leaves the folder if the rule names that file.
 - **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
 - **No link comes in,** also not one that stays inside the folder.
