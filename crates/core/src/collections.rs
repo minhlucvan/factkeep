@@ -622,7 +622,7 @@ fn comparable(one: &str, two: &str, kind: FieldKind) -> bool {
     kind != FieldKind::Number || number(one).is_some() == number(two).is_some()
 }
 
-fn compared(one: &str, two: &str, kind: FieldKind) -> Ordering {
+pub(crate) fn compared(one: &str, two: &str, kind: FieldKind) -> Ordering {
     match (kind, number(one), number(two)) {
         (FieldKind::Number, Some(one), Some(two)) => one.total_cmp(&two),
         (FieldKind::Number, one, two) if one.is_some() != two.is_some() => two.is_some().cmp(&one.is_some()),

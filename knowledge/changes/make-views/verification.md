@@ -67,4 +67,5 @@ Two tests came after that run, for the title of another page and for the seventh
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- 3.3, 3.4 and all after them are not built.
+- **3.3 is written and was never compiled.** The disk had less than 12 GB free. No test of it was seen red or green: `crates/core/src/views/reading_tests.rs` and `crates/app/tests/views.rs`. It has no result of a sum yet, and reads no tasks, no journal and no facts.
+- 3.4 and all after it are not built.

@@ -12,6 +12,7 @@ use factkeep_core::{
     standard, type_of, unfit_changes, with_standard,
 };
 
+use crate::load::Loaded;
 use crate::{Error, UnfitValue};
 
 /// What does not fit in one page.
@@ -130,7 +131,7 @@ pub fn words_of(fact: &Fact) -> Option<&str> {
 }
 
 /// What a page says itself about its kind.
-fn word(fields: &[Field]) -> Option<FieldValue> {
+pub(crate) fn word(fields: &[Field]) -> Option<FieldValue> {
     fields.iter().find(|field| field.name == TYPE_WORD).map(|field| field.held.clone())
 }
 
@@ -150,8 +151,10 @@ struct Ends {
 }
 
 /// What a store says about kinds, with what the same commit is about to change.
-struct Kinds<'a, S> {
+pub(crate) struct Kinds<'a, S> {
     store: &'a S,
+    /// If this is there, nothing else is read: a past view must not know more.
+    loaded: Option<&'a Loaded>,
     writes: BTreeMap<&'a Key, &'a Fact>,
     known: BTreeMap<Key, Option<Record>>,
 }
@@ -159,11 +162,21 @@ struct Kinds<'a, S> {
 impl<'a, S: Store> Kinds<'a, S> {
     fn new(store: &'a S, writes: &'a [Write]) -> Self {
         let writes = writes.iter().map(|write| (&write.key, &write.fact)).collect();
-        Self { store, writes, known: BTreeMap::new() }
+        Self { store, loaded: None, writes, known: BTreeMap::new() }
+    }
+
+    /// The same for what a view of the store shows, and nothing else.
+    pub(crate) fn of_loaded(store: &'a S, loaded: &'a Loaded) -> Self {
+        Self { store, loaded: Some(loaded), writes: BTreeMap::new(), known: BTreeMap::new() }
     }
 
     /// Reads these at once. What nobody can read is as if it were not there, so it keeps nobody from writing.
-    async fn read(&mut self, keys: BTreeSet<Key>) -> Result<(), Error> {
+    pub(crate) async fn read(&mut self, keys: BTreeSet<Key>) -> Result<(), Error> {
+        if let Some(loaded) = self.loaded {
+            let found = |key: Key| (loaded.find(&key).map(|seen| seen.record.clone()), key);
+            self.known.extend(keys.into_iter().map(found).map(|(record, key)| (key, record)));
+            return Ok(());
+        }
         let mut keys: Vec<Key> = keys.into_iter().filter(|key| !self.known.contains_key(key)).collect();
         while !keys.is_empty() {
             match self.store.get_many(&keys, At::Latest).await {
@@ -226,13 +239,16 @@ impl<'a, S: Store> Kinds<'a, S> {
     }
 
     /// What each page of this kind has. Read its views first.
-    fn properties(&self, kind: &Key) -> Vec<Property> {
+    pub(crate) fn properties(&self, kind: &Key) -> Vec<Property> {
         let stored = self.collection(Some(kind)).map(|one| one.properties).unwrap_or_default();
         has_of_kind(kind, stored)
     }
 
     /// The kind of each of these pages, given what each says itself.
-    async fn of(&mut self, pages: Vec<(Key, Option<FieldValue>)>) -> Result<Vec<Option<Type>>, Error> {
+    pub(crate) async fn of(
+        &mut self,
+        pages: Vec<(Key, Option<FieldValue>)>,
+    ) -> Result<Vec<Option<Type>>, Error> {
         let places: BTreeSet<Option<Key>> = pages.iter().flat_map(|(key, _)| above(key)).collect();
         self.read(places.iter().map(|place| views_of(place.as_ref())).collect()).await?;
         let gives: Vec<(Option<Key>, GivenType)> = places

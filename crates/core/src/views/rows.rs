@@ -1,0 +1,500 @@
+//! The rows that a view reads, out of what its reader may read.
+//!
+//! This rule knows nothing of rights. Whoever calls it gives it only what the reader may read, and what is not there is
+//! told in the same words, whether it is hidden or gone. Nothing is dropped in silence: a row that nobody can judge is
+//! counted, with the reason.
+
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+
+use factkeep_contract::{
+    FieldKind, Given, Key, Property, ReadFrom, Test, Timestamp, ViewAsk, ViewFile, ViewRead, ViewSort,
+};
+
+use super::slots::{Days, Slot, alone, count_of_days, pieces, plain};
+use super::source::{Meaning, Source, kind, kind_at_the_end, place, source};
+use super::{RowsRead, ViewWorld, setting_problem};
+use crate::collections::{compared, holds_on, words};
+use crate::fields::{Field, FieldValue, Said, fits, said_of};
+use crate::plain::quoted;
+
+const DAY: i64 = 24 * 60 * 60 * 1_000;
+
+/// Something that can be a row: a page, a task, a line of the journal or a fact.
+#[derive(Clone, Debug)]
+pub struct ViewThing {
+    /// Where it stands. A line of the journal has the key of what it is about.
+    pub key: Key,
+    /// The word of its kind, if it is a page and has one.
+    pub kind: Option<String>,
+    /// What each one of its sort has, by the words of the view, such as `title` and `page.changed`.
+    pub fixed: Vec<Field>,
+    /// What stands in the page itself.
+    pub fields: Vec<Field>,
+}
+
+/// All that the reader may read, and nothing else. In a past view, all of it is of that day.
+#[derive(Clone, Copy)]
+pub struct ViewLand<'a> {
+    /// The pages.
+    pub pages: &'a [ViewThing],
+    /// The tasks.
+    pub tasks: &'a [ViewThing],
+    /// The journal.
+    pub journal: &'a [ViewThing],
+    /// The facts.
+    pub facts: &'a [ViewThing],
+    /// Where a page stands now that left this address. Say nothing of one that the reader may not read.
+    pub now: &'a dyn Fn(&Key) -> Option<Key>,
+}
+
+/// Who looks, and from where.
+#[derive(Clone, Copy, Debug)]
+pub struct ViewReader<'a> {
+    /// Their page, such as `people/ana`.
+    pub me: Option<&'a str>,
+    /// The day on which they look, such as `2026-12-29`. In a past view it is the day of that view.
+    pub today: &'a str,
+    /// The page on which the view stands.
+    pub this: Option<&'a Key>,
+    /// What they or the page set. All else is as it starts.
+    pub set: &'a BTreeMap<String, String>,
+}
+
+/// What a row has under one word.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ViewCell {
+    /// These values, by the words of now.
+    Held(Vec<String>),
+    /// There is none, for this reason.
+    Lacks(ViewLack),
+}
+
+/// Why there is no value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ViewLack {
+    /// Nobody wrote one.
+    Empty,
+    /// Two are there and not the same, or it is none of its kind.
+    Unclear,
+    /// It stands on a page that is not there, or that the reader may not read. Nobody is told which.
+    OutOfSight,
+}
+
+/// One row, with the page from which it came.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewRow {
+    /// Where it came from.
+    pub from: Key,
+    /// What it has, in the order of `fields`.
+    pub cells: Vec<ViewCell>,
+}
+
+/// What a read gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewRows {
+    /// The rows, in their order.
+    pub rows: Vec<ViewRow>,
+    /// Whether these are all. Ask [`part_problem`](super::part_problem) before anything is worked out.
+    pub read: RowsRead,
+    /// How many are not in the rows because nobody can say whether they belong there: for each property and reason.
+    /// Whoever shows a result of these rows says so beside it.
+    pub left_out: BTreeMap<(String, ViewLack), usize>,
+}
+
+/// The rows of each read, by its name.
+///
+/// Ask [`view_faults`](super::view_faults) first: this only says that something is wrong, and not all of it.
+///
+/// # Errors
+///
+/// In a sentence for people, if the view cannot be read for this reader on this page.
+pub fn view_rows(
+    view: &ViewFile,
+    world: &ViewWorld<'_>,
+    land: &ViewLand<'_>,
+    reader: &ViewReader<'_>,
+) -> Result<BTreeMap<String, ViewRows>, String> {
+    if view.read.len() > ViewFile::MOST_READS {
+        return Err(format!("a view has at most {} reads", ViewFile::MOST_READS));
+    }
+    for (name, words) in reader.set {
+        if let Some(says) = setting_problem(view, name, words) {
+            return Err(says);
+        }
+    }
+    let pages = land.pages.iter().map(|page| (&page.key, page)).collect();
+    let reading = Reading { view, world, land, reader, pages };
+    let mut found: BTreeMap<&str, Picked<'_>> = BTreeMap::new();
+    // A read can take the rows of another one, so each round does those that have what they need.
+    for _ in 0..view.read.len() {
+        for (name, read) in
+            view.read.iter().filter(|(name, _)| !found.contains_key(name.as_str())).collect::<Vec<_>>()
+        {
+            let before = match &read.read {
+                Some(other) => match found.get(other.as_str()) {
+                    Some(before) => Some(before),
+                    None => continue,
+                },
+                None => None,
+            };
+            let picked = reading.pick(name, read, before)?;
+            found.insert(name, picked);
+        }
+    }
+    let mut all = BTreeMap::new();
+    for (name, read) in &view.read {
+        let picked = found.remove(name.as_str()).ok_or("the reads go in a circle")?;
+        let of = reading.source(name)?;
+        let words = read.fields.iter().map(|word| of.find(word)).collect::<Result<Vec<_>, _>>()?;
+        let mut rows = Vec::new();
+        for thing in picked.things {
+            let cells = words.iter().map(|meaning| reading.cell(thing, meaning)).collect();
+            rows.push(ViewRow { from: thing.key.clone(), cells });
+        }
+        all.insert(name.clone(), ViewRows { rows, read: picked.read, left_out: picked.left_out });
+    }
+    Ok(all)
+}
+
+/// What a read chose.
+struct Picked<'a> {
+    things: Vec<&'a ViewThing>,
+    read: RowsRead,
+    left_out: BTreeMap<(String, ViewLack), usize>,
+}
+
+/// Whether a row belongs to a read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Judged {
+    Yes,
+    No,
+    /// Nobody can say, because this property has no value.
+    Open(String, ViewLack),
+}
+
+/// A condition whose words in braces have their values.
+enum Asked {
+    Any(Vec<Asked>),
+    One { meaning: Box<Meaning>, test: Test, wanted: Wanted },
+}
+
+/// What a condition compares with.
+#[derive(Clone, Debug)]
+enum Wanted {
+    /// This. Without words nothing is like it, such as `{me}` where nobody looks.
+    Words(Option<String>),
+    /// A property of the open page that has no value.
+    Lacks(String, ViewLack),
+}
+
+struct Reading<'a> {
+    view: &'a ViewFile,
+    world: &'a ViewWorld<'a>,
+    land: &'a ViewLand<'a>,
+    reader: &'a ViewReader<'a>,
+    pages: BTreeMap<&'a Key, &'a ViewThing>,
+}
+
+impl<'a> Reading<'a> {
+    fn source(&self, name: &str) -> Result<Source<'a>, String> {
+        source(self.view, name, self.world)
+            .ok_or_else(|| format!("nobody knows where the rows of {} come from", quoted(name)))
+    }
+
+    fn pick(&self, name: &str, read: &ViewRead, before: Option<&Picked<'a>>) -> Result<Picked<'a>, String> {
+        let of = self.source(name)?;
+        let only = read.only.iter().filter_map(|ask| self.asked(ask, &of).transpose());
+        let only = only.collect::<Result<Vec<_>, _>>()?;
+        let things = match before {
+            Some(before) => before.things.clone(),
+            None => self.things(read)?,
+        };
+        let mut left_out = before.map(|before| before.left_out.clone()).unwrap_or_default();
+        let mut kept = Vec::new();
+        for thing in things {
+            match all(only.iter().map(|one| self.judge(thing, one))) {
+                Judged::Yes => kept.push(thing),
+                Judged::No => {}
+                Judged::Open(property, lack) => *left_out.entry((property, lack)).or_insert(0) += 1,
+            }
+        }
+        if let Some(sort) = &read.sort {
+            self.sort(&mut kept, &of.find(&sort.property)?, sort);
+        }
+        let read = match before {
+            Some(before) => before.read.kept(kept.len()),
+            None => RowsRead::found(kept.len()),
+        };
+        kept.truncate(ViewFile::MOST_ROWS);
+        Ok(Picked { things: kept, read, left_out })
+    }
+
+    /// What the read takes before its conditions, by title, so that the same pages always stand in the same order.
+    fn things(&self, read: &ViewRead) -> Result<Vec<&'a ViewThing>, String> {
+        let all = match read.from {
+            None => self.land.pages,
+            Some(ReadFrom::Tasks) => self.land.tasks,
+            Some(ReadFrom::Journal) => self.land.journal,
+            Some(ReadFrom::Facts) => self.land.facts,
+        };
+        let below = read.below.as_deref().map(place).filter(|place| !place.is_empty());
+        let below = below.map(Key::parse).transpose().map_err(|wrong| wrong.to_string())?;
+        let is_there = |thing: &&ViewThing| {
+            read.kind.as_ref().is_none_or(|kind| thing.kind.as_ref() == Some(kind))
+                && below.as_ref().is_none_or(|below| thing.key != *below && thing.key.is_within(below))
+        };
+        let mut things: Vec<&ViewThing> = all.iter().filter(is_there).collect();
+        if read.from != Some(ReadFrom::Journal) {
+            things.sort_by_cached_key(|thing| (title(thing), thing.key.clone()));
+        }
+        Ok(things)
+    }
+
+    /// Those with nothing there come last, whatever the order is.
+    fn sort(&self, things: &mut Vec<&'a ViewThing>, by: &Meaning, sort: &ViewSort) {
+        let kind = by.property.kind.unwrap_or(FieldKind::Words);
+        let place = |word: &str| {
+            let choices = &by.property.choices;
+            choices.iter().position(|choice| choice.word == word).unwrap_or(choices.len())
+        };
+        let key = |thing: &ViewThing| match self.cell(thing, by) {
+            ViewCell::Held(words) => words.into_iter().next().map(|word| (place(&word), word)),
+            ViewCell::Lacks(_) => None,
+        };
+        let mut all: Vec<_> = things.iter().map(|thing| (key(thing), *thing)).collect();
+        all.sort_by(|(one, _), (two, _)| match (one, two) {
+            (Some((place, one)), Some((other, two))) => {
+                let order = place.cmp(other).then_with(|| compared(one, two, kind));
+                if sort.down { order.reverse() } else { order }
+            }
+            (None, None) => Ordering::Equal,
+            (one, two) => two.is_some().cmp(&one.is_some()),
+        });
+        *things = all.into_iter().map(|(_, thing)| thing).collect();
+    }
+
+    /// The condition for this reader. `None` if it asks for a setting that nobody set: then it does not count.
+    fn asked(&self, ask: &ViewAsk, of: &Source<'_>) -> Result<Option<Asked>, String> {
+        if !ask.any.is_empty() {
+            let any = ask.any.iter().filter_map(|one| self.asked(one, of).transpose());
+            let any = any.collect::<Result<Vec<_>, _>>()?;
+            return Ok((!any.is_empty()).then_some(Asked::Any(any)));
+        }
+        let (Some(word), Some(test)) = (&ask.property, ask.test) else {
+            return Err("a condition needs `property` and `test`".into());
+        };
+        let meaning = Box::new(of.find(word)?);
+        let wanted = match &ask.value {
+            None => Wanted::Words(None),
+            Some(given) => match self.value(given, 0)? {
+                Some(wanted) => wanted,
+                None => return Ok(None),
+            },
+        };
+        Ok(Some(Asked::One { meaning, test, wanted }))
+    }
+
+    /// What this means now for this reader. `None` for a setting that nobody set.
+    fn value(&self, given: &Given, deep: usize) -> Result<Option<Wanted>, String> {
+        let text = given.to_string();
+        let known = |words: String| Ok(Some(Wanted::Words(Some(words))));
+        let Some(slot) = alone(&pieces(&text)?) else { return known(plain(&text)) };
+        match slot {
+            Slot::Me => Ok(Some(Wanted::Words(self.reader.me.map(str::to_owned)))),
+            Slot::This => known(self.this()?.key.to_string()),
+            Slot::OfThis(word) => {
+                let on = self.view.stands_on().and_then(|word| kind(word, self.world));
+                let on = on.ok_or("nobody knows on which kind of page the view stands")?;
+                let meaning = Source::of_kind(on, self.world).find(&word)?;
+                Ok(Some(match self.cell(self.this()?, &meaning) {
+                    ViewCell::Lacks(lack) => Wanted::Lacks(word, lack),
+                    ViewCell::Held(words) if words.len() > 1 => Wanted::Lacks(word, ViewLack::Unclear),
+                    ViewCell::Held(words) => Wanted::Words(words.into_iter().next()),
+                }))
+            }
+            Slot::Today(None) => known(self.reader.today.to_owned()),
+            Slot::Today(Some(Days::Fixed(days))) => known(self.day(days)?),
+            Slot::Today(Some(Days::Setting { name, is_back })) => match self.setting(&name, deep)? {
+                None => Ok(None),
+                Some(Wanted::Words(Some(words))) => {
+                    let days = count_of_days(&words)
+                        .ok_or_else(|| format!("{} is no number of days", quoted(&words)))?;
+                    known(self.day(if is_back { -days } else { days })?)
+                }
+                Some(other) => Ok(Some(other)),
+            },
+            Slot::Name(name) => self.setting(&name, deep),
+        }
+    }
+
+    fn setting(&self, name: &str, deep: usize) -> Result<Option<Wanted>, String> {
+        if let Some(words) = self.reader.set.get(name) {
+            return Ok(Some(Wanted::Words(Some(words.clone()))));
+        }
+        let setting = self.view.can_set.get(name);
+        let setting = setting.ok_or_else(|| format!("there is no setting {}", quoted(name)))?;
+        // As many steps as there are settings are a circle.
+        if deep > self.view.can_set.len() {
+            return Err(format!("the setting {} goes in a circle", quoted(name)));
+        }
+        setting.start.as_ref().map_or(Ok(None), |start| self.value(start, deep + 1))
+    }
+
+    /// So many days after the day on which somebody looks.
+    fn day(&self, days: i64) -> Result<String, String> {
+        let today = Timestamp::end_of_day(self.reader.today, 0).map_err(|wrong| wrong.to_string())?;
+        let day =
+            Timestamp::from_millis(today.as_millis() + days * DAY).map_err(|wrong| wrong.to_string())?;
+        Ok(crate::day_of(day))
+    }
+
+    fn this(&self) -> Result<&'a ViewThing, String> {
+        let this = self.reader.this.and_then(|this| self.page(this));
+        this.ok_or_else(|| "this view needs the page on which it stands, and there is none".into())
+    }
+
+    /// The page at this address, or the one that left it.
+    fn page(&self, key: &Key) -> Option<&'a ViewThing> {
+        self.pages.get(key).or_else(|| self.pages.get(&(self.land.now)(key)?)).copied()
+    }
+
+    /// The thing on which the property stands, and its fields: this one, or the page to which it leads.
+    fn fields(&self, thing: &'a ViewThing, meaning: &Meaning) -> Result<&'a [Field], ViewLack> {
+        let thing = match &meaning.through {
+            None => thing,
+            Some(through) => {
+                let first = match self.cell(thing, through) {
+                    ViewCell::Lacks(lack) => return Err(lack),
+                    ViewCell::Held(words) if words.len() > 1 => return Err(ViewLack::Unclear),
+                    ViewCell::Held(words) => words.into_iter().next().ok_or(ViewLack::Empty)?,
+                };
+                let page = led_to(&first).and_then(|key| self.page(&key)).ok_or(ViewLack::OutOfSight)?;
+                // Of another kind, the same id would be another property.
+                if page.kind.as_deref() != kind_at_the_end(&through.property) {
+                    return Err(ViewLack::Unclear);
+                }
+                page
+            }
+        };
+        Ok(if meaning.is_fixed() { &thing.fixed } else { &thing.fields })
+    }
+
+    fn cell(&self, thing: &'a ViewThing, meaning: &Meaning) -> ViewCell {
+        let fields = match self.fields(thing, meaning) {
+            Ok(fields) => fields,
+            Err(lack) => return ViewCell::Lacks(lack),
+        };
+        let property = &meaning.property;
+        match said_of(property, fields) {
+            Said::Missing | Said::Empty => ViewCell::Lacks(ViewLack::Empty),
+            Said::Both(_) => ViewCell::Lacks(ViewLack::Unclear),
+            Said::Held(FieldValue::AsIs(_)) => ViewCell::Lacks(ViewLack::Unclear),
+            Said::Held(held) => {
+                ViewCell::Held(words(held).into_iter().map(|word| shown(property, word)).collect())
+            }
+        }
+    }
+
+    fn judge(&self, thing: &'a ViewThing, asked: &Asked) -> Judged {
+        let (meaning, test, wanted) = match asked {
+            Asked::Any(any) => return self.any(thing, any),
+            Asked::One { meaning, test, wanted } => (meaning, *test, wanted),
+        };
+        let property = &meaning.property;
+        let open = |lack| Judged::Open(property.called().to_owned(), lack);
+        let fields = match self.fields(thing, meaning) {
+            Ok(fields) => fields,
+            // Whoever is not there has no value on their page either.
+            Err(ViewLack::Empty) => &[],
+            Err(lack) => return open(lack),
+        };
+        let wanted = match wanted {
+            Wanted::Lacks(name, lack) => return Judged::Open(name.clone(), *lack),
+            Wanted::Words(words) => words.as_deref(),
+        };
+        if matches!(test, Test::Over | Test::Under) {
+            // Nothing is neither more nor less than something, and to drop it in silence would make a sum look whole.
+            match said_of(property, fields) {
+                Said::Missing | Said::Empty => return open(ViewLack::Empty),
+                Said::Held(held) if !fits(property, property.kind.unwrap_or(FieldKind::Words), held) => {
+                    return open(ViewLack::Unclear);
+                }
+                Said::Held(_) | Said::Both(_) => {}
+            }
+        }
+        let is_link = matches!(property.kind, Some(FieldKind::Page | FieldKind::Who));
+        let is_so = match (test, wanted) {
+            (Test::Is | Test::IsNot, wanted) if is_link => match said_of(property, fields) {
+                Said::Both(_) => None,
+                Said::Missing | Said::Empty => Some(test == Test::IsNot),
+                Said::Held(held) => {
+                    let wanted = wanted.map(|wanted| self.end(wanted));
+                    let is_one = words(held).into_iter().any(|word| Some(self.end(word)) == wanted);
+                    Some(is_one == (test == Test::Is))
+                }
+            },
+            (Test::Is | Test::Has | Test::Over | Test::Under, None) => Some(false),
+            (Test::IsNot, None) => Some(true),
+            (_, wanted) => holds_on(fields, property, test, wanted.unwrap_or_default()),
+        };
+        match is_so {
+            Some(true) => Judged::Yes,
+            Some(false) => Judged::No,
+            None => open(ViewLack::Unclear),
+        }
+    }
+
+    /// One that fits is enough. If none does and one is open, nobody can say.
+    fn any(&self, thing: &'a ViewThing, any: &[Asked]) -> Judged {
+        let mut found = Judged::No;
+        for one in any {
+            match self.judge(thing, one) {
+                Judged::Yes => return Judged::Yes,
+                Judged::No => {}
+                open @ Judged::Open(..) if found == Judged::No => found = open,
+                Judged::Open(..) => {}
+            }
+        }
+        found
+    }
+
+    /// Where a link leads now, or the words as they are.
+    fn end(&self, word: &str) -> String {
+        match led_to(word) {
+            Some(key) => self.page(&key).map_or(key, |page| page.key.clone()).to_string(),
+            None => word.to_owned(),
+        }
+    }
+}
+
+/// One that does not fit is enough. If all others do and one is open, nobody can say.
+fn all(judged: impl Iterator<Item = Judged>) -> Judged {
+    let mut found = Judged::Yes;
+    for one in judged {
+        match one {
+            Judged::No => return Judged::No,
+            Judged::Yes => {}
+            open @ Judged::Open(..) if found == Judged::Yes => found = open,
+            Judged::Open(..) => {}
+        }
+    }
+    found
+}
+
+/// The page that a value names, with brackets or without.
+fn led_to(word: &str) -> Option<Key> {
+    let word = word.trim();
+    let inside = word.strip_prefix("[[").and_then(|word| word.strip_suffix("]]")).unwrap_or(word);
+    let to = inside.split(['|', '#']).next().unwrap_or(inside).trim().trim_start_matches('/');
+    Key::parse(to.strip_suffix(".md").unwrap_or(to)).ok()
+}
+
+fn shown(property: &Property, word: &str) -> String {
+    property.choice(word).map_or(word, |choice| &choice.word).to_owned()
+}
+
+fn title(thing: &ViewThing) -> String {
+    let title = thing.fixed.iter().find(|field| field.name == super::source::TITLE);
+    title.map(|title| words(&title.held).join(", ").to_lowercase()).unwrap_or_default()
+}

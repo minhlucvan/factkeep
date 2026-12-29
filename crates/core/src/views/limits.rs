@@ -54,7 +54,7 @@ pub(super) fn counts_days(view: &ViewFile, name: &str) -> bool {
     texts.extend(view.can_set.values().filter_map(|setting| words(setting.start.as_ref())));
     view.read.values().for_each(|read| of_asks(&read.only, &mut texts));
     of_looks(&view.show, &mut texts);
-    let is_it = |piece: &Piece<'_>| matches!(piece, Piece::Slot(Slot::Today(Some(Days::Setting(days))), _) if days == name);
+    let is_it = |piece: &Piece<'_>| matches!(piece, Piece::Slot(Slot::Today(Some(Days::Setting { name: days, .. })), _) if days == name);
     texts.into_iter().any(|text| pieces(text).is_ok_and(|pieces| pieces.iter().any(is_it)))
 }
 

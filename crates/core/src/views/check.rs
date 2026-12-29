@@ -222,7 +222,7 @@ impl<'a> Check<'a> {
             let next = |name: &str| match alone(
                 &pieces(&self.view.can_set.get(name)?.start.as_ref()?.to_string()).ok()?,
             )? {
-                Slot::Name(name) | Slot::Today(Some(Days::Setting(name))) => Some(name),
+                Slot::Name(name) | Slot::Today(Some(Days::Setting { name, .. })) => Some(name),
                 _ => None,
             };
             if let Some(circle) = circle(name, self.view.can_set.len(), next) {
@@ -418,8 +418,8 @@ impl<'a> Check<'a> {
     pub(super) fn slot(&mut self, slot: &Slot, at: &Place) -> Option<Meant> {
         match slot {
             Slot::Me => Some(Meant::just(Class::Who)),
-            Slot::Today(None | Some(Days::Fixed)) => Some(Meant::just(Class::Day)),
-            Slot::Today(Some(Days::Setting(name))) => {
+            Slot::Today(None | Some(Days::Fixed(_))) => Some(Meant::just(Class::Day)),
+            Slot::Today(Some(Days::Setting { name, .. })) => {
                 self.used.insert(name.clone());
                 match self.view.can_set.get(name).map(|setting| setting.kind) {
                     Some(FieldKind::Number) => {}

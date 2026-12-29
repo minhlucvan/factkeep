@@ -20,6 +20,7 @@ mod scopes;
 mod settings;
 mod shapes;
 mod surfaces;
+mod views;
 mod words;
 
 use std::sync::Arc;
@@ -45,6 +46,7 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
+pub use views::{ViewGround, ViewOpened};
 pub use words::{Looked, searched, writers};
 
 /// The facts of one store, seen through one view.
