@@ -6,6 +6,7 @@ use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use factkeep_app::{DocumentDiffers, DocumentNote, look_for_new_keys, unseen_files, what_differs};
 use factkeep_contract::{Artifact, At, Bytes, Fact, Kind, Record, Status, Store, Version};
+use factkeep_core::{visible, visible_json};
 use serde_json::Value;
 
 use crate::shapes::{Made, Push, Pushed, Unseen, Who};
@@ -93,11 +94,14 @@ impl<S: Store> Team<S> {
     }
 }
 
-/// One line for each change. What stood on the page is quoted as in JSON, so that no page can write a line of its own.
+/// One line for each change. What stood on the page is quoted as in JSON, and names and places are written out, so that no
+/// page can write a line of its own.
 fn in_words(differs: &DocumentDiffers) -> String {
     let DocumentDiffers { changes, more, notes } = differs;
-    let place = |file: &Option<String>| file.as_ref().map(|file| format!("`{file}`, ")).unwrap_or_default();
-    let quoted = |text: &str| Value::from(text).to_string();
+    let place = |file: &Option<String>| {
+        file.as_ref().map(|file| format!("`{}`, ", visible(file))).unwrap_or_default()
+    };
+    let quoted = |text: &str| visible_json(&Value::from(text).to_string());
     let mut said = String::new();
     for change in changes {
         let what = match (&change.old, &change.new) {
@@ -106,10 +110,10 @@ fn in_words(differs: &DocumentDiffers) -> String {
             (Some(old), None) => format!("{} is gone", quoted(old)),
             (None, None) => "it is another now".into(),
         };
-        let _ = write!(said, "\n- {}{}: {what}", place(&change.file), change.at);
+        let _ = write!(said, "\n- {}{}: {what}", place(&change.file), visible(&change.at));
     }
     for note in notes {
-        let _ = write!(said, "\n- {}{}", place(&note.file), note.says);
+        let _ = write!(said, "\n- {}{}", place(&note.file), visible(&note.says));
     }
     if *more > 0 {
         let _ = write!(said, "\n- and {more} more");

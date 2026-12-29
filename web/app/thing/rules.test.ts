@@ -82,9 +82,11 @@ test("a rule that lets Office files in says so in plain words, before the yes an
   const now: FolderRule = { ...was, office: true };
   const yes = (rule: FolderRule) => meansOf({ key: "sys/folders/larkmoor", standing: "waiting" } as Reviewed, rule);
   expect(officeSays(now)).toContain("Excel, Word and PowerPoint files come in too");
-  expect(yes(now)).toContain("Excel, Word and PowerPoint files come in too");
+  // The page above says the rest. Here it takes back "in both directions" for these files, and says nothing twice.
+  expect(yes(now)).toContain("in both directions. Office files go one way. Before your yes");
+  expect(yes(now)).not.toContain("come in too");
   expect(officeSays(was)).toBeUndefined();
-  expect(yes(was)).not.toContain("Excel");
+  expect(yes(was)).not.toContain("Office");
   expect(changesOf(was, now)).toEqual(["Excel, Word and PowerPoint files come in too"]);
   expect(changesOf(now, was)).toEqual(["Excel, Word and PowerPoint files do not come in any more"]);
   // The page knows the word, so it does not warn of it.

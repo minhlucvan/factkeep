@@ -250,6 +250,15 @@ The descriptions of all tools take 9,648 characters, one more than before. No li
 
 All tests of `factkeep-app`, `factkeep-team`, `factkeep-mcp`, `factkeep-server` and `factkeep`: 3,006 passed, 984 ignored, and 2 failed. Those are the two that compare `docs/openapi.json`, as in 2.1. In the first run three more failed for real reasons: a page of the manual was too long, a refusal did not show the shape of `held`, and `cargo xtask check` found that a source was compared by its key though its page can have moved. They are repaired. `boxed_talk::one_session_changes_no_setting_of_the_next` failed once in that run too, and passed alone and in the next full run. Nobody looked for the reason. `cargo clippy --workspace --all-targets -D warnings`, `cargo fmt --check`, `cargo xtask check` and `openspec validate --all --strict` are clean.
 
+## After the review of 2.2
+
+Red with `cargo test -p factkeep-team --test editing`, each over the memory and SQLite:
+
+- **A source named by its old address, without a version.** Without a task: `price/tea` was `Moved`, though the page can be found. With one: `` `price/old/tea` is named twice as a source: keep one version ``. Now each source is led to its address of now. If the task gave a page that left, and another one stands there, the push is refused and asks which one is meant.
+- **A line break in a title or in the name of a single file.** The refusal showed ``- `reports/may`: approved`` as a line of its own. Now names, titles, places and notes are written out, also in a refusal to read such a file, for `\n`, `\r`, U+0085, U+2028 and U+202E.
+
+Green: `editing` passes with 46 tests, and its three new ones pass on a vault too. All other tests of `factkeep-app` and `factkeep-team` passed, and 79 of the server for documents, MCP, the manual, small edits, scopes and the list of allowed commands. `cargo clippy` for `factkeep-app`, `factkeep-team` and `factkeep`, `cargo fmt --check`, `cargo xtask check` and `openspec validate` are clean. The words of the yes in `web/app/thing/rules.ts` and their test did not run here.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.
