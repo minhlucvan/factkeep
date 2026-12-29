@@ -86,12 +86,6 @@ a card that somebody moves leaves all others where they are, if it covers none: 
 - Looked at by hand in a local copy with invented data, dark, light and 390 wide: map, list, a set, a kind from a
   sentence, its four tabs, limits, moving a card, a new page of a kind
 
-## Not run
-
-- By hand: the step back after a set, and the screens as a reader. The program under it was of before the last merge
-- A dry round of a folder does not foresee this refusal yet
-- The walks with a browser and `cargo xtask verify`
-
 ## After the review of 29 December
 
 Red, `cargo test -p factkeep-team --test kinds --test suggesting memory`, the new tests with the code from before (4f58436d):
@@ -110,5 +104,40 @@ where a place would give its pages another kind. Those tests stayed as they were
 
 Green: core and team 1,985 passed, contract, app, review and sync 450 passed. 729 tests are ignored, most of them for a vault.
 
-Not run yet: every test of the server and of the program (a bad value leaves its lines, 10,000 pages, `/kinds`), and the red runs
-of those points.
+## The whole, on 29 December, with frame, page, work and DeepAgent joined (4044c171)
+
+`cargo xtask verify`:
+
+```text
+Totals: 63 passed, 0 failed (63 items)
+verify passed
+```
+
+4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
+737 passed.
+
+Each guard was taken out of the server once, and `cargo test -p factkeep --test server` run:
+
+```text
+a bad value refuses the whole text: a_person_and_an_agent_keep_their_text, a_bad_value_leaves_the_lines_that_stood_there FAILED
+links in properties are not looked for: pages_have_their_kind_wherever_they_stand FAILED
+```
+
+The kind Meeting, red first, `cargo test -p factkeep-core --lib the_kinds_with_factkeep`:
+
+```text
+left: ["Task", "Project", "Decision", "Policy", "Mandate"], right: ["Task", "Project", "Decision", "Meeting", "Policy", "Mandate"]
+```
+
+With 10,000 pages, not optimized: a page that 100 lead to 5 ms, a page that leads 12 ms, a page of 1,000 versions 609 ms, all
+kinds 161 ms, moving a card 5 ms. The first load of the app has 184,429 bytes packed, of 200,000.
+
+**Walks:** `walk::kinds::` has three, all green: the map and a new kind, a rule that waits for its yes, and a value that is
+refused by the real server. The first run found links below "Leads to" that are too low for a finger. Of all 177 walks, 174 passed
+in the full run. `a_phone_and_a_keyboard_are_enough` and `five_thousand_pages_are_there_within_a_second` passed three times of
+three alone. `nobody_says_yes_to_a_page_whose_source_moved` expects the rule from before `decide-in-today`, and fails.
+
+## Not run
+
+- By hand: the step back after a set, and the screens as a reader
+- A dry round of a folder does not foresee this refusal yet: see `docs/limits.md`

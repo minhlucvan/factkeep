@@ -265,7 +265,7 @@ fn a_new_space_has_the_kinds_with_factkeep() {
     let all = kinds(&server, &ana);
     let names: Vec<_> =
         all["kinds"].as_array().unwrap().iter().map(|one| one["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["Task", "Project", "Decision", "Policy", "Mandate"]);
+    assert_eq!(names, ["Task", "Project", "Decision", "Meeting", "Policy", "Mandate"]);
     assert_eq!((&all["kinds"][0]["from"], &all["kinds"][0]["version"]), (&json!("factkeep"), &Value::Null));
     assert_eq!(all["kinds"][0]["has"][2]["locked"], true);
     assert_eq!(all["sets"].as_array().unwrap().len(), 3);
@@ -481,7 +481,7 @@ fn nobody_else_hears_of_a_kind() {
     );
     there.is(404);
     act(&all.server, &stranger, "page.begin", &json!({"key": "seeds/mine", "kind": "types/seed"})).is(404);
-    assert_eq!(kinds(&all.server, &all.ana)["kinds"].as_array().unwrap().len(), 7);
+    assert_eq!(kinds(&all.server, &all.ana)["kinds"].as_array().unwrap().len(), 8);
 }
 
 /// Scenario: kind-actions: No agent is there

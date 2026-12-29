@@ -111,6 +111,19 @@ pub fn standard() -> Vec<Standard> {
             ],
         ),
         (
+            "meeting",
+            ("Meeting", "people", Color::Blue),
+            "Who was there and what came out of it.",
+            "## What we talked about\n\n## What we decided\n",
+            vec![
+                Property { needed: true, ..property("met_on", "When", FieldKind::Date) },
+                property("met_who", "Who was there", FieldKind::Who),
+                Property { to: at("project"), ..property("met_about", "About", FieldKind::Page) },
+            ],
+            &[],
+            Vec::new(),
+        ),
+        (
             "policy",
             ("Policy", "policy", Color::Green),
             "What we want. Agents find these among the rules of a place.",
@@ -309,7 +322,11 @@ mod tests {
     fn the_kinds_with_factkeep_are_right_as_they_are() {
         let all = standard();
         let names: Vec<_> = all.iter().map(|one| one.name).collect();
-        assert_eq!(names, ["Task", "Project", "Decision", "Policy", "Mandate"]);
+        assert_eq!(names, ["Task", "Project", "Decision", "Meeting", "Policy", "Mandate"]);
+        let meeting = &all[3];
+        let has: Vec<_> = meeting.has.iter().map(Property::called).collect();
+        assert_eq!(has, ["When", "Who was there", "About"]);
+        assert_eq!(meeting.begins, "## What we talked about\n\n## What we decided\n");
         for one in &all {
             let alone = Collection { properties: one.has.clone(), ..Collection::default() };
             assert_eq!(alone.clash(), None, "{}", one.name);

@@ -53,8 +53,22 @@ changes that.
 - Web: 762 passed. In the browser, with the server before these rules: only the map, the tab of what a kind has and the phone
   were looked at, not a rule that waits or works
 
-## Not run
+## The whole, on 29 December, with frame, page, work and DeepAgent joined (4044c171)
 
-- The yes over HTTP, the question to an agent and the program that calls the rules are written and not compiled yet:
-  `cargo test -p factkeep --test server kinds::`
-- `cargo xtask verify`
+`cargo xtask verify`:
+
+```text
+Totals: 63 passed, 0 failed (63 items)
+verify passed
+```
+
+4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
+737 passed.
+
+Each guard was taken out of the server once, and `cargo test -p factkeep --test server` run:
+
+```text
+each rule counts without a yes: a_kind_acts_after_a_yes FAILED
+```
+
+The walk `a_rule_waits_on_its_kind_until_a_person_says_yes` is green: no switch before the yes, and "Works" after it.

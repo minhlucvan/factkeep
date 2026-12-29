@@ -18,6 +18,15 @@
 - **WHEN** Ana presses the plus of Varieties
 - **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its first three properties. "Meeting" makes a page with the text, the sign and the properties of a meeting
 
+#### Scenario: A page for the handbook
+- **GIVEN** a server that knows kinds of pages
+- **WHEN** Ana begins a page in the handbook
+- **THEN** the window offers "How we do it" too. In every other place it does not
+
+#### Scenario: An empty table
+- **WHEN** Ana begins an empty page, and chooses "A list of …" and then "All pages in here" below its text
+- **THEN** a table stands on the page that has no pages yet
+
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has
 - **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter

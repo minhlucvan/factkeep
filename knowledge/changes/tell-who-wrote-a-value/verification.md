@@ -21,6 +21,20 @@ They ask for that too. The browser knows the new shape, in the words that the pa
 - `cargo test -p factkeep --test server values::`: 4 passed
 - `web`: types clean, 625 tests passed
 
-## Not run
+## The whole, on 29 December, with frame, page, work and DeepAgent joined (4044c171)
 
-- `cargo xtask verify`
+`cargo xtask verify`:
+
+```text
+Totals: 63 passed, 0 failed (63 items)
+verify passed
+```
+
+4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
+737 passed.
+
+Each guard was taken out of the server once, and `cargo test -p factkeep --test server` run:
+
+```text
+the source of a value is lost: a_value_says_what_its_writer_said_of_it FAILED
+```
