@@ -45,7 +45,9 @@ pub fn run(command: AgentCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let work = desktop.office_here()?.work(&agent)?;
             Ok(Said::new(work_in_words(&agent, &work), json!(work)))
         }
-        AgentCommand::Pull { .. } => Err(Error::Invalid("`agent pull` makes a folder".into()).into()),
+        AgentCommand::Pull { .. } | AgentCommand::Take { .. } => {
+            Err(Error::Invalid("this command works with a folder".into()).into())
+        }
     }
 }
 

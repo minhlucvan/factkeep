@@ -39,7 +39,7 @@ pub fn login(asked: &Login, typed: Option<&str>, here: &Path, author: &Author) -
     }
     match (name, address) {
         (Some(name), _) => agent(&locate::agent(name)?, address.as_deref(), typed, here, author, true),
-        (None, Some(address)) => person(address, computer.as_deref(), author),
+        (None, Some(address)) => person(address, computer.as_deref(), author, &code_in_words),
         (None, None) => {
             Err(Error::Invalid("name the server: factkeep login https://YOUR.SERVER".into()).into())
         }
@@ -84,8 +84,23 @@ struct Entered {
     is_new: bool,
 }
 
-/// Logs in with a key, or else asks a person to let this computer in.
-fn person(address: &str, computer: Option<&str>, author: &Author) -> Result<Said, Problem> {
+/// What a person reads who shall let this computer in: the address and the code.
+fn code_in_words(address: &str, code: &str) -> String {
+    format!(
+        "This computer is not logged in to {address} yet. A person lets it in:\n\
+         1. Open {address}/start and sign in\n\
+         2. Type this code: {code}\n\
+         It works once, for 10 minutes. This command waits, and you can stop it with Ctrl-C.\n"
+    )
+}
+
+/// Logs in with a key, or else asks a person to let this computer in, with these words around the code.
+pub fn person(
+    address: &str,
+    computer: Option<&str>,
+    author: &Author,
+    words: &dyn Fn(&str, &str) -> String,
+) -> Result<Said, Problem> {
     let stranger = Client::without_key(address).map_err(Error::Address)?;
     let Entered { key, me, is_new } = match given_key()? {
         Ok(key) => with_key(address, &key, computer, author)?,
@@ -93,7 +108,7 @@ fn person(address: &str, computer: Option<&str>, author: &Author) -> Result<Said
             if let Some(me) = known(stranger.address(), author)? {
                 return Ok(already(stranger.address(), &me));
             }
-            match join(&stranger, computer, coming)? {
+            match join(&stranger, computer, coming, words)? {
                 Joined::Entered(entered) => entered,
                 Joined::Key(key) => with_key(address, &key, computer, author)?,
             }
@@ -196,7 +211,12 @@ enum Joined {
 }
 
 /// Shows a code, and waits until a person has typed it on the page of the server.
-fn join(stranger: &Client, computer: Option<&str>, coming: Option<Coming>) -> Result<Joined, Problem> {
+fn join(
+    stranger: &Client,
+    computer: Option<&str>,
+    coming: Option<Coming>,
+    words: &dyn Fn(&str, &str) -> String,
+) -> Result<Joined, Problem> {
     let address = stranger.address();
     let asked: Value = stranger.tell("/v1/join", &named(computer)).map_err(|refusal| {
         if refusal.code != "no_key" {
@@ -208,13 +228,7 @@ fn join(stranger: &Client, computer: Option<&str>, coming: Option<Coming>) -> Re
     let (Some(code), Some(secret_)) = (asked["code"].as_str(), asked["secret"].as_str()) else {
         return Err(Problem::new("network", "the server gave no code: update the server, and try again"));
     };
-    let shown = format!(
-        "This computer is not logged in to {address} yet. A person lets it in:\n\
-         1. Open {address}/start and sign in\n\
-         2. Type this code: {}\n\
-         It works once, for 10 minutes. This command waits, and you can stop it with Ctrl-C.\n",
-        visible(code)
-    );
+    let shown = words(address, &visible(code));
     // At once, because whoever runs this has to show it to someone.
     let mut out = std::io::stderr().lock();
     let _ = out.write_all(shown.as_bytes()).and_then(|()| out.flush());

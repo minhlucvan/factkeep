@@ -142,12 +142,12 @@ The name beside a result SHALL be that of whoever ended the step that made it. I
 - **THEN** the way at the top leads to the work and not to where drafts are kept, and the line below the title says who made it, for which work, and that it goes to "News" after the yes
 
 ### Requirement: The first computer comes in where the steps are
-The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
+The first step of a new space SHALL lead to a page that takes the code that a computer shows. That page SHALL say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
 
 #### Scenario: Admin starts on a new computer
 - **GIVEN** a new space, and a computer that asks to join it
-- **WHEN** a person types the code of that computer into the first step, and says yes
-- **THEN** between the two the step names the computer, and nothing is let in. After the yes it is in, and the step gets its tick as soon as admin is heard
+- **WHEN** a person types the code of that computer on the page to which the first step leads, and says yes
+- **THEN** between the two the page names the computer, and nothing is let in. After the yes it is in, and the first step gets its tick as soon as admin is heard
 
 ### Requirement: One line asks for a new look
 An approved page that others changed SHALL say in one line what changed, with "Still right" beside it. If the yes also covers something that the text does not show, "Still right" MUST come only after the person opened it.

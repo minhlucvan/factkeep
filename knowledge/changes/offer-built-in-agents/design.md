@@ -19,6 +19,15 @@ A template is a folder in the program, `AGENTS.md` and `agent.toml`, as `kits` a
 
 Rejected: a setting for the whole space. It would change agents that exist, and a person could not see on the page of an agent how it runs.
 
+**Two harnesses for admin in 0.3.** On 29 December 2026 the owner wrote: "yes, 0.3 I want to have 2 agent runtme for admin and compare", and "dsh is use for real agent work like cowork or coding etc", and then: "basicaly they are 2 agent and 2 agent runtime". So there are two agent programs, each with a harness of its own, and neither is a part of the other:
+
+- **admin can run with the own agent of the owner or with `dsh`.** The own one comes on `claude/our-admin`, after this change. Until then the list `HARNESSES` has `dsh` alone.
+- **researcher, writer and builder run with `dsh`.**
+- **One value says it:** `runs` in `agent.toml`. The yes can name another one with `with`, and so can the command with `--with`. No code says that admin runs with a certain one.
+- **The page gets the choice when there are two.** That needs a drawing and the owner's yes to it, because the download, the size and the price differ.
+- **They can work together, too.** The owner added: "I can test them and even let they collabration". Both stand in one space, each below its own name. admin gives a [task](../../../docs/tasks.md) to an agent on `dsh`, such as `agents/builder`, and that one hands its result in. No agent writes a message to another one. One runner on one Mac serves both, with the login of admin. By default it runs one of them at a time: `at_once` in `runner.toml` changes that.
+- **The comparison** is part 3: the same tasks, the same model and an invented space in two copies, with the marks written before any run. It costs money, so the owner names the limit first.
+
 ## admin has no folder
 
 Today admin runs `factkeep folder look` and `sync` in the folder of the person. Behind our wall it cannot, and it must not: the wall that keeps the home folder out is the reason why an agent may work without asking.
@@ -36,6 +45,23 @@ So a person names the folder once at the runner. admin gets the names and counts
 One page asks, in this order: which computer runs it, the key, the limit for a day with what that is in money, and the sentence "The pages that this agent reads are sent to DeepSeek and worked on there". The key is typed at the computer of the runner, never in the app, because the server must not have it.
 
 The limit is filled in with 5 million tokens, about 0.40 USD a day for small work, as measured in the trial of `run-dsh-agents`.
+
+## What the owner said to the drawing
+
+The [drawing](https://claude.ai/artifact/BWc9kJkJnFMMRMau8mbkUM) is private. On 29 December 2026 the owner wrote: "Build it as drawn". That includes one yes for three things: the handbook of admin, its round each morning, and the program that runs it.
+
+- **One press, three versions.** Each is written and approved by itself, in the name of the person, so each can be taken back alone.
+- **It takes a yes that a decision takes:** a person who is signed in with their own key. No agent and no login of a computer can send it.
+- **The computer allows by itself.** The command in the terminal writes the exact files of the program that it came with into `runner.toml`. If the space approves other files, nothing starts there. So the two yes are still two, and neither replaces the other.
+
+Two things are more than the drawing shows:
+
+- **The command has the address of the server at its end.** A Mac that was never there does not know it.
+- **The runner starts when the person logs in.** The drawing says that admin works as long as the Mac is on. So the command writes a file for `launchd`, says where it is, and how to end it.
+
+The highest cost for a day is worked out as if each token were the dearest one: 1.20 USD for a million, the [price](https://api-docs.deepseek.com/quick_start/pricing.md) for words that the model writes in the busy hours, as read on 29 December 2026. So 5 million cost at most 6 USD. In the trial, 8.7 million tokens cost 0.13 USD, and a round of 1 million about 2 cents.
+
+**The published crate needs files from outside its folder.** `crates/server/src/offered.rs` takes them from `kits/dsh/dsh` and `kits/space-admin`. Whoever publishes the crates has to bring both folders into the copy, or the server does not build there.
 
 ## What is not known
 

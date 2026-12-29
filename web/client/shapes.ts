@@ -262,7 +262,7 @@ export type Agents = {
     /** The version of its handbook that counts, and a newer one that waits for a person. */
     approved?: number;
     waits?: number;
-    seat: { place: "sees" | "writes"; window: boolean; tools: Record<string, string> };
+    seat: { place: "sees" | "writes"; window: boolean; runs?: string; tools: Record<string, string> };
     /** The first sentence of its handbook. */
     job?: string;
     stands: Stands;
@@ -295,6 +295,11 @@ export type AtWork = {
   }[];
   more: boolean;
 };
+
+/** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
+export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; computer: string | null; uses: Uses | null };
+/** `GET /v1/offers`: the agents that come with the program. */
+export type Offered = { offers: { name: string; about: string; handbook: string }[] };
 
 /** `POST /v1/team/beginning`: how far a new space is with a folder that a team brings in. */
 export type Beginning = { is_new: boolean; folders?: { key: string; approved: boolean; pages: number }[] };

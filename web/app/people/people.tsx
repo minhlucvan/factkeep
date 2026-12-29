@@ -124,6 +124,7 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   }
   if (line?.waits && !line.approved) return <Label tone="yellow">Waits for a yes</Label>;
   if (line?.trial) return <Label tone="yellow">{`On trial, ${line.trial.good} of ${line.trial.results} good`}</Label>;
+  if (line?.approved && line.seat.runs) return <span className="soft">works by itself</span>;
   if (line?.approved && !line.seat.window) return hasAdmin ? <span className="soft">admin starts it when needed</span> : <Label tone="yellow">Waits for admin</Label>;
   if (!line?.heard_at) return <Label tone="yellow">Not started yet</Label>;
   const at = Date.parse(line.heard_at);
