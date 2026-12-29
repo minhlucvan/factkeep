@@ -1,4 +1,4 @@
-import { followsFrom, groupOf, isWho, needsLook, type ColorsBy, type Drawn, type LineKind, type Thing } from "../drawing/index.ts";
+import { followsFrom, groupOf, isTie, isWho, needsLook, type ColorsBy, type Drawn, type LineKind, type Thing } from "../drawing/index.ts";
 
 export type Mode = "map" | "trace";
 export const VIEWS = { all: "Everything", waits: "Needs a look", none: "Nobody looked yet", alone: "Not connected" } as const;
@@ -71,5 +71,10 @@ export function find(things: readonly Thing[], typed: string): Thing[] {
     .slice(0, 9);
 }
 
-/** Where a trace begins if nobody chose anything: at what needs a person, or else where most leads to. */
-export const beginning = (things: readonly Thing[]): Thing | undefined => things.find(({ standing }) => standing === "waits") ?? things.find(needsLook) ?? [...things].sort((one, other) => other.r - one.r)[0];
+const tiesOf = (one: Thing): number => [...one.out, ...one.in].filter(isTie).length;
+/** Who made something is tied to nothing that is drawn at first, and stands in a trace alone. */
+const lastOf = (one: Thing): number => (isWho(one) ? 2 : one.kind === "task" ? 1 : 0);
+
+/** Where a trace begins if nobody chose anything: at what needs a person, or else at the page or value with the most lines. */
+export const beginning = (things: readonly Thing[]): Thing | undefined =>
+  things.find(({ standing }) => standing === "waits") ?? things.find(needsLook) ?? [...things].sort((one, other) => lastOf(one) - lastOf(other) || tiesOf(other) - tiesOf(one))[0];

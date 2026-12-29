@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Graph, GraphLine, GraphThing } from "../../client/shapes.ts";
 import { build, type Thing } from "../drawing/index.ts";
-import { choose, countOf, FIRST, type Filters } from "./choosing.ts";
+import { beginning, choose, countOf, FIRST, type Filters } from "./choosing.ts";
 import { mayRefuse, mayTake } from "./taking.ts";
 
 const page = (key: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title: key.split("/").at(-1)!, kind: "page", place: key.split("/")[0]!, standing: "nobody", version: 1, ...more });
@@ -69,4 +69,21 @@ test("what rests on something newer, or cannot be checked, gets no yes", () => {
   for (const more of [{ latest: 3 }, { version: 3 }, { gone: true }]) expect(mayRefuse(milk!, { ...review, ...more }, "approve")).toBe(false);
   expect(mayRefuse(milk!, review, "work")).toBe(false);
   for (const more of [{ moved: ["a/b"] }, { unchecked: true }, { gone: true }, { unreadable: "broken" }]) expect(mayTake(milk!, { ...review, ...more }, "approve")).toBe(false);
+});
+
+test("a trace begins at what waits, or else at the page or value with the most lines, and at a person only if nothing else is there", () => {
+  expect(beginning(shop())?.key).toBe("prices/milk");
+  const ana = page("people/ana", { kind: "person", standing: undefined });
+  const task = page("sys/tasks/2026-12-28-a/one", { kind: "task", place: "tasks", standing: undefined });
+  const quiet = [ana, page("teas/alone"), page("teas/zhu"), page("teas/mao"), page("prices/zhu", { kind: "value", value: "4" }), page("teas/offer")];
+  // Ana made all of it, and that is no line of what belongs together.
+  const made = [1, 2, 3, 4, 5].map((from) => line(from, 0, "made"));
+  const of = (things: GraphThing[], lines: GraphLine[] = []) => beginning(build(graph(things, lines), []).things)?.key;
+  expect(of(quiet, [...made, line(5, 3), line(3, 4), line(2, 3, "links")])).toBe("teas/mao");
+  // What it rests on counts as much as what leads to it.
+  expect(of(quiet, [...made, line(5, 4), line(5, 3, "links")])).toBe("teas/offer");
+  expect(of(quiet, made)).toBe("teas/alone");
+  expect(of([ana, task], [line(1, 0, "made")])).toBe(task.key);
+  expect(of([ana])).toBe("people/ana");
+  expect(of([])).toBeUndefined();
 });
