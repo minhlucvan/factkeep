@@ -1076,6 +1076,13 @@ main:has(> #pan) > :is(#bar, #news) {
 #page > .tabs > [role="tablist"] {
   flex: 0 1 auto;
 }
+/* The editor puts it behind a link that ends a line, so that the cursor finds a place there. As a block, like the pictures of
+ * a text, it would take a line of its own. */
+.tiptap img.ProseMirror-separator {
+  display: inline !important;
+  border: 0 !important;
+  margin: 0 !important;
+}
 /* What stands in a part looks as it does everywhere else, and not like the text around it. */
 .tiptap [data-part] table {
   table-layout: auto;

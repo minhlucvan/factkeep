@@ -1,0 +1,59 @@
+import type { JSONContent } from "@tiptap/core";
+import { EditorState } from "@tiptap/pm/state";
+import { expect, test } from "vitest";
+
+import { atWords } from "./keys.ts";
+import { lineBelow, withLines } from "./lines.ts";
+import { schema } from "./schema.ts";
+
+/** `#` begins a heading, `^` a tab, `*` a list, and nothing is an empty line. */
+const part = (one: string): JSONContent => {
+  const words = one.replace(/^[#^*]+/, "");
+  const content = words ? [{ type: "text", text: words }] : [];
+  if (one.startsWith("#")) return { type: "heading", attrs: { level: /^#+/.exec(one)![0].length }, content };
+  if (one.startsWith("^")) return { type: "heading", attrs: { level: 2, tab: words }, content };
+  if (one === "---") return { type: "horizontalRule" };
+  return one.startsWith("*") ? { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content }] }] } : { type: "paragraph", content };
+};
+const docOf = (all: string[]) => schema.nodeFromJSON({ type: "doc", content: all.map(part) });
+const words = (doc: ReturnType<typeof docOf>) => doc.content.content.map((one) => one.textContent);
+const laid = (all: string[]) => withLines(docOf(all).content.content).map((one) => one.textContent);
+
+// Scenario: web-pages: A line under each heading
+test("a heading with nothing below it has a line to write in", () => {
+  expect(laid(["##What we talked about", "##What we decided"])).toEqual(["What we talked about", "", "What we decided", ""]);
+  expect(laid(["##Steps", "one", "##Why"])).toEqual(["Steps", "one", "Why", ""]);
+  // The heading below it belongs to it, so there is something.
+  expect(laid(["##Steps", "###First", "one"])).toEqual(["Steps", "First", "one"]);
+  expect(laid(["##Steps", "^Costs", "##Rent", "one"])).toEqual(["Steps", "", "Costs", "Rent", "one"]);
+  expect(laid([])).toEqual([]);
+});
+
+test("the cursor begins in the first line, and not in the heading above it", () => {
+  const begins = (all: string[]) => {
+    const state = EditorState.create({ schema, doc: docOf(all) });
+    const { $from } = state.apply(atWords(state)).selection;
+    return [$from.index(0), $from.parentOffset];
+  };
+  expect(begins(["##What we decided", "", "##Why", ""])).toEqual([1, 0]);
+  expect(begins(["##What we decided", "Tea", ""])).toEqual([0, 0]);
+  expect(begins(["Tea", ""])).toEqual([0, 0]);
+});
+
+// Scenario: web-pages: A press beside the text
+test("a press in a gap or below the text comes into a line there, and never before the next heading", () => {
+  const pressed = (all: string[], above: number) => {
+    let state = EditorState.create({ schema, doc: docOf(all) });
+    lineBelow(above)(state, (tr) => (state = state.apply(tr)));
+    state = state.apply(state.tr.insertText("|"));
+    return words(state.doc);
+  };
+  expect(pressed(["##Notes", "", "##Why"], 1)).toEqual(["Notes", "|", "Why"]);
+  expect(pressed(["##Notes", "##Why"], 0)).toEqual(["Notes", "|", "Why"]);
+  expect(pressed(["##Notes", "Tea", "##Why"], 1)).toEqual(["Notes", "Tea|", "Why"]);
+  expect(pressed(["##Notes", "*Tea", "##Why"], 1)).toEqual(["Notes", "Tea|", "Why"]);
+  expect(pressed(["##Notes", "---", "##Why"], 1)).toEqual(["Notes", "", "|", "Why"]);
+  // Below all of it there is room for a new line.
+  expect(pressed(["##Notes", "Tea"], 1)).toEqual(["Notes", "Tea", "|"]);
+  expect(pressed(["##Notes", ""], 1)).toEqual(["Notes", "|"]);
+});

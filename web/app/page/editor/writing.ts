@@ -7,6 +7,7 @@ import { Refusal } from "../../../client/wire.ts";
 import { MOMENT, tellCame } from "./came.ts";
 import { Follow, taking, type Change, type Clash, type Left } from "./follow.ts";
 import { LAID } from "./keys.ts";
+import { withLines } from "./lines.ts";
 import { asLinks, asWords, type Links } from "./links.ts";
 import { isUnseen, schema } from "./schema.ts";
 import { asLine, lineOf, withTitle } from "./title.ts";
@@ -84,8 +85,9 @@ export class Writing {
     this.#title = page.title;
     this.#line = lineIn(parts);
     this.#told = { is: "saved", title: page.title };
-    this.#follow = new Follow(page.version, parts);
-    this.#rest = withRoom(EditorState.create({ schema, doc: schema.topNodeType.create(null, parts) }));
+    const lines = withLines(parts);
+    this.#follow = new Follow(page.version, parts, lines);
+    this.#rest = withRoom(EditorState.create({ schema, doc: schema.topNodeType.create(null, lines) }));
     this.#server = server;
     this.#later = later;
   }

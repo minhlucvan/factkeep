@@ -7,12 +7,13 @@ import { createPortal } from "react-dom";
 
 import type { Doc } from "../../../client/shapes.ts";
 import { HiddenNotes } from "../../../design/notes.tsx";
-import { REVEAL } from "../aim.ts";
+import { BEGIN, REVEAL } from "../aim.ts";
 import { Asking, type Make } from "./asking.tsx";
 import { Both, BothTitles, NotSaved, Trouble } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { atWords, LAID, plugins, type First } from "./keys.ts";
+import { pressBeside } from "./lines.ts";
 import { hereAt, hereIn, type Here } from "./here.ts";
 import { askedBy, Leading, type Asked, type Known } from "./leading.tsx";
 import { came } from "./came.ts";
@@ -145,8 +146,16 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       draw();
       if (transaction.docChanged && transaction.getMeta(LAID) !== true) writing.changed();
     });
+    // The free space below the text belongs to the page around it.
+    const around = writes ? made.view.dom.closest<HTMLElement>("#scroll") : null;
+    const press = (event: MouseEvent) => void pressBeside(made.view, event);
+    around?.addEventListener("click", press);
     const settled = () => writing.settled();
     made.view.dom.addEventListener("compositionend", settled);
+    made.view.dom.addEventListener(BEGIN, () => {
+      made.view.dispatch(atWords(made.state));
+      made.view.focus();
+    });
     // Someone looks for a place that stands in another tab.
     made.view.dom.addEventListener(REVEAL, ({ target }) => {
       const at = made.state.doc.resolve(made.view.posAtDOM(target as globalThis.Node, 0)).index(0);
@@ -174,6 +183,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     setEditor(made);
     return () => {
       setEditor(undefined);
+      around?.removeEventListener("click", press);
       hide();
       made.destroy();
     };

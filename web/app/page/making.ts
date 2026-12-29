@@ -5,6 +5,7 @@ import type { SignName } from "../../design/signs.tsx";
 import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
+import { firstKeys } from "./first-keys.ts";
 import { belowOf, KINDS as KINDS_ASKED, placesIn } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
@@ -62,8 +63,18 @@ export function wasBegun(key: string): boolean {
 }
 
 /** Makes a page of this kind at once. It has no title yet, so nothing in its address says one. `why` is what did not work
- * although the page is there. */
-export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, below: string, now = new Date()): Promise<{ key: string; why?: unknown }> {
+ * although the page is there. What the person types until then is kept for it. */
+export async function beginPage(...asked: Parameters<typeof begin>): ReturnType<typeof begin> {
+  firstKeys.keep();
+  try {
+    return await begin(...asked);
+  } catch (why) {
+    firstKeys.drop();
+    throw why;
+  }
+}
+
+async function begin(space: Pick<Space, "act">, kind: KindOfPage, below: string, now = new Date()): Promise<{ key: string; why?: unknown }> {
   const first = `${below && `${below}/`}untitled-${letters(6)}`;
   if (isOfKind(kind)) {
     // The server gives it the text and the sign of its kind.
