@@ -89,17 +89,18 @@ fn stood(past: Past<'_>, waits: bool, now: impl Fn(&Dependency) -> Key) -> Optio
     let version = newest.version;
     let counts = past.counts().map(|record| record.version).filter(|counts| *counts != version);
     let stand = standing(newest, past.versions, past.decisions, by_a_person);
-    let (stands, by) = match stand.standing {
-        Standing::Approved => {
-            (StandsAs::Approved, stand.decision.and_then(|decision| decision.by.person.clone()))
-        }
-        Standing::Refused => (StandsAs::Refused, None),
-        Standing::LetOn => (StandsAs::Waits, None),
-        Standing::Waiting(_) => match accepted_by(version, past) {
-            Some((_, ruling)) => (StandsAs::Approved, Some(now(&ruling.mandate).to_string())),
-            None if waits || counts.is_some() => (StandsAs::Waits, None),
-            None => (StandsAs::Nobody, None),
-        },
+    // The same rule as for a file outside, so that the page and its file never disagree.
+    let (stands, by) = if past.has_a_yes(version) {
+        let person = stand.decision.filter(|_| stand.standing == Standing::Approved);
+        let mandate = || accepted_by(version, past).map(|(_, ruling)| now(&ruling.mandate).to_string());
+        (StandsAs::Approved, person.and_then(|one| one.by.person.clone()).or_else(mandate))
+    } else {
+        let stands = match stand.standing {
+            Standing::Refused => StandsAs::Refused,
+            Standing::Waiting(_) if !waits && counts.is_none() => StandsAs::Nobody,
+            _ => StandsAs::Waits,
+        };
+        (stands, None)
     };
     Some(Stood { version, stands, by, counts, task: None })
 }

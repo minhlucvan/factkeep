@@ -1,9 +1,9 @@
 # Tasks
 
-Nothing here starts before 0.2.0 is out and the owner has said go.
+0.2.0 is out, and the owner said go on 29 December 2026.
 
-- [ ] 1.1 Archive `bring-a-team-into-a-space`, so that `folder-sync` is a spec that can be changed
-- [ ] 1.2 One rule for what is approved, with a mandate and a move, used by the index of the team too. Files: `crates/core/src/artifact/standing.rs`, `crates/team/src/index/mandates.rs`. `cargo test -p factkeep-core -p factkeep-team`
+- [ ] 1.1 Archive `bring-a-team-into-a-space`, so that `folder-sync` is a spec that can be changed. It waits: `cargo xtask archive` runs four tests of DeepAgent that the owner has not allowed yet. Until then this change stays open too, and `openspec validate --all --strict` passes with a note
+- [x] 1.2 One rule for what is approved, with a mandate and a move, used by the index of the team too. Files: `crates/core/src/artifact/standing.rs`, `crates/team/src/index/mandates.rs`. `cargo test -p factkeep-core -p factkeep-team`
 - [ ] 1.3 The step for one file with the version that it follows, and a table of all cases. Files: `crates/core/src/folder/mod.rs`. `cargo test -p factkeep-core folder`
 - [ ] 1.4 The record of format 2, with `follows` and who wrote the file, and reading format 1. Files: `crates/sync/src/index.rs`. `cargo test -p factkeep-sync`
 - [ ] 1.5 A yes, a no, a yes taken back, the trash, a move and a mandate reach the file. Files: `crates/sync/src/round.rs`, `crates/sync/src/moving.rs`, `crates/sync/tests/round.rs`. `cargo test -p factkeep-sync`
