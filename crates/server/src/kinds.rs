@@ -12,15 +12,15 @@ use factkeep_contract::{
     Pointer, Property, Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
 };
 use factkeep_review::{
-    Field, FieldValue, Gives, Ground, HeldCheck, KindOf, Leads, Led, Link, Means, SaidBy, Standard, Type,
+    ApprovedCheck, Field, FieldValue, Gives, Ground, KindOf, Leads, Led, Link, Means, SaidBy, Standard, Type,
     TypeOf, added_in_words, face, formula_in_words, is_standard, kind_by_place, kind_rule_in_words, links,
     properties_of_folder, properties_of_page, ready_sets, settled_anew, standard, type_of, unfit,
     with_standard,
 };
 use factkeep_team::name_in_words;
 use factkeep_team::shapes::{
-    CheckMeanwhile, DoesStand, KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage, KindProperty,
-    KindSet, KindShown, KindWorks, LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
+    CheckMeanwhile, CheckRests, DoesStand, KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage,
+    KindProperty, KindSet, KindShown, KindWorks, LeadingPage, LedHere, Role, Stage, UnderAsk, UnderPage,
 };
 use pollster::block_on;
 
@@ -498,17 +498,27 @@ pub(crate) fn leading(known: &Known, page: &Key) -> Vec<(Key, Vec<String>)> {
 }
 
 /// A check with how it stands, given those that hold the pages of its kind.
-fn shown_check(check: &KindCheck, has: &[Property], held: &[HeldCheck]) -> KindCheckShown {
-    let held = held.iter().find(|one| one.check.id == check.id);
-    KindCheckShown {
+fn shown_check(check: &KindCheck, has: &[Property], approved: &[ApprovedCheck]) -> KindCheckShown {
+    let approved = approved.iter().find(|one| one.check().id == check.id);
+    let mut shown = KindCheckShown {
         says: formula_in_words(&check.holds, has),
-        stands: if held.is_some_and(|one| one.is_newest) { DoesStand::Counts } else { DoesStand::Waits },
-        meanwhile: held.filter(|one| !one.is_newest).map(|one| CheckMeanwhile {
-            words: one.check.words.clone(),
-            says: formula_in_words(&one.check.holds, &one.properties),
-        }),
+        stands: DoesStand::Waits,
+        meanwhile: None,
+        rests: None,
         check: check.clone(),
+    };
+    match approved {
+        Some(ApprovedCheck::Holds(held)) if held.is_newest => shown.stands = DoesStand::Counts,
+        Some(ApprovedCheck::Holds(held)) => {
+            let says = formula_in_words(&held.check.holds, &held.properties);
+            shown.meanwhile = Some(CheckMeanwhile { words: held.check.words.clone(), says });
+        }
+        Some(ApprovedCheck::Rests { check, misses }) => {
+            shown.rests = Some(CheckRests { words: check.words.clone(), misses: misses.clone() });
+        }
+        None => {}
     }
+    shown
 }
 
 /// What people call several pages of a kind. It knows English only, and leaves every other name as it is.
@@ -579,7 +589,7 @@ impl Kinds {
         let has_checks =
             |key: &&&Key| self.collection(Some(key)).is_some_and(|one| !one.kind.checks.is_empty());
         let checked: Vec<Key> = keys.iter().filter(has_checks).copied().cloned().collect();
-        let held = block_on(caller.workspace.team.held_checks(&checked))?;
+        let held = block_on(caller.workspace.team.checks_now(&checked))?;
         let shown = |key: &Key| {
             let pages = pages.get(key).map(|all| &all[..]).unwrap_or_default();
             let properties = self.properties(key);

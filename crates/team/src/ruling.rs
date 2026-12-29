@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{
-    Yeses, approved_checks, has_of_kind, has_what_it_approves, held_checks, kinds_of_pages, text_of,
+    Yeses, approved_checks, checks_now, has_of_kind, has_what_it_approves, kinds_of_pages, text_of,
     yeses_of_kind,
 };
 use factkeep_contract::{
@@ -19,8 +19,8 @@ use factkeep_contract::{
     views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, HeldCheck, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
-    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
+    ApprovedCheck, Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of,
+    fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
 };
 use serde_json::{Value, json};
 
@@ -239,14 +239,14 @@ impl<S: Store> Team<S> {
         Ok(all)
     }
 
-    /// The checks that hold the pages of these kinds, as every write asks them.
-    pub async fn held_checks(&self, kinds: &[Key]) -> Result<BTreeMap<Key, Vec<HeldCheck>>, Error> {
+    /// How the approved checks of these kinds stand, as every write asks them.
+    pub async fn checks_now(&self, kinds: &[Key]) -> Result<BTreeMap<Key, Vec<ApprovedCheck>>, Error> {
         let mut all = BTreeMap::new();
         for kind in kinds {
             let approved = approved_checks(self.store(), kind).await?;
             let Some(kept) = self.kind(kind).await?.filter(|_| !approved.is_empty()) else { continue };
             let Some((_, now)) = kept.newest() else { continue };
-            all.insert(kind.clone(), held_checks(now, &approved));
+            all.insert(kind.clone(), checks_now(now, &approved));
         }
         Ok(all)
     }
@@ -267,34 +267,40 @@ impl<S: Store> Team<S> {
         });
         let mut expected = BTreeMap::new();
         for (kind, write) in kinds {
-            let held = self.held_checks(std::slice::from_ref(&kind)).await?.remove(&kind).unwrap_or_default();
+            let before =
+                self.checks_now(std::slice::from_ref(&kind)).await?.remove(&kind).unwrap_or_default();
             let at = Marks::key(&kind);
             let now = self.newest([at.clone(), write.key.clone()].into()).await?;
             expected.extend([at, write.key.clone()].map(|key| {
                 let version = now.get(&key).map(|record| record.version);
                 (key, version)
             }));
-            if held.is_empty() {
+            if before.is_empty() {
                 continue;
             }
             let approved = approved_checks(self.store(), &kind).await?;
             let after = if write.key == kind {
                 // Without its page there is no kind, and nothing holds its pages.
                 let is_page = matches!(Artifact::read(&write.fact), Some(Ok(page)) if !page.trashed);
-                if is_page { held.clone() } else { Vec::new() }
+                if is_page { before.clone() } else { Vec::new() }
             } else {
                 let after = Collection::read(&write.fact).and_then(Result::ok).map(|mut after| {
                     after.properties = has_of_kind(&kind, after.properties);
-                    held_checks(&after, &approved)
+                    checks_now(&after, &approved)
                 });
                 after.unwrap_or_default()
             };
-            let stays = |one: &HeldCheck| after.iter().any(|other| other.check.id == one.check.id);
-            if let Some(gone) = held.iter().find(|one| !stays(one)) {
+            // One that rests may stay so. Whoever puts back what it asks finds it again.
+            let stays = |one: &ApprovedCheck| {
+                let mut same = after.iter().filter(|other| other.check().id == one.check().id);
+                let rests = |one: &ApprovedCheck| matches!(one, ApprovedCheck::Rests { .. });
+                same.any(|other| rests(one) || !rests(other))
+            };
+            if let Some(gone) = before.iter().find(|one| !stays(one)) {
                 return Err(StoreError::NotAllowed(format!(
                     "a person approved the check “{}”, and this would switch it off: only a person who may approve does \
                      that. Ask one, or change the check instead: the approved one goes on until the new one has a yes",
-                    visible(&gone.check.words)
+                    visible(&gone.check().words)
                 ))
                 .into());
             }

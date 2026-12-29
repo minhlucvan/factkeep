@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{
     At, Collection, CommitId, Key, Mark, Marks, Record, Store, StoreError, Version, place_of_views, views_of,
 };
-use factkeep_core::{HeldCheck, held_check};
+use factkeep_core::{ApprovedCheck, HeldCheck, approved_check};
 
 use crate::has_of_kind;
 
@@ -126,9 +126,15 @@ pub async fn approved_checks<S: Store>(
     Ok(approved.collect())
 }
 
-/// The checks that hold the pages of a kind which is like this now. Give it with the things that come with Factkeep.
+/// How the approved checks of a kind stand which is like this now. Give it with the things that come with Factkeep.
+#[must_use]
+pub fn checks_now(now: &Collection, approved: &BTreeMap<String, Collection>) -> Vec<ApprovedCheck> {
+    let ids = now.kind.checks.iter().map(|one| &one.id);
+    ids.filter_map(|id| approved_check(now, approved.get(id)?, id)).collect()
+}
+
+/// Only those that hold the pages of the kind: see [`checks_now`].
 #[must_use]
 pub fn held_checks(now: &Collection, approved: &BTreeMap<String, Collection>) -> Vec<HeldCheck> {
-    let ids = now.kind.checks.iter().map(|one| &one.id);
-    ids.filter_map(|id| held_check(now, approved.get(id)?, id)).collect()
+    checks_now(now, approved).into_iter().filter_map(ApprovedCheck::held).collect()
 }

@@ -58,8 +58,9 @@ export const pagesOf = (kind: { pages: number; from: KindFrom }): string => (!ki
 /** What a kind is called in the app, also before anybody gave it a name. */
 export const kindName = (name: string): string => name || "New kind";
 
-/** What a person must know of a check that was changed after its yes, in one line. */
-export function changedCheck({ words, says, stands, meanwhile }: KindCheckShown): string | undefined {
+/** What a person must know of an approved check that rests or was changed after its yes, in one line. */
+export function changedCheck({ words, says, stands, meanwhile, rests }: KindCheckShown): string | undefined {
+  if (rests) return `The check “${rests.words}” rests, because ${rests.misses}, which it asks, is gone or holds something else now.`;
   if (stands !== "waits" || !meanwhile) return undefined;
   return `“${words}” was changed to ${says}, and waits for a yes. Until then the approved one holds: ${meanwhile.says}.`;
 }

@@ -13,7 +13,9 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [x] 2.2a Worked-out properties and checks of a kind, as shapes and as a pure rule. Files: `crates/contract/src/property.rs`, `crates/contract/src/page_kind.rs`, `crates/core/src/formula/kinds.rs`, `crates/core/src/fitting.rs`. Test: `cargo test -p factkeep-core`
 - [x] 2.2b The same rule at every way in, in the one function that all of them ask, and the yes to a check. Files: `crates/app/src/kinds.rs`, `crates/team/src/ruling.rs`, `crates/server/src/properties.rs`. Test: `cargo test -p factkeep-app --test kinds` and `cargo test -p factkeep-team --test kind_rules --test kinds`
 - [x] 2.2b2 A yes goes along when its kind gets another address, for rules and for checks. First run `a_yes_goes_along_with_its_kind` against 0.2.0 and tell the lead what it printed. Files: `crates/team/src/ruling.rs`. Test: `cargo test -p factkeep-team --test kind_rules a_yes_goes_along`
-- [ ] 2.2c The actions for a formula, a sum, a check and the yes to it, with the walls of the one interface. Files: `crates/team/src/shapes/collections.rs`, `crates/team/src/shapes/kinds.rs`, `crates/server/src/kinds/changing.rs`, `crates/server/src/api/table.rs`. Test: `cargo test -p factkeep --test server computed::`
+- [x] 2.2c The actions for a formula, a sum, a check and the yes to it, with the walls of the one interface. Files: `crates/team/src/shapes/collections.rs`, `crates/team/src/shapes/kinds.rs`, `crates/server/src/kinds/changing.rs`, `crates/server/src/api/table.rs`. Test: `cargo test -p factkeep --test server computed::`
+- [x] 2.2d An approved check goes on until the changed one has a yes, and only a person who may approve ends it. Files: new `crates/core/src/held_checks.rs`, `crates/app/src/yeses.rs`, `crates/team/src/ruling.rs`. Test: `cargo test -p factkeep-core held_checks`, `cargo test -p factkeep-app --test kinds` and `cargo test -p factkeep --test server computed::`
+- [x] 2.2e An approved check rests if what it asks is gone, and the page of the kind says so in one line. Files: `crates/server/src/kinds.rs`, `web/app/kinds/words.ts`. Test: `cargo test -p factkeep --test server computed::` and `pnpm --dir web exec vitest run app/kinds`
 - [ ] 2.3a The worked-out values of a kind for one reader, by the id of the property, with sums only over pages that this reader may read. A copy is kept for one set of rights and never shared with another. The counts of left-out pages, the rounding and the reasons are worked out for that reader too. Failing tests first:
   - Two readers with different rights ask one after the other, in both orders, also for a sum of sums.
   - Two worlds, as views has it in `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`: one of them never had the hidden pages. The whole answer to one reader is equal in both, with the worked-out values, once by themselves and once in a view. Among the hidden pages are one with a weight, one without, one whose weight cannot be read, one in another unit, one with a fraction without an end, and one two sums below.
@@ -21,6 +23,7 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 
   Files: `crates/server/src/index`, `crates/server/src/kinds.rs`. Test: `cargo test -p factkeep --test server computed::`
 - [ ] 2.3b Rules see a change of such a value. Files: `crates/core/src/kind_rules.rs`, `crates/team/src/ruling.rs`. Test: `cargo test -p factkeep-team --test kind_rules`
+- [ ] 2.3c Checks that wait for a yes stand in the list of what waits for a person, and in Today. Files: `crates/team/src/shapes/spaces.rs`, `crates/team/src/index/day.rs`, `crates/server/src/api/reads/lists.rs`, `web/app/today/rows.ts`
 
 ## 3. The view
 

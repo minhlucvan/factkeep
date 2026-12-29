@@ -68,6 +68,9 @@ test("a check that was changed after its yes says which one holds", () => {
   expect(changedCheck({ ...check, meanwhile: { words: "It ends later.", says: "Ends > Begins" } })).toBe(
     "“It ends later.” was changed to Ends >= Begins, and waits for a yes. Until then the approved one holds: Ends > Begins.",
   );
+  expect(changedCheck({ ...check, rests: { words: "It ends later.", misses: "Begins" } })).toBe(
+    "The check “It ends later.” rests, because Begins, which it asks, is gone or holds something else now.",
+  );
   expect(changedCheck(check)).toBeUndefined();
   expect(changedCheck({ ...check, stands: "counts" })).toBeUndefined();
 });

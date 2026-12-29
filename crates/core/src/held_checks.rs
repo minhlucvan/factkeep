@@ -1,6 +1,6 @@
 //! Which check of a kind holds its pages, given what a person approved and how the kind is now.
 
-use factkeep_contract::{Collection, FieldKind, KindCheck, Property};
+use factkeep_contract::{Collection, KindCheck, Property};
 
 use crate::formula::Formula;
 use crate::formula::reading::ids_in;
@@ -17,44 +17,95 @@ pub struct HeldCheck {
     pub is_newest: bool,
 }
 
-/// The approved check with this id, as long as the kind has one with that id and what it asks is there.
+/// How a check stands that a person approved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApprovedCheck {
+    /// It holds the pages of its kind.
+    Holds(HeldCheck),
+    /// It refuses nothing, because it can no longer be worked out.
+    Rests {
+        /// Exactly what the person read.
+        check: KindCheck,
+        /// What people call the property that is gone, or holds something else now.
+        misses: String,
+    },
+}
+
+impl ApprovedCheck {
+    /// What the person read.
+    #[must_use]
+    pub fn check(&self) -> &KindCheck {
+        match self {
+            Self::Holds(held) => &held.check,
+            Self::Rests { check, .. } => check,
+        }
+    }
+
+    /// The check, if it holds.
+    #[must_use]
+    pub fn held(self) -> Option<HeldCheck> {
+        match self {
+            Self::Holds(held) => Some(held),
+            Self::Rests { .. } => None,
+        }
+    }
+}
+
+/// How the approved check with this id stands, as long as the kind has one with that id.
 ///
 /// Who changes a check, or a formula below it, does not switch it off: the approved one goes on until the next yes. It
-/// rests, and there is nothing, if something that it asks is gone or holds something else now.
+/// rests if something that it asks is gone or holds something else now.
 ///
 /// Give both with the things that come with Factkeep: see [`with_standard`](crate::with_standard).
 #[must_use]
-pub fn held_check(now: &Collection, approved: &Collection, id: &str) -> Option<HeldCheck> {
+pub fn approved_check(now: &Collection, approved: &Collection, id: &str) -> Option<ApprovedCheck> {
     let check = approved.kind.checks.iter().find(|one| one.id == id)?;
     now.kind.checks.iter().find(|one| one.id == id)?;
-    let held = |properties, is_newest| HeldCheck { check: check.clone(), properties, is_newest };
+    let holds = |properties, is_newest| {
+        Some(ApprovedCheck::Holds(HeldCheck { check: check.clone(), properties, is_newest }))
+    };
     if checks_that_count(now, Some(approved)).iter().any(|one| one.id == id) {
-        return Some(held(now.properties.clone(), true));
+        return holds(now.properties.clone(), true);
     }
     let asked = ids_in(&check.holds);
     let asked = named_through(asked.iter().map(String::as_str), &approved.properties);
-    let find = |all: &[Property], id: &str| all.iter().find(|one| one.id == id && !one.removed).cloned();
-    let as_approved = |id: &String| {
-        let (was, is) = find(&approved.properties, id).zip(find(&now.properties, id))?;
-        if was.is_worked_out() {
-            return Some(Property { name: is.name, ..was });
-        }
-        let is_read_alike = !is.is_worked_out()
-            && (is.kind, &is.unit) == (was.kind, &was.unit)
-            && std::iter::once(&was.field).chain(&was.was).all(|word| is.has(word));
-        is_read_alike.then_some(is)
-    };
-    let properties: Vec<Property> = asked.iter().map(as_approved).collect::<Option<_>>()?;
-    let can_be = Formula::read(&check.holds, &properties).is_ok_and(|one| one.kind() == FieldKind::Check);
+    let was = |id: &String| approved.properties.iter().find(|one| one.id == *id);
+    let mut properties = Vec::new();
+    for id in &asked {
+        let is = now.properties.iter().find(|one| one.id == *id && !one.removed);
+        let Some(property) = was(id).zip(is).and_then(|(was, is)| as_approved(was, is)) else {
+            let misses = was(id).map_or(id.as_str(), Property::called).to_owned();
+            return Some(ApprovedCheck::Rests { check: check.clone(), misses });
+        };
+        properties.push(property);
+    }
     let formulas = properties.iter().filter_map(|one| one.formula.as_deref());
-    let can_all_be = can_be && formulas.into_iter().all(|one| Formula::read(one, &properties).is_ok());
-    can_all_be.then(|| held(properties, false))
+    let can_all_be = formulas.chain([&*check.holds]).all(|one| Formula::read(one, &properties).is_ok());
+    if can_all_be {
+        return holds(properties, false);
+    }
+    // All are there, so it compares one with a choice that is offered no longer.
+    let misses = properties.iter().find(|one| !one.choices.is_empty()).or(properties.first());
+    let misses = misses.map(|one| one.called().to_owned()).unwrap_or_default();
+    Some(ApprovedCheck::Rests { check: check.clone(), misses })
+}
+
+/// A property as it was approved, written in the pages as now. Nothing, if its values are others now.
+fn as_approved(was: &Property, is: &Property) -> Option<Property> {
+    if was.is_worked_out() {
+        return Some(Property { name: is.name.clone(), ..was.clone() });
+    }
+    let is_read_alike = !is.is_worked_out()
+        && (is.kind, &is.unit) == (was.kind, &was.unit)
+        && std::iter::once(&was.field).chain(&was.was).all(|word| is.has(word));
+    is_read_alike.then(|| is.clone())
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
+    use factkeep_contract::FieldKind;
     use serde_json::{Value, json};
 
     use super::*;
@@ -80,7 +131,7 @@ mod tests {
     #[test]
     fn the_approved_check_goes_on_until_the_next_yes() {
         let approved = kind(stock("{s} / 2"), "{g} > 0");
-        let held = |now: &Collection| held_check(now, &approved, "c");
+        let held = |now: &Collection| approved_check(now, &approved, "c")?.held();
         assert!(held(&approved).unwrap().is_newest);
 
         let other = held(&kind(stock("{s} / 2"), "{g} > 100")).unwrap();
@@ -108,16 +159,20 @@ mod tests {
     #[test]
     fn it_rests_if_what_it_asks_is_gone_or_another_thing() {
         let approved = kind(stock("{s} / 2"), "{g} > 0");
-        let after = |change: &dyn Fn(&mut Collection)| {
+        let misses = |change: &dyn Fn(&mut Collection)| {
             let mut now = approved.clone();
             change(&mut now);
-            held_check(&now, &approved, "c").is_some()
+            match approved_check(&now, &approved, "c") {
+                Some(ApprovedCheck::Holds(_)) => "nothing".to_owned(),
+                Some(ApprovedCheck::Rests { misses, .. }) => misses,
+                None => "the check".to_owned(),
+            }
         };
-        assert!(after(&|_| {}));
-        assert!(!after(&|all| all.properties[0].removed = true));
-        assert!(!after(&|all| all.properties[1].removed = true));
-        assert!(!after(&|all| all.properties[0].kind = Some(FieldKind::Words)));
-        assert!(!after(&|all| all.properties[0].unit = Some("kg".into())), "100 g is not 100 kg");
-        assert!(!after(&|all| all.kind.checks.clear()), "a person took it away");
+        assert_eq!(misses(&|_| {}), "nothing");
+        assert_eq!(misses(&|all| all.properties[0].removed = true), "Stock", "two steps away");
+        assert_eq!(misses(&|all| all.properties[1].removed = true), "Good");
+        assert_eq!(misses(&|all| all.properties[0].kind = Some(FieldKind::Words)), "Stock");
+        assert_eq!(misses(&|all| all.properties[0].unit = Some("kg".into())), "Stock", "100 g is not 100 kg");
+        assert_eq!(misses(&|all| all.kind.checks.clear()), "the check", "a person took it away");
     }
 }

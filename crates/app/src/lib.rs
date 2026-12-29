@@ -55,7 +55,7 @@ pub use shapes::{
 };
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};
-pub use yeses::{Yeses, approved_checks, has_what_it_approves, held_checks, yeses_of_kind};
+pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
 
 /// The facts of one store, seen through one view.
 ///

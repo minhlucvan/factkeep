@@ -88,7 +88,7 @@ pub use formula::{
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
-pub use held_checks::{HeldCheck, held_check};
+pub use held_checks::{ApprovedCheck, HeldCheck, approved_check};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
 pub use kind_rules::{kind_rule_day, kind_rule_happens, kind_rule_in_words, kind_rule_problem};

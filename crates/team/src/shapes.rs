@@ -46,10 +46,10 @@ pub use following::{
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use kinds::{
-    ApproveRule, BeginPage, ChangeKind, ChangedKind, CheckMeanwhile, DoesStand, KindChange, KindCheckShown,
-    KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks, KindsActed,
-    LeadingPage, LedHere, MakeKind, PutBackSet, PutSetBack, StaysKind, TakeSet, TakeValue, TookSet, Unfit,
-    ValueAsk, ValueFrom, ValueStory, ValueThen, ValueWaits,
+    ApproveRule, BeginPage, ChangeKind, ChangedKind, CheckMeanwhile, CheckRests, DoesStand, KindChange,
+    KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks,
+    KindsActed, LeadingPage, LedHere, MakeKind, PutBackSet, PutSetBack, StaysKind, TakeSet, TakeValue,
+    TookSet, Unfit, ValueAsk, ValueFrom, ValueStory, ValueThen, ValueWaits,
 };
 pub use mandates::{
     AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,

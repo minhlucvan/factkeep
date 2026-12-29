@@ -192,6 +192,7 @@ impl World {
 /// Scenario: computed-values: A check over other pages
 /// Scenario: computed-values: A check that is changed after its yes
 /// Scenario: computed-values: Somebody without the right takes a check away
+/// Scenario: computed-values: What a check asks is gone
 #[test]
 fn a_check_counts_after_a_yes() {
     let all = World::new();
@@ -268,6 +269,17 @@ fn a_check_counts_after_a_yes() {
         .clone();
     says_who(&act(&all.server, &bo, "page.trash", &json!({"key": SEED, "saw": saw})));
     says_who(&act(&all.server, &bo, "place.move", &json!({"key": SEED, "to": "notes/seed"})));
+    // Who may approve takes the property off. The check rests and says why, until the property is back.
+    all.change(&all.ana, SEED, &json!({"remove": {"property": "t"}})).is(200);
+    let rests = &all.kind(SEED)["checks"][0];
+    assert_eq!(rests["rests"], json!({"words": says, "misses": "Harvest"}));
+    assert_eq!((&rests["stands"], &rests["meanwhile"]), (&json!("waits"), &Value::Null));
+    assert_eq!(all.save("five", wrong)["not_taken"], Value::Null, "it refuses nothing");
+    says_who(&all.does(&bo, &gone));
+    all.change(&bo, SEED, &json!({"bring_back": {"property": "t"}})).is(200);
+    assert_eq!(all.kind(SEED)["checks"][0]["rests"], Value::Null);
+    assert!(all.save("six", wrong)["not_taken"].to_string().contains(says));
+
     // What nobody approved can be taken away by whoever may write.
     let more = json!({"check": {"words": "Some is there.", "holds": "Stock > 0"}});
     let made = all.does(&bo, &more).is(200).json()["kind"]["checks"][1]["id"].clone();

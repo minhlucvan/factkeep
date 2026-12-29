@@ -169,6 +169,18 @@ pub struct KindCheckShown {
     /// The one that a person approved before this was changed. It goes on until this one has a yes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meanwhile: Option<CheckMeanwhile>,
+    /// The one that a person approved, if it refuses nothing now, because it can no longer be worked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rests: Option<CheckRests>,
+}
+
+/// An approved check that rests.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckRests {
+    /// Its sentence.
+    pub words: String,
+    /// The property that it asks, and that is gone or holds something else now.
+    pub misses: String,
 }
 
 /// An approved check that goes on while a changed one waits.

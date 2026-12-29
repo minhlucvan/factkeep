@@ -133,7 +133,7 @@ pub fn unfit_changes(
 }
 
 /// The checks that a write breaks, each once for every value that it asks and that the write changed. Give only those that
-/// a person approved: see [`held_check`](crate::held_check).
+/// a person approved: see [`approved_check`](crate::approved_check).
 ///
 /// A page that broke one before stays as it is, as long as nobody touches what that check asks. If something is missing, a
 /// check refuses nothing.

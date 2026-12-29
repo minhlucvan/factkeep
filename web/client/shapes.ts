@@ -878,8 +878,8 @@ export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "wa
 
 /** Something that each page of a kind has. With `says`, nobody writes its value: it is worked out as `says` tells. What is `locked` is needed by Factkeep itself. */
 export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; unit?: string | null; formula?: string | null; from?: unknown; says?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
-/** What must hold between the values of one page. `says` is its formula with the names of now. `meanwhile` is the approved one, which goes on as long as a changed one waits. */
-export type KindCheckShown = { id: string; words: string; holds: string; says: string; stands: "waits" | "counts"; meanwhile?: { words: string; says: string } };
+/** What must hold between the values of one page. `says` is its formula with the names of now. `meanwhile` is the approved one, which goes on as long as a changed one waits. `rests` is the approved one if it can no longer be worked out. */
+export type KindCheckShown = { id: string; words: string; holds: string; says: string; stands: "waits" | "counts"; meanwhile?: { words: string; says: string }; rests?: { words: string; misses: string } };
 /** Something that a kind does. `rule_says` is its rule in plain words. A `note` does nothing by itself. */
 export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean; last_task?: string | null };
 export type KindFrom = "factkeep" | { plugin: string } | { set: string } | { made: Author };

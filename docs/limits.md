@@ -228,6 +228,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 - **A rule of a kind never sets off another rule.** What changes through the work on a task that a rule made starts no rule, also not a different one. So two rules cannot go in a circle, and a chain of steps needs a playbook.
 - **A rule only makes a task or tells someone in Today.** It writes no value and sends nothing outside the space.
+- **A check of a kind holds only the pages of that kind.** Whoever may write can give a page another kind, or its folder. Then the page openly is of another kind, and the check no longer asks it.
+- **On a vault without a [server](server.md), everybody who can write its files can take an approved check away.** Only a server asks who may approve.
 - **A list or a table does not show a cover that is a picture of your own.** Only the page itself does.
 
 ## The graph
