@@ -15,7 +15,7 @@ export const KeysToKnow = ({ back, isOpen, onOpen }: { back?: RefObject<HTMLElem
 );
 
 const KEYS = [
-  ["⌘K", "Find, or do something"],
+  ["⌘K", "Search, or do something"],
   ["⌘\\", "Side list"],
   ["⌘,", "Settings"],
   ["⌘ click", "Open in a tab"],
