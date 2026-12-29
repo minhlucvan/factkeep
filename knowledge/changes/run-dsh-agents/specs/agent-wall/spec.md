@@ -138,6 +138,10 @@ Before each call to the model the proxy SHALL set aside the most tokens that it 
 ### Requirement: Failed calls have a limit of their own
 A call that fails at the model before an answer begins SHALL use no tokens of the day, and SHALL count as a failed call. After three in a row the proxy SHALL wait before each further call, up to one minute, until one succeeds. After 100 on one day the agent MUST stop until the next day in UTC. This count SHALL last through a new start of the runner.
 
+#### Scenario: The model asks to wait
+- **WHEN** the model answers that there were too many calls, and says how long to wait
+- **THEN** the next call goes out after that time, and after one minute at the latest
+
 #### Scenario: A call fails at the model
 - **WHEN** the model answers with an error of its own, takes the call and gives no answer, or takes no calls of this account now, such as for too many calls or for money that is missing
 - **THEN** no tokens are counted for that call, and it counts as failed
@@ -163,6 +167,13 @@ A call that fails at the model before an answer begins SHALL use no tokens of th
 - **GIVEN** an agent with 100 failed calls today
 - **WHEN** it makes another one
 - **THEN** the call does not reach the model, the agent stops, its task is given back, and its page says that its model failed too often
+
+### Requirement: A refused account ends the work
+If the model refuses the key or says that the account has no money, no further call SHALL go out, and the agent MUST stop until a person lets it go on.
+
+#### Scenario: The key is refused or the money is gone
+- **WHEN** the model answers for the first time that it does not take the key, or that the account has no money left
+- **THEN** no further call goes out, the agent stops by itself, its task is given back, and its page says which of both it was
 
 ### Requirement: The computer stays usable
 The runner SHALL look about once a second at the memory and the number of programs of an agent, and often at the size of its folder. An agent that goes over a limit MUST be stopped without harm to the runner or to other agents. The runner MUST NOT start one if the disk has less left than its settings say.

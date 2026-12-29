@@ -514,6 +514,40 @@ fn a_failed_call_uses_no_tokens_and_is_counted() {
     assert_eq!((world.used(), world.failed()), (0, 1));
 }
 
+/// Scenario: agent-wall: The key is refused or the money is gone
+#[test]
+fn after_a_refusal_of_the_account_no_call_goes_out() {
+    for (status, word) in [(401, NO_KEY), (403, NO_KEY), (402, NO_MONEY)] {
+        let world = world(1000, &said(status, "application/json", "{}"));
+        assert!(world.ask().starts_with(&format!("HTTP/1.1 {status}")));
+        next(&world.model);
+        assert!(world.ask().starts_with("HTTP/1.1 403"));
+        assert!(world.model.try_recv().is_err(), "{status}: a second call went out");
+        let log = String::from_utf8(held(&world.log.0).clone()).unwrap();
+        assert_eq!(log.matches(&format!(r#""no":"{word}""#)).count(), 1, "{log}");
+        assert!(!log.contains(r#""no":"limit""#), "{log}");
+    }
+}
+
+/// Scenario: agent-wall: The model asks to wait
+#[test]
+fn after_too_many_calls_the_next_one_waits_as_long_as_the_model_asks() {
+    let waits = ["7", " 7 ", "600", "0", "soon", "Tue, 29 Dec 2026 12:00:00 GMT"]
+        .map(|asked| asked_wait(asked).as_secs());
+    assert_eq!(waits, [7, 7, 60, 0, 0, 0]);
+    let full =
+        "HTTP/1.1 429 X\r\nretry-after: 1\r\ncontent-type: application/json\r\nconnection: close\r\n\r\n{}";
+    let answers = vec![full.to_owned(), said(200, "application/json", ANSWER)];
+    let place = tempfile::tempdir().unwrap();
+    let world = world_to(place, 1000, far_in_turn(answers), |_| true, PORT, |_| Duration::ZERO);
+    assert!(world.ask().starts_with("HTTP/1.1 429"));
+    for (is_long, what) in [(true, "it did not wait"), (false, "it waits for ever")] {
+        let begun = Instant::now();
+        assert!(world.ask().starts_with("HTTP/1.1 200"));
+        assert_eq!(begun.elapsed() >= Duration::from_millis(700), is_long, "{what}");
+    }
+}
+
 /// Scenario: agent-wall: The model refuses one call
 #[test]
 fn a_refusal_of_one_call_is_no_failure() {

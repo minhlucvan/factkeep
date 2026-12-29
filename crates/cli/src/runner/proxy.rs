@@ -61,6 +61,9 @@ const OLD_CALLS: &str = "calls.old.jsonl";
 const USED: &str = "used.json";
 /// So many tokens may the model write in one answer.
 const MOST_WRITTEN: u64 = 64_000;
+/// What the log says once when the model takes no call of this account. The runner looks for these words.
+pub const NO_KEY: &str = "key";
+pub const NO_MONEY: &str = "money";
 /// So many calls may fail at the model on one day. They use no tokens, so without this nothing would end them.
 pub const MOST_FAILED: u32 = 100;
 /// After so many failures in a row each further call waits: at first so long, then twice as long each time.
@@ -206,6 +209,10 @@ pub struct Inside {
     large: AtomicUsize,
     /// The failures in a row at the model.
     failures: AtomicU32,
+    /// Before this moment the model wants no call.
+    not_before: Mutex<Option<Instant>>,
+    /// Whether the model refused this account. Only a new start tries again.
+    is_refused: AtomicBool,
     logged: AtomicU64,
     /// Whether the log says that the limit is reached.
     is_over: AtomicBool,
@@ -254,6 +261,20 @@ fn pause(failures: u32) -> Duration {
 /// Whether the model does not work for this agent now. Any other refusal is about the one call, such as 400.
 fn has_failed(status: u16) -> bool {
     matches!(status, 401 | 402 | 403 | 408 | 429 | 500..)
+}
+
+/// What the model has against this whole account, and not against a call: the word for the log.
+fn refusal(status: u16) -> Option<&'static str> {
+    match status {
+        401 | 403 => Some(NO_KEY),
+        402 => Some(NO_MONEY),
+        _ => None,
+    }
+}
+
+/// How long the model asks to wait after too many calls. A date in place of the seconds is not read.
+fn asked_wait(after: &str) -> Duration {
+    Duration::from_secs(after.trim().parse().unwrap_or(0).min(LONGEST_WAIT))
 }
 
 /// Counts the failures in a row.
@@ -347,12 +368,14 @@ impl Door {
     fn note(&self, mut line: Value) {
         line["day"] = (self.today)().into();
         let is_limit = line["no"] == "limit";
+        // It is written only once.
+        let is_refusal = line["no"] == NO_KEY || line["no"] == NO_MONEY;
         let line = format!("{line}\n");
         let size = line.len() as u64;
         let is_full =
             self.inside.logged.fetch_add(size, Ordering::SeqCst).saturating_add(size) > self.most_log;
         // The runner looks for this one.
-        let is_first = is_limit && !self.inside.is_over.swap(true, Ordering::SeqCst);
+        let is_first = is_limit && !self.inside.is_over.swap(true, Ordering::SeqCst) || is_refusal;
         if !is_full || is_first {
             held(&self.log).write_all(line.as_bytes()).ok();
         }
@@ -443,6 +466,27 @@ impl Door {
         Ok(())
     }
 
+    /// Waits after failures in a row, or as long as the model asked for if that is longer.
+    fn wait(&self) {
+        let after_failures = (self.pause)(self.inside.failures.load(Ordering::SeqCst));
+        let until = *held(&self.inside.not_before);
+        let asked = until.map_or(Duration::ZERO, |until| until.saturating_duration_since(Instant::now()));
+        thread::sleep(after_failures.max(asked));
+    }
+
+    /// Keeps what an answer means for the calls after it.
+    fn heed(&self, answer: &Passed) {
+        if let Some(kind) = refusal(answer.status)
+            && !self.inside.is_refused.swap(true, Ordering::SeqCst)
+        {
+            self.note(json!({"no": kind}));
+        }
+        if answer.status == 429 {
+            let asked = answer.header("retry-after").map_or(Duration::ZERO, asked_wait);
+            *held(&self.inside.not_before) = Some(Instant::now() + asked);
+        }
+    }
+
     fn ask_model(&self, call: &Call, body: &[u8], caller: &TcpStream) -> Result<(), No> {
         let (body, most_written) = {
             let _one = held(&self.inside.reading);
@@ -453,7 +497,10 @@ impl Door {
             let limit = self.limit;
             return Err(no(413, format!("this call alone could use half of the {limit} tokens for a day")));
         }
-        thread::sleep((self.pause)(self.inside.failures.load(Ordering::SeqCst)));
+        self.wait();
+        if self.inside.is_refused.load(Ordering::SeqCst) {
+            return Err(no(403, "the model takes no more calls of this account, so the work ends here"));
+        }
         let most = most_tokens(body.len(), most_written);
         let (mut aside, mut is_failing) = (None, false);
         self.count(|used, today| {
@@ -475,6 +522,9 @@ impl Door {
         let answer = self.model.pass("POST", "/v1/messages", &keeps, Some(body.as_bytes()));
         let is_good = answer.as_ref().is_ok_and(|answer| !has_failed(answer.status));
         next_in(&self.inside.failures, is_good);
+        if let Ok(answer) = &answer {
+            self.heed(answer);
+        }
         if !is_good {
             // A computer without a network waits too, and does not use up what may fail at the model.
             let went_out = answer.as_ref().map_or_else(|lost| lost.went_out, |_| true);

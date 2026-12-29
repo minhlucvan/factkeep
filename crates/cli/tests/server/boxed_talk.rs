@@ -243,6 +243,30 @@ fn an_agent_whose_model_fails_too_often_stops_and_says_so() {
     assert_eq!(calls().len(), 2, "it began again");
 }
 
+/// Scenario: agent-wall: The key is refused or the money is gone
+#[test]
+fn an_agent_without_a_good_account_stops_until_a_person_lets_it_go_on() {
+    for (status, words) in [("402 X", "no money left"), ("401 X", "does not take the key")] {
+        let mut world = with_page("note(calls=[model()[0] for _ in range(3)])");
+        let (model_at, calls) = model_that(status);
+        world.model_at = model_at;
+        world.settings(TAKES);
+        let at = assign(&world);
+        let (ran, said) = world.run();
+        assert_eq!(calls.try_iter().count(), 1, "{ran} {said}");
+        let (given, halted) = (task(&world, &at), talk(&world)["halted"].clone());
+        assert_eq!((&given["state"], &halted["by"]), (&json!("open"), &json!(NAME)), "{halted}");
+        for why in [&given["note"], &halted["why"]] {
+            assert!(why.as_str().unwrap().contains(words), "{why}");
+        }
+        world.run();
+        assert_eq!(prompts(&world).len(), 1, "it began again by itself");
+        write(&world, &json!({"go_on": {}}));
+        world.run();
+        assert_eq!((prompts(&world).len(), calls.try_iter().count()), (2, 1));
+    }
+}
+
 /// Three calls go out at once, the fourth after 5 seconds and the fifth after 10 more. The sixth waits for 20, and in
 /// that time the stop has to arrive.
 ///

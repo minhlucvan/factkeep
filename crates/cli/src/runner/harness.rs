@@ -387,8 +387,8 @@ fn host_of(address: &str) -> Option<&str> {
     Some(host.split_once(':').map_or(host, |(host, _)| host))
 }
 
-/// Whether the proxy refused a call for the limit of the day since then.
-pub fn hit_the_limit(calls: &Path, before: u64) -> bool {
+/// Whether the log of the proxy names this reason since then, such as `limit`.
+pub fn has_noted(calls: &Path, before: u64, reason: &str) -> bool {
     use std::io::{BufRead, BufReader, Seek, SeekFrom};
     let Ok(mut file) = File::open(calls) else { return false };
     if file.seek(SeekFrom::Start(before)).is_err() {
@@ -397,7 +397,7 @@ pub fn hit_the_limit(calls: &Path, before: u64) -> bool {
     BufReader::new(file)
         .lines()
         .map_while(Result::ok)
-        .any(|line| serde_json::from_str::<Value>(&line).is_ok_and(|line| line["no"] == "limit"))
+        .any(|line| serde_json::from_str::<Value>(&line).is_ok_and(|line| line["no"] == reason))
 }
 
 /// A file with a key must be private.

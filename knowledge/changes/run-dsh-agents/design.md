@@ -212,6 +212,7 @@ Until 29 December 2026 the scenario "The model gives no count" held for each cal
 
 - **An answer that began** and breaks off still counts with all that was set aside.
 - **100 failures in a day** end the work, about five times those of that evening. Without this limit nothing would end them.
+- **A refused key or an account without money** ends the work at the first such answer, because waiting helps nobody. A person lets the agent go on. After "too many calls" it waits as long as the model asks, up to a minute. The owner said "yes to all" to both on 29 December 2026.
 - **No network** is no failure of the model. Such calls wait, and do not use up the 100.
 - **Not known:** whether DeepSeek takes money for a call that fails. Its pages on [errors](https://api-docs.deepseek.com/quick_start/error_codes/) and [prices](https://api-docs.deepseek.com/quick_start/pricing.md) do not say it, as read on 29 December 2026. So the count can be lower than the bill, and the page and the guide say so.
 

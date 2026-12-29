@@ -24,7 +24,7 @@ use factkeep_team::{approved_version, folder_of};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::harness::{Harnessed, hit_the_limit};
+use super::harness::{Harnessed, has_noted};
 use super::proxy;
 use super::session::{Break, OVER, Steps, Talk, model_value};
 use super::wall::{Inner, Walled, Watch, clear};
@@ -82,6 +82,8 @@ pub struct Ended {
     pub counts: bool,
     /// Whether a call was over the limit of the day.
     pub is_spent: bool,
+    /// Why its model takes no call of this account any more, if so. A person has to do something about it.
+    pub refused: Option<&'static str>,
 }
 
 /// The agent that works, as whom.
@@ -225,6 +227,15 @@ pub fn turn_on(folder: &Path) -> Result<bool, String> {
     remove(&folder.join(EMPTY))?;
     Ok(was_off)
 }
+
+/// What a person reads when the model takes no call of the account.
+const REFUSALS: [(&str, &str); 2] = [
+    (proxy::NO_MONEY, "its model says that the account has no money left. Add some there, then let it go on"),
+    (
+        proxy::NO_KEY,
+        "its model does not take the key any more. Give its computer a good one, then let it go on",
+    ),
+];
 
 /// Why nothing goes on after too many calls failed at the model.
 pub fn failing() -> String {
@@ -427,8 +438,12 @@ impl Shift<'_> {
             }
             Err(Over::Failed(why)) => (format!("the agent was ended without {result}: {why}"), true),
         };
-        let is_spent = hit_the_limit(&calls, before);
-        let why = if is_spent && proxy::is_failing(&self.boxed.place.state()) {
+        let is_spent = has_noted(&calls, before, "limit");
+        let refused = REFUSALS.iter().find(|(kind, _)| has_noted(&calls, before, kind)).map(|(_, why)| *why);
+        let why = if let Some(why) = refused {
+            counts = false;
+            why.to_owned()
+        } else if is_spent && proxy::is_failing(&self.boxed.place.state()) {
             counts = false;
             failing()
         } else if is_spent {
@@ -441,7 +456,7 @@ impl Shift<'_> {
         } else {
             why
         };
-        Ok(Ended { why, last, answered, counts, is_spent })
+        Ok(Ended { why, last, answered, counts, is_spent, refused })
     }
 
     /// Forgets that this copy holds something, after all of it was handed in or given back.
