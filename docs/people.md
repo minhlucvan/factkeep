@@ -53,4 +53,4 @@ The menu with three dots has:
 - **You see no Invite.** Only who looks after the space can bring people in.
 - **"For the agent this is an instruction and no lock."** That is about its tools. With our plugin, Claude Code also refuses what is set to no. Other programs do not.
 
-For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md). It needs Docker or OrbStack today.
+For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md).
