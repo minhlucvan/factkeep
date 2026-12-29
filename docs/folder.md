@@ -113,7 +113,9 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 
 **The file gets each change of its page at once,** also one that waits for a yes or that a person refused. Look at the page before you rely on a number in the file.
 
-A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So folders between which notes shall move, such as an inbox and your projects, belong into one part. If they came in as two at the places that `folder look` named, a new rule with `--part '.=wiki'` makes them one, and no page is made anew. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
+A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
+
+**Folders between which notes shall move belong into one part,** such as an inbox and your projects. If they came in as two at the places that `folder look` named, a new rule with `--part '.=wiki'` makes them one, and no page is made anew. But what you add to the whole folder later comes in too, without another yes, unless `--out` names it.
 
 If many files are gone, a disk may be missing. If many pages change, move or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
 
