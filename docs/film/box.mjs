@@ -20,7 +20,10 @@ export async function box(world, name) {
   const book = `${world.dir}/tmp/${name}`, { version } = await world.newest(agent);
   fs.writeFileSync(book + '/agent.toml', `runs = "${BUNDLE}"\n`);
   world.run(['artifact', 'put', agent, book, '--title', name, '--saw', String(version)], undefined, admin); await world.yes(agent);
-  for (const one of [agent, 'agents/mac']) world.run(['login', '--as', one]);
+  // The computer that runs it is a member too, with a page that a person read.
+  const mac = `${world.dir}/tmp/mac`; fs.mkdirSync(mac); fs.writeFileSync(mac + '/AGENTS.md', '# mac\n\n## Role\n\nThis computer runs the agents that have no window.\n');
+  world.run(['artifact', 'put', 'agents/mac', mac, '--title', 'mac'], undefined, admin); await world.yes('agents/mac');
+  world.run(['login', '--as', agent]); world.run(['login', '--as', 'agents/mac']);
   const { version: seen } = await world.newest(BUNDLE); world.run(['runner', 'allow', BUNDLE, '--saw', String(seen)]);
 
   // It counts tokens and says nothing else.

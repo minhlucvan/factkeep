@@ -125,7 +125,7 @@ export const flows = [
         play: async o => { await o.fr(`const e=document.querySelector('.props input:not([type=hidden])')??[...document.querySelectorAll('input')].find(e=>e.value==='960');e.focus();e.select()`); await o.type('96', 200); await o.key('Enter'); await o.until('the new number', () => o.isThere({ css: 'button,[role=button]', is: '96' })); if (await o.isThere('Close')) await o.press('Close', 200); await o.still(); } },
     ] },
 
-  { id: 'deepagent', first: 'An agent works alone. Who stops it?', last: 'You do.<br>With one press.', needs: ['/v1/do/message.write'],
+  { id: 'deepagent', boxed: 'stock', first: 'An agent works alone. Who stops it?', last: 'You do.<br>With one press.', needs: ['/v1/do/message.write'],
     see: 'Ana writes to the agent stock. It shows each step that it does. She presses Stop, and it has stopped.',
     note: 'The real program and its real runner, an invented company. A script plays the agent and its container.',
     before: async o => { await box(o.world, 'stock'); await o.open('/agents/stock'); await o.until('the field to write in', () => o.isThere({ css: 'textarea[aria-label="Write to stock"]' })); },

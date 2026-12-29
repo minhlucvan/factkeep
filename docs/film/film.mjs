@@ -31,7 +31,7 @@ fs.mkdirSync(work, { recursive: true });
 const world = new World({ dir: path.join(work, 'run'), program: path.resolve(program), example: path.resolve(example), port: SERVER });
 let stage, door, chrome; const stop = () => { world.stop(); chrome?.kill(); stage?.close(); door?.close(); };
 process.on('exit', stop); process.on('SIGINT', () => process.exit(130));
-await world.make(); log(id, 'the company is there');
+world.boxed = flow.boxed; await world.make(); log(id, 'the company is there');
 
 // ---- The door: the server forbids to be framed, so this passes everything on and takes out that one rule, for the picture. With
 // --web it also gives the screens of a worktree in the place of those in the program.

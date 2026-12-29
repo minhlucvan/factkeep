@@ -72,6 +72,8 @@ export class World {
       fs.writeFileSync(book + '/AGENTS.md', `# ${name}\n\n## Role\n\n${job}\n\n## What I ask first\n\n- Before I change a number that people sell by, I ask Ana.\n\n## What I never do\n\n- I never write a number that nobody measured.\n`);
       this.run(['artifact', 'put', 'agents/' + name, book, '--title', name], undefined, admin);
       await this.yes('agents/' + name);
+      // An agent on a runner logs in there by itself, and a name has only one login of an agent.
+      if (name === this.boxed) continue;
       this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does('ana', 'key.add', { name: 'agents/' + name, role: 'work' })))[0];
     }
     this.run(['folder', 'suggest', 'larkmoor', '.', ...Object.entries(PARTS).flatMap(([from, to]) => ['--part', `${from}=${to}`])], undefined, admin);
