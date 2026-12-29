@@ -100,6 +100,14 @@ assert!(day.contains("4 things wait for you"))   the page says: 5 things wait fo
 The older walks `agents::someone_new_comes_in`, `agents::the_page_of_an_agent_begins_with_what_comes_next` and `what_others_wrote_does_nothing`
 were red, because they looked for the menu "New", for another name of the box for a task, and for the old list at `/artifacts`.
 
+After that, with the branches of the page and of the server for tasks merged:
+
+```text
+79 walks of the frame and of what others wrote    79 ok, in one run
+4 walks again after the last merge                4 ok
+server tests taking_back and briefs               12 passed; 0 failed
+```
+
 ## Not run
 
 - `cargo xtask verify` as a whole, and the walks of others.
