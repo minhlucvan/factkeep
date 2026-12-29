@@ -19,7 +19,7 @@ A template is a folder in the program, `AGENTS.md` and `agent.toml`, as `kits` a
 
 Rejected: a setting for the whole space. It would change agents that exist, and a person could not see on the page of an agent how it runs.
 
-**Two harnesses for admin in 0.3.** On 29 December 2026 the owner wrote: "yes, 0.3 I want to have 2 agent runtme for admin and compare", and "dsh is use for real agent work like cowork or coding etc". So:
+**Two harnesses for admin in 0.3.** On 29 December 2026 the owner wrote: "yes, 0.3 I want to have 2 agent runtme for admin and compare", and "dsh is use for real agent work like cowork or coding etc", and then: "basicaly they are 2 agent and 2 agent runtime". So there are two agent programs, each with a harness of its own, and neither is a part of the other:
 
 - **admin can run with the own agent of the owner or with `dsh`.** The own one comes on `claude/our-admin`, after this change. Until then the list `HARNESSES` has `dsh` alone.
 - **researcher, writer and builder run with `dsh`.**
