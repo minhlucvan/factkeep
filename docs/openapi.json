@@ -824,386 +824,6 @@
         ],
         "type": "object"
       },
-      "ArtifactShown": {
-        "description": "One version of a fact, with everything that a person needs to judge it.",
-        "properties": {
-          "also": {
-            "description": "What differs from that version besides the content.",
-            "items": {
-              "$ref": "#/components/schemas/Differs"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Version"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The version that was approved before, if this one waits."
-          },
-          "blocks": {
-            "description": "The content, with what changed.",
-            "items": {
-              "$ref": "#/components/schemas/BlockShown"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "by": {
-            "description": "Who looks.",
-            "type": "string"
-          },
-          "cannot_read": {
-            "description": "The first facts here that cannot be read.",
-            "items": {
-              "$ref": "#/components/schemas/CannotRead"
-            },
-            "type": "array"
-          },
-          "cannot_read_total": {
-            "description": "How many of them cannot be read.",
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "cites": {
-            "description": "Where the first cited facts stand in the content.",
-            "items": {
-              "$ref": "#/components/schemas/CiteShown"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "cites_hidden": {
-            "description": "How many citations are not listed.",
-            "format": "uint",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "comments": {
-            "description": "The comments. Those of the person are always there.",
-            "items": {
-              "$ref": "#/components/schemas/CommentShown"
-            },
-            "type": "array"
-          },
-          "comments_hidden": {
-            "description": "How many comments of agents are left out.",
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Decision"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The newest decision that counts."
-          },
-          "due": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Timestamp"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When it should have been looked at again."
-          },
-          "evidence": {
-            "description": "What stands behind it outside of the store.",
-            "items": {
-              "$ref": "#/components/schemas/Evidence"
-            },
-            "type": "array"
-          },
-          "file": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FileInfo"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The file, if it is one."
-          },
-          "frame": {
-            "description": "Whether it is a page that a closed frame can show.",
-            "type": "boolean"
-          },
-          "gone": {
-            "description": "Whether it was taken out of the store.",
-            "type": "boolean"
-          },
-          "ignored": {
-            "description": "How many decisions could not be trusted.",
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "key": {
-            "$ref": "#/components/schemas/Key",
-            "description": "Its name."
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Form",
-            "description": "What it is."
-          },
-          "latest": {
-            "$ref": "#/components/schemas/Version",
-            "description": "The newest version."
-          },
-          "left_out": {
-            "description": "Words of the source that the blocks do not show.",
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "lets_through": {
-            "description": "If it is a mandate: what a yes to it means, in one sentence.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "made": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MadeShown"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How its writer says that it was made. The text does not show that. Nothing proves it, and a yes does not cover it."
-          },
-          "mark": {
-            "description": "It changes with everything that is shown here.",
-            "type": "string"
-          },
-          "moved": {
-            "description": "What it rests on and that has moved.",
-            "items": {
-              "$ref": "#/components/schemas/Key"
-            },
-            "type": "array"
-          },
-          "not_compared": {
-            "description": "Why not all changes are marked.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "problems": {
-            "description": "What is wrong with the citations.",
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "recorded_at": {
-            "$ref": "#/components/schemas/Timestamp",
-            "description": "When the shown version was written."
-          },
-          "ruling": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Ruling"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What a mandate said about this version: that it accepts it, or why it waits for a person."
-          },
-          "shown": {
-            "description": "Names exactly what is shown here. A decision names it too, so that it is about nothing else.",
-            "type": "string"
-          },
-          "since": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Version"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The older version that it is compared with."
-          },
-          "source": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SourceChanges"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What changed in the source of such a page."
-          },
-          "sources": {
-            "additionalProperties": false,
-            "description": "The first facts that it rests on, by name.",
-            "patternProperties": {
-              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
-                "$ref": "#/components/schemas/SourceShown"
-              }
-            },
-            "type": "object"
-          },
-          "sources_total": {
-            "description": "How many facts it rests on.",
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "standing": {
-            "$ref": "#/components/schemas/Stood",
-            "description": "How this version stands."
-          },
-          "terms": {
-            "$ref": "#/components/schemas/Terms",
-            "description": "What it says about itself."
-          },
-          "text": {
-            "description": "What stands beside an artifact in words.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "description": "The title of an artifact, cut if it is long.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title_cut": {
-            "description": "Whether the title was cut.",
-            "type": "boolean"
-          },
-          "too_large": {
-            "description": "How many bytes it has, if that is too much to show.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "unchecked": {
-            "description": "Whether something underneath could not be read.",
-            "type": "boolean"
-          },
-          "unreadable": {
-            "description": "Why the content cannot be read.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "utc_offset": {
-            "description": "How many minutes their days are ahead of UTC.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "value": {
-            "description": "The value of a plain fact, cut if it is long.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "value_cut": {
-            "description": "Whether that value was cut.",
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "version": {
-            "$ref": "#/components/schemas/Version",
-            "description": "The version that is shown."
-          },
-          "versions": {
-            "description": "Each version, the newest first.",
-            "items": {
-              "$ref": "#/components/schemas/VersionShown"
-            },
-            "type": "array"
-          },
-          "weak": {
-            "description": "What it rests on and that is wrong or in dispute.",
-            "items": {
-              "$ref": "#/components/schemas/Key"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "key",
-          "mark",
-          "by",
-          "utc_offset",
-          "unchecked",
-          "gone",
-          "title",
-          "title_cut",
-          "kind",
-          "version",
-          "latest",
-          "recorded_at",
-          "terms",
-          "shown",
-          "standing",
-          "before",
-          "decision",
-          "ignored",
-          "moved",
-          "weak",
-          "due",
-          "versions",
-          "sources",
-          "sources_total",
-          "evidence",
-          "since",
-          "cannot_read",
-          "cannot_read_total",
-          "comments",
-          "comments_hidden"
-        ],
-        "type": "object"
-      },
       "Aside": {
         "description": "Something that this person put aside.",
         "properties": {
@@ -4960,6 +4580,406 @@
           "commit",
           "recorded_at",
           "versions"
+        ],
+        "type": "object"
+      },
+      "Compared": {
+        "description": "A version of something with all that one needs to judge it, compared with an older one.",
+        "properties": {
+          "also": {
+            "description": "What differs from that version besides the content.",
+            "items": {
+              "$ref": "#/components/schemas/Differs"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that was approved before, if this one waits."
+          },
+          "blocks": {
+            "description": "The content, with what changed.",
+            "items": {
+              "$ref": "#/components/schemas/BlockShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "by": {
+            "description": "Who looks.",
+            "type": "string"
+          },
+          "cannot_read": {
+            "description": "The first facts here that cannot be read.",
+            "items": {
+              "$ref": "#/components/schemas/CannotRead"
+            },
+            "type": "array"
+          },
+          "cannot_read_total": {
+            "description": "How many of them cannot be read.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cites": {
+            "description": "Where the first cited facts stand in the content.",
+            "items": {
+              "$ref": "#/components/schemas/CiteShown"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "cites_hidden": {
+            "description": "How many citations are not listed.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "comments": {
+            "description": "The comments. Those of the person are always there.",
+            "items": {
+              "$ref": "#/components/schemas/CommentShown"
+            },
+            "type": "array"
+          },
+          "comments_hidden": {
+            "description": "How many comments of agents are left out.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest decision that counts."
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it should have been looked at again."
+          },
+          "evidence": {
+            "description": "What stands behind it outside of the store.",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file, if it is one."
+          },
+          "frame": {
+            "description": "Whether it is a page that a closed frame can show.",
+            "type": "boolean"
+          },
+          "gone": {
+            "description": "Whether it was taken out of the store.",
+            "type": "boolean"
+          },
+          "ignored": {
+            "description": "How many decisions could not be trusted.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its name."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Form",
+            "description": "What it is."
+          },
+          "latest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version."
+          },
+          "left_out": {
+            "description": "Words of the source that the blocks do not show.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lets_through": {
+            "description": "If it is a mandate: what a yes to it means, in one sentence.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MadeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its writer says that it was made. The text does not show that. Nothing proves it, and a yes does not cover it."
+          },
+          "mark": {
+            "description": "It changes with everything that is shown here.",
+            "type": "string"
+          },
+          "moved": {
+            "description": "What it rests on and that has moved.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "not_compared": {
+            "description": "Why not all changes are marked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problems": {
+            "description": "What is wrong with the citations.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "properties": {
+            "description": "The properties of a page that changed, or all of them if there is no older version. With them, `blocks` has the\nlines above the text only if something changed there that no property says.",
+            "items": {
+              "$ref": "#/components/schemas/PropertyChanged"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the shown version was written."
+          },
+          "ruling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ruling"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mandate said about this version: that it accepts it, or why it waits for a person."
+          },
+          "shown": {
+            "description": "Names exactly what is shown here. A decision names it too, so that it is about nothing else.",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older version that it is compared with."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceChanges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the source of such a page."
+          },
+          "sources": {
+            "additionalProperties": false,
+            "description": "The first facts that it rests on, by name.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/SourceShown"
+              }
+            },
+            "type": "object"
+          },
+          "sources_total": {
+            "description": "How many facts it rests on.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Stood",
+            "description": "How this version stands."
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms",
+            "description": "What it says about itself."
+          },
+          "text": {
+            "description": "What stands beside an artifact in words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The title of an artifact, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_cut": {
+            "description": "Whether the title was cut.",
+            "type": "boolean"
+          },
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the pages are called that the values and the text of the two versions lead to, by their key and by how the\nlink names them. A page that is not there, or that whoever asks may not read, is left out.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "too_large": {
+            "description": "How many bytes it has, if that is too much to show.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unchecked": {
+            "description": "Whether something underneath could not be read.",
+            "type": "boolean"
+          },
+          "unreadable": {
+            "description": "Why the content cannot be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utc_offset": {
+            "description": "How many minutes their days are ahead of UTC.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "value": {
+            "description": "The value of a plain fact, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_cut": {
+            "description": "Whether that value was cut.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that is shown."
+          },
+          "versions": {
+            "description": "Each version, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/VersionShown"
+            },
+            "type": "array"
+          },
+          "weak": {
+            "description": "What it rests on and that is wrong or in dispute.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "mark",
+          "by",
+          "utc_offset",
+          "unchecked",
+          "gone",
+          "title",
+          "title_cut",
+          "kind",
+          "version",
+          "latest",
+          "recorded_at",
+          "terms",
+          "shown",
+          "standing",
+          "before",
+          "decision",
+          "ignored",
+          "moved",
+          "weak",
+          "due",
+          "versions",
+          "sources",
+          "sources_total",
+          "evidence",
+          "since",
+          "cannot_read",
+          "cannot_read_total",
+          "comments",
+          "comments_hidden"
         ],
         "type": "object"
       },
@@ -15819,7 +15839,7 @@
             "description": "The newest version."
           },
           "review": {
-            "$ref": "#/components/schemas/ArtifactShown",
+            "$ref": "#/components/schemas/Compared",
             "description": "What a person needs to judge this version."
           },
           "text": {
@@ -17357,6 +17377,51 @@
         "required": [
           "name",
           "held"
+        ],
+        "type": "object"
+      },
+      "PropertyChanged": {
+        "description": "One property that two versions of a page do not share.",
+        "properties": {
+          "called": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The word that the page has for it.",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PropertyValue"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its values are, if somebody said so."
+          },
+          "unit": {
+            "description": "The unit of its numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "$ref": "#/components/schemas/PropertyValue",
+            "description": "What it held. Nothing, if it was not there or empty."
+          }
+        },
+        "required": [
+          "name",
+          "called",
+          "was",
+          "now"
         ],
         "type": "object"
       },
@@ -25806,7 +25871,7 @@
             "description": "Where a yes puts it, if it is a draft and the person chooses no other place."
           },
           "reaches": {
-            "description": "The pages that rest on it and that a yes makes older than what they rest on, at most 20.",
+            "description": "The pages that rest on an older version of it, so they are out of date already, at most 20.",
             "items": {
               "$ref": "#/components/schemas/Dependency"
             },
