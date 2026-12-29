@@ -27,8 +27,11 @@ const ADMIN: &str = "agents/admin";
 /// What admin does at once after the first yes. Its round comes each morning, and nobody waits for the next one.
 const FIRST: (&str, &str, &str) = ("plugins/care/round", "What needs care in this space?", "first-round");
 
-/// The bundle that runs them, and the round of admin.
-pub const HARNESS: (&str, Texts) = (
+/// A bundle that comes with the program: its key and its files.
+pub type Brought = (&'static str, Texts);
+
+/// What runs an agent whose settings name nothing else.
+pub const DSH: Brought = (
     "plugins/dsh",
     &[
         ("package-lock.json", include_str!("../../../kits/dsh/dsh/package-lock.json")),
@@ -36,7 +39,10 @@ pub const HARNESS: (&str, Texts) = (
         ("plugin.toml", include_str!("../../../kits/dsh/dsh/plugin.toml")),
     ],
 );
-pub const CARE: (&str, Texts) = (
+/// All that can run an agent and comes with the program.
+const HARNESSES: [Brought; 1] = [DSH];
+/// The round of admin.
+pub const CARE: Brought = (
     "plugins/care",
     &[
         ("plugin.toml", include_str!("../../../kits/space-admin/care/plugin.toml")),
@@ -135,11 +141,27 @@ fn that_runs(text: &str, runs: Option<&str>) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Whether these settings name something that runs the agent.
-fn has_harness(text: &str) -> bool {
-    text.lines()
-        .take_while(|line| !line.trim_start().starts_with('['))
-        .any(|line| line.split_once('=').is_some_and(|(name, _)| name.trim() == "runs"))
+/// What these settings name to run the agent, if they name something.
+fn named_in(text: &str) -> Option<&str> {
+    let mut top = text.lines().take_while(|line| !line.trim_start().starts_with('['));
+    let value =
+        top.find_map(|line| line.split_once('=').filter(|(name, _)| name.trim() == "runs").map(|it| it.1))?;
+    value.trim().strip_prefix('"')?.split('"').next()
+}
+
+/// What runs an agent: what a person chose or its settings name, or else what its offer names, or else [`DSH`]. One that did not come with
+/// the program is refused, because then somebody has to read it first.
+pub fn harness_of(agent: &str, named: Option<&str>) -> Result<Brought, String> {
+    let of_offer = || {
+        let offer = offer(agent.strip_prefix("agents/")?).ok()?;
+        offer.files.iter().find(|(name, _)| *name == Seat::FILE).and_then(|(_, text)| named_in(text))
+    };
+    let wanted = named.or_else(of_offer).unwrap_or(DSH.0);
+    HARNESSES.into_iter().find(|(key, _)| *key == wanted).ok_or_else(|| {
+        format!(
+            "`{wanted}` runs `{agent}` and did not come with this program: set it up as its own guide says"
+        )
+    })
 }
 
 /// What is stored under a key, and the version of it that a person said yes to.
@@ -239,7 +261,7 @@ fn settle(
 }
 
 /// The bundle as the program brings it. One that a person approved here before stays as it is.
-fn settle_bundle(caller: &Caller, (key, texts): (&str, Texts)) -> Result<(), Refused> {
+fn settle_bundle(caller: &Caller, (key, texts): Brought) -> Result<(), Refused> {
     let key = own_key(key)?;
     let stored = Stored::read(caller, &key)?;
     if stored.approved.is_some() {
@@ -295,6 +317,17 @@ pub(crate) fn take(caller: &Caller, TakeAsk { offer: wanted, name }: &TakeAsk) -
 pub(crate) struct BeginAsk {
     agent: Key,
     saw: Version,
+    /// The bundle that shall run it, such as `plugins/dsh`. Without it, what its settings or its offer name.
+    #[serde(default)]
+    with: Option<String>,
+}
+
+/// The same, for an agent that goes into a window.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WindowAsk {
+    agent: Key,
+    saw: Version,
 }
 
 /// How far the setup of an agent is, for the page that follows it: what its computer told, and what a yes would be to.
@@ -308,7 +341,7 @@ pub(crate) fn setup(server: &Server, caller: &Caller, query: &str) -> Result<Val
         "agent": agent,
         "version": stored.newest(),
         "approved": stored.approved,
-        "runs": has_harness(&seat),
+        "runs": named_in(&seat).is_some(),
         "handbook": handbook(caller, &agent, &files)?,
         "computer": work.computer,
         "uses": work.uses,
@@ -348,14 +381,17 @@ fn only_a_person(caller: &Caller) -> Result<(), Refused> {
 
 /// The one yes: to the program that runs it, to the round if it is admin, and to its folder. The folder comes last, so an
 /// agent of which only a part was written does not start.
-pub(crate) fn begin(caller: &Caller, BeginAsk { agent, saw }: &BeginAsk) -> Result<Value, Refused> {
+pub(crate) fn begin(caller: &Caller, BeginAsk { agent, saw, with }: &BeginAsk) -> Result<Value, Refused> {
     only_a_person(caller)?;
     let (stored, mut files) = as_read(caller, agent, *saw)?;
     if agent.as_str() == ADMIN {
         renew(caller, &mut files)?;
     }
-    turn(caller, &mut files, Some(HARNESS.0))?;
-    settle_bundle(caller, HARNESS)?;
+    let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
+    let chosen = with.as_deref().or_else(|| named_in(&seat));
+    let harness = harness_of(agent.as_str(), chosen).map_err(Refused::invalid)?;
+    turn(caller, &mut files, Some(harness.0))?;
+    settle_bundle(caller, harness)?;
     if agent.as_str() == ADMIN {
         settle_bundle(caller, CARE)?;
     }
@@ -370,7 +406,7 @@ pub(crate) fn begin(caller: &Caller, BeginAsk { agent, saw }: &BeginAsk) -> Resu
 }
 
 /// The same agent, from now on in a window that a person opens.
-pub(crate) fn in_window(caller: &Caller, BeginAsk { agent, saw }: &BeginAsk) -> Result<Value, Refused> {
+pub(crate) fn in_window(caller: &Caller, WindowAsk { agent, saw }: &WindowAsk) -> Result<Value, Refused> {
     only_a_person(caller)?;
     let (stored, mut files) = as_read(caller, agent, *saw)?;
     turn(caller, &mut files, None)?;
@@ -430,7 +466,7 @@ mod tests {
             {
                 assert!(files[HANDBOOK].contains(part), "{} has no `{part}`", offer.name);
             }
-            assert!(files[Seat::FILE].contains("runs = \"plugins/dsh\""), "{}", offer.name);
+            assert!(harness_of("agents/scout", named_in(&files[Seat::FILE])).is_ok(), "{}", offer.name);
             let place = if offer.name == "researcher" { "sees" } else { "writes" };
             assert!(files[Seat::FILE].contains(&format!("place = \"{place}\"")), "{}", offer.name);
         }
@@ -450,6 +486,21 @@ mod tests {
             old.replacen("window = true\n", "", 1)
         );
         assert_eq!(that_runs(&by_itself, Some("plugins/dsh")), by_itself, "a second yes changes nothing");
-        assert!(has_harness(&by_itself) && !has_harness(old));
+        assert_eq!((named_in(&by_itself), named_in(old)), (Some("plugins/dsh"), None));
+    }
+
+    #[test]
+    fn the_settings_say_what_runs_an_agent_and_nobody_puts_another_in_its_place() {
+        let runs = |agent, named| harness_of(agent, named).map(|(key, _)| key);
+        assert_eq!(runs("agents/scout", None), Ok("plugins/dsh"));
+        for offer in &OFFERS {
+            let own = offer.named(offer.name);
+            let named = named_in(&own[Seat::FILE]);
+            assert_eq!(runs(&format!("agents/{}", offer.name), None).ok(), named, "{}", offer.name);
+        }
+        for agent in ["agents/admin", "agents/scout"] {
+            let why = runs(agent, Some("plugins/ours")).unwrap_err();
+            assert!(why.contains("plugins/ours") && why.contains("its own guide"), "{why}");
+        }
     }
 }

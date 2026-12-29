@@ -14,11 +14,14 @@ The owner accepted the plan on 28 December 2026, with both changes: the pages th
 - [ ] 2.2 The runner reads `runs`, and the page has the choice. `cargo test -p factkeep -p factkeep-review`
 - [x] 2.3 A drawing of the first setup. The owner looked at it on 29 December 2026: "Build it as drawn"
 - [ ] 2.4 The first setup, with a failing test for each scenario before. `cargo test -p factkeep -p factkeep-server`
+- [ ] 2.5 The page lets a person choose between two harnesses, after a drawing that the owner has said yes to. Needs `claude/our-admin`
 
 ## 3. Do they do good work?
 
 - [ ] 3.1 Five tasks for each template, with marks, written before any run. The owner names the limit of the cost
 - [ ] 3.2 Each with dsh and with Claude Code. A template that does fewer than 4 of 5, or two fewer than Claude Code, is left out. The numbers go into `verification.md`
+
+- [ ] 3.3 admin with its two harnesses, after `claude/our-admin` is in: the same tasks in two copies of an invented space, with the same model. Marks, tokens, time, and what it did wrong. The owner names the limit of the cost
 
 ## 4. admin without the folder
 

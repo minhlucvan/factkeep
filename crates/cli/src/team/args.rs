@@ -292,6 +292,9 @@ day. The key stays on this computer. Nothing works before you say yes to the age
         /// A name for this computer, which only you and those who manage the server see
         #[arg(long, value_name = "NAME")]
         computer: Option<String>,
+        /// The bundle that shall run it, such as `plugins/dsh`. Without it, the one that its settings name
+        #[arg(long, value_name = "BUNDLE", value_parser = Key::parse)]
+        with: Option<Key>,
     },
     /// Try the wall around each agent with a harness, without starting it
     Check,

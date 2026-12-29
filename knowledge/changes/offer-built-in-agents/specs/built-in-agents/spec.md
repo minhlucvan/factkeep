@@ -33,7 +33,7 @@ The program SHALL offer templates for admin, a researcher, a writer and a builde
 - **THEN** it is refused, and the templates that there are are named
 
 ### Requirement: dsh runs them unless a person chooses otherwise
-An agent from a template SHALL run with `dsh` on a runner. A person SHALL be able to choose a window of their own instead, for each agent and at any time. An agent that existed before MUST keep the way it runs.
+An agent from a template SHALL run on a runner with the harness that its template names, which is `dsh` unless it says otherwise. A person SHALL be able to choose another harness that comes with the program, with the same yes. A person SHALL be able to choose a window of their own instead, for each agent and at any time. An agent that existed before MUST keep the way it runs.
 
 #### Scenario: The default
 - **GIVEN** a runner that allows `dsh`, and an approved agent from a template
@@ -43,6 +43,10 @@ An agent from a template SHALL run with `dsh` on a runner. A person SHALL be abl
 #### Scenario: A person chooses a window
 - **WHEN** a person chooses "in a window of my own" for an agent
 - **THEN** no runner starts it, and its page shows the text to paste
+
+#### Scenario: A person chooses the program that runs it
+- **WHEN** a person says yes to an agent and names the harness that shall run it
+- **THEN** its settings name that one. A harness that did not come with the program is refused, and nothing is written
 
 #### Scenario: An agent from before
 - **GIVEN** an agent that works in a window

@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 use factkeep_app::{Error, visible};
 use factkeep_contract::{FileRef, Key, Version};
-use factkeep_server::offered::{CARE, HARNESS, Texts};
+use factkeep_server::offered::{Brought, CARE, DSH, Texts, harness_of};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::TellWork;
 use factkeep_team::{approved_version, bundle_from, fingerprint, folder_of};
@@ -51,6 +51,7 @@ pub fn run(
     agent: &Key,
     address: Option<&str>,
     computer: Option<&str>,
+    with: Option<&Key>,
 ) -> Result<Said, Problem> {
     let author = &desktop.author;
     if author.agent.is_some() || author.session.is_some() || locate::named_agent()?.is_some() {
@@ -90,9 +91,10 @@ pub fn run(
     };
     let office = desktop.office_here()?;
     let me = office.me()?;
+    let brought = brought(&office, agent, with)?;
     // What stands in the way is said before the questions, so nobody answers them for nothing.
     let old = Rules::read(file, &me)?;
-    let bundles = bundles(&office, agent)?;
+    let bundles = bundles(&office, agent, brought)?;
     say(&format!("{} is in.\n", computer.map_or_else(|| "This Mac".into(), visible)));
 
     let window = format!("{name} can work in a window of your own: the app shows how.\n");
@@ -105,7 +107,7 @@ pub fn run(
 
     let harness = home()?.join("Library/Application Support/Factkeep");
     let harness =
-        harness.join(format!("dsh-{}", &Hash::of(text_of(HARNESS.1, LOCK).as_bytes()).to_string()[..12]));
+        harness.join(format!("dsh-{}", &Hash::of(text_of(DSH.1, LOCK).as_bytes()).to_string()[..12]));
     if !is_here(&harness) {
         say(&format!(
             "\n{name} runs with the DeepSeek Harness. It is not on this Mac yet:\n{SIZE} from {FROM}, in exactly the \
@@ -168,7 +170,7 @@ pub fn run(
         },
     )?;
     say(&format!("\nTrying the walls around {name}. No model is asked.\n"));
-    hold(desktop, &rules, &me, agent, file)?;
+    hold(desktop, &rules, &me, agent, file, brought)?;
     say("All walls hold.\n");
     let started = start(&programs.launchctl, &address, agent, file)?;
     let text = format!(
@@ -313,12 +315,26 @@ fn text_of(texts: Texts, name: &str) -> &'static str {
     texts.iter().find(|(own, _)| *own == name).map(|(_, text)| *text).unwrap_or_default()
 }
 
+/// What runs this agent: what the person chose, or else what its newest settings name. Only the way of the DeepSeek Harness onto a Mac is known here.
+fn brought(office: &Office, agent: &Key, with: Option<&Key>) -> Result<Brought, Problem> {
+    let (versions, _) = office.history(agent)?;
+    let newest = versions.last().ok_or_else(|| Error::NotFound(agent.clone()))?;
+    let seat = office.seat(newest)?;
+    let harness = harness_of(agent.as_str(), with.or(seat.runs.as_ref()).map(Key::as_str));
+    match harness.map_err(|why| failed(format!("{why}. Nothing was changed")))? {
+        harness if harness.0 == DSH.0 => Ok(harness),
+        (key, _) => {
+            Err(failed(format!("this command does not know how `{key}` comes onto a Mac: see its guide")))
+        }
+    }
+}
+
 /// The bundles that this agent needs, with the harness first. One that a person approved in another version stays as it
 /// is, and then this program must not say that its own may run in its place.
-fn bundles(office: &Office, agent: &Key) -> Result<Vec<(Key, Hash)>, Problem> {
+fn bundles(office: &Office, agent: &Key, harness: Brought) -> Result<Vec<(Key, Hash)>, Problem> {
     let care = (agent.as_str() == ADMIN).then_some(CARE);
     let mut found = Vec::new();
-    for (name, texts) in [Some(HARNESS), care].into_iter().flatten() {
+    for (name, texts) in [Some(harness), care].into_iter().flatten() {
         let key = Key::parse(name).map_err(|error| Error::Invalid(error.to_string()))?;
         let own = fingerprint(&files_of(texts));
         let (versions, decisions) = office.history(&key)?;
@@ -329,7 +345,7 @@ fn bundles(office: &Office, agent: &Key) -> Result<Vec<(Key, Hash)>, Problem> {
         });
         if !is_other {
             found.push((key, own));
-        } else if name == HARNESS.0 {
+        } else if name == harness.0 {
             return Err(failed(format!(
                 "this space uses another version of `{key}` than this program brings: update this program and the \
                  server to the same version, and run this again. Nothing was changed"
@@ -344,14 +360,21 @@ fn bundles(office: &Office, agent: &Key) -> Result<Vec<(Key, Hash)>, Problem> {
 }
 
 /// Tries the walls as they will stand around the agent, with the files that the yes in the app is for.
-fn hold(desktop: &Desktop, rules: &Rules, me: &Me, agent: &Key, file: &Path) -> Result<(), Problem> {
+fn hold(
+    desktop: &Desktop,
+    rules: &Rules,
+    me: &Me,
+    agent: &Key,
+    file: &Path,
+    (bundle, texts): Brought,
+) -> Result<(), Problem> {
     let missing = || failed(format!("`{agent}` has no login on this computer: run this again"));
     let (office, from) = desktop.office_of_agent(agent)?.ok_or_else(missing)?;
     let counted = counted_as(me, agent);
-    let key = Key::parse(HARNESS.0).map_err(|error| Error::Invalid(error.to_string()))?;
-    let bundle = bundle_from(&key, text_of(HARNESS.1, "plugin.toml")).map_err(failed)?;
+    let key = Key::parse(bundle).map_err(|error| Error::Invalid(error.to_string()))?;
+    let bundle = bundle_from(&key, text_of(texts, "plugin.toml")).map_err(failed)?;
     let harness = bundle.harness.ok_or_else(|| failed("this program brings no harness"))?;
-    let files = files_of(HARNESS.1);
+    let files = files_of(texts);
     let boxed =
         Harnessed::of(rules, file, agent, &counted, &from, (&files, Version(1), harness))?.map_err(failed)?;
     let walls = boxed.check().map_err(failed)?;
@@ -382,7 +405,7 @@ fn home() -> Result<PathBuf, Problem> {
 
 /// Whether the harness lies there whole, in the version of this program. `install` moves it there only when it is done.
 fn is_here(folder: &Path) -> bool {
-    std::fs::read_to_string(folder.join(LOCK)).is_ok_and(|lock| lock == text_of(HARNESS.1, LOCK))
+    std::fs::read_to_string(folder.join(LOCK)).is_ok_and(|lock| lock == text_of(DSH.1, LOCK))
         && folder.join("node_modules/.bin/dsh").exists()
 }
 
@@ -436,7 +459,7 @@ impl Programs {
         std::fs::create_dir_all(&new).map_err(lost)?;
         std::fs::create_dir_all(&beside).map_err(lost)?;
         for file in ["package.json", LOCK] {
-            std::fs::write(new.join(file), text_of(HARNESS.1, file)).map_err(lost)?;
+            std::fs::write(new.join(file), text_of(DSH.1, file)).map_err(lost)?;
         }
         let mut npm = Command::new(&self.npm);
         npm.args(["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"])
@@ -566,7 +589,7 @@ mod tests {
 
     #[test]
     fn the_harness_comes_from_one_host_only() {
-        let lock: serde_json::Value = serde_json::from_str(text_of(HARNESS.1, LOCK)).unwrap();
+        let lock: serde_json::Value = serde_json::from_str(text_of(DSH.1, LOCK)).unwrap();
         let packages = lock["packages"].as_object().unwrap();
         assert!(packages.len() > 1);
         for (name, package) in packages.iter().filter(|(name, _)| !name.is_empty()) {

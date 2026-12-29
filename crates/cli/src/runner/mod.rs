@@ -65,8 +65,8 @@ pub fn run(
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
-        Some(RunnerCommand::Setup { agent, address, computer }) => {
-            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref())
+        Some(RunnerCommand::Setup { agent, address, computer, with }) => {
+            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref())
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),

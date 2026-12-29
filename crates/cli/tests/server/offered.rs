@@ -185,3 +185,17 @@ fn a_person_can_choose_a_window_again() {
     let order = window(&someone, "one", &["start", "admin"]);
     assert!(order.status.success());
 }
+
+/// Scenario: built-in-agents: A person chooses the program that runs it
+#[test]
+fn a_person_can_choose_what_runs_an_agent() {
+    let (space, someone) = begun();
+    let saw = &setup(&space, "agents/admin")["version"];
+    let ask = |with: &str| json!({"agent": "agents/admin", "saw": saw, "with": with});
+    let refused = space.server.post(&space.key, "/api/agents/begin", &ask("plugins/strange")).is(400).json();
+    let refused = refused["message"].as_str().unwrap();
+    assert!(refused.contains("plugins/strange") && refused.contains("its own guide"), "{refused}");
+    assert_eq!(&setup(&space, "agents/admin")["version"], saw, "a refusal writes nothing");
+    space.server.post(&space.key, "/api/agents/begin", &ask("plugins/dsh")).is(200);
+    assert!(file(&someone, "admin", "agent.toml").contains("runs = \"plugins/dsh\""));
+}

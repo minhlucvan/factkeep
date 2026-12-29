@@ -19,6 +19,14 @@ A template is a folder in the program, `AGENTS.md` and `agent.toml`, as `kits` a
 
 Rejected: a setting for the whole space. It would change agents that exist, and a person could not see on the page of an agent how it runs.
 
+**Two harnesses for admin in 0.3.** On 29 December 2026 the owner wrote: "yes, 0.3 I want to have 2 agent runtme for admin and compare", and "dsh is use for real agent work like cowork or coding etc". So:
+
+- **admin can run with the own agent of the owner or with `dsh`.** The own one comes on `claude/our-admin`, after this change. Until then the list `HARNESSES` has `dsh` alone.
+- **researcher, writer and builder run with `dsh`.**
+- **One value says it:** `runs` in `agent.toml`. The yes can name another one with `with`, and so can the command with `--with`. No code says that admin runs with a certain one.
+- **The page gets the choice when there are two.** That needs a drawing and the owner's yes to it, because the download, the size and the price differ.
+- **The comparison** is part 3: the same tasks, the same model and an invented space in two copies, with the marks written before any run. It costs money, so the owner names the limit first.
+
 ## admin has no folder
 
 Today admin runs `factkeep folder look` and `sync` in the folder of the person. Behind our wall it cannot, and it must not: the wall that keeps the home folder out is the reason why an agent may work without asking.
