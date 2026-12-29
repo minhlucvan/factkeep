@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 
-import type { Called, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
+import type { Called, JobShown, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
@@ -9,7 +9,7 @@ import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { calledOf, runOf, taskOf } from "../questions.ts";
+import { calledOf, jobOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
@@ -59,12 +59,13 @@ export function OneTask({ name }: { name: string }) {
 
 /** A job with a plan. What an agent asks about it stands first, because the work waits for that. */
 function JobOf({ story, decides }: { story: TaskStory; decides: boolean }) {
+  const { value: job, why } = useAnswer<JobShown>(jobOf(story.line.key));
   const isAsked = askedIn(story.line) !== undefined;
   return (
     <>
       {isAsked && <Stands story={story} />}
       {isAsked && decides && <Answer story={story} />}
-      <Job story={story} />
+      {job ? <Job job={job} line={story.line} /> : <Waiting why={why} />}
       <Made story={story} />
       <Happenings story={story} isFolded />
     </>

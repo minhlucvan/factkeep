@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import type { Page, Reviewed } from "../../client/shapes.ts";
+import type { Page, PlanShown, Reviewed } from "../../client/shapes.ts";
 import { GoingContext, type Going } from "../using.tsx";
 import { Above } from "./above.tsx";
 
@@ -62,4 +62,14 @@ test("an approved plan asks for nothing, and a page that is no plan keeps its ow
   expect(drawn({ page: page({ waits: false, approved: { ...yes, version: 2 } }) })).toBe("");
   expect(button(drawn({ page: page({ plan: undefined }) }), "Yes, take it")).toBeDefined();
   expect(drawn({ page: page({ plan: undefined }) })).not.toContain("Later");
+});
+
+// Scenario: task-plans: The yes
+test("what else the yes does stands there before it is given", () => {
+  const plan = { agents: [{ key: "agents/checker", version: 1 }], goes: [{ task: "sys/tasks/9", title: "Print the flyers" }], unsure: [{ step: 2, why: "It names no place, so it may write nothing." }] } as unknown as PlanShown;
+  const html = plain(drawn({ plan }));
+  expect(html).toContain("Your yes also adds checker to the team.");
+  expect(html).toContain("It takes away: Print the flyers.");
+  expect(html).toContain("Step 2: It names no place, so it may write nothing.");
+  expect(plain(drawn({ plan: { unsure: [] } as unknown as PlanShown }))).not.toContain("also adds");
 });

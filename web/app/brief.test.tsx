@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
-import { changesIn, homeOf, isStill, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, homeOf, isStill, namedIn, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
 import { Need, Suggested, Thinking } from "./brief-window.tsx";
 import type { Space } from "../client/space.ts";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
@@ -82,7 +82,7 @@ test("an agent that is off begins later, and the window says so", () => {
 });
 
 // Scenario: web-pages: An agent suggests pages
-test("the box asks what a person needs, names the agent, and has nothing that does nothing", () => {
+test("the box asks what a person needs and for no agent, and has nothing that does nothing", () => {
   const agents = { agents: [{ agent: "agents/admin", stands: "in", quiet: false }, { agent: "agents/penna", stands: "in", quiet: false }] };
   const space = { me: { name: "people/ana", role: "approve" }, answers: { read: (question: string) => (question.includes("agents") ? { answer: { at: 1, value: agents } } : {}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
   const html = renderToStaticMarkup(
@@ -95,8 +95,17 @@ test("the box asks what a person needs, names the agent, and has nothing that do
     </SpaceContext>,
   );
   expect(html).toContain('aria-label="What do you need?"');
-  expect(html).toContain('placeholder="Tell admin what you need. One page, or a bigger job."');
-  expect(plain(html)).toContain("|admin|Send|");
+  expect(html).toContain('placeholder="Say what you need. One page, or a bigger job."');
+  expect(plain(html)).toContain("|Send|");
+  expect(html, "the team decides who does it").not.toContain("admin");
   // Files come with the address for their bytes, and until then nobody is offered a button for them.
   expect(html).not.toContain("Add files");
+});
+
+// Scenario: task-plans: Ana names one
+test("words that begin with the name of an agent are for that one", () => {
+  const all = ["agents/admin", "agents/penna"];
+  expect(namedIn("@penna, write the newsletter", all)).toBe("agents/penna");
+  expect(namedIn("Ask @penna for the newsletter", all), "only at the beginning").toBeUndefined();
+  expect(namedIn("@pena write it", all), "another agent would be a surprise").toBeNull();
 });

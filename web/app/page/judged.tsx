@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
+import type { Called, JobShown, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
 import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
-import { calledOf, reviewOf, runOf } from "../questions.ts";
+import { calledOf, jobOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
@@ -55,7 +55,11 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const me = space.me.name;
   const isDraft = isResult(key) && asks !== version;
   const may = page.may_approve === true || (page.trashed && (space.me.role === "approve" || space.me.role === "manage"));
-  const decides = may && !isDraft;
+  const plan = page.plan?.task;
+  /** The job of this plan. Its yes makes the tasks, and the ordinary yes to a page would start nothing. */
+  const { value: job } = useAnswer<JobShown>(plan ? jobOf(plan.key) : null);
+  const planned = job?.plan?.page.version === version ? job.plan : undefined;
+  const decides = may && !isDraft && planned?.may_start !== false;
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
   const since = approved && approved.version < version ? approved.version : undefined;
   // An older version says only what speaks against it.
@@ -75,22 +79,23 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
-  const again = [...touched, ...(question ? [question] : [])];
+  const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.key), taskOf(plan.key), TODAY] : [])];
   const { act, approve, refuse, pen } = useDeciding(key, review, again);
   // Only who decides has to compare what moved below it.
   const told = useBelow(may && !isPlain ? toRead(page) : []);
+  /** The yes to exactly the plan that was shown. If it is another one now, it is read again. */
+  const start = async () => (plan && planned ? act("/v1/do/plan.start", { task: plan.key, saw: version, seal: planned.seal, ...(planned.agents?.length && { agents: planned.agents }) }, "You said yes. The work begins.", () => space.answers.again(jobOf(plan.key))) : false);
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
-  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
+  const yes = () => (plan ? start() : review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
-  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
+  const isReady = isCurrent && (!plan || !!planned) && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   const { value: work } = useAnswer<RunStory>(run ? runOf(run) : null);
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
-  const plan = page.plan?.task;
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
   // The line of a plan that waits says who wrote it, and once is enough.
   const state = plan && page.waits ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
@@ -124,7 +129,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
             if (plan) go(taskAddress(plan.key));
           })
         }
-        {...(plan && { onLater: () => go("/today") })}
+        {...(plan && { plan: planned, onLater: () => go("/today") })}
         onRead={() => {
           part.current?.scrollIntoView({ block: "center" });
           part.current?.focus({ preventScroll: true });
@@ -135,7 +140,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     </>
   );
   const below = !isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />;
-  const menu = isPlain || page.trashed ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
+  const menu = isPlain || page.trashed || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
   const onMenu = (id: string): boolean => {
     if (id === "yes") setWanted(version);
     else if (id === "no") refuse();

@@ -117,7 +117,7 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
 }
 
 /** How much is in a plan, as far as the server counts it. */
-const inPlan = ({ steps, open_questions: asks }: NeedsYes): string => {
+const inPlan = ({ steps, questions: asks }: NeedsYes): string => {
   const parts = [steps ? many(steps, "step") : "", asks ? (asks === 1 ? "one question" : many(asks, "question")) : ""].filter(Boolean);
   return parts.length ? `, ${parts.join(" and ")}` : "";
 };

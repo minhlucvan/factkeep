@@ -23,6 +23,8 @@ export const FAVOURITES = "/api/favourites";
  * question, so each part asks the same as the first. */
 export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** A job with its plan, by the job or any task from the plan. */
+export const jobOf = (key: string): string => `/v1/job?${new URLSearchParams({ task: key })}`;
 /** The tasks of this person. The day is theirs, which can be another one than that of the server. */
 export const myTasks = (day: string): string => `/v1/my-tasks?${new URLSearchParams({ day })}`;
 /** What a yes to one thing that waits would change. */

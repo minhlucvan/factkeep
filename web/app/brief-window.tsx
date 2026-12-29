@@ -3,10 +3,9 @@ import { useState, type ReactNode } from "react";
 import type { Agents, BriefShown, Briefs, Places } from "../client/shapes.ts";
 import { Refusal } from "../client/wire.ts";
 import { Button } from "../design/button.tsx";
-import { Menu } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile } from "../design/tile.tsx";
-import { changesIn, homeOf, isStill, MOST, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
+import { changesIn, homeOf, isStill, MOST, namedIn, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
 import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -30,21 +29,23 @@ function useActs() {
   return (act: "ask" | "change" | "write" | "drop", body: object, brief?: string) => space.act<BriefShown>(`/v1/do/brief.${act}`, body, [BRIEFS, TODAY, ...(brief ? [briefOf(brief)] : [])]);
 }
 
-/** The box for what a person needs, with the agent that shall write it. `again` is what they asked before, in other words now. */
+/** The box for what a person needs. It asks for no agent, and who wants a certain one begins with its name. `again` is what they asked before, in other words now. */
 export function Need({ below, again, onAsked }: { below: string; again?: BriefShown | undefined; onAsked: (brief: BriefShown) => void }) {
   const act = useActs();
   const [text, setText] = useWords(...BOX);
   const { value: agents } = useAnswer<Agents>(AGENTS);
   const { value: places } = useAnswer<Places>(placesIn(""));
-  const [chosen, setChosen] = useState(again?.for);
   const [why, setWhy] = useState("");
   const [isSending, setSending] = useState(false);
   const all = (agents?.agents ?? []).filter(({ stands }) => stands !== "out");
-  const who = chosen ?? (all.find(({ quiet }) => !quiet) ?? all[0])?.agent;
+  const named = namedIn(text, all.map(({ agent }) => agent));
+  // The door of a brief takes one agent. Nobody has to choose it.
+  const who = named ?? again?.for ?? (all.find(({ quiet }) => !quiet) ?? all[0])?.agent;
   if (agents && !all.length) return null;
   const send = async () => {
     if (isSending) return;
     if (!text.trim()) return setWhy("Say first what you need.");
+    if (named === null) return setWhy("No agent has the name at the beginning. Without a name, the team decides who does it.");
     if (!who) return setWhy("The agents are not here yet. Try again in a moment.");
     // Said before anything is sent, so that nothing is taken back for a question that cannot be asked.
     if (again && !places) return setWhy("The pages are not here yet. Try again in a moment.");
@@ -76,7 +77,7 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
           rows={3}
           aria-label="What do you need?"
           aria-invalid={why !== "" || undefined}
-          placeholder={`Tell ${who ? nameOf(who) : "an agent"} what you need. One page, or a bigger job.`}
+          placeholder="Say what you need. One page, or a bigger job."
           value={text}
           onChange={({ target }) => {
             setText(target.value);
@@ -89,18 +90,7 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
           }}
         />
         <div className="goes">
-          <Menu
-            trigger={
-              <button type="button" className="chip" aria-label={`Which agent: ${who ? nameOf(who) : "none yet"}`}>
-                <Sign name="agent" />
-                <span>{who ? nameOf(who) : "An agent"}</span>
-                <Sign name="open" />
-              </button>
-            }
-            groups={[{ name: "Which agent", items: all.map(({ agent, quiet }) => ({ id: agent, name: nameOf(agent), sign: "agent" as const, isChosen: agent === who, ...(quiet && { says: "Its computer is off" }) })) }]}
-            onChoose={setChosen}
-          />
-          <Button kind="main" isSubmit disabled={isSending}>
+          <Button kind="main" isSubmit disabled={isSending || !who}>
             Send
           </Button>
         </div>

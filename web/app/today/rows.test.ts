@@ -155,10 +155,10 @@ test("a page whose text changed and whose steps wait stands there once", () => {
 
 // Scenario: task-plans: An agent plans a job
 test("a plan that waits is one line, with what is in it, and leads to its page", () => {
-  const one: NeedsYes = { kind: "plan", key: "spring-fair/plan", version: 1, title: "Plan: ready for the spring fair", by: "agents/events", at, task: "sys/tasks/fair", steps: 4, open_questions: 1 };
+  const one: NeedsYes = { kind: "plan", key: "spring-fair/plan", version: 1, title: "Plan: ready for the spring fair", by: "agents/events", at, task: "sys/tasks/fair", steps: 4, questions: 1 };
   expect(yesRow(one, ME)).toMatchObject({ name: "Plan: ready for the spring fair", says: ["events wrote it, 4 steps and one question"], to: "/pages/spring-fair/plan" });
-  expect(yesRow({ ...one, version: 3, open_questions: 0 }, ME).says).toEqual(["events changed it, 4 steps"]);
+  expect(yesRow({ ...one, version: 3, questions: 0 }, ME).says).toEqual(["events changed it, 4 steps"]);
   // A server that does not count says who wrote it.
-  const { steps: _, open_questions: __, ...bare } = one;
+  const { steps: _, questions: __, ...bare } = one;
   expect(yesRow({ ...bare, steps: undefined } as NeedsYes, ME).says).toEqual(["events wrote it"]);
 });

@@ -122,7 +122,8 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
-  /** The task whose plan this page is. As the app expects it: the answers of the server are not written down yet. */
+  /** The task whose plan this page is. As the app expects it:
+   * the shapes of the server do not have it yet, and without it a plan is an ordinary page. */
   plan?: { task: { key: string; title: string } };
   /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
   kind?: OfKind;
@@ -461,7 +462,7 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
 /** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; open_questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -716,6 +717,8 @@ export type Task = {
   asked: number;
   depth: number;
   after?: string[];
+  /** The plan that somebody wants for it. `/v1/job` has it as a whole. */
+  plan?: { page?: string } | null;
   given?: unknown;
   gives?: unknown;
   held_by?: unknown;
@@ -728,13 +731,19 @@ export type Task = {
 /** One version of a task. */
 export type TaskStep = { version: number; at: string; by: Author; state: TaskState; note?: string };
 
-/** The plan of a task: its page at the newest version, and the version that a person said yes to. As the app expects it: the
- * answers of the server are not written down yet. */
-export type TaskPlan = { page: PageAt; by: string; at: string; waits: boolean; approved?: { version: number; by: string | null; at: string } };
+/** `/v1/task`: one task with all that comes before and after it. */
+export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: TaskStep[]; above: TaskLine[]; below: TaskLine[]; beside: TaskLine[]; beside_more: number; arrows: { from: string; to: string; asked: boolean }[]; cut: boolean };
 
-/** `/v1/task`: one task with all that comes before and after it. `plan` is `null` as long as nobody wrote one, and a server
- * that knows no plans does not name it. `from_plan` has the tasks of the plan in the order of its steps. */
-export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: TaskStep[]; above: TaskLine[]; below: TaskLine[]; beside: TaskLine[]; beside_more: number; arrows: { from: string; to: string; asked: boolean }[]; cut: boolean; plan?: TaskPlan | null; done_when?: string[]; from_plan?: TaskLine[] };
+/** One step of a plan. `after` and `needs` count steps and questions from 1, and `will` is what a yes does with it. */
+export type PlanStep = { name: string; title: string; says: string; who?: string; writes: { key: string; is_new: boolean }[]; after: number[]; needs: number[]; will: "begin" | "stay" | "change" | "is_done" };
+/** What its writer needs to know. `holds` counts the steps that wait for the answer. */
+export type PlanQuestion = { number: number; text: string; choices?: string[]; holds: number[]; answer?: { question: string; answer: string; by: string; at: string } };
+/** A plan as the server understood it. `seal` is what a yes names, `goes` are the tasks that it takes away, `agents` those
+ * that it adds, and `unsure` is what was not understood. */
+export type PlanShown = { page: PageAt; by: string; at: string; seal: string; before?: number; approved?: { page: PageAt; by: string; at: string; tasks: Record<string, string> }; steps: PlanStep[]; goes?: { task: string; title: string }[]; questions: PlanQuestion[]; agents?: PageAt[]; unsure: { step: number; why: string }[]; may_start: boolean };
+export type JobTask = { task: string; step: string; title: string; who?: string; is: TaskIs; why?: string; gave: PageAt[] };
+/** `/v1/job`, and the answer of `job.begin` and of each `plan.…`: a job with its plan and the tasks from that. */
+export type JobShown = { task: string; version: number; title: string; want: string; done_when: string[]; asked_by: string; for?: string; page?: PageAt; is: "asked" | "plans" | "plan_waits" | "works" | "last_look" | "done" | "dropped"; note?: string; plan?: PlanShown; tasks: JobTask[] };
 
 /** `POST /v1/do/task.assign` takes several of these, and makes all or none. */
 export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; page?: string; until?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };

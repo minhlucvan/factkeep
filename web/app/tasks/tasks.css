@@ -512,6 +512,10 @@
     flex-wrap: wrap;
     padding-inline-start: 30px;
   }
+  /* A task from a plan has no box to tick before it. */
+  .job .tr {
+    padding-inline-start: 0;
+  }
 }
 
 /* The page of a job: what is wanted, its plan, and the tasks from it. */
@@ -580,4 +584,29 @@
 }
 .job > .cs {
   border-bottom: 0;
+}
+.needs-to-know {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+.needs-to-know li {
+  padding: 4px 0 10px;
+}
+.answer-to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.answer-to input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
 }

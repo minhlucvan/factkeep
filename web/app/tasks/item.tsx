@@ -21,8 +21,6 @@ type Own = {
   onOpen: (line: TaskLine) => void;
   /** The page whose list this is. */
   here?: string;
-  /** What stands below its title, if the list says it another way. */
-  says?: string;
   /** What else can be done with it in this list. */
   more?: ReactNode;
 };
@@ -73,13 +71,13 @@ export function useTaskWay({ line, onOpen }: Pick<Own, "line" | "onOpen">) {
 }
 
 /** One task in a list: done or not, what it is, what came out of it, until when, who does it and how far it is. */
-export function TaskItem({ line, called, acts, onOpen, here, says, more }: Own) {
+export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
   const { me } = useSpace();
   const way = useTaskWay({ line, onOpen });
   const stands = STANDS[whereIs(line)];
   const who = doerOf(line);
   const asks = askedIn(line);
-  const under = says ?? underOf(line, me.name, called, here);
+  const under = underOf(line, me.name, called, here);
   return (
     <li className="tl">
       <Tick line={line} acts={acts} />

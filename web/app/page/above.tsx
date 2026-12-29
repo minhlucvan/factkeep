@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
-import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Held, Page, PlanShown, Policy, Reviewed } from "../../client/shapes.ts";
 import { Below, Closed, FEW, showsAll, staysAsItIs, toRead, whatMoved, type Moved, type Told } from "../below.tsx";
 import { Compared, FromTo, valueWords, type Change } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
@@ -65,6 +65,8 @@ type Own = {
   decides: boolean;
   /** Whether this person wants to say yes, though nobody asks them. */
   isWanted?: boolean;
+  /** The plan on this page, as the server understood it. */
+  plan?: PlanShown | undefined;
   /** Leaves a plan for later. It waits on in Today. */
   onLater?: () => void;
   /** Goes to the reason of a no, below the text. */
@@ -86,14 +88,14 @@ type Own = {
 
 /** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one.
  * How it stands is said in the line below the title. */
-export function Above({ page, review, me, policy, covers, called, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, told = {}, hasBelow = showsAll(page, told), onSeen, onYes, onLater, onRead, onStill, onRefuse, note }: Own) {
+export function Above({ page, review, me, policy, covers, called, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, told = {}, hasBelow = showsAll(page, told), onSeen, onYes, plan, onLater, onRead, onStill, onRefuse, note }: Own) {
   const { approved: yes } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
   const stands = standsNow(page, known);
   const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
   const isPlan = page.plan !== undefined;
-  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks isPlan={isPlan} onLater={isPlan ? onLater : undefined} page={page} note={note} says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady && (!page.moved?.length || (hasBelow && isSeen))} isSeen={isSeen} told={told} called={called} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks isPlan={isPlan} plan={isPlan ? plan : undefined} onLater={isPlan ? onLater : undefined} page={page} note={note} says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady && (!page.moved?.length || (hasBelow && isSeen))} isSeen={isSeen} told={told} called={called} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
   if (page.trashed && page.waits) return asks("Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back.");
   // A plan has one line, whoever wrote the newest version of it. What should be different is said in a comment.
   if (isPlan && page.waits && !page.trashed && stands !== "refused" && yes?.version !== page.version) {
@@ -156,6 +158,7 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
 type AsksOwn = {
   page: Page;
   isPlan: boolean;
+  plan: PlanShown | undefined;
   onLater: (() => void) | undefined;
   note: ReactNode;
   says: ReactNode;
@@ -177,9 +180,20 @@ type AsksOwn = {
   onRefuse: (() => void) | undefined;
 };
 
+/** What the yes to a plan does besides the steps in the text, and what nobody understood of them. */
+const AlsoDoes = ({ plan: { agents = [], goes = [], unsure } }: { plan: PlanShown }) => (
+  <>
+    {agents.length > 0 && <p>Your yes also adds {agents.map(({ key }) => nameOf(key)).join(", ")} to the team.</p>}
+    {goes.length > 0 && <p>It takes away: {goes.map(({ title }) => title).join(", ")}.</p>}
+    {unsure.map(({ step, why }, at) => (
+      <p key={at}>{`Step ${step}: ${why}`}</p>
+    ))}
+  </>
+);
+
 /** The yellow line of a page that waits for a yes, with the yes in it. What the yes covers and the text does not show
  * stands beside it, always open. */
-function Asks({ page, isPlan, onLater, note, says, review, covers, decides, isLed, isReady, isSeen, told, called, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
+function Asks({ page, isPlan, plan, onLater, note, says, review, covers, decides, isLed, isReady, isSeen, told, called, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
   const [isShown, setShown] = useState(false);
   const own = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -204,6 +218,7 @@ function Asks({ page, isPlan, onLater, note, says, review, covers, decides, isLe
         {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
         {unchecked && <p>It can be approved when everything under it can be read.</p>}
         <Closed page={page} />
+        {plan && <AlsoDoes plan={plan} />}
         {!unchecked && isOld && !stays && !page.closed && <p>It can be approved when what it rests on is up to date.</p>}
         {!unchecked && stays && (
           <div className="diff">

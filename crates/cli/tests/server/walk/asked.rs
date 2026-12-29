@@ -25,7 +25,9 @@ fn tool(tab: &Tab, key: &str, name: &str, given: &Value) -> Value {
 fn says(tab: &mut Tab, words: &str) {
     tab.run("[...document.querySelectorAll('#side .nav')].find((it) => it.innerText.trim() === 'New page').click()");
     let line = "document.querySelector('.dialog [aria-label=\"What do you need?\"]')";
-    tab.until(&format!("{line} !== null && {WINDOW}.includes('writer')"));
+    let send =
+        "[...document.querySelectorAll('.dialog button')].find((it) => it.innerText.trim() === 'Send')";
+    tab.until(&format!("{line} !== null && {send}?.disabled === false"));
     tab.run(&format!("{line}.focus()"));
     tab.browser.write(words);
 }
