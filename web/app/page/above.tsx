@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
-import { Below, showsAll, staysAsItIs, toRead, type Told } from "../below.tsx";
+import { Below, Closed, showsAll, staysAsItIs, toRead, type Told } from "../below.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
@@ -185,7 +185,8 @@ function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSee
         )}
         {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
         {unchecked && <p>It can be approved when everything under it can be read.</p>}
-        {!unchecked && isOld && !stays && <p>It can be approved when what it rests on is up to date.</p>}
+        <Closed page={page} />
+        {!unchecked && isOld && !stays && !page.closed && <p>It can be approved when what it rests on is up to date.</p>}
         {!unchecked && stays && (
           <div className="diff">
             <Below all={page.below ?? []} told={told} called={called} />
@@ -272,6 +273,7 @@ function LookAgain({ page, me, note, still, review, covers, called, isCurrent, i
           </p>
           {still && <p>{still}</p>}
           {decides && <Below all={toRead(page)} told={told} called={called} />}
+          {decides && <Closed page={page} />}
           {isLost(page) && <p>{LOST}</p>}
           {isSure && !isSeen && <Late><p>{MEANWHILE}</p><Press onClick={onSeen}>I read it</Press></Late>}
           {note}
@@ -310,6 +312,7 @@ function LookAgain({ page, me, note, still, review, covers, called, isCurrent, i
       {!isShown && pairs.length > FEW && <p className="soft">And {many(pairs.length - FEW, "more value")}.</p>}
       {pairs.length > 0 && others.length > 0 && <p>Also new: {changed}</p>}
       {decides && <Below all={toRead(page)} told={told} called={called} />}
+      {decides && <Closed page={page} />}
       {hasMore && <p>Your yes also covers something that the text does not show.</p>}
       {isLost(page) && <p>{LOST}</p>}
       {isShown && hasMore && (

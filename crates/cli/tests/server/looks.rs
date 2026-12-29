@@ -436,6 +436,7 @@ fn an_image_of_the_space_is_a_cover() {
     // The folder with it, as a person moves a picture away.
     let went = ana.act("place.trash", &json!({"key": "pictures"})).is(200).json();
     assert_eq!(ana.open("ash")["look"], json!({}));
+    ana.act("page.look", &json!({"key": "teas/elm", "was": {}, "now": own})).refused(400, "invalid");
     ana.act("place.restore", &json!({"pages": went["pages"]})).is(200);
     assert_eq!(ana.open("ash")["look"], own);
 

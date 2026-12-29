@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, PastDay, Today } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
+import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, withoutSaid } from "./going.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -175,4 +175,14 @@ test("what the short changes do not say is shown", () => {
   expect(hidesMore({ changes: [one], more: 0 }, { left_out: ["<b>"] })).toBe(true);
   const also = (name: string) => withoutSaid({ also: [{ name, was: "a", now: "b" }] });
   expect([also("known by"), also("due")].map((it) => hidesMore({ changes: [one], more: 0 }, it))).toEqual([false, true]);
+});
+
+// Scenario: decide-today: Only a tip lies there
+test("Today is calm only when it is known that nothing lies there", () => {
+  const nothing = { all: 0, doubts: 0, tips: 0, isKnown: true };
+  expect(topOf(nothing)).toBe("calm");
+  expect(topOf({ ...nothing, tips: 1 }), "a tip has its own line").toBe("quiet");
+  expect(topOf({ ...nothing, doubts: 1 }), "a doubt has its own part").toBe("quiet");
+  expect(topOf({ ...nothing, isKnown: false }), "a tip can still come").toBe("unknown");
+  for (const more of [{}, { tips: 1 }, { doubts: 1 }, { isKnown: false }]) expect(topOf({ ...nothing, all: 2, ...more })).toBe("waits");
 });

@@ -20,7 +20,9 @@ pub fn built(name: &str, takes_packed: bool) -> Option<Answer> {
         "txt" => Answer::text(*bytes),
         _ => return None,
     };
-    Some(if takes_packed { answer.packed(*packed) } else { answer })
+    // Packing makes a file of a few words larger, and then nobody gets it packed.
+    let is_smaller = packed.len() < bytes.len();
+    Some(if takes_packed && is_smaller { answer.packed(*packed) } else { answer })
 }
 
 /// A page of the app. `folder` is the address that has the built files, such as `/built/`, and `about` is what the
@@ -86,9 +88,17 @@ mod tests {
             );
             let answer = built(name, true).unwrap();
             assert_eq!(header(&answer, "Content-Type"), Some(kind), "{name}");
-            assert_eq!(header(&answer, "Content-Encoding"), Some("gzip"), "{name}");
-            assert_eq!(answer.body, *packed, "{name}");
-            assert!(packed.starts_with(&[0x1f, 0x8b]) && packed.len() < bytes.len(), "{name}");
+            assert!(packed.starts_with(&[0x1f, 0x8b]), "{name}");
+            // Whoever takes packed files never gets the larger of the two.
+            let (sent, is_packed) =
+                if packed.len() < bytes.len() { (*packed, Some("gzip")) } else { (*bytes, None) };
+            assert_eq!(
+                (answer.body.as_slice(), header(&answer, "Content-Encoding")),
+                (sent, is_packed),
+                "{name}"
+            );
+            // A file that is worth a request of its own is worth packing.
+            assert!(is_packed.is_some() || bytes.len() < 200, "{name}");
         }
         for name in ["", "list.rs", "../built/list.rs", "main.js", "app/main.tsx"] {
             assert!(built(name, true).is_none(), "{name}");

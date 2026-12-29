@@ -15,7 +15,7 @@ import { acceptedBy, ALIKE, BEGINNING, DOUBTS, INBOX, minutesAhead, myTasks, one
 import { dayName, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, isTakenFor, pastRows, tasksOn, valuesBeside, type Day, type OneThing } from "./going.ts";
+import { allThatWaits, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, isTakenFor, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { asksOf, needed } from "../waits.ts";
@@ -43,10 +43,12 @@ export function Today({ query }: { query: URLSearchParams }) {
   const start = query.get("go");
   /** With what waits for an answer beside them. */
   const all = total + (value ? asksOf(value) : 0);
-  const { value: doubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
+  const { value: doubts, why: whyNoDoubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
   const again = doubtsBeside(doubts?.doubted ?? [], things);
-  const { value: inbox } = useAnswer<Undecided>(decides ? INBOX : null);
+  const { value: inbox, why: whyNoInbox } = useAnswer<Undecided>(decides ? INBOX : null);
   const values = valuesBeside(inbox ?? {}, again, things);
+  const isKnown = !decides || ((inbox !== undefined || whyNoInbox !== undefined) && (doubts !== undefined || whyNoDoubts !== undefined));
+  const top = topOf({ all, doubts: again.length, tips: values.tips, isKnown });
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
   if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
@@ -57,7 +59,13 @@ export function Today({ query }: { query: URLSearchParams }) {
         {isToday ? (
           <>
             {decides && <Beginning />}
-            {value && isReady && again.length > 0 && !all ? null : value && isReady ? <Waits things={things} total={total} all={all} decides={decides} day={value} /> : <Waiting why={why} />}
+            {!value || !isReady || top === "unknown" ? (
+              <Waiting why={why} />
+            ) : top === "quiet" ? (
+              (value.aside ?? []).length > 0 && <AsideLine all={value.aside ?? []} />
+            ) : (
+              <Waits things={things} total={total} all={all} decides={decides} day={value} />
+            )}
             {isReady && again.length > 0 && <LookAgain all={again} />}
             {isReady && values.total > 0 && <NewValues {...values} />}
             {isReady && values.tips > 0 && <NewTips />}

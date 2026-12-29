@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import type { Called, Page, Reviewed, WaitingOne } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { Below, isAllThere, staysAsItIs, useBelow } from "../below.tsx";
+import { Below, Closed, isAllThere, staysAsItIs, useBelow } from "../below.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { useBesideYes } from "../page/index.tsx";
@@ -89,7 +89,8 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
           <Button onClick={() => setFirst(now)}>I read it</Button>
         </p>
       )}
-      {isAll && !may && !old && (!isOld || page || whyNoPage) && <p className="soft small">{review.unchecked ? "You can say yes when everything below it can be read." : "You can say yes when what it rests on is up to date."}</p>}
+      {page && <Closed page={page} />}
+      {isAll && !may && !old && !page?.closed && (!isOld || page || whyNoPage) && <p className="soft small">{review.unchecked ? "You can say yes when everything below it can be read." : "You can say yes when what it rests on is up to date."}</p>}
     </>
   );
 }

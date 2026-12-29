@@ -196,7 +196,8 @@ AssertionError: 375 x 640: expected 0.44416 to be greater than 0.5
 ```
 
 The dots in the box "Show" were all green as soon as a page had been open, because the styles of a page have a `.dot` too. They have a
-name of their own now, and a test keeps other styles away from it. In a trace the panel takes at most 34 % of the width or 36 % of the
+name of their own now, and a test holds that name. The first line above is from an earlier form of that test, which read the styles of
+all features. `cargo xtask check` refuses that, so it reads only the shared ones now. In a trace the panel takes at most 34 % of the width or 36 % of the
 height, and a trace that is wider than the room leaves none of it empty. Looked at in Chrome at 1000, 960 and 375 pixels. The walks of the
 graph have not run on this.
 

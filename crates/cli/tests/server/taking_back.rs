@@ -168,3 +168,44 @@ fn a_day_that_is_over() {
     past(&shop.ana, "2020-01-01&offset=-300").is(200);
     past(&shop.ana, "2020-01-01&offset=900").refused(400, "invalid");
 }
+
+/// Scenario: decide-today: A no to a change outside a task
+#[test]
+fn the_agent_hears_of_a_no_and_nobody_else_does() {
+    let folder = Folder::new();
+    let key = |space: &str, name: &str, role: &str| folder.key(space, name, role).1;
+    let ana = key("acme", "people/ana", "approve");
+    let writer = key("acme", "agents/writer", "work");
+    let others = [
+        key("acme", "agents/reader", "work"),
+        key("acme", "people/bo", "read"),
+        key("beta", "agents/writer", "work"),
+    ];
+    let server = folder.serve();
+    let page = json!({"_artifact": {"title": "The launch", "body": {"markdown": "In July\n"}}});
+    server.write(&writer, "shop/launch", &page, "proposed").is(200);
+    let inbox = |key: &str| server.with(key, "GET", "/v1/inbox", b"").is(200).json();
+    assert!(inbox(&writer).get("refused").is_none(), "nothing is told as long as there is nothing");
+    let no = json!({"key": "shop/launch", "saw": 1, "act": "refuse", "text": "June is missing"});
+    server.post(&ana, "/v1/do/page.decide", &no).is(200);
+
+    let told = inbox(&writer);
+    let one = &told["refused"][0];
+    assert_eq!(
+        (&one["key"], &one["version"], &one["title"], &one["by"], &one["words"]),
+        (
+            &json!("shop/launch"),
+            &json!(1),
+            &json!("The launch"),
+            &json!("people/ana"),
+            &json!("June is missing")
+        )
+    );
+    assert_eq!((&told["refused_total"], &told["ready"]), (&json!(1), &json!([])), "it is no task");
+    let shown = server.tool(&writer, "inbox", &json!({})).unwrap();
+    assert_eq!(shown["refused"][0]["words"], "June is missing", "{shown}");
+    assert!(shown["refused_note"].as_str().unwrap().contains("A person said no"), "{shown}");
+    for other in &others {
+        assert!(inbox(other).get("refused").is_none());
+    }
+}
