@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 
 import type { Agents } from "../client/shapes.ts";
 import { Button } from "../design/button.tsx";
@@ -7,11 +7,11 @@ import { AGENTS } from "./questions.ts";
 import { useAnswer } from "./using.tsx";
 import "./box.css";
 
-type Own = { words: string; onWords: (words: string) => void; examples: readonly string[]; why: string; isSending: boolean; note?: ReactNode; onSend: () => void };
+type Own = { words: string; onWords: (words: string) => void; examples: readonly string[]; why: string; isSending: boolean; onSend: () => void };
 
 /** The one box in which a person says what they need: words, Send, and examples to begin with. It asks for no agent, and who
  * wants a certain one begins with `@` and its name. What stands before the colon of an example is on its button. */
-export function Box({ words, onWords, examples, why, isSending, note, onSend }: Own) {
+export function Box({ words, onWords, examples, why, isSending, onSend }: Own) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { value } = useAnswer<Agents>(AGENTS);
   const who = (value?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => agent);
@@ -47,7 +47,7 @@ export function Box({ words, onWords, examples, why, isSending, note, onSend }: 
           </Button>
         </div>
       </div>
-      {why ? <p role="alert">{why}</p> : note && <p className="soft">{note}</p>}
+      {why && <p role="alert">{why}</p>}
       <div className="examples">
         {examples.map((one) => (
           <button

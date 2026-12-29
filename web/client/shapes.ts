@@ -996,7 +996,8 @@ export type BriefShown = {
   is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
   text: string;
   place: string;
-  for: string;
+  /** Nobody as long as the team has not decided who does it. */
+  for?: string | null;
   heard_at?: string;
   quiet: boolean;
   pages: BriefPage[];

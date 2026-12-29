@@ -45,7 +45,7 @@
 .examples button:disabled {
   opacity: 0.5;
 }
-.need > :is(.soft, [role="alert"]) {
+.need > [role="alert"] {
   margin: 8px 0 0;
   font-size: 0.875rem;
 }

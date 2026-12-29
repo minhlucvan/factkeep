@@ -9,6 +9,7 @@ import { StoppedThemselves } from "../harness/index.ts";
 import { toPage } from "../heights.ts";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
+import { agentOf } from "../brief.ts";
 import { useNewPage } from "../new-page.tsx";
 import { useAll } from "../parts.ts";
 import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
@@ -178,7 +179,7 @@ function Briefs({ all }: { all: readonly BriefShown[] }) {
           </button>
         </b>
         <small>
-          <bdi>{`${nameOf(brief.for)} would make ${many(brief.pages.length, "page")}`}</bdi>
+          <bdi>{`${agentOf(brief)} would make ${many(brief.pages.length, "page")}`}</bdi>
         </small>
       </div>
     </li>

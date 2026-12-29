@@ -1177,6 +1177,12 @@ main:has(> #pan) > :is(#bar, #news) {
   gap: 8px;
   margin: 8px 0 2px;
 }
+/* What there is to know about a step. It warns of nothing. */
+.beside-step {
+  color: var(--soft);
+  font-size: 0.84375rem;
+  font-style: italic;
+}
 /* What the server reads of a step. One can still write in it. */
 .read-line {
   color: var(--soft);

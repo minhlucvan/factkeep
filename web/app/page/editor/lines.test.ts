@@ -86,6 +86,17 @@ test("the lines of a plan that the server reads are small, and name their step",
   const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "orderedList", content: [item("Write the page. From files."), { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Read it." }] }, { type: "bulletList", content: [item("After: Write the page")] }] }] }] });
   const state = EditorState.create({ schema, doc });
   const drawn = (isPlan: boolean) => looks(state, false, new Set(), isPlan).map((one) => (one as unknown as { type: { attrs: Record<string, string> } }).type.attrs);
-  expect(drawn(true)).toEqual([{ class: "read-line" }, { nodeName: "a", class: "to-step", "data-step": "0" }]);
+  expect(drawn(true)).toEqual([{ class: "read-line" }, { nodeName: "a", class: "to-step", "data-step": "Write the page" }]);
   expect(drawn(false)).toEqual([]);
+});
+
+// Scenario: task-plans: The yes
+test("a note about a step stands at its end, and is no part of the text", () => {
+  const item = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "orderedList", content: [item("One."), item("Two.")] }] });
+  const [note, ...more] = looks(EditorState.create({ schema, doc }), false, new Set(), true, [[], ["It names no place."]]);
+  expect(more).toEqual([]);
+  // Inside the second step, behind its words.
+  expect(note!.from).toBe(doc.content.size - 2);
+  expect(doc.textContent).toBe("One.Two.");
 });

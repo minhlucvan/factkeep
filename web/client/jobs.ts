@@ -13,7 +13,8 @@ export type PlanStep = { name: string; title: string; says: string; who?: string
 export type PlanQuestion = { number: number; text: string; choices?: string[]; holds: number[]; answer?: { question: string; answer: string; by: string; at: string } };
 export type AboutStep = { step: number; why: string };
 /** A plan as the server understood it. `seal` is what a yes names, `before` the version to compare with, `goes` the tasks that
- * the yes takes away, `agents` those that it adds, `unsure` a hint, and `stops` what has to be clear first. */
+ * the yes takes away, `agents` those that it adds, `unsure` what was not understood
+ * and what that means (it stops nothing), and `stops` why nobody can start it. Step 0 is the plan as a whole. */
 export type PlanShown = {
   page: PageAt;
   by: string;
@@ -43,8 +44,9 @@ type Sent = { path: string; body: object };
 export const begin = (text: string, below: string): Sent => ({ path: "/v1/do/job.begin", body: { text, plan: true, ...(below && { below }) } });
 /** The yes to exactly the plan that was shown. */
 export const start = (task: string, { page, seal, agents }: PlanShown): Sent => ({ path: "/v1/do/plan.start", body: { task, saw: page.version, seal, ...(agents?.length && { agents }) } });
-/** What should be different. `at` are the words that it is about. */
-export const change = (task: string, saw: number, text: string, at?: object): Sent => ({ path: "/v1/do/plan.change", body: { task, saw, text, ...(at && { at }) } });
+/** What should be different: about the words `at`, or said in an open thread. */
+export const CHANGE = "/v1/do/plan.change";
+export const change = (task: string, saw: number, text: string, { at, thread }: { at?: object | undefined; thread?: string } = {}): Sent => ({ path: CHANGE, body: { task, saw, text, ...(at && { at }), ...(thread && { thread }) } });
 export const answer = (task: string, question: string, words: string): Sent => ({ path: "/v1/do/plan.answer", body: { task, question, answer: words } });
 
 /** Whether this page is a plan, and whose. */

@@ -11,13 +11,13 @@ import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
 import { toldOf } from "../moved.ts";
-import { isReadLine, stepsNamed, toStep } from "../plans.ts";
+import { isReadLine, stepItems, stepsNamed, toStep } from "../plans.ts";
 import { partIn, SHOWS, type PartOf } from "./shown.ts";
 
 /** Draws a part that shows other pages. Without it only its title stands there, such as where two versions are compared. */
 export type DrawPart = (part: PartOf) => ReactNode;
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; drawPart?: DrawPart | undefined; values?: readonly NewValue[] | undefined; steps?: readonly string[] | undefined };
+type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; drawPart?: DrawPart | undefined; values?: readonly NewValue[] | undefined; steps?: readonly string[] | undefined; notes?: ReadonlyMap<Doc, readonly string[]> | undefined };
 
 const same = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -35,17 +35,19 @@ export function partsOf(doc: Doc, title: string): readonly Doc[] {
 export const hasWords = (parts: readonly Doc[]): boolean => parts.some(({ type, content }) => type !== "paragraph" || !!content?.length);
 
 /** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. `steps`
- * are the titles of the steps, if it is a plan. */
-export function Text({ parts, links, values, steps, opensAll = false, drawPart }: { parts: readonly Doc[]; steps?: Leads["steps"]; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean; drawPart?: DrawPart }) {
+ * are the titles of the steps, if it is a plan, and `beside` what there is to know about each. */
+export function Text({ parts, links, values, steps, beside, opensAll = false, drawPart }: { parts: readonly Doc[]; steps?: Leads["steps"]; beside?: readonly (readonly string[])[] | undefined; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean; drawPart?: DrawPart }) {
   const { link } = useGoing();
   const [chosen, setChosen] = useState<boolean>();
   const count = notesIn(parts);
+  const items = beside?.length ? stepItems(parts) : [];
+  const notes = items.length && items.length === beside?.length ? new Map(items.map((one, at) => [one, beside[at] ?? []])) : undefined;
   // Whoever is asked for a yes sees them at once.
   const isShown = chosen ?? opensAll;
   return (
     <>
       {count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => setChosen(!isShown)} />}
-      <Drawn parts={parts} links={links} link={link} values={values} steps={steps} opensAll={opensAll} showsNotes={isShown} drawPart={drawPart} />
+      <Drawn parts={parts} links={links} link={link} values={values} steps={steps} notes={notes} opensAll={opensAll} showsNotes={isShown} drawPart={drawPart} />
     </>
   );
 }
@@ -124,7 +126,7 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
       return <ol start={Number(attrs["start"] ?? 1)}>{inside}</ol>;
     case "listItem": {
       const { done } = attrs;
-      if (typeof done !== "boolean") return <li>{inside}</li>;
+      if (typeof done !== "boolean") return <li>{inside}{!!leads.notes?.get(one)?.length && <p className="beside-step">{leads.notes.get(one)!.join(" ")}</p>}</li>;
       return (
         <li className="to-do">
           <input type="checkbox" checked={done} disabled readOnly aria-label={done ? "Done" : "Not done"} />
@@ -162,7 +164,7 @@ function ToSteps({ line, steps }: { line: string; steps: readonly string[] }) {
       {named.map(({ from, to, step }, at) => (
         <Fragment key={from}>
           {line.slice(named[at - 1]?.to ?? 0, from)}
-          <button type="button" className="to-step" onClick={({ currentTarget }) => toStep(currentTarget, step)}>
+          <button type="button" className="to-step" onClick={({ currentTarget }) => toStep(currentTarget, steps[step]!)}>
             {line.slice(from, to)}
           </button>
         </Fragment>

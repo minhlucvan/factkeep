@@ -18,7 +18,7 @@ import { gapAt, PressBeside } from "./lines.ts";
 import { hereAt, hereIn, type Here } from "./here.ts";
 import { askedBy, Leading, type Asked, type Known } from "./leading.tsx";
 import { came } from "./came.ts";
-import { drawn, itemView, toggleView } from "./looks.ts";
+import { drawn, itemView, toggleView, type Beside } from "./looks.ts";
 import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { Adding } from "./adding-here.tsx";
@@ -36,6 +36,7 @@ export type { Writing } from "./writing.ts";
  * no name of its own. */
 export type TabsNow = { names: readonly string[]; now: number; add: (name: string) => void; rename: (at: number, name: string) => void; move: (at: number, by: -1 | 1) => boolean; takeAway: (at: number) => void; undo: () => void };
 
+const NO_NOTES: Beside = [];
 const VIEWS: Record<string, NodeViewRenderer> = { listItem: itemView, toggle: toggleView, part: partView };
 const DRAWN = PARTS.map((part) => {
   const view = VIEWS[part.name];
@@ -60,19 +61,19 @@ export function Left({ writing }: { writing: Writing }) {
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
  * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
   const isAll = useRef(opensAll);
-  const plans = useRef(isPlan);
+  const plans = useRef({ isPlan, beside });
   const knows = useRef(known);
   const [asked, setAsked] = useState<Asked>();
   useEffect(() => {
     speak.current = say;
     opener.current = onOpen;
     isAll.current = opensAll;
-    plans.current = isPlan;
+    plans.current = { isPlan, beside };
     knows.current = known;
     wanted.current = tab;
     tells.current = { onTabs, onParts };
@@ -99,7 +100,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     /** Goes to the step that a line of a plan names. */
     const goes = (at: globalThis.Node): boolean => {
       const link = (at instanceof Element ? at : at.parentElement)?.closest("[data-step]");
-      if (link) toStep(link, Number(link.getAttribute("data-step")));
+      if (link) toStep(link, link.getAttribute("data-step") ?? "");
       return !!link;
     };
     const made: Editor = new Editor({
@@ -136,7 +137,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
         },
       },
     });
-    made.registerPlugin(drawn(() => made.isEditable, () => new Set(knows.current.values.map(({ cite }) => cite)), () => plans.current));
+    made.registerPlugin(drawn(() => made.isEditable, () => new Set(knows.current.values.map(({ cite }) => cite)), () => plans.current.isPlan, () => plans.current.beside));
     made.registerPlugin(came);
     made.registerPlugin(only(() => wanted.current, () => made.isEditable));
     made.registerPlugin(keymap({ "Mod-a": chooseTab }));
@@ -209,7 +210,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
   // Others can change a page that was approved, or a value in it, while it is open.
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
-  }, [editor, opensAll, isPlan, known.values]);
+  }, [editor, opensAll, isPlan, beside, known.values]);
   const count = editor ? notesIn(editor.state.doc).length : 0;
   const isShown = editor !== undefined && areShown(editor.state);
   return (

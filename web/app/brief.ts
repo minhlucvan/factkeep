@@ -1,5 +1,5 @@
 import type { BriefPage, BriefShown } from "../client/shapes.ts";
-import { nameFrom } from "./words.ts";
+import { nameFrom, nameOf } from "./words.ts";
 
 /** So many pages one brief can have. */
 export const MOST = 30;
@@ -28,8 +28,11 @@ function free(name: string, taken: (key: string) => boolean): string {
   }
 }
 
+/** Who looks at it, as long as nobody does too. */
+export const agentOf = ({ for: who }: Pick<BriefShown, "for">): string => (who ? nameOf(who) : "An agent");
+
 /** What a brief asks for. Without a place the server finds a free one beside the first places, and names it in its answer. */
-export const questionOf = (text: string, who: string, below: string): { text: string; for: string; place?: string } => ({ text, for: who, ...(below && { place: below }) });
+export const questionOf = (text: string, who: string | null | undefined, below: string): { text: string; for?: string; place?: string } => ({ text, ...(who && { for: who }), ...(below && { place: below }) });
 
 /** The agent that the words begin with, such as `@penna`. The team decides if there is none, and `null` is a name that no
  * agent has. */

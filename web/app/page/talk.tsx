@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 
+import { CHANGE } from "../../client/jobs.ts";
 import type { Page as PageShown } from "../../client/shapes.ts";
 import { partsOf } from "../folder/index.tsx";
 import { pageOf } from "../questions.ts";
@@ -45,7 +46,7 @@ function Known({ page, thread, onSending, onDone, children }: Omit<Own, "page"> 
   const one = [...comments.here, ...comments.atWords].find((it) => it.thread === thread);
   if (!one) return <Without why={comments.why}>{children}</Without>;
   const does: typeof comments.does = async (path, body, says, undo) => {
-    const is = path === PATHS.said ? "said" : path === PATHS.closed ? "closed" : undefined;
+    const is = path === PATHS.said || path === CHANGE ? "said" : path === PATHS.closed ? "closed" : undefined;
     if (!is) return comments.does(path, body, says, undo);
     onSending(true);
     // Whoever goes through what waits says what was done, with the way back.

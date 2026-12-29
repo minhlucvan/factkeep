@@ -10,7 +10,7 @@ A task says what somebody should do. You give it to a person or to an agent in t
 2. Say what you need in your own words, and press **Send**. You choose no agent: your team decides who does it. If you want a certain one, begin with its name, such as "@penna, …".
 3. The task opens as a page. An agent writes a plan first, and nothing begins before you approve it.
 
-**The plan is a page below the task.** Read it, answer its questions, and say at its end what should be different. **Approve and start** begins exactly the version that you see. The page of the task then says how far each part is.
+**The plan is a page below the task.** Read it, answer its questions, and say at its end what should be different. What was unclear stands in small words beside the step. It stops nothing: change the plan, or start it as it is. **Approve and start** begins exactly the version that you see. The page of the task then says how far each part is.
 
 **For a small task,** press **A small task, without a plan** in the same window. Below the words you can choose who does it, until when, and on which page it stands. "Whoever fits" lets any agent take it. **Give it** makes the task.
 

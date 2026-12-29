@@ -1,6 +1,7 @@
 import type { Mentioned, PageAt } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { pageAddress } from "../journal/index.tsx";
+import { agentOf } from "../brief.ts";
 import { LOOKS } from "../looks.ts";
 import { usePlace } from "../place.ts";
 import { stepsWith } from "../questions.ts";
@@ -26,7 +27,7 @@ export function useRowOf(thing: OneThing): ThingRow {
   const { one: listed } = usePlace(key ?? null);
   const called = useNames(thing.is === "talk" ? [thing.one.page.key] : []);
   if (thing.is === "talk") return { name: called(thing.one.page.key), look: { sign: "ask", tone: "blue" }, who: thing.one.by, says: `${nameOf(thing.one.by)} wrote to you`, to: talkAddress(thing.one) };
-  if (thing.is === "brief") return { name: thing.one.text, look: LOOKS.agent, who: thing.one.for, says: `${nameOf(thing.one.for)} would make ${many(thing.one.pages.length, "page")}`, to: undefined };
+  if (thing.is === "brief") return { name: thing.one.text, look: LOOKS.agent, who: thing.one.for, says: `${agentOf(thing.one)} would make ${many(thing.one.pages.length, "page")}`, to: undefined };
   if (thing.is === "mine") {
     const { name, look, says, to } = mineRow(thing.one);
     return { name, look, who: null, says: inSentences(says), to };

@@ -13,18 +13,18 @@ import { Say } from "./say.tsx";
 import { threadsOf } from "./threads.ts";
 import { useWhom } from "./whom.ts";
 
-type LineOwn = { me: string; told?: readonly string[] | undefined; is: JobIs; version: number; approved?: PageJob["approved"] | undefined; plan: PlanShown | undefined; isCurrent: boolean; hasRead: boolean; news: Reviewed | undefined; isSending: boolean; onSeen: () => void; onStart: () => void; onLater: () => void };
+type LineOwn = { /** What the yes would do, and all that is unclear. */ says: readonly string[]; notes: readonly string[]; told?: readonly string[] | undefined; is: JobIs; version: number; approved?: PageJob["approved"] | undefined; plan: PlanShown | undefined; isCurrent: boolean; hasRead: boolean; news: Reviewed | undefined; isSending: boolean; onSeen: () => void; onStart: () => void; onLater: () => void };
 
 /** The quiet line on top of a plan. `told` is what the yes would have done when the server refused one. It takes the place of the ordinary yes of a page, which would start nothing. What should
  * be different is said below the plan. */
-export function PlanLine({ me, told, is, version, approved, plan, isCurrent, hasRead, news, isSending, onSeen, onStart, onLater }: LineOwn) {
+export function PlanLine({ says, notes, told, is, version, approved, plan, isCurrent, hasRead, news, isSending, onSeen, onStart, onLater }: LineOwn) {
   if (!isPlanned({ is })) return <Box label="The plan" title={approved ? `${nameOf(approved.by)} approved version ${approved.version}` : `Version ${version}`} />;
   if (is !== "plan_waits") return <Box label="The plan" title={<><b>Version {version}</b>. Your agents are changing it.</>} />;
   const whyNot = plan && whyNotStart(plan);
-  const now = plan && told ? planSays(plan, me) : [];
-  const isElse = told !== undefined && now.join() !== told.join();
+  const isElse = plan !== undefined && told !== undefined && says.join() !== told.join();
   return (
     <Box label="Is this plan right?" title={<b>Version {version}</b>}>
+      {notes.length > 0 && <p className="soft">{notes.join(" ")}</p>}
       {!hasRead && (
         <>
           <div className="late">
@@ -36,7 +36,7 @@ export function PlanLine({ me, told, is, version, approved, plan, isCurrent, has
       )}
       {isElse && (
         <p>
-          Your yes would now do something else: <b>{now.filter((one) => !told.includes(one)).join(" ") || now.join(" ")}</b>
+          Your yes would now do something else: <b>{says.filter((one) => !told.includes(one)).join(" ") || says.join(" ")}</b>
         </p>
       )}
       <div className="acts">

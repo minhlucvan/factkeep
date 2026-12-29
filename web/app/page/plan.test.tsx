@@ -20,7 +20,7 @@ const drawn = (what: React.ReactNode, role = "approve") => {
   );
 };
 const nothing = () => undefined;
-const line = (more: Partial<Parameters<typeof PlanLine>[0]> = {}) => drawn(<PlanLine is="plan_waits" me={ME} version={2} plan={plan()} isCurrent hasRead news={undefined} isSending={false} onSeen={nothing} onStart={nothing} onLater={nothing} {...more} />);
+const line = (more: Partial<Parameters<typeof PlanLine>[0]> = {}) => drawn(<PlanLine is="plan_waits" version={2} plan={plan()} isCurrent hasRead says={[]} notes={[]} news={undefined} isSending={false} onSeen={nothing} onStart={nothing} onLater={nothing} {...more} />);
 const button = (html: string, name: string) => new RegExp(`<button([^>]*)>${name}</button>`).exec(html)?.[1];
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 
@@ -42,10 +42,16 @@ test("what somebody else wrote meanwhile is read before the yes", () => {
 
 // Scenario: task-plans: The plan moved meanwhile
 test("after a refused yes, what it would do differently stands beside the button", () => {
-  const step = { name: "a", title: "Print it", says: "", writes: [], after: [], needs: [], will: "begin" } as const;
-  const now = plan({ steps: [{ ...step, writes: [], after: [], needs: [] }] });
-  expect(plain(line({ plan: now, me: ME, told: ["2 tasks begin."] }))).toContain("|Your yes would now do something else: |One task begins.|");
-  expect(plain(line({ plan: now, me: ME, told: ["One task begins."] }))).not.toContain("something else");
+  expect(plain(line({ says: ["One task begins."], told: ["2 tasks begin."] }))).toContain("|Your yes would now do something else: |One task begins.|");
+  expect(plain(line({ says: ["One task begins."], told: ["One task begins."] }))).not.toContain("something else");
+});
+
+// Scenario: task-plans: The yes
+test("what is unclear is said before the button, and stops nobody", () => {
+  const html = line({ notes: ["There is a note at step 2."] });
+  expect(html.indexOf("There is a note at step 2.")).toBeGreaterThan(0);
+  expect(html.indexOf("There is a note at step 2.")).toBeLessThan(html.indexOf("Approve and start"));
+  expect(button(html, "Approve and start")).not.toContain("disabled");
 });
 
 // Scenario: task-plans: An agent says yes

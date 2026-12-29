@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { isPlanned, jobOf, type JobShown, planOf, start as startOf } from "../../client/jobs.ts";
 import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
@@ -6,7 +6,8 @@ import type { MenuGroup } from "../../design/menu.tsx";
 import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
-import { planSays } from "../plans.ts";
+import { partsOf } from "../folder/index.tsx";
+import { notesOf, planSays } from "../plans.ts";
 import { calledOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
@@ -43,6 +44,8 @@ export type Judged = {
   above: ReactNode;
   /** Stands below the text: why somebody said no, and what a mandate found. */
   below: ReactNode;
+  /** What there is to know about each step of a plan that waits. It stands beside the step. */
+  beside: readonly (readonly string[])[] | undefined;
   review: Reviewed | undefined;
   /** What one can do about a yes that nobody asks for. */
   menu: MenuGroup["items"];
@@ -64,6 +67,9 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const planned = job?.plan?.page.version === version ? job.plan : undefined;
   /** What the yes to it would do, as it stood there when the server refused one. */
   const [refused, setRefused] = useState<{ version: number; says: readonly string[] }>();
+  const notes = useMemo(() => (plan?.is === "plan_waits" && planned && page.doc ? notesOf(planned, partsOf(page.doc, page.title), job?.page && { key: job.page.key, title: job.title }) : undefined), [plan?.is, planned, page.doc, page.title, job]);
+  /** What the yes does, and all that is unclear about it. */
+  const says = planned ? [...planSays(planned, me), ...(notes?.all ?? [])] : [];
   const refusedNow = refused?.version === version ? refused.says : undefined;
   const decides = may && !isDraft && !plan;
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
@@ -98,7 +104,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     setSending(true);
     const { path, body } = startOf(plan.task, planned);
     const isDone = await act(path, body, "You said yes. The work begins.", () => {
-      setRefused({ version, says: planSays(planned, me) });
+      setRefused({ version, says });
       space.answers.again(jobOf(plan.task));
     });
     isStarting.current = false;
@@ -126,7 +132,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       {version > 0 && !page.trashed && <Doubt name={key} title={page.title} version={version} review={own} />}
       <RulesRest page={page} />
       {plan ? (
-        !page.trashed && <PlanLine me={me} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
+        !page.trashed && <PlanLine says={says} notes={notes?.above ?? []} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
       ) : (
         <Above
           page={asked}
@@ -173,7 +179,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     else return false;
     return true;
   };
-  return { state, above, below, review, menu, onMenu };
+  return { state, above, below, beside: notes?.beside, review, menu, onMenu };
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */

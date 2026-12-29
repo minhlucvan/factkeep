@@ -54,6 +54,8 @@ export type Comments = {
   /** Whether words about it change it, because it is a plan that nobody approved yet. */
   isPlan: boolean;
   begin: (words: string, mentions: string[], at?: PlaceIn) => Promise<boolean>;
+  /** Says more in a thread. `does` is another way to send it, such as away from the page. */
+  reply: (thread: string, words: string, mentions: string[], does?: Comments["does"]) => Promise<boolean>;
   /** Goes to the words of a thread. */
   show: (thread: string) => boolean;
   /** Begins a thread on the words that are chosen in the text. */
@@ -97,12 +99,18 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     if (isDone && says) say({ says, ...(undo && { undo: () => void does(undo.path, undo.body) }) });
     return isDone;
   };
-  const begin: Comments["begin"] = async (words, mentions, at) => {
+  const reply: Comments["reply"] = (thread, text, mentions, by = does) => {
     // Whoever names a person asks that one. All else is for whoever writes the plan.
     if (changes && mentions.every(isAgent)) {
-      const { path, body } = change(changes.task, version, words, at);
-      if (!(await send(path, body))) return false;
-      say({ says: "Your agents change the plan." });
+      const { path, body } = change(changes.task, version, text, { thread });
+      return by(path, body, CHANGED);
+    }
+    return by("/v1/do/thread.reply", { thread, text, ...(mentions.length && { mentions }) }, mentions.length ? saidTo(mentions) : undefined);
+  };
+  const begin: Comments["begin"] = async (words, mentions, at) => {
+    if (changes && mentions.every(isAgent)) {
+      const { path, body } = change(changes.task, version, words, { at });
+      if (!(await does(path, body, CHANGED))) return false;
       if (at) onWindow(undefined);
       return true;
     }
@@ -152,7 +160,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     return stop;
   }, [address, atWords, show, placeOf]);
   return {
-    page: key, version, me, isPlan: changes !== undefined, here, atWords, why, speaks, does, begin, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
+    page: key, version, me, isPlan: changes !== undefined, here, atWords, why, speaks, does, begin, reply, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
     isThere: found !== undefined,
     isKnown: !isUnknown(why),
     open: found?.open ?? 0,
@@ -166,6 +174,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
 }
 
 const NONE: Thread[] = [];
+const CHANGED = "Your agents change the plan.";
 const restsOf = (all: readonly Thread[]): string[] => [...new Set(all.flatMap(({ said }) => said.flatMap(({ rests_on = [] }) => rests_on.map(({ key }) => key))))];
 /** What came of a comment, for whoever it names. Nobody can take one back, and that is said too. */
 const saidTo = (mentions: readonly string[]): string => {
@@ -299,7 +308,7 @@ function aboutOf({ at }: Thread): string | undefined {
 
 /** One thread with the line to reply. `alone` says that its page is not here, so its words lead nowhere. */
 export function OneThread({ one, comments, where, onShown }: { one: Thread; comments: Comments; where: "page" | "panel" | "words" | "alone"; onShown?: (() => void) | undefined }) {
-  const { speaks, does, agents, me, who, atWords, show } = comments;
+  const { speaks, does, reply, agents, me, who, atWords, show } = comments;
   const { thread, said, asked = [], resolved, may_resolve } = one;
   const about = where === "words" ? undefined : aboutOf(one);
   const isAtWords = atWords.includes(one);
@@ -344,7 +353,7 @@ export function OneThread({ one, comments, where, onShown }: { one: Thread; comm
           <div>{agents && <Waiting one={{ ...is, for: agent }} agents={agents} />}</div>
         </div>
       ))}
-      {speaks && !resolved && <Say id={thread} box="reply" name="Reply" hint="Reply" me={me} who={who} onSend={(text, mentions) => does("/v1/do/thread.reply", { thread, text, ...(mentions.length && { mentions }) }, mentions.length ? saidTo(mentions) : undefined)} />}
+      {speaks && !resolved && <Say id={thread} box="reply" name="Reply" hint="Reply" me={me} who={who} onSend={(text, mentions) => reply(thread, text, mentions, does)} />}
     </div>
   );
 }

@@ -337,7 +337,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
+        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
           onMake={(title) => makePage(space, title, key)}
           tab={tab}
           onTabs={(now) => {
@@ -358,7 +358,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
           {hasWords(parts) && (
             <TextInTabs parts={parts} tab={tab} onTab={(tab) => go(withTab(place, tab), "beside")}>
-              {(parts) => <Text parts={parts} steps={titles} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
+              {(parts) => <Text parts={parts} steps={titles} beside={judged.beside} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
             </TextInTabs>
           )}
         </>

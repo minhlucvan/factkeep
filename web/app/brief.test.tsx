@@ -106,10 +106,12 @@ test("the box is words, Send and examples, and asks for no agent", () => {
 });
 
 // Scenario: task-plans: Ana names one
-test("the same box asks for pages, and says that this door still needs a name", () => {
+test("the same box asks for pages, and there too a name is only for whoever wants a certain agent", () => {
   const html = inSpace(<Need below="" onAsked={() => undefined} />);
   expect(html).toContain('aria-label="What do you need?"');
-  expect(plain(html)).toContain("Begin with @ and the name of an agent.");
+  expect(plain(html)).not.toContain("Begin with @");
+  expect(questionOf("An open day", undefined, "")).toEqual({ text: "An open day" });
+  expect(questionOf("An open day", "agents/penna", "fair")).toEqual({ text: "An open day", for: "agents/penna", place: "fair" });
   const all = ["agents/admin", "agents/penna"];
   expect(namedIn("@penna, write the newsletter", all)).toBe("agents/penna");
   expect(namedIn("Ask @penna for the newsletter", all), "only at the beginning").toBeUndefined();
