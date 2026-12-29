@@ -559,6 +559,150 @@ fn files_that_are_gone_have_no_text() {
     assert_eq!((round.kept_back.len(), round.in_step), (0, 5), "{round:?}");
 }
 
+/// The program is stopped after it changed the file, and before it wrote down that it did.
+fn stopped_after_the_file(world: &World) -> Round {
+    let before = fs::read(world.index()).unwrap();
+    let first = world.round();
+    assert_eq!(first.written.len() + first.files_away.len(), 1, "{first:?}");
+    fs::write(world.index(), before).unwrap();
+    world.round()
+}
+
+/// Scenario: folder-sync: The program is killed
+/// Scenario: folder-sync: A yes is taken back
+#[test]
+fn a_round_is_stopped_after_a_yes_was_taken_back() {
+    let world = waits_61();
+    world.yes(AT, 2);
+    world.round();
+    world.decide(Act::TakeBack, AT, 2, binh());
+    let again = stopped_after_the_file(&world);
+    assert_eq!((again.sent, world.newest(AT)), (vec![], 2));
+    is_kept_back(&world, "91");
+}
+
+/// Scenario: folder-sync: The program is killed
+/// Scenario: folder-sync: An older version gets the first yes
+#[test]
+fn a_round_is_stopped_after_the_first_yes_to_an_older_version() {
+    let world = World::new(&[]);
+    for text in ["51", "61", "71"] {
+        world.edit(AT, text);
+        world.round();
+    }
+    world.yes(AT, 2);
+    let again = stopped_after_the_file(&world);
+    assert_eq!((again.sent, world.newest(AT)), (vec![], 3));
+    is_kept_back(&world, "61");
+}
+
+/// The older text is not mixed into the change of somebody else.
+///
+/// Scenario: folder-sync: The program is killed
+#[test]
+fn a_round_is_stopped_while_another_change_waits() {
+    let world = World::new(&[]);
+    for text in ["one\n\nx\n\ny", "two\n\nx\n\ny", "three\n\nx\n\ny"] {
+        world.edit(AT, text);
+        world.round();
+    }
+    world.yes(AT, 2);
+    let before = fs::read(world.index()).unwrap();
+    world.round();
+    fs::write(world.index(), before).unwrap();
+    world.agent_edits(AT, "three\n\nx\n\nz");
+    let again = world.round();
+    assert_eq!((again.joined, again.sent, world.newest(AT)), (vec![], vec![], 4));
+    assert_eq!(world.page(AT).as_deref(), Some("three\n\nx\n\nz"));
+    is_kept_back(&world, "two\n\nx\n\ny");
+}
+
+/// The page came back out of the trash with a yes, and that yes was taken back: the older one to the trash counts again.
+///
+/// Scenario: folder-sync: The program is killed
+/// Scenario: folder-sync: An approved page goes to the trash
+#[test]
+fn a_round_is_stopped_after_the_file_went_to_an_older_trash() {
+    let world = at_91();
+    world.trash_page(AT);
+    world.yes(AT, 2);
+    world.round();
+    world.edit(AT, "61");
+    world.yes(AT, 3);
+    world.round();
+    world.decide(Act::TakeBack, AT, 3, binh());
+    let again = stopped_after_the_file(&world);
+    assert_eq!((again.pages_away, world.newest(AT)), (vec![], 3));
+    assert!(!world.has(FILE) && !world.is_trashed(AT));
+}
+
+/// The answer changes again before the next round, so what the stopped one wrote is not even the text that counts any more.
+///
+/// Scenario: folder-sync: The program is killed
+/// Scenario: folder-sync: A yes is taken back
+#[test]
+fn a_round_is_stopped_and_the_answer_changes_again() {
+    let world = World::new(&[]);
+    world.edit(AT, "51");
+    world.edit(AT, "61");
+    world.round();
+    world.yes(AT, 1);
+    // The second call asks for the pages that are written, if nothing else is new.
+    let calls = {
+        let other = World::new(&[]);
+        other.edit(AT, "51");
+        other.edit(AT, "61");
+        other.round();
+        other.yes(AT, 1);
+        other.space.calls.stop_at(None);
+        assert_eq!(other.round().written, [FILE]);
+        other.space.calls.count()
+    };
+    world.stopped_before_the_record(calls).unwrap_err();
+    assert_eq!(world.file(FILE), "51");
+    world.decide(Act::TakeBack, AT, 1, binh());
+    let round = world.round();
+    assert_eq!((round.sent, world.newest(AT)), (vec![], 2));
+    assert_eq!(world.file(FILE), "51");
+}
+
+/// A file that a stopped round had just made is known to be its own, so it follows its page to another place.
+///
+/// Scenario: folder-sync: The program is killed
+#[test]
+fn a_round_is_stopped_after_it_made_a_file_and_the_page_moves() {
+    let world = World::new(&[]);
+    world.edit(AT, "91");
+    let calls = {
+        let other = World::new(&[]);
+        other.edit(AT, "91");
+        other.space.calls.stop_at(None);
+        assert_eq!(other.round().written, [FILE]);
+        other.space.calls.count()
+    };
+    world.stopped_before_the_record(calls).unwrap_err();
+    assert_eq!(world.file(FILE), "91");
+    world.edit(AT, "71");
+    world.go(AT, "wiki/notes/tips/price");
+    let round = world.round();
+    assert_eq!((round.sent, round.waits), (vec![], vec![]));
+    assert_eq!(
+        (world.paths(), &*world.file("notes/tips/price.md")),
+        (vec!["notes/tips/price.md".into()], "71")
+    );
+}
+
+/// It is said once, though a round looks twice.
+#[test]
+fn a_damaged_decision_is_said_once() {
+    let world = waits_61();
+    world.save("notes/other.md", "sent, so that the round looks again");
+    *world.space.damaged.lock().unwrap() = Some(Review::decision_key(&key(AT)));
+    let round = world.round();
+    assert_eq!((round.waits.len(), &*world.file(FILE)), (1, "91"), "{round:?}");
+    assert!(why(&round, FILE).contains("which version of its page is approved"), "{round:?}");
+}
+
 #[test]
 fn a_look_says_what_would_be_kept_back() {
     let world = waits_61();

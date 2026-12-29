@@ -114,6 +114,10 @@ pub(crate) struct Known {
     /// The version that the file follows. `None` if there is news about the page, so that it must be found out again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<Follows>,
+    /// What this program is about to leave in the file. If a round is stopped between the file and the record, the next one
+    /// knows by it that no person typed that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coming: Option<Last>,
     /// Two texts were joined and are about to become a new version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joining: Option<Joining>,
@@ -127,7 +131,17 @@ pub(crate) struct Known {
 
 impl Known {
     pub fn new(key: Key, version: Option<Version>) -> Self {
-        Self { key, version, page: None, both: None, follows: None, joining: None, trouble: None, out: None }
+        Self {
+            key,
+            version,
+            page: None,
+            both: None,
+            follows: None,
+            coming: None,
+            joining: None,
+            trouble: None,
+            out: None,
+        }
     }
 
     /// Whether a round left a file there.

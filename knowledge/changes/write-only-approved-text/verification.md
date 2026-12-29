@@ -84,6 +84,35 @@ a page with a change that waits says which text its file has: expected 'in step'
 a page from a folder says only its folder: expected 'Saved in t…' to contain 'The folder larkmoor keeps the approve…'
 ```
 
+### An older text that a stopped round wrote, from the review of 1.6
+
+A yes that is taken back brings an older version into the file. The review of `97b234e1` stopped the program between the file and the record, and the next round sent that text as a new version. The table, six tests and the random test showed it before the change.
+
+```text
+$ cargo test -p factkeep-core --test folder
+"stopped after an older text was written: Send and not Nothing"
+"the same, and another change waits: Join and not Nothing"
+"stopped after the file went to an older trash: TrashPage and not Nothing"
+"the same, and another change waits: Ask and not Nothing"
+
+$ cargo test -p factkeep-sync --test round
+a_round_is_stopped_after_a_yes_was_taken_back: left: (["notes/price.md"], 3), right: ([], 2)
+a_round_is_stopped_after_the_first_yes_to_an_older_version: left: (["notes/price.md"], 4), right: ([], 3)
+a_round_is_stopped_while_another_change_waits: left: (["notes/price.md"], [], 5), right: ([], [], 4)
+a_round_is_stopped_after_the_file_went_to_an_older_trash: left: (["notes/price.md"], 4), right: ([], 3)
+a_round_that_goes_back_is_stopped_at_every_call: stopped at call 6, the page of notes/trash.md went to the trash
+whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in: seed 4, turn 59: a text that nobody typed was sent
+a_damaged_decision_is_said_once: left: 2, right: 1
+test result: FAILED. 102 passed; 7 failed
+```
+
+With the rule for one file mended, the usual 20 worlds passed and a longer run did not: in seed 52 the answer had changed again before the next round, so what the stopped round wrote was not even the text that counts. For that the record now says beforehand what a file is about to get.
+
+```text
+a_round_is_stopped_and_the_answer_changes_again: left: (["notes/price.md"], 3), right: ([], 2)
+a_round_is_stopped_after_it_made_a_file_and_the_page_moves: left: ["notes/price.md"], right: []
+```
+
 ## Green
 
 ### One rule for what is approved, from 1.2
@@ -122,6 +151,15 @@ new: quiet, all approved: 0.4 s, sent 0, written 0, in step 5000
 new: quiet, all approved, again: 0.5 s, sent 0, written 0, in step 5000
 new: into an empty folder, all approved: 22.5 s, sent 0, written 5000, in step 5000
 ```
+
+### An older text that a stopped round wrote, from the review of 1.6
+
+- `cargo test -p factkeep-core -p factkeep-sync`: all pass, 111 of them the tests of a round. `cargo test -p factkeep --test server folders::`: 32 passed, with `docs/openapi.json` written for that run.
+- The long run of the random test, which now also stops a round before it can save its record, and wants that no text is sent on a computer where nobody typed: 1,500 worlds with 60 steps each, 0 failed.
+- The long run failed once at seed 743 while the test allowed no second page of the same name. The reason is the round that was stopped after it moved a file, as the risks in the design say.
+- `a_folder_of_5000_files` passes in a debug build. Into an empty folder it took 54 and 71 s, and 44 s without the note that is saved before each group of files. Other work ran on the computer, and the first round, which has no such note, went from 6 to 9 s as well. So the cost is not known well. The release times above are from before this note.
+
+The whole `cargo test --workspace` was not repeated after this.
 
 ## Not run
 

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence, Expected,
     Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Ruling, Status, Store,
-    StoreError, Timestamp, Version, Write,
+    StoreError, Timestamp, Unreadable, Version, Write,
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
@@ -31,13 +31,15 @@ struct Space {
     reading: Mutex<Option<Moment>>,
     writing: Mutex<Option<Moment>>,
     calls: Calls,
+    /// Nobody can read this fact.
+    damaged: Mutex<Option<Key>>,
     /// A server refuses to say what changed after a commit that it does not have.
     refuses: bool,
 }
 
 /// Counts every call of a round to the outside, and can end the round at one of them.
 #[derive(Clone, Default)]
-struct Calls(Arc<Mutex<(usize, Stop)>>);
+struct Calls(Arc<Mutex<(usize, Stop)>>, Arc<Mutex<Option<(usize, PathBuf)>>>);
 
 /// At which call a round ends, and whether that call still does its work.
 type Stop = Option<(usize, bool)>;
@@ -50,6 +52,9 @@ impl Calls {
             calls.0 += 1;
             *calls
         };
+        if let Some((_, tmp)) = self.1.lock().unwrap().as_ref().filter(|(from, _)| *from == now) {
+            fs::create_dir_all(tmp).unwrap();
+        }
         let stops = |after| stop == Some((now, after));
         if stops(false) {
             return Err("killed".into());
@@ -71,8 +76,18 @@ impl Calls {
     }
 }
 
+impl Space {
+    fn can_read(&self, keys: &[Key]) -> Result<(), StoreError> {
+        match self.damaged.lock().unwrap().as_ref().filter(|bad| keys.contains(bad)) {
+            Some(bad) => Err(StoreError::Unreadable(vec![Unreadable::new(bad.clone(), "damaged".into())])),
+            None => Ok(()),
+        }
+    }
+}
+
 impl Store for Space {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
+        self.can_read(keys)?;
         let found = self.calls.ask(self.store.get_many(keys, at));
         if let Some(happens) = &mut *self.reading.lock().unwrap() {
             happens(keys);
@@ -81,6 +96,7 @@ impl Store for Space {
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
+        self.can_read(keys)?;
         self.calls.ask(self.store.history(keys, at))
     }
 
@@ -163,6 +179,7 @@ impl World {
             reading: Mutex::default(),
             writing: Mutex::default(),
             calls: calls.clone(),
+            damaged: Mutex::default(),
             refuses: true,
         };
         let rule = Folder {
@@ -201,6 +218,17 @@ impl World {
         let (root, state) = (self.root(), self.home.path().join("state"));
         let place = Place { name: "shop", root: &root, state: &state, space: "test" };
         block_on(round(&self.space, &self.kept, &place, by, how))
+    }
+
+    /// A round that is stopped before it can write down what it did from this call on. The files are as it left them.
+    fn stopped_before_the_record(&self, call: usize) -> Result<Round, Error> {
+        let tmp = self.home.path().join("state/index.tmp");
+        self.space.calls.stop_at(None);
+        *self.space.calls.1.lock().unwrap() = Some((call, tmp.clone()));
+        let round = self.try_round();
+        *self.space.calls.1.lock().unwrap() = None;
+        fs::remove_dir(tmp).ok();
+        round
     }
 
     fn try_round(&self) -> Result<Round, Error> {

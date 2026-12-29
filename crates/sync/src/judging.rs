@@ -6,7 +6,7 @@ use factkeep_contract::{At, Key, Record, Review, Ruling, Store, StoreError};
 use factkeep_core::{Approval, Past, artifacts};
 
 use crate::Error;
-use crate::index::{Follows, Last};
+use crate::index::{Follows, Known, Last};
 use crate::page::{Content, Files, is_gone, path_of, says_of};
 use crate::round::Side;
 use crate::send::PAGES;
@@ -23,10 +23,14 @@ pub(crate) fn is_about(key: &Key) -> Option<Key> {
 
 impl<S: Store, F: Files> Side<'_, S, F> {
     /// Finds out which version the file of each page follows, wherever there was news. Gives the paths of which nobody can
-    /// say it, because something about the page cannot be read. Nothing happens to them.
-    pub async fn judge(&mut self) -> Result<BTreeSet<String>, Error> {
+    /// say it, because something about the page cannot be read. Nothing happens to them. `named` are those that this round
+    /// said already.
+    pub async fn judge(&mut self, named: &BTreeSet<String>) -> Result<BTreeSet<String>, Error> {
         let files = &self.kept.index.files;
-        let open = files.iter().filter(|(_, known)| known.follows.is_none() && known.out.is_none());
+        let is_open = |(path, known): &(&String, &Known)| {
+            known.follows.is_none() && known.out.is_none() && !named.contains(*path)
+        };
+        let open = files.iter().filter(is_open);
         let open: Vec<(String, Key)> = open.map(|(path, known)| (path.clone(), known.key.clone())).collect();
         let (mut decided, mut unknown) = (Vec::new(), BTreeSet::new());
         for some in open.chunks(PAGES / 2) {

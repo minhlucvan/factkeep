@@ -223,9 +223,10 @@ pub fn step<T: PartialEq>(
             _ => Step::Nothing,
         };
     }
-    // From here on a person changed the file, or another computer that shares it.
-    let is_newer = |follows: &Counting<T>| follows.text == file && follows.version > version;
-    if file == page || follows.as_ref().is_some_and(is_newer) {
+    // From here on a person changed the file, or another computer that shares it. Or an earlier round did just what is to be
+    // done now, and was stopped before it wrote that down. If the text before was ours, the followed one can be older too.
+    let is_done = |follows: &Counting<T>| follows.text == file && (is_ours || follows.version > version);
+    if file == page || follows.as_ref().is_some_and(is_done) {
         return Step::Nothing;
     }
     match (&file, &page, &left) {

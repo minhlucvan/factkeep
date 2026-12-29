@@ -330,6 +330,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     async fn go(&mut self, ignored: &Ignored) -> Result<bool, Error> {
         let walk = self.disk.walk(&self.rule, ignored)?;
         let there = read_all(&self.disk, &walk, &mut self.round.held);
+        self.written_before(&walk, &there);
         let Some(mut unreadable) = self.news(&there).await? else { return Ok(false) };
         if !self.how.dry {
             for left in &walk.left {
@@ -339,7 +340,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
         self.moved_before(&walk, &there);
         self.joined_before();
-        unreadable.extend(self.judge().await?);
+        unreadable.extend(self.judge(&unreadable).await?);
         self.round.held.extend(walk.held.clone());
         self.same_names(&walk);
 
@@ -423,7 +424,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             let joined = self.join([join, only_sent].concat(), &orders).await?;
             self.kept.save()?;
             // A mandate can have accepted what was just sent.
-            self.judge().await?;
+            self.judge(&unreadable).await?;
             write.extend(joined.into_iter().filter(|path| self.gets_another(path)));
             self.kept.save()?;
             self.take_away(files_away, &orders)?;
@@ -753,12 +754,45 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
     }
 
+    /// Writes down what these files are about to get, before any of them is touched.
+    fn is_about_to(&mut self, paths: &[String]) -> Result<(), Error> {
+        for path in paths {
+            if let Some(known) = self.kept.index.files.get_mut(path) {
+                known.coming = known.counts().map(|counts| Last::ours(counts.version, counts.text.cloned()));
+            }
+        }
+        self.kept.save()
+    }
+
+    /// Finishes what a stopped round began: if a file has just what it was about to get, this program wrote it.
+    fn written_before(&mut self, walk: &Walk, there: &There) {
+        for (path, known) in &mut self.kept.index.files {
+            // What cannot be read now is looked at in a later round.
+            if known.coming.is_none() || walk.holds(path) || self.round.held.contains_key(path) {
+                continue;
+            }
+            let coming = known.coming.take();
+            if let Some(coming) = coming.filter(|coming| coming.sha256.as_ref() == there.get(path)) {
+                known.both = Some(coming);
+            }
+        }
+    }
+
     /// This program wrote what the file follows.
     fn has_followed(&mut self, path: &str) {
         if let Some(known) = self.kept.index.files.get_mut(path)
-            && let Some(counts) = known.counts()
+            && let Some(coming) = known.coming.take()
         {
-            known.both = Some(Last::ours(counts.version, counts.text.cloned()));
+            known.both = Some(coming);
+        }
+    }
+
+    /// Whatever was not done with these files is not about to come any more.
+    fn is_past(&mut self, paths: &[String]) {
+        for path in paths {
+            if let Some(known) = self.kept.index.files.get_mut(path) {
+                known.coming = None;
+            }
         }
     }
 
@@ -951,25 +985,27 @@ impl<S: Store, F: Files> Side<'_, S, F> {
 
     /// Moves files whose page is in the trash to the trash of this computer.
     fn take_away(&mut self, paths: Vec<String>, orders: &BTreeSet<String>) -> Result<(), Error> {
-        for path in paths {
-            if !may_write(&path, orders) {
+        self.is_about_to(&paths)?;
+        for path in &paths {
+            if !may_write(path, orders) {
                 self.wait(
-                    &path,
+                    path,
                     "its page is in the trash. This file is never changed from the space: take it away yourself",
                 );
                 continue;
             }
-            let last = self.kept.index.files.get(&path).and_then(|known| known.last().cloned());
+            let last = self.kept.index.files.get(path).and_then(|known| known.last().cloned());
             let Some(last) = last else { continue };
-            match self.disk.take_away(&path, &last)? {
+            match self.disk.take_away(path, &last)? {
                 Wrote::Done => {
-                    self.has_followed(&path);
-                    self.round.files_away.push(path);
+                    self.has_followed(path);
+                    self.round.files_away.push(path.clone());
                 }
-                Wrote::Moved => self.round.again.push(path),
-                Wrote::Refused(why) => self.wait(&path, &format!("its page is in the trash, and {why}")),
+                Wrote::Moved => self.round.again.push(path.clone()),
+                Wrote::Refused(why) => self.wait(path, &format!("its page is in the trash, and {why}")),
             }
         }
+        self.is_past(&paths);
         Ok(())
     }
 
@@ -985,6 +1021,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let (good, not): (Vec<String>, _) = paths.into_iter().partition(|path| may_write(path, orders));
         self.suggest(not);
         for some in good.chunks(PAGES) {
+            self.is_about_to(some)?;
             let known = some.iter().filter_map(|path| Some((path, self.kept.index.files.get(path)?.clone())));
             let known: Vec<(&String, Known)> = known.collect();
             let keys: Vec<Key> = known.iter().map(|(_, known)| known.key.clone()).collect();
@@ -1006,6 +1043,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 };
                 self.write_one(path, known, record)?;
             }
+            self.is_past(some);
             self.kept.save()?;
         }
         Ok(())

@@ -65,6 +65,79 @@ fn a_round_with_waiting_pages_is_killed_at_every_call() {
     }
 }
 
+/// Pages whose files go back to an older version, or to the trash of an older one.
+fn backward() -> World {
+    let world = World::new(&[]);
+    let page = |name: &str| format!("wiki/notes/{name}");
+    let names = ["taken-back", "first-yes", "waits", "trash", "trash-waits"];
+    for name in names {
+        world.edit(&page(name), LINES);
+    }
+    for name in ["trash", "trash-waits"] {
+        world.trash_page(&page(name));
+        world.yes(&page(name), 2);
+    }
+    for name in ["taken-back", "waits"] {
+        world.yes(&page(name), 1);
+    }
+    for name in names {
+        world.edit(&page(name), &LINES.replace("one", "NEWER"));
+        if name != "first-yes" {
+            world.yes(&page(name), world.newest(&page(name)));
+        }
+    }
+    world.round();
+    assert!(names.iter().all(|name| world.file(&format!("notes/{name}.md")).contains("NEWER")));
+    world.yes(&page("first-yes"), 1);
+    for name in ["taken-back", "waits", "trash", "trash-waits"] {
+        world.decide(Act::TakeBack, &page(name), world.newest(&page(name)), binh());
+    }
+    for name in ["waits", "trash-waits"] {
+        world.agent_edits(&page(name), &LINES.replace("one", "NEWER").replace("four", "AGENT"));
+    }
+    world
+}
+
+/// One way to stop a round at a call.
+type Way = fn(&World, usize) -> Result<Round, Error>;
+
+/// Nothing of the older text comes back as a new version, also not if the round could not write down what it did.
+///
+/// Scenario: folder-sync: The program is killed
+#[test]
+fn a_round_that_goes_back_is_stopped_at_every_call() {
+    let world = backward();
+    world.space.calls.stop_at(None);
+    let (before, round) = (world.commits(), world.round());
+    let calls = world.space.calls.count();
+    assert_eq!((round.written.len(), round.files_away.len(), world.commits()), (3, 2, before), "{round:?}");
+    world.assert_quiet();
+    let expected = both_sides(&world);
+    let stops: [Way; 3] = [
+        |world, call| {
+            world.space.calls.stop_at(Some((call, false)));
+            world.try_round()
+        },
+        |world, call| {
+            world.space.calls.stop_at(Some((call, true)));
+            world.try_round()
+        },
+        |world, call| world.stopped_before_the_record(call),
+    ];
+    for (how, stop) in stops.into_iter().enumerate() {
+        for call in 1..=calls {
+            let world = backward();
+            stop(&world, call).unwrap_err();
+            world.space.calls.stop_at(None);
+            let round = world.round();
+            let sent = (&round.sent, &round.joined, &round.pages_away);
+            assert_eq!(sent, (&vec![], &vec![], &vec![]), "stopped at call {call}, in way {how}");
+            world.assert_quiet();
+            assert_eq!(both_sides(&world), expected, "stopped at call {call}, in way {how}");
+        }
+    }
+}
+
 /// The same small numbers in the same order for the same seed.
 struct Dice(u64);
 
@@ -89,6 +162,8 @@ struct Told {
     typed: [BTreeSet<String>; 2],
     /// All that was ever typed there.
     ever: [BTreeSet<String>; 2],
+    /// Whether a person ever changed or deleted the file there. Else no round of that computer has anything to send.
+    is_touched: [bool; 2],
     /// What was typed there since the last yes. Nothing may take it out of the file.
     fresh: [BTreeSet<String>; 2],
 }
@@ -127,10 +202,15 @@ fn asks_about_many(round: &Round) -> bool {
 /// The words of pages that came in as a second one with the same name: a file was typed or written first where its page
 /// had just left. Nobody ever says yes to them here, so all of them go into files.
 fn words_of_doubles(world: &World, pages: &BTreeMap<&str, Told>) -> BTreeSet<String> {
+    let keys = doubles(world, pages);
+    keys.iter().flat_map(|at| world.versions(at.as_str())).flat_map(|version| words_of(&version)).collect()
+}
+
+fn doubles(world: &World, pages: &BTreeMap<&str, Told>) -> Vec<Key> {
     let changed = block_on(world.space.store.changed(CommitId(0), usize::MAX)).unwrap();
     let mut keys: Vec<Key> = changed.records.into_iter().map(|record| record.key).collect();
     keys.retain(|at| at.is_within(&key("wiki")) && pages.values().all(|told| told.at != at.as_str()));
-    keys.iter().flat_map(|at| world.versions(at.as_str())).flat_map(|version| words_of(&version)).collect()
+    keys
 }
 
 /// What must hold at every moment, also after a round that was killed.
@@ -205,6 +285,7 @@ fn whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in() {
                     if let Some(path) = file_of(world, name) {
                         let (text, old) = with_word(&world.file(&path), place, &word);
                         if let Some(old) = old {
+                            told.is_touched[number] = true;
                             told.typed[number].remove(&old);
                             told.fresh[number].remove(&old);
                             if told.is_approved {
@@ -229,6 +310,7 @@ fn whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in() {
                     if let Some(path) = file_of(world, name) {
                         // Whoever takes a file away takes their words back.
                         words(&world.file(&path)).iter().for_each(|word| _ = told.typed[number].remove(word));
+                        told.is_touched[number] = true;
                         told.fresh[number].clear();
                         world.delete(&path);
                     }
@@ -244,11 +326,24 @@ fn whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in() {
                     told.at = to;
                 }
                 _ => {
-                    let stop = (dice.roll(3) == 0).then(|| (1 + dice.roll(14), dice.roll(2) == 0));
-                    world.space.calls.stop_at(stop);
-                    let round = world.try_round();
+                    let stop = (dice.roll(3) == 0).then(|| (1 + dice.roll(14), dice.roll(3)));
+                    let before: Vec<u64> = pages.values().map(|told| space.newest(&told.at)).collect();
+                    let round = match stop {
+                        Some((call, 2)) => world.stopped_before_the_record(call),
+                        _ => {
+                            world.space.calls.stop_at(stop.map(|(call, how)| (call, how == 0)));
+                            world.try_round()
+                        }
+                    };
                     world.space.calls.stop_at(None);
                     assert!(round.is_ok() || stop.is_some(), "{seed}: {round:?}\n{log:#?}");
+                    for (told, before) in pages.values().zip(before) {
+                        let is_same = space.newest(&told.at) == before;
+                        assert!(
+                            is_same || told.is_touched[number],
+                            "seed {seed}, turn {turn}: a text that nobody typed was sent: {round:?}\n{log:#?}"
+                        );
+                    }
                 }
             }
             holds(&worlds, &mut pages, &format!("seed {seed}, turn {turn}\n{log:#?}"));
@@ -282,10 +377,11 @@ fn whatever_happens_nothing_typed_is_lost_and_nothing_waiting_comes_in() {
         for (name, told) in &pages {
             for world in &worlds {
                 let round = world.assert_quiet();
-                // A round that was killed after it wrote a file for the first time did not write that down. If the page
-                // moved before the next one, nobody can say whose the file is. So it stays, as a page of its own.
-                let end = format!("/{name}.md");
-                let is_double = world.paths().iter().filter(|path| path.ends_with(&end)).count() > 1;
+                // A round that was killed after it moved a file did not write that down. If a person typed in that file too,
+                // nobody can say whose it is. So it stays, as a page of its own, which can have the place of the first one.
+                let begins =
+                    |at: &Key| at.as_str().rsplit('/').next().is_some_and(|last| last.starts_with(name));
+                let is_double = doubles(&worlds[0], &pages).iter().any(begins);
                 if is_double || round.apart.contains(&key(&told.at)) || asks_about_many(&round) {
                     continue;
                 }
