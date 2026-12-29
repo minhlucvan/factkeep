@@ -206,9 +206,14 @@ An older program is played by this one with a word that it does not know. No pro
 
 All tests of `factkeep-contract`, `factkeep-core`, `factkeep-app` and `factkeep-sync`: 939 passed, 0 failed, 5 ignored. `cargo clippy` for these four: nothing found. **Not run:** `factkeep-team`, whose tests got the new field and were not compiled, and all above it.
 
-## 1.6 The line on the page of the folder: written, not run
+## 1.6 The line on the page of the folder
 
-`web/app/thing` says in plain words that Office files come in too, and that they go one way. **No web test, type check or build ran on it,** and there was no red run: this worktree has no web modules, and `pnpm install --offline --frozen-lockfile --ignore-scripts` stopped, because its check of the lock file wants data on two packages that is not on this computer. Nobody looked at it in the running app yet.
+`web/app/thing` says in plain words that Office files come in too, and that they go one way. This worktree has no web modules: `pnpm install --offline --frozen-lockfile --ignore-scripts` stopped, because its check of the lock file wants data on two packages that is not on this computer. So there was no red run, and the session that leads this release ran the web part of `ce1c53fa` in its own worktree, on 29 December 2026 at 22:28:
+
+- `vitest`: 911 of 911 passed, with the new test
+- `tsc --noEmit` and the build: both ended with 0
+
+Nobody has looked at it in the running app yet, and `factkeep folder suggest --office` is not there.
 
 ## Green
 
