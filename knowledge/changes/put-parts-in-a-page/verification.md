@@ -49,3 +49,9 @@ verify passed
 
 4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
 737 passed.
+
+## A table of one kind, on 30 December
+
+The app asked `/v1/ask/rows` with `kind`, and the server refused it on the build of 1c52d95a: "there is no field `kind`: did you mean `kinds`?" So such a part showed an error. No test asked the server what the app asks.
+
+**Not run:** nothing of 1.5 was compiled and no test of it ran, because the disk had no room for a build. The red run and the green run follow.
