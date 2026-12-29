@@ -6,13 +6,13 @@ One film for each job in the README. Each has the job as its title, the sentence
 
 | Film | What a person says | What is seen | State |
 | --- | --- | --- | --- |
-| main | "Sort my inbox notes and link them." | The folder alone. An agent looks at it, the app comes in beside it, the person says what comes in, notes are pages with links and stand in the graph, the inbox is filed and the files move, a new price waits for a yes | Written |
-| process | "Start release 15." | The page "How we release", three steps by agents, the person signs | Written |
-| vault | Pastes one line into the agent | What would come in, the yes, the pages | Written |
-| inbox | "Sort my inbox notes and link them to what we have." | Five notes find their place, in the app and in the folder | Written |
-| hire | "I need someone who looks after our suppliers." | Members, Invite, "Describe it", the handbook, the yes | Written |
-| true-docs | Nothing: a price changes | The page that an agent made from it says that it is out of date. The person gives a task for the new text and approves it | Written |
-| ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Written |
+| main | "Sort my inbox notes and link them." | The folder alone. An agent looks at it, the app comes in beside it, the person says what comes in, notes are pages with links and stand in the graph, the inbox is filed and the files move, a new price waits for a yes | Recorded |
+| process | "Start release 15." | The page "How we release", three steps by agents, the person signs | Recorded |
+| vault | Pastes one line into the agent | What would come in, the yes, the pages | Recorded |
+| inbox | "Sort my inbox notes and link them to what we have." | Five notes find their place, in the app and in the folder | Recorded |
+| hire | "I need someone who looks after our suppliers." | Members, Invite, "Describe it", the handbook, the yes | Recorded |
+| true-docs | Nothing: a price changes | The page that an agent made from it says that it is out of date. The person gives a task for the new text and approves it | Recorded |
+| ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Recorded |
 | deepagent-work | "Only the battery, please." | An agent compares the suppliers. Its steps, Stop, one sentence from the person, the answer | Written, not played. It waits for the word of the owner |
 
 ## What no film may do
