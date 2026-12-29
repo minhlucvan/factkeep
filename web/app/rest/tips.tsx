@@ -1,16 +1,17 @@
 import { useState } from "react";
 
-import type { Tip, TipLine, Tips as Answer } from "../../client/shapes.ts";
+import type { TipLine, Tips as Answer } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
+import { Judge } from "../judge.tsx";
 import { LOOKS } from "../looks.ts";
 import { tipsOf } from "../questions.ts";
+import { TipWords } from "../tip-words.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, nameOf } from "../words.ts";
-import { Judge } from "./judge.tsx";
-import { getsIt, partsOf, scopesOf } from "./tips.ts";
+import { getsIt, scopesOf } from "./tips.ts";
 import "./rest.css";
 
 /** So many are drawn at first. What waits for a decision comes first of all. */
@@ -78,7 +79,7 @@ function OneTip({ line, question }: { line: TipLine; question: string }) {
           <bdi>{more}</bdi> {judged ? `It helped in ${helped} of ${many(judged, "judged task")}.` : "Nobody has judged a result with it yet."}
         </span>
       </p>
-      <Parts tip={tip} />
+      <TipWords tip={tip} />
       {users.length > 0 && (
         <p className="soft small">
           Used by{" "}
@@ -115,25 +116,10 @@ function OneTip({ line, question }: { line: TipLine; question: string }) {
               </strong>
             </p>
           )}
-          <Parts tip={newer.tip} older={tip} />
+          <TipWords tip={newer.tip} older={tip} />
           {decides && <Judge name={newer.tip.title} about={key} version={newer.version} mayYes mayNo question={question} />}
         </section>
       )}
     </article>
-  );
-}
-
-function Parts({ tip, older }: { tip: Tip; older?: Tip }) {
-  return (
-    <dl className="tip-parts">
-      {partsOf(tip, older).map(({ name, words, isOther }) => (
-        <div key={name}>
-          <dt className="soft">{name}</dt>
-          <dd className={older && !isOther ? "soft" : undefined}>
-            {words === null ? "Taken out" : <bdi>{words}</bdi>} {isOther && <Label tone="blue">changed</Label>}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }

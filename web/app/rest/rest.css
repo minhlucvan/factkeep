@@ -27,16 +27,6 @@
 .tip-about .tag {
   margin-inline-end: 8px;
 }
-.tip-parts > div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 0 12px;
-  padding: 3px 0;
-}
-.tip-parts dd {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
 .tip > .small {
   margin-top: 8px;
 }
@@ -48,28 +38,6 @@
 .tip-newer h3 {
   font-size: 1rem;
   font-weight: 600;
-}
-.judge {
-  margin-top: 12px;
-}
-.judge .grows::after,
-.judge .grows textarea {
-  min-height: 62px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.judge-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-@media (max-width: 500px) {
-  .tip-parts > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .activity a {
   color: inherit;

@@ -1,19 +1,19 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, Aside, Beginning as Space, Few, MandateDay, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, WaitingOne } from "../../client/shapes.ts";
+import type { Accepted, Aside, Beginning as Space, Doubt, Doubts, Few, MandateDay, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, WaitingOne } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, useRecentPages, Waiting } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { whoDid } from "../journal/index.tsx";
-import { LOOKS } from "../looks.ts";
+import { LOOKS, lookOf } from "../looks.ts";
 import { useAll } from "../parts.ts";
-import { acceptedBy, BEGINNING, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
+import { acceptedBy, BEGINNING, DOUBTS, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
 import { dayName, mayMove, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wholeTime, whyOf } from "../words.ts";
-import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, greeting, isElsewhere, pastRows, tasksOn, type Day, type OneThing } from "./going.ts";
+import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, pastRows, tasksOn, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
 import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import { needed } from "../waits.ts";
@@ -39,6 +39,8 @@ export function Today({ query }: { query: URLSearchParams }) {
   const shown = [before, ...days].find(({ id }) => id === chosen) ?? days[0]!;
   const isToday = shown.id === days[0]?.id;
   const start = query.get("go");
+  const { value: doubts } = useAnswer<Doubts>(decides ? DOUBTS : null);
+  const again = doubtsBeside(doubts?.doubted ?? [], things);
   const mine = useAnswer<MyTasks>(myTasks(dayId(now)));
   if (start !== null) return value && isReady ? <Review things={things} total={total} start={start} canWait={value.aside_total !== undefined} /> : <Page look={LOOKS.today} title="Today"><Waiting why={why} /></Page>;
   return (
@@ -49,7 +51,8 @@ export function Today({ query }: { query: URLSearchParams }) {
         {isToday ? (
           <>
             {decides && <Beginning />}
-            {value && isReady ? <Waits things={things} total={total} decides={decides} aside={value.aside} /> : <Waiting why={why} />}
+            {value && isReady && again.length > 0 && !total ? null : value && isReady ? <Waits things={things} total={total} decides={decides} aside={value.aside} /> : <Waiting why={why} />}
+            {isReady && again.length > 0 && <LookAgain all={again} />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
@@ -136,6 +139,37 @@ function Waits({ things, total, decides, aside = [] }: { things: readonly OneThi
       )}
       {left > 0 && <p className="soft small">{`${left.toLocaleString("en-GB")} more come when these are done.`}</p>}
       {aside.length > 0 && <AsideLine all={aside} />}
+    </Section>
+  );
+}
+
+/** What was made with a tip that a person refused later. Its page asks whether it still holds. */
+function LookAgain({ all }: { all: readonly Doubt[] }) {
+  const { link } = useGoing();
+  const called = useNames(all.flatMap(({ key, because }) => [key, because.key]));
+  return (
+    <Section name="Is this still right?">
+      <ul className="rows" aria-label="Is this still right?">
+        {all.map(({ key, version, because }) => {
+          const { href, onOpen } = link(`/w/${key}?v=${version}`);
+          return (
+            <li key={`${key}@${version}`}>
+              <Tile look={lookOf(key, {})} />
+              <div className="w">
+                <b>
+                  <a href={href} onClick={onOpen}>
+                    <bdi>{called(key)}</bdi>
+                  </a>
+                </b>
+                <small>
+                  <bdi>{`Made with the tip “${called(because.key)}”, which a person refused later`}</bdi>
+                </small>
+              </div>
+              <Label tone="orange">In doubt</Label>
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 }

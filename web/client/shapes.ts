@@ -766,6 +766,9 @@ export type TipLine = {
   /** A newer version that waits for a person. */
   newer: { version: number; by: string | null; tip: Tip } | null;
 };
+/** `GET /api/doubts`: results to look at again, each with the tip that its task used and that a person refused. */
+export type Doubt = { key: string; version: number; because: { key: string; version: number } };
+export type Doubts = { doubted: Doubt[] };
 export type Tips = { tips: TipLine[]; scopes: Record<string, number> };
 
 /** What logged in through whoever asks. */

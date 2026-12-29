@@ -64,6 +64,8 @@ export const GOING_ON = "/v1/runs?going=true";
 export const graphOf = (place?: string | null): string => `/v1/graph${place ? `?${new URLSearchParams({ in: place })}` : ""}`;
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
+/** Every result that was made with a tip that a person refused later. The answer is `Doubts`. */
+export const DOUBTS = "/api/doubts";
 export const ACTIVITY = "/api/activity";
 export const LOGINS = "/v1/logins";
 export const KEYS = "/v1/keys";

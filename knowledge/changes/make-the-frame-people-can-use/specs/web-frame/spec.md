@@ -134,6 +134,11 @@ Today SHALL lead a person through all that waits for them, one thing after the o
 - **WHEN** a person chooses Later and a day
 - **THEN** it goes from what waits to a line below it with that day, and one press brings it back
 
+#### Scenario: A result in doubt comes back
+- **GIVEN** a result that was made with a tip, and a person who refused that tip later
+- **WHEN** a person who may approve looks at Today
+- **THEN** the result stands there once with the name of the tip, and its page asks whether that version still holds
+
 #### Scenario: The day before
 - **GIVEN** a day on which this person said yes and no, and a mandate accepted a change
 - **WHEN** they look at yesterday

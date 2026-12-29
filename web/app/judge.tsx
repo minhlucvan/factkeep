@@ -1,11 +1,12 @@
 import { useState } from "react";
 
-import { Button } from "../../design/button.tsx";
-import { TODAY } from "../questions.ts";
-import { Grows } from "../tasks/index.tsx";
-import { toPage } from "../heights.ts";
-import { useSpace, useTelling, useWords } from "../using.tsx";
-import { whyOf } from "../words.ts";
+import { Button } from "../design/button.tsx";
+import { TODAY } from "./questions.ts";
+import { Grows } from "./tasks/index.tsx";
+import { toPage } from "./heights.ts";
+import { useSpace, useTelling, useWords } from "./using.tsx";
+import { whyOf } from "./words.ts";
+import "./judge.css";
 
 type Own = {
   /** What is decided on, in the words of the page, such as the title of a tip. */

@@ -5,6 +5,7 @@ import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client
 import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
+import { Doubt } from "../doubt.tsx";
 import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
 import { isFolder } from "../journal/index.tsx";
 import { To, When } from "../link.tsx";
@@ -12,11 +13,12 @@ import { Nothing } from "../nothing.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { useBesideYes, type BesideYes } from "../page/index.tsx";
 import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
+import { TipWords, tipIn } from "../tip-words.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
-import { askedOf, changesOf, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
+import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
 /** Anything that is stored and has no page of text: a handbook, the rule of a folder, a value, a draft, and each older
@@ -56,6 +58,7 @@ const wayTo = (key: string, space: string): Step[] =>
   : isMandate(key) ? [{ name: "Mandates", to: "/pages/mandates" }]
   : isDraft(key) ? [{ name: "Today", to: "/today" }]
   : key.startsWith("sys/") ? [{ name: space, to: "/pages" }]
+  : tipsBeside(key) !== undefined ? [{ name: "Tips", to: tipsBeside(key)! }]
   : parents(key).map((one) => ({ name: placeName(one), to: folderAddress(one) }));
 
 function One({ name, review, asked, question, parts }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes }) {
@@ -93,6 +96,7 @@ function One({ name, review, asked, question, parts }: { name: string; review: R
         </p>
       )}
       <parts.Warnings review={review} />
+      <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
       {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} />}
       {!asked.isStored && (
         <p className="soft small">
@@ -109,21 +113,36 @@ function Read({ review, asked, question, parts }: { review: Reviewed; asked: Ask
   const { key, kind, version } = review;
   const since = asked.since ?? review.since ?? null;
   const isRule = isFolder(key) && kind === "fact";
-  const { value: stored, why } = useAnswer<unknown>(isRule ? allOf(key, version) : null);
-  const { value: before, why: whyNotBefore } = useAnswer<unknown>(isRule && since !== null ? allOf(key, since) : null);
+  const isTip = tipsBeside(key) !== undefined && kind === "fact";
+  const { value: stored, why } = useAnswer<unknown>(isRule || isTip ? allOf(key, version) : null);
+  const { value: before, why: whyNotBefore } = useAnswer<unknown>((isRule || isTip) && since !== null ? allOf(key, since) : null);
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
-  const isReady = isRule ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
-  if (isRule && !isReady) return <Waiting why={why} />;
+  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
+  if ((isRule || isTip) && !isReady) return <Waiting why={why} />;
   const was = ruleIn(before);
+  const tip = isTip ? tipIn(stored) : undefined;
+  const older = tipIn(before);
   const content: ReactNode =
     isRule && rule ? (
       <>
         {since !== null && <Changed all={was && changesOf(was, rule)} since={since} />}
         <FolderWords rule={rule} />
         {strange.length > 0 && <p role="alert">This rule says more than this page knows: {strange.join(", ")}. Read how it is stored before you decide.</p>}
+      </>
+    ) : tip && (since === null || older) ? (
+      <>
+        <h2>
+          <bdi>{tip.title}</bdi>
+        </h2>
+        {since !== null && older && older.title !== tip.title && (
+          <p className="soft">
+            It was called <bdi>{older.title}</bdi>.
+          </p>
+        )}
+        <TipWords tip={tip} {...(since !== null && older && { older })} />
       </>
     ) : kind === "folder" && files.all.length ? (
       <Files review={review} since={since} all={files} onRead={(path) => setRead((now) => new Set([...now, path]))} />
