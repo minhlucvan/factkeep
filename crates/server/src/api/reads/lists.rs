@@ -9,8 +9,8 @@ use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
-    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
-    Stage, Under, WaitsForMe,
+    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, KindList, Line, MandateDay, NeedsYes, News,
+    Sampled, Stage, Under, WaitsForMe,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -27,7 +27,7 @@ use crate::graph::{self, Graph, GraphAsk};
 use crate::listing::{self, FindAsk, FoundPages, PageLook, Places, PlacesAsk, called, looks};
 use crate::map::{self, Map, MapAsk};
 use crate::refused::Refused;
-use crate::routes::{Answered, Json, is_here};
+use crate::routes::{Answered, Json, Nothing, is_here};
 use crate::trash::{self, ThrownPages, TrashAsk};
 use crate::{Server, members};
 
@@ -135,6 +135,14 @@ pub(crate) async fn rows(
     query: RawQuery,
 ) -> Answered<Part<Rows>> {
     search(server, &caller, query, |caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
+}
+
+pub(crate) async fn kinds(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<KindList> {
+    search(server, &caller, query, |caller, Nothing {}: &Nothing| crate::kinds::list(caller)).await
 }
 
 pub(crate) async fn ask_rows(

@@ -24,6 +24,14 @@ a_part_and_a_tab_have_a_shape_of_their_own: left: … "type": String("paragraph"
 a_heading_takes_the_link_and_a_value_is_still_a_tie: a heading that is a tab has the same name
 ```
 
+`cargo test -p factkeep --test server parts::`, with every page below a place as a row:
+
+```text
+the_page_of_a_part_is_no_row: left: [… "beans/plan", "beans/tasks"], right: [… "beans/plan"]
+```
+
+`taking_a_part_off_takes_only_the_view` was green from the start, because the document of the editor does that already.
+
 ## Green
 
 - `cargo test -p factkeep-core --lib`: 361 passed
@@ -31,4 +39,4 @@ a_heading_takes_the_link_and_a_value_is_still_a_tie: a heading that is a tab has
 
 ## Not run
 
-- The rows without the page of a part (1.3), and `cargo xtask verify` (1.4)
+- `cargo xtask verify` (1.4)

@@ -8,6 +8,7 @@ use factkeep_contract::wire::Refusal;
 use factkeep_contract::{CommitId, StoreError};
 use factkeep_review::OnlyPeople;
 use factkeep_team::files::FilesError;
+use factkeep_team::shapes::Unfit;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -85,6 +86,12 @@ impl Refused {
     /// Whether it is the one with this word.
     pub(crate) fn is(&self, code: &str) -> bool {
         self.body["code"] == code
+    }
+
+    /// The values that a kind does not take, if that is why.
+    pub(crate) fn unfit(&self) -> Vec<Unfit> {
+        let values = if self.is("does_not_fit") { self.body["values"].clone() } else { Value::Null };
+        serde_json::from_value(values).unwrap_or_default()
     }
 
     /// The same for a request that names a page by an address that none can have. Who asks is not known yet, and so

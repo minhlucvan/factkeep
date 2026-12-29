@@ -1535,6 +1535,32 @@
         ],
         "type": "object"
       },
+      "BeginPage": {
+        "additionalProperties": false,
+        "description": "Begins a page of a kind: its text, its sign and its word, if the place does not give it. Needs `work`.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where the page shall stand."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The kind."
+          },
+          "title": {
+            "description": "Its title. Without it, it has none yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "kind"
+        ],
+        "type": "object"
+      },
       "BeginTry": {
         "additionalProperties": false,
         "description": "Other words for a page, which only the agent that asks works with. The page stays as it is.",
@@ -2344,6 +2370,36 @@
         ],
         "type": "object"
       },
+      "ChangeKind": {
+        "additionalProperties": false,
+        "description": "Changes what a kind does and who works with it. What it has is changed with `collection.change` in the place of the\nkind. Needs `work`.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The kind."
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `saw` of the kind that was read. Without it, there was none yet."
+          },
+          "what": {
+            "$ref": "#/components/schemas/KindChange",
+            "description": "The change."
+          }
+        },
+        "required": [
+          "key",
+          "what"
+        ],
+        "type": "object"
+      },
       "ChangeMandate": {
         "additionalProperties": false,
         "description": "Changes some properties of a mandate, or its words, and leaves all else as it was. That makes one new version, which waits\nfor its yes. Needs `work`.",
@@ -3031,7 +3087,7 @@
         "description": "How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has\nversions like any page.",
         "properties": {
           "format": {
-            "description": "Always [`Collection::FORMAT`]. A program refuses one that it does not know.",
+            "description": "[`Collection::FORMAT`], or [`Collection::KINDS`] if it says what only that one knows. A program refuses one that it\ndoes not know.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -3046,6 +3102,10 @@
               }
             ],
             "description": "The type that the pages below this place have, if they do not say one themselves. Without it, the next place above\nthat says something counts."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PageKind",
+            "description": "What a kind says beside its properties. Only the views of a type have it."
           },
           "page": {
             "$ref": "#/components/schemas/Frame",
@@ -3332,6 +3392,214 @@
           },
           {
             "additionalProperties": false,
+            "description": "Brings back a property that was taken out. It means what it meant before.",
+            "properties": {
+              "bring_back": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "Its id.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "bring_back"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One more property, also if no page has it yet.",
+            "properties": {
+              "add": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "What people read. Its word in the pages is made from it.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "$ref": "#/components/schemas/FieldKind",
+                    "description": "What its values are."
+                  }
+                },
+                "required": [
+                  "name",
+                  "type"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "add"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether a page needs it. It counts only in a kind.",
+            "properties": {
+              "needed": {
+                "additionalProperties": false,
+                "properties": {
+                  "is": {
+                    "description": "Whether it is needed from now.",
+                    "type": "boolean"
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "is"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "needed"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Between which numbers its values stand. Without one, that side is open.",
+            "properties": {
+              "limits": {
+                "additionalProperties": false,
+                "properties": {
+                  "max": {
+                    "description": "The most.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "min": {
+                    "description": "The least.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "limits"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "All its choices, in their order. A word that is there keeps its id, and one that is missing is offered no longer.",
+            "properties": {
+              "choices": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  },
+                  "words": {
+                    "description": "The words.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "property",
+                  "words"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "choices"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The kind of the pages that it leads to.",
+            "properties": {
+              "leads_to": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Key"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The page of the kind, such as `types/supplier`. Without it, it leads to any page."
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "leads_to"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The kind of the pages below this place, if they do not say one themselves. It needs a place that is no kind.",
+            "properties": {
+              "gives": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Key"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The page of the kind. Without it, the place above says it."
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "gives"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "All views in their order. A new one has an empty id.",
             "properties": {
               "views": {
@@ -3398,6 +3666,10 @@
               "string",
               "null"
             ]
+          },
+          "needed": {
+            "description": "Whether a page of this kind needs it. It counts only in a kind, and never keeps a page from being begun.",
+            "type": "boolean"
           },
           "only_one": {
             "description": "Whether no two pages should have the same value.",
@@ -4632,6 +4904,24 @@
         ],
         "type": "object"
       },
+      "DidChangedKind": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KindShown",
+            "description": "The kind as it is now."
+          }
+        },
+        "required": [
+          "commit",
+          "kind"
+        ],
+        "type": "object"
+      },
       "DidChangedMandate": {
         "description": "What an action did.",
         "properties": {
@@ -5504,6 +5794,34 @@
         ],
         "type": "object"
       },
+      "DidPutSetBack": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "gone": {
+            "description": "The kinds that are in the trash now.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "stay": {
+            "description": "The kinds that stay, each with the reason.",
+            "items": {
+              "$ref": "#/components/schemas/StaysKind"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "gone"
+        ],
+        "type": "object"
+      },
       "DidQuestioned": {
         "description": "What an action did.",
         "properties": {
@@ -5719,6 +6037,13 @@
             ],
             "description": "Who locked the page, if an agent wrote it all the same. Nothing is refused for it: tell a person about the change,\nor take it back if nobody asked for it."
           },
+          "not_taken": {
+            "description": "The values that the kind of the page does not take. The page keeps the value that stood there before, and all else\nis saved.",
+            "items": {
+              "$ref": "#/components/schemas/Unfit"
+            },
+            "type": "array"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version."
@@ -5765,6 +6090,34 @@
           "run",
           "playbook",
           "tasks"
+        ],
+        "type": "object"
+      },
+      "DidTookSet": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "made": {
+            "description": "The kinds that were made.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "there": {
+            "description": "The kinds of the set that were there already, and stayed as they are.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "made"
         ],
         "type": "object"
       },
@@ -5884,6 +6237,31 @@
           "now"
         ],
         "type": "object"
+      },
+      "DoesStand": {
+        "description": "How a sentence stands.",
+        "oneOf": [
+          {
+            "const": "note",
+            "description": "No program can do it yet. It is a note for people and agents.",
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "An agent is asked to make a rule of it.",
+            "type": "string"
+          },
+          {
+            "const": "waits",
+            "description": "There is a rule, and it waits for the yes of a person.",
+            "type": "string"
+          },
+          {
+            "const": "counts",
+            "description": "A person said yes, and it happens if it is switched on.",
+            "type": "string"
+          }
+        ]
       },
       "Doubt": {
         "description": "A result that a person should look at again.",
@@ -7296,6 +7674,13 @@
           "version": {
             "$ref": "#/components/schemas/Version"
           },
+          "whole": {
+            "description": "What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "work": {
             "$ref": "#/components/schemas/OfWork",
             "description": "The work that it stands with."
@@ -7391,6 +7776,13 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "whole": {
+            "description": "What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -8755,6 +9147,626 @@
           }
         ]
       },
+      "KindChange": {
+        "description": "One change of a kind.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Reads a sentence into a kind that is still empty.",
+            "properties": {
+              "say": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "say"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One more thing that it does.",
+            "properties": {
+              "does": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "does"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Switches a sentence on or off.",
+            "properties": {
+              "switch": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "description": "The id of the sentence.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "Whether it is on from now.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "on"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "switch"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The rule for a sentence, as an agent or a person reads it. It waits for a yes.",
+            "properties": {
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "description": "The id of the sentence.",
+                    "type": "string"
+                  },
+                  "rule": {
+                    "$ref": "#/components/schemas/KindRuleAsked",
+                    "description": "The rule."
+                  }
+                },
+                "required": [
+                  "id",
+                  "rule"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "rule"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Takes a sentence away.",
+            "properties": {
+              "take_sentence": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "description": "Its id.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "take_sentence"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One more agent or mandate that works with it.",
+            "properties": {
+              "works": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "works"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Takes an agent or a mandate off.",
+            "properties": {
+              "take_works": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "take_works"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Where its card stands on the map. It needs no `saw`.",
+            "properties": {
+              "at": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "KindDoes": {
+        "description": "Something that a kind does.",
+        "properties": {
+          "id": {
+            "description": "Never changes, and is never used again in this kind.",
+            "type": "string"
+          },
+          "locked": {
+            "description": "Whether Factkeep itself does it, so that it has no switch.",
+            "type": "boolean"
+          },
+          "makes_task": {
+            "description": "Whether it makes a task. The map draws a line to Task then.",
+            "type": "boolean"
+          },
+          "on": {
+            "description": "Whether it is switched on.",
+            "type": "boolean"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindRule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What programs do for it. Without it, the sentence is only a note. It counts only in a version that a person\napproved."
+          },
+          "rule_says": {
+            "description": "The rule in plain words, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stands": {
+            "$ref": "#/components/schemas/DoesStand",
+            "description": "How it stands."
+          },
+          "words": {
+            "description": "What a person wrote.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "words",
+          "on",
+          "stands"
+        ],
+        "type": "object"
+      },
+      "KindFrom": {
+        "description": "Where a kind comes from.",
+        "oneOf": [
+          {
+            "const": "factkeep",
+            "description": "It comes with Factkeep. It cannot be renamed or thrown away.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It comes with this plugin.",
+            "properties": {
+              "plugin": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "plugin"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It came with this ready-made set.",
+            "properties": {
+              "set": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "set"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Somebody made it.",
+            "properties": {
+              "made": {
+                "$ref": "#/components/schemas/Author"
+              }
+            },
+            "required": [
+              "made"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "KindList": {
+        "description": "The kinds of a space: those with Factkeep, those of plugins and those that people made.",
+        "properties": {
+          "kinds": {
+            "description": "The kinds, those with Factkeep first and the others by name.",
+            "items": {
+              "$ref": "#/components/schemas/KindShown"
+            },
+            "type": "array"
+          },
+          "sets": {
+            "description": "The sets that can be taken.",
+            "items": {
+              "$ref": "#/components/schemas/KindSet"
+            },
+            "type": "array"
+          },
+          "writes": {
+            "description": "Whether whoever asks may change something here.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kinds",
+          "sets",
+          "writes"
+        ],
+        "type": "object"
+      },
+      "KindOfPage": {
+        "description": "The kind of a page, as a page and a line in a list say it.",
+        "properties": {
+          "icon": {
+            "description": "Its sign.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page of the kind."
+          },
+          "name": {
+            "description": "What people call one page of it.",
+            "type": "string"
+          },
+          "own": {
+            "description": "Whether the page says it itself. Else its place does.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "own"
+        ],
+        "type": "object"
+      },
+      "KindProperty": {
+        "description": "Something that each page of a kind has.",
+        "properties": {
+          "choices": {
+            "description": "What there is to choose from.",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          },
+          "field": {
+            "description": "The word in the pages.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Never changes. A change names the property by it.",
+            "type": "string"
+          },
+          "locked": {
+            "description": "Whether Factkeep itself needs it, so that it cannot be renamed or taken off.",
+            "type": "boolean"
+          },
+          "max": {
+            "description": "The most that a number may be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "The least that a number may be.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What people read.",
+            "type": "string"
+          },
+          "needed": {
+            "description": "Whether a page needs it.",
+            "type": "boolean"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of the pages that it leads to."
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldKind",
+            "description": "What its values are."
+          },
+          "unfit": {
+            "description": "How many pages have a value that does not fit. They keep it.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "field",
+          "type"
+        ],
+        "type": "object"
+      },
+      "KindRule": {
+        "additionalProperties": false,
+        "description": "A sentence as programs read it.",
+        "properties": {
+          "then": {
+            "$ref": "#/components/schemas/Then",
+            "description": "What it does then."
+          },
+          "when": {
+            "$ref": "#/components/schemas/When2",
+            "description": "What it waits for."
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "type": "object"
+      },
+      "KindRuleAsked": {
+        "additionalProperties": false,
+        "description": "A sentence as programs read it.",
+        "properties": {
+          "then": {
+            "$ref": "#/components/schemas/Then",
+            "description": "What it does then."
+          },
+          "when": {
+            "$ref": "#/components/schemas/WhenAsked",
+            "description": "What it waits for."
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "type": "object"
+      },
+      "KindSet": {
+        "description": "A ready-made set of kinds.",
+        "properties": {
+          "icon": {
+            "description": "Its sign.",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "The names of its kinds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What people read, and what a program names it by.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "icon",
+          "kinds"
+        ],
+        "type": "object"
+      },
+      "KindShown": {
+        "description": "One kind of pages.",
+        "properties": {
+          "at": {
+            "description": "Where its card stands on the map, from the left and from the top. Without it the app finds a place.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "begins": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where the text stands with which a new page begins. It is a page like any other, and may not be there yet."
+          },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its colour."
+          },
+          "does": {
+            "description": "What it does.",
+            "items": {
+              "$ref": "#/components/schemas/KindDoes"
+            },
+            "type": "array"
+          },
+          "from": {
+            "$ref": "#/components/schemas/KindFrom",
+            "description": "Where it comes from."
+          },
+          "has": {
+            "description": "What each page of it has.",
+            "items": {
+              "$ref": "#/components/schemas/KindProperty"
+            },
+            "type": "array"
+          },
+          "icon": {
+            "description": "Its sign, by the names that a page uses.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its page, such as `types/variety`."
+          },
+          "name": {
+            "description": "What people call one page of it. It is empty as long as nobody gave a name.",
+            "type": "string"
+          },
+          "pages": {
+            "description": "How many pages it has, wherever they stand.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "description": "The places whose pages have this kind without saying so themselves.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "description": "Why what it has and does cannot be read. Then `has` and `does` hold only what comes with Factkeep.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of what it has and does. Give it as `saw` with a change."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of that page. A kind with Factkeep that nobody changed has none, and its page can be opened all the\nsame."
+          },
+          "works": {
+            "description": "The agents and mandates that work with it.",
+            "items": {
+              "$ref": "#/components/schemas/KindWorks"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "from",
+          "has",
+          "does",
+          "works",
+          "pages",
+          "places",
+          "begins"
+        ],
+        "type": "object"
+      },
+      "KindWorks": {
+        "description": "An agent or a mandate that works with a kind.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its page."
+          },
+          "mandate": {
+            "description": "Whether it is a mandate and no agent.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
       "Layout": {
         "description": "How a view is drawn.",
         "oneOf": [
@@ -8784,6 +9796,31 @@
             "type": "string"
           }
         ]
+      },
+      "LeadingPage": {
+        "description": "A page that leads to another one.",
+        "properties": {
+          "icon": {
+            "description": "Its sign.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands."
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
       },
       "LeadsTo": {
         "anyOf": [
@@ -8871,6 +9908,44 @@
             "type": "string"
           }
         ]
+      },
+      "LedHere": {
+        "description": "Pages that lead to this one by a property of their kind.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The kind of these pages."
+          },
+          "name": {
+            "description": "What people call them, such as \"Varieties\".",
+            "type": "string"
+          },
+          "pages": {
+            "description": "The first pages, by their titles.",
+            "items": {
+              "$ref": "#/components/schemas/LeadingPage"
+            },
+            "type": "array"
+          },
+          "property": {
+            "description": "The property that leads here.",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "property",
+          "pages",
+          "total"
+        ],
+        "type": "object"
       },
       "LeftFactNamed": {
         "description": "Something about pages, with what people call these, how they look, and what changed.",
@@ -9556,6 +10631,32 @@
           "you",
           "secret"
         ],
+        "type": "object"
+      },
+      "MakeKind": {
+        "additionalProperties": false,
+        "description": "Makes a kind. Without a name and without a sentence it is empty. Needs `work`.",
+        "properties": {
+          "like": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A kind whose things and sentences it begins with."
+          },
+          "name": {
+            "description": "What people call one page of it.",
+            "type": "string"
+          },
+          "say": {
+            "description": "The kind in a sentence, such as \"A customer has an address and a next visit.\" It gives the name, what the kind has\nand what it does.",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "MakeWork": {
@@ -12033,6 +13134,55 @@
         ],
         "type": "object"
       },
+      "PageKind": {
+        "additionalProperties": false,
+        "description": "What a kind says beside its properties. It is a part of [`Collection`](crate::Collection).",
+        "properties": {
+          "at": {
+            "description": "Where its card stands on the map, from the left and from the top. Without it the app finds a place.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "does": {
+            "description": "What it does, in the order that people see.",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "type": "array"
+          },
+          "set": {
+            "description": "The ready-made set that it came with.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "works": {
+            "description": "The agents and mandates that work with it. It gives them no right.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "PageLine": {
         "description": "A page as a list says it.",
         "properties": {
@@ -12100,6 +13250,13 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "whole": {
+            "description": "What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12476,6 +13633,28 @@
           },
           "key": {
             "$ref": "#/components/schemas/Key"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindOfPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which kind of page it is."
+          },
+          "kind_unknown": {
+            "description": "Whether nobody can say yet what kind it is and which pages lead here, because the lists are being prepared.",
+            "type": "boolean"
+          },
+          "led_here": {
+            "description": "The pages that lead here by a property of their kind.",
+            "items": {
+              "$ref": "#/components/schemas/LedHere"
+            },
+            "type": "array"
           },
           "links": {
             "additionalProperties": {
@@ -13611,8 +14790,30 @@
             "description": "Whether the pages of its folder choose from the same few values.",
             "type": "boolean"
           },
+          "fits": {
+            "description": "What fits, in a sentence, if this value does not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindProperty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What somebody said about it: its kind of values, its choices, its limits, and whether it is needed."
+          },
           "held": {
             "$ref": "#/components/schemas/PropertyValue"
+          },
+          "missing": {
+            "description": "Whether the kind of the page has it and the page does not.",
+            "type": "boolean"
           },
           "name": {
             "description": "The word that the page has for it.",
@@ -13771,6 +14972,23 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "PutBackSet": {
+        "additionalProperties": false,
+        "description": "Puts kinds that came with a set into the trash. One that somebody changed since, or that has pages, stays.",
+        "properties": {
+          "made": {
+            "description": "The `made` of the answer.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "made"
+        ],
         "type": "object"
       },
       "Queried": {
@@ -14621,6 +15839,13 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "whole": {
+            "description": "What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -15891,6 +17116,41 @@
         ],
         "type": "object"
       },
+      "Sentence": {
+        "additionalProperties": false,
+        "description": "One thing that a kind does, in the words of a person.",
+        "properties": {
+          "id": {
+            "description": "Never changes, and is never used again in this kind.",
+            "type": "string"
+          },
+          "on": {
+            "description": "Whether it is switched on.",
+            "type": "boolean"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindRule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What programs do for it. Without it, the sentence is only a note. It counts only in a version that a person\napproved."
+          },
+          "words": {
+            "description": "What a person wrote.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "words",
+          "on"
+        ],
+        "type": "object"
+      },
       "SetLook": {
         "additionalProperties": false,
         "description": "Gives a page another sign, colour and cover. Every other byte of it stays.",
@@ -16844,6 +18104,24 @@
         "required": [
           "key",
           "version",
+          "why"
+        ],
+        "type": "object"
+      },
+      "StaysKind": {
+        "description": "A kind that stays.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The kind."
+          },
+          "why": {
+            "description": "Why, in words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
           "why"
         ],
         "type": "object"
@@ -18135,6 +19413,20 @@
         ],
         "type": "object"
       },
+      "TakeSet": {
+        "additionalProperties": false,
+        "description": "Takes a ready-made set: each of its kinds that is not there yet. Needs `work`.",
+        "properties": {
+          "name": {
+            "description": "The name of the set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "TakenBack": {
         "description": "One fact whose accepted version is taken back.",
         "properties": {
@@ -18717,6 +20009,73 @@
           "del"
         ],
         "type": "object"
+      },
+      "Then": {
+        "description": "What the rule of a kind does.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Makes a task on that page.",
+            "properties": {
+              "task": {
+                "additionalProperties": false,
+                "properties": {
+                  "for": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Whom"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Who does it. Without anybody, it is open to all."
+                  },
+                  "words": {
+                    "description": "What is to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "words"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "task"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Tells someone in Today.",
+            "properties": {
+              "tell": {
+                "additionalProperties": false,
+                "properties": {
+                  "for": {
+                    "$ref": "#/components/schemas/Whom",
+                    "description": "Whom."
+                  },
+                  "words": {
+                    "description": "What.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "words",
+                  "for"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "tell"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Thing": {
         "description": "A page, a value or a mandate, or a task, an agent or a person that made or approved one.",
@@ -20422,6 +21781,24 @@
         ],
         "type": "object"
       },
+      "Unfit": {
+        "description": "A value that does not fit. The refusal `does_not_fit` names each in `values`, with the `key` of its page, and then\nnothing is written. A save that kept the text names them in `not_taken`.",
+        "properties": {
+          "fits": {
+            "description": "What fits, in a sentence for people, such as \"Germination goes from 0 to 100\".",
+            "type": "string"
+          },
+          "name": {
+            "description": "The word in the page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fits"
+        ],
+        "type": "object"
+      },
       "Unreadable": {
         "description": "A fact that is in the store but cannot be read.",
         "properties": {
@@ -21185,6 +22562,246 @@
           }
         ]
       },
+      "When2": {
+        "description": "What the rule of a kind waits for.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A value becomes like this and was not before.",
+            "properties": {
+              "becomes": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  },
+                  "test": {
+                    "$ref": "#/components/schemas/Test",
+                    "description": "What must hold."
+                  },
+                  "value": {
+                    "description": "What it is compared with, if the test needs something.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "test"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "becomes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The value is another one.",
+            "properties": {
+              "changes": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "So many days before the day in this property.",
+            "properties": {
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "description": "How many days. 0 is the day itself.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "days"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "before"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "approved",
+            "description": "A person approves a page of this kind.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Nobody wrote in a page of this kind for so many days.",
+            "properties": {
+              "quiet": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "description": "How many days.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "quiet"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "WhenAsked": {
+        "description": "What the rule of a kind waits for.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A value becomes like this and was not before.",
+            "properties": {
+              "becomes": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  },
+                  "test": {
+                    "$ref": "#/components/schemas/Test",
+                    "description": "What must hold."
+                  },
+                  "value": {
+                    "description": "What it is compared with, if the test needs something.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "test"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "becomes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The value is another one.",
+            "properties": {
+              "changes": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "So many days before the day in this property.",
+            "properties": {
+              "before": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "description": "How many days. 0 is the day itself.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "property": {
+                    "description": "The id of the property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "days"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "before"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "approved",
+            "description": "A person approves a page of this kind.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Nobody wrote in a page of this kind for so many days.",
+            "properties": {
+              "quiet": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "description": "How many days.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "quiet"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Which": {
         "description": "Which items a listing names.",
         "oneOf": [
@@ -21240,6 +22857,37 @@
           "chosen"
         ],
         "type": "object"
+      },
+      "Whom": {
+        "description": "Someone whom a rule names.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Whoever stands in the property with this id.",
+            "properties": {
+              "property": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "property"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "This person or agent.",
+            "properties": {
+              "is": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "is"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "WithdrawTry": {
         "additionalProperties": false,
@@ -22829,8 +24477,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "old_client",
               "old_server",
@@ -24087,6 +25736,711 @@
         },
         "summary": "Ends a key of the space, but not your own.",
         "x-role": "manage"
+      }
+    },
+    "/v1/do/kind.change": {
+      "post": {
+        "operationId": "kind_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidChangedKind"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `moved`, `unreadable`.",
+            "x-codes": [
+              "conflict",
+              "moved",
+              "unreadable"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Changes what a kind of pages does and who works with it.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/kind.make": {
+      "post": {
+        "operationId": "kind_make",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidChangedKind"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `moved`, `unreadable`.",
+            "x-codes": [
+              "conflict",
+              "moved",
+              "unreadable"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Makes a kind of pages: an empty one, or one from its name, from a sentence or like another one.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/kind.put_back": {
+      "post": {
+        "operationId": "kind_put_back",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidPutSetBack"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Puts the kinds of a set into the trash that nobody changed or used.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/kind.take_set": {
+      "post": {
+        "operationId": "kind_take_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidTookSet"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `moved`, `unreadable`.",
+            "x-codes": [
+              "conflict",
+              "moved",
+              "unreadable"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Makes the kinds of a ready-made set that are not there yet.",
+        "x-role": "work"
       }
     },
     "/v1/do/login.agent": {
@@ -25803,6 +28157,189 @@
         "x-role": "manage"
       }
     },
+    "/v1/do/page.begin": {
+      "post": {
+        "operationId": "page_begin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidPageAt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Begins a page with the text and the sign of its kind.",
+        "x-role": "work"
+      }
+    },
     "/v1/do/page.comment": {
       "post": {
         "operationId": "page_comment",
@@ -25835,8 +28372,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -26017,8 +28555,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -26199,8 +28738,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -26381,8 +28921,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -26563,8 +29104,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -26898,8 +29440,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -27080,8 +29623,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -27415,8 +29959,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -27597,8 +30142,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -27779,8 +30325,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -28139,8 +30686,9 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
             "x-codes": [
+              "does_not_fit",
               "invalid",
               "no_room",
               "no_text",
@@ -34453,6 +37001,141 @@
         },
         "summary": "Lists the keys of the space.",
         "x-role": "manage"
+      }
+    },
+    "/v1/kinds": {
+      "get": {
+        "operationId": "kinds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KindList"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the kinds of pages, with what each has and does, and the ready-made sets.",
+        "x-role": "read"
       }
     },
     "/v1/left": {

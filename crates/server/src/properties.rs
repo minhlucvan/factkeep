@@ -20,9 +20,11 @@ use serde_json::{Number, json};
 
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
-use crate::editor::{TRIES, history, write};
+use crate::editor::{TRIES, history};
 use crate::index::Line;
 use crate::keys::random;
+use crate::kinds::changing::with_page;
+use crate::kinds::{Kinds, no_kind};
 use crate::listing::look;
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -261,8 +263,15 @@ pub(crate) fn store(
     caller: &Caller,
     place: Option<&Key>,
     saw: Option<Version>,
-    mut now: Collection,
+    now: Collection,
 ) -> Result<Option<(Version, Collection)>, Refused> {
+    let (artifact, now) = as_page(place, now)?;
+    let written = with_page(caller, place, saw, artifact)?;
+    Ok(written.map(|written| (written, now)))
+}
+
+/// The collection in the format of now, as it is written.
+pub(crate) fn as_page(place: Option<&Key>, mut now: Collection) -> Result<(Artifact, Collection), Refused> {
     let mut ids = Ids::new()?;
     now.describe(|| ids.next());
     let has_no_name = |view: &SavedView| view.name.trim().is_empty() || view.name.chars().count() > MOST_NAME;
@@ -286,8 +295,7 @@ pub(crate) fn store(
     let title = format!("The views of {}", place.map_or("the space", Key::as_str));
     let body = Body::Json(json!(now));
     let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
-    let written = write(caller, &views_of(place), saw, &artifact)?;
-    Ok(written.map(|written| (written, now)))
+    Ok((artifact, now))
 }
 
 /// Changes the collection, or tries it, and says how many values fit before and after.
@@ -333,6 +341,28 @@ fn changed(
     kept: &Kept,
 ) -> Result<Option<ChangedCollection>, Refused> {
     let mut ids = Ids::new()?;
+    let kind = place.as_ref().filter(|place| is_type(place));
+    // Most places have nothing to do with kinds.
+    let needs = kind.is_some() || kept.now.gives.is_some();
+    let kinds = needs.then(|| Kinds::all(caller)).transpose()?;
+    let kinds = kinds.as_ref();
+    if let Some(kind) =
+        kind.filter(|kind| !is_standard(kind) && kinds.is_none_or(|all| all.line(kind).is_none()))
+    {
+        return Err(no_kind(kind));
+    }
+    let of_kind = kind.zip(kinds).map(|(kind, kinds)| kinds.pages(kind));
+    let stored = kept;
+    let kept = &Kept {
+        now: Collection {
+            properties: kinds.map_or_else(
+                || kept.now.properties.clone(),
+                |kinds| kinds.of_kind(kind, &kept.now.properties),
+            ),
+            ..kept.now.clone()
+        },
+        ..Kept::default()
+    };
     let (after, before_fit, after_fit) = look(caller, |pages| {
         if let CollectionChange::Put { page, after } = what {
             let pages = placed(pages, place.as_ref(), &kept.now.pages, page, after.as_ref())?;
@@ -352,7 +382,27 @@ fn changed(
             let gives = kind.as_ref().map(|kind| known_kind(pages, kind).map(GivenType::Type)).transpose()?;
             return Ok((Collection { gives, ..kept.now.clone() }, None, None));
         }
-        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+        if let Some(kinds) = kinds.filter(|_| kind.is_none()) {
+            let all = kinds.of_place(place.as_ref(), &kept.now.properties);
+            if let CollectionChange::Views(views) = what {
+                // A view of a place can ask for what the kind of its pages has.
+                let mut after = Collection { properties: all, ..kept.now.clone() };
+                with_views(&mut after, views)?;
+                return Ok((Collection { properties: kept.now.properties.clone(), ..after }, None, None));
+            }
+            let is_named = |one: &&Property| what.property() == Some(&one.id);
+            let own = || kept.now.properties.iter().any(|one| is_named(&one));
+            if let Some(one) = all.iter().find(is_named).filter(|_| !own()) {
+                let gives = kinds.given(place.as_ref()).map(|kind| format!(" `{kind}`")).unwrap_or_default();
+                let help =
+                    format!("{} belongs to the kind of these pages{gives}: change it there", one.called());
+                return Err(Refused::invalid(help));
+            }
+        }
+        let below = |key: &Key| match &of_kind {
+            Some(pages) => pages.contains(key),
+            None => place.as_ref().is_none_or(|place| key != place && key.is_within(place)),
+        };
         let rows: Vec<PageRow<'_>> =
             pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
         let seen_before = seen(&rows, &kept.now.properties);
@@ -373,15 +423,25 @@ fn changed(
         let [was, is] = [was, is].map(|one| one.map(|one| counted(&rows, one)));
         Ok((after, was, is))
     })??;
+    if let Some((kind, kinds)) = kind.zip(kinds) {
+        let is_other = |one: &&Property| kinds.is_locked(kind, &one.id) && !after.properties.contains(one);
+        if let Some(one) = kept.now.properties.iter().find(is_other) {
+            let help = format!(
+                "Factkeep itself needs {}, so it stays as it is. You can add other things",
+                one.called()
+            );
+            return Err(Refused::invalid(help));
+        }
+    }
     let mut answer = ChangedCollection {
-        saw: kept.saw,
+        saw: stored.saw,
         tried: *is_try,
         before: before_fit,
         after: after_fit,
         collection: None,
     };
     if !is_try && after != kept.now {
-        let Some((written, now)) = store(caller, place.as_ref(), kept.saw, after)? else { return Ok(None) };
+        let Some((written, now)) = store(caller, place.as_ref(), stored.saw, after)? else { return Ok(None) };
         answer.saw = Some(written);
         answer.collection = Some(without_order(&now));
     }

@@ -192,6 +192,28 @@ pub enum FrameChange {
     Locked(bool),
 }
 
+impl CollectionChange {
+    /// The property that it is about, if there is one already.
+    #[must_use]
+    pub fn property(&self) -> Option<&String> {
+        match self {
+            Self::Rename { property, .. }
+            | Self::Word { property, .. }
+            | Self::Type { property, .. }
+            | Self::Choice { property, .. }
+            | Self::AddChoice { property, .. }
+            | Self::RemoveChoice { property, .. }
+            | Self::Choices { property, .. }
+            | Self::Needed { property, .. }
+            | Self::Limits { property, .. }
+            | Self::LeadsTo { property, .. }
+            | Self::Remove { property }
+            | Self::BringBack { property } => Some(property),
+            Self::Put { .. } | Self::Page(_) | Self::Add { .. } | Self::Gives { .. } | Self::Views(_) => None,
+        }
+    }
+}
+
 impl FrameChange {
     /// Sets it, and leaves the others.
     pub fn set(self, frame: &mut Frame) {

@@ -37,6 +37,8 @@ The rule gets the fields before and after a write, the properties of the kind, a
 - **The change of a kind refuses nothing** and says how many values do not fit any more.
 - **Agents** cannot change what pages say through a kind: they may add a thing, a choice, a limit and a sentence. The rest is for people.
 
+**A refused value costs no text.** `page.save` and the save of the app write the page with the value of before, and name what was not taken in `not_taken`. A hand-in, `page.set` and `page.save` with `edits` are refused as a whole, because whoever sends them still has all of it.
+
 The refusal has the code `does_not_fit` and in `values` one sentence for each, such as "Germination goes from 0 to 100".
 
 ## 4. Addresses
@@ -49,7 +51,7 @@ The refusal has the code `does_not_fit` and in `values` one sentence for each, s
 | `POST /v1/do/collection.change` in `types/variety` | `work` | What it has. New: `add`, `bring_back`, `needed`, `limits`, `choices`, `leads_to`. In a folder: `gives` |
 | `POST /v1/do/kind.take_set`, `kind.put_back` | `work` | A ready-made set, and one step back |
 | `POST /v1/do/page.begin` | `work` | A page of a kind with its text, its sign and its word |
-| `GET /v1/rows` with `kind` | `read` | Only pages of this kind. Without `in`, wherever they stand |
+| `GET /v1/rows` with `in=types/variety` | `read` | The pages of this kind, wherever they stand, in the views of the kind |
 
 A page is renamed, thrown away and brought back as every page. For the five of Factkeep that is refused.
 
@@ -59,7 +61,7 @@ A page is renamed, thrown away and brought back as every page. For the five of F
 | --- | --- |
 | `kind` | Which one, or nothing |
 | `led_here` | The pages that lead to it, for each kind and property |
-| `properties.list[]` | Also what the kind has and the page has not, with `held: null` and `missing: true`. New in each line: `type`, `choices`, `min`, `max`, `to`, `needed`, `locked`, and `fits` with a sentence if the value does not |
+| `properties.list[]` | Also what the kind has and the page has not, with `held: null` and `missing: true`. New in each line: `has` with `id`, `type`, `choices`, `min`, `max`, `to`, `needed` and `locked`, and `fits` with a sentence if the value does not. What Factkeep needs of a task or a mandate does not stand in the text, so it is not told as missing |
 
 ## 5. What a reader may not see
 

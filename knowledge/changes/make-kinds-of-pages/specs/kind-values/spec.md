@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A value that does not fit is not taken
-A new or changed value of a page of a kind MUST be refused if the kind does not allow it, and nothing of that write SHALL be stored. The refusal SHALL say in words what fits.
+A new or changed value of a page of a kind MUST NOT be stored if the kind does not allow it, and the answer SHALL say in words what fits. If the value came alone or in a hand-in, nothing of that write SHALL be stored. If it came with the text of a page that is saved, the text SHALL be saved with the value of before.
 
 #### Scenario: A number that is too large
 - **GIVEN** a kind whose Germination goes from 0 to 100
@@ -17,6 +17,10 @@ A new or changed value of a page of a kind MUST be refused if the kind does not 
 #### Scenario: Something needed is taken away
 - **WHEN** someone empties a value that is needed
 - **THEN** it is refused. A new page without it is taken, and says that it is needed
+
+#### Scenario: A bad value costs no text
+- **WHEN** a person or an agent saves a page with new words and a value that does not fit
+- **THEN** the words are saved, the value of before stands there, and the answer names the value that was not taken and what fits. If the value was the only change, the save is refused
 
 ### Requirement: The rule is the same at every way in
 The app, HTTP, MCP, the command line, a hand-in of an agent and a folder that is followed MUST ask the same rule.

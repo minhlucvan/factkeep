@@ -57,11 +57,11 @@ pub(crate) async fn save(
                 return Err(Refused::invalid(help));
             }
         };
-        let Saved { record, written, joined, .. } =
+        let Saved { record, written, joined, not_taken, .. } =
             editor::saved(caller, &key, saw, title.as_deref(), &now_there)?;
         let locked = told_locked(caller, record.now(), written)?;
         let page = PageAt { id: record.id, key: record.key, version: record.version };
-        Ok(SavedPage { page, written, joined, locked })
+        Ok(SavedPage { page, written, joined, locked, not_taken })
     })
     .await
 }
@@ -85,7 +85,7 @@ fn edit(
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
     let written = version != saw;
     let locked = told_locked(caller, &key, written)?;
-    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked })
+    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked, not_taken: Vec::new() })
 }
 
 /// Who locked a page that an agent wrote. A person sees it in the app before they write.

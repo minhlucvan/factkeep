@@ -44,6 +44,7 @@ mod tips;
 mod triggers;
 mod trying;
 mod types;
+mod value_story;
 mod walls;
 
 pub use artifact::{
@@ -86,7 +87,8 @@ pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
 pub use page_kinds::{
-    Fixed, Standard, counting, is_standard, kind_by_place, standard, with_standard, word_for,
+    Fixed, Standard, beyond_an_agent, counting, is_standard, kind_by_place, standard, standard_page_problem,
+    with_standard, word_for,
 };
 pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
@@ -126,4 +128,5 @@ pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
+pub use value_story::{Began, value_story};
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

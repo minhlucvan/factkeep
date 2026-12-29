@@ -36,6 +36,25 @@ a_join_that_does_not_fit_changes_neither_side: joined: ["notes/krim.md"], waits:
 `cargo test -p factkeep-core --lib kind_`, with a reader that finds nothing: 4 of 5 for the sentences failed with
 `called Option::unwrap() on a None value`. The test of the ready-made sets was green from the start, because they are data.
 
+`cargo test -p factkeep --test server -- parts:: kinds::`, before a save kept the text and before the answer had its words:
+
+```text
+a_person_and_an_agent_keep_their_text: status 400, {"code": "does_not_fit", …}
+every_way_over_the_server_says_the_same: the answer `does_not_fit` is not described
+```
+
+The whole suite of the server then found four mistakes of this change that its own tests had not seen:
+
+```text
+every_read_has_a_mark_and_refuses_what_it_does_not_know: `GET /v1/kinds?colour=red` was answered
+fewer_searches_of_agents_work_at_once_than_there_are_cores: opening a page waited 2.06 s for lists that were behind
+a_change_of_the_lines_needs_a_new_format: a line of the index has `whole`, and `held.json` did not know it
+several_pages_of_a_kind_have_a_name: left: "Nhà cung cấps", right: "Nhà cung cấp"
+```
+
+Two older tests took format 3 of a collection for that of a newer program. This change makes 3 a known one, so they name 4
+now. What they ask is the same.
+
 ## Green
 
 - `cargo test -p factkeep-core --lib fitting`: 4 passed
@@ -45,8 +64,13 @@ a_join_that_does_not_fit_changes_neither_side: joined: ["notes/krim.md"], waits:
 - `cargo test -p factkeep-team --test kinds`: 6 passed, 3 ignored (a vault)
 - `cargo test -p factkeep-team -p factkeep-app`: all passed, and those over a vault are ignored as always
 - `cargo clippy` over core, app, team, sync and review with `--all-targets`: no warning
+- `cargo test -p factkeep-server --lib`: 136 passed, 1 ignored (it writes `docs/openapi.json`)
+- `cargo test -p factkeep --test server`: 650 passed, 170 ignored (they need a browser)
+- `cargo test -p factkeep` for the program, the command line, the documents, MCP and review: 20, 46, 15, 52 and 7 passed
+- A closed page: `a_closed_page_is_known_to_nobody_who_may_not_see_it` was red with a filter that hides nothing
+  (`left: ["closed/plan", "notes/may", "teas/ash"]`), and is green
 
 ## Not run
 
 - A dry round of a folder does not foresee this refusal yet
-- The server and `cargo xtask verify`
+- The walks with a browser and `cargo xtask verify`

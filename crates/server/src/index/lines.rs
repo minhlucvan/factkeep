@@ -158,6 +158,20 @@ impl Known {
         }
     }
 
+    /// The same without what this reader may not see. For them it is as if that were not there, so a link to it leads
+    /// nowhere, and nothing counts it.
+    pub(crate) fn seen(self: Arc<Self>, may_see: impl Fn(&Key) -> bool) -> Arc<Self> {
+        if self.pages.keys().chain(self.trash.keys()).chain(self.unreadable.keys()).all(&may_see) {
+            return self;
+        }
+        let mut known = Self::default();
+        let lines = self.pages.iter().chain(&self.trash).filter(|(key, _)| may_see(key));
+        lines.for_each(|(key, line)| known.put(key.clone(), line.clone()));
+        let unreadable = self.unreadable.iter().filter(|(key, _)| may_see(key));
+        known.stand(self.upto, unreadable.map(|(key, problem)| (key.clone(), problem.clone())).collect());
+        Arc::new(known)
+    }
+
     /// Where a link leads that stands on the page with these names, the first of them that lead anywhere.
     pub(crate) fn leads(&self, link: &Link, froms: &[Names]) -> Leads<'_> {
         let mut all = froms.iter().map(|from| self.leads_from(link, from));

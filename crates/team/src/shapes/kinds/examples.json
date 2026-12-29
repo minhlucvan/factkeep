@@ -87,8 +87,8 @@
      "pages": [{"key": "varieties/deer-tongue", "title": "Deer Tongue", "icon": "leaf"}], "total": 1}
   ],
   "the refusal does_not_fit": {
-    "code": "does_not_fit", "message": "Germination goes from 0 to 100. Nothing is written",
-    "values": [{"name": "germination", "fits": "Germination goes from 0 to 100"}]
+    "code": "does_not_fit", "message": "Germination goes from 0 to 100 (`varieties/krim`). Nothing was written: change this, and try again",
+    "values": [{"key": "varieties/krim", "name": "germination", "fits": "Germination goes from 0 to 100"}]
   },
   "GET /v1/page/value": [
     {

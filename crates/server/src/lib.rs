@@ -24,6 +24,7 @@ mod index;
 mod join;
 mod kept;
 mod keys;
+mod kinds;
 mod line;
 mod listing;
 mod load;

@@ -3,7 +3,8 @@
 //! Nothing of this stands in a space until somebody changes it there. So a space from before opens as it was.
 
 use factkeep_contract::{
-    Choice, Color, FieldKind, Key, Mandate, PageKind, Pointer, Property, Sentence, type_at,
+    Artifact, Choice, Collection, Color, FieldKind, Key, KindRule, Mandate, Pointer, Property, Sentence,
+    Then, When, Whom, type_at,
 };
 
 use crate::hints::OF_VAULT;
@@ -27,7 +28,7 @@ pub struct Standard {
     pub has: Vec<Property>,
     /// Those of its properties that Factkeep itself needs, by their ids.
     pub locked: &'static [&'static str],
-    /// What it does. Factkeep itself does the ones without a switch.
+    /// What it does. Factkeep itself does these, so each must be true: a comment beside it names the test that shows it.
     pub does: Vec<Fixed>,
 }
 
@@ -79,7 +80,8 @@ pub fn standard() -> Vec<Standard> {
             &["task_who", "task_until", "task_state", "task_page"][..],
             vec![
                 fixed("today", "Stands in Today of the person in Who"),
-                fixed("agent", "An agent in Who begins to work on it"),
+                // the_tasks_are_read
+                fixed("agent", "An agent in Who finds it among its work"),
             ],
         ),
         (
@@ -106,20 +108,23 @@ pub fn standard() -> Vec<Standard> {
             ],
             &[],
             vec![
-                fixed("yes", "Counts only after a yes"),
+                // an_agent_cannot_approve_with_a_tool
+                fixed("yes", "Only a person can say yes to it"),
                 fixed("stale", "Pages that rest on it are out of date when it changes"),
             ],
         ),
         (
             "policy",
             ("Policy", "policy", Color::Green),
-            "What we want. Agents get these with their work.",
+            "What we want. Agents find these among the rules of a place.",
             "## What we want, in one sentence\n",
             Vec::new(),
             &[],
             vec![
-                fixed("given", "Agents get it with their work"),
-                fixed("people", "Only a person can change it"),
+                // the test of the rules in crates/cli/tests/server/map.rs
+                fixed("given", "Agents find it among the rules of a place"),
+                // the_approved_policy_holds_while_a_newer_one_waits
+                fixed("people", "A change holds only after a person says yes"),
             ],
         ),
         (
@@ -135,6 +140,7 @@ pub fn standard() -> Vec<Standard> {
             &["mandate_who", "mandate_where", "mandate_limit"],
             vec![
                 fixed("yes", "Says yes in the place of a person, as far as it goes"),
+                // a_mandate_stops_when_who_gave_it_may_no_longer_approve
                 fixed("stops", "Stops when who gave it may no longer say yes"),
             ],
         ),
@@ -149,6 +155,24 @@ pub fn standard() -> Vec<Standard> {
 #[must_use]
 pub fn is_standard(key: &Key) -> bool {
     standard().iter().any(|one| one.key == *key)
+}
+
+/// Why the page of a kind with Factkeep cannot be written like this, or nothing. `from` is where it stood before.
+#[must_use]
+pub fn standard_page_problem(key: &Key, from: Option<&Key>, page: Option<&Artifact>) -> Option<String> {
+    let is_moved = from.is_some_and(is_standard);
+    let key = from.filter(|_| is_moved).unwrap_or(key);
+    let standard = standard().into_iter().find(|one| one.key == *key)?;
+    let name = standard.name;
+    let help = "Factkeep itself needs it. You can write in its page, and add things to it";
+    if is_moved {
+        return Some(format!("the kind {name} stays where it is: {help}"));
+    }
+    let page = page?;
+    if page.trashed {
+        return Some(format!("the kind {name} cannot be thrown away: {help}"));
+    }
+    (page.title != name).then(|| format!("the kind {name} keeps its name: {help}"))
 }
 
 /// The kind that a page has because of where it stands, whatever it says itself.
@@ -179,14 +203,75 @@ pub fn with_standard(standard: &Standard, stored: &[Property]) -> Vec<Property> 
 }
 
 /// The sentences of a kind that count: they are on, and exactly the same as a person approved. So a change of a sentence
-/// stops it until the next yes, and nobody can switch one on by writing it.
+/// stops it until the next yes, and so does a change of a property that it names. Nobody can switch one on by writing it.
+///
+/// Give both with the things that come with Factkeep: see [`with_standard`].
 #[must_use]
-pub fn counting<'a>(now: &'a PageKind, approved: Option<&PageKind>) -> Vec<&'a Sentence> {
-    let is_same = |one: &Sentence, other: &Sentence| one.id == other.id && one.rule == other.rule;
+pub fn counting<'a>(now: &'a Collection, approved: Option<&Collection>) -> Vec<&'a Sentence> {
+    let is_same = |one: &Sentence, other: &Sentence| (&one.id, &one.words) == (&other.id, &other.words);
     let is_approved = |one: &&Sentence| {
-        one.rule.is_some() && approved.is_some_and(|then| then.does.iter().any(|other| is_same(one, other)))
+        let Some((rule, then)) = one.rule.as_ref().zip(approved) else { return false };
+        then.kind.does.iter().any(|other| is_same(one, other) && other.rule.as_ref() == Some(rule))
+            && named_in(rule).all(|id| means_the_same(id, &now.properties, &then.properties))
     };
-    now.does.iter().filter(|one| one.on).filter(is_approved).collect()
+    now.kind.does.iter().filter(|one| one.on).filter(is_approved).collect()
+}
+
+/// The properties that a rule names, by their ids.
+fn named_in(rule: &KindRule) -> impl Iterator<Item = &str> {
+    let waits = match &rule.when {
+        When::Becomes { property, .. } | When::Changes { property } | When::Before { property, .. } => {
+            Some(property)
+        }
+        When::Approved | When::Quiet { .. } => None,
+    };
+    let whom = match &rule.then {
+        Then::Task { whom, .. } => whom.as_ref(),
+        Then::Tell { whom, .. } => Some(whom),
+    };
+    let whom = whom.and_then(|whom| match whom {
+        Whom::Property(id) => Some(id),
+        Whom::Is(_) => None,
+    });
+    waits.into_iter().chain(whom).map(String::as_str)
+}
+
+/// Whether a property is read as it was when a person said yes to a rule that names it. What people call it does not
+/// matter, nor do more choices.
+fn means_the_same(id: &str, now: &[Property], then: &[Property]) -> bool {
+    let find = |all: &[Property]| all.iter().find(|one| one.id == id && !one.removed).cloned();
+    let Some((now, then)) = find(now).zip(find(then)) else { return false };
+    (&now.field, &now.was, now.kind) == (&then.field, &then.was, then.kind)
+        && then.choices.iter().all(|choice| now.choices.contains(choice))
+}
+
+/// What an agent would change about a kind that only a person changes, in words. An agent can add a thing, a choice, a limit
+/// where there is none, a sentence, and the rule of a sentence, which waits for a yes.
+#[must_use]
+pub fn beyond_an_agent(before: &Collection, after: &Collection) -> Option<String> {
+    for was in &before.properties {
+        let Some(is) = after.properties.iter().find(|one| one.id == was.id) else {
+            return Some(format!("takes {} away", was.called()));
+        };
+        let choices_stay = was.choices.iter().all(|one| is.choices.contains(one));
+        let has_limits = was.min.is_some() || was.max.is_some();
+        let same = Property { choices: was.choices.clone(), ..is.clone() };
+        let same = if has_limits { same } else { Property { min: None, max: None, ..same } };
+        if !choices_stay || same != *was {
+            return Some(format!("changes {}", was.called()));
+        }
+    }
+    for was in &before.kind.does {
+        let is = after.kind.does.iter().find(|one| one.id == was.id);
+        if is.is_none_or(|is| (&is.words, is.on) != (&was.words, was.on)) {
+            return Some(format!("changes the sentence \u{201c}{}\u{201d}", was.words));
+        }
+    }
+    if before.gives != after.gives {
+        return Some("changes which kind the pages have".into());
+    }
+    let said = |one: &Collection| (one.kind.works.clone(), one.kind.set.clone());
+    (said(before) != said(after)).then(|| "changes who works with it".into())
 }
 
 /// These words mean something in every page, so no property gets one of them.
@@ -214,7 +299,7 @@ pub fn word_for(name: &str, is_taken: impl Fn(&str) -> bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{Collection, KindRule, Then, When};
+    use factkeep_contract::{PageKind, Test};
 
     use super::*;
 
@@ -263,6 +348,50 @@ mod tests {
         }
     }
 
+    /// Scenario: page-kinds: An agent adds and changes nothing
+    #[test]
+    fn an_agent_adds_to_a_kind_and_changes_nothing() {
+        let sentence = |id: &str, on| Sentence { id: id.into(), words: "Ask".into(), on, rule: None };
+        let before = Collection {
+            properties: vec![Property {
+                choices: vec![Choice { id: "1".into(), word: "red".into(), ..Choice::default() }],
+                ..property("colour", "Colour", FieldKind::Choice)
+            }],
+            kind: PageKind { does: vec![sentence("a", true)], ..PageKind::default() },
+            ..Collection::default()
+        };
+        let with = |change: &dyn Fn(&mut Collection)| {
+            let mut after = before.clone();
+            change(&mut after);
+            beyond_an_agent(&before, &after)
+        };
+        let more = |all: &mut Collection| {
+            all.properties[0].choices.push(Choice {
+                id: "2".into(),
+                word: "blue".into(),
+                ..Choice::default()
+            });
+            all.properties[0].max = Some(3.into());
+            all.properties.push(property("size", "Size", FieldKind::Number));
+            all.kind.does.push(sentence("b", true));
+            all.kind.does[0].rule =
+                Some(KindRule { when: When::Approved, then: Then::Task { words: "Ask".into(), whom: None } });
+        };
+        assert_eq!(with(&more), None);
+        assert_eq!(with(&|all| all.properties.clear()).unwrap(), "takes Colour away");
+        for change in [
+            |all: &mut Collection| all.properties[0].field = "paint".into(),
+            |all: &mut Collection| all.properties[0].needed = true,
+            |all: &mut Collection| all.properties[0].removed = true,
+            |all: &mut Collection| all.properties[0].choices[0].word = "pink".into(),
+            |all: &mut Collection| all.kind.does[0].on = false,
+            |all: &mut Collection| all.kind.does.clear(),
+            |all: &mut Collection| all.kind.works.push(key("agents/stock")),
+        ] {
+            assert!(with(&change).is_some());
+        }
+    }
+
     /// Scenario: kind-actions: A rule that nobody approved
     #[test]
     fn only_what_a_person_approved_counts() {
@@ -270,9 +399,12 @@ mod tests {
             when: When::Quiet { days },
             then: Then::Task { words: "Ask".into(), whom: None },
         };
-        let one = |on, rule| PageKind {
-            does: vec![Sentence { id: "a".into(), words: "Ask".into(), on, rule }],
-            ..PageKind::default()
+        let one = |on, rule| Collection {
+            kind: PageKind {
+                does: vec![Sentence { id: "a".into(), words: "Ask".into(), on, rule }],
+                ..PageKind::default()
+            },
+            ..Collection::default()
         };
         let approved = one(true, Some(rule(30)));
         assert_eq!(counting(&approved, None).len(), 0);
@@ -284,6 +416,46 @@ mod tests {
         );
         assert_eq!(counting(&one(false, Some(rule(30))), Some(&approved)).len(), 0);
         assert_eq!(counting(&one(true, None), Some(&one(true, None))).len(), 0, "a note does nothing");
+        let mut reworded = approved.clone();
+        reworded.kind.does[0].words = "Tell nobody".into();
+        assert_eq!(counting(&reworded, Some(&approved)).len(), 0, "people read something else now");
+    }
+
+    /// Scenario: kind-actions: What a rule names changes
+    #[test]
+    fn a_rule_stops_if_what_it_names_means_something_else() {
+        let choice = |id: &str, word: &str| Choice { id: id.into(), word: word.into(), ..Choice::default() };
+        let state = Property {
+            choices: vec![choice("a", "low"), choice("b", "high")],
+            ..property("p-1", "How bad", FieldKind::Choice)
+        };
+        let when = When::Becomes { property: "p-1".into(), test: Test::Is, value: "high".into() };
+        let whom = Some(Whom::Property("p-2".into()));
+        let rule = KindRule { when, then: Then::Task { words: "Look".into(), whom } };
+        let does = vec![Sentence { id: "s".into(), words: "Look at it".into(), on: true, rule: Some(rule) }];
+        let approved = Collection {
+            properties: vec![
+                state,
+                property("p-2", "Owner", FieldKind::Who),
+                property("p-3", "On", FieldKind::Date),
+            ],
+            kind: PageKind { does, ..PageKind::default() },
+            ..Collection::default()
+        };
+        let after = |change: &dyn Fn(&mut Vec<Property>)| {
+            let mut now = approved.clone();
+            change(&mut now.properties);
+            counting(&now, Some(&approved)).len()
+        };
+        assert_eq!(after(&|_| {}), 1);
+        assert_eq!(after(&|all| all[0].name = Some("Damage".into())), 1, "only people read the name");
+        assert_eq!(after(&|all| all[0].choices.push(choice("c", "worse"))), 1);
+        assert_eq!(after(&|all| all[2].field = "day".into()), 1, "the rule does not name it");
+        assert_eq!(after(&|all| all[0].field = "place".into()), 0);
+        assert_eq!(after(&|all| all[0].kind = Some(FieldKind::Words)), 0);
+        assert_eq!(after(&|all| all[0].choices[1].word = "low".into()), 0);
+        assert_eq!(after(&|all| all[1].removed = true), 0);
+        assert_eq!(after(&|all| drop(all.remove(1))), 0);
     }
 
     #[test]

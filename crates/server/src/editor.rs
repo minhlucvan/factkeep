@@ -6,9 +6,11 @@ use axum::http::StatusCode;
 use factkeep_contract::{
     Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, is_today, views_of,
 };
-use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
+use factkeep_review::{
+    Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
+};
 use factkeep_team::Error;
-use factkeep_team::shapes::{LockedPage, Made, Push, Role};
+use factkeep_team::shapes::{KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -20,6 +22,7 @@ use crate::collection::{PropertyValue, on_page};
 use crate::faces::Collections;
 use crate::holds::{self, Holds};
 use crate::in_step::{self, PageRound};
+use crate::kinds;
 use crate::listing::{LeadsTo, is_listed, leads};
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -141,6 +144,15 @@ pub(crate) struct Shown {
     #[serde(skip_serializing_if = "Option::is_none")]
     locked: Option<LockedPage>,
     properties: Properties,
+    /// Which kind of page it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<KindOfPage>,
+    /// Whether nobody can say yet what kind it is and which pages lead here, because the lists are being prepared.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    kind_unknown: bool,
+    /// The pages that lead here by a property of their kind.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    led_here: Vec<LedHere>,
 }
 
 /// What stands above the text of a page.
@@ -169,6 +181,15 @@ pub(crate) struct Property {
     /// The other words here that mean the same property and say something else.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) both: Vec<String>,
+    /// What somebody said about it: its kind of values, its choices, its limits, and whether it is needed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) has: Option<KindProperty>,
+    /// What fits, in a sentence, if this value does not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) fits: Option<String>,
+    /// Whether the kind of the page has it and the page does not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) missing: bool,
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -308,9 +329,13 @@ pub(crate) struct Save {
 
 /// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
-    let Saved { record, newest, written, joined } =
+    let Saved { record, newest, written, joined, not_taken } =
         saved(caller, key, *saw, title.as_deref(), &Now::Parts(left))?;
-    Ok(answer(shown(caller, &record, newest)?, written, joined))
+    let mut answer = answer(shown(caller, &record, newest)?, written, joined);
+    if !not_taken.is_empty() {
+        answer["not_taken"] = json!(not_taken);
+    }
+    Ok(answer)
 }
 
 /// What shall stand on a page.
@@ -327,6 +352,8 @@ pub(crate) struct Saved {
     newest: Version,
     pub(crate) written: bool,
     pub(crate) joined: bool,
+    /// The values that its kind does not take. It has what stood there before.
+    pub(crate) not_taken: Vec<Unfit>,
 }
 
 /// The one way in which a whole text is saved, whoever sends it.
@@ -382,20 +409,44 @@ pub(crate) fn saved(
         }
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
             let (record, newest) = (newest.clone(), newest.version);
-            return Ok(Saved { record, newest, written: false, joined: faster });
+            return Ok(Saved { record, newest, written: false, joined: faster, not_taken: Vec::new() });
         }
         if newest.is_none() && is_today(key) && text.is_empty() && title == artifact.title {
             return Err(not_begun());
         }
-        (artifact.title, artifact.body) = (title, Body::Markdown(text));
-        if let Some(written) = write(caller, key, now, &artifact)? {
+        let is_same_title = title == artifact.title;
+        (artifact.title, artifact.body) = (title, Body::Markdown(text.clone()));
+        let (wrote, not_taken) = match write(caller, key, now, &artifact) {
+            Err(refused) if !refused.unfit().is_empty() => {
+                // A bad value costs nobody their words. If it is all that was brought, there is nothing to save.
+                let not_taken = refused.unfit();
+                let Some(text) = with_those_of(&text, &stored, &not_taken) else { return Err(refused) };
+                if text == stored && is_same_title && newest.is_some() {
+                    return Err(refused);
+                }
+                artifact.body = Body::Markdown(text);
+                (write(caller, key, now, &artifact)?, not_taken)
+            }
+            wrote => (wrote?, Vec::new()),
+        };
+        if let Some(written) = wrote {
             let history = self::history(caller, key)?;
             let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
             let record = at(&history, written)?.clone();
-            return Ok(Saved { record, newest, written: true, joined: faster });
+            return Ok(Saved { record, newest, written: true, joined: faster, not_taken });
         }
     }
     Err(Refused::busy("many people save this page at this moment: save it again"))
+}
+
+/// The text with these values as they stand in the page. Nothing, if one of them cannot be written without guessing.
+fn with_those_of(text: &str, stored: &str, values: &[Unfit]) -> Option<String> {
+    let before = fields(stored);
+    values.iter().try_fold(text.to_owned(), |text, Unfit { name, .. }| {
+        let held =
+            before.iter().find(|field| field.name == *name).map_or(&FieldValue::Nothing, |one| &one.held);
+        with_field(&text, name, held).ok()
+    })
 }
 
 /// Refuses what we keep for ourselves.
@@ -526,7 +577,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         }
     }
     let (look, words) = Collections::of(caller, &record.key)?.apart(&record.key, &properties);
-    let mut list = on_page(caller, &record.key, &properties)?;
+    let of = kinds::of_page(caller, record.now(), &properties)?;
+    let mut list = on_page(caller, record.now(), &properties, of.as_ref())?;
     list.retain(|one| !words.contains(&*one.name));
     let views = history(caller, &views_of(Some(record.now())))?;
     Ok(Shown {
@@ -545,5 +597,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         properties: Properties { list, beside: beside_fields(&text) },
         title: artifact.title,
         from_file: artifact.from_file,
+        kind_unknown: of.is_none(),
+        kind: of.as_ref().and_then(|of| Some(of.kinds.told(of.kind.as_ref()?))),
+        led_here: of.map(|of| of.led_here).unwrap_or_default(),
     })
 }

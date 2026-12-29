@@ -8,7 +8,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use super::{Edit, LockedPage, StepAt};
+use super::{Edit, LockedPage, StepAt, Unfit};
 
 /// The words of [`address`] before the address itself. Whoever reads them can look for the page that was meant.
 pub const NO_ADDRESS: &str = "no page can have the address `";
@@ -82,6 +82,10 @@ pub struct SavedPage {
     /// or take it back if nobody asked for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<LockedPage>,
+    /// The values that the kind of the page does not take. The page keeps the value that stood there before, and all else
+    /// is saved.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_taken: Vec<Unfit>,
 }
 
 /// A yes or a no.

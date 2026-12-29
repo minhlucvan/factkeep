@@ -27,6 +27,7 @@ mod index;
 mod joining;
 mod kept;
 mod keys;
+mod kinds;
 #[cfg(unix)]
 mod left_over;
 mod links;
@@ -44,6 +45,7 @@ mod news;
 mod out;
 mod page_actions;
 mod pages;
+mod parts;
 mod people;
 mod people_actions;
 mod people_first;

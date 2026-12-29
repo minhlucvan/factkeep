@@ -16,6 +16,11 @@ A rule MUST do nothing until a person who may approve said yes to exactly this r
 - **WHEN** an agent writes a rule, switches a sentence on, or changes a rule that a person approved
 - **THEN** nothing happens until a person says yes
 
+#### Scenario: What a rule names changes
+- **GIVEN** an approved rule that names Stock
+- **WHEN** somebody gives Stock another word in the pages or another type, changes or takes off one of its choices, or takes it off
+- **THEN** the rule does nothing until the next yes. Another name for people, and one more choice, stop nothing
+
 #### Scenario: The rule changed while a person read it
 - **WHEN** a person says yes to a version that is not the newest
 - **THEN** it is refused, and they see the new rule

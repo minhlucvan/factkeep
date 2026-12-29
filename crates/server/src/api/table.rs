@@ -16,15 +16,16 @@ use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
-    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
-    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
-    LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps, PauseMandate,
-    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
-    ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
-    SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
-    Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate,
-    TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    Assigned, BeginPage, BeginTry, Beginning, ChangeCollection, ChangeKind, ChangeMandate, ChangedCollection,
+    ChangedKind, ChangedMandate, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
+    DecidePage, DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep,
+    GiveUp, Inbox, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
+    MandateList, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
+    PlaybooksAsk, PluginList, Push, Pushed, PutBackSet, PutSetBack, Queried, Query, ReadFrom, ReadSteps,
+    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SendBack,
+    SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
+    StillRight, Stop, TakeSet, TipsAsk, TookSet, ToolList, TriggerAsk, Triggered, TryMandate, TurnPage,
+    Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -671,6 +672,16 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     Route {
+        gives: json::<KindList>(),
+        refuses: &[(503, "behind")],
+        ..Route::read(
+            "/v1/kinds",
+            "kinds",
+            "Lists the kinds of pages, with what each has and does, and the ready-made sets.",
+            || get(read_lists::kinds),
+        )
+    },
+    Route {
         takes: json::<AskRows>(),
         gives: json::<Part<Rows>>(),
         refuses: &[(400, "wrong_cursor"), (404, "unknown_name"), (503, "behind")],
@@ -1278,6 +1289,66 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<MakeKind>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.make",
+            "kind_make",
+            "Makes a kind of pages: an empty one, or one from its name, from a sentence or like another one.",
+            || post(actions::kinds::make),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ChangeKind>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.change",
+            "kind_change",
+            "Changes what a kind of pages does and who works with it.",
+            || post(actions::kinds::change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TakeSet>(),
+        gives: json::<Did<TookSet>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.take_set",
+            "kind_take_set",
+            "Makes the kinds of a ready-made set that are not there yet.",
+            || post(actions::kinds::take_set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<PutBackSet>(),
+        gives: json::<Did<PutSetBack>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/kind.put_back",
+            "kind_put_back",
+            "Puts the kinds of a set into the trash that nobody changed or used.",
+            || post(actions::kinds::put_back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<BeginPage>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.begin",
+            "page_begin",
+            "Begins a page with the text and the sign of its kind.",
+            || post(actions::kinds::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<ChangeCollection>(),
         gives: json::<Did<ChangedCollection>>(),
         refuses: COLLECTION,
@@ -1536,6 +1607,7 @@ const TRY: &[Refusal] = &[
 const SUGGESTIONS: &[Refusal] = &[(400, "wrong_cursor"), (404, "not_found"), (409, "moved")];
 /// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
 const COLLECTION: &[Refusal] = &[
+    (400, "does_not_fit"),
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
@@ -1561,6 +1633,7 @@ const READING: &[Refusal] = &[
 ];
 /// What someone does with one page.
 const PAGE: &[Refusal] = &[
+    (400, "does_not_fit"),
     (400, "no_room"),
     (400, "no_text"),
     (400, "not_approved"),

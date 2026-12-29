@@ -329,7 +329,8 @@ pub struct KindOfPage {
     pub own: bool,
 }
 
-/// A value that does not fit, as the refusal `does_not_fit` names it in `values`. Nothing is written then.
+/// A value that does not fit. The refusal `does_not_fit` names each in `values`, with the `key` of its page, and then
+/// nothing is written. A save that kept the text names them in `not_taken`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Unfit {
     /// The word in the page.

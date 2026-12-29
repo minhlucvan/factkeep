@@ -34,6 +34,10 @@ A person SHALL be able to make a kind that is empty, with a name, from a sentenc
 - **WHEN** two people change what a kind has, from the same version
 - **THEN** the second one is told that someone was faster, and nothing of the first one is lost
 
+#### Scenario: An agent adds and changes nothing
+- **WHEN** an agent adds a thing, a choice, a limit where there is none, and a sentence, and then changes, takes off or switches off what is there, by an action or in a file of its own
+- **THEN** all that it adds is taken, and all else is refused and says that only a person does that
+
 ### Requirement: Several places can use one kind
 A place SHALL be able to give its pages a kind, and a page SHALL be able to say its own. A list of a kind SHALL have its pages wherever they stand.
 

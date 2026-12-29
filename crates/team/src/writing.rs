@@ -4,10 +4,14 @@ use std::collections::BTreeSet;
 
 use factkeep_app::{Grip, fits_their_kinds};
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Dependency, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review,
-    Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
+    Act, Artifact, Author, Collection, Committed, Dependency, Edge, Expected, Fact, Folder, Frame, Key, Lock,
+    Mandate, Review, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_type,
+    is_views, mark, place_of_views, views_of,
 };
-use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
+use factkeep_core::{
+    OnlyPeople, beyond_an_agent, is_standard, no_key_in_a_recipe, standard, standard_page_problem,
+    with_standard,
+};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -224,6 +228,32 @@ impl<S: Store> Team<S> {
                 ))
                 .into());
             }
+            if let Some(kind) = place_of_views(&write.key).filter(is_type) {
+                let standard = standard().into_iter().find(|one| one.key == kind);
+                let read = |fact: &Fact| {
+                    let mut all = Collection::read(fact)?.ok()?;
+                    if let Some(standard) = &standard {
+                        all.properties = with_standard(standard, &all.properties);
+                    }
+                    Some(all)
+                };
+                let nothing = || Collection {
+                    properties: standard.as_ref().map(|one| one.has.clone()).unwrap_or_default(),
+                    ..Collection::default()
+                };
+                let before = stands.map_or_else(|| Some(nothing()), |record| read(&record.fact));
+                let beyond = before
+                    .zip(read(&write.fact))
+                    .and_then(|(before, after)| beyond_an_agent(&before, &after));
+                if let Some(what) = beyond {
+                    return Err(StoreError::NotAllowed(format!(
+                        "this {what}, and that changes what the pages of `{kind}` say: only a person does that. You \
+                         can add a thing, a choice, a limit where there is none, and a sentence. Ask a person for the \
+                         rest"
+                    ))
+                    .into());
+                }
+            }
             expected.push(Expected { key: write.key.clone(), version: stands.map(|record| record.version) });
         }
         Ok(expected)
@@ -247,6 +277,11 @@ impl<S: Store> Team<S> {
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
+        if write.from.is_some()
+            && let Some(problem) = standard_page_problem(key, write.from.as_ref(), None)
+        {
+            return invalid(problem);
+        }
         if let Some(problem) = not_by_hand(key) {
             return invalid(problem);
         }
@@ -293,6 +328,17 @@ impl<S: Store> Team<S> {
         self.is_playbook(key, value)?;
         self.is_handbook(key, value)?;
         self.may_trash(who, key, value)?;
+        if is_standard(key) {
+            let page = Artifact::read(&Fact::new(
+                value.clone(),
+                factkeep_contract::Kind::Asserted,
+                Status::Proposed,
+            ))
+            .and_then(Result::ok);
+            if let Some(problem) = standard_page_problem(key, None, page.as_ref()) {
+                return Err(Error::Invalid(problem));
+            }
+        }
         self.is_mandate(key, value)
     }
 

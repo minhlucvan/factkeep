@@ -6,7 +6,7 @@ use factkeep_app::{is_shown, searched, writers};
 use factkeep_contract::{
     Artifact, Author, Body, Dependency, FactId, FromFile, Key, Record, Status, Timestamp, Version, is_kept,
 };
-use factkeep_review::{Field, FieldValue, Link, Names, fields, links};
+use factkeep_review::{Field, FieldValue, Link, Names, PagePart, fields, links, parts};
 use serde::{Deserialize, Serialize};
 
 use super::words::cut;
@@ -14,7 +14,7 @@ use crate::listing::is_listed;
 
 /// Goes up whenever the lines of [`Derived`] change for a record that stayed the same, also if only a rule in the core
 /// did. An index with another number is built anew.
-pub(crate) const FORMAT: u32 = 5;
+pub(crate) const FORMAT: u32 = 6;
 
 /// The lines of one fact.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
@@ -62,6 +62,9 @@ pub(crate) struct Small {
     /// Its file, if it came from a folder outside.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) file: Option<FromFile>,
+    /// What it shows, if it is the page of a part: `table`, `tasks` or `pages`. Then it is no row of a table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) whole: Option<String>,
     /// Whether it is in the trash, and in no other list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) trashed: bool,
@@ -98,6 +101,7 @@ impl Derived {
             by: record.by.clone(),
             at: record.recorded_at,
             file,
+            whole: text.and_then(whole),
             trashed,
             left: derived.earlier.clone(),
         };
@@ -116,6 +120,14 @@ impl Derived {
         derived.small = Some(small);
         derived
     }
+}
+
+/// What the first part with `whole` in this text shows.
+fn whole(text: &str) -> Option<String> {
+    // Most pages have none, and reading one costs more than looking for the word.
+    let shown = text.contains("whole").then(|| parts(text))?;
+    let mut shown = shown.iter().filter_map(|part| PagePart::of(&part.kind));
+    shown.find(|part| part.whole).map(|part| part.shows.word().to_owned())
 }
 
 impl Small {
