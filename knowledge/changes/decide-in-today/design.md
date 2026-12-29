@@ -8,7 +8,10 @@
 4. **What waits is asked for one by one.** A list of 50 with every change would be slow, and a person looks at one at a time.
 5. **The count.** The inbox lists every proposed page that nobody decided about, and that was read as "waits for a yes". Today counts only what needs one: a page that nobody ever approved needs none. An accepted scenario promises the list, so it stays, and `needs_yes_total` beside it counts by the rule of Today.
 
-6. **The rule of taking back lives in one place** (`that_stand` in the core), and every reader of decisions goes through it. A program from before 0.2 does not know `take_back`.
+6. **The rule of taking back lives in one place** (`that_stand` in the core), and every reader of decisions goes through it.
+7. **A program from before reads a refusal.** 0.1 leaves out a decision that it cannot read, so with a new word in the stored value it would count the yes that was taken back. So the value is a refusal as 0.1 writes it, and the status `superseded` of its fact says that it takes back what was said. The version that is approved after it stands in the evidence.
+8. **What is put aside is no fact.** It stays with the server, beside what a person has seen. So nobody else learns of it, and no backup of the facts tells of it.
+9. **A past day is worked out from the history.** Nothing new is stored for it. Titles are those of the versions of that day.
 
 ## Addresses
 
@@ -19,8 +22,30 @@
 ```json
 {"kind": "page", "key": "shop/launch", "version": 9, "title": "Launch", "by": "agents/stock", "at": "2026-12-29T09:00:00Z",
  "before": 7, "changes": [{"property": "Shops", "before": "42", "after": "40"}, {"before": "We open in May.", "after": "We open in June."}],
- "more": 0, "reason": "Two shops closed", "reaches": [{"key": "shop/plan", "version": 3}], "reaches_total": 1}
+ "more": 0, "reason": "Two shops closed", "reaches": [{"key": "shop/plan", "version": 3}], "reaches_total": 1, "shown": "5f1c"}
 ```
+
+Its answer also has `shown`. Give it to `page.decide`, so that a yes counts only for what the person saw.
+
+`POST /v1/do/today.later`. Without `until` it comes back now.
+
+```json
+{"key": "shop/launch", "version": 9, "until": "2027-01-04"}
+{"key": "shop/launch", "version": 9, "until": "2027-01-04", "undo": {"key": "shop/launch", "version": 9}}
+```
+
+`GET /v1/today` has these in `aside`, each with `key`, `version`, `title` and `until`, and counts them in `aside_total`.
+
+`GET /v1/today/past?day=2026-12-28`
+
+```json
+{"day": "2026-12-28",
+ "decided": [{"at": "2026-12-28T09:12:00Z", "by": "people/ana", "act": "did", "title": "The launch", "pages": [{"key": "shop/launch", "version": 7}], "judged": "approved"}],
+ "decided_total": 1, "finished": [], "finished_total": 0,
+ "without": [{"mandate": "mandates/tea", "title": "Prices of tea", "accepted": 2, "some": [{"key": "shop/tea", "version": 4}]}]}
+```
+
+It is an address of its own, because it shares no field with `GET /v1/today`.
 
 `POST /v1/do/page.decide` stays: `approve`, or `refuse` with `text` to send it back. Its answer names `decision`.
 

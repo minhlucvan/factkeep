@@ -32,3 +32,5 @@
 ```
 
 `POST /v1/do/brief.change` with `{"brief", "saw", "text"}` asks again. `POST /v1/do/brief.write` with `{"brief", "saw", "pages"}` begins the writing. `POST /v1/do/brief.drop` with `{"brief", "saw"}` takes all of it away. Each gives the brief.
+
+`GET /v1/briefs` gives `{"briefs": […]}`: those of whoever asks that are `asked`, `thinks` or `suggested`, the newest first, at most 20. Those that are `suggested` stand in `briefs` of `GET /v1/today` too.

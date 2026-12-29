@@ -30,6 +30,12 @@ A person SHALL say what they need, where, and which agent shall do it. The agent
 - **WHEN** Ana says the brief in other words
 - **THEN** the agent is asked again, and the pages from before are gone from it
 
+#### Scenario: The person comes back later
+
+- **GIVEN** a brief whose pages were suggested while Ana was away, one that is dropped, and one of Tom
+- **WHEN** Ana asks for their briefs, or looks at Today
+- **THEN** the first is there, and neither of the others
+
 ### Requirement: The person chooses what is written
 
 Only the person who asked SHALL let the agent write, with the list as they want it. All SHALL come as drafts at the place or below it, under one task that names them.
