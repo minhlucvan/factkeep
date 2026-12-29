@@ -46,7 +46,7 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
-pub use views::{ViewGround, ViewOpened};
+pub use views::{ViewAnswer, ViewGround, ViewOpened};
 pub use words::{Looked, searched, writers};
 
 /// The facts of one store, seen through one view.

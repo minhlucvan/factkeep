@@ -4,6 +4,7 @@
 //! told in the same words, whether it is hidden or gone. Nothing is dropped in silence: a row that nobody can judge is
 //! counted, with the reason.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -16,6 +17,7 @@ use super::source::{Meaning, Source, kind, kind_at_the_end, place, source};
 use super::{RowsRead, ViewWorld, setting_problem};
 use crate::collections::{compared, holds_on, words};
 use crate::fields::{Field, FieldValue, Said, fits, said_of};
+use crate::formula::{Got, Lack, Worked};
 use crate::plain::quoted;
 
 const DAY: i64 = 24 * 60 * 60 * 1_000;
@@ -31,6 +33,9 @@ pub struct ViewThing {
     pub fixed: Vec<Field>,
     /// What stands in the page itself.
     pub fields: Vec<Field>,
+    /// What is worked out for the page, by the ids of the properties. A sum in it has only pages that the reader may read.
+    /// One that is not in here is told as unclear, because what the page itself says of it never counts.
+    pub worked: BTreeMap<String, Worked>,
 }
 
 /// All that the reader may read, and nothing else. In a past view, all of it is of that day.
@@ -64,10 +69,33 @@ pub struct ViewReader<'a> {
 /// What a row has under one word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ViewCell {
-    /// These values, by the words of now.
+    /// These values, by the words of now. A page or a person is the address where it stands now.
     Held(Vec<String>),
+    /// What is worked out for the page, or why nothing is, with all that it left out. Whoever shows it says so.
+    WorkedOut(Worked),
     /// There is none, for this reason.
     Lacks(ViewLack),
+}
+
+impl ViewCell {
+    /// The values as people read them, or why there is none.
+    ///
+    /// # Errors
+    ///
+    /// The reason in short. A value that is worked out knows more about it.
+    pub fn words(&self) -> Result<Vec<String>, ViewLack> {
+        match self {
+            Self::Held(words) => Ok(words.clone()),
+            Self::Lacks(lack) => Err(*lack),
+            Self::WorkedOut(Worked { value: Ok(Got::People(all)), .. }) => Ok(all.iter().cloned().collect()),
+            Self::WorkedOut(Worked { value: Ok(got), .. }) => Ok(vec![got.to_string()]),
+            Self::WorkedOut(Worked { value: Err(lacks), .. }) => {
+                let is_empty =
+                    |lack: &Lack| matches!(lack, Lack::Missing(_) | Lack::Nobody(_) | Lack::Gone(_));
+                Err(if lacks.iter().all(is_empty) { ViewLack::Empty } else { ViewLack::Unclear })
+            }
+        }
+    }
 }
 
 /// Why there is no value.
@@ -258,9 +286,9 @@ impl<'a> Reading<'a> {
             let choices = &by.property.choices;
             choices.iter().position(|choice| choice.word == word).unwrap_or(choices.len())
         };
-        let key = |thing: &ViewThing| match self.cell(thing, by) {
-            ViewCell::Held(words) => words.into_iter().next().map(|word| (place(&word), word)),
-            ViewCell::Lacks(_) => None,
+        let key = |thing: &'a ViewThing| match self.cell(thing, by).words() {
+            Ok(words) => words.into_iter().next().map(|word| (place(&word), word)),
+            Err(_) => None,
         };
         let mut all: Vec<_> = things.iter().map(|thing| (key(thing), *thing)).collect();
         all.sort_by(|(one, _), (two, _)| match (one, two) {
@@ -307,10 +335,10 @@ impl<'a> Reading<'a> {
                 let on = self.view.stands_on().and_then(|word| kind(word, self.world));
                 let on = on.ok_or("nobody knows on which kind of page the view stands")?;
                 let meaning = Source::of_kind(on, self.world).find(&word)?;
-                Ok(Some(match self.cell(self.this()?, &meaning) {
-                    ViewCell::Lacks(lack) => Wanted::Lacks(word, lack),
-                    ViewCell::Held(words) if words.len() > 1 => Wanted::Lacks(word, ViewLack::Unclear),
-                    ViewCell::Held(words) => Wanted::Words(words.into_iter().next()),
+                Ok(Some(match self.cell(self.this()?, &meaning).words() {
+                    Err(lack) => Wanted::Lacks(word, lack),
+                    Ok(words) if words.len() > 1 => Wanted::Lacks(word, ViewLack::Unclear),
+                    Ok(words) => Wanted::Words(words.into_iter().next()),
                 }))
             }
             Slot::Today(None) => known(self.reader.today.to_owned()),
@@ -359,41 +387,62 @@ impl<'a> Reading<'a> {
         self.pages.get(key).or_else(|| self.pages.get(&(self.land.now)(key)?)).copied()
     }
 
-    /// The thing on which the property stands, and its fields: this one, or the page to which it leads.
-    fn fields(&self, thing: &'a ViewThing, meaning: &Meaning) -> Result<&'a [Field], ViewLack> {
-        let thing = match &meaning.through {
-            None => thing,
-            Some(through) => {
-                let first = match self.cell(thing, through) {
-                    ViewCell::Lacks(lack) => return Err(lack),
-                    ViewCell::Held(words) if words.len() > 1 => return Err(ViewLack::Unclear),
-                    ViewCell::Held(words) => words.into_iter().next().ok_or(ViewLack::Empty)?,
-                };
-                let page = led_to(&first).and_then(|key| self.page(&key)).ok_or(ViewLack::OutOfSight)?;
-                // Of another kind, the same id would be another property.
-                if page.kind.as_deref() != kind_at_the_end(&through.property) {
-                    return Err(ViewLack::Unclear);
-                }
-                page
-            }
+    /// The thing on which the property stands: this one, or the page to which it leads.
+    fn holder(&self, thing: &'a ViewThing, meaning: &Meaning) -> Result<&'a ViewThing, ViewLack> {
+        let Some(through) = &meaning.through else { return Ok(thing) };
+        let words = self.cell(thing, through).words()?;
+        let first = match words.as_slice() {
+            [] => return Err(ViewLack::Empty),
+            [one] => one,
+            _ => return Err(ViewLack::Unclear),
         };
-        Ok(if meaning.is_fixed() { &thing.fixed } else { &thing.fields })
+        let page = led_to(first).and_then(|key| self.page(&key)).ok_or(ViewLack::OutOfSight)?;
+        // Of another kind, the same id would be another property.
+        if page.kind.as_deref() != kind_at_the_end(&through.property) {
+            return Err(ViewLack::Unclear);
+        }
+        Ok(page)
     }
 
     fn cell(&self, thing: &'a ViewThing, meaning: &Meaning) -> ViewCell {
-        let fields = match self.fields(thing, meaning) {
-            Ok(fields) => fields,
+        let holder = match self.holder(thing, meaning) {
+            Ok(holder) => holder,
             Err(lack) => return ViewCell::Lacks(lack),
         };
         let property = &meaning.property;
+        let fields = if meaning.is_fixed() {
+            &holder.fixed
+        } else if property.is_worked_out() {
+            let worked = holder.worked.get(&property.id).cloned();
+            return worked.map_or(ViewCell::Lacks(ViewLack::Unclear), ViewCell::WorkedOut);
+        } else {
+            &holder.fields
+        };
         match said_of(property, fields) {
             Said::Missing | Said::Empty => ViewCell::Lacks(ViewLack::Empty),
             Said::Both(_) => ViewCell::Lacks(ViewLack::Unclear),
             Said::Held(FieldValue::AsIs(_)) => ViewCell::Lacks(ViewLack::Unclear),
+            Said::Held(held) if is_link(property) => {
+                ViewCell::Held(words(held).into_iter().map(|word| self.address(word)).collect())
+            }
             Said::Held(held) => {
                 ViewCell::Held(words(held).into_iter().map(|word| shown(property, word)).collect())
             }
         }
+    }
+
+    /// What a condition asks: the fields of the page, or for a value that is worked out a field that says it.
+    fn fields(&self, thing: &'a ViewThing, meaning: &Meaning) -> Result<Cow<'a, [Field]>, ViewLack> {
+        let holder = self.holder(thing, meaning)?;
+        if meaning.is_fixed() {
+            return Ok(Cow::Borrowed(&holder.fixed));
+        }
+        if !meaning.property.is_worked_out() {
+            return Ok(Cow::Borrowed(&holder.fields));
+        }
+        let mut words = self.cell(thing, meaning).words()?;
+        let held = if words.len() == 1 { FieldValue::One(words.remove(0)) } else { FieldValue::Many(words) };
+        Ok(Cow::Owned(vec![Field { name: meaning.property.field.clone(), held }]))
     }
 
     fn judge(&self, thing: &'a ViewThing, asked: &Asked) -> Judged {
@@ -406,7 +455,7 @@ impl<'a> Reading<'a> {
         let fields = match self.fields(thing, meaning) {
             Ok(fields) => fields,
             // Whoever is not there has no value on their page either.
-            Err(ViewLack::Empty) => &[],
+            Err(ViewLack::Empty) => Cow::Borrowed(&[][..]),
             Err(lack) => return open(lack),
         };
         let wanted = match wanted {
@@ -415,7 +464,7 @@ impl<'a> Reading<'a> {
         };
         if matches!(test, Test::Over | Test::Under) {
             // Nothing is neither more nor less than something, and to drop it in silence would make a sum look whole.
-            match said_of(property, fields) {
+            match said_of(property, &fields) {
                 Said::Missing | Said::Empty => return open(ViewLack::Empty),
                 Said::Held(held) if !fits(property, property.kind.unwrap_or(FieldKind::Words), held) => {
                     return open(ViewLack::Unclear);
@@ -423,9 +472,8 @@ impl<'a> Reading<'a> {
                 Said::Held(_) | Said::Both(_) => {}
             }
         }
-        let is_link = matches!(property.kind, Some(FieldKind::Page | FieldKind::Who));
         let is_so = match (test, wanted) {
-            (Test::Is | Test::IsNot, wanted) if is_link => match said_of(property, fields) {
+            (Test::Is | Test::IsNot, wanted) if is_link(property) => match said_of(property, &fields) {
                 Said::Both(_) => None,
                 Said::Missing | Said::Empty => Some(test == Test::IsNot),
                 Said::Held(held) => {
@@ -436,7 +484,7 @@ impl<'a> Reading<'a> {
             },
             (Test::Is | Test::Has | Test::Over | Test::Under, None) => Some(false),
             (Test::IsNot, None) => Some(true),
-            (_, wanted) => holds_on(fields, property, test, wanted.unwrap_or_default()),
+            (_, wanted) => holds_on(&fields, property, test, wanted.unwrap_or_default()),
         };
         match is_so {
             Some(true) => Judged::Yes,
@@ -457,6 +505,13 @@ impl<'a> Reading<'a> {
             }
         }
         found
+    }
+
+    /// The address that a link means, so that one page has one word however it is written. Words that lead nowhere stay.
+    fn address(&self, word: &str) -> String {
+        let page = led_to(word).and_then(|key| self.page(&key)).map(|page| page.key.to_string());
+        let bare = || led_to(word).filter(|_| word.trim().starts_with("[[")).map(|key| key.to_string());
+        page.or_else(bare).unwrap_or_else(|| word.to_owned())
     }
 
     /// Where a link leads now, or the words as they are.
@@ -488,6 +543,10 @@ fn led_to(word: &str) -> Option<Key> {
     let inside = word.strip_prefix("[[").and_then(|word| word.strip_suffix("]]")).unwrap_or(word);
     let to = inside.split(['|', '#']).next().unwrap_or(inside).trim().trim_start_matches('/');
     Key::parse(to.strip_suffix(".md").unwrap_or(to)).ok()
+}
+
+fn is_link(property: &Property) -> bool {
+    matches!(property.kind, Some(FieldKind::Page | FieldKind::Who))
 }
 
 fn shown(property: &Property, word: &str) -> String {

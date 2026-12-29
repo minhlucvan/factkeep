@@ -39,6 +39,7 @@ fn page(key: &str, kind: &str, front: &str) -> ViewThing {
         kind: Some(kind.into()),
         fixed: vec![Field { name: "title".into(), held: FieldValue::One(title) }],
         fields: fields(&format!("---\n{front}\n---\n")),
+        worked: BTreeMap::new(),
     }
 }
 

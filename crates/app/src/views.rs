@@ -7,8 +7,8 @@ use factkeep_contract::{
     type_name, views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, ViewLand, ViewReader, ViewRows, ViewSource, ViewStep, ViewThing, ViewWorld, day_of,
-    fields, is_standard, standard, view_faults, view_rows, with_view_names,
+    Field, FieldValue, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewStep, ViewThing,
+    ViewWorld, day_of, fields, is_standard, standard, view_faults, view_results, view_rows, with_view_names,
 };
 use toml::de::{DeTable, DeValue};
 
@@ -39,6 +39,15 @@ impl Known {
     fn source(&self) -> ViewSource<'_> {
         ViewSource { word: &self.word, called: &self.called, properties: &self.properties }
     }
+}
+
+/// What a view has to show to one reader.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewAnswer {
+    /// The rows of each read.
+    pub rows: BTreeMap<String, ViewRows>,
+    /// What is worked out of them. It is worked out of the rows that this reader gets, and never taken from somebody else.
+    pub results: BTreeMap<String, ViewResult>,
 }
 
 /// Who opens a view, and where.
@@ -136,6 +145,8 @@ impl<S: Store> Facts<S> {
                     kind: kind.and_then(|kind| type_name(&kind.at).map(str::to_owned)),
                     fixed: fixed(seen, &title, now),
                     fields,
+                    // Nothing gives the worked-out values of a kind yet, so a view calls them unclear and not empty.
+                    worked: BTreeMap::new(),
                 }
             };
         Ok(ViewGround {
@@ -215,7 +226,7 @@ impl ViewGround {
         Err(faults.iter().map(|fault| fault.in_words(line)).collect())
     }
 
-    /// The rows of each read of a view that is stored with these names.
+    /// What a view that is stored with these names reads and works out for this reader.
     ///
     /// # Errors
     ///
@@ -225,7 +236,7 @@ impl ViewGround {
         view: &ViewFile,
         names: &ViewNames,
         opened: &ViewOpened<'_>,
-    ) -> Result<BTreeMap<String, ViewRows>, Vec<String>> {
+    ) -> Result<ViewAnswer, Vec<String>> {
         if let Some((name, from)) = view.read.iter().find_map(|(name, read)| Some((name, read.from?))) {
             // An empty table would look as if there were nothing.
             return Err(vec![format!(
@@ -241,7 +252,9 @@ impl ViewGround {
             if !now.faults.is_empty() {
                 return Err(now.faults.iter().map(|fault| fault.in_words(|_| None)).collect());
             }
-            view_rows(&now.view, world, &land, &reader).map_err(|says| vec![says])
+            let rows = view_rows(&now.view, world, &land, &reader).map_err(|says| vec![says])?;
+            let results = view_results(&now.view, world, &rows).map_err(|says| vec![says])?;
+            Ok(ViewAnswer { rows, results })
         })
     }
 }

@@ -598,6 +598,10 @@ For 3.3, 3.5 and the sums that "kinds" builds:
 - **One way to add up.** It gets the values of one property with its unit, and `count`, `sum`, `average`, `smallest` or `largest`. It answers with the exact result and with how many values were empty. `share` is worked out from two of its answers.
 - **A property that is worked out must say that it is a number,** as every other one does with its type. Then a view needs to know nothing about formulas.
 - **Before anything is worked out, `part_problem` is asked.** A read that takes the rows of a cut read is cut too, however few rows it keeps.
+- **A row with several values, such as tags, is in each of their groups** and once in the whole. The answer says how many rows that are, because the groups together are then more than the whole.
+- **A page or a person is grouped by where it stands now,** however the link is written.
+- **A worked-out value is judged as it is shown.** If the sum in it left out two pages, a condition and an order take that sum, and what it left out goes along to whoever shows it.
+- **A month without rows is no group.** Whoever draws a line leaves its place free, or two months far from each other would look like neighbours.
 - **The yes names all that is asked for,** also what stands only in a condition or in the order. `fields` alone would leave out "Amount" of a view that shows who earns more than 5,000.
 - **`core` names the place of a fault, and `crates/app` its line,** because only `app` may read TOML.
 

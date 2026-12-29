@@ -134,6 +134,27 @@ test result: ok. 442 passed; 0 failed    (core)
 
 The other tests of both crates passed too, and one that was ignored before still is.
 
+### The sums of a view, the part of 3.3 in `core`
+
+On top of a5c7228e. Red, against a stand-in that gives 0 for everything:
+
+```text
+$ cargo test -p factkeep-core --lib views
+test result: FAILED. 46 passed; 7 failed
+```
+
+The seven are the new ones in `result_tests.rs`. The real rule passed them at its first run, so **eight lines were broken on purpose, one at a time,** and each time at least one test failed: the old value in a page counts, three spellings of one person are three groups, what was left out is not told, a part gets a sum, a part is counted by its kept rows, a hidden page is told as unclear, choices stand by their words, and a condition asks the page for a value that is worked out.
+
+Green:
+
+```text
+$ cargo test -p factkeep-core -p factkeep-contract
+test result: ok. 96 passed; 0 failed     (contract)
+test result: ok. 481 passed; 0 failed    (core)
+```
+
+The other tests of both crates passed too, and one that was ignored before still is.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -186,7 +207,7 @@ test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It has no result of a sum yet, and reads no tasks, no journal and no facts.
+- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
 - 3.4 and all after it are not built.
 
 - `cargo xtask verify` and `cargo clippy`. No other crate was built with this.

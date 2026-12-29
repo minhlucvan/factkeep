@@ -9,7 +9,7 @@ use std::sync::Arc;
 use common::{World, block_on, key};
 use factkeep_app::{Facts, ViewOpened};
 use factkeep_contract::{Record, ViewNames};
-use factkeep_core::{ViewCell, ViewLack};
+use factkeep_core::{ViewCell, ViewGives, ViewLack};
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
 
@@ -77,13 +77,13 @@ fn rows(facts: &Facts<Arc<MemoryStore>>, may_read: impl Fn(&Record) -> bool) -> 
     let view = ground.view("to-order", TO_ORDER, &|_| None).unwrap();
     let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
     let mut all = ground.read(&view, &ViewNames::default(), &opened).unwrap();
-    let word = |cell: ViewCell| match cell {
-        ViewCell::Held(words) => words.join(", "),
-        ViewCell::Lacks(ViewLack::OutOfSight) => "out of sight".into(),
-        ViewCell::Lacks(ViewLack::Empty) => "empty".into(),
-        ViewCell::Lacks(ViewLack::Unclear) => "unclear".into(),
+    let word = |cell: ViewCell| match cell.words() {
+        Ok(words) => words.join(", "),
+        Err(ViewLack::OutOfSight) => "out of sight".into(),
+        Err(ViewLack::Empty) => "empty".into(),
+        Err(ViewLack::Unclear) => "unclear".into(),
     };
-    let rows = all.remove("low").unwrap().rows;
+    let rows = all.rows.remove("low").unwrap().rows;
     rows.into_iter().map(|row| row.cells.into_iter().map(word).collect()).collect()
 }
 
@@ -97,6 +97,24 @@ fn each_reader_gets_only_what_they_may_read() {
     // Right after the other one, so nothing is left of that answer.
     assert_eq!(rows(&world.facts, ben), of_ben);
     assert_eq!(rows(&world.facts, everybody), all);
+}
+
+#[test]
+fn a_number_is_worked_out_of_what_its_reader_may_read() {
+    let world = world();
+    let count = |may_read: &dyn Fn(&Record) -> bool| {
+        let ground = block_on(world.facts.view_ground(may_read, 0)).unwrap();
+        let view = ground.view("to-order", TO_ORDER, &|_| None).unwrap();
+        let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
+        let mut all = ground.read(&view, &ViewNames::default(), &opened).unwrap();
+        let count = all.results.remove("count").unwrap();
+        // Nothing says that there would be more for somebody else.
+        assert!(count.left_out.is_empty());
+        let Ok(ViewGives::One(added)) = count.gives else { panic!("it is one number") };
+        assert!(added.without.is_empty());
+        added.worked.value.unwrap().to_string()
+    };
+    assert_eq!([count(&everybody), count(&ben), count(&everybody)], ["3", "2", "3"]);
 }
 
 /// Scenario: view-reading: A right is taken away

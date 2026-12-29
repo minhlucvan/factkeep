@@ -54,6 +54,20 @@ Numbers MUST be added exactly. A view MUST NOT show a result of a part as if it 
 - **WHEN** a value is empty
 - **THEN** it is not counted as zero, and the view says how many were empty
 
+#### Scenario: A sum over a relation
+- **GIVEN** a kind whose property is worked out from the pages that lead to it
+- **WHEN** a view shows, adds up or asks that property
+- **THEN** it takes the value that is worked out, never one that stands in the page from before, and says what was left out within it
+
+#### Scenario: A row in two groups
+- **GIVEN** a page with the tags seed and tool
+- **WHEN** a view gives a sum or a share for each tag
+- **THEN** the page counts in both groups and once in the whole, and the view says how many pages are in several groups
+
+#### Scenario: One person written in several ways
+- **WHEN** pages name a person by the address, by a link with other words, and by an address that the person left
+- **THEN** they are one group
+
 ### Requirement: A view keeps to the day it is asked for
 In a past view, a view MUST read only what that past view shows.
 
