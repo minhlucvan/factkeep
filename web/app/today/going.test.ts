@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { PastDay, Today } from "../../client/shapes.ts";
+import type { PastDay, Today, Undecided } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { allThatWaits, changeInShort, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, pastRows, reasonOnce, tasksOn, valuesBeside, type Choice } from "./going.ts";
 
@@ -36,8 +36,10 @@ test("a result in doubt is told of once, and not where its yes waits anyway", ()
 test("values that nobody decided on are counted without those that stand above", () => {
   const facts = ["old", "far", "rent"].map((key) => ({ key, version: 1 }));
   const doubts = [{ key: "far", version: 1, because: { key: "prices/tips/ask", version: 1 } }];
-  expect(valuesBeside({ person: { facts, facts_total: 30 } }, doubts, allThatWaits(day, true))).toEqual({ list: [{ key: "rent", version: 1 }], total: 28 });
-  expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0 });
+  expect(valuesBeside({ person: { facts, facts_total: 30 } }, doubts, allThatWaits(day, true))).toEqual({ list: [{ key: "rent", version: 1 }], total: 28, tips: 0 });
+  // What an agent learned is read among the tips, and is no value.
+  expect(valuesBeside({ person: { facts: [{ key: "prices/tips/ask", version: 1 }, { key: "rent", version: 1 }], facts_total: 2 } } as Undecided, [], [])).toEqual({ list: [{ key: "rent", version: 1 }], total: 1, tips: 1 });
+  expect(valuesBeside({}, [], [])).toEqual({ list: [], total: 0, tips: 0 });
 });
 
 test("after each answer the next one that is open comes, and then it is over", () => {

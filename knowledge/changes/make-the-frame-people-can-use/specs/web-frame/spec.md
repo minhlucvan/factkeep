@@ -228,6 +228,11 @@ Every address of a page SHALL be drawn by the web app, also those of before. The
 - **WHEN** a person opens it
 - **THEN** every file is named with what became of it, the text for the agent and its settings come first, and the yes comes after they were read
 
+#### Scenario: What an agent may do is read in words
+- **GIVEN** the folder of an agent that waits for a yes
+- **WHEN** a person opens it
+- **THEN** after the words of its handbook they read whether it may write, and what each of its tools may do, before they say yes
+
 #### Scenario: What a folder brings in
 - **GIVEN** a newer rule of a folder on a computer
 - **WHEN** a person opens it

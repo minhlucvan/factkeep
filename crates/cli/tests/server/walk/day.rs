@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .news li)').length";
+const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .rows > li, .news li)').length";
 
 fn page(title: &str, icon: &str, words: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": format!("---\nicon: {icon}\n---\n\n{words}\n")}}})
@@ -70,14 +70,19 @@ fn today_shows_the_work_that_waits_for_a_person() {
     // The row leads to the page, and not to where the steps are kept.
     let row = |name: &str| {
         format!(
-            "[...document.querySelectorAll('[aria-label=\"Needs your yes\"] li')].find((it) => it.querySelector('a')?.textContent === '{name}')"
+            "[...document.querySelectorAll('[aria-label=\"What waits for you\"] li')].find((it) => it.querySelector('a')?.textContent === '{name}')"
         )
     };
     let release = row("How we release");
     tab.go("/today", &format!("{release}?.querySelector('a').href"));
     let says = tab.run(&format!("{release}.innerText"));
     assert!(says.as_str().unwrap().contains("New steps were read from the text. Are they right?"), "{says}");
+    // A press shows it among all that waits, and from there a link leads to the page.
+    let one = |name: &str| format!("document.querySelector('.review-main h1')?.textContent === '{name}'");
+    let open = "document.querySelector('.review-main .review-answers a, .review-main p a')";
     tab.run(&format!("{release}.querySelector('a').click()"));
+    tab.until(&format!("{} && {open}", one("How we release")));
+    tab.run(&format!("{open}.click()"));
     tab.until("location.pathname.endsWith('/pages/handbook/release') && document.querySelector('h1')?.textContent === 'How we release'");
 
     let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
@@ -92,15 +97,17 @@ fn today_shows_the_work_that_waits_for_a_person() {
 
     let release = row("Release 14");
     tab.go("/today", &release);
-    let says = tab.run(&format!("{release}.querySelector('.x').innerText"));
+    let says = tab.run(&format!("{release}.querySelector('small').innerText"));
     assert!(says.as_str().unwrap().starts_with("Waits for you: "), "{says}");
-    assert_eq!(tab.run("document.body.innerText.includes('nothing waits for you')"), false);
+    assert_eq!(tab.run("document.body.innerText.includes('Nothing waits for you')"), false);
     // On a phone the row is as wide as the page, and nothing stands beside it.
     sized(&mut tab.browser, 375, 812);
     let is_whole = "document.documentElement.scrollWidth <= document.documentElement.clientWidth";
     assert_eq!(tab.run(is_whole), true);
     sized(&mut tab.browser, 1440, 900);
     tab.run(&format!("{release}.querySelector('a').click()"));
+    tab.until(&format!("{} && {open}", one("Release 14")));
+    tab.run(&format!("{open}.click()"));
     let at = work["page"]["key"].as_str().unwrap();
     tab.until(&format!("location.pathname.endsWith('/pages/{at}')"));
 
@@ -185,7 +192,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.write("Coffee list");
     tab.until(&at("Coffee list"));
     let made = tab.run("location.pathname");
-    tab.until("!document.querySelector('.finder') && document.querySelector('#tree').innerText.includes('Coffee list')");
+    tab.until("!document.querySelector('.finder') && document.querySelector('#side').innerText.includes('Coffee list')");
     tab.go("/pages/shop", &at("Shop"));
     tab.go(made.as_str().unwrap(), &at("Coffee list"));
 
@@ -324,15 +331,16 @@ fn today_and_the_journal_say_what_each_thing_is() {
     let heard = tab.browser.heard();
     for wanted in [
         "main \"\"",
-        "heading \"Today\" level=1",
-        "heading \"Needs your yes\" level=2",
-        "region \"Needs your yes\"",
-        "list \"Needs your yes\"",
+        "heading \"4 things wait for you\" level=2",
+        "region \"4 things wait for you\"",
+        "list \"What waits for you\"",
+        "link \"Go through them\"",
         "link \"Spring offer\"",
         "link \"Poster\"",
-        "heading \"Questions for you\" level=2",
-        "link \"The price list has no date. Does it count from today?\"",
-        "heading \"New since you last looked\" level=2",
+        "link \"Read the price list\"",
+        "group \"Days\"",
+        "heading \"Went without you\" level=2",
+        "heading \"New since you last looked\" level=3",
         "link \"Milk\"",
         "button \"I have seen these\"",
         "status \"\" live=\"polite\"",
@@ -340,19 +348,25 @@ fn today_and_the_journal_say_what_each_thing_is() {
         has(&heard, wanted);
     }
     assert_eq!(tab.run("document.title"), "Today · Factkeep");
+    let hello = tab.run("document.querySelector('h1').textContent");
+    let hello = hello.as_str().unwrap();
+    assert!(hello.starts_with("Good ") && hello.ends_with(", Ana"), "{hello}");
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
-    assert_eq!(tab.run(marks), json!(["Today", "Today"]), "the row at the side, and the end of the way");
+    let own = "the row at the side with how much waits, and the end of the way";
+    assert_eq!(tab.run(marks), json!(["Today4 wait for you", "Today"]), "{own}");
     let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
     // Who asks stands beside the question, and not on a line of its own.
-    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('The price list')); return at(row.querySelector('.r')).top < at(row.querySelector('a')).bottom; })()";
+    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .rows > li')].find((it) => it.innerText.includes('Read the price list')); return at(row.querySelector('.r')).top < at(row.querySelector('a')).bottom; })()";
     assert_eq!(tab.run(beside), true);
     // The sign of a page is the one that it has at the side, and a draft has that of its page.
-    let same = "[...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('Spring offer')).querySelector('.glyph').className";
+    let same = "[...document.querySelectorAll('#main .rows > li')].find((it) => it.innerText.includes('Spring offer')).querySelector('.glyph').className";
     let colour = tab.run(same);
-    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Spring offer')");
+    tab.until(
+        "[...document.querySelectorAll('#side li .go')].some((it) => it.textContent === 'Spring offer')",
+    );
     assert_eq!(
-        tab.run("[...document.querySelectorAll('#tree a')].find((it) => it.textContent === 'Spring offer').querySelector('.glyph').className"),
+        tab.run("[...document.querySelectorAll('#side li .go')].find((it) => it.textContent === 'Spring offer').querySelector('.glyph').className"),
         colour
     );
 
@@ -366,25 +380,23 @@ fn today_and_the_journal_say_what_each_thing_is() {
         before.iter().position(|one| one == name).unwrap_or_else(|| panic!("{name} is not in {before:#?}"))
     };
     assert!(at("Spring offer") < at("Opening hours"), "{before:#?}");
-    // The work to give stands with the tasks.
-    assert!(!before.iter().any(|one| one == "New task"), "{before:#?}");
-    // What waits for a yes says its time under the pointer alone, and what is new says who and when.
+    // What waits says who changed it in its line, and what is new says it beside the time.
     let mut row = |name: &str| {
-        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main .news li')].find((it) => it.querySelector('a').textContent === '{name}'); return [Boolean(row.querySelector('a').title), row.querySelector('.r')?.textContent.split(',')[0] ?? null]; }})()"))
+        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main :is(.rows, .news) li')].find((it) => it.querySelector('a').textContent === '{name}'); return [row.querySelector('small')?.textContent.split(/[ ,]/)[0] ?? null, row.querySelector('.r').textContent.split(',')[0]]; }})()"))
     };
-    assert_eq!(row("Spring offer"), json!([true, null]));
-    assert_eq!(row("Harbour Roast"), json!([false, "Ben"]));
+    assert_eq!(row("Spring offer"), json!(["writer", "just now"]));
+    assert_eq!(row("Harbour Roast"), json!([null, "Ben"]));
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
-    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Needs your yes')"), true);
+    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('4 things wait for you')"), true);
 
     tab.go("/journal", &format!("{ROWS} > 5"));
     let heard = tab.browser.heard();
     for wanted in [
         "heading \"Journal\" level=1",
         "button \"Filter. Choose whose acts are shown\" hasPopup=\"menu\" expanded=false",
-        "list \"What everyone did, the newest first\"",
+        "list \"What everyone did, Today\"",
         "link \"stock-watcher is not sure: The price list has no date. Does it count from today?\"",
     ] {
         has(&heard, wanted);
@@ -465,7 +477,7 @@ fn both_pages_have_the_distances_of_the_design() {
         sized(&mut tab.browser, width, 900);
         tab.go("/today", &format!("{ROWS} > 5"));
         let date = tab.run(&format!(
-            "(() => {{ {at} return Math.round(at('.news > p').top) - Math.round(at('#title').bottom); }})()"
+            "(() => {{ {at} return Math.round(at('.today > p').top) - Math.round(at('#title').bottom); }})()"
         ));
         assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));

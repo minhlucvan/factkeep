@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, TextFile } from "../../client/shapes.ts";
@@ -18,6 +18,7 @@ import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
+import { MayDo } from "./may.tsx";
 import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
@@ -84,7 +85,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
       <p className="soft">
         Version {version}, <When at={review.recorded_at} />
         {decision?.version === version && decision.act !== "refuse" && standing === "approved" && <>. {decision.by === me.name ? "You" : nameOf(decision.by ?? "A person")} said yes</>}
-        {standing === "accepted" && ". Accepted under a mandate"}
+        {standing === "accepted" && ". Accepted under a mandate, and approved by nobody"}
         {older !== null && older < version && (
           <>
             {" · "}
@@ -157,7 +158,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
       <Files review={review} since={since} all={files} onRead={(path) => setRead((now) => new Set([...now, path]))} />
     ) : (
       <>
-        {review.value !== undefined && <p className="thing-value"><bdi>{review.value}</bdi>{review.value_cut && "…"}</p>}
+        {!asked.isBeside && <Value review={review} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={review} isWhole />}
       </>
     );
@@ -182,7 +183,11 @@ function Files({ review: { key, version }, since, all: { all, gone }, onRead }: 
   return (
     <>
       {all.map((file, at) => (
-        <OneFile key={file.path} file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+        <Fragment key={file.path}>
+          <OneFile file={file} question={fileOf(key, version, file.path, since)} isFirst={at < OPEN} onRead={onRead} />
+          {/* First the words by which it works, then what it may do. */}
+          {at === 0 && isHandbook(key) && <MayDo review={{ key, version }} files={all} />}
+        </Fragment>
       ))}
       {gone.map((path) => (
         <p key={path}>
@@ -221,6 +226,15 @@ const Changed = ({ all, since }: { all: string[] | undefined; since: number }) =
   </section>
 );
 
+/** What a value says, before the words about it. */
+const Value = ({ review }: { review: Reviewed | undefined }) =>
+  review?.value === undefined ? null : (
+    <p className="thing-value">
+      <bdi>{review.value}</bdi>
+      {review.value_cut && "…"}
+    </p>
+  );
+
 /** Both versions, each whole. What is new has its mark at the right. */
 function Beside({ review, since }: { review: Reviewed; since: number }) {
   const { value, why } = useAnswer<Reviewed>(reviewOf(review.key, since));
@@ -228,10 +242,12 @@ function Beside({ review, since }: { review: Reviewed; since: number }) {
     <div className="thing-beside">
       <section aria-label={`Version ${since}`}>
         <h2>Version {since}</h2>
+        <Value review={value} />
         {value ? <Compared told={{ blocks: (value.blocks ?? []).filter(({ change }) => change !== "gone").map(({ change: _, ...block }) => block) as NonNullable<Reviewed["blocks"]>, since: null }} isWhole /> : <Waiting why={why} />}
       </section>
       <section aria-label={`Version ${review.version}`}>
         <h2>Version {review.version}</h2>
+        <Value review={review} />
         <Compared told={review} isWhole />
       </section>
     </div>

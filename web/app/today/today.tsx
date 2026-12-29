@@ -56,6 +56,7 @@ export function Today({ query }: { query: URLSearchParams }) {
             {value && isReady && again.length > 0 && !total ? null : value && isReady ? <Waits things={things} total={total} decides={decides} aside={value.aside} /> : <Waiting why={why} />}
             {isReady && again.length > 0 && <LookAgain all={again} />}
             {isReady && values.total > 0 && <NewValues {...values} />}
+            {isReady && values.tips > 0 && <NewTips />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
             {value && <Rest day={value} decides={decides} />}
             <Recent />
@@ -215,6 +216,19 @@ function NewValues({ list, total }: { list: readonly { key: string }[]; total: n
       </ul>
       {total > list.length && <p>{`These are the first ${list.length}.`}</p>}
     </details>
+  );
+}
+
+/** Nothing waits for these either: until a yes, only the agent that wrote a tip gets it. */
+function NewTips() {
+  const { href, onOpen } = useGoing().link("/tips");
+  return (
+    <p className="own-changes soft small">
+      Your agents learned something that nobody approved yet:{" "}
+      <a href={href} onClick={onOpen}>
+        read it
+      </a>
+    </p>
   );
 }
 
