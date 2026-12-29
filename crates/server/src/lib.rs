@@ -49,6 +49,7 @@ mod tools;
 mod trash;
 mod trust;
 mod web;
+mod work;
 mod workspace;
 
 use std::collections::HashMap;
@@ -63,6 +64,7 @@ use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::refused::Refused;
 use crate::space::Link;
+use crate::work::Works;
 use crate::workspace::Workspace;
 
 pub use factkeep_team::shapes::Role;
@@ -93,6 +95,8 @@ pub(crate) struct Server {
     mcp: mcp::Slot,
     /// The most bytes that a file may have.
     most_file: u64,
+    /// What agents with a harness do right now.
+    works: Works,
     /// Turns to `true` when the server shall stop.
     stop: watch::Sender<bool>,
 }

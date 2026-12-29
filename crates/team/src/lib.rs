@@ -17,6 +17,7 @@ mod index;
 mod journal;
 mod mandates;
 mod members;
+mod messaging;
 mod moving;
 mod names;
 mod placing;

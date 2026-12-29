@@ -64,7 +64,8 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 - A tunnel to an allowed host through the new proxy. Refusals were tried, and the trial did both with the old one.
 - Too much memory, too many processes and a full folder with the new runner. The limits are those of the trial, where memory and processes held.
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
-- Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
+- Work that is longer than a minute with the real model, and tasks, messages and Stop with the real model. All of them ran with a stand-in for the model.
+- A server that is away when a session begins, in a test. The pause between two tries grows from 5 seconds to a minute.
 - A limit for the disk. In the trial nothing held it.
 - **`cargo xtask verify` as a whole.** It ends at the step `app`, because the packages below `web` are not installed on this computer. This branch changes nothing there. The other steps were run one by one, see below.
 
@@ -78,6 +79,15 @@ test result: FAILED. 0 passed; 8 failed; 0 ignored; 0 measured; 349 filtered out
 ```
 
 Each failed because the rule was missing, such as `0.0.0.0` taken as public, and a call larger than the day set aside.
+
+29 December 2026, parts 3 and 4, tasks that are no questions, against the program before them:
+
+```text
+$ cargo test -p factkeep --test server boxed
+test result: FAILED. 9 passed; 6 failed; 0 ignored; 0 measured; 794 filtered out; finished in 9.91s
+```
+
+The six new ones failed with "unknown field `takes`" or "unknown field `hours`" in `runner.toml`. **The tests of messages and Stop were written together with their code,** so there is no red run of them. In its place the promises were broken by hand, see below.
 
 ## Green
 
@@ -143,3 +153,35 @@ The rule for addresses then moved from the core to the runner, because `cargo xt
 **The answer:** the numbers and their months are right, and so is that nothing must be ordered. One sentence is not: from "everything lasts for two weeks" it made "everything runs out in two weeks". One run says little about how good its answers are.
 
 **It looked further than it had to.** It read the facts of the shop over MCP too, which its login allows, and it wrote the answer into `outputs/` before it handed it in. Both cost tokens. The words that it gets can say this more plainly.
+
+## Tasks, messages and Stop
+
+29 December 2026, with a stand-in for the model, so nothing was paid.
+
+**In tests,** with a real server, runner and proxy: `cargo test -p factkeep --test server boxed`, 24 tests, none failed. `cargo test -p factkeep-team --test messaging`, 14 tests, and its 7 slow ones for the vault, none failed. Then each promise was broken by hand:
+
+| Broken | Noticed |
+| --- | --- |
+| Stop and "off" are not looked at | yes |
+| The claim is not renewed | yes |
+| Nobody hears that a session was lost | yes |
+| The agent gets instructions that nobody approved | yes |
+| A message is not marked before it is given | yes |
+| Sessions without a result are not counted | yes |
+| A killed runner gives nothing back | yes |
+
+**With real containers and the real `dsh`:** `python3 evals/dsh/whole.py --talk`, once from the beginning to the end.
+
+| Seen | |
+| --- | --- |
+| The approved instructions of the agent | reached the model |
+| "Stop and say this" during a command of 300 seconds | answered after 6.5 seconds, and the agent then handed in the task that it had kept |
+| A message to an agent that did nothing | the container started, the session came back with the talk before, and the answer was there after about a second |
+| Stop, during a command that had left a program behind | no container after 6.9 seconds, the task given back 0.3 seconds later, with the reason |
+| 8 seconds after Stop | nothing had started, and the model was not asked |
+| "Go on" | it began again after 3.8 seconds |
+| The runner killed during work | no container ran after 3.2 seconds, and none was left after the next start |
+
+**Two mistakes were found on the way.** A task that a killed runner had held went back only after the runner had read what is ready, so it was missed in that round. And `dsh` calls a step only `bash`, so the live work did not say which command ran. The stand-in had been kinder than the real program, and now does the same.
+
+**All that `cargo xtask verify` runs, but for the step `app`:** the format, the lint and the 14 checks are good, and all 50 changes and specs are valid. The tests, run in two halves: 3,627 passed and 5 failed. The five are in `tests/review.rs` and look whether the app ends with its terminal. They were started with `nohup`, which holds back that signal. Started without it, all 7 of that file passed.

@@ -46,6 +46,9 @@ pub struct Rules {
     pub agents: BTreeMap<Key, Start>,
 }
 
+/// The most that `hours` can be.
+const MOST_HOURS: f64 = 24.0;
+
 /// How an agent is started.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -80,9 +83,26 @@ pub struct Start {
     pub memory_mb: u32,
     #[serde(default = "processes")]
     pub processes: u32,
+    /// Whether it does tasks beside the questions to tools. Without this, no task starts it.
+    pub takes: Option<Takes>,
+    /// So long may it work on one task, or on the answer to one message.
+    #[serde(default = "hours")]
+    pub hours: f64,
     /// So large may its folder become.
     #[serde(default = "disk")]
     pub disk_mb: u64,
+}
+
+/// Which tasks an agent with a harness does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Takes {
+    /// Each one that names it.
+    #[serde(rename = "every task for it")]
+    All,
+}
+
+fn hours() -> f64 {
+    4.0
 }
 
 fn processors() -> u32 {
@@ -191,10 +211,19 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
             if [agent.processors, agent.memory_mb, agent.processes].contains(&0) || agent.disk_mb == 0 {
                 return Err(wrong("a limit of 0 lets nothing run".into()));
             }
+            if !(agent.hours > 0.0 && agent.hours <= MOST_HOURS) {
+                return Err(wrong(format!("`hours` is more than 0 and at most {MOST_HOURS}")));
+            }
             if let Some(problem) = agent.hosts.iter().find_map(|host| host_problem(host)) {
                 return Err(wrong(format!("`hosts`: {problem}")));
             }
             continue;
+        }
+        if agent.takes.is_some() {
+            return Err(wrong(
+                "only an agent with a `harness` takes tasks by itself, because it runs in a container: leave `takes` out"
+                    .into(),
+            ));
         }
         let program = agent.start.first().map(String::as_str).unwrap_or_default();
         // It works in the folder of a task, and what lies there comes from others.

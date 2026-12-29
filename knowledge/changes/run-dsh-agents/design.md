@@ -90,15 +90,17 @@ processors = 2
 memory_mb = 2048
 processes = 256
 disk_mb = 10_240
+takes = "every task for it"
+hours = 4
 ```
 
-`proxy` is the image of Factkeep for Linux, from `deploy/Containerfile`. `model_at` stands here and not in the bundle, because the key goes there. `takes` and `hours` come with tasks that are no questions, in part 3.
+`proxy` is the image of Factkeep for Linux, from `deploy/Containerfile`. `model_at` stands here and not in the bundle, because the key goes there. Without `takes` it does no task that is not a question to a tool. `hours` is a number up to 24, for one task or for the answer to one message.
 
 In the trial, 2 processors, 2 GB and 256 processes were enough, and the most that was used was 337 MB. Large builds need more, and then the owner of the computer writes more. 5 million tokens are about 140 tasks as small as those of the trial. `hours` and `disk` are still guesses. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
 
 `factkeep runner check` starts a container in the place of the agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held. What tries them is Factkeep itself, from the image of the proxy, so it needs nothing from the image of the harness. The runner does the same once after each start, before the first work of an agent.
 
-**An agent answers a tool first.** The runner of 0.1 starts an agent when a question to a tool waits for it. An agent with a harness takes the same way, so it does not wait for the runner for any task. Until messages exist, each question gets a new session in the same folder: old talk would only cost tokens and mix two questions.
+**An agent answers a tool first.** The runner of 0.1 starts an agent when a question to a tool waits for it. An agent with a harness takes the same way, so it does not wait for the runner for any task. Each question gets a new session in the same folder: old talk would only cost tokens and mix two questions. Tasks and messages share one session that lasts.
 
 ## The walls
 
@@ -118,11 +120,14 @@ In the trial, 2 processors, 2 GB and 256 processes were enough, and the most tha
 ## Sessions
 
 - **One agent, one folder, one session** on a runner. `at_once` stays 1 for an agent with a harness. Two copies in one folder would write over each other.
-- **What starts it:** a task for it, or a message. Without either, nothing runs and nothing is paid. An idle container is ended after ten minutes, and the session comes back with the next one.
+- **What starts it:** a task for it, or a message. Without either, nothing runs and nothing is paid. The container ends as soon as nothing more waits, and the session comes back with the next one in about a second. So an idle container costs nothing, and what a turn left running ends too. The spec allows ten minutes.
 - **Work:** the runner claims, gives the task as a prompt, and renews the claim while the agent works, up to `hours`. The agent hands in over MCP. If the turn ends without that, the task is given back with the reason, as the runner does today.
 - **Its instructions** are the approved version of its folder, with its skills. They are written into its own folder in the forms `AGENTS.md` and `SKILL.md`, which `dsh` reads.
 - **The server cannot be reached:** the agent goes on until its claim ends. Then the runner stops it, because someone else may have the task. So "Stop" reaches a lost computer at that time at the latest, and the page says that it has not arrived yet.
-- **Five sessions in a row without a result:** the runner stops the agent, as with other agents.
+- **A renewed claim gets a new number,** and the number before is refused, as the specs promise. So the agent is told to send again with the number that the refusal names.
+- **Five sessions in a row without a result:** the runner writes a Stop with the reason, as the agent. A Stop of a person, an empty budget and a server that is away do not count.
+- **A runner that was killed** gives back at its next start what it held, so nobody waits until the claim ends.
+- **"Off" is also a file on the computer of the agent.** No server can take it back. `factkeep runner on` removes it.
 
 | Button | What happens | What starts it again |
 | --- | --- | --- |
@@ -136,6 +141,9 @@ A message is one record below `sys/messages/`, under the name `_message`: who, w
 - **People with `work` or more write.** Whoever reads the space reads the messages.
 - **An agent reads only messages to itself.** It answers with the last words of its turn.
 - **Marked first, then given.** If the runner dies in between, the message says "It is not known whether the agent read this". It is not sent again by itself, because an order that is done twice can do harm.
+- **An order is done first, then marked as done.** So "arrived" means that the container is gone.
+- **At most 20 messages wait** for one agent. A Stop always gets through.
+- **An answer that could not be sent** lies in the folder of the agent and goes out before its next work.
 - **A message is no task.** If the agent should make something that lasts, it asks for a task, as any agent can. Then the work has an owner, a claim and a result.
 - **A question of the agent about its task** goes the way that exists, to Today.
 

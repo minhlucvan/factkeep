@@ -4,6 +4,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::process::Command;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
@@ -60,7 +61,7 @@ elif words[0] == "start":
         for wall in ["the files of this computer", "the internet"]:
             print(json.dumps({"wall": wall, "held": wall not in OPEN, "seen": "tried"}))
     else:
-        env = {"PATH": os.environ["PATH"], "PROXY": open(os.path.join(AT, "proxy")).read(), "WORK": box["mounts"]["/work"], "AT": AT}
+        env = {"PATH": os.environ["PATH"], "HOME": box["mounts"]["/box"], "PROXY": open(os.path.join(AT, "proxy")).read(), "WORK": box["mounts"]["/work"], "AT": AT}
         sys.exit(subprocess.run([sys.executable, HARNESS], env=env).returncode)
 "##;
 
@@ -78,34 +79,54 @@ def post(path, body, **headers):
 def tool(name, given): return post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": given}})
 def model(size=100): return post("/model/v1/messages", {"model": "m", "max_tokens": size, "messages": []})
 def read(path): return open(os.path.join(WORK, path), encoding="utf-8").read()
+def says(words): say(method="session/update", params={"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": words}}})
+def uses(what, status, id="t1"): say(method="session/update", params={"update": {"sessionUpdate": "tool_call", "toolCallId": id, "title": "bash", "status": status, "kind": "execute", "rawInput": {"command": what}}})
+def told():
+    said = json.loads(sys.stdin.readline())
+    note(told=said.get("method"))
+    return said
+SESSIONS = os.path.join(os.environ["HOME"], "sessions.json")
+def sessions(): return json.load(open(SESSIONS)) if os.path.exists(SESSIONS) else {}
+def remember(id, words):
+    all = sessions(); all.setdefault(id, []).append(words); json.dump(all, open(SESSIONS, "w"))
+OPTIONS = [{"id": "model", "currentValue": "[\"x\", \"other\"]", "options": [
+    {"name": "x", "options": [{"value": "[\"x\", \"other\"]"}, {"value": "[\"x\", \"small\"]"}]}]}]
 for line in sys.stdin:
     ask = json.loads(line)
     way, given = ask.get("method"), ask.get("params", {})
     if way == "initialize": say(id=ask["id"], result={"protocolVersion": 1, "agentCapabilities": {}})
     elif way == "session/new":
         note(new=given)
-        say(id=ask["id"], result={"sessionId": "s1", "configOptions": [{"id": "model", "currentValue": "[\"x\", \"other\"]", "options": [
-            {"name": "x", "options": [{"value": "[\"x\", \"other\"]"}, {"value": "[\"x\", \"small\"]"}]}]}]})
+        id = f"s{len(sessions()) + 1}"
+        json.dump({**sessions(), id: []}, open(SESSIONS, "w"))
+        say(id=ask["id"], result={"sessionId": id, "configOptions": OPTIONS})
+    elif way == "session/resume":
+        note(resumed=given["sessionId"])
+        if given["sessionId"] in sessions(): say(id=ask["id"], result={"configOptions": OPTIONS})
+        else: say(id=ask["id"], error={"code": -32002, "message": "unknown session"})
     elif way == "session/set_config_option":
         note(model=given["value"]); say(id=ask["id"], result={})
     elif way == "session/prompt":
         prompt = given["prompt"][0]["text"]
+        before, stop = sessions().get(given["sessionId"], []), "end_turn"
+        remember(given["sessionId"], prompt)
         say(id=900, method="session/request_permission", params={"options": [{"optionId": "yes", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}]})
         note(permission=json.loads(sys.stdin.readline())["result"])
         say(id=901, method="fs/read_text_file", params={"path": "/etc/passwd"})
         note(file=json.loads(sys.stdin.readline()))
-        note(prompt=prompt, env=dict(os.environ), here=sorted(os.listdir(os.path.join(WORK, "task"))))
-        held, place = [json.loads(line.split(": ", 1)[1]) for line in prompt.splitlines() if line.startswith(("held: ", "key: "))]
+        note(prompt=prompt, env=dict(os.environ), here=sorted(os.listdir(os.path.join(WORK, "task"))) if os.path.isdir(os.path.join(WORK, "task")) else [])
+        named = {line.split(": ", 1)[0]: json.loads(line.split(": ", 1)[1]) for line in prompt.splitlines() if line.startswith(("held: ", "key: "))}
+        held, place = named.get("held"), named.get("key")
         def push(words): return tool("push", {"held": held, "done": True, "note": "Done", "documents": [{"key": place, "title": "Report", "markdown": words}]})
         ACT
         say(method="session/update", params={"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "My last words"}}})
-        say(id=ask["id"], result={"stopReason": "end_turn"})
+        say(id=ask["id"], result={"stopReason": stop})
 "##;
 
 /// A shop with a bundle whose tool an agent answers, another with a harness, and a computer that may run both.
-struct World {
-    shop: Shop,
-    at: TempDir,
+pub struct World {
+    pub shop: Shop,
+    pub at: TempDir,
     model: Receiver<String>,
     model_at: String,
 }
@@ -141,7 +162,7 @@ impl World {
         world
     }
 
-    fn ready(act: &str) -> Self {
+    pub fn ready(act: &str) -> Self {
         let world = Self::new(act);
         world.judge("approve");
         world.allow();
@@ -165,7 +186,7 @@ impl World {
     }
 
     /// Writes the entry of the agent.
-    fn settings(&self, more: &str) {
+    pub fn settings(&self, more: &str) {
         let settings = fs::read_to_string(self.shop.settings()).unwrap();
         let settings = settings.split("\n[agents.").next().unwrap().to_owned();
         let entry = format!(
@@ -194,27 +215,32 @@ impl World {
         }
     }
 
-    fn ask(&self) -> String {
+    pub fn ask(&self) -> String {
         let asked = self.shop.asks.json(&["query", TOOL, "What sold best?", "--no-wait"]);
         asked["task"].as_str().unwrap().into()
     }
 
     /// What the runner did, and what it said meanwhile.
-    fn run(&self) -> (Value, String) {
-        let mut command =
-            self.shop.computer.command(&self.shop.computer.work, &["runner", "--once", "--json"]);
-        let path = format!("{}:{}", self.at.path().display(), std::env::var("PATH").unwrap());
-        let output = command.env("FACTKEEP_AGENT", "agents/mac").env("PATH", path).output().unwrap();
+    pub fn run(&self) -> (Value, String) {
+        let output = self.runner(&["--once", "--json"]).output().unwrap();
         assert!(output.status.success(), "{}", err(&output));
         (serde_json::from_slice(&output.stdout).unwrap(), err(&output))
     }
 
-    fn lines(&self, name: &str) -> Vec<Value> {
+    /// A runner on that computer.
+    pub fn runner(&self, more: &[&str]) -> Command {
+        let mut command = self.shop.computer.command(&self.shop.computer.work, &[&["runner"], more].concat());
+        let path = format!("{}:{}", self.at.path().display(), std::env::var("PATH").unwrap());
+        command.env("FACTKEEP_AGENT", "agents/mac").env("PATH", path);
+        command
+    }
+
+    pub fn lines(&self, name: &str) -> Vec<Value> {
         let text = fs::read_to_string(self.at.path().join(name)).unwrap_or_default();
         text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
     }
 
-    fn seen(&self, name: &str) -> Value {
+    pub fn seen(&self, name: &str) -> Value {
         let found = self.lines("seen").into_iter().find_map(|line| line.get(name).cloned());
         found.unwrap_or_else(|| panic!("nothing says `{name}`"))
     }

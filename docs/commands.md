@@ -466,7 +466,8 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. `factkeep runner check` tries the walls around agents in containers. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
-| `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
+| `factkeep agent` | [Writes to an agent](#agent) that runs in a container, stops it, or shows what it does |
+| `factkeep agent pull` | Makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
 | `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
@@ -588,6 +589,23 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 - **`factkeep explain`** shows the whole way of an accepted fact: the mandate, who gave it, each check with its numbers, the writer, and the quote.
 - **Without a server,** `factkeep add`, `set` and `apply` ask no mandate, so such a change waits for a person. `factkeep push` and `artifact put` ask them.
 
+### agent
+
+A person writes to an agent that [runs in a container](#runner). Its page needs `runs = "plugins/dsh"` in `agent.toml`, or the name of another bundle with a harness, and a person who approved that.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep agent say` | Writes to it. It hears this when its turn is over. With `--now` it stops its turn, hears this at once, and keeps its task |
+| `factkeep agent talk` | Shows what was said, the answers, and whether it is stopped |
+| `factkeep agent work` | Shows what it does right now. Nobody stores this |
+| `factkeep agent stop` | Ends its work with all that it started, and gives its task back |
+| `factkeep agent go-on` | Lets it work again. Writing to it does the same |
+| `factkeep agent off` | As `stop`, and only `factkeep runner on` at its own computer starts it again. Only for who may approve |
+
+- **A message is given once.** If the runner was killed in the middle of it, `talk` says that nobody knows whether the agent read it, and you decide whether to send it again.
+- **An agent writes to no other agent.** It asks for a task, which has an owner and a result.
+- **After five sessions in a row without a result it stops by itself** and says why.
+
 ### runner
 
 A script runs, and an agent starts, only if a person approved the version of its bundle and `factkeep runner allow` wrote exactly these files into `runner.toml`. For an agent, a person also writes there how it starts:
@@ -608,6 +626,8 @@ END
 - **`per_day` counts the starts in one day in UTC,** 50 if you write nothing. `at_once` is how many may run at the same time, 1 if you write nothing.
 
 **An agent can also run in a container,** with a bundle that brings a harness, such as [the kit for the DeepSeek Harness](../kits/dsh/README.md). Then `harness` stands in place of `start`, with the images, the model, its key and a limit of tokens for each day. Such an agent has no key and no file of yours, and reaches only the hosts that you name. `factkeep runner check` tries each wall around it and ends with 1 if one is open. No such agent starts then.
+
+With `takes = "every task for it"`, such an agent also does each task that names it, for `hours` at the most, 4 if you write nothing. It keeps its folder and its session from one task to the next. Before each start it gets the approved `AGENTS.md` and `skills` of its page anew. It starts only when a task or a message waits.
 
 **The triggers of a bundle ask by themselves** while a runner is there that may run it: when a fact in their scope changes, when a person approves something there, or at a time of day in UTC. The runner asks, under its own name and with its own rights, and the script or agent hears what happened. `factkeep runner allow` shows each trigger before you allow it.
 

@@ -22,18 +22,18 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 
 ## 3. Sessions
 
-- [ ] 3.1 A failing test for each scenario of `agent-sessions`, with the stand-in. `cargo test -p factkeep`
-- [ ] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`. The protocol and a question to a tool from claim to result are built, with the time limit of that tool. Open: any other task, the renewed claim and `hours`
-- [ ] 3.3 The folder that stays, the instructions and skills, and the return after a new start. `cargo test -p factkeep`
+- [ ] 3.1 A failing test for each scenario of `agent-sessions`, with the stand-in. `cargo test -p factkeep` Built for all but two. Open: a server that is away when a session begins, and a runner on another computer, which is 6.1
+- [x] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`.
+- [x] 3.3 The folder that stays, the instructions and skills, and the return after a new start. `cargo test -p factkeep`
 - [ ] 3.4 Kill the runner after each step, 100 times. No task is lost or done twice, and no container is left. The numbers go into `verification.md`. `cargo test -p factkeep`
 - [ ] 3.5 The kit `kits/dsh` (built, and tried with a stand-in for the model), tried with the real program on three long tasks in a real repository, of an hour or so each, with a hand-in over MCP. The trial had only short ones. The owner names the limit of the cost first. `cargo test -p factkeep --test documents`
 
 ## 4. Messages and Stop
 
-- [ ] 4.1 Contract: a message, its state, and the reserved names. `cargo test -p factkeep-contract`
-- [ ] 4.2 A failing test for each scenario of `agent-messages`. `cargo test -p factkeep-team -p factkeep-server -p factkeep`
-- [ ] 4.3 Team and server: writing, reading, the marks, Stop, and the live work in memory. `cargo test -p factkeep-team -p factkeep-server`
-- [ ] 4.4 The runner takes messages, answers, stops and sends the live work. `cargo test -p factkeep`
+- [x] 4.1 Contract: a message, its state, and the reserved names. `cargo test -p factkeep-contract`
+- [x] 4.2 A failing test for each scenario of `agent-messages`. `cargo test -p factkeep-team -p factkeep-server -p factkeep` Two parts wait for the page: that it offers to send a lost message again, and that it says when a runner was last seen, which `agent talk` says already
+- [x] 4.3 Team and server: writing, reading, the marks, Stop, and the live work in memory. `cargo test -p factkeep-team -p factkeep-server`
+- [x] 4.4 The runner takes messages, answers, stops and sends the live work. `cargo test -p factkeep`
 
 ## 5. Pages
 

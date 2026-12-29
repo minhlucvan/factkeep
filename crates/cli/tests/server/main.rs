@@ -7,6 +7,8 @@ mod agent_tools;
 mod app;
 mod attacks;
 mod boxed;
+mod boxed_talk;
+mod boxed_work;
 mod bundles;
 mod changed;
 mod client;

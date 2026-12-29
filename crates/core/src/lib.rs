@@ -13,6 +13,7 @@ mod gates;
 mod hints;
 mod holds;
 mod mandates;
+mod messages;
 mod nearest;
 mod numbers;
 mod order;
@@ -76,6 +77,7 @@ pub use mandates::{
     in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
     needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
 };
+pub use messages::halted;
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};

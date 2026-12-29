@@ -18,19 +18,20 @@ use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
     Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
     ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
-    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
-    LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps, PauseMandate,
-    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
-    ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
-    SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
-    Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate,
-    TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HearMessage, Inbox, KeepAnswer,
+    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, NameResult, PageAt,
+    PageSteps, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed,
+    Queried, Query, ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
+    SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign,
+    Skip, Start, Started, StepDone, StillRight, Stop, TellWork, TipsAsk, ToolList, TriggerAsk, Triggered,
+    TryMandate, TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry, Work, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
+use crate::api::reads::messages;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
 use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
@@ -772,6 +773,28 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<MessagesAsk>),
+        gives: json::<Messages>(),
+        refuses: MESSAGE,
+        ..Route::read(
+            "/v1/messages",
+            "messages",
+            "Gives the talk with an agent that a harness runs, and whether it is stopped.",
+            || get(messages::list),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<messages::WorkAsk>),
+        gives: json::<Work>(),
+        refuses: MESSAGE,
+        ..Route::read(
+            "/v1/work",
+            "work",
+            "Says what an agent with a harness does right now. This is never stored.",
+            || get(messages::work),
+        )
+    },
+    Route {
         gives: json::<Part<read_people::Agents>>(),
         ..Route::read(
             "/v1/agents",
@@ -1217,6 +1240,39 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<WriteMessage>(),
+        gives: json::<Did<Dependency>>(),
+        ..Route::action(
+            "/v1/do/message.write",
+            "message_write",
+            "Says something to an agent that a harness runs, stops it, or lets it go on.",
+            || post(actions::messages::write),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<HearMessage>(),
+        gives: json::<Did<Dependency>>(),
+        ..Route::action(
+            "/v1/do/message.hear",
+            "message_hear",
+            "Says what became of a message. Only the runner of that agent does this.",
+            || post(actions::messages::hear),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TellWork>(),
+        gives: json::<Did<actions::It>>(),
+        ..Route::action(
+            "/v1/do/work.tell",
+            "work_tell",
+            "Tells what an agent with a harness does right now. It is held in memory, and never stored.",
+            || post(actions::messages::tell_work),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<BeginTry>(),
         gives: json::<Did<Dependency>>(),
         refuses: TRY,
@@ -1488,6 +1544,9 @@ pub(crate) const ROUTES: &[Route] = &[
     page("POST", "/sign-in", "sign_in", || post(page::sign_in)),
     page("POST", "/sign-out", "sign_out", || post(page::sign_out)),
 ];
+
+/// The talk with an agent.
+const MESSAGE: &[Refusal] = &[(404, "not_found")];
 
 /// Any action of the team. Which of them one can meet depends on what it changes.
 const ACTION: &[Refusal] = &[

@@ -1512,6 +1512,26 @@
         },
         "type": "object"
       },
+      "Became": {
+        "description": "What becomes of a message.",
+        "oneOf": [
+          {
+            "const": "given",
+            "description": "The agent gets it now.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "It is answered or done.",
+            "type": "string"
+          },
+          {
+            "const": "lost",
+            "description": "It came to nothing, or nobody knows.",
+            "type": "string"
+          }
+        ]
+      },
       "Before": {
         "description": "Another fact, which stood at an address of this one before.",
         "properties": {
@@ -7831,6 +7851,38 @@
         ],
         "type": "object"
       },
+      "Halt": {
+        "additionalProperties": false,
+        "description": "Why an agent takes no work.",
+        "properties": {
+          "arrived": {
+            "description": "Whether its runner has done it. If not, the agent may still work.",
+            "type": "boolean"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who said so.",
+            "type": "string"
+          },
+          "off": {
+            "description": "Whether it was turned off, so that only someone at its computer turns it on.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Why, if that was said.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "arrived"
+        ],
+        "type": "object"
+      },
       "Happened": {
         "description": "Something that happened in work that follows a page. It is worked out from what is stored, and nobody writes it.",
         "properties": {
@@ -7939,6 +7991,131 @@
           "protocol"
         ],
         "type": "object"
+      },
+      "HearMessage": {
+        "additionalProperties": false,
+        "description": "Says what became of a message. Only the runner of that agent does this, with the login of the agent.",
+        "properties": {
+          "became": {
+            "$ref": "#/components/schemas/Became",
+            "description": "What became of it."
+          },
+          "message": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The message."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version. If there is a newer one, nothing is written."
+          },
+          "text": {
+            "description": "The answer, or why it came to nothing.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "saw",
+          "became"
+        ],
+        "type": "object"
+      },
+      "Heard": {
+        "description": "How far a message is.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "No runner has it yet.",
+            "properties": {
+              "waits": {
+                "additionalProperties": false,
+                "type": "object"
+              }
+            },
+            "required": [
+              "waits"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The runner is about to give it to the agent, or has done so.",
+            "properties": {
+              "given": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "$ref": "#/components/schemas/Timestamp",
+                    "description": "When."
+                  }
+                },
+                "required": [
+                  "at"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "given"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The agent answered, or the runner did what was said.",
+            "properties": {
+              "done": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "$ref": "#/components/schemas/Timestamp",
+                    "description": "When."
+                  },
+                  "text": {
+                    "description": "The answer to words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "done"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It came to nothing, or nobody knows. It is not given again by itself.",
+            "properties": {
+              "lost": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "$ref": "#/components/schemas/Timestamp",
+                    "description": "When that was seen."
+                  },
+                  "why": {
+                    "description": "Why.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "why"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "lost"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Held": {
         "description": "A claim that someone holds. Whatever changes a claimed task names it, so a late instance changes nothing.\n\nMore fields than these do no harm: who asks is known without them, and a refusal would cost finished work.",
@@ -10775,6 +10952,95 @@
           "members",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "MessageLine": {
+        "description": "One message where it stands now.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who. On a server this comes from the key, never from the request.",
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key."
+          },
+          "says": {
+            "$ref": "#/components/schemas/Saying",
+            "description": "What."
+          },
+          "state": {
+            "$ref": "#/components/schemas/Heard",
+            "description": "How far it is."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "says",
+          "by",
+          "at",
+          "state"
+        ],
+        "type": "object"
+      },
+      "Messages": {
+        "description": "The talk with one agent.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent."
+          },
+          "halted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Halt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it takes no work, if so."
+          },
+          "heard_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its runner, or anyone else with its login, was last heard from. Only a server knows."
+          },
+          "messages": {
+            "description": "The newest hundred, the oldest of them first. If only open ones were asked for, all of them.",
+            "items": {
+              "$ref": "#/components/schemas/MessageLine"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "Whether there are older ones.",
+            "type": "boolean"
+          },
+          "quiet": {
+            "description": "Whether that is so long ago that no runner seems to be there.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "agent",
+          "messages"
         ],
         "type": "object"
       },
@@ -15607,6 +15873,100 @@
         ],
         "type": "object"
       },
+      "Saying": {
+        "description": "What a person says to an agent.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Words, which it answers.",
+            "properties": {
+              "words": {
+                "additionalProperties": false,
+                "properties": {
+                  "now": {
+                    "description": "Whether it stops what it does and hears this at once. If not, it hears them after its turn.",
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "description": "The words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "words"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It ends its work and all that it started, until someone writes to it or says that it goes on.",
+            "properties": {
+              "stop": {
+                "additionalProperties": false,
+                "properties": {
+                  "why": {
+                    "description": "Why. A runner that stops an agent by itself says it here.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "stop"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It may take work again.",
+            "properties": {
+              "go_on": {
+                "additionalProperties": false,
+                "type": "object"
+              }
+            },
+            "required": [
+              "go_on"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "As `stop`, and it starts no more until someone at its computer turns it on.",
+            "properties": {
+              "off": {
+                "additionalProperties": false,
+                "type": "object"
+              }
+            },
+            "required": [
+              "off"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It was turned on, at its computer.",
+            "properties": {
+              "on": {
+                "additionalProperties": false,
+                "type": "object"
+              }
+            },
+            "required": [
+              "on"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Says": {
         "description": "The answer of a check.",
         "oneOf": [
@@ -16886,6 +17246,26 @@
           "step"
         ],
         "type": "object"
+      },
+      "StepGoes": {
+        "description": "How the use of a tool goes.",
+        "oneOf": [
+          {
+            "const": "runs",
+            "description": "It goes on.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "It ended.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "It failed.",
+            "type": "string"
+          }
+        ]
       },
       "StepIs": {
         "description": "How far a step is.",
@@ -18493,6 +18873,38 @@
           "total",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "TellWork": {
+        "additionalProperties": false,
+        "description": "What a runner tells of the work of its agent. It is held in memory, and never stored.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task or the message that it is at."
+          },
+          "runs": {
+            "description": "Whether the agent runs now.",
+            "type": "boolean"
+          },
+          "steps": {
+            "description": "What is new. A step with a name that was told before takes the place of that one.",
+            "items": {
+              "$ref": "#/components/schemas/WorkStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
         ],
         "type": "object"
       },
@@ -21129,6 +21541,49 @@
           }
         ]
       },
+      "Work": {
+        "description": "What an agent with a harness does right now.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task or the message that it is at."
+          },
+          "runs": {
+            "description": "Whether it runs, as far as its runner told.",
+            "type": "boolean"
+          },
+          "steps": {
+            "description": "The last two hundred steps, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/WorkStep"
+            },
+            "type": "array"
+          },
+          "told_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its runner told something last."
+          }
+        },
+        "required": [
+          "runs",
+          "steps"
+        ],
+        "type": "object"
+      },
       "WorkAt": {
         "description": "Work that follows a page, as its line in the list says it.",
         "properties": {
@@ -21212,6 +21667,30 @@
             "type": "string"
           }
         ]
+      },
+      "WorkStep": {
+        "additionalProperties": false,
+        "description": "One tool that the agent used.",
+        "properties": {
+          "id": {
+            "description": "What this step is called in this session.",
+            "type": "string"
+          },
+          "is": {
+            "$ref": "#/components/schemas/StepGoes",
+            "description": "How it stands."
+          },
+          "what": {
+            "description": "The tool, and what it works on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "what",
+          "is"
+        ],
+        "type": "object"
       },
       "WouldAccept": {
         "description": "One version that a mandate would have accepted wrongly.",
@@ -21323,6 +21802,25 @@
         "required": [
           "key",
           "fact"
+        ],
+        "type": "object"
+      },
+      "WriteMessage": {
+        "additionalProperties": false,
+        "description": "Says something to an agent that a harness runs. Needs `work`, and a person. To turn it off needs `approve`.\n\nThe agent itself may only say that it stopped, or that it was turned on at its computer.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent."
+          },
+          "says": {
+            "$ref": "#/components/schemas/Saying",
+            "description": "What."
+          }
+        },
+        "required": [
+          "agent",
+          "says"
         ],
         "type": "object"
       },
@@ -25631,6 +26129,362 @@
         },
         "summary": "Says what a person may do from now on.",
         "x-role": "manage"
+      }
+    },
+    "/v1/do/message.hear": {
+      "post": {
+        "operationId": "message_hear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HearMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what became of a message. Only the runner of that agent does this.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/message.write": {
+      "post": {
+        "operationId": "message_write",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says something to an agent that a harness runs, stops it, or lets it go on.",
+        "x-role": "work"
       }
     },
     "/v1/do/page.comment": {
@@ -32855,6 +33709,184 @@
         "x-role": "work"
       }
     },
+    "/v1/do/work.tell": {
+      "post": {
+        "operationId": "work_tell",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TellWork"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidIt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Tells what an agent with a harness does right now. It is held in memory, and never stored.",
+        "x-role": "work"
+      }
+    },
     "/v1/favourites": {
       "get": {
         "operationId": "favourites",
@@ -35108,6 +36140,161 @@
           }
         },
         "summary": "Lists everyone who has a good key, and what each may do.",
+        "x-role": "read"
+      }
+    },
+    "/v1/messages": {
+      "get": {
+        "operationId": "messages",
+        "parameters": [
+          {
+            "description": "The agent that they are for.",
+            "in": "query",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "Only those that wait or were given and have no answer.",
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Messages"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives the talk with an agent that a harness runs, and whether it is stopped.",
         "x-role": "read"
       }
     },
@@ -41057,6 +42244,152 @@
           }
         },
         "summary": "Gives the ways in which an agent can begin.",
+        "x-role": "read"
+      }
+    },
+    "/v1/work": {
+      "get": {
+        "operationId": "work",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "query",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what an agent with a harness does right now. This is never stored.",
         "x-role": "read"
       }
     }

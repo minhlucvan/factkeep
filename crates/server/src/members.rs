@@ -8,7 +8,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_contract::{Key, Timestamp};
 use factkeep_team::is_quiet;
-use factkeep_team::shapes::{AgentLine, AgentList, SetMember, Under, UnderAsk};
+use factkeep_team::shapes::{AgentLine, AgentList, Messages, SetMember, Under, UnderAsk};
 use pollster::block_on;
 
 use crate::caller::Caller;
@@ -78,6 +78,12 @@ async fn member(
 pub(crate) fn placed(server: &Server, caller: &Caller, ask: &SetMember) -> Result<AgentLine, Refused> {
     let line = block_on(caller.workspace.team.set_member(&caller.who, ask))?;
     Ok(Heard::of(server, caller)?.line(line))
+}
+
+/// The talk with an agent, with when its runner was last heard from.
+pub(crate) fn heard(server: &Server, caller: &Caller, mut talk: Messages) -> Result<Messages, Refused> {
+    Heard::of(server, caller)?.say(&talk.agent, &mut talk.heard_at, &mut talk.quiet);
+    Ok(talk)
 }
 
 /// The questions under a page. Each says whether its agent is there, because nobody else may answer.

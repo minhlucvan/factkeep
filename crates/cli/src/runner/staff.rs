@@ -1,0 +1,177 @@
+//! What waits for the agents with a harness beside the questions to tools: messages of people, and tasks.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{File, create_dir_all};
+use std::path::Path;
+
+use factkeep_app::visible;
+use factkeep_contract::{CommitId, Key, Saying};
+use factkeep_team::shapes::WriteMessage;
+use serde_json::json;
+
+use super::agent::{Agent, counted_as};
+use super::harness::box_of;
+use super::rules::Rules;
+use super::{Busy, Job, Left, Look, Runner, shift};
+use crate::Said;
+use crate::problem::Problem;
+use crate::team::{Desktop, Me};
+
+/// Turns an agent on again, at its own computer. No page and no server does this.
+pub fn turn_on(desktop: &Desktop, name: &Key) -> Result<Said, Problem> {
+    let Some((office, _)) = desktop.office_of_agent(name)? else {
+        return Err(Problem::new(
+            "no_key",
+            format!(
+                "`{name}` has no login on this computer, so it does not run here: `factkeep login --as {name}`"
+            ),
+        ));
+    };
+    let (_, folder) = box_of(name, &counted_as(&office.me()?, name))?;
+    let was_off = shift::turn_on(&folder).map_err(|why| Problem::new("io", why))?;
+    let is_halted = office.messages(name, true)?.halted.is_some();
+    if is_halted {
+        office.write_message(&WriteMessage { agent: name.clone(), says: Saying::On {} })?;
+    }
+    let text = if was_off || is_halted { "is on again" } else { "was on already" };
+    Ok(Said::new(format!("{name}  {text}\n"), json!({"agent": name, "was_off": was_off || is_halted})))
+}
+
+/// Nobody else on this computer has the agent, as long as the file is open.
+fn alone(folder: &Path) -> Result<Option<File>, Problem> {
+    let lost =
+        |error: std::io::Error| Problem::new("io", format!("{} cannot be used: {error}", folder.display()));
+    create_dir_all(folder).map_err(lost)?;
+    let file = File::options().create(true).append(true).open(folder.join("lock")).map_err(lost)?;
+    Ok(file.try_lock().is_ok().then_some(file))
+}
+
+impl Runner<'_> {
+    /// Does what people ordered, and starts each agent with a harness for which something waits. `tried` holds what was
+    /// started before, if each thing shall start only once.
+    pub(super) fn look_for_agents(
+        &self,
+        me: &Me,
+        busy: &mut Busy,
+        left: &mut BTreeMap<Key, Left>,
+        mut tried: Option<&mut BTreeSet<Key>>,
+        start: impl Fn(Job),
+    ) -> Result<Look, Problem> {
+        let nothing = |is_full, holds_back| Look { upto: CommitId(0), holds_back, is_full };
+        let rules = Rules::read(self.file, me)?;
+        let Some(rules) = &rules else { return Ok(nothing(false, false)) };
+        let staff: Vec<_> = rules.agents.iter().filter(|(_, start)| start.harness.is_some()).collect();
+        if staff.is_empty() {
+            return Ok(nothing(false, false));
+        }
+        // Before the tasks are read, so that one which goes back is among them.
+        for (name, _) in &staff {
+            if !busy.values().flatten().any(|works| works == *name) {
+                let (_, folder) = box_of(name, &counted_as(me, name))?;
+                if let Some(_held) = alone(&folder)? {
+                    shift::give_back(self.desktop, name, &folder)?;
+                }
+            }
+        }
+        let takers = staff.iter().filter(|(_, start)| start.takes.is_some()).map(|(name, _)| (*name).clone());
+        let tasks = self.office.tasks_for(&takers.collect())?;
+        left.retain(|key, old| {
+            old.is_question || *key == old.tool || tasks.iter().any(|(task, _)| task == key)
+        });
+        let loud = tried.is_none();
+        let mut holds_back = false;
+        for (name, _) in staff {
+            // A message can come while its container ends, and nothing else says so.
+            if busy.values().flatten().any(|works| works == name) {
+                holds_back = true;
+                continue;
+            }
+            if busy.len() >= rules.at_once {
+                return Ok(nothing(true, false));
+            }
+            let is_new = |key: &Key| tried.as_ref().is_none_or(|tried| !tried.contains(key));
+            let task = tasks.iter().find(|(task, agent)| agent == name && is_new(task)).map(|(task, _)| task);
+            let mut leave = |key: &Key, why: String| {
+                if loud && left.get(key).is_none_or(|old| old.why != why) {
+                    eprintln!("left      {key}  {name}\n  {}", visible(&why));
+                }
+                left.insert(key.clone(), Left { tool: name.clone(), why, is_question: false });
+            };
+            let Some((office, _)) = self.desktop.office_of_agent(name)? else {
+                if let Some(task) = task {
+                    leave(
+                        task,
+                        format!("`{name}` has no login on this computer: `factkeep login --as {name}`"),
+                    );
+                }
+                continue;
+            };
+            let (_, folder) = box_of(name, &counted_as(me, name))?;
+            let Some(held) = alone(&folder)? else {
+                holds_back = true;
+                continue;
+            };
+            let talk = match shift::settle(&office, name, &folder) {
+                Ok(talk) => talk,
+                // The others go on without it.
+                Err(problem) if problem.code != "network" => {
+                    leave(name, problem.message);
+                    continue;
+                }
+                Err(problem) => return Err(problem),
+            };
+            drop(held);
+            let has_words = is_new(name) && talk.as_ref().is_some_and(|talk| !talk.messages.is_empty());
+            let Some(waits) = (if has_words { Some(name) } else { task }) else {
+                left.remove(name);
+                continue;
+            };
+            if let Some(why) = shift::halted(talk.as_ref(), &folder, name) {
+                leave(waits, why);
+                continue;
+            }
+            let agent = match Agent::find(self.desktop, Some(rules), me, name, self.file)? {
+                Ok(agent) => agent,
+                Err(why) => {
+                    leave(waits, why);
+                    continue;
+                }
+            };
+            // It is counted before, so that nothing starts uncounted.
+            let why = agent.problem().or_else(|| agent.is_spent());
+            if let Some(why) = why.map_or_else(|| agent.count(), |why| Ok(Some(why)))? {
+                leave(waits, why);
+                continue;
+            }
+            let job = if has_words {
+                Job::Messages(Box::new(agent))
+            } else {
+                match agent.claim(waits) {
+                    Ok(Some(claimed)) => Job::Task(Box::new(agent), Box::new(claimed)),
+                    taken => {
+                        agent.uncount()?;
+                        match taken {
+                            Err(problem) if problem.code == "network" => return Err(problem),
+                            // Someone else was faster.
+                            Err(problem)
+                                if !matches!(&*problem.code, "taken" | "not_ready" | "busy" | "conflict") =>
+                            {
+                                leave(waits, problem.message);
+                            }
+                            _ => {}
+                        }
+                        continue;
+                    }
+                }
+            };
+            if let Some(tried) = &mut tried {
+                tried.insert(waits.clone());
+            }
+            left.remove(waits);
+            busy.insert(job.key().clone(), Some(name.clone()));
+            holds_back = true;
+            start(job);
+        }
+        Ok(nothing(false, holds_back))
+    }
+}

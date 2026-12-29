@@ -64,6 +64,8 @@ END
 | Hosts that it may reach, by their exact names | `hosts = ["registry.npmjs.org"]` | none |
 | Processors, memory, processes | `processors`, `memory_mb`, `processes` | 2, 2048, 256 |
 | Size of its folder | `disk_mb` | 10240 |
+| Tasks beside the questions to tools | `takes = "every task for it"` | it does no tasks |
+| Hours for one task or one message | `hours` | 4 |
 | Starts in a day | `per_day` | 50 |
 
 **Whoever may write to a host can send data there.** Name only hosts that you would trust with what the agent reads.
@@ -82,4 +84,4 @@ The check starts no agent and asks no model. It says for each wall what it tried
 - **What the agent does** stands in the `instructions` of its tool, not here. A person approves them with that bundle.
 - **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change `Containerfile` and `run`.
 - **A new version of `dsh`** is a new `package.json` with its lock file. That is a new version of the bundle, so both people say yes again.
-- **What it did** lies in the folder `boxes` beside your settings: `last-session.jsonl` for the last work, and `state/calls.jsonl` for each call and its tokens. No key stands there.
+- **What it did** lies in the folder `boxes` beside your settings: `logs` with each session of the last 14 days, and `state/calls.jsonl` for each call and its tokens. No key stands there.

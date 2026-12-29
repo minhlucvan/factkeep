@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
+    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Message, Page, Record, Review, Store,
     StoreError, Suggestion,
 };
 use factkeep_review::Room;
@@ -313,6 +313,9 @@ pub(crate) fn not_yours(key: &str) -> String {
             "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person \
              decides about them with `factkeep suggestion yes`"
         );
+    }
+    if is_within(key, Message::SCOPE) {
+        return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
     }
     format!(
         "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \

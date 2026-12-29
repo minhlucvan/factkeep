@@ -17,6 +17,7 @@ mod folder;
 mod key;
 mod mandate;
 mod member;
+mod message;
 pub mod moves;
 mod path;
 mod playbook;
@@ -60,6 +61,7 @@ pub use mandate::{
     Ruling, Says, Stopped, StoppedBy, Tally, Word,
 };
 pub use member::{Leave, Member, Seat, Sees, Stands};
+pub use message::{Halt, Heard, Message, Saying};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};

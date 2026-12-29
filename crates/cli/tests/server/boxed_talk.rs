@@ -1,0 +1,304 @@
+//! Messages to agents with a harness, and Stop: a real server and a real runner with a stand-in for the container.
+
+use std::fs;
+use std::process::{Child, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use super::boxed::World;
+use super::client::everything;
+use super::commands::err;
+
+const TAKES: &str = "tokens_per_day = 100_000\ntakes = \"every task for it\"\n";
+const NAME: &str = "agents/analyst";
+
+/// A runner that goes on until it is dropped. It is killed then, as a computer that loses its power.
+struct Running(Child);
+
+impl Running {
+    fn on(world: &World) -> Self {
+        let mut command = world.runner(&[]);
+        Self(command.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap())
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+/// A world in which the agent has an approved page that says what runs it.
+fn with_page(act: &str) -> World {
+    let world = World::ready(act);
+    world.settings(TAKES);
+    let place = world.shop.asks.work.join("analyst");
+    fs::create_dir_all(&place).unwrap();
+    fs::write(place.join("AGENTS.md"), "# Analyst\n").unwrap();
+    fs::write(place.join("agent.toml"), "runs = \"plugins/box\"\n").unwrap();
+    world.shop.asks.json(&["artifact", "put", NAME, "analyst"]);
+    let ask = json!({"key": NAME, "saw": 1, "act": "approve", "text": "Read"});
+    world.shop.server.post(&world.shop.ana, "/v1/team/review", &ask).is(200);
+    world
+}
+
+fn write(world: &World, says: &Value) {
+    let ask = json!({"agent": NAME, "says": says});
+    world.shop.server.post(&world.shop.ana, "/v1/do/message.write", &ask).is(200);
+}
+
+fn words(world: &World, text: &str, now: bool) {
+    write(world, &json!({"words": {"text": text, "now": now}}));
+}
+
+fn talk(world: &World) -> Value {
+    world.shop.server.get_once(&world.shop.ana, &format!("/v1/messages?agent={NAME}")).is(200).json()
+}
+
+/// What became of the message with this number.
+fn state(world: &World, number: usize) -> Value {
+    talk(world)["messages"][number]["state"].clone()
+}
+
+fn assign(world: &World) -> String {
+    let task = json!([{"name": "may", "title": "Look at May", "goal": "Write reports/may.md.", "for": NAME}]);
+    fs::write(world.shop.asks.work.join("tasks.json"), task.to_string()).unwrap();
+    world.shop.asks.json(&["assign", "tasks.json"])["tasks"][0].as_str().unwrap().into()
+}
+
+fn task(world: &World, task: &str) -> Value {
+    world.shop.asks.json(&["get", task])["facts"][0]["fact"]["value"]["_task"].clone()
+}
+
+fn until(what: &str, seconds: u64, mut is: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !is() {
+        assert!(start.elapsed() < Duration::from_secs(seconds), "not within {seconds} seconds: {what}");
+        sleep(Duration::from_millis(200));
+    }
+}
+
+/// Whether any file of the server has these words.
+fn is_stored(world: &World, words: &str) -> bool {
+    let has = |bytes: &[u8]| bytes.windows(words.len()).any(|part| part == words.as_bytes());
+    everything(&world.shop.folder.path).iter().any(|(_, bytes)| has(bytes))
+}
+
+fn prompts(world: &World) -> Vec<String> {
+    let all = world.lines("seen");
+    all.iter().filter_map(|line| line.get("prompt")?.as_str().map(str::to_owned)).collect()
+}
+
+/// Works on a task until it is told to end the turn, and hands in when it is told to go on.
+const WAITS: &str = "
+        if 'new task' in prompt:
+            uses('sleep 100', 'in_progress'); told(); stop = 'cancelled'
+        elif 'Go on with your task' in prompt:
+            tool('push', {'held': held, 'done': True, 'note': 'Done', 'documents': [{'key': 'reports/may', 'title': 'May', 'markdown': '410'}]})
+        else: says('I look at May.')";
+
+/// Scenario: agent-messages: A question and its answer
+/// Scenario: agent-sessions: Work after a pause
+#[test]
+fn an_agent_answers_and_remembers_the_talk() {
+    let world = with_page("uses('ls', 'completed'); says(f'I heard {len(before)} before. ')");
+    words(&world, "Which files do you have?", false);
+    let (ran, said) = world.run();
+    assert_eq!(ran["answered"], 1, "{ran} {said}");
+    let answer = state(&world, 0)["done"]["text"].clone();
+    assert_eq!(answer, "I heard 0 before. My last words");
+    let prompt = &prompts(&world)[0];
+    assert!(prompt.contains("people/ana") && prompt.contains("Which files do you have?"), "{prompt}");
+    words(&world, "And now?", false);
+    world.run();
+    assert_eq!(state(&world, 1)["done"]["text"], "I heard 1 before. My last words", "the same session");
+    // Without anything that waits, nothing starts.
+    world.run();
+    assert_eq!(prompts(&world).len(), 2);
+}
+
+/// Scenario: agent-sessions: The session cannot come back
+#[test]
+fn a_session_that_is_gone_is_said() {
+    let world = with_page("os.remove(SESSIONS)");
+    words(&world, "One", false);
+    world.run();
+    words(&world, "Two", false);
+    world.run();
+    assert_eq!(world.seen("resumed"), "s1");
+    let answer = state(&world, 1)["done"]["text"].clone();
+    assert!(answer.as_str().unwrap().contains("forgotten the talk before"), "{answer}");
+}
+
+/// Scenario: agent-messages: Stop and say this
+/// Scenario: agent-messages: Someone watches
+/// Scenario: agent-messages: Someone looks for the work in the store
+#[test]
+fn a_message_can_interrupt_and_the_task_stays() {
+    let world = with_page(WAITS);
+    let at = assign(&world);
+    let _runner = Running::on(&world);
+    let work =
+        || world.shop.server.get_once(&world.shop.ana, &format!("/v1/work?agent={NAME}")).is(200).json();
+    until("the work is seen", 20, || work()["steps"][0]["what"] == "bash: sleep 100");
+    let now = work();
+    assert_eq!(
+        (&now["runs"], &now["at"], &now["steps"][0]["is"]),
+        (&json!(true), &json!(at), &json!("runs"))
+    );
+    words(&world, "Use the prices of May", true);
+    until("the task is done", 30, || task(&world, &at)["state"] == "done");
+    assert_eq!(state(&world, 0)["done"]["text"], "I look at May.My last words");
+    let prompts = prompts(&world);
+    assert_eq!(prompts.len(), 3, "{prompts:?}");
+    assert!(prompts[1].contains("Use the prices of May") && prompts[1].contains("You still have your task"));
+    assert_eq!(world.lines("seen").iter().filter(|line| line.get("told").is_some()).count(), 1);
+    until("the runner says that it ended", 10, || work()["runs"] == false);
+    // The whole store is a folder of files, and none of them has the words.
+    assert!(!is_stored(&world, "sleep 100"), "live work was stored");
+    assert!(is_stored(&world, "Use the prices of May"), "this looks at the right place");
+}
+
+/// Scenario: agent-messages: A message during work
+#[test]
+fn a_message_waits_for_the_end_of_the_turn() {
+    let act = "
+        if 'new task' in prompt:
+            import time
+            time.sleep(8)
+            tool('push', {'held': held, 'done': True, 'note': 'Done', 'documents': [{'key': 'reports/may', 'title': 'May', 'markdown': '410'}]})";
+    let world = with_page(act);
+    let at = assign(&world);
+    let _runner = Running::on(&world);
+    until("it works", 20, || !prompts(&world).is_empty());
+    words(&world, "How is it going?", false);
+    sleep(Duration::from_secs(4));
+    assert_eq!(state(&world, 0), json!({"waits": {}}), "the turn goes on");
+    until("it answered", 20, || state(&world, 0).get("done").is_some());
+    assert_eq!(task(&world, &at)["state"], "done");
+}
+
+/// Scenario: agent-sessions: Stop
+/// Scenario: agent-sessions: Stop reaches what a command left behind
+#[test]
+fn stop_ends_the_work_and_gives_the_task_back() {
+    let world = with_page(WAITS);
+    let at = assign(&world);
+    let _runner = Running::on(&world);
+    until("it works", 20, || !prompts(&world).is_empty());
+    let pressed = Instant::now();
+    write(&world, &json!({"stop": {"why": "The prices are wrong"}}));
+    until("it is given back", 30, || task(&world, &at)["state"] == "open");
+    until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
+    assert!(pressed.elapsed() < Duration::from_secs(30));
+    let note = task(&world, &at)["note"].clone();
+    assert!(note.as_str().unwrap().contains("The prices are wrong"), "{note}");
+    let boxes = fs::read_dir(world.at.path()).unwrap().flatten();
+    assert!(!boxes.into_iter().any(|file| file.file_name().to_string_lossy().starts_with("box-")));
+    // The task is ready again, and nothing starts before someone says so.
+    sleep(Duration::from_secs(6));
+    assert_eq!(prompts(&world).len(), 1);
+    write(&world, &json!({"go_on": {}}));
+    until("it began again", 20, || prompts(&world).len() == 2);
+}
+
+/// Scenario: agent-sessions: Turned off
+#[test]
+fn an_agent_that_is_off_starts_only_after_a_word_at_its_computer() {
+    let world = with_page("pass");
+    write(&world, &json!({"off": {}}));
+    world.run();
+    assert_eq!(talk(&world)["halted"]["arrived"], true);
+    let at = assign(&world);
+    let (ran, _) = world.run();
+    assert!(ran["left"][0]["why"].as_str().unwrap().contains("factkeep runner on"), "{ran}");
+    let ask = json!({"agent": NAME, "says": {"words": {"text": "Hello"}}});
+    let refused = world.shop.server.post(&world.shop.ana, "/v1/do/message.write", &ask).is(400);
+    assert!(refused.text().contains("factkeep runner on"), "{}", refused.text());
+    assert!(prompts(&world).is_empty() && task(&world, &at)["state"] == "open");
+    world.shop.computer.json(&["runner", "on", NAME]);
+    world.run();
+    assert_eq!(prompts(&world).len(), 1);
+}
+
+/// Scenario: agent-messages: The runner dies in between
+/// Scenario: agent-sessions: The runner is killed
+#[test]
+fn a_message_is_not_given_twice_when_the_runner_is_killed() {
+    let world = with_page(
+        "\n        if 'Send it' in prompt: told()\n        elif 'new task' in prompt and not before[1:]: told()",
+    );
+    words(&world, "Send it", false);
+    let runner = Running::on(&world);
+    until("the agent has it", 20, || prompts(&world).len() == 1);
+    drop(runner);
+    assert!(state(&world, 0).get("given").is_some());
+    let (_, said) = world.run();
+    let lost = state(&world, 0)["lost"]["why"].clone();
+    assert!(lost.as_str().is_some_and(|why| why.contains("not known whether")), "{lost} {said}");
+    assert_eq!(prompts(&world).len(), 1, "it was given twice");
+
+    // A task that was held goes back at once, and is then done in the same session.
+    let at = assign(&world);
+    let runner = Running::on(&world);
+    until("it works", 20, || prompts(&world).len() == 2);
+    drop(runner);
+    assert_eq!(task(&world, &at)["state"].as_object().map(|state| state.contains_key("claimed")), Some(true));
+    world.run();
+    assert_eq!(prompts(&world).len(), 3);
+    let notes = world.shop.asks.json(&["history", &at]).to_string();
+    assert!(notes.contains("its runner ended in the middle"), "{notes}");
+    assert_eq!(world.lines("seen").iter().filter(|line| line.get("resumed").is_some()).count(), 2);
+}
+
+/// Scenario: agent-sessions: It ends without a result
+#[test]
+fn after_five_sessions_without_a_result_it_stops_by_itself() {
+    let world = with_page("pass");
+    for number in 0..5 {
+        assert!(talk(&world)["halted"].is_null(), "after {number}");
+        let task = json!([{"name": format!("t{number}"), "title": "One", "goal": "Do it", "for": NAME}]);
+        fs::write(world.shop.asks.work.join("tasks.json"), task.to_string()).unwrap();
+        let at = world.shop.asks.json(&["assign", "tasks.json"])["tasks"][0].as_str().unwrap().to_owned();
+        world.run();
+        world.shop.asks.json(&["get", &at]);
+        if prompts(&world).len() >= 5 {
+            break;
+        }
+    }
+    let halted = talk(&world)["halted"].clone();
+    assert_eq!((prompts(&world).len(), &halted["by"]), (5, &json!(NAME)), "{halted}");
+    assert!(halted["why"].as_str().unwrap().contains("5 sessions in a row"), "{halted}");
+}
+
+/// Scenario: agent-messages: Two people write
+/// Scenario: agent-messages: Someone who cannot read the space
+#[test]
+fn the_talk_is_read_and_written_with_the_command_line() {
+    let world = with_page("says(prompt.splitlines()[2])");
+    let ana = &world.shop.computer;
+    ana.json(&["agent", "say", "analyst", "First"]);
+    ana.json(&["agent", "say", NAME, "Second"]);
+    world.run();
+    let read = ana.json(&["agent", "talk", "analyst"]);
+    let answers: Vec<&Value> =
+        read["messages"].as_array().unwrap().iter().map(|one| &one["state"]["done"]["text"]).collect();
+    assert_eq!(answers, ["FirstMy last words", "SecondMy last words"]);
+    assert_eq!(ana.json(&["agent", "work", "analyst"])["runs"], false);
+    let by_an_agent = world.shop.asks.run(&["agent", "say", "analyst", "Third"]);
+    assert!(err(&by_an_agent).contains("ask for a task"), "{}", err(&by_an_agent));
+    ana.json(&["agent", "stop", "analyst", "Enough"]);
+    assert_eq!(ana.json(&["agent", "talk", "analyst"])["halted"]["why"], "Enough");
+    ana.json(&["agent", "go-on", "analyst"]);
+    assert!(ana.json(&["agent", "talk", "analyst"])["halted"].is_null());
+    let server = &world.shop.server;
+    for path in ["messages", "work"] {
+        server.get_once("no-such-key", &format!("/v1/{path}?agent={NAME}")).is(401);
+        server.get_once(&world.shop.ana, &format!("/v1/{path}?agent=agents/nobody")).is(404);
+    }
+    let told = json!({"runs": true});
+    server.post(&world.shop.ana, "/v1/do/work.tell", &told).is(400);
+}

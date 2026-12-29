@@ -18,6 +18,7 @@ use crate::files::Hash;
 mod collections;
 mod following;
 mod mandates;
+mod messages;
 mod pages;
 mod playbooks;
 mod spaces;
@@ -36,6 +37,9 @@ pub use mandates::{
     ChangeMandate, ChangedMandate, Changing, KeptBack, LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay,
     MandateInWords, MandateLine, MandateList, MandateStory, Moved, PauseMandate, ResumeMandate, Sampled,
     TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
+};
+pub use messages::{
+    Became, HearMessage, MessageLine, Messages, MessagesAsk, StepGoes, TellWork, Work, WorkStep, WriteMessage,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use factkeep_team::shapes::{StepGoes, WorkStep};
 use serde_json::{Value, json};
 
 /// A longer line ends the session.
@@ -23,6 +24,24 @@ const MOST_LOG: u64 = 20 * 1024 * 1024;
 /// So many of its last letters are held.
 const LAST: usize = 16 * 1024;
 const LOOK: Duration = Duration::from_secs(1);
+/// So long may it take to end its turn after it was told to.
+const TO_CANCEL: Duration = Duration::from_secs(10);
+
+/// The tools that it used and that nobody was told of yet.
+pub type Steps = Arc<Mutex<Vec<WorkStep>>>;
+
+/// Why a call is not waited for any longer.
+pub enum Break {
+    /// At once, for this reason.
+    Now(String),
+    /// It shall end the turn of this session by itself.
+    Turn(String),
+}
+
+/// Why a call ended whose time was over.
+pub const OVER: &str = "its time was over";
+/// So many uses of tools wait to be told.
+const MOST_STEPS: usize = 400;
 
 pub struct Talk {
     into: SyncSender<Value>,
@@ -31,6 +50,9 @@ pub struct Talk {
     log: File,
     logged: u64,
     said: String,
+    /// What it said since it used a tool last.
+    answer: String,
+    pub steps: Steps,
     /// What it wrote to its error output.
     complained: Arc<Mutex<String>>,
 }
@@ -87,7 +109,28 @@ impl Talk {
                 }
             });
         }
-        Ok(Self { into, from, number: 0, log, logged: 0, said: String::new(), complained })
+        Ok(Self {
+            into,
+            from,
+            number: 0,
+            log,
+            logged: 0,
+            said: String::new(),
+            answer: String::new(),
+            steps: Steps::default(),
+            complained,
+        })
+    }
+
+    /// Forgets what it said, because a new turn begins.
+    pub fn begin_turn(&mut self) {
+        self.said.clear();
+        self.answer.clear();
+    }
+
+    /// What it said at the end of its turn, after its last tool, or all of the turn if that is nothing.
+    pub fn answer(&self) -> &str {
+        if self.answer.trim().is_empty() { self.said.trim() } else { self.answer.trim() }
     }
 
     /// Its last words, or its last errors if it said nothing.
@@ -109,21 +152,29 @@ impl Talk {
         &mut self,
         method: &str,
         params: &Value,
-        until: Instant,
-        mut stop: impl FnMut() -> Option<String>,
+        mut until: Instant,
+        mut stop: impl FnMut() -> Option<Break>,
     ) -> Result<Value, String> {
         self.number += 1;
         self.write(json!({"id": self.number, "method": method, "params": params}))?;
         let mut looked = Instant::now();
+        let mut is_told = false;
         loop {
             if Instant::now() >= until {
-                return Err("its time was over".into());
+                let why = if is_told { "it did not end its turn when it was told to" } else { OVER };
+                return Err(why.into());
             }
             // Also when it talks without a pause.
             if looked.elapsed() >= LOOK {
                 looked = Instant::now();
-                if let Some(why) = stop() {
-                    return Err(why);
+                match stop() {
+                    Some(Break::Now(why)) => return Err(why),
+                    Some(Break::Turn(session)) if !is_told => {
+                        self.write(json!({"method": "session/cancel", "params": {"sessionId": session}}))?;
+                        is_told = true;
+                        until = until.min(Instant::now() + TO_CANCEL);
+                    }
+                    _ => {}
                 }
             }
             let said = match self.from.recv_timeout(LOOK) {
@@ -142,6 +193,15 @@ impl Talk {
                         && let Some(text) = update["content"]["text"].as_str()
                     {
                         keep_end(&mut self.said, text);
+                        keep_end(&mut self.answer, text);
+                    }
+                    if let Some(step) = step(update) {
+                        self.answer.clear();
+                        let mut steps = self.steps.lock().unwrap_or_else(PoisonError::into_inner);
+                        // Nobody may be there to tell.
+                        if steps.len() < MOST_STEPS {
+                            steps.push(step);
+                        }
                     }
                 }
                 (None, Some(id)) if *id == json!(self.number) => {
@@ -164,6 +224,30 @@ impl Talk {
             writeln!(self.log, "{line}").ok();
         }
     }
+}
+
+/// Where a tool is told what it works on.
+const ON: [&str; 7] = ["command", "file_path", "path", "url", "query", "pattern", "name"];
+
+/// What an update says of a tool, if it does.
+fn step(update: &Value) -> Option<WorkStep> {
+    if !matches!(update["sessionUpdate"].as_str(), Some("tool_call" | "tool_call_update")) {
+        return None;
+    }
+    let is = match update["status"].as_str() {
+        Some("completed") => StepGoes::Done,
+        Some("failed") => StepGoes::Failed,
+        Some(_) => StepGoes::Runs,
+        None if update["title"].is_string() => StepGoes::Runs,
+        None => return None,
+    };
+    let word = |name: &str| update[name].as_str().unwrap_or_default().chars().take(400).collect::<String>();
+    // `dsh` calls a step `bash`, and says beside it what the shell shall do.
+    let on = ON.iter().find_map(|name| update["rawInput"][name].as_str());
+    let on: String = on.unwrap_or_default().chars().take(400).collect();
+    let title = word("title");
+    let what = if on.is_empty() || title.contains(&on) { title } else { format!("{title}: {on}") };
+    Some(WorkStep { id: word("toolCallId"), what, is })
 }
 
 /// The answer to whatever the harness wants from this computer.
