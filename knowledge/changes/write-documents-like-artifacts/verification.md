@@ -242,7 +242,7 @@ All tests of `factkeep-app`, `factkeep-team`, `factkeep-server`, `factkeep-sync`
 
 Red with `cargo test -p factkeep --test server mcp_documents::`: 1 passed, 12 failed, with ``unknown field `rests_on` `` or `` `held` is missing``. The one that passed says that a reader has no `push`, which was so before. Each rule is asked at both doors: the role, the scope, the locks, the mandates, an agent on trial and one that is out, the wait for a yes, `sys/`, keys, and a newer version. In three things MCP is narrower: an agent that holds a task has to name it, whatever belongs to a claim is refused without one, and a new document says what it rests on.
 
-The mark was written before its test, so it has no red run. The server names the files under `unseen` in `/api/artifact`, only for whoever may approve. `web/app/page/warnings.tsx` shows one line. **No test, type check or build of the web part ran here, and nobody has looked at the line in a browser yet.**
+The mark was written before its test, so it has no red run. The server names the files under `unseen` in `/api/artifact`, only for whoever may approve. The app shows one line. It first stood in a yellow box on top of the page. It now stands in the color of the text right above what the yes means, on the page and in Today, and only while a yes is open that this person may give (`web/app/unsearched.tsx`). **The web tests of that change, its types and its look were not checked here.**
 
 Eight breaks on purpose were each noticed: a task that is held is not asked for, what needs a claim is taken, a new document says no sources, no look for keys, sources that are not written, a mark for everybody, a PDF without a mark, a broken workbook without a mark.
 
@@ -285,8 +285,7 @@ One more break was left out: looking for the parts that were not read one by one
 
 ## Not covered
 
-- Nothing calls `every_text` yet, and nothing calls the new functions but `artifact edit`. The folder still holds every Office file back, as before. Both come with the doors in part 2, which also have to call `look_for_keys` before they keep a new document.
-- No refusal of a push calls `what_differs` yet. That is task 2.0.
+- The page of a mandate has a yes of its own, and it does not name files that nobody can look into. The server does not tell that page of them.
 - Headers, footers and notes of a Word file have no address of their own. They come behind the last paragraph.
 - A long document is opened anew for each part.
 - Macros and embedded things of other programs are named and not looked into. Pictures, fonts, sound and the settings of printers are passed over in silence if their first 64 bytes are no text. So a key behind the first bytes of a picture is missed, as in a folder.
