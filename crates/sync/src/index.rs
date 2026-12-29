@@ -1,4 +1,4 @@
-//! What both sides had when they were last the same. It lies beside the settings of the person, never in the folder.
+//! What stood in each file when a round last left it, and which version of its page it follows. It lies beside the settings of the person, never in the folder.
 //!
 //! If it is lost, nothing else is: files that equal their page are in step again, and a person is asked about others.
 
@@ -10,7 +10,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use factkeep_contract::{CommitId, Key, Record, Timestamp, Version};
+use factkeep_core::{Counting, LeftIn};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::Error;
 use crate::disk::{Disk, hash};
@@ -19,7 +21,7 @@ use crate::error::failed;
 const NAME: &str = "index.json";
 const LOCK: &str = "lock";
 /// Count it up when an older version of Factkeep could misread a newer index.
-const FORMAT: u64 = 1;
+const FORMAT: u64 = 2;
 /// How long to wait for another round to end. Most take less.
 const PATIENCE: Duration = Duration::from_secs(3);
 
@@ -104,13 +106,17 @@ pub(crate) struct Known {
     pub key: Key,
     /// The newest version, also if the page is in the trash.
     pub version: Option<Version>,
-    /// What the page has now. `None` if it is in the trash.
+    /// What the newest version says. `None` if it is in the trash.
     pub page: Option<Seen>,
-    /// What both had last. Only this program writes it, so nobody in the space can make a file look unchanged.
-    pub both: Option<Seen>,
-    /// Two texts were joined and are about to become a new version: its SHA-256, and that of the file that is in it.
+    /// What stood in the file when a round last left it. Only this program writes it, so nobody in the space can make a
+    /// file look unchanged.
+    pub both: Option<Last>,
+    /// The version that the file follows. `None` if there is news about the page, so that it must be found out again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joining: Option<(String, String)>,
+    pub follows: Option<Follows>,
+    /// Two texts were joined and are about to become a new version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joining: Option<Joining>,
     /// Why nothing of this page may touch the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trouble: Option<String>,
@@ -121,7 +127,41 @@ pub(crate) struct Known {
 
 impl Known {
     pub fn new(key: Key, version: Option<Version>) -> Self {
-        Self { key, version, page: None, both: None, joining: None, trouble: None, out: None }
+        Self { key, version, page: None, both: None, follows: None, joining: None, trouble: None, out: None }
+    }
+
+    /// Whether a round left a file there.
+    pub fn has_file(&self) -> bool {
+        self.last().is_some()
+    }
+
+    /// The SHA-256 of what a round last left in the file.
+    pub fn last(&self) -> Option<&String> {
+        self.both.as_ref()?.sha256.as_ref()
+    }
+
+    /// What the newest version has.
+    pub fn newest(&self) -> Option<&String> {
+        self.page.as_ref().map(|page| &page.sha256)
+    }
+
+    /// The version that the file follows, with its text. `None` if it follows none, or if that is not known yet.
+    pub fn counts(&self) -> Option<Counting<&String>> {
+        match self.follows.as_ref()? {
+            Follows::Newest => Some(Counting { text: self.newest(), version: self.version? }),
+            Follows::Approved { version, sha256 } => {
+                Some(Counting { text: sha256.as_ref(), version: *version })
+            }
+            Follows::Nothing => None,
+        }
+    }
+
+    /// The same as [`Known::both`], for the rule of one file.
+    pub fn left(&self) -> Option<LeftIn<&String>> {
+        let last = self.both.as_ref()?;
+        // If nobody knows who wrote it, it counts as typed.
+        let is_ours = last.is_ours == Some(true);
+        Some(LeftIn { text: last.sha256.as_ref(), version: last.version, is_ours })
     }
 }
 
@@ -130,6 +170,59 @@ impl Known {
 pub(crate) struct Seen {
     pub version: Version,
     pub sha256: String,
+}
+
+/// What stood in a file when a round last left it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Last {
+    /// The newest version of the page that has nothing which is missing in the file.
+    pub version: Version,
+    /// `None` if there was no file any more.
+    pub sha256: Option<String>,
+    /// Whether this program wrote it, or took the file away. A person or another computer did if not. An index of an
+    /// older program does not say, and then the versions of the page are asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_ours: Option<bool>,
+    /// The text itself, if it is no version of the page: a person typed it, and the page has it joined with something that
+    /// waits. The next change is compared with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+impl Last {
+    /// What a person typed, and what is a version of the page now. Or nobody knows who wrote it.
+    pub fn typed(version: Version, sha256: Option<String>) -> Self {
+        Self { version, sha256, is_ours: Some(false), text: None }
+    }
+
+    /// What this program wrote.
+    pub fn ours(version: Version, sha256: Option<String>) -> Self {
+        Self { is_ours: Some(true), ..Self::typed(version, sha256) }
+    }
+}
+
+/// Which version of its page a file follows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Follows {
+    /// Nobody ever approved the page, so it is the newest one.
+    Newest,
+    /// The newest version with a yes of a person or a mandate. Without a text it goes to the trash.
+    Approved { version: Version, sha256: Option<String> },
+    /// Every yes was taken back, or does not count where the page stands now.
+    Nothing,
+}
+
+/// A text that is made of a file and its page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Joining {
+    /// The SHA-256 of the text.
+    pub page: String,
+    /// That of the file that is in it.
+    pub file: String,
+    /// What stands in the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// The index of one folder. No other program can use it meanwhile.
@@ -252,9 +345,27 @@ fn read(text: &str, path: &Path) -> Result<Index, Error> {
             path.display()
         ))
     };
-    let value: serde_json::Value = serde_json::from_str(text).map_err(|error| wrong(error.to_string()))?;
+    let mut value: Value = serde_json::from_str(text).map_err(|error| wrong(error.to_string()))?;
     if value["format"].as_u64().is_some_and(|format| format > FORMAT) {
         return Err(Error::Wrong(format!("a newer Factkeep made `{}`: update this one", path.display())));
     }
+    if value["format"] == 1 {
+        renew(&mut value);
+    }
     serde_json::from_value(value).map_err(|error| wrong(error.to_string()))
+}
+
+/// Brings an index of format 1 to this one. It does not say which version a file follows, nor who wrote what stands in it,
+/// so the first round finds out both.
+fn renew(index: &mut Value) {
+    index["format"] = FORMAT.into();
+    for known in index["files"].as_object_mut().into_iter().flat_map(serde_json::Map::values_mut) {
+        if let Some([page, file]) = known["joining"].as_array().map(Vec::as_slice) {
+            known["joining"] = json!({"page": page, "file": file});
+        }
+        // Both sides were gone. Now it says by which version.
+        if known["both"].is_null() && known["page"].is_null() && !known["version"].is_null() {
+            known["both"] = json!({"version": known["version"], "sha256": null});
+        }
+    }
 }

@@ -1,7 +1,7 @@
 //! One round between an invented folder and a space, and what must never happen in it.
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -10,13 +10,16 @@ use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence, Expected,
-    Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Status, Store, StoreError,
-    Timestamp, Version, Write,
+    Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Ruling, Status, Store,
+    StoreError, Timestamp, Version, Write,
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
 use factkeep_sync::{Error, Files, How, Place, Round, look, round};
 use pollster::block_on;
+
+#[path = "round/approved.rs"]
+mod approved;
 
 type Moment = Box<dyn FnMut(&[Key]) + Send>;
 
@@ -301,13 +304,19 @@ impl World {
         write(&self.space.store, at, fact);
     }
 
-    /// A person moves a page.
+    /// A person moves a page, and what was decided about it goes along. A server refuses anything else.
     fn go(&self, from: &str, to: &str) {
-        let page = self.versions(from).pop().unwrap();
-        let expected = [(from, Some(page.version)), (to, None)];
-        let expected = expected.map(|(at, version)| Expected { key: key(at), version });
-        let write = Write::new(key(to), page.fact).moved_from(key(from));
-        block_on(self.space.store.commit(vec![write], expected.to_vec(), binh())).unwrap();
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        let beside = [Review::decision_key, Ruling::key].map(|beside| (beside(&key(from)), beside(&key(to))));
+        for (from, to) in [(key(from), key(to))].into_iter().chain(beside) {
+            let now = block_on(self.space.store.get_many(std::slice::from_ref(&from), At::Latest)).unwrap();
+            // Another key means that it left already.
+            let Some(now) = now.into_iter().flatten().find(|now| now.key == from) else { continue };
+            expected.push(Expected { key: from.clone(), version: Some(now.version) });
+            expected.push(Expected { key: to.clone(), version: None });
+            writes.push(Write::new(to, now.fact).moved_from(from));
+        }
+        block_on(self.space.store.commit(writes, expected, binh())).unwrap();
     }
 
     /// Someone writes a new page where another one stood.

@@ -615,10 +615,8 @@ fn one_rule_says_which_version_has_a_yes() {
         let past = Past { versions: &versions, decisions: &decisions, rulings: &rulings };
         assert_eq!(past.approval(), expected, "{decisions:?} {rulings:?}");
         let newest = versions.iter().rev().find(|one| past.has_a_yes(one.version));
-        assert_eq!(
-            newest.map(|one| Approval::Version(one.version)),
-            Some(expected).filter(|_| { matches!(expected, Approval::Version(_)) })
-        );
+        let named = if let Approval::Version(version) = expected { Some(version) } else { None };
+        assert_eq!(newest.map(|one| one.version), named);
     }
     assert_eq!(Past::default().approval(), Approval::Never);
 }

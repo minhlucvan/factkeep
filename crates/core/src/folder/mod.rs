@@ -16,7 +16,7 @@ pub use names::{
 
 use std::fmt;
 
-use factkeep_contract::{Folder, Key, Part, Record, path_problem};
+use factkeep_contract::{Folder, Key, Part, Record, Version, path_problem};
 
 use crate::{Approval, approval, by_a_person};
 
@@ -103,17 +103,17 @@ impl fmt::Display for Held {
 /// What to do with one file and its page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// They are the same, or neither is there.
+    /// The file has what it follows, or what a person typed and has sent. Or neither is there.
     Nothing,
     /// The page gets the text of the file.
     Send,
-    /// The file gets the text of the page.
+    /// The file gets the text that it follows.
     Write,
     /// Both have a new text.
     Join,
     /// The file is gone, so the page goes to the trash.
     TrashPage,
-    /// The page is in the trash, so the file goes there too.
+    /// The page is in the trash, and that counts, so the file goes there too.
     TrashFile,
     /// A person must say what is right.
     Ask,
@@ -173,19 +173,65 @@ pub fn folder_problem(rule: &Folder) -> Option<String> {
     path_problem(paths().filter(|path| *path != "."))
 }
 
-/// What to do, given what stands in the file, in the page, and what both had last. `None` means that there is none.
-pub fn step<T: PartialEq>(file: Option<T>, page: Option<T>, both: Option<T>) -> Step {
-    if file == page {
+/// What stood in a file when a round last left it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Left<T> {
+    /// The text. `None` if there was no file any more.
+    pub text: Option<T>,
+    /// The newest version of the page that has nothing which is missing in this text.
+    pub version: Version,
+    /// Whether the program wrote it, or took the file away. Else a person did, or nobody knows.
+    pub is_ours: bool,
+}
+
+/// The version of its page that a file follows: the newest approved one, or the newest of a page that nobody ever approved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counting<T> {
+    /// The text. `None` if the page went to the trash with this version.
+    pub text: Option<T>,
+    /// The version.
+    pub version: Version,
+}
+
+/// What to do, given what stands in the file, what the newest version of the page says, what a round last left in the file,
+/// and the version that the file follows. A text that is `None` is not there. Without a version to follow, because every
+/// yes was taken back, the file stays.
+///
+/// Only the followed version goes into the file. The newest one only tells whether the page changed, so that nothing
+/// that waits is lost when the file is sent. What a person typed gives way to a newer version, and never to an older one.
+pub fn step<T: PartialEq>(
+    file: Option<T>,
+    page: Option<T>,
+    left: Option<Left<T>>,
+    follows: Option<Counting<T>>,
+) -> Step {
+    let Some(Left { text: left, version, is_ours }) = left else {
+        let counts = follows.and_then(|follows| follows.text);
+        return match (&file, &page) {
+            (None, _) if counts.is_some() => Step::Write,
+            (Some(_), None) if counts.is_none() => Step::Send,
+            // Nobody knows who typed a text that is one of the two. So it stays, whichever it is.
+            _ if file.is_none() || file == page || file == counts => Step::Nothing,
+            _ => Step::Ask,
+        };
+    };
+    if file == left {
+        return match follows {
+            Some(follows) if follows.text != file && (is_ours || follows.version > version) => {
+                if follows.text.is_some() { Step::Write } else { Step::TrashFile }
+            }
+            _ => Step::Nothing,
+        };
+    }
+    // From here on a person changed the file, or another computer that shares it.
+    let is_newer = |follows: &Counting<T>| follows.text == file && follows.version > version;
+    if file == page || follows.as_ref().is_some_and(is_newer) {
         return Step::Nothing;
     }
-    match (file.is_some(), page.is_some(), both.is_some()) {
-        (true, false, false) => Step::Send,
-        (false, true, false) => Step::Write,
-        (_, false, true) if file == both => Step::TrashFile,
-        (_, true, true) if file == both => Step::Write,
-        (false, _, true) if page == both => Step::TrashPage,
-        (true, _, true) if page == both => Step::Send,
-        (true, true, true) => Step::Join,
+    match (&file, &page, &left) {
+        (None, ..) if page == left => Step::TrashPage,
+        _ if page == left => Step::Send,
+        (Some(_), Some(_), Some(_)) => Step::Join,
         _ => Step::Ask,
     }
 }
