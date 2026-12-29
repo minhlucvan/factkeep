@@ -1,1 +1,0 @@
-import{Ln as e,Sr as t,dr as n,zr as r}from"./tab-strip-DUCMb8VI.js";var i=r(),a=({at:t})=>i.jsx(`time`,{dateTime:t,title:n(Date.parse(t)),children:e(Date.parse(t),Date.now())});function o({to:e,children:n}){let{href:r,onOpen:a}=t().link(e);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:n})}export{a as n,o as t};
