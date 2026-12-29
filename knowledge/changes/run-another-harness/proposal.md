@@ -8,7 +8,7 @@ The runner starts any program that speaks the Agent Client Protocol, but its pro
 
 - **A bundle names what its harness asks for,** as `calls` in `[harness]`. The names come from a fixed list in the contract, so a person reads them before they say yes.
 - **Only `agents/admin` gets them.** Another agent with the same harness has the tools alone, as today.
-- **None of these calls approves, refuses or changes settings.** `page.trash` takes a page away for everybody, until somebody brings it back. An approved one stays until a person says yes.
+- **None of these calls approves, refuses or changes settings.** `page.trash` takes a page away for everybody, until somebody brings it back. An approved one stays until a person says yes, unless a mandate allows it there.
 - **A lock file can name programs by their hash.** If its name ends with `.sha256`, the runner compares the programs themselves before each start, and not only the file. The program that starts must be one of them. What that program loads by itself is not compared, so an interpreter needs a list with its scripts, and the runner cannot tell if one is missing.
 
 ## Capabilities
@@ -29,7 +29,7 @@ None
 ## Known limits
 
 - **Two of these doors do not ask yet who may read a page:** `store.history` and `tasks`. No page can be closed today, so nothing leaks. When pages can be closed, both must ask first, because admin has them.
-- **That an approved page stays until a person says yes** is a rule of the server, for every agent and not only for this list. It is built as work of its own and has to be in the same release. Without it, any agent that may write can throw such a page away.
+- **That an approved page stays until a person says yes,** unless a mandate allows it there, is a rule of the server, for every agent and not only for this list. It is built as work of its own and has to be in the same release. Without it, any agent that may write can throw such a page away.
 
 ## Not in this change
 
