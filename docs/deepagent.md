@@ -17,18 +17,18 @@ You need three things, and one decision:
 
 ## Turn it on
 
-1. Follow [the guide of the plugin](../kits/dsh/README.md) on that computer. It says each command, and where the key and the limits stand.
+1. Follow [the guide of the plugin](../kits/dsh/README.md) on that computer. It has every command, also those of the steps below. The agent gets its own login there, and an entry in the file `runner.toml` with the key of DeepSeek and the limits.
 2. Say yes to the plugin in the app. **DeepAgent** then stands in the side list.
-3. Give an agent to it: the file `agent.toml` in its folder gets the line `runs = "plugins/dsh"`, and that waits for your yes.
+3. Give an agent to it: the file `agent.toml` in its folder gets the line `runs = "plugins/dsh"`, and that waits for your yes. Without its login and its entry on that computer, this line starts nothing.
 4. Let the computer try its walls with `factkeep runner check`. If one is open, no agent starts.
 5. Start `factkeep runner` there, and leave it running.
 
 ## Write to it
 
-Open the agent below **DeepAgent**, and write in the line at the foot.
+Open the agent below **DeepAgent**, and write in the field below **Inbox**.
 
 - **Send:** it reads your words when it is done with what it does now. If it does nothing, it starts and answers.
-- **Interrupt it:** it stops what it does, reads your words now, and keeps its task.
+- **Interrupt it:** this button is there only while the agent works. It stops what it does, reads your words now, and keeps its task.
 
 **Inbox** has what people wrote to it, and what became of each message. **Outbox** has its answers.
 
@@ -36,41 +36,39 @@ A message is talk. **For work that should have a result, press "Give work":** th
 
 ## Stop it
 
-**Draft, not proven yet:** this part describes how Stop is meant to work. It is being mended and tried again.
+**Our tests used a stand-in for the container.** Nobody has tried the newest walls and Stop with a real one yet.
 
-**Stop** ends its work with all that it started, and gives its task back.
+**Stop** ends its work with all that it started, and gives back every task that it holds.
 
 - **"Has not stopped yet"** stands there until its computer says that it is done. Below it stands why:
   - **"It is ending all that it started".** Wait a moment.
   - **"Its computer does not answer, so it may still work".** Nobody can stop it from here. Go to that computer. Without the network it ends by itself after an hour at the most.
 - **"Stopped by you"** means that its computer confirmed it. It starts again when you press **Let it go on**, or when somebody writes to it.
-- **Turn off,** in the menu with three dots, also keeps messages from starting it. Only somebody at its computer turns it on again.
+- **Turn off,** in the menu with three dots, also keeps messages from starting it. Only who [may say yes](people.md#what-each-may-do) sees it. To turn it on again, somebody types `factkeep runner on agents/NAME` at its computer.
 
 It stops by itself after five sessions in a row without a result. [Today](today.md) then says why.
 
 ## What it can reach
-
-**Draft, not proven yet:** these are the limits as they are meant. The review found ways around some of them, and they are being mended.
 
 | | |
 | --- | --- |
 | Files | Its own folder in the container, and nothing else of that computer |
 | Pages | All pages of its space, as [everybody there](people.md#what-each-may-do). It can only propose |
 | Network | Factkeep and its model. Others only if somebody names them on its computer |
-| Keys | None. The key of the model stays outside of its container |
+| Keys | None. The key of the model and its login to Factkeep stay outside of its container |
 
 Its page shows these limits below **Rights**. They can only be read there, and are changed on its computer.
 
 ## What it costs
 
-DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. At the limit it does nothing until the next day. That limit is part of the same draft, and not proven yet. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. We tried that with a stand-in for the model. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
 
 ## What was not tried
 
 - **Tasks, messages and Stop with the real model.** In our tests a small program played the model.
-- **The newest walls with a real container.** Our tests used a stand-in for it. So run `factkeep runner check` yourself before the first start.
+- **The newest walls and Stop with a real container.** So run `factkeep runner check` yourself before the first start.
 - **Work that takes hours** with the real model.
-- **Linux.**
+- **Linux.** The runner refuses a container program there that has the rights of root. Nobody has tried one without them.
 
 A container is no safe for work that you do not trust: it shares the core of the system with its computer. Use a computer of its own then. [Limits](limits.md) has more.
 
@@ -78,9 +76,10 @@ A container is no safe for work that you do not trust: it shares the core of the
 
 - **"No computer runs it yet"** or **"Its computer is off".** Start `factkeep runner` there. Messages wait until then.
 - **"Nobody said yes to this folder yet, so the agent does not start."** Its handbook waits for a yes in [Today](today.md).
-- **"It used its tokens of today, and goes on tomorrow."** You can wait, or change the limit at its computer.
-- **"Stopped by itself",** with a reason below it. Read the reason, then press **Let it go on**.
-- **"Nobody knows whether it read this".** Its computer stopped in the middle. Press **Send again** if you want to.
+- **"Stopped by itself".** The reason stands below it:
+  - **"It used its tokens of today, and goes on tomorrow."** There is no button for this, and messages wait until the next day. Somebody can change the limit at its computer.
+  - **It had no result five times in a row.** Read what it wrote, then press **Let it go on**.
+- **"It is not known whether the agent read this, because its runner ended in the middle of it."** Press **Send again** if you want to.
 - **"Tokens of today are not known yet".** Its computer has told nothing yet. This is no sign that it used none.
-- **It does the same wrong thing again.** Its folder stays from one session to the next, and what it wrote there too. The guide of the plugin says how to empty it.
+- **It does the same wrong thing again.** The folder of its work stays from one session to the next, and what it wrote there too. To begin anew, delete the folder `work` of that agent on its computer, in `boxes` beside the settings of Factkeep. What is only there and not in Factkeep is then gone.
 - **Do not write a password to it.** Everybody in the space can read the messages.
