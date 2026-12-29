@@ -177,6 +177,8 @@ Green: the small crates together, 2476 passed, 0 failed, 772 ignored. The app: 8
 
 The sample of a real answer in `web/client/shapes.test.ts` found one more: a new page with an empty property, `left:`, still showed the lines of the file. A property without a value that comes or goes is told now.
 
+Core, review, server and command line together, with `docs/openapi.json` written for one run: 1636 passed, 0 failed, 187 ignored. The app: 868 passed. In a browser with the new screens, the walks `ways`, `work`, `holding` and `day` ran twice: 29 passed, then 28 passed and 1 failed. The one was `what_one_types_at_once_is_the_title_and_then_the_text`: " all" went into the next heading. `day` and `holding` were repeated 16 times with this change and 16 times without it, and it did not fail again. Its cause is not known.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag
