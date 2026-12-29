@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Author, Choice, FactId, FieldKind, Key, KindRule, Sentence, Timestamp, Value, Version,
+    Author, Choice, FactId, FieldKind, FromPages, Key, KindCheck, KindRule, Sentence, Timestamp, Value,
+    Version,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,9 @@ pub struct KindShown {
     pub has: Vec<KindProperty>,
     /// What it does.
     pub does: Vec<KindDoes>,
+    /// What must hold between the values of one page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<KindCheckShown>,
     /// The agents and mandates that work with it.
     pub works: Vec<KindWorks>,
     /// How many pages it has, wherever they stand.
@@ -102,6 +106,18 @@ pub struct KindProperty {
     /// The kind of the pages that it leads to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Key>,
+    /// The unit of its numbers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// The formula that gives its values, with the ids of other properties in braces. Nobody writes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    /// From which pages its values are added up. It is left out if the reader may not see their kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<FromPages>,
+    /// Where its values come from, in words for people. Only a value that is worked out has this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<String>,
     /// Whether a page needs it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needed: bool,
@@ -138,6 +154,42 @@ pub struct KindDoes {
     /// The last task that it made, if the reader may see it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_task: Option<Key>,
+}
+
+/// Something that must hold between the values of one page.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct KindCheckShown {
+    /// Its sentence and its formula.
+    #[serde(flatten)]
+    pub check: KindCheck,
+    /// The formula with the names of now.
+    pub says: String,
+    /// `counts` once a person said yes to it, with all that it asks. Until then it `waits`.
+    pub stands: DoesStand,
+    /// The one that a person approved before this was changed. It goes on until this one has a yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meanwhile: Option<CheckMeanwhile>,
+    /// The one that a person approved, if it refuses nothing now, because it can no longer be worked out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rests: Option<CheckRests>,
+}
+
+/// An approved check that rests.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckRests {
+    /// Its sentence.
+    pub words: String,
+    /// The property that it asks, and that is gone or holds something else now.
+    pub misses: String,
+}
+
+/// An approved check that goes on while a changed one waits.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckMeanwhile {
+    /// Its sentence.
+    pub words: String,
+    /// Its formula, with the names of now.
+    pub says: String,
 }
 
 /// How a sentence stands.
@@ -234,6 +286,21 @@ pub enum KindChange {
         /// Its id.
         id: String,
     },
+    /// Something that must hold between the values of one page. It waits for a yes.
+    Check {
+        /// The check that this replaces. Without it, it is a new one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+        /// What whoever breaks it reads, such as "A visit ends after it begins."
+        words: String,
+        /// A formula that gives yes or no, such as `Ends > Begins`.
+        holds: String,
+    },
+    /// Takes a check away.
+    TakeCheck {
+        /// Its id.
+        id: String,
+    },
     /// One more agent or mandate that works with it.
     Works(Key),
     /// Takes an agent or a mandate off.
@@ -250,7 +317,7 @@ pub struct ChangedKind {
     pub kind: Option<KindShown>,
 }
 
-/// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`.
+/// Says yes to the rule of a sentence, or to a check, exactly as it was read. Needs `approve`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApproveRule {
@@ -258,7 +325,7 @@ pub struct ApproveRule {
     pub key: Key,
     /// The `saw` of the kind that was read.
     pub saw: Version,
-    /// The id of the sentence.
+    /// The id of the sentence or of the check.
     pub id: String,
 }
 
@@ -520,6 +587,7 @@ mod tests {
         same::<MakeKind>(&all, "POST /v1/do/kind.make");
         same::<ChangeKind>(&all, "POST /v1/do/kind.change");
         same::<ApproveRule>(&all, "POST /v1/do/kind.approve_rule");
+        same::<ApproveRule>(&all, "POST /v1/do/kind.approve_check");
         same::<TakeSet>(&all, "POST /v1/do/kind.take_set");
         same::<TookSet>(&all, "answer of kind.take_set");
         same::<PutBackSet>(&all, "POST /v1/do/kind.put_back");

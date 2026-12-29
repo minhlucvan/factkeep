@@ -1,4 +1,4 @@
-import type { KindDoes, KindFrom, KindProperty } from "../../client/shapes.ts";
+import type { KindCheckShown, KindDoes, KindFrom, KindProperty } from "../../client/shapes.ts";
 import { KIND } from "../folder/index.tsx";
 import { lastPart, many, nameOf, placeName } from "../words.ts";
 
@@ -57,3 +57,11 @@ export const pagesOf = (kind: { pages: number; from: KindFrom }): string => (!ki
 
 /** What a kind is called in the app, also before anybody gave it a name. */
 export const kindName = (name: string): string => name || "New kind";
+
+/** What a person must know of an approved check that rests or was changed after its yes, in one line. */
+export function changedCheck({ words, says, stands, meanwhile, rests }: KindCheckShown): string | undefined {
+  const old = rests && `The check “${rests.words}” does nothing now, because ${rests.misses} is gone or was changed.`;
+  if (stands !== "waits") return old;
+  if (meanwhile) return `“${words}” was changed to ${says}, and waits for a yes. Until then the approved one holds: ${meanwhile.says}.`;
+  return [`“${words}” waits for a yes: ${says}. Until then it keeps nobody from writing.`, old].filter(Boolean).join(" ");
+}

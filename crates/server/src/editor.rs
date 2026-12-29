@@ -8,7 +8,7 @@ use factkeep_contract::{
     Recipe, Record, Status, Timestamp, Version, is_today, views_of,
 };
 use factkeep_review::{
-    Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
+    Clash, FieldValue, Worked, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
     with_fields_of,
 };
 use factkeep_team::Error;
@@ -236,6 +236,65 @@ pub(crate) struct Property {
     /// The newest value that waits there for a yes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) waits: Option<ValueWaits>,
+    /// What is worked out there for whoever reads. What the page itself says of such a property does not count. Only the
+    /// newest version has it, because it is worked out from what is there now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) worked: Option<WorkedValue>,
+}
+
+/// A value that nobody wrote: a formula over the page, or a sum over the pages that lead to it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct WorkedValue {
+    /// The value. A number has no unit in it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) value: Option<String>,
+    /// Its unit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) unit: Option<String>,
+    /// Why there is no value, in a few words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) why: Option<String>,
+    /// The pages that do not count in it, for each property that is missing there. Only pages that the reader may see are
+    /// in these numbers.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) left_out: Vec<PagesLeftOut>,
+    /// Whether a value in it had no end, such as a third, and was rounded.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) rounded: bool,
+}
+
+/// How many pages do not count in a value.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct PagesLeftOut {
+    /// What people call the property.
+    pub(crate) name: String,
+    /// On so many it is empty.
+    pub(crate) empty: usize,
+    /// On so many something stands there that nobody can read.
+    pub(crate) unread: usize,
+}
+
+impl WorkedValue {
+    pub(crate) fn of(worked: &Worked, unit: Option<&str>) -> Self {
+        let (value, why) = match &worked.value {
+            Ok(got) => (Some(got.to_string()), None),
+            Err(lacks) => {
+                (None, Some(lacks.iter().map(ToString::to_string).collect::<Vec<_>>().join(", and ")))
+            }
+        };
+        let left_out = worked.partly.iter().map(|(name, out)| PagesLeftOut {
+            name: name.clone(),
+            empty: out.empty,
+            unread: out.unread,
+        });
+        Self {
+            unit: unit.filter(|_| value.is_some()).map(str::to_owned),
+            left_out: left_out.collect(),
+            rounded: worked.rounded,
+            value,
+            why,
+        }
+    }
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -682,6 +741,13 @@ fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) 
     let of = kinds::of_page(caller, record.now(), &properties)?;
     let mut list = on_page(caller, record.now(), &properties, of.as_ref())?;
     list.retain(|one| !words.contains(&*one.name));
+    if let Some(of) = of.as_ref().filter(|_| record.version == newest) {
+        for one in &mut list {
+            let has = one.has.as_ref();
+            let worked = has.and_then(|has| Some((of.worked.get(&has.id)?, has.unit.as_deref())));
+            one.worked = worked.map(|(worked, unit)| WorkedValue::of(worked, unit));
+        }
+    }
     tell_who(caller, record, newest, history, of.as_ref(), &mut list)?;
     let views = self::history(caller, &views_of(Some(record.now())))?;
     Ok(Shown {

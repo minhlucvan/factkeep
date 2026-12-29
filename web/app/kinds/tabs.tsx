@@ -1,16 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import type { KindList, KindShown } from "../../client/shapes.ts";
-import { Button } from "../../design/button.tsx";
+import type { KindCheckShown, KindList, KindShown } from "../../client/shapes.ts";
+import { Button, SignButton } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tabs } from "../../design/tabs.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { KINDS } from "../questions.ts";
-import { useAnswer } from "../using.tsx";
+import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { useKindActs } from "./acts.ts";
 import { Does } from "./does.tsx";
 import { Has } from "./has.tsx";
-import { fromWords, kindName, pagesOf } from "./words.ts";
+import { changedCheck, fromWords, kindName, pagesOf } from "./words.ts";
 import "./kinds.css";
 
 type Tab = "has" | "does" | "begins" | "pages";
@@ -30,6 +30,13 @@ export function KindTabs({ place, draws }: { place: string; draws: Draws }) {
 function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly KindShown[]; writes: boolean; draws: Draws }) {
   const [at, setAt] = useState<Tab>("has");
   const acts = useKindActs(kind);
+  const { me } = useSpace();
+  const canApprove = me.role === "approve" || me.role === "manage";
+  const { say } = useTelling();
+  const off = async ({ id, words, holds }: KindCheckShown) => {
+    const done = await acts.does({ take_check: { id } });
+    if (done) say({ says: "That check is gone.", undo: () => void acts.does({ check: { words, holds } }, done.kind?.saw) });
+  };
   const isBlank = kind.from !== "factkeep" && !kind.has.length && !kind.does.length && !kind.problem;
   const own = { kind, all, acts, writes: writes && !kind.problem };
   return (
@@ -38,6 +45,19 @@ function OneKind({ kind, all, writes, draws }: { kind: KindShown; all: readonly 
         {[fromWords(kind.from), pagesOf(kind)].filter(Boolean).join(" · ")}
       </p>
       {kind.problem && <p role="alert">What this kind has and does cannot be read: {kind.problem}</p>}
+      {kind.checks?.map((one) => {
+        const says = changedCheck(one);
+        return (
+          says && (
+            <div key={one.id} className="kind-check">
+              <span className="soft">{says}</span>
+              {one.stands === "waits" && canApprove && <Button onClick={() => void acts.approveCheck(one.id)}>Yes, check this</Button>}
+              {/* One that a person approved goes on, so it is no matter of one press. */}
+              {one.stands === "waits" && !one.meanwhile && !one.rests && canApprove && <SignButton sign="close" name={`Take away: ${one.words}`} onClick={() => void off(one)} />}
+            </div>
+          )
+        );
+      })}
       {isBlank && writes && <Say onSay={async (say) => (await acts.does({ say })) !== undefined} />}
       <Tabs
         name="About this kind"

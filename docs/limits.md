@@ -10,6 +10,7 @@ What does not work in Factkeep 0.2, what can surprise you, and what nobody has t
 - **Nobody looks for keys and passwords in a picture,** also not in one inside of an Office file. Most hold only what a person sees. But the kinds EMF and WMF, which Office makes when you paste a table as a picture, can hold its words as text.
 - **Two kinds of parted keys in an Office file are not found,** even by the part of Factkeep that reads such files. Word can store one word in pieces. A key in pieces is missed if it stands directly behind another word without a space, or if a field of Word, such as a link or a page number, stands between its pieces.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
+- **`factkeep mv` on a vault, without a [server](server.md), leaves the yes to the rules of a kind behind.** The rules go on when a server next runs over that vault, and only with what happens from then on. For what happened in between, they make no task. A check goes on at once. A move in the app or through a server has no such gap.
 - **No mandate decides by a script of yours:** it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
 - **An agent without a shell cannot put in a file,** such as a picture or an Excel file. It hands in pages, and changes files that are there.
 - **A letter made with two keys can get lost in a page that is not there yet.** If you press New page and begin at once with a letter such as é, typed as an accent and then the letter, look whether the title has it. As soon as you see the title, nothing gets lost.
@@ -227,6 +228,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 - **A rule of a kind never sets off another rule.** What changes through the work on a task that a rule made starts no rule, also not a different one. So two rules cannot go in a circle, and a chain of steps needs a playbook.
 - **A rule only makes a task or tells someone in Today.** It writes no value and sends nothing outside the space.
+- **A check of a kind holds only the pages of that kind.** Whoever may write can give a page another kind, or its folder. Then the page openly is of another kind, and the check no longer asks it.
+- **On a vault without a [server](server.md), everybody who can write its files can take an approved check away.** Only a server asks who may approve.
 - **A list or a table does not show a cover that is a picture of your own.** Only the page itself does.
 
 ## The graph

@@ -80,12 +80,14 @@ export const inSentences = (says: readonly string[]): string => says.map((one, a
 
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
 export function yesRow(one: Both, me: string, page?: string): DayRow {
+  // The checks of a kind are kept beside its page.
+  const key = one.kind === "check" ? parents(one.key).at(-1)! : one.key;
   return {
     id: one.key,
-    look: looks(one.place ?? page ?? one.key, one.looks),
-    name: called(one.key, one.title),
+    look: looks(one.place ?? page ?? key, one.looks),
+    name: called(key, one.title),
     // Where steps are kept is no page to read.
-    to: pageOfSteps(one) === undefined ? addressOf(one.key) : page && pageAddress(page),
+    to: pageOfSteps(one) === undefined ? addressOf(key) : page && pageAddress(page),
     says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
     by: null,
     at: one.at,
@@ -114,7 +116,12 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, key, version, folder, trashed, why: reason }: NeedsYes, who: string): string {
+function why({ kind, key, version, folder, trashed, why: reason, by, checks = [] }: NeedsYes, who: string): string {
+  if (kind === "check") {
+    const all = checks.map((words) => `“${words}”`).join(", ");
+    const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
+    return `${checks.length === 1 ? one : many}: ${all}`;
+  }
   if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;

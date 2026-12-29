@@ -2,11 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{FieldKind, KindCheck, Property};
+use factkeep_contract::{FieldKind, Property};
 
 use crate::collections::words;
 use crate::fields::{Field, FieldValue, Said, fits, is_empty, said_of};
 use crate::formula::{Formula, Got, Moment, work_out, written};
+use crate::held_checks::HeldCheck;
 use crate::numbers::Digits;
 use crate::page_kinds::named_through;
 use crate::plain::short;
@@ -131,22 +132,22 @@ pub fn unfit_changes(
     found
 }
 
-/// The checks that a write breaks, each by what it changed. Give only those that a person approved: see
-/// [`checks_that_count`](crate::checks_that_count).
+/// The checks that a write breaks, each once for every value that it asks and that the write changed. Give only those that
+/// a person approved: see [`approved_check`](crate::approved_check).
 ///
 /// A page that broke one before stays as it is, as long as nobody touches what that check asks. If something is missing, a
 /// check refuses nothing.
 #[must_use]
-pub fn unfit_checks(
+pub fn unfit_checks(before: &[Field], after: &[Field], checks: &[HeldCheck]) -> Vec<Unfitting> {
+    checks.iter().flat_map(|held| broken(before, after, held)).collect()
+}
+
+fn broken(
     before: &[Field],
     after: &[Field],
-    properties: &[Property],
-    checks: &[KindCheck],
+    HeldCheck { check, properties, .. }: &HeldCheck,
 ) -> Vec<Unfitting> {
-    // Each write of a page comes here, and most kinds have none.
-    if checks.is_empty() {
-        return Vec::new();
-    }
+    let Ok(holds) = Formula::read(&check.holds, properties) else { return Vec::new() };
     let worked = properties
         .iter()
         .filter(|one| !one.removed)
@@ -158,19 +159,16 @@ pub fn unfit_checks(
         let is_other = written(property, before).value != written(property, after).value;
         is_other.then_some(property)
     };
-    let mut found = Vec::new();
-    for check in checks {
-        let Ok(holds) = Formula::read(&check.holds, properties) else { continue };
-        if holds.work_out(properties, after, &after_worked).value != Ok(Got::YesNo(false)) {
-            continue;
-        }
-        let asked = named_through(holds.uses(), properties);
-        let Some(property) = asked.iter().find_map(|id| touched(id)) else { continue };
-        let name =
-            after.iter().find(|field| property.has(&field.name)).map_or(&property.field, |field| &field.name);
-        found.push(Unfitting { name: name.clone(), fits: check.words.clone() });
+    if holds.work_out(properties, after, &after_worked).value != Ok(Got::YesNo(false)) {
+        return Vec::new();
     }
-    found
+    let asked = named_through(holds.uses(), properties);
+    let named = asked.iter().filter_map(|id| touched(id)).map(|property| {
+        let field = after.iter().find(|field| property.has(&field.name));
+        let name = field.map_or(&property.field, |field| &field.name).clone();
+        Unfitting { name, fits: check.words.clone() }
+    });
+    named.collect()
 }
 
 /// Whether a page of this kind should have a value there, and has none.
@@ -182,6 +180,8 @@ pub fn is_missing(property: &Property, fields: &[Field]) -> bool {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    use factkeep_contract::KindCheck;
 
     use super::*;
     use crate::editing::written::Dice;
@@ -361,17 +361,17 @@ mod tests {
     /// Scenario: computed-values: Pages from before a check
     #[test]
     fn a_check_is_asked_of_what_a_write_brings() {
-        let check = |words: &str, holds: &str| KindCheck {
-            id: words.into(),
-            words: words.into(),
-            holds: holds.into(),
+        let check = |words: &str, holds: &str| HeldCheck {
+            check: KindCheck { id: words.into(), words: words.into(), holds: holds.into() },
+            properties: visits(),
+            is_newest: true,
         };
         let checks = [
             check("A visit ends after it begins.", "{t} > {f}"),
             check("A visit has at most an hour.", "{l} <= 60"),
         ];
         let refused = |before: &str, after: &str| {
-            let all = unfit_checks(&page(before), &page(after), &visits(), &checks);
+            let all = unfit_checks(&page(before), &page(after), &checks);
             all.into_iter().map(|one| (one.name, one.fits)).collect::<Vec<_>>()
         };
         let ends = |name: &str| vec![(name.to_owned(), "A visit ends after it begins.".to_owned())];
@@ -380,7 +380,8 @@ mod tests {
             "begins: 2026-02-06 09:00\nends: 2026-02-06 08:30",
         );
         assert_eq!(refused("", good), []);
-        assert_eq!(refused("", bad), ends("begins"));
+        // A form that puts back what was not taken needs both, or it would save half of what was brought.
+        assert_eq!(refused("", bad), [ends("begins"), ends("ends")].concat());
         assert_eq!(refused(good, bad), ends("ends"), "it names what was changed");
         assert_eq!(refused(good, "from: 2026-02-06 09:45\nends: 2026-02-06 09:30"), ends("from"));
         // A page from before stays, as long as nobody touches what the check asks.
@@ -390,7 +391,7 @@ mod tests {
         // Something missing refuses nothing, and neither does a check that cannot be read any more.
         assert_eq!(refused(good, "begins: 2026-02-06 09:00"), []);
         let broken = [check("It is right.", "{gone} > 1")];
-        assert_eq!(unfit_checks(&[], &page(bad), &visits(), &broken), []);
+        assert_eq!(unfit_checks(&[], &page(bad), &broken), []);
         // Through a formula of the page. What the page itself says of that does not count.
         let long = "begins: 2026-02-06 09:00\nends: 2026-02-06 10:30\nlength: 5";
         assert_eq!(refused("length: 5", long)[0].1, "A visit has at most an hour.");

@@ -33,6 +33,21 @@ A property SHALL be able to have a formula of other properties of the same page,
 - **THEN** the sum says that 1 page has none, and so does each value that is worked out from the sum
 - **AND** a sum of which no page has a value is empty, and a sum over no pages is 0
 
+#### Scenario: Shown where it stands
+- **GIVEN** a Variety with a worked-out property
+- **WHEN** somebody opens its page, or the page of its kind
+- **THEN** the page shows the value and both say where it comes from, with no field to type in. What the page itself says of it is not shown as the value, and an older version of the page shows none
+
+#### Scenario: Sorted and filtered
+- **GIVEN** a table of varieties with a worked-out number
+- **WHEN** somebody sorts it by that number, or asks for those above a limit
+- **THEN** the pages stand in the order of the numbers, and only those above the limit are there
+
+#### Scenario: Room for what is worked out
+- **WHEN** somebody opens the page of a variety or the table, on a wide screen or on a phone
+- **THEN** a value and its unit stand on one line, and where it comes from stands below
+- **AND** in the table it has the same room beside it as a value that was typed, and the unit stands once, above its column
+
 ### Requirement: Worked-out numbers are exact and keep their units
 A formula SHALL be worked out without rounding, and only `round` and what people read is rounded. It MUST never add or compare two units, and never convert one.
 
@@ -126,10 +141,57 @@ A kind SHALL be able to hold checks: a sentence, and a formula that gives yes or
 - **WHEN** an agent adds a check
 - **THEN** it keeps nobody from writing until a person says yes
 
+#### Scenario: A check waits in Today
+- **GIVEN** an agent added a check, or somebody changed an approved one
+- **WHEN** a person who may approve looks at Today
+- **THEN** the check is counted among what waits, with who wrote it and what it says, and leads to the page of its kind, where one press says yes, or takes away one that nobody approved
+- **AND** it is gone from Today after the yes, or when the check is taken away or is again as it was approved. Whoever may not approve does not see it there
+
+#### Scenario: A yes stays with its kind
+- **GIVEN** a kind with an approved check that went to another address, by whatever program
+- **WHEN** another kind begins at the address that was left, with a check that has the same id and the same words
+- **THEN** the check of the first kind still refuses, and that of the new one waits for its own yes
+
 #### Scenario: What a formula stands on changes
 - **GIVEN** an approved rule or check that asks Left, and Left is worked out from Good
 - **WHEN** somebody changes the formula of Good
-- **THEN** the rule and the check stop until the next yes
+- **THEN** the rule stops until the next yes, and the check goes on with the formula that was approved
+
+#### Scenario: A check that is changed after its yes
+- **WHEN** somebody changes the words or the formula of an approved check
+- **THEN** the approved one goes on until a person says yes to the new one, and the kind says both
+- **AND** a check that is taken away and comes back with the same id has no yes
+
+#### Scenario: Somebody without the right takes a check away
+- **WHEN** a person who may write, and not approve, takes an approved check away by any way in, or something without which it cannot be worked out
+- **THEN** it is refused, and the answer says who can do that. A check that nobody approved can be taken away by whoever may write
+
+#### Scenario: What a check asks is gone
+- **WHEN** a person who may approve takes off a property that an approved check asks
+- **THEN** the check rests, refuses nothing, and the page of the kind says so
+
+### Requirement: Each reader gets their own values
+A worked-out value SHALL count only pages that whoever asks may read, at each step of a sum of sums. The same SHALL hold for all that is said beside the value: how many pages have nothing, how many have something that cannot be read, whether it was rounded, and why there is no value. A page that the reader may not read MUST NOT change any of it. A kept copy MUST NOT be used for a reader with other rights.
+
+#### Scenario: Two readers with different rights
+- **GIVEN** a batch of 300 g that Ana may read and Ben may not
+- **WHEN** Ana and then Ben open the Variety, and then the other way round
+- **THEN** only the sum of Ana has the 300 g, in both orders, and Ben is not told how much is hidden
+
+#### Scenario: The pages that a sum left out
+- **GIVEN** a Variety with two batches without a weight, and Ben may read only one of them
+- **WHEN** Ben opens the Variety
+- **THEN** the sum says that 1 page has no weight, and nothing says that there is another one
+
+#### Scenario: The same answer without the hidden pages
+- **GIVEN** two spaces that are the same, but one of them never had the pages that Ben may not read
+- **WHEN** Ben asks both for the worked-out values of a kind, and for a view with them
+- **THEN** both whole answers are equal: values, units, counts, reasons, rounding, order and groups
+
+#### Scenario: A right is taken away
+- **GIVEN** Ben has just seen a sum
+- **WHEN** Ben may no longer read one of its pages, and opens it again
+- **THEN** the sum is without that page
 
 ### Requirement: Rules can wait for a worked-out value
 A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.

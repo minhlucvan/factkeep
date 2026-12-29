@@ -820,6 +820,7 @@ impl<S: Store> Team<S> {
             folder: None,
             trashed: false,
             why: None,
+            checks: Vec::new(),
         };
         waits.map(|one| (one.key.clone(), line(one))).collect()
     }

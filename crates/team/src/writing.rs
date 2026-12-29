@@ -102,7 +102,8 @@ impl<S: Store> Team<S> {
             self.may_write(who, write, moves.same.contains(&write.key))?;
         }
         fits_their_kinds(self.store(), writes, Key::clone).await?;
-        let framed = self.only_people_frame(who, writes).await?;
+        let mut framed = self.only_people_frame(who, writes).await?;
+        framed.extend(self.checks_stay(who, writes).await?);
         all.extend(self.free_names(writes, expected).await?);
         // What goes along with a page is in no scope of its own, and its page is.
         let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
@@ -174,8 +175,11 @@ impl<S: Store> Team<S> {
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
         let (titles, unmoved) = self.same_titles(writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
+        let (along, unmoved) = self.yes_along(writes).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let more = titles
             .into_iter()
+            .chain(along)
             .chain(opened)
             .chain(placed.writes)
             .chain(brought.writes)

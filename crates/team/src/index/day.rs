@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Steps, Version};
+use factkeep_contract::{
+    CommitId, Dependency, FactId, Folder, Key, State, Steps, Version, is_type, place_of_views,
+};
 use factkeep_core::{is_asked_for, is_stuck};
 
 use super::{Draft, Entry, Index, Page};
@@ -10,6 +12,11 @@ use crate::members::is_an_agent;
 use crate::shapes::{NeedsYes, News, SeenBy, Wants};
 
 impl Index {
+    /// The kinds that say something beside their pages.
+    pub fn kinds(&self) -> Vec<Key> {
+        self.versions.keys().filter_map(place_of_views).filter(is_type).collect()
+    }
+
     /// Everything that a person must approve before something goes on. Each fact is there once.
     ///
     /// A proposal alone needs no yes, or each page of a folder and each fact of an agent would wait for one. The pages that
@@ -74,6 +81,7 @@ impl Index {
             folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
             trashed: self.is_trashed(key),
             why: None,
+            checks: Vec::new(),
         })
     }
 
@@ -133,6 +141,7 @@ impl Index {
             folder: None,
             trashed: page.is_some_and(|page| page.trashed),
             why: None,
+            checks: Vec::new(),
         })
     }
 

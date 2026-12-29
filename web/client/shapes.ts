@@ -142,6 +142,8 @@ export type Page = {
   /** Whether it needs the yes of a person. */
   waits?: boolean;
   may_approve?: boolean;
+  /** It was a kind with approved rules, and stands where no kind can be. So they do nothing. */
+  rules_rest?: true;
   approved?: ApprovedPage;
   /** The mandate that accepted the newest version, if no person decided on it. */
   accepted?: Ruled;
@@ -156,8 +158,10 @@ export type Page = {
   upto?: Commit;
 };
 
-/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. */
-export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: KindProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits };
+/** One property of a page. `missing` says that its kind has it and the page does not, and `fits` what fits, if the value does not. `by` and `at` say who wrote its value, and `waits` is the newest value that waits for a yes. `worked` is what is worked out for whoever reads: what the page itself says of such a property does not count. */
+export type OneProperty = { name: string; called?: string; held: Held; choice?: true; has?: KindProperty; fits?: string; missing?: true; by?: Author; at?: string; waits?: ValueWaits; worked?: WorkedValue };
+/** A worked-out value, or `why` there is none. `left_out` says on how many pages a property has nothing or cannot be read. */
+export type WorkedValue = { value?: string; unit?: string; why?: string; left_out?: { name: string; empty?: number; unread?: number }[]; rounded?: true };
 /** From what a value comes. Without it somebody wrote it on the page. */
 export type ValueFrom = { task: { key: string; title: string } } | { page: { key: string; title: string } } | { said: string } | "folder";
 /** A value as it stood from one version on. */
@@ -455,7 +459,7 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
 /** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check"; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -732,7 +736,7 @@ export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; hel
 /** What the values of a property are. */
 export type Kind = "words" | "number" | "date" | "check" | "choice" | "many" | "page" | "status" | "date_time" | "who" | "file";
 /** A property in a collection. `name` is its word in the pages, and `called` what people call it. */
-export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number };
+export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number; unit?: string; worked_out?: true };
 /** Who approved a page. `look` says that something changed since. */
 export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
 /** A page in a collection. `both` has the properties for which it has two words that say different things. */
@@ -874,8 +878,10 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
 
-/** Something that each page of a kind has. What is `locked` is needed by Factkeep itself. */
-export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
+/** Something that each page of a kind has. With `says`, nobody writes its value: it is worked out as `says` tells. What is `locked` is needed by Factkeep itself. */
+export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; unit?: string | null; formula?: string | null; from?: unknown; says?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
+/** What must hold between the values of one page. `says` is its formula with the names of now. `meanwhile` is the approved one, which goes on as long as a changed one waits. `rests` is the approved one if it can no longer be worked out. */
+export type KindCheckShown = { id: string; words: string; holds: string; says: string; stands: "waits" | "counts"; meanwhile?: { words: string; says: string }; rests?: { words: string; misses: string } };
 /** Something that a kind does. `rule_says` is its rule in plain words. A `note` does nothing by itself. */
 export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean; last_task?: string | null };
 export type KindFrom = "factkeep" | { plugin: string } | { set: string } | { made: Author };
@@ -890,6 +896,7 @@ export type KindShown = {
   from: KindFrom;
   has: KindProperty[];
   does: KindDoes[];
+  checks?: KindCheckShown[];
   works: { key: string; title: string; mandate?: boolean }[];
   pages: number;
   places: string[];

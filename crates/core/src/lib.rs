@@ -12,6 +12,7 @@ mod folder;
 mod formula;
 mod found;
 mod gates;
+mod held_checks;
 mod hints;
 mod holds;
 mod kind_rules;
@@ -82,11 +83,13 @@ pub use folder::{
     takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use formula::{
-    Added, Exact, Formula, Got, KindOf, Lack, LeftOut, Moment, Settled, Worked, added, formula_circle,
-    same_unit, settled, share, work_out, written,
+    Added, Exact, Formula, Got, KindOf, KindPage, Lack, LeadsTo, LeftOut, Moment, Settled, Worked, added,
+    added_in_words, formula_circle, formula_in_words, same_unit, settled, settled_anew, share, work_out,
+    worked_values, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
+pub use held_checks::{ApprovedCheck, HeldCheck, approved_check};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
 pub use kind_rules::{kind_rule_day, kind_rule_happens, kind_rule_in_words, kind_rule_problem};

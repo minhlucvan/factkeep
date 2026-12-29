@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Sign, type SignName } from "./signs.tsx";
 import { Tile, type Look } from "./tile.tsx";
 
-export type TableColumn = { id: string; name: string; sign: SignName; isNumber?: boolean };
+export type TableColumn = { id: string; name: string; sign: SignName; isNumber?: boolean; unit?: string | undefined };
 /** `says` stands at the end of the line of the name. */
 export type TableRow = { id: string; look: Look; name: ReactNode; says?: ReactNode; href: string; cells: Record<string, ReactNode> };
 
@@ -27,6 +27,7 @@ export function Table({ name, first, sign, columns, rows, heading, onOpen }: { n
                 <>
                   <Sign name={column.sign} />
                   {column.name}
+                  {column.unit && <small className="soft">{column.unit}</small>}
                 </>
               );
               return (

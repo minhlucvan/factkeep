@@ -1,4 +1,4 @@
-import type { Role, TaskLine } from "../client/shapes.ts";
+import type { KindProperty, Role, TaskLine, WorkedValue } from "../client/shapes.ts";
 import { Refusal } from "../client/wire.ts";
 import { UNTITLED } from "../design/title.tsx";
 
@@ -175,5 +175,17 @@ export function manyOf(name: string): string {
   return /s$/i.test(name) ? name : `${name}s`;
 }
 
-/** A number with its unit, as "310 g". */
-export const withUnit = (value: string, unit: string | undefined): string => (value && unit ? `${value} ${unit}` : value);
+/** A number with its unit, as "310 g". The end of a line never parts them. */
+export const withUnit = (value: string, unit: string | undefined): string => (value && unit ? `${value}\u00a0${unit}` : value);
+
+/** Where the values of a worked-out property come from. Nobody writes them. */
+export const comesFrom = ({ says, unit }: Pick<KindProperty, "says" | "unit">): string | undefined => (says ? `Worked out: ${says}${unit ? ` · in\u00a0${unit}` : ""}` : undefined);
+
+/** The pages without which a value was worked out, in one sentence for each property. */
+export const leftOut = (all: WorkedValue["left_out"] = []): string =>
+  all
+    .map(({ name, empty = 0, unread = 0 }) => {
+      const parts = [empty && `${many(empty, "page that has", "pages that have")} no ${name}`, unread && `${many(unread, "page")} where ${empty ? "it" : name} cannot be read`].filter(Boolean);
+      return parts.length ? ` Without ${parts.join(", and ")}.` : "";
+    })
+    .join("");
