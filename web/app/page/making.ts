@@ -1,11 +1,11 @@
-import type { ChangedCollection, Doc, PageSaved } from "../../client/shapes.ts";
+import type { ChangedCollection, Doc, PageAt, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import type { SignName } from "../../design/signs.tsx";
 import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
-import { belowOf, placesIn } from "../questions.ts";
+import { belowOf, KINDS as KINDS_ASKED, placesIn } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -49,6 +49,7 @@ export async function ownPage(space: Pick<Space, "act">, part: PartOf, place: st
 
 /** The page that was made here a moment ago. Whoever comes to it writes its title first. */
 let begun: string | undefined;
+export const willBegin = (key: string): void => void (begun = key);
 export function wasBegun(key: string): boolean {
   if (begun !== key) return false;
   begun = undefined;
@@ -69,6 +70,13 @@ export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, bel
     return { key, why };
   }
   return { key };
+}
+
+/** The same for a kind that the space has. The server gives it the text and the sign of that kind. */
+export async function beginOfKind(space: Pick<Space, "act">, kind: string): Promise<string> {
+  const { key } = await space.act<PageAt>("/v1/do/page.begin", { key: `untitled-${letters(6)}`, kind, title: UNTITLED }, [placesIn(""), belowOf(kind), KINDS_ASKED]);
+  begun = key;
+  return key;
 }
 
 const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");

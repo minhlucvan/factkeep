@@ -5,7 +5,7 @@ import { useAnswer } from "../using.tsx";
 import { coming } from "../on-need.ts";
 
 export { coming };
-export { beginPage, copyPage, KINDS, makePage, type KindOfPage } from "./making.ts";
+export { beginPage, copyPage, KINDS, makePage, type KindOfPage, willBegin } from "./making.ts";
 
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
  * still be read. */

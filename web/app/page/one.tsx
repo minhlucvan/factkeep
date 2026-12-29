@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Doc, Face, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
@@ -9,11 +9,11 @@ import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
-import { belowOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
-import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
+import { isKind, isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
 import { PageBeside } from "./beside.tsx";
 import { Banner, Press } from "./above.tsx";
@@ -35,7 +35,8 @@ import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
-import { PartOfPage, type PartActs } from "./part.tsx";
+import { KindOf, LeadHere } from "./of-kind.tsx";
+import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
 import { storedAddress, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { rowsIn } from "./properties.tsx";
@@ -47,6 +48,7 @@ import "./page.css";
 type Editor = typeof import("./editor/index.tsx");
 /** The editor is as large as all else together, so it comes only for whoever may write. */
 const useEditor = coming<Editor>(() => import("./editor/index.tsx"));
+const useKinds = coming(() => import("../kinds/index.tsx"));
 
 const seen = (query: URLSearchParams): number | undefined => {
   const version = Number(query.get("v"));
@@ -79,7 +81,7 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   // The page knows best how it looks, also one of before or in the trash.
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
   const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
-  const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }));
+  const way = above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -97,7 +99,7 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
     if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
     wasHere.current = false;
   }, [isDrawn]);
-  if (page) return <Written page={page} title={title} look={look} way={way} query={query} tab={tab} beside={beside} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
+  if (page) return <Written page={page} isNew={page.version === 0} title={title} look={look} way={way} query={query} tab={tab} beside={beside} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} tab={tab} beside={beside} isNew />;
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />} side={beside && <PageBeside key={beside} place={beside} />}>
@@ -157,10 +159,14 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const { value: steps, why: whyNoSteps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
   const readSteps = useReading(key);
   const { frame } = page;
-  const isAList = trashed || isOld ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
+  const isKindOfPages = isKind(key);
+  const { value: kinds } = useAnswer<KindList>(isKindOfPages ? KINDS : null);
+  // Factkeep finds its own kinds by their names.
+  const isNamed = kinds?.kinds.find((one) => one.key === key)?.from === "factkeep";
+  const isAList = trashed || isOld || isKindOfPages ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
   const isList = isAList === true;
   // Whoever chose a view, or a part of one, in the address sees the table.
-  const isPlace = !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
+  const isPlace = !isKindOfPages && !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
   const isTable = isPlace && query.size > 0;
   const isWide = frame.wide || isList || isTable;
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
@@ -244,7 +250,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
-  const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
+  const heading = writing && !isNamed ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
   const setFrame = async (now: PageLook) => {
@@ -276,7 +282,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const adds = writes && !isNew && (
     <>
       {addCover}
-      {!adding && !isList && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
+      {!adding && !isList && !isKindOfPages && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
     </>
   );
   // Nobody is asked for a yes about words that they do not see.
@@ -288,9 +294,10 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   }, [text, writing, editor]);
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
   return (
-    <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} comments={comments} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} isMid={inText.length > 0} font={frame.font} isSmall={frame.small}>
+    <Page look={look} title={title} way={way} tools={tools} side={beside ? <PageBeside key={beside} place={beside} /> : panel.isOpen && !isNew && <PagePanel key={`about ${key}`} panel={panel} page={page} title={title} parts={parts} above={aboveOf(way, key)} comments={comments} />} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} isMid={inText.length > 0 || isKindOfPages} font={frame.font} isSmall={frame.small}>
       {judged.state}
       <Strip page={page} of={ofWork} review={judged.review} />
+      {page.kind && !isNew && <KindOf kind={page.kind} />}
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (
@@ -364,10 +371,64 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
-      {!trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
+      {page.led_here && !isOld && isFirstTab && <LeadHere all={page.led_here} />}
+      {isKindOfPages && !trashed && !isOld && <Kind place={key} />}
+      {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
     </Page>
   );
+}
+
+/** What a kind of pages has and does, below the text that says what it is for. */
+function Kind({ place }: { place: string }) {
+  const { part, why } = useKinds(true);
+  const [query, setQuery] = useState(() => new URLSearchParams());
+  if (why !== undefined) return <p role="alert">What this kind has and does did not come. Load the page again.</p>;
+  if (!part) return <Waiting why={undefined} />;
+  const turn = (address: string) => {
+    const all = new URLSearchParams(address.split("?")[1] ?? "");
+    all.delete("in");
+    setQuery(all);
+  };
+  return (
+    <part.KindTabs
+      place={place}
+      draws={{
+        begins: (place, name, writes) => <TextOf key={place} place={place} title={`How a new page of the kind ${name} begins`} writes={writes} />,
+        pages: ({ key, name }) => <Below place={key} title={name} query={query} inText={{ turn, adds: <NewOfKind kind={key} name={name} /> }} />,
+      }}
+    />
+  );
+}
+
+const nothing = () => undefined;
+/** The text of another page, to read and to write in right here. The first words make that page. */
+function TextOf({ place, title, writes: may }: { place: string; title: string; writes: boolean }) {
+  const space = useSpace();
+  const { go } = useGoing();
+  const { tell, say } = useTelling();
+  const { value, why } = useAnswer<PageShown>(pageOf(place));
+  const none = useMemo(() => noPage(place, title), [place, title]);
+  const isNone = !value && isMissing(why);
+  const page = value ?? none;
+  const writes = may && (isNone || (value !== undefined && value.writes && !value.trashed && value.doc !== undefined));
+  const { part: editor, why: whyNoEditor } = useEditor(writes);
+  const { writing, why: whyNoText } = useWriting(space, page, writes, editor);
+  const known = useMemo(() => ({ links: page.links, values: page.values ?? [] }), [page.links, page.values]);
+  const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
+  const whyNot = why !== undefined && !isNone ? why : (whyNoEditor ?? whyNoText);
+  if (whyNot !== undefined) return <p role="alert">{whyOf(whyNot)}</p>;
+  if (writing && editor) {
+    const open = (link: string) => {
+      const to = Object.hasOwn(page.links, link) ? page.links[link] : undefined;
+      const way = to && whereTo(to);
+      if (way) go(way);
+      else tell("There is no page with this name yet.");
+    };
+    return <editor.PageText writing={writing} writes opensAll known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, "")} tab={0} onTabs={nothing} onParts={nothing} beyond={{ onPage: undefined, onProperty: undefined, onTab: nothing, onAdded: (undo) => say({ says: "Added to the text.", undo }) }} drawPart={({ part, acts }) => <PartOfPage part={part} page={place} links={page.links} acts={acts} />} />;
+  }
+  if (writes || (!value && !isNone)) return <Waiting why={undefined} />;
+  return hasWords(parts) ? <Text parts={parts} links={page.links} values={page.values} opensAll drawPart={(part) => <PartOfPage part={part} page={place} links={page.links} />} /> : <p className="soft">It begins empty.</p>;
 }
 
 /** The text that this person writes in. It gets what others write, and comes from the server letter by letter. */

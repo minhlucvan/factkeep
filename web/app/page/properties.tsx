@@ -51,10 +51,11 @@ export const olderIn = (properties: readonly { id: string; was?: string[]; remov
 
 export type Row = { column: Column; value: Held; changed?: ChangedField; own?: OneProperty };
 /** The rows above the text, and what changed and has no row any more. */
-export function rowsIn({ properties: { list }, fields = [], look }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
+export function rowsIn({ properties: { list }, fields = [], look, kind }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
   // They are drawn, and are no rows. All three can also be what the page is about, and only the server can tell.
   const drawn = Object.keys(look);
-  const seen = list.filter(({ name }) => !drawn.includes(name));
+  // Which kind it is stands as a word below the title.
+  const seen = list.filter(({ name }) => !drawn.includes(name) && !(kind?.own && name === "type"));
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
   const rows: Row[] = seen.map((own) => {

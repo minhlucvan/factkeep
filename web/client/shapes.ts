@@ -117,6 +117,10 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
+  /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
+  kind?: OfKind;
+  kind_unknown?: boolean;
+  led_here?: LedHere[];
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -823,6 +827,40 @@ export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at:
 
 /** Something that always needs a person. Both words go on a sentence. */
 export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
+
+/** Something that each page of a kind has. What is `locked` is needed by Factkeep itself. */
+export type KindProperty = { id: string; name: string; field: string; type: Kind; choices?: { id: string; word: string; removed?: boolean }[]; min?: number | null; max?: number | null; to?: string | null; needed?: boolean; locked?: boolean; unfit?: number };
+/** Something that a kind does. `rule_says` is its rule in plain words. A `note` does nothing by itself. */
+export type KindDoes = { id: string; words: string; on: boolean; rule?: unknown; stands: "note" | "asked" | "waits" | "counts"; rule_says?: string | null; locked?: boolean; makes_task?: boolean };
+export type KindFrom = "factkeep" | { plugin: string } | { set: string } | { made: Author };
+/** One kind of pages: what it has, does and begins with. `saw` goes with each change, and `at` is where its card stands. */
+export type KindShown = {
+  key: string;
+  version?: number | null;
+  saw?: number | null;
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+  from: KindFrom;
+  has: KindProperty[];
+  does: KindDoes[];
+  works: { key: string; title: string; mandate?: boolean }[];
+  pages: number;
+  places: string[];
+  begins: string;
+  at?: [number, number] | null;
+  problem?: string | null;
+};
+/** `GET /v1/kinds`, all of it. */
+export type KindList = { kinds: KindShown[]; sets: { name: string; icon: string; kinds: string[] }[]; writes: boolean };
+/** `/v1/do/kind.make` and `/v1/do/kind.change`. */
+export type ChangedKind = { commit: Commit; kind: KindShown };
+export type TookSet = { commit: Commit; made: string[]; there?: string[] };
+/** `/v1/do/kind.put_back`: `stay` are those with pages or with changes, each with the reason. */
+export type PutSetBack = { commit: Commit; gone: string[]; stay?: { key: string; why: string }[] };
+/** The kind of a page, and pages that lead to it by a property of their kind. */
+export type OfKind = { key: string; name: string; icon?: string | null; own: boolean };
+export type LedHere = { kind: string; name: string; property: string; pages: { key: string; title: string; icon?: string | null }[]; total: number };
 
 /** One kind of pages, as the list at the side needs it. The server says more, which the page of the kinds reads. */
 export type KindAtSide = { key: string; name: string; icon?: string; color?: string; from: "factkeep" | object; pages: number };

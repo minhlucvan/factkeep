@@ -61,6 +61,13 @@ now. What they ask is the same.
 a_link_in_a_property_is_a_link_of_the_page: left: ["[[Fig]]"], right: ["[[Ash]]", "[[Elm]]", "[[Fig]]"]
 ```
 
+`pnpm test` in `web`, before the screens were there, and later for a card that somebody moves:
+
+```text
+app/kinds/words.test.ts, app/kinds/map.test.ts: the modules are missing
+a card that somebody moves leaves all others where they are, if it covers none: types/b: expected [ 0, 0 ] to deeply equal [ 580, 0 ]
+```
+
 ## Green
 
 - `cargo test -p factkeep-core --lib fitting`: 4 passed
@@ -75,8 +82,12 @@ a_link_in_a_property_is_a_link_of_the_page: left: ["[[Fig]]"], right: ["[[Ash]]"
 - `cargo test -p factkeep` for the program, the command line, the documents, MCP and review: 20, 46, 15, 52 and 7 passed
 - A closed page: `a_closed_page_is_known_to_nobody_who_may_not_see_it` was red with a filter that hides nothing
   (`left: ["closed/plan", "notes/may", "teas/ash"]`), and is green
+- All tests of the web app: 756 passed, and the types are clean
+- Looked at by hand in a local copy with invented data, dark, light and 390 wide: map, list, a set, a kind from a
+  sentence, its four tabs, limits, moving a card, a new page of a kind
 
 ## Not run
 
+- By hand: the step back after a set, and the screens as a reader. The program under it was of before the last merge
 - A dry round of a folder does not foresee this refusal yet
 - The walks with a browser and `cargo xtask verify`

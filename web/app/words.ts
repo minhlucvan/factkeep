@@ -43,6 +43,8 @@ export function placeName(key: string, written?: string | null): string {
 
 /** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
 export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
+/** A kind of pages. What lies deeper belongs to one, such as the text with which a new page begins. */
+export const isKind = (key: string): boolean => /^types\/[^/]+$/.test(key);
 /** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
 export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
 /** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */

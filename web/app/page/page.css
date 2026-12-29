@@ -1013,3 +1013,30 @@ main:has(> #pan) > :is(#bar, #news) {
     margin-inline-start: auto;
   }
 }
+/* The word for the kind of a page, below its title. */
+.kind-of {
+  margin: 0 0 8px;
+}
+.kind-of a {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+.kind-of a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.kind-of .i {
+  width: 13px;
+  height: 13px;
+}
+.led-here > h2 {
+  margin: 28px 0 6px;
+  font-size: 1.05rem;
+}
