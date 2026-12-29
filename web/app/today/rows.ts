@@ -52,7 +52,7 @@ export function oncePerPage(few: Few<NeedsYes | WaitsForMe>, pageOf: (id: string
   const textOf = (one: NeedsYes) => {
     const id = pageOfSteps(one);
     const page = id === undefined ? undefined : pageOf(id);
-    return page === undefined ? undefined : all.find(({ kind, key }) => kind === "page" && key === page);
+    return page === undefined ? undefined : all.find(({ kind, key }) => (kind === "page" || kind === "rule") && key === page);
   };
   const stepsOf = new Map(
     all.flatMap((one) => {
@@ -121,6 +121,8 @@ function why({ kind, version, folder, trashed, why: reason }: NeedsYes, who: str
       return isNew ? `${who} suggested what comes in` : `${who} changed what comes in`;
     case "playbook":
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
+    case "rule":
+      return isNew ? `${who} wrote this for all agents. Is it right?` : `${who} changed this for all agents. Is it right?`;
     case "steps":
       return "New steps were read from the text. Are they right?";
     case "mandate":

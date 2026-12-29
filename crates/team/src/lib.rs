@@ -46,8 +46,8 @@ mod writing;
 
 pub use error::{Error, Moved, Report};
 pub use factkeep_core::{
-    MOST_PER_DAY, Power, Someone, Used, answer_problem, day_of, host_problem, may_reach, most_tokens,
-    needs_yes, power_of,
+    MOST_PER_DAY, Power, Someone, Used, answer_problem, day_of, host_problem, is_asked_for, may_reach,
+    most_tokens, needs_yes, power_of,
 };
 pub use folders::is_looked_at;
 pub use mandates::{MandateFiles, Unread, mandate_from, name_in_words, read_mandate};

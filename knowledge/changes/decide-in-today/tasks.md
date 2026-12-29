@@ -13,3 +13,4 @@
 - [x] 1.11 A no outside a task stands in the inbox of the agent. Files: `crates/team/src/{index,team}.rs`. `cargo test -p factkeep-team --test taking_back`
 - [x] 1.12 "Nothing waits for you" does not stand above a tip. Files: `web/app/today/{going,today}.ts*`. `web/node_modules/.bin/vitest run --root web app/today/going.test.ts`
 - [ ] 1.13 What a person may not read is counted and never told, and a page that got no yes still waits. Files: `crates/server/src/holds.rs`, `web/app/below.tsx`. `cargo test -p factkeep-server holds`, `cargo test -p factkeep --test server holds`
+- [ ] 1.14 A proposed page in the handbook, in the policies or named `how-we-work` waits in Today. Files: `crates/core/src/power.rs`, `crates/team/src/index/day.rs`, `web/app/today/rows.ts`, `crates/cli/src/team/show.rs`, `crates/cli/src/orders`. `cargo test -p factkeep-team --test day`

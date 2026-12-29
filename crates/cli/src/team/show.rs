@@ -2,13 +2,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Wanted};
+use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Tip, Wanted};
 use factkeep_team::shapes::{
     Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, NewWords,
     Outbox, Queried, Reach, SaidNo, TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
-use factkeep_team::{Power, needs_yes, power_of};
+use factkeep_team::{Power, is_asked_for, needs_yes, power_of};
 
 use serde_json::json;
 
@@ -18,11 +18,9 @@ use super::office::{page, text_page};
 pub fn read_at(Dependency { key, version, .. }: &Dependency, page: &str) -> String {
     if needs_yes(key) || Folder::is_place(key) || Drafted::task(key).is_some() {
         // The others with power are asked for on Today, or have a page of their own.
-        let is_quiet = matches!(
-            power_of(key),
-            Some(Power::Handbook | Power::HowWeWork | Power::Policies | Power::Tips | Power::Types)
-        );
-        let quiet = if is_quiet {
+        let quiet = if is_asked_for(key) && !Tip::is_place(key) {
+            "Today asks whoever may approve.\n"
+        } else if matches!(power_of(key), Some(Power::Tips | Power::Types)) || Tip::is_place(key) {
             "It counts only after that yes. Today does not ask for it, so give them this address.\n"
         } else {
             ""
@@ -490,7 +488,11 @@ mod tests {
         for key in ["agents/writer", "sys/folders/shop"] {
             assert_eq!(said(key, 1), "A person reads it, and says yes or no, at PAGE\n", "{key}");
         }
-        for key in ["handbook/prices", "how-we-work", "tips/round-down"] {
+        for key in ["handbook/prices", "policies/travel", "how-we-work", "shop/how-we-work"] {
+            let words = "A person reads it, and says yes or no, at PAGE\nToday asks whoever may approve.\n";
+            assert_eq!(said(key, 1), words, "{key}");
+        }
+        for key in ["types/tea", "tips/round-down", "handbook/tips/round-down"] {
             assert!(said(key, 1).starts_with("A person reads it, and says yes or no, at PAGE\n"), "{key}");
             assert!(said(key, 1).contains("Today does not ask for it"), "{key}: {}", said(key, 1));
         }

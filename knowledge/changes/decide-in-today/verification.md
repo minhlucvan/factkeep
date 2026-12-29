@@ -157,6 +157,18 @@ Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed
 
 **What is closed, and a yes that is refused after all (1.13).** Red in the app: `Still right: expected 'Out of date. It says what it rests on…' to contain 'that you may not read changed'`, 1 failed, 18 passed. Green: 833 passed, and the types are clean. The two tests of the server, `what_a_person_may_not_read_is_counted_and_never_told` and `a_page_that_was_brought_up_and_got_no_yes_still_waits_for_one`, are written and not compiled or run yet.
 
+**Pages that all agents work by wait in Today (1.14).** The owner agreed to it on 29 December 2026. Red, over memory and SQLite:
+
+```text
+test what_all_agents_work_by_waits_for_a_yes::memory ... FAILED
+  left: []
+ right: [(Rule, "handbook/prices"), (Rule, "policies/travel"), (Rule, "how-we-work"), (Rule, "shop/how-we-work")]
+test a_folder_that_brings_the_handbook_is_one_line::memory ... FAILED
+test result: FAILED. 48 passed; 4 failed; 26 ignored
+```
+
+Green: the small crates together, 2476 passed, 0 failed, 772 ignored. The app: 833 passed, and the types are clean.
+
 ## Not run
 
 - The vault tests, which are ignored without their flag

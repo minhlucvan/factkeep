@@ -339,6 +339,8 @@ pub enum Wants {
     Playbook,
     /// An approved page that changed.
     Page,
+    /// A page that all agents work by, and that nobody decided on: in the handbook, in the policies, or `how-we-work`.
+    Rule,
     /// The steps that were read from a page.
     Steps,
     /// A mandate, which lets changes count ahead of time.

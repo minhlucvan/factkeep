@@ -177,11 +177,23 @@ A person SHALL read what they decided and finished on a past day, and what manda
 
 ### Requirement: One rule says what waits for a yes
 
-Every count of what waits for a yes SHALL follow the rule of Today.
+Every count of what waits for a yes SHALL follow the rule of Today. A proposed page alone waits for nobody. The only pages that wait without a task are those that all agents work by: a page in the handbook, one in the policies, and one named `how-we-work`. The owner agreed to these three on 29 December 2026.
+
+#### Scenario: A page that all agents work by is proposed
+
+- **GIVEN** a proposed page in the handbook, one in the policies and one named `how-we-work`, that nobody decided on
+- **WHEN** someone who may approve opens Today, and someone who may not
+- **THEN** each of the three waits for the first, and nothing for the second. After a yes or a no it waits no more, and tips and types are not among what waits
+
+#### Scenario: A folder brings a whole handbook
+
+- **GIVEN** a folder with an approved rule that brings hundreds of pages into the handbook
+- **WHEN** a person who may approve opens Today
+- **THEN** none of them waits, and the folder is one line. A page of these that someone changes in Factkeep waits
 
 #### Scenario: Two proposed pages that nobody approved
 
-- **GIVEN** two pages that agents proposed, that nobody ever approved and that no task needs a yes for
+- **GIVEN** two pages elsewhere that agents proposed, that nobody ever approved and that no task needs a yes for
 - **WHEN** the inbox and Today are read
 - **THEN** both count that nothing waits for a yes, and the inbox still lists the two as proposals
 

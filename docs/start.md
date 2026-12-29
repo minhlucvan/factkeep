@@ -80,7 +80,7 @@ To ask something about a page, open it and write in the line below its text. To 
 
 ## 6. See what happened
 
-**Today** shows what needs your yes, what agents ask, and what others did since you last looked. What you did yourself is no news to you. **Journal** shows who did what, the newest first. All files that came in together are one line, such as "Brought in 152 pages from the folder larkmoor".
+**Today** shows what needs your yes, what agents ask, and what others did since you last looked. A new page needs no yes, unless a task asks for one or all agents work by it: a page in the handbook, in the policies, or named `how-we-work`. What you did yourself is no news to you. **Journal** shows who did what, the newest first. All files that came in together are one line, such as "Brought in 152 pages from the folder larkmoor".
 
 ## The next day
 
