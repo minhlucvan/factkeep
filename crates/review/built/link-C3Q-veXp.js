@@ -1,1 +1,0 @@
-import{Fr as e,Qr as t,Sr as n,qn as r}from"./tab-strip-DvVocfJq.js";var i=t(),a=({at:e})=>i.jsx(`time`,{dateTime:e,title:n(Date.parse(e)),children:r(Date.parse(e),Date.now())});function o({to:t,children:n}){let{href:r,onOpen:a}=e().link(t);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:n})}export{a as n,o as t};

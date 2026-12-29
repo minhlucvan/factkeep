@@ -103,7 +103,7 @@ pub(crate) async fn decide(
 ) -> Answered<Did<DecidedPage>> {
     let own = Arc::clone(&server);
     let work = move |caller: &Caller, ask: DecidePage| {
-        let DecidePage { id, key, saw, act, text, shown, place, leave } = ask;
+        let DecidePage { id, key, mut saw, act, text, mut shown, moved, place, leave } = ask;
         // A screen that forgets it would take a yes for something that nobody saw.
         if caller.in_browser && shown.is_none() {
             let help = "a decision from a browser says what was on the screen: send `review.shown` of the page as `shown`";
@@ -111,6 +111,14 @@ pub(crate) async fn decide(
         }
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
         let act = Act::from(act);
+        if let Some(moved) = &moved {
+            if act != Act::Approve || place.is_some() || leave {
+                let help = "`moved` goes only with a yes to a page that stays where it is: leave it out";
+                return Err(Refused::invalid(help));
+            }
+            // The yes is for the page with what is below it now, and no other version says that.
+            (saw, shown) = holds::brought_up(&own, caller, &key, saw, shown, moved)?;
+        }
         let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
         let decided = app::judged(caller, shown.as_deref(), judge)?;
         let is_yes = act == Act::Approve;

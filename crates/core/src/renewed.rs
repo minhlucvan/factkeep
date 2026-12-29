@@ -4,12 +4,12 @@ use std::ops::Range;
 
 use factkeep_contract::{Artifact, Body, Fact, Value};
 
-use crate::fields::{FieldValue, fields};
+use crate::fields::{Field, FieldValue, fields};
 
 /// What became of the value behind some words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Renewed {
-    /// It still says the same.
+    /// It still says the same, or the words say already what it says now.
     Same,
     /// It says something else.
     New(NewValue),
@@ -37,23 +37,33 @@ pub fn renewed(words: &str, used: &Fact, newest: &Fact) -> Renewed {
         return match place(words, &was) {
             Some(_) if was == now => Renewed::Same,
             Some(at) => Renewed::New(NewValue { name: None, now: like(&words[at.clone()], &now), at }),
+            None if place(words, &now).is_some() => Renewed::Same,
             None => Renewed::Unclear,
         };
     }
     let (Some(before), Some(after)) = (text(used), text(newest)) else { return Renewed::Unclear };
     let after = fields(&after);
-    let known: Vec<_> = fields(&before)
-        .into_iter()
-        .filter_map(|field| match field.held {
-            FieldValue::One(was) => Some((place(words, &was)?, field.name, was)),
+    let before = fields(&before);
+    let known: Vec<_> = before
+        .iter()
+        .filter_map(|field| match &field.held {
+            FieldValue::One(was) => Some((place(words, was)?, &field.name, was)),
             _ => None,
         })
         .collect();
+    if known.is_empty() {
+        // Whoever corrected the words can have done it before the link.
+        let is_said = |field: &&Field| {
+            matches!(&field.held, FieldValue::One(now) if place(words, now).is_some())
+                && before.iter().any(|old| old.name == field.name)
+        };
+        return if after.iter().filter(is_said).count() == 1 { Renewed::Same } else { Renewed::Unclear };
+    }
     let [(at, name, was)] = &known[..] else { return Renewed::Unclear };
-    match after.into_iter().find(|field| field.name == *name).map(|field| field.held) {
-        Some(FieldValue::One(now)) if now == *was => Renewed::Same,
+    match after.into_iter().find(|field| field.name == **name).map(|field| field.held) {
+        Some(FieldValue::One(now)) if now == **was => Renewed::Same,
         Some(FieldValue::One(now)) => Renewed::New(NewValue {
-            name: Some(name.clone()),
+            name: Some((*name).clone()),
             now: like(&words[at.clone()], &now),
             at: at.clone(),
         }),
@@ -185,6 +195,22 @@ mod tests {
         assert_eq!(now("open on Monday", &fact(json!("Monday")), &fact(json!("Friday"))), "open on Friday");
         assert_eq!(now("Mondays", &fact(json!("Monday")), &fact(json!("Friday"))), "unclear");
         assert_eq!(now("1.20", &fact(old.clone()), &fact(old)), "same");
+    }
+
+    /// Scenario: decide-today: A corrected page that is out of date gets its yes
+    #[test]
+    fn words_that_say_the_new_value_already_are_right() {
+        let (old, new) = (fact(json!(1.2)), fact(json!(1.5)));
+        assert_eq!(now("1.50 euros", &old, &new), "same");
+        assert_eq!(now("1.50 or 1.5", &old, &new), "unclear");
+        assert_eq!(now("1.40 euros", &old, &new), "unclear");
+        let (old, new) = (page("price: 1.20\nleft: 40"), page("price: 1.50\nleft: 40"));
+        assert_eq!(now("1.50", &old, &new), "same");
+        assert_eq!(now("1.40", &old, &new), "unclear");
+        // Two fields changed to it, so nobody knows which one is meant.
+        assert_eq!(now("7", &page("sold: 1\nleft: 2"), &page("sold: 7\nleft: 7")), "unclear");
+        // It has that value, and it is not news.
+        assert_eq!(now("40", &page("sold: 1\nleft: 40"), &page("sold: 40\nleft: 41")), "41");
     }
 
     #[test]

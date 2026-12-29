@@ -98,7 +98,7 @@ impl Index {
     }
 
     /// What a person calls it.
-    fn title_or_name(&self, key: &Key) -> String {
+    pub fn title_or_name(&self, key: &Key) -> String {
         self.title(key).unwrap_or_else(|| key.as_str().rsplit('/').next().unwrap_or_default().to_owned())
     }
 

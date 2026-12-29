@@ -2503,7 +2503,7 @@ async function journey(step) {
     await load(`${space}/pages`);
     await lookedFor("a bit salty");
     (await until("the page", () => inOrder("a", finding()).find((it) => it.querySelector("bdi")?.textContent === "Black Krim"))).click();
-    await until("its text", () => property("Stock g")?.textContent.trim() === "340");
+    await until("its text", () => /^340(\D|$)/.test(property("Stock g")?.textContent.trim()));
     await until("where it comes from", () => text().includes("Saved in the folder larkmoor"));
     is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));
   });

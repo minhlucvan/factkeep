@@ -289,7 +289,12 @@ impl<S: Store> Team<S> {
 
     /// The words that came with a decision. Those of an approval are written together with it. A refusal rests on the
     /// open comments of that person, and the newest one counts.
-    async fn words(&self, about: &Record, act: Act, decision: &Record) -> Result<Option<String>, Error> {
+    pub(crate) async fn words(
+        &self,
+        about: &Record,
+        act: Act,
+        decision: &Record,
+    ) -> Result<Option<String>, Error> {
         let (comments, _) = self.readable(self.reviews(&about.key).await?).await?;
         let with = |comment: &&Record| {
             let said = Review::read(&comment.fact).and_then(Result::ok);

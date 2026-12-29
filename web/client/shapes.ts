@@ -74,6 +74,9 @@ export type LeadsTo = { to: string; title: string; opens: boolean; heading: stri
 
 /** Words of a page that come from another one, which has a newer version. Without `now`, nobody can tell. */
 export type NewValue = { cite: number; key: string; title: string | null; name: string | null; was: string; now: string | null; by: Author | null; at: string | null; folder?: string };
+/** Something that moved below a page, for whoever has to say that the page is still right. `used` is the version that the
+ * page rests on. A page has its title, and its two versions are compared. A plain value stands here, then and now. */
+export type Below = { key: string; used: number; version: number | null; title?: string; was?: unknown; now?: unknown; by: Author | null; at: string | null };
 /** A property that someone else changed since this person said that they saw it. */
 export type ChangedField = { name: string; was: Held; now: Held; by: Author; at: string; folder?: string };
 /** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
@@ -143,6 +146,7 @@ export type Page = {
   fields?: ChangedField[];
   values?: NewValue[];
   moved?: { key: string; version: number | null }[];
+  below?: Below[];
   rests_on?: string[];
   /** Up to where this person has seen the page. */
   upto?: Commit;
@@ -769,7 +773,7 @@ export type TipLine = {
 };
 /** The part of `GET /v1/inbox` that says which values nobody approved or refused: the oldest, and how many there are.
  * Only who may approve is told. */
-export type Undecided = { person?: { facts: { key: string; version: number }[]; facts_total: number } };
+export type Undecided = { person?: { facts: { key: string; version: number }[]; facts_total: number; /** What agents learned and nobody approved or refused. Left out if there is none. */ tips_total?: number } };
 /** `GET /api/doubts`: results to look at again, each with the tip that its task used and that a person refused. */
 export type Doubt = { key: string; version: number; because: { key: string; version: number } };
 export type Doubts = { doubted: Doubt[] };

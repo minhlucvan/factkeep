@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, State,
-    Store, StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
+    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees,
+    State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -15,7 +15,8 @@ use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
 use crate::journal::Log;
 use crate::shapes::{
-    Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
+    Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, SaidNo, Stage, Step, Story,
+    Who,
 };
 
 /// How often something is planned again because others wrote at the same moment. Each time, one of them got on.
@@ -25,6 +26,8 @@ const PART: usize = 5_000;
 /// How many lines an inbox or an outbox shows.
 pub(crate) const SHOWN: usize = 20;
 const ASKED_SHOWN: usize = 100;
+/// How long a no stands in the inbox of the agent that it is for, in milliseconds: a week.
+const A_NO_IS_NEWS: u64 = 7 * 24 * 60 * 60 * 1000;
 const MOST_CHANGES: usize = 1_000;
 const MOST_LINES: usize = 200;
 
@@ -210,12 +213,41 @@ impl<S: Store> Team<S> {
             holds,
             ready,
             ready_total,
+            refused: Vec::new(),
+            refused_total: 0,
             person,
             decide_at: None,
             new_words: BTreeMap::new(),
         };
         self.tell_new_words(&mut inbox).await?;
+        if place.is_some() && is_agent(who) {
+            (inbox.refused, inbox.refused_total) = self.said_no(who).await?;
+        }
         Ok(inbox)
+    }
+
+    /// To what of this agent people said no in the last days, with their words. Only the newest are told, with how many there are.
+    async fn said_no(&self, who: &Who) -> Result<(Vec<SaidNo>, usize), Error> {
+        let now = self.now();
+        let mut all = self.index().refused(who.name.as_str());
+        all.retain(|(.., at)| now.as_millis().abs_diff(at.as_millis()) <= A_NO_IS_NEWS);
+        let total = all.len();
+        all.truncate(SHOWN);
+        let both = all.iter().flat_map(|(what, ..)| [what.key.clone(), Review::decision_key(&what.key)]);
+        let found = self.newest(both.collect()).await?;
+        let mut told = Vec::new();
+        for (what, no, at) in all {
+            let both = (found.get(&what.key), found.get(&Review::decision_key(&what.key)));
+            let (Some(about), Some(decision)) = both else { continue };
+            // Someone can have written or decided again since the index was read.
+            if (about.version, decision.version) != (what.version, no) {
+                continue;
+            }
+            let words = self.words(about, Act::Refuse, decision).await?.unwrap_or_default();
+            let title = self.index().title_or_name(&what.key);
+            told.push(SaidNo { what, title, by: decision.by.person.clone().unwrap_or_default(), at, words });
+        }
+        Ok((told, total))
     }
 
     /// Adds what people changed about the tasks that are held. Most have no change, and then nothing is read.
@@ -252,6 +284,7 @@ impl<S: Store> Team<S> {
             }
         }
         for (at, _, artifact) in index.undecided() {
+            person.tips_total += usize::from(Tip::is_place(&at.key) && !needs_yes.contains(&at.key));
             let (shown, total) = if artifact {
                 (&mut person.artifacts, &mut person.artifacts_total)
             } else {

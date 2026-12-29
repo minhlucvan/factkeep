@@ -184,3 +184,62 @@ Every count of what waits for a yes SHALL follow the rule of Today.
 - **GIVEN** two pages that agents proposed, that nobody ever approved and that no task needs a yes for
 - **WHEN** the inbox and Today are read
 - **THEN** both count that nothing waits for a yes, and the inbox still lists the two as proposals
+
+### Requirement: A yes covers what moved below only if it was seen
+
+A page that is out of date SHALL get a yes only together with what changed below it, old and new, beside its text. That yes SHALL also say that the page is still right, for exactly the versions that the person was shown and for no others. The program MUST NOT say on its own that a page is up to date.
+
+#### Scenario: A corrected page that is out of date gets its yes
+
+- **GIVEN** an approved page that rests on a value, a newer version of that value, and a correction of the page by someone who may not approve
+- **WHEN** a person who may approve sees the correction and the old and the new value, and says yes with the versions that they were shown
+- **THEN** the page is approved and no longer out of date, and all its versions and both decisions stay
+
+#### Scenario: Something below changes after it was shown
+
+- **GIVEN** such a page on the screen of a person
+- **WHEN** a value below it changes again, and then the person says yes
+- **THEN** the yes is refused, nothing is written, and the page stays out of date
+
+#### Scenario: A yes that does not say what was seen
+
+- **WHEN** a program says yes to a page that is out of date and names none of what moved
+- **THEN** the page stays out of date
+
+#### Scenario: What moved is not on the screen yet
+
+- **GIVEN** a page that is out of date
+- **WHEN** a person opens it, or comes to it in Today, and the comparison with what moved is not there yet
+- **THEN** no yes can be pressed before all of it is there
+
+### Requirement: Today leads to what agents learned
+
+Today SHALL say in one quiet line that agents learned something that nobody approved yet, and lead to it. It counts as nothing that waits, because nothing waits for it.
+
+#### Scenario: An agent wrote down a tip
+
+- **GIVEN** a tip of an agent that nobody approved or refused
+- **WHEN** a person who may approve opens Today
+- **THEN** the line stands there and leads to the tips, also if many older proposals lie there, and it is gone after a yes or a no
+
+### Requirement: A no reaches the agent that wrote it
+
+An agent SHALL find in its inbox each no of a person to the newest version of what it wrote, with the words of that person quoted as theirs. It is no task. A no that opened the task again is told by that task alone.
+
+#### Scenario: A no to a change outside a task
+
+- **GIVEN** a page that an agent changed without a task
+- **WHEN** a person says no and why
+- **THEN** the inbox of that agent has the page, the version, who said no and their words, and no task was made. No other agent finds it in its inbox
+
+#### Scenario: The agent hands in something better
+
+- **GIVEN** such a no
+- **WHEN** the agent writes a newer version, the no is taken back, or a week is over
+- **THEN** its inbox does not have the no any more
+
+#### Scenario: A no that opened a task again
+
+- **GIVEN** a result that a task needs a yes for
+- **WHEN** a person says no to it
+- **THEN** the task is ready again with the words of the no, and the inbox does not tell the no a second time
