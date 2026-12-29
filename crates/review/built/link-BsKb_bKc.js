@@ -1,1 +1,0 @@
-import{Er as e,Yn as t,bn as n,lr as r}from"./tab-strip-CfTU-kzn.js";var i=e(),a=({at:e})=>i.jsx(`time`,{dateTime:e,title:t(Date.parse(e)),children:n(Date.parse(e),Date.now())});function o({to:e,children:t}){let{href:n,onOpen:a}=r().link(e);return i.jsx(`a`,{href:n,onClick:e=>a(e),children:t})}export{a as n,o as t};

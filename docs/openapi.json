@@ -2910,8 +2910,33 @@
               "null"
             ]
           },
+          "called": {
+            "description": "What the page calls that property. Only a server gives this, and the next two.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "property": {
             "description": "The property, if it is one. Without it, it is the title or a piece of the text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its values are, if somebody said so."
+          },
+          "unit": {
+            "description": "The unit of its numbers.",
             "type": [
               "string",
               "null"
@@ -3166,7 +3191,7 @@
           "values": {
             "description": "The properties that hold something else, by name, at most three.",
             "items": {
-              "$ref": "#/components/schemas/ValueChange"
+              "$ref": "#/components/schemas/PropertyChanged"
             },
             "type": "array"
           }
