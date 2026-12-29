@@ -214,6 +214,7 @@ impl<S: Store> Team<S> {
                     Some(question) => self.instructions(question).await?,
                     None => None,
                 };
+                let comments = self.beside_the_plan(who, &task).await;
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
                     new_words: Self::new_words(&task, version),
@@ -223,6 +224,7 @@ impl<S: Store> Team<S> {
                     from_outside,
                     on_trial: self.is_on_trial(who),
                     trying: self.trying(who).filter(|_| !runner),
+                    comments,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -315,6 +317,7 @@ impl<S: Store> Team<S> {
             .filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
         expected.extend(unmoved);
         let done = self.commit(who, writes, expected).await?;
+        let comments = if done.is_some() { self.beside_the_plan(who, &task).await } else { Vec::new() };
         Ok(done.map(|done| Claimed {
             held: Held { task: key.clone(), claim: done.versions[0] },
             task,
@@ -324,6 +327,7 @@ impl<S: Store> Team<S> {
             on_trial: self.is_on_trial(who),
             new_words: None,
             trying: self.trying(who).filter(|_| !runner),
+            comments,
         }))
     }
 
@@ -395,6 +399,7 @@ impl<S: Store> Team<S> {
                     on_trial: self.is_on_trial(who),
                     new_words,
                     trying: None,
+                    comments: Vec::new(),
                 });
             }
         }

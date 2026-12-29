@@ -11,11 +11,12 @@ use factkeep_contract::{
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_review::OnlyPeople;
+use factkeep_team::JobWants;
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow, Followable,
     GivePlan, GiveUp, Given, HandOver, Held, Inbox, Line, LockedPage, Made, NameResult, NewTask, NewWords,
     PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed, Query, ReadDocument, Reply, ReplyInThread, Role,
-    RunsAsk, SendBack, Skip, Start, Stop, SuggestPages, Thread, ThreadAnswer, ThreadsAsk, Trying, Who,
+    RunsAsk, SendBack, Skip, Start, Stop, SuggestPages, Thread, ThreadAnswer, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -952,7 +953,7 @@ fn claim_shown(
     caller: &Caller,
     now: Timestamp,
     who: &Who,
-    Claimed { held: at, task, new_words, tips, instructions, from_outside, on_trial, trying }: Claimed,
+    Claimed { held: at, task, new_words, tips, instructions, from_outside, on_trial, trying, comments }: Claimed,
     held: Value,
 ) -> ClaimShown {
     let space = &*caller.workspace;
@@ -984,7 +985,7 @@ fn claim_shown(
             shown
         })
         .collect();
-    let (how_to_plan, comments) = (how_to_plan(&task), beside_the_plan(space, who, &task));
+    let how_to_plan = how_to_plan(&task);
     let mut own = Own::of(space, &task);
     let is_agent = who.name.as_str().starts_with("agents/");
     let until = if let State::Claimed(claim) = &task.state { Some(claim.until) } else { None };
@@ -1002,7 +1003,7 @@ fn claim_shown(
         title,
         goal,
         done_when: task.done_when,
-        comments,
+        comments: comments.iter().map(comment_shown).collect(),
         new_words,
         instructions,
         from_outside: from_outside.map(|text| json!({"about": OUTSIDE, "text": text})),
@@ -1044,26 +1045,19 @@ fn claim_shown(
 
 /// What the agent does with a job, as far as its plan is. Nothing for all other tasks.
 fn how_to_plan(task: &Task) -> Option<String> {
-    let plan = task.plan.as_ref()?;
-    Some(match &plan.page {
-        None if plan.first => format!("{PLAN_FIRST}{PLAN}"),
-        None => format!("{HAND_IN}{PLAN_MAYBE}{PLAN}"),
-        Some(_) if plan.approved.is_some() && !task.after.is_empty() => format!("{LAST_LOOK}{HAND_IN}"),
-        Some(page) => format!("{PLAN_AGAIN}\"{page}@3\". The rest as before, {PLAN}"),
+    let page = task.plan.as_ref()?.page.as_ref().map(Key::as_str).unwrap_or_default();
+    Some(match JobWants::of(task)? {
+        JobWants::Plan => format!("{PLAN_FIRST}{PLAN}"),
+        JobWants::WorkOrPlan => format!("{HAND_IN}{PLAN_MAYBE}{PLAN}"),
+        JobWants::LastLook => format!("{LAST_LOOK}{HAND_IN}"),
+        JobWants::OtherPlan => format!("{PLAN_AGAIN}\"{page}@3\". The rest as before, {PLAN}"),
     })
 }
 
-/// What people and agents said beside a plan that is made again.
-fn beside_the_plan(space: &Workspace, who: &Who, task: &Task) -> Vec<Value> {
-    let Some(page) = task.plan.as_ref().and_then(|plan| plan.page.clone()) else { return Vec::new() };
-    // The task is claimed, and its `note` has the wishes too. So this must not stop it.
-    let threads =
-        block_on(space.team.threads(who, &ThreadsAsk { page, resolved: false })).unwrap_or_default();
-    let one = |thread: &Thread| {
-        let said = thread.said.iter().map(|said| json!({"by": said.by, "text": said.text}));
-        json!({"thread": thread.thread, "at": thread.at, "said": said.collect::<Vec<_>>()})
-    };
-    threads.threads.iter().map(one).collect()
+/// What was said in a thread, with the name that an answer needs.
+fn comment_shown(thread: &Thread) -> Value {
+    let said = thread.said.iter().map(|said| json!({"by": said.by, "text": said.text}));
+    json!({"thread": thread.thread, "at": thread.at, "said": said.collect::<Vec<_>>()})
 }
 
 /// The tips that came with a task, each under the name that `used` takes.

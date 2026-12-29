@@ -113,6 +113,7 @@ impl Index {
                 None => "Nobody took it for an hour".into(),
             };
             line.state = State::Waiting(why);
+            line.nobody_took = true;
             Some(line)
         });
         told.collect()

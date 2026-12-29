@@ -867,6 +867,7 @@ impl Index {
             by_words: hand.and_then(|hand| hand.by_words),
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
+            nobody_took: false,
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),

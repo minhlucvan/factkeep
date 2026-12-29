@@ -173,6 +173,7 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
         }
     }
 
@@ -188,6 +189,7 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
         }
     }
 }

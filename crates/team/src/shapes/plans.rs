@@ -292,6 +292,10 @@ pub struct PlanPlace {
     pub key: Key,
     /// Whether nothing stands there yet.
     pub is_new: bool,
+    /// Whether the plan names no place for this step, and the server proposes this one. A yes counts for it as for one that
+    /// stands in the plan.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proposed: bool,
 }
 
 /// What a yes does with a step.

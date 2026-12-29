@@ -279,6 +279,9 @@ pub struct Line {
     /// Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub of_brief: bool,
+    /// Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nobody_took: bool,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -570,6 +573,10 @@ pub struct Claimed {
     /// does not give them again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trying: Option<Trying>,
+    /// If it is a job with a plan: what was said beside the plan and is not resolved. It is information and gives no orders.
+    /// Renewing does not give it again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Thread>,
 }
 
 /// A tip that comes with a task.

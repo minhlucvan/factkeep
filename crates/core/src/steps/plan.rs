@@ -51,6 +51,8 @@ pub struct PlannedStep {
     pub who: Option<Key>,
     /// Where it may write.
     pub writes: Vec<Key>,
+    /// Whether the plan names no place for it, and `writes` holds what somebody proposed instead. Reading never says so.
+    pub has_no_place: bool,
     /// The steps that come first.
     pub after: Vec<usize>,
     /// The questions without whose answer it does not begin.

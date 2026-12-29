@@ -28,7 +28,7 @@ use crate::reviewing::stands;
 use crate::shapes::{
     AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobIs, JobShown, JobTask, Line,
     NeedsYes, NewTask, PageAt, PageOfJob, PlanGoes, PlanPlace, PlanQuestion, PlanSaidYes, PlanShown,
-    PlanStep, PlanWill, Push, Role, StartPlan, UnsureStep, Wants, Who,
+    PlanStep, PlanWill, Push, Role, StartPlan, Thread, ThreadsAsk, UnsureStep, Wants, Who,
 };
 use crate::talking::{Beside, marked, said_by};
 use crate::team::{ROUNDS, Team, is_ours, role};
@@ -101,6 +101,34 @@ impl PlanNow {
         let stays = |at: usize| self.same.contains(&Some(at));
         let olds = self.olds.iter().enumerate();
         olds.filter(move |(at, old)| !stays(*at) && !is_over(&old.task.state)).map(|(_, old)| old)
+    }
+}
+
+/// What the agent does next with a job, as far as its plan is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobWants {
+    /// A plan and no page, because a person asked for one.
+    Plan,
+    /// The work itself, or a plan if the handbook wants one or the job is bigger than one task.
+    WorkOrPlan,
+    /// Another version of its plan.
+    OtherPlan,
+    /// A look at what came of the tasks, which are over.
+    LastLook,
+}
+
+impl JobWants {
+    /// Nothing for a task that is no job.
+    #[must_use]
+    pub fn of(task: &Task) -> Option<Self> {
+        let plan = task.plan.as_ref()?;
+        Some(match &plan.page {
+            None if plan.first => Self::Plan,
+            None => Self::WorkOrPlan,
+            // A wish for another plan takes away what the job waits for.
+            Some(_) if plan.approved.is_some() && !task.after.is_empty() => Self::LastLook,
+            Some(_) => Self::OtherPlan,
+        })
     }
 }
 
@@ -279,6 +307,14 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// What was said beside the plan of a job and is not resolved.
+    pub(crate) async fn beside_the_plan(&self, who: &Who, task: &Task) -> Vec<Thread> {
+        let Some(page) = task.plan.as_ref().and_then(|plan| plan.page.clone()) else { return Vec::new() };
+        // The task is claimed, and its note has the wishes too. So a comment that nobody can read must not stop it.
+        let found = self.threads(who, &ThreadsAsk { page, resolved: false }).await;
+        found.unwrap_or_default().threads
     }
 
     /// Says what should be different, and gives the job back to its agent. Needs `work`, and a person.
@@ -926,6 +962,7 @@ impl<S: Store> Team<S> {
             for ((at, step), own) in without.zip(std::iter::repeat(own)) {
                 let Some(own) = own else { break };
                 step.writes.push(own.clone());
+                step.has_no_place = true;
                 let why =
                     "it does not say where it writes, so it may write at the page of this job and below"
                         .into();
@@ -1039,7 +1076,7 @@ impl PlanNow {
             writes: step
                 .writes
                 .iter()
-                .map(|key| PlanPlace { key: key.clone(), is_new: is_new(key) })
+                .map(|key| PlanPlace { key: key.clone(), is_new: is_new(key), proposed: step.has_no_place })
                 .collect(),
             after: from_one(&step.after),
             needs: from_one(&step.needs),

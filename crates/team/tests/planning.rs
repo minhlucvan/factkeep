@@ -8,7 +8,7 @@ use factkeep_contract::{Key, State, Store, Version};
 use factkeep_core::Someone;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, Held, JobAsk, JobIs, JobShown,
+    Answer, AnswerPlan, Around, Ask, BeginJob, ChangePlan, GivePlan, HandOver, Held, JobAsk, JobIs, JobShown,
     Judge, Line, Made, NewTask, PlanWill, Push, Role, SeenBy, StartPlan, TaskIs, ThreadAnswer, ThreadsAsk,
     TurnThread, Wants, Who,
 };
@@ -188,7 +188,8 @@ fn an_agent_plans_a_job<S: Store>(world: World<S>) {
     assert_eq!(who, [None, None, Some("people/ana")]);
     assert_eq!((plan.unsure.len(), plan.stops.len()), (0, 0), "{plan:?}");
     assert_eq!(plan.steps[0].writes[0].key, key("people/holidays"));
-    assert!(plan.steps[0].writes[0].is_new && plan.steps[2].writes.is_empty());
+    let place = &plan.steps[0].writes[0];
+    assert!(place.is_new && !place.proposed && plan.steps[2].writes.is_empty());
     assert_eq!(shown.tasks, []);
     for by in ["writer", "checker", "admin"] {
         assert!(world.claim(&agent(by)).is_none(), "{by} has something to do before the yes");
@@ -460,7 +461,8 @@ fn a_plan_in_plain_sentences<S: Store>(world: World<S>) {
     let waits = planned(&world, "I read the nine files. Then I write one page of them.");
     let (own, plan) = (waits.page.as_ref().unwrap().key.clone(), waits.plan.as_ref().unwrap());
     assert_eq!((plan.steps.len(), plan.stops.len(), plan.may_start), (1, 0, true));
-    assert_eq!(plan.steps[0].writes[0].key, own, "Ana sees the place before her yes");
+    let place = &plan.steps[0].writes[0];
+    assert_eq!((&place.key, place.proposed), (&own, true), "Ana sees the place before her yes");
     assert!(plan.unsure.iter().any(|one| one.step == 1 && one.why.contains("page of this job")), "{plan:?}");
     let page = plan.page.clone();
 
@@ -525,7 +527,9 @@ fn a_reply_is_a_wish<S: Store>(world: World<S>) {
     let all = threads();
     assert_eq!((all.len(), all[0].said.len()), (1, 3), "it stands in the same thread");
     // Alone, "the first one" would say nothing.
-    let note = world.claim(&admin()).unwrap().task.note;
+    let claimed = world.claim(&admin()).unwrap();
+    assert_eq!(claimed.comments.iter().map(|one| &one.thread).collect::<Vec<_>>(), [&thread]);
+    let note = claimed.task.note;
     assert!(note.contains("Leave or Holidays?") && note.contains("The first one."), "{note}");
 
     // A thread that someone resolved is over.
@@ -704,8 +708,12 @@ fn nobody_takes_it<S: Store>(world: World<S>) {
     let told = lines();
     assert_eq!(told.iter().map(|one| &one.key).collect::<Vec<_>>(), [&asked.task]);
     assert!(matches!(&told[0].state, State::Waiting(why) if why.contains("an hour")), "{told:?}");
-    assert_eq!(world.claim(&agent("writer")).unwrap().held.task, asked.task, "it can still be taken");
+    assert!(told[0].nobody_took, "it is told apart from what an agent asks");
+    let held = world.claim(&agent("writer")).unwrap().held;
+    assert_eq!(held.task, asked.task, "it can still be taken");
     assert_eq!(lines(), []);
+    block_on(world.team.ask(&agent("writer"), &Ask { held, question: "Which year?".into() })).unwrap();
+    assert_eq!(lines().iter().map(|one| one.nobody_took).collect::<Vec<_>>(), [false]);
 }
 
 /// Scenario: task-plans: Another agent does the step
