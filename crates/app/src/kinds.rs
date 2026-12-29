@@ -4,8 +4,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Collection, Fact, FactId, GivenType, Key, Page as Keys, Pointer, Property, Record, Store,
-    StoreError, TYPE_WORD, Version, Write, is_type, place_of_views, type_at, views_of,
+    Artifact, At, Collection, Fact, FactId, GivenType, Key, KindCheck, Page as Keys, Pointer, Property,
+    Record, Store, StoreError, TYPE_WORD, Write, is_type, place_of_views, type_at, views_of,
 };
 use factkeep_core::{
     Field, FieldValue, Gives, Ground, HeldCheck, KindOf, Led, Means, Settled, Type, Unfitting, fields,

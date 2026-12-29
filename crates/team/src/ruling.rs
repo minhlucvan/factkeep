@@ -281,7 +281,7 @@ impl<S: Store> Team<S> {
             let after = if write.key == kind {
                 // Without its page there is no kind, and nothing holds its pages.
                 let is_page = matches!(Artifact::read(&write.fact), Some(Ok(page)) if !page.trashed);
-                is_page.then(|| held.clone()).unwrap_or_default()
+                if is_page { held.clone() } else { Vec::new() }
             } else {
                 let after = Collection::read(&write.fact).and_then(Result::ok).map(|mut after| {
                     after.properties = has_of_kind(&kind, after.properties);

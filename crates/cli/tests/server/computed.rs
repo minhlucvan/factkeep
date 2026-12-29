@@ -251,11 +251,23 @@ fn a_check_counts_after_a_yes() {
     assert_eq!(now["checks"][0]["meanwhile"], json!({"words": says, "says": "Harvest > Sown"}));
     assert!(all.save("four", wrong)["not_taken"].to_string().contains(says));
     let bo = all.folder.key("acme", "people/kim", "work").1;
-    let refused = all.does(&bo, &gone).refused(403, "forbidden");
-    assert!(refused["message"].as_str().unwrap().contains("may approve"), "{refused}");
+    let says_who = |refused: &Answer| {
+        refused.refused(403, "forbidden");
+        let text = refused.text();
+        assert!(text.contains("person who may"), "{text}");
+    };
+    says_who(&all.does(&bo, &gone));
+    // The changed one no longer asks Harvest, but the approved one does.
+    let another = json!({"check": {"id": id, "words": "Some is there.", "holds": "Stock > 0"}});
+    all.does(&bo, &another).is(200);
     for what in [json!({"remove": {"property": "t"}}), json!({"type": {"property": "t", "type": "words"}})] {
-        assert!(all.change(&bo, SEED, &what).status >= 400, "{what}");
+        says_who(&all.change(&bo, SEED, &what));
     }
+    // Nor by taking the kind away: without its page, or not below Kinds, it holds no page.
+    let saw = all.server.post(&bo, "/v1/store/get", &json!({"keys": [SEED]})).json()["records"][0]["version"]
+        .clone();
+    says_who(&act(&all.server, &bo, "page.trash", &json!({"key": SEED, "saw": saw})));
+    says_who(&act(&all.server, &bo, "place.move", &json!({"key": SEED, "to": "notes/seed"})));
     // What nobody approved can be taken away by whoever may write.
     let more = json!({"check": {"words": "Some is there.", "holds": "Stock > 0"}});
     let made = all.does(&bo, &more).is(200).json()["kind"]["checks"][1]["id"].clone();

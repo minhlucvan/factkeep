@@ -35,16 +35,16 @@ pub use desk::{Desk, NamesItsPage, ReadMandate, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Began, Clash, Field, FieldChange, FieldValue, FixedRule, Gives, Gone, Ground, Group,
-    HOW_WE_WORK, Holds, Kind, KindOf, Leads, Led, Link, Means, Names, NeedsPerson, Newest, OnlyPeople,
-    PagePart, PageRow, Part, Past, ReadyKind, ReadySet, Renewed, RuleAbout, Said, SaidBy, SaidKind, Seen,
-    Standard, Stands, Type, TypeOf, Unfitting, Unwritten, accepted_by, added_in_words, answered, approval,
-    artifacts, below, beside_fields, by_a_person, covers_in_words, days, face, face_columns, face_words,
-    field_changes, fields, first_sentence, fits, fixed_rules, for_whom, formula_in_words, gone, holds_now,
-    in_one_line, in_order, is_all_their_own, is_missing, is_only_a_path, is_rule_for, is_standard, joined,
-    kind_by_place, kind_in_words, kind_rule_in_words, kind_rule_problem, link_as_written, links, page_key,
-    parts, properties_of_folder, properties_of_page, put_after, ready_sets, renewed, repeats, said_of, seen,
-    settled_anew, stale_through, standard, type_of, unfit, value_since, value_story, verdicts, with_face,
-    with_field, with_fields_of, with_standard, without, word_for,
+    HOW_WE_WORK, HeldCheck, Holds, Kind, KindOf, Leads, Led, Link, Means, Names, NeedsPerson, Newest,
+    OnlyPeople, PagePart, PageRow, Part, Past, ReadyKind, ReadySet, Renewed, RuleAbout, Said, SaidBy,
+    SaidKind, Seen, Standard, Stands, Type, TypeOf, Unfitting, Unwritten, accepted_by, added_in_words,
+    answered, approval, artifacts, below, beside_fields, by_a_person, covers_in_words, days, face,
+    face_columns, face_words, field_changes, fields, first_sentence, fits, fixed_rules, for_whom,
+    formula_in_words, gone, holds_now, in_one_line, in_order, is_all_their_own, is_missing, is_only_a_path,
+    is_rule_for, is_standard, joined, kind_by_place, kind_in_words, kind_rule_in_words, kind_rule_problem,
+    link_as_written, links, page_key, parts, properties_of_folder, properties_of_page, put_after, ready_sets,
+    renewed, repeats, said_of, seen, settled_anew, stale_through, standard, type_of, unfit, value_since,
+    value_story, verdicts, with_face, with_field, with_fields_of, with_standard, without, word_for,
 };
 pub use files::{Files, ReadFile, is_picture};
 use http::Listener;

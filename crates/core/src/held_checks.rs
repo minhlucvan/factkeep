@@ -61,8 +61,8 @@ mod tests {
 
     fn kind(properties: Value, holds: &str) -> Collection {
         serde_json::from_value(json!({
+            "format": 4,
             "properties": properties,
-            "views": [],
             "kind": {"checks": [{"id": "c", "words": "Some is left.", "holds": holds}]},
         }))
         .unwrap()
