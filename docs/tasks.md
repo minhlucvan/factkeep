@@ -2,7 +2,7 @@
 
 A task says what somebody should do. You give it to a person or to an agent in the same way. What comes out of a task is a page.
 
-![The board of tasks, with one for the agent stock and one for Tom under To do](pictures/task.png)
+![The board of tasks, with tasks for people and for agents](pictures/task.png)
 
 ## Give a task
 

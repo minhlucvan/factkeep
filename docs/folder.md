@@ -164,11 +164,11 @@ Factkeep never changes the text of a link in a note, so Obsidian finds in each n
 
 - **In the app,** `[[Name]]`, `[[Name|words]]` and `[[Name#Heading]]` open the page. So does a Markdown link. The name is that of the file or the page, else its title. If several fit, the nearest is meant.
 - **Not known:** the `aliases` of a note, and a link to one block, such as `[[Name#^b1]]`, which opens the page at its top.
-- **A page that began in the app** gets a file with the name from its address, such as `black-tea.md`. `[[Black tea]]` finds it in the app by its title. Obsidian looks for the name of the file and does not find it. There, write `[[black-tea|Black tea]]`.
+- **A page that began in the app** as an empty page or a page of a kind gets a file such as `untitled-n84fnw.md`, and keeps this name when you give it a title. `[[Black tea]]` finds it in the app by its title. Obsidian looks for the name of the file and does not find it. There, write `[[untitled-n84fnw|Black tea]]`. A file with a good name comes from a note that begins in Obsidian, or from an agent that writes the page.
 
 ### After a note moved
 
-If an agent or a person moves a page in the space, the next round moves the file to the same place, with its name and its bytes. [Pages that a person approved](server.md#move-a-page) are moved only by a person who may approve. Then:
+If an agent or a person moves a page in the space, the next round moves the file to the same folder, with its name and its bytes. If only the address of the page changes and not its folder, the file stays as it is. [Pages that a person approved](server.md#move-a-page) are moved only by a person who may approve. Then:
 
 | A link to it | In the app | In Obsidian |
 | --- | --- | --- |

@@ -23,7 +23,7 @@ The answer of an agent has a menu. **Put it in the page** adds it at the end of 
 
 ## End it
 
-Press the tick to resolve a comment. It leaves the page and stays in the panel, below "1 resolved", where **Open again** brings it back. A reply of a person opens it too.
+Press the tick to resolve a comment. It leaves the page and stays in the panel, below a line such as "1 resolved", where **Open again** brings it back. A reply of a person opens it too.
 
 Whoever began a comment can resolve it, and so can everybody who [may say yes](people.md#what-each-may-do). A question to an agent can be resolved by anyone who may write.
 
