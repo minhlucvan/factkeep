@@ -37,7 +37,7 @@ file = "index.html"
 
 ```html
 <div id="map"></div>
-<script>
+<script type="module">
   const beds = await factkeep.read("beds");
   draw(beds);
   factkeep.on("beds", draw);                 // when something changed
@@ -45,7 +45,7 @@ file = "index.html"
 </script>
 ```
 
-Three calls, and no more: `read`, `on` and `do`. Scripts that `await` are `type="module"`.
+Three calls, and no more: `read`, `on` and `do`.
 
 ## Walls that stay, also with trust
 
