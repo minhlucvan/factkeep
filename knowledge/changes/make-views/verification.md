@@ -195,3 +195,49 @@ test result: FAILED. 8 passed; 2 failed
 - `a_check_has_a_yes_of_its_own` was not seen red as a whole, because the old code has no `approve_check`. Its part about a kind that moves fails if `yes_along` is switched off.
 - `a_kind_that_was_wrong_before_can_still_be_changed` in the core was written together with its code, so it was never seen red.
 - Task 2.2b2 went in alone, as a fault of 0.2: see `let-a-kind-act`.
+
+### A yes that belongs to another kind
+
+The new test of `factkeep-app` ran on `kinds.rs` and `lib.rs` of commit 1d894a81. It stopped at the first part, a kind that moved without a server. With that line out, it stopped at the second:
+
+```text
+a_yes_belongs_to_the_kind_that_had_it   FAILED  (kinds.rs:236: the check of the moved kind no longer refused)
+a_yes_belongs_to_the_kind_that_had_it   FAILED  (kinds.rs:248: the other one still has its yes)
+```
+
+Both are green now, with all 11 tests of that file.
+
+### Task 2.2c
+
+The three new server tests ran on the server and the shapes of 1d894a81: 0 passed, 3 failed, each with 400, because nobody knew the actions.
+
+The first run with the actions found a fault in the core. `Sown * 2` was refused with "this is a day" and did not name Sown, although the scenario "A formula that cannot be" says that the answer names the place. Red first: `what_cannot_be_says_why` with `Next visit * 2`.
+
+### Tasks 2.2d and 2.2e
+
+**A promise changed: "What a formula stands on changes".** It said that a rule and a check both stop until the next yes. Now the rule stops, and the check goes on with the formula that was approved. It is stronger for the check and the same for the rule. Three scenarios are new: "A check that is changed after its yes", "Somebody without the right takes a check away", "What a check asks is gone".
+
+Red first, the new tests on the code of 2.2c:
+
+```text
+a_check_counts_after_a_yes_and_for_what_is_new   FAILED  (a page that breaks the approved check was taken)
+computed::a_check_counts_after_a_yes             FAILED  (left: Null, right: the approved one that goes on)
+```
+
+- Two rules were shown by switching them off: without `checks_stay` a person who only may write took the check away, and without `rests` the kind said nothing.
+- The line on the page has a test of its words, red first. **Nobody has looked at it in a browser.**
+- A move of the kind out of Kinds was refused before for whoever may not approve. The test now holds that too.
+
+The suites on ff983108, with 2.2c, 2.2d and 2.2e together:
+
+| Crate | Passed | Failed | Ignored |
+| --- | --- | --- | --- |
+| core | 524 | 0 | 1 |
+| app | 170 | 0 | 4 |
+| review | 124 | 0 | 0 |
+| sync | 114 | 0 | 0 |
+| team | 1723 | 0 | 807 |
+| server | 146 | 1 | 1 |
+| `factkeep`, `--test server` | 789 | 1 | 193 |
+
+Both failures say that `docs/openapi.json` is not what the server does. It is written anew at the join. `cargo clippy --all-targets` of these crates without sync, and `cargo xtask check`, found nothing. `cargo xtask verify` did not run, and neither did the tests that are ignored, such as those over a vault.
