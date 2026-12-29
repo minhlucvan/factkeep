@@ -143,6 +143,141 @@ unit = "g"
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 
+## How a value went over time
+
+**A plan, written on 29 December 2026 before any code. Nothing of it is built, and the lead has not said yes.** We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this.
+
+### The file
+
+```toml
+view = 1
+title = "How our stock went"
+
+[can_set.months]
+type = "number"
+start = 12
+label = "For how many months"
+
+[read.stock]
+kind = "variety"
+over = { every = "month", last = "{months}" }
+fields = ["page.day", "Stock"]
+
+[work.all]
+of = "stock"
+how = "sum"
+field = "Stock"
+by = "page.day"
+
+[[show]]
+look = "line"
+rows = "all"
+label = "Stock of all Varieties"
+```
+
+- **`over` is one new word on a read.** `every` is `day`, `week` or `month`, and `last` says how many points. The last point is today, and each one before it is the end of a day, a week or a month, by the clock of the reader. So `last = 12` with months gives eleven ends of months and today.
+- **A row is one page at one point,** and `page.day` is the day of the point.
+- **A sum over the pages needs `by = "page.day"`.** Without it the stock of twelve months would be added up, and that is no amount of anything. Such a view is refused.
+- **One page alone:** `only = [{ property = "page", test = "is", value = "{this}" }]`. The word `page`, for the page itself, is new too.
+- **Two questions look alike, and both can be asked:**
+
+| Question | How |
+| --- | --- |
+| How many jobs were open at the end of each month? | `only` in the read with `over`. It is asked at each point, with the values of that point |
+| How did the stock go of those that are low now? | A read without `over` finds them, and a second one with `read = "low"` and `over` follows them |
+
+### One rule decides all else
+
+**A point shows what the same read would have shown on that day.** For a past view that is the past view of that day. This is also its test: each point is compared with the answer of a view of that day, for random stories of pages.
+
+There is one exception, to keep it cheap: **the kind of a page and its place are those of the last point.** A page that became a Variety in May counts in March too, if it had a stock then.
+
+### The cases
+
+| Case | What it does |
+| --- | --- |
+| **Now** | A value counts from the day it was recorded, or from its yes if that came later |
+| **As of a day** | The last point is that day. Only versions and yeses recorded by then are read at all, and each point is "as of" its own day |
+| **Public by a day** | The last point is that day, and each point is "public by" its own day. A version without a public date counts from its recorded one. One that rests on something counts only when that is public too. **The rule in `past.rs` is asked for each point,** and no second one is written: to place a version at its own public date alone would show it too early |
+| **When it was true** | `valid` moves nothing. A stock of March that somebody types in May stands in May, and the chart says "as it was recorded" below. If a company brings in old numbers, they all begin on that day |
+| **Only proposed** | Not drawn. At each point the newest version counts that had a yes by then, from a person or a mandate. If nobody had said yes to any version of the page by then, the newest one counts that is not `proposed` |
+| **Refused or taken back** | From that day the version before counts again, or nothing. The points before stay, because that is what stood there |
+| **Something waits now** | Below the chart: "2 pages have a newer value that waits." So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
+| **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
+| **Open now, hidden then** | Its old versions are drawn. Whoever takes down a wall is told already that everybody can then read the page "with its older versions", and a chart shows no more than those |
+| **A place that the view names is hidden** | "Of what you may see", as in every view |
+| **No new value** | The last one goes on, because it still stood. The line goes in steps, and each point says since when its value stands |
+| **No value yet, or emptied** | A gap, and never zero. A sum says at each point how many pages had none. A page that did not exist yet is no gap and is not counted |
+| **In the trash** | It counts until that day and not after. A page that is in the trash now keeps its points, or the sum of March would change in May |
+| **Another unit** | Nothing is turned into another one. Only the stretch with the unit of the last point is drawn, and below stands "Before 3 March it was in kg, and is not drawn." The kind keeps its versions too, so the day is known |
+| **Another kind of value** | A word where a number is wanted is "unclear", and counted as such |
+| **Another name** | Nothing changes, because the property is known by its id and its older words. A choice too |
+| **Taken off** | The view says "This needs Stock, which was taken off Variety", as every view does. The values stay in the pages, and the whole line is back with the property |
+| **Worked out** | Refused at first, with the reason. The value depends on the formula of that day and, for a sum, on every page that led there. **Most sums over time need none:** read the Batches with `over` and add up their Weight by `page.day` |
+| **A step, as in `Who.Hours`** | Refused at first. It would need the story of the other page too |
+
+### The limits
+
+A version holds the whole text of its page, so 10,000 pages with 50 versions are 500,000 pages of text. **No request may read those.** So it comes in two steps.
+
+**First, straight from the store:**
+
+| | At most |
+| --- | --- |
+| Points | 60 |
+| Reads with `over` | 2 in one view, with all views in it |
+| Pages | 500 |
+| Versions of all these pages, with those of their yeses | 5,000, read 100 pages at a time. It stops at the first one more |
+| "Public by" | The same with 1,000 versions, because the rule runs once for each point and reads the sources too |
+| Time | 2 seconds for all, then the last answer with its time, as elsewhere |
+
+**Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages have more than 5,000 versions: ask for fewer with `only`, `below` or `last`." If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.
+
+**Then, from the index, for 10,000 pages:** a table with one row for each value that began: page, word of the field, commit, value. Most versions change one or two fields, so I expect one or two rows for each. It is made from the versions and can always be made again. Three things about it are open, and none is measured:
+
+- Today everything in the index follows from the newest record alone. This would be the first part that does not, so it needs its own test that it can be thrown away.
+- Which version counted on which day needs the yeses as well. They come into the same table as events.
+- The goal is 10,000 pages with 50 versions each and 12 points in 300 ms, as a test. **If it is not met, the limits of the first step stay.** "Public by" stays with the first step in any case.
+
+A sum over 10,000 pages and 60 points is worked out as it is read, page by page, with one sum for each point. Rows are kept only if a look shows them, and then at most 10,000.
+
+### What it needs and does not have
+
+- **The end of a week and a month** comes from the code of "kinds" that also finds the month of a day.
+- **Whether a page was in the trash on a day** is known by the tree, also if a page above it went there: `Then::trashed` in `crates/contract/src/tree.rs`. `crates/app` has no tree yet, so whoever asks passes that in, as with the rights.
+- **The kind on a past day** comes with 3.3.
+
+### Where it lies, and what is tested
+
+- **Shape:** `over` in `crates/contract/src/view.rs`. **Rule:** `crates/core/src/views/over.rs`, which gets versions, yeses and points, and gives one value or its absence for each. It asks `approval`, `versions_public_by` and `value_story`, and writes none of them again. **Reading and rights:** `crates/app/src/views.rs`. No new crate.
+- **Red first:** each row of the table of cases, the comparison with past views, two readers of whom one may not read a page, and one version more than the limit.
+- **3.4 tries it too:** somebody else looks for a hidden value in a gap, in a count, in "since when" and in the time that an answer takes.
+
+### Not in it
+
+One line for each page or each choice in one picture, a change in percent, a comparison with last year, and hours. Each can come later without another file.
+
+### What would reverse it
+
+If the test shows that people read "as it was recorded" as "as it was", the chart needs the day on which something was true. Then `over` gets a word for it, and it never decides who may see what.
+
+## Two wishes beside it
+
+**A chart of a sum over a relation: it fits, and needs nothing new.** Such a sum is a property of the kind, with a type and a unit as every other one. So a chart of what each Variety has in its Batches is `look = "bars"`, `rows = "varieties"`, `fields = ["Kept"]`. It works as soon as kinds have worked-out values (2.2), and a test by that name belongs there. A sum over sums is the same. Over time it goes by the Batches, as said above.
+
+**"Only for me": it fits, and the file stays as it is.** What is missing is a place and a sign:
+
+- **Whoever may write says "Only for me" after a change.** The changed file is then a page on their own desk. It names the view and the version from which it came. Nobody else can read a desk, so no new right is needed.
+- **It needs no yes,** because only its owner sees it and it reads with their rights. A draft works the same way today. An agent can make one for a person only as a draft, as everywhere.
+- **Wherever the view stands, its owner sees their own,** with "Yours" beside the title and a way to look at the one for all. **This sign is a must:** else two people talk about one number and mean two.
+- **It never follows by itself.** If the view for all changes, its owner reads "The view for all changed on 3 December", with "Take it" and "Keep mine".
+- **"Suggest it to all"** makes a draft from it, and that needs the yes as usual.
+- **Rules, mandates, what goes out as files, and views in other views** always take the one for all. If the view is switched off, theirs is off too.
+
+The same holds for what is set on one page, such as "below 600", without a file: a small note on the desk with the page, the view and the values.
+
+It belongs after 3.5, because it needs the doors and the desk. It is no part of 3.3.
+
 ## Rights
 
 - **The reader's rights, always.** Each read goes through the same gate as a page. The view has no rights, nor does whoever made it.
@@ -229,7 +364,7 @@ Task 1.1, written on 29 December 2026 before any code. Larkmoor Seeds and all th
 ### What is still missing
 
 - **The value of another page in a formula.** A view has it now, and a formula reads only its own page, by a decision of its own. So in 3 people still type the chance of each deal.
-- **Former values of a property.** The versions hold them, and no read gives them. This is all that 8 needs. Until then a company can keep a page for each count.
+- **Former values of a property.** The versions hold them, and no read gives them. This is all that 8 needs. Until then a company can keep a page for each count. There is a plan now: "How a value went over time".
 - **A look for time from left to right,** with a beginning and an end. Nobody here asked for it, and a project will.
 
 ### What the review of the first code decided
@@ -663,7 +798,7 @@ rows = "jobs"
 
 ### 8. A stock chart
 
-"How did our stock go this year?" **This cannot be made.** Stock is one value on each Variety, and no read gives what it was before. The file shows what we have now, which is another answer.
+"How did our stock go this year?" **This cannot be made.** Stock is one value on each Variety, and no read gives what it was before. The file shows what we have now, which is another answer. The plan for such a read is in "How a value went over time".
 
 ```toml
 view = 1
