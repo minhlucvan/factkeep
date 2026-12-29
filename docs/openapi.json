@@ -9918,11 +9918,18 @@
       },
       "Harness": {
         "additionalProperties": false,
-        "description": "A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and\noutput.",
+        "description": "A program that runs agents. It works only behind a wall of the computer, and speaks the Agent Client Protocol over its input and\noutput.",
         "properties": {
           "about": {
             "description": "What it is, in one line.",
             "type": "string"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Settings of the program. In a value, `{proxy}` stands for the only address that it can call, and `{home}` for its home\nfolder. No key belongs here.",
+            "type": "object"
           },
           "hosts": {
             "default": [],
@@ -9932,10 +9939,6 @@
             },
             "type": "array"
           },
-          "image": {
-            "description": "The file of the bundle that the image is built from.",
-            "type": "string"
-          },
           "keeps": {
             "default": [],
             "description": "What stays of the home folder of an agent until it starts again, such as the folder with its sessions. All else\nthere is gone each time, so one bad session cannot change the settings of the next one.",
@@ -9944,8 +9947,12 @@
             },
             "type": "array"
           },
+          "lock": {
+            "description": "The file of the bundle that names the exact version of the program and of all that it needs, such as\n`package-lock.json`. The computer must have installed it with the same file.",
+            "type": "string"
+          },
           "run": {
-            "description": "The program in the image and its words.",
+            "description": "The program and its words.",
             "items": {
               "type": "string"
             },
@@ -9954,7 +9961,7 @@
         },
         "required": [
           "about",
-          "image",
+          "lock",
           "run",
           "hosts",
           "keeps"
@@ -25188,19 +25195,13 @@
             "type": "array"
           },
           "memory_mb": {
-            "description": "So much memory.",
+            "description": "So much memory may it use.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
           },
           "minutes": {
             "description": "So many minutes may it work on one task or one message.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "processors": {
-            "description": "So many processors it has.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -25233,7 +25234,6 @@
           "tokens_per_day",
           "minutes",
           "starts_per_day",
-          "processors",
           "memory_mb",
           "disk_mb"
         ],
