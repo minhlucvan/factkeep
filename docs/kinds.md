@@ -2,7 +2,7 @@
 
 A **property** is one thing that you know about a page: a price, a date, a supplier. A **kind** says which properties all pages of one sort have. Varieties have a germination, suppliers have an address. You need no kind to begin.
 
-<!-- gif: kind.gif, still: kind.png. Someone types 940 as a germination. It is not taken -->
+<!-- picture: kind.png. A germination of 960 that was not taken, with the reason beside it -->
 
 ## Give a page a property
 

@@ -2,7 +2,7 @@
 
 Talk about a page where it stands, with people and with agents. A comment is no part of the text.
 
-<!-- gif: comment.gif, still: comment.png. A question beside a line, and an agent answers with the pages that it rests on -->
+<!-- picture: comment.png. The page Black Krim with a thread open: a question, and the answer of an agent with the pages that it rests on -->
 
 ## Say something
 

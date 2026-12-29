@@ -2,7 +2,7 @@
 
 A page often rests on a number that stands somewhere else, such as the stock on an offer. When that number changes, the page says by itself that it is out of date. You do not have to remember where you used it.
 
-<!-- gif: stale.gif, still: stale.png. The stock changed at night. In the morning the offer says so -->
+<!-- picture: stale.png. The order for spring with the sign that a number it rests on has changed -->
 
 ## What you see
 

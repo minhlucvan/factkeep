@@ -4,7 +4,7 @@ DeepAgent is an agent that works on its own, on a computer that you choose. You 
 
 It runs with the DeepSeek Harness, in a container: a closed box on that computer. **It is not there until you turn it on.**
 
-<!-- gif: deepagent.gif, still: deepagent.png. Ana writes to an agent, sees it work, presses Stop, and it stops -->
+<!-- picture: deepagent.png. The page of the agent stock at work: its steps, and the button Stop -->
 
 ## Before you begin
 

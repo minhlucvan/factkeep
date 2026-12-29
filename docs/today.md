@@ -2,7 +2,7 @@
 
 Begin the day here. **Today** shows what waits for you, your tasks, and what went on without you. A number beside it in the side list says how much waits.
 
-<!-- gif: today.gif, still: today.png. Four things wait. Ana says yes, yes, and no to a number that looks wrong -->
+<!-- picture: today.png. One thing that waits, a number that fell from 93 to 61, with Yes, No and Later, and the list of the others beside it -->
 
 ## Go through what waits
 

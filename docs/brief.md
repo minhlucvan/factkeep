@@ -2,7 +2,7 @@
 
 Say in one sentence what you need. An agent suggests the pages, writes the ones that you choose, and you read them.
 
-<!-- gif: brief.gif, still: brief.png. One sentence about a dry summer, and a page is there to read -->
+<!-- picture: brief.png. The window New page with one question, and the pages that an agent would write -->
 
 ## Ask for pages
 

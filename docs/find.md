@@ -2,7 +2,7 @@
 
 **Find** takes you to one page. **The graph** shows how the pages hang together, and what follows if one of them changes.
 
-<!-- gif: graph.gif, still: graph.png. From one supplier to every page that rests on it -->
+<!-- picture: graph.png. The graph, traced from one supplier to every page that rests on it -->
 
 ## Find
 
