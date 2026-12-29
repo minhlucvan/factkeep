@@ -59,7 +59,28 @@ The step "Start admin" leads to a page of its own, as the [drawing](https://clau
 
 As before: the page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
 
+### After the review of the release session
+
+Two gaps, both in what a yes covers. **A yes covered more than the page showed:** a script or a right laid beside a harmless handbook had no word there. Now each file that neither came with Factkeep nor has a yes is named, with a link to all of them. **Settings were read by hand:** `runs = 'plugins/ours'` counted as nothing, and `dsh` took its place. Now the parser of the team reads them.
+
+```text
+$ cargo test -p factkeep-app --lib settings         before: 3 passed; 1 failed     after: 4 passed
+$ pnpm exec vitest run app/agents/setup.test.tsx    before: 5 passed; 1 failed     after, all of web: 916 passed
+```
+
+The server part passed at once, so both faults were put back on purpose. Then these two failed, and only they:
+
+```text
+offered::tests::a_choice_counts_in_each_way_that_toml_has     left: None  right: Some("plugins/ours")
+offered::what_somebody_laid_beside_the_handbook_is_named_before_the_yes
+                                                              left: []  right: ["agent.toml", "skills/send/SKILL.md"]
+```
+
+Without the faults, `cargo test --locked -p factkeep-app -p factkeep-server -p factkeep --no-fail-fast` fails in two tests, `described::a_program_without_a_key_reads_it` and `api::openapi::tests::it_is_the_stored_one`. Both compare `docs/openapi.json`, and name only the new field `beside`. All others pass, 765 of `tests/server` and 146 of the server among them. `cargo clippy` for the three with `-D warnings` and `cargo xtask check` are clean.
+
 ## Not run
+
+- `docs/openapi.json` and `crates/review/built` are not built anew for `beside`: the release session does it in its join. So the line that names the files was only drawn in a test, and nobody saw it in a browser.
 
 - The setup with the real npm, Node.js and `launchctl`, and any round with the real model. The tests use stand-ins.
 - `cargo xtask verify` as a whole. The slot was for the two packages above.

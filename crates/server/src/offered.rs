@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
+use factkeep_app::{from_toml, with_settings, without_setting};
 use factkeep_contract::{Act, Artifact, At, Body, FileRef, Key, Record, Review, Seat, Version};
 use factkeep_review::OnlyPeople;
 use factkeep_team::files::Hash;
@@ -11,6 +12,7 @@ use factkeep_team::{approved_version, folder_of};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::Server;
 use crate::app::may_review;
@@ -111,6 +113,10 @@ pub fn offer(name: &str) -> Result<&'static Offer, String> {
 }
 
 impl Offer {
+    fn text(&self, file: &str) -> Option<&'static str> {
+        self.files.iter().find(|(name, _)| *name == file).map(|(_, text)| *text)
+    }
+
     /// Its files for an agent with this name, which stands at the top of its handbook.
     pub fn named(&self, name: &str) -> BTreeMap<&'static str, String> {
         let own = |(file, text): &(&'static str, &'static str)| {
@@ -125,31 +131,19 @@ impl Offer {
 }
 
 /// `agent.toml` with another way to run it. All else in it stays, also the remarks.
-fn that_runs(text: &str, runs: Option<&str>) -> String {
-    let is_old = |line: &str| {
-        let name = line.split('=').next().unwrap_or_default().trim();
-        line.contains('=') && matches!(name, "runs" | "window")
-    };
-    let mut is_top = true;
-    let kept = text.lines().filter(|line| {
-        is_top &= !line.trim_start().starts_with('[');
-        !(is_top && is_old(line))
-    });
-    let own = match runs {
-        Some(bundle) => vec!["window = false".to_owned(), format!("runs = \"{bundle}\"")],
-        None => vec!["window = true".to_owned()],
-    };
-    // What stands below a heading belongs to it, so these lines come first.
-    let lines: Vec<String> = own.into_iter().chain(kept.map(str::to_owned)).collect();
-    lines.join("\n") + "\n"
+fn that_runs(text: &str, runs: Option<&str>) -> Result<String, String> {
+    let mut changes = BTreeMap::from([("window", json!(runs.is_none()))]);
+    if let Some(bundle) = runs {
+        changes.insert("runs", json!(bundle));
+    }
+    let text = with_settings(text, &changes)?;
+    if runs.is_some() { Ok(text) } else { without_setting(&text, "runs") }
 }
 
-/// What these settings name to run the agent, if they name something.
-fn named_in(text: &str) -> Option<&str> {
-    let mut top = text.lines().take_while(|line| !line.trim_start().starts_with('['));
-    let value =
-        top.find_map(|line| line.split_once('=').filter(|(name, _)| name.trim() == "runs").map(|it| it.1))?;
-    value.trim().strip_prefix('"')?.split('"').next()
+/// What these settings name to run the agent, if they name something. They are read as the team reads them.
+fn named_in(text: &str) -> Result<Option<String>, String> {
+    let seat: Seat = from_toml(text).map_err(|why| format!("`{}` cannot be read: {why}", Seat::FILE))?;
+    Ok(seat.runs.map(|bundle| bundle.to_string()))
 }
 
 /// What runs an agent: what a person chose or its settings name, or else what its offer names, or else [`DSH`]. One that did not come with
@@ -157,9 +151,9 @@ fn named_in(text: &str) -> Option<&str> {
 pub fn harness_of(agent: &str, named: Option<&str>) -> Result<Brought, String> {
     let of_offer = || {
         let offer = offer(agent.strip_prefix("agents/")?).ok()?;
-        offer.files.iter().find(|(name, _)| *name == Seat::FILE).and_then(|(_, text)| named_in(text))
+        named_in(offer.text(Seat::FILE)?).ok()?
     };
-    let wanted = named.or_else(of_offer).unwrap_or(DSH.0);
+    let wanted = named.map(str::to_owned).or_else(of_offer).unwrap_or_else(|| DSH.0.to_owned());
     HARNESSES.into_iter().find(|(key, _)| *key == wanted).ok_or_else(|| {
         format!(
             "`{wanted}` runs `{agent}` and did not come with this program: set it up as its own guide says"
@@ -188,6 +182,12 @@ impl Stored {
 
     fn files(&self) -> BTreeMap<String, FileRef> {
         self.versions.last().and_then(|record| folder_of(&record.fact.value)).unwrap_or_default()
+    }
+
+    /// The files that a person said yes to.
+    fn approved_files(&self) -> BTreeMap<String, FileRef> {
+        let approved = self.versions.iter().find(|record| Some(record.version) == self.approved);
+        approved.and_then(|record| folder_of(&record.fact.value)).unwrap_or_default()
     }
 }
 
@@ -297,8 +297,7 @@ pub(crate) struct OfferShown {
 /// What comes with the program, each with its handbook.
 pub(crate) fn look() -> OfferList {
     let all = OFFERS.iter().map(|offer| {
-        let handbook = offer.files.iter().find(|(name, _)| *name == HANDBOOK);
-        let handbook = handbook.map(|(_, text)| *text).unwrap_or_default();
+        let handbook = offer.text(HANDBOOK).unwrap_or_default();
         OfferShown { name: offer.name, about: offer.about, handbook }
     });
     OfferList { offers: all.collect() }
@@ -389,6 +388,9 @@ pub(crate) struct AgentSetup {
     runs: bool,
     /// Its handbook as it is after a yes.
     handbook: Option<String>,
+    /// The other files that a yes covers and that nobody approved yet, if they did not come with the program. What runs the
+    /// agent is not among them, because the yes itself says that.
+    beside: Vec<String>,
     /// The computer that is ready for it.
     computer: Option<String>,
     /// What it may use there. Nothing until that computer tells it.
@@ -405,13 +407,15 @@ pub(crate) fn setup(
     let stored = Stored::read(caller, agent)?;
     let files = stored.files();
     let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
+    let runs = named_in(&seat).map_err(Refused::invalid)?.is_some();
     let work = server.works.of(&caller.key.workspace, agent, server.clock()());
     Ok(AgentSetup {
         agent: agent.clone(),
         version: stored.newest(),
         approved: stored.approved,
-        runs: named_in(&seat).is_some(),
+        runs,
         handbook: handbook(caller, agent, &files)?,
+        beside: beside(caller, agent, &stored, &files)?,
         computer: work.computer,
         uses: work.uses,
     })
@@ -424,10 +428,56 @@ fn handbook(
     files: &BTreeMap<String, FileRef>,
 ) -> Result<Option<String>, Refused> {
     let ours = offer("admin").ok().filter(|_| agent.as_str() == ADMIN && is_from_us(files, HANDBOOK));
-    if let Some((_, text)) = ours.and_then(|offer| offer.files.iter().find(|(name, _)| *name == HANDBOOK)) {
-        return Ok(Some((*text).to_owned()));
+    if let Some(text) = ours.and_then(|offer| offer.text(HANDBOOK)) {
+        return Ok(Some(text.to_owned()));
     }
     files.get(HANDBOOK).map(|file| text_of(caller, file)).transpose()
+}
+
+/// The files besides the handbook that neither came with the program nor have a yes already. Without this, somebody could
+/// lay a script beside a harmless handbook, and a person would approve both.
+fn beside(
+    caller: &Caller,
+    agent: &Key,
+    stored: &Stored,
+    files: &BTreeMap<String, FileRef>,
+) -> Result<Vec<String>, Refused> {
+    let approved = stored.approved_files();
+    let ours = came_from(agent, files);
+    let mut found = Vec::new();
+    for (name, file) in files.iter().filter(|(name, _)| *name != HANDBOOK) {
+        let same = approved.get(name).is_some_and(|old| old.sha256 == file.sha256);
+        let came = ours.as_ref().and_then(|ours| ours.get(name.as_str()));
+        let came = came.is_some_and(|text| Hash::of(text.as_bytes()).to_string() == file.sha256);
+        if same || came || (agent.as_str() == ADMIN && is_from_us(files, name)) {
+            continue;
+        }
+        if name == Seat::FILE {
+            // The yes itself says what runs the agent. All else in here is something to read.
+            let plain = |text: &str| that_runs(text, None);
+            let now = plain(&text_of(caller, file)?);
+            let old = approved.get(name).map(|old| text_of(caller, old)).transpose()?;
+            let came = ours.as_ref().and_then(|ours| ours.get(Seat::FILE).cloned());
+            if now.is_ok() && [old, came].into_iter().flatten().any(|text| plain(&text) == now) {
+                continue;
+            }
+        }
+        found.push(name.clone());
+    }
+    Ok(found)
+}
+
+/// The files of the offer that this agent was taken from, if its handbook still is the one of that offer. admin is always
+/// the one that came with the program, also with a handbook that a person changed.
+fn came_from(agent: &Key, files: &BTreeMap<String, FileRef>) -> Option<BTreeMap<&'static str, String>> {
+    let name = agent.as_str().strip_prefix("agents/")?;
+    let own = files.get(HANDBOOK).map(|file| file.sha256.as_str());
+    let is_it = |offer: &&Offer| {
+        let is_admin = offer.name == "admin" && agent.as_str() == ADMIN;
+        let handbook = offer.named(name).remove(HANDBOOK).unwrap_or_default();
+        is_admin || own == Some(Hash::of(handbook.as_bytes()).to_string().as_str())
+    };
+    OFFERS.iter().find(is_it).map(|offer| offer.named(name))
 }
 
 /// Whether this file of admin is missing, or is still the one that came with the space.
@@ -460,7 +510,9 @@ pub(crate) fn begin(
         renew(caller, &mut files)?;
     }
     let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
-    let chosen = with.as_deref().or_else(|| named_in(&seat));
+    // Settings that nobody can read are refused, also if the person chose something here.
+    let named = named_in(&seat).map_err(Refused::invalid)?;
+    let chosen = with.as_deref().or(named.as_deref());
     let harness = harness_of(agent.as_str(), chosen).map_err(Refused::invalid)?;
     turn(caller, &mut files, Some(harness.0))?;
     settle_bundle(caller, harness)?;
@@ -521,7 +573,8 @@ fn renew(caller: &Caller, files: &mut BTreeMap<String, FileRef>) -> Result<(), R
 
 fn turn(caller: &Caller, files: &mut BTreeMap<String, FileRef>, runs: Option<&str>) -> Result<(), Refused> {
     let old = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
-    files.insert(Seat::FILE.to_owned(), keep(caller, &that_runs(&old, runs))?);
+    let now = that_runs(&old, runs).map_err(Refused::invalid)?;
+    files.insert(Seat::FILE.to_owned(), keep(caller, &now)?);
     Ok(())
 }
 
@@ -539,7 +592,8 @@ mod tests {
             {
                 assert!(files[HANDBOOK].contains(part), "{} has no `{part}`", offer.name);
             }
-            assert!(harness_of("agents/scout", named_in(&files[Seat::FILE])).is_ok(), "{}", offer.name);
+            let named = named_in(&files[Seat::FILE]).unwrap();
+            assert!(harness_of("agents/scout", named.as_deref()).is_ok(), "{}", offer.name);
             let place = if offer.name == "researcher" { "sees" } else { "writes" };
             assert!(files[Seat::FILE].contains(&format!("place = \"{place}\"")), "{}", offer.name);
         }
@@ -549,17 +603,37 @@ mod tests {
     #[test]
     fn another_way_to_run_changes_nothing_else() {
         let old = "# Mine\nplace = \"writes\"\nwindow = true\n\n[tools]\nwindow = \"asks\"\n";
-        let by_itself = that_runs(old, Some("plugins/dsh"));
+        let by_itself = that_runs(old, Some("plugins/dsh")).unwrap();
         assert_eq!(
             by_itself,
-            "window = false\nruns = \"plugins/dsh\"\n# Mine\nplace = \"writes\"\n\n[tools]\nwindow = \"asks\"\n"
+            "# Mine\nruns = \"plugins/dsh\"\nplace = \"writes\"\nwindow = false\n\n[tools]\nwindow = \"asks\"\n"
+        );
+        assert_eq!(that_runs(&by_itself, None).unwrap(), old);
+        assert_eq!(
+            that_runs(&by_itself, Some("plugins/dsh")).unwrap(),
+            by_itself,
+            "a second yes changes nothing"
         );
         assert_eq!(
-            that_runs(&by_itself, None).replacen("window = true\n", "", 1),
-            old.replacen("window = true\n", "", 1)
+            (named_in(&by_itself).unwrap().as_deref(), named_in(old).unwrap()),
+            (Some("plugins/dsh"), None)
         );
-        assert_eq!(that_runs(&by_itself, Some("plugins/dsh")), by_itself, "a second yes changes nothing");
-        assert_eq!((named_in(&by_itself), named_in(old)), (Some("plugins/dsh"), None));
+    }
+
+    /// Scenario: built-in-agents: Settings that are written in another way
+    #[test]
+    fn a_choice_counts_in_each_way_that_toml_has() {
+        for line in ["runs = 'plugins/ours'", "\"runs\" = \"plugins/ours\"", "'runs'='plugins/ours' # mine"] {
+            let text = format!("{line}\nplace = \"sees\"\n");
+            let named = named_in(&text).unwrap();
+            assert_eq!(named.as_deref(), Some("plugins/ours"), "{line}");
+            assert!(harness_of("agents/scout", named.as_deref()).is_err(), "nothing takes its place");
+            let window = that_runs(&text, None).unwrap();
+            assert_eq!(window, "window = true\nplace = \"sees\"\n", "{line}");
+        }
+        for wrong in ["runs = ", "runs = 7", "right = \"all\""] {
+            assert!(named_in(wrong).unwrap_err().contains(Seat::FILE), "{wrong}");
+        }
     }
 
     #[test]
@@ -570,8 +644,13 @@ mod tests {
         assert_eq!(runs("agents/scout", None), Ok("plugins/dsh"));
         for offer in &OFFERS {
             let own = offer.named(offer.name);
-            let named = named_in(&own[Seat::FILE]);
-            assert_eq!(runs(&format!("agents/{}", offer.name), None).ok(), named, "{}", offer.name);
+            let named = named_in(&own[Seat::FILE]).unwrap();
+            assert_eq!(
+                runs(&format!("agents/{}", offer.name), None).ok(),
+                named.as_deref(),
+                "{}",
+                offer.name
+            );
         }
         for agent in ["agents/admin", "agents/scout"] {
             let why = runs(agent, Some("plugins/ours")).unwrap_err();

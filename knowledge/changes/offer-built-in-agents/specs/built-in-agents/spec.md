@@ -65,6 +65,16 @@ Before the first agent runs with `dsh`, a person SHALL have given a key and a li
 - **WHEN** a person sets up the first agent that runs by itself
 - **THEN** they see where the pages go, and what the limit is in tokens and money, before they say yes
 
+#### Scenario: A yes to more than the handbook
+- **GIVEN** an agent whose folder has a file or a setting that neither came with Factkeep nor has a yes already
+- **WHEN** a person is about to say this yes, or the one to a window
+- **THEN** each such file is named there with a way to read it, and a folder without one says that it came with Factkeep
+
+#### Scenario: Settings that are written in another way
+- **GIVEN** settings that name another harness in any way that TOML has
+- **WHEN** a person says this yes
+- **THEN** that harness is never replaced in silence, and settings that cannot be read are refused
+
 #### Scenario: One yes for all of it
 - **GIVEN** a space with admin, and a computer that is set up for it
 - **WHEN** a person who may approve says yes in the app

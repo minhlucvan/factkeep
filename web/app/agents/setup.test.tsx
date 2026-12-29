@@ -8,7 +8,7 @@ import { commandOf, costOf, partsOf, stageOf, tokensInWords } from "./setup.ts";
 import { setupAddress } from "../words.ts";
 
 const uses = { tokens: 0, tokens_per_day: 5_000_000, minutes: 240, starts_per_day: 50, memory_mb: 2048, disk_mb: 10_240 };
-const setup = (more: Partial<AgentSetup> = {}): AgentSetup => ({ agent: "agents/admin", version: 1, approved: 1, runs: false, handbook: null, computer: null, uses: null, ...more });
+const setup = (more: Partial<AgentSetup> = {}): AgentSetup => ({ agent: "agents/admin", version: 1, approved: 1, runs: false, handbook: null, beside: [], computer: null, uses: null, ...more });
 
 beforeAll(() => void vi.stubGlobal("location", { origin: "http://127.0.0.1:4600" }));
 
@@ -29,6 +29,20 @@ function drawn(one: AgentSetup, isIn = false): string {
 test("before the yes a person reads where the pages go, and the limit in tokens and money", () => {
   const html = words(drawn(setup({ uses, computer: "Office Mac" })));
   for (const part of ["Office Mac is in.", "The pages that it reads are sent to DeepSeek", "5 million tokens, at most 6 USD", "On that Mac only", "Yes, start admin", "Read its handbook", "Let it work in a window of my own"]) expect(html).toContain(part);
+});
+
+// Scenario: built-in-agents: A yes to more than the handbook
+test("what did not come with Factkeep is named before the yes, with a way to read it", () => {
+  const plain = words(drawn(setup({ uses })));
+  expect(plain).toContain("All else in its folder came with Factkeep or has a yes already.");
+  const html = drawn(setup({ uses, version: 4, beside: ["agent.toml", "skills/send/SKILL.md"] }));
+  expect(words(html)).toContain("This yes also covers 2 files that did not come with Factkeep: agent.toml , skills/send/SKILL.md . Read them");
+  expect(html).toContain('href="/s/tea/w/agents/admin?v=4"');
+  expect(words(html)).not.toContain("All else in its folder");
+  // Many of them stay one line. All of them are where the link leads.
+  const many = words(drawn(setup({ uses, beside: Array.from({ length: 9 }, (_, at) => `skills/${at}/SKILL.md`) })));
+  expect(many).toContain("covers 9 files");
+  expect(many).toContain("skills/4/SKILL.md and 4 more");
 });
 
 test("each step has its own words, and only the last one has the yes", () => {
