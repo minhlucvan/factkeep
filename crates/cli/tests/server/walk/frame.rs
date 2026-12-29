@@ -774,7 +774,11 @@ fn admin_starts_where_the_steps_are() {
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.innerText.includes('The computer is in')");
     assert_eq!(state(&tab, &two), "allowed");
-    assert_eq!(tab.run("!!document.querySelector('.set-up-agent .paste')"), false, "nobody is to paste it again");
+    assert_eq!(
+        tab.run("!!document.querySelector('.set-up-agent .paste')"),
+        false,
+        "nobody is to paste it again"
+    );
     tab.go("/pages", "document.querySelector('.steps a.button.main')");
     assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
 

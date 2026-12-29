@@ -316,7 +316,11 @@ pub(crate) fn setup(server: &Server, caller: &Caller, query: &str) -> Result<Val
 }
 
 /// The handbook as it is after the yes, so that nobody approves words that they could not read.
-fn handbook(caller: &Caller, agent: &Key, files: &BTreeMap<String, FileRef>) -> Result<Option<String>, Refused> {
+fn handbook(
+    caller: &Caller,
+    agent: &Key,
+    files: &BTreeMap<String, FileRef>,
+) -> Result<Option<String>, Refused> {
     let ours = offer("admin").ok().filter(|_| agent.as_str() == ADMIN && is_from_us(files, HANDBOOK));
     if let Some((_, text)) = ours.and_then(|offer| offer.files.iter().find(|(name, _)| *name == HANDBOOK)) {
         return Ok(Some((*text).to_owned()));
