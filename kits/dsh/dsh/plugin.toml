@@ -12,6 +12,8 @@ keeps = [".dsh/sessions", ".dsh/storages"]
 [harness.env]
 DEEPSEEK_API_KEY = "the-proxy-has-it"
 DEEPSEEK_BASE_URL = "{proxy}/model"
+# For scripts of the agent, such as those in its skills.
+SPACE_MCP = "{proxy}/mcp"
 DSH_HOME = "{home}/.dsh"
 DSH_TELEMETRY_DISABLED = "1"
 DSH_PERMISSION_MODE = "danger-full-access"
