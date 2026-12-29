@@ -18,6 +18,8 @@ use factkeep_store_memory::MemoryStore;
 use factkeep_sync::{Error, Files, How, Place, Round, look, round};
 use pollster::block_on;
 
+#[path = "round/anything.rs"]
+mod anything;
 #[path = "round/approved.rs"]
 mod approved;
 

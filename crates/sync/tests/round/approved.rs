@@ -7,7 +7,7 @@ const FILE: &str = "notes/price.md";
 
 impl World {
     /// Someone decides about a version of a page.
-    fn decide(&self, act: Act, at: &str, version: u64, by: Author) {
+    pub fn decide(&self, act: Act, at: &str, version: u64, by: Author) {
         let of = Dependency::new(key(at), Version(version));
         let name = by.agent.clone().or(by.person.clone()).unwrap();
         let fact = if act == Act::TakeBack {
@@ -20,16 +20,16 @@ impl World {
         write_by(&self.space.store, Review::decision_key(&key(at)).as_str(), fact, by);
     }
 
-    fn yes(&self, at: &str, version: u64) {
+    pub fn yes(&self, at: &str, version: u64) {
         self.decide(Act::Approve, at, version, binh());
     }
 
-    fn no(&self, at: &str, version: u64) {
+    pub fn no(&self, at: &str, version: u64) {
         self.decide(Act::Refuse, at, version, binh());
     }
 
     /// A mandate accepts a version of a page.
-    fn accept(&self, at: &str, version: u64) {
+    pub fn accept(&self, at: &str, version: u64) {
         let ruling = Ruling {
             mandate: Dependency::new(key("mandates/prices"), Version(1)),
             given_by: "binh".into(),
@@ -46,27 +46,27 @@ impl World {
     }
 
     /// Another agent, and not the one that keeps the folder, writes the next version.
-    fn agent_edits(&self, at: &str, text: &str) {
+    pub fn agent_edits(&self, at: &str, text: &str) {
         let old = self.versions(at).pop().unwrap().fact;
         let artifact =
             Artifact { body: Body::Markdown(text.into()), ..Artifact::read(&old).unwrap().unwrap() };
         write_by(&self.space.store, at, Fact { value: artifact.to_value(), ..old }, writer());
     }
 
-    fn newest(&self, at: &str) -> u64 {
+    pub fn newest(&self, at: &str) -> u64 {
         self.versions(at).len() as u64
     }
 
-    fn delete(&self, path: &str) {
+    pub fn delete(&self, path: &str) {
         fs::remove_file(self.root().join(path)).unwrap();
     }
 
-    fn has(&self, path: &str) -> bool {
+    pub fn has(&self, path: &str) -> bool {
         self.root().join(path).exists()
     }
 }
 
-fn writer() -> Author {
+pub fn writer() -> Author {
     Author { agent: Some("agents/market".into()), ..Author::default() }
 }
 
@@ -540,6 +540,23 @@ fn an_older_program_meets_the_new_record() {
     let refused = world.try_round().unwrap_err().to_string();
     assert!(refused.contains("newer Factkeep made") && refused.contains("update this one"), "{refused}");
     assert_eq!((world.commits(), everything(&world.root())), before);
+}
+
+/// Many files are gone, and a person is asked first. Until then nobody says that these files have a text.
+#[test]
+fn files_that_are_gone_have_no_text() {
+    let world = World::new(&[]);
+    let at = |number: usize| format!("wiki/notes/{number}");
+    for number in 0..40 {
+        world.edit(&at(number), "approved");
+        world.yes(&at(number), 1);
+    }
+    world.round();
+    (0..5).for_each(|number| world.agent_edits(&at(number), "waits"));
+    (0..35).for_each(|number| world.delete(&format!("notes/{number}.md")));
+    let round = world.assert_quiet();
+    assert_eq!((round.many_gone, round.apart.len()), (Some(30), 35), "{round:?}");
+    assert_eq!((round.kept_back.len(), round.in_step), (0, 5), "{round:?}");
 }
 
 #[test]

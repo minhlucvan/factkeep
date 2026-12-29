@@ -432,7 +432,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             self.move_files(moving)?;
         }
         self.round.upto = self.kept.index.upto;
-        self.sort(&walk);
+        self.sort(&walk, &there);
         if !self.how.dry {
             self.kept.save()?;
         }
@@ -441,7 +441,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
 
     /// Sorts the pages by whether their files are the same. Whoever is told of it takes every other page for the same, so
     /// whatever is not known is apart.
-    fn sort(&mut self, walk: &Walk) {
+    fn sort(&mut self, walk: &Walk, there: &There) {
         let (index, round) = (&self.kept.index, &self.round);
         // Two pages can say that they are one file, and only one of them waits. So the page counts here, and not the path.
         let waits: BTreeSet<&Key> = round.waits.iter().filter_map(|one| one.key.as_ref()).collect();
@@ -456,12 +456,19 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 there.as_ref() != known.last()
             }
         };
+        // Until a person agrees that many files are gone, the record still has the text of each.
+        let moved: BTreeSet<&String> = round.files_moved.iter().map(|(_, to)| to).collect();
+        let is_gone = |path: &String, known: &Known| {
+            known.has_file() && !there.contains_key(path) && !touched.contains(path) && !moved.contains(path)
+        };
         let (mut in_step, mut apart) = (0, BTreeSet::new());
         let (mut kept_back, mut not_approved) = (BTreeMap::new(), BTreeMap::new());
         for (path, known) in &index.files {
             let stands = Stands::of(known);
-            in_step += usize::from(stands == Stands::Same && known.has_file());
-            let is_open = known.out.is_some()
+            let is_gone = is_gone(path, known) && !walk.holds(path) && !named.contains(path);
+            in_step += usize::from(stands == Stands::Same && known.has_file() && !is_gone);
+            let is_open = is_gone
+                || known.out.is_some()
                 || waits.contains(&known.key)
                 || named.contains(path)
                 || walk.holds(path)
