@@ -675,7 +675,7 @@ fn a_yes_covers_what_moved_below_as_it_was_shown() {
     let (ana, bo) = (Person::new(&world.server, &world.ana), Person::new(&world.server, &world.bo));
     let cy = world.folder.key("acme", "people/cy", "read").1;
     let cy = Person::new(&world.server, &cy);
-    let stranger = Person::new(&world.server, &world.folder.key("other", "people/eve", "approve").1);
+    let stranger = Person::new(&world.server, &world.folder.key("beta", "people/eve", "approve").1);
     corrected(&world);
     let page = ana.open(SHOP);
     let below = &page["below"][0];
@@ -688,7 +688,7 @@ fn a_yes_covers_what_moved_below_as_it_was_shown() {
     bo.yes_to_all(&page).refused(403, "forbidden");
     cy.yes_to_all(&page).refused(403, "forbidden");
     let shown = ana.look(SHOP, 2);
-    stranger.yes_with(SHOP, 2, &shown, &page["moved"]).refused(404, "not_found");
+    stranger.yes_with(SHOP, 2, &shown, &page["moved"]).refused(404, "unknown_name");
     assert_eq!((world.history(SHOP).len(), world.decisions()), (2, vec![json!(1)]));
 
     let done = ana.yes_to_all(&page).is(200).json();

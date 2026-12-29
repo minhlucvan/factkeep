@@ -8,6 +8,6 @@
 - [x] 1.6 What takes back is a refusal for a program 0.1. Files: `crates/contract/src/artifact.rs`. `cargo test -p factkeep-contract`
 - [x] 1.7 Everything that rests on a yes stops, and a mandate says how many it settled. Files: `crates/team/src/taking_back.rs`, `crates/team/tests/taking_back.rs`
 - [x] 1.8 Put aside, and a day that is over. Files: `crates/team/src/{journal,day}.rs`, `crates/server/src/day.rs`, new `crates/team/tests/past_day.rs`
-- [ ] 1.9 A yes covers what moved below, as it was shown. Files: `crates/core/src/renewed.rs`, `crates/server/src/holds.rs`, `web/app/below.tsx`. `cargo test -p factkeep --test server holds`
+- [x] 1.9 A yes covers what moved below, as it was shown. Files: `crates/core/src/renewed.rs`, `crates/server/src/holds.rs`, `web/app/below.tsx`. `cargo test -p factkeep --test server holds`
 - [x] 1.10 Today leads to a new tip. Files: `crates/team/src/team.rs`, `web/app/today/going.ts`. `cargo test -p factkeep-team --test taking_back`
 - [x] 1.11 A no outside a task stands in the inbox of the agent. Files: `crates/team/src/{index,team}.rs`. `cargo test -p factkeep-team --test taking_back`

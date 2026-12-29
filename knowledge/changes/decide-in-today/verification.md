@@ -110,6 +110,25 @@ FAIL  app/page/above.test.tsx > a page that is out of date gets its yes beside w
 AssertionError: expected 'Out of date. Milk, which it rests on,…' to match /Milk was: 1\.2 now: 1\.5/
 ```
 
+With the server's part of 1.9 switched off by hand, `holds` over HTTP:
+
+```text
+test holds::a_yes_covers_what_moved_below_as_it_was_shown ... FAILED
+test holds::a_yes_without_what_was_seen_leaves_the_sign ... FAILED
+  left: Array [Object {"key": String("prices/milk"), "version": Number(2)}]
+ right: Array []
+test holds::a_first_yes_covers_what_moved_too ... FAILED
+  left: 409
+ right: 200
+test holds::what_changed_after_the_screen_is_not_covered ... FAILED
+  left: (409, "conflict")
+ right: (409, "not_right")
+test holds::a_page_between_has_to_be_right_first ... FAILED
+test result: FAILED. 17 passed; 5 failed
+```
+
+The first of them also expected a wrong code for someone of another space, and that was corrected in the test.
+
 ## Green
 
 - `cargo test -p factkeep-team --test taking_back`: 30 passed, 0 failed, over memory and SQLite.
@@ -124,6 +143,15 @@ AssertionError: expected 'Out of date. Milk, which it rests on,…' to match /Mi
 - `described::a_program_without_a_key_reads_it` and `it_is_the_stored_one` passed with `docs/openapi.json` written, and the file was put back.
 
 Clippy is clean on both crates. The small crates together: 2319 passed, 0 failed.
+
+**The three faults of the played stories (1.9 to 1.11), joined with the other parts.**
+
+- `cargo test -p factkeep-server -p factkeep`, in parts beside each other: 1048 passed, 3 failed, 183 ignored. One was a mistake in a test of 1.9 (a space that is not there). The other two compare `docs/openapi.json`, as below.
+- After that, `holds`, `taking_back`, `index` and `kept` alone: 43 passed, 0 failed.
+- The app: 831 passed, and its types are clean.
+- The small crates: 2470 passed, 2 failed, and neither comes from this change. `each_code_is_explained` misses `does_not_fit` in `docs/manual/errors.md`. `a_file_has_its_kind_and_no_other_name_gives_one` stops at `beside-yes`, a built file so small that packing makes it larger.
+- With `docs/openapi.json` written for one run, `it_is_the_stored_one` and `described::a_program_without_a_key_reads_it` were green, and the file was put back. Clippy is clean on the whole workspace.
+- By hand in the real program: a page with two changes below it showed both, old and new. The price changed again while it was open, and the yes went off until the person had read it. After the yes, the sign was gone. A tip beside 26 older values was named in Today.
 
 ## Not run
 
