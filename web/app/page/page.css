@@ -824,3 +824,192 @@ main:has(> #pan) > :is(#bar, #news) {
 ::highlight(comment-now) {
   background-color: light-dark(#f6d970, #7a6422);
 }
+
+/* Tabs of a page, and other pages and tasks in its text. */
+#page.mid:not(.wide) {
+  max-width: 960px;
+}
+.in-other-tab {
+  display: none;
+}
+#page > .tabs {
+  margin: 20px 0 16px;
+}
+.tabs > .icon {
+  align-self: center;
+}
+[data-part] {
+  overflow-wrap: break-word;
+  white-space: normal;
+  cursor: auto;
+}
+.part {
+  margin: 14px 0 18px;
+}
+.part-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+}
+#doc .part-head > h3,
+#doc .part-head > h3 > a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+#doc .part-head > h3 > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.part-head > h3 .i {
+  flex: none;
+  color: var(--soft);
+}
+.part-head > .soft > a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.part-acts {
+  display: flex;
+  margin-inline-start: auto;
+}
+.part .vbar,
+.part .tabs {
+  margin-top: 2px;
+}
+.part-add,
+.part .tabs > .button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-inline-start: auto;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: var(--act);
+  font-weight: 500;
+}
+.vbar .part-add,
+.vbar .part-add:hover {
+  margin-inline-start: 0;
+  color: var(--act);
+}
+.part-new {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  text-align: start;
+}
+.part-new:hover {
+  background: var(--hover);
+}
+.part-new .i,
+.part-add .i {
+  width: 15px;
+  height: 15px;
+}
+#doc ul.part-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#doc .part-list > li {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+#doc .part-list a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#doc .part-list a:hover {
+  background: var(--hover);
+}
+.part-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+.add-here {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 0 -8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--soft);
+  font-size: 0.90625rem;
+}
+.add-here:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.add-here .i {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: hover) {
+  .part-acts,
+  .part .vbar > .acts > button:not(.part-add) {
+    opacity: 0;
+  }
+  .part:is(:hover, :focus-within) :is(.part-acts, .vbar > .acts > button) {
+    opacity: 1;
+  }
+}
+/* The plus stands beside the last tab, as one more of them. */
+#page > .tabs > [role="tablist"] {
+  flex: 0 1 auto;
+}
+/* What stands in a part looks as it does everywhere else, and not like the text around it. */
+.tiptap [data-part] table {
+  table-layout: auto;
+}
+.tiptap [data-part] :is(th, td) {
+  border-block-start: 0;
+  border-inline-start: 0;
+  background: none;
+  vertical-align: middle;
+}
+.tiptap [data-part] :is(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tiptap [data-part] :is(p, li) {
+  margin-block: 0;
+}
+#doc [data-part] h3.s {
+  margin: 24px 0 6px;
+  font-size: 1rem;
+}
+/* A small screen has room for the views and "New" in one line. The rest stands on the page of the place. */
+@media (max-width: 800px) {
+  .part .vbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .part .vbar > * > * {
+    flex: none;
+  }
+  .part .vbar > .acts > button:not(.part-add) {
+    display: none;
+  }
+  .part .part-add {
+    margin-inline-start: auto;
+  }
+}

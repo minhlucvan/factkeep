@@ -100,7 +100,7 @@ function List({ chosen, view }: Shown) {
     <>
       {left && <p className="soft small">{left}</p>}
       {view === "board" ? (
-        <ByStage all={all} isWhole={!more} called={called} acts={acts} onOpen={onOpen} />
+        <Board all={all} isWhole={!more} called={called} acts={acts} onOpen={onOpen} />
       ) : all.length > 0 ? (
         (view === "page" ? byPage(all).map(({ page, lines }) => ({ id: page ?? "", name: page === null ? "On no page" : called(page), lines, here: page ?? undefined })) : byPerson(all, me.name).map(({ who, name, lines }) => ({ id: who ?? "", name, lines, here: undefined }))).map((group) => (
           <section key={group.id} aria-label={group.name}>
@@ -158,7 +158,7 @@ function Chosen(own: Shown) {
 
 /** The same tasks, a column for each state. One can move them with the mouse, and with the menu of each card. What is dropped
  * is no column, but says how many there are. */
-function ByStage({ all, isWhole, called, acts, onOpen }: { all: readonly TaskLine[]; isWhole: boolean; called: (key: string) => string; acts: TaskActs; onOpen: (line: TaskLine) => void }) {
+export function Board({ all, isWhole, called, acts, onOpen }: { all: readonly TaskLine[]; isWhole: boolean; called: (key: string) => string; acts: TaskActs; onOpen: (line: TaskLine) => void }) {
   const { me } = useSpace();
   const [over, setOver] = useState<TaskIs>();
   const held = useRef<TaskLine>(undefined);
@@ -226,7 +226,7 @@ function Filter({ chosen, view, first }: Shown & { first: Part | undefined }) {
 }
 
 /** More come when a person nears the end. The button is for whoever does not scroll. */
-function More({ isAsking, onMore }: { isAsking: boolean; onMore: () => void }) {
+export function More({ isAsking, onMore }: { isAsking: boolean; onMore: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(onMore);
   useEffect(() => {

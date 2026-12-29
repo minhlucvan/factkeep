@@ -39,7 +39,7 @@ export const besidesOf = (key: string): string => {
   return placesIn(key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "", /[a-z0-9]$/.test(before) ? before : "");
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
-export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+export const rowsOf = (asked: { in: string; kind?: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
 /** All pages of the space, as many as one answer has. */
 export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
 /** What is old when this page went to the trash or came back. */
@@ -49,6 +49,8 @@ export const touchedBy = (key: string): string[] => {
 };
 /** All work, also what is over. */
 export const ALL_WORK = "/v1/runs";
+/** The kinds of pages. */
+export const KINDS = "/v1/kinds";
 /** All work that goes on. */
 export const GOING_ON = "/v1/runs?going=true";
 /** The things of a space and the lines between them, or those of one place. */

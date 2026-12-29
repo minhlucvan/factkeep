@@ -17,7 +17,8 @@ function partsNow(): Text[][] {
   while (walker.nextNode()) {
     const words = walker.currentNode as Text;
     const part = partOf(words);
-    if (!part || !root.contains(part)) continue;
+    // What other pages say there is no word of this one.
+    if (!part || !root.contains(part) || part.closest("[data-part]")) continue;
     const pieces = parts.get(part);
     if (pieces) pieces.push(words);
     else parts.set(part, [words]);
@@ -141,7 +142,7 @@ export function useChosen(): () => Chosen | undefined {
   useEffect(() => {
     const look = () => {
       const selection = getSelection();
-      if (!selection?.rangeCount || !text()?.contains(selection.anchorNode)) return;
+      if (!selection?.rangeCount || !text()?.contains(selection.anchorNode) || selection.anchorNode?.parentElement?.closest("[data-part]")) return;
       if (selection.isCollapsed) return void (last.current = undefined);
       const range = selection.getRangeAt(0).cloneRange();
       const start = partOf(range.startContainer);

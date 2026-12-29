@@ -714,7 +714,7 @@ main:has(> #strip):has(> #news:not(:empty)) {
   font-size: 0.875rem;
 }
 /* What someone else just changed. The colour goes away by itself. */
-.tiptap .came {
+.tiptap .came:not(a) {
   background: var(--yellow);
   border-radius: 4px;
 }

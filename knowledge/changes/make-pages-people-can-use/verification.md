@@ -128,6 +128,26 @@ The server has no threads yet. The tests and the pictures use invented answers i
 
 The tests of the old box, which took a name out of the question and refused an empty one, went away with the box. Those of the names in a comment stand in their place.
 
+### Parts and tabs, from 3.2
+
+```text
+$ pnpm exec vitest run app/folder/shown app/page/editor/adding app/page/tabs
+Error: Cannot find module './shown.ts'
+Error: Cannot find module './adding.ts'
+Error: Cannot find module './tabs.tsx'
+
+$ pnpm exec vitest run app/page/editor/adding
+ FAIL  a tab with nothing in it > still has a line, and the next words land in it
+ FAIL  a tab with nothing in it > gets a line when someone opens it, and nobody who only reads makes one
+
+$ pnpm exec vitest run app
+     Tests  612 passed (612)
+```
+
+The second pair came from the real app: whoever deleted all of a tab and went on had no line, and the next words went nowhere. Now each tab has one.
+
+The server of this branch does not give parts or tabs yet, and does not know a question for one kind. Both come with the change of the kinds. The pictures use invented answers. In the real app, by the keyboard alone: "/ta", Enter, and the tasks stand in the text with the cursor below. One undo takes them away. A new tab gets its name, its text is there after a reload, and "Take the tab away" leaves the text below a heading. An address with the name of a heading opens the tab in which it stands.
+
 ## Not run
 
 - The walks need a browser and a large build. They are changed with the words, and run at the join.

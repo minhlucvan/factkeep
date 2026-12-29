@@ -4,15 +4,19 @@ import { isNote } from "../../client/plain.ts";
 import type { Doc, LeadsTo, NewValue } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { HiddenNotes } from "../../design/notes.tsx";
+import { Sign } from "../../design/signs.tsx";
 import { isColor } from "../../design/tile.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
 import { toldOf } from "./moved.ts";
+import { partIn, SHOWS, type PartOf } from "./shown.ts";
 
+/** Draws a part that shows other pages. Without it only its title stands there, such as where two versions are compared. */
+export type DrawPart = (part: PartOf) => ReactNode;
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; values?: readonly NewValue[] | undefined };
+type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; drawPart?: DrawPart | undefined; values?: readonly NewValue[] | undefined };
 
 const same = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -30,7 +34,7 @@ export function partsOf(doc: Doc, title: string): readonly Doc[] {
 export const hasWords = (parts: readonly Doc[]): boolean => parts.some(({ type, content }) => type !== "paragraph" || !!content?.length);
 
 /** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. */
-export function Text({ parts, links, values, opensAll = false }: { parts: readonly Doc[]; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean }) {
+export function Text({ parts, links, values, opensAll = false, drawPart }: { parts: readonly Doc[]; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean; drawPart?: DrawPart }) {
   const { link } = useGoing();
   const [chosen, setChosen] = useState<boolean>();
   const count = notesIn(parts);
@@ -39,7 +43,7 @@ export function Text({ parts, links, values, opensAll = false }: { parts: readon
   return (
     <>
       {count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => setChosen(!isShown)} />}
-      <Drawn parts={parts} links={links} link={link} values={values} opensAll={opensAll} showsNotes={isShown} />
+      <Drawn parts={parts} links={links} link={link} values={values} opensAll={opensAll} showsNotes={isShown} drawPart={drawPart} />
     </>
   );
 }
@@ -99,6 +103,10 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
           <b>{words}</b>
         </p>
       );
+    case "part": {
+      const part = partIn(one);
+      return part ? <div data-part={part.show}>{leads.drawPart?.(part) ?? <PartName part={part} />}</div> : null;
+    }
     case "horizontalRule":
       return <hr />;
     case "codeBlock":
@@ -141,6 +149,13 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
       return <div>{content ? inside : writtenIn(one)}</div>;
   }
 }
+
+const PartName = ({ part: { show, title } }: { part: PartOf }) => (
+  <p className="part-name">
+    <Sign name={SHOWS[show].sign} />
+    <bdi>{title}</bdi>
+  </p>
+);
 
 function Line({ all = [], ...leads }: { all?: readonly Doc[] | undefined } & Leads) {
   return all.map((word, at) => <Fragment key={at}>{drawn(word, leads)}</Fragment>);

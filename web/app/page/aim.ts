@@ -59,7 +59,7 @@ export function useAim(isReady: boolean): void {
 }
 
 const comment = (aim: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[aria-label='Comments'] [id]")].find(({ id }) => id === aim);
-const headings = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")];
+const headings = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("#doc :is(h1, h2, h3, h4, h5, h6)")].filter((one) => !one.closest("[data-part]"));
 const heading = (aim: string): HTMLElement | undefined => headings().find(({ textContent }) => isSameHeading(textContent, aim));
 
 /** Goes to the heading with these words, with the keyboard. `nth` tells it from those before it with the same words. */
@@ -68,8 +68,12 @@ export function toHeading(words: string, nth: number): void {
   if (found) to(found);
 }
 
-/** Opens every closed part that this stands in. */
+/** Asks for the tab of the page in which a place stands. Whoever draws the tabs answers. */
+export const REVEAL = "factkeep-reveal";
+
+/** Opens every closed part that this stands in, and its tab. */
 export function reveal(found: HTMLElement): void {
+  found.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }));
   for (let part = found.parentElement; part; part = part.parentElement) {
     if (part instanceof HTMLDetailsElement) part.open = true;
     if (part.matches("[data-type=details]")) part.querySelector<HTMLElement>(":scope > [aria-expanded=false]")?.click();

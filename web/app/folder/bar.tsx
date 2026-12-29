@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 
 import type { Column } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
@@ -28,6 +28,8 @@ type Own = {
   onAdd: (layout: Layout) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  /** Shows another view without a new address, for a list that stands in a text. */
+  onTurn?: ((address: string) => void) | undefined;
   /** What stands last, such as "New". */
   children?: ReactNode;
 };
@@ -37,8 +39,19 @@ const asLayout = (id: string): Layout | undefined => LAYOUTS.find((one) => one =
 
 /** The one row above the pages: the views, and what one can change about this one. */
 export function Bar(own: Own) {
-  const { place, views, saved, view, columns, asked, writes, mayAdd, onView, onAsked, onAdd, children } = own;
+  const { place, views, saved, view, columns, asked, writes, mayAdd, onView, onAsked, onAdd, onTurn, children } = own;
   const { link } = useGoing();
+  const wayTo = (one: View) => {
+    const to = addressOf(place, views, one, one);
+    const way = link(to, "beside");
+    if (!onTurn) return way;
+    const onOpen = (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return way.onOpen(event);
+      event.preventDefault();
+      onTurn(to);
+    };
+    return { href: way.href, onOpen };
+  };
   const sort = view.sort?.[0];
   const sortsBy = (id: string | undefined) => sort !== undefined && (id === undefined ? sort.property === undefined : columnOf(columns, sort.property)?.id === id);
   const way = sort?.down ? "Largest first" : "Smallest first";
@@ -59,7 +72,7 @@ export function Bar(own: Own) {
           one === saved ? (
             <ViewMenu key={one.id || one.name} {...own} />
           ) : (
-            <a key={one.id || one.name} href={link(addressOf(place, views, one, one)).href} onClick={link(addressOf(place, views, one, one), "beside").onOpen}>
+            <a key={one.id || one.name} href={wayTo(one).href} onClick={wayTo(one).onOpen}>
               <Sign name={LAYOUT[one.layout].sign} />
               <bdi>{one.name}</bdi>
             </a>

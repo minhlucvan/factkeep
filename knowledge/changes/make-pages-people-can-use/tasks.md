@@ -18,7 +18,7 @@ The owner gave the go for the whole design on 29 December 2026. Each part ends w
 ## 3. Comments and parts
 
 - [x] 3.1 Threads below the properties and on marked words: answer, resolve, open again, ask somebody. `pnpm test`
-- [ ] 3.2 Parts in a text: a table, tasks, pages and tabs, from "/" and from "Add to this page". `pnpm test`
+- [x] 3.2 Parts in a text: a table, tasks, pages and tabs, from "/" and from "Add to this page". `pnpm test`
 
 ## 4. All of it
 

@@ -5,4 +5,6 @@ export { Below } from "./folder.tsx";
 export { LivesIn, stepOf } from "./lives.tsx";
 export { toldOf } from "./moved.ts";
 export { listOf, VIEWS } from "./work.ts";
-export { hasWords, OUTSIDE, partsOf, Text, whereTo } from "./text.tsx";
+export { leadsTo, partIn, SHOWS, showsPages, wantsView, type Links, type PartOf, type Shows } from "./shown.ts";
+export { Naming } from "./bar.tsx";
+export { hasWords, OUTSIDE, partsOf, Text, whereTo, type DrawPart } from "./text.tsx";

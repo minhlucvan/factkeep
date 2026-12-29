@@ -9,7 +9,8 @@ import { COLORS } from "../icon.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
 import { LOST } from "./pasting.ts";
-import { isLostIn, unseenIn } from "./schema.ts";
+import { isLostIn } from "./schema.ts";
+import { shownIn } from "./tabs.ts";
 
 /** So far left of the text is the handle, and so far beside the page may the pointer be. */
 const [LEFT, REACH] = [44, 20];
@@ -21,10 +22,11 @@ export function partAt(rows: readonly { top: number; bottom: number }[], y: numb
   const at = rows.findIndex(({ top, bottom }) => y >= top - 2 && y <= bottom + 2);
   return at < 0 ? undefined : at;
 }
-/** Before which part something is put that is let go at this height. */
-export function gapAt(rows: readonly { top: number; bottom: number }[], y: number): number {
-  const at = rows.findIndex(({ top, bottom }) => y < (top + bottom) / 2);
-  return at < 0 ? rows.length : at;
+/** Before which part something is put that is let go at this height. Only the parts of the shown tab have one: `from` this
+ * number to before `to`. */
+export function gapAt(rows: readonly { top: number; bottom: number }[], y: number, from = 0, to = rows.length): number {
+  for (let at = from; at < to; at++) if (y < (rows[at]!.top + rows[at]!.bottom) / 2) return at;
+  return to;
 }
 
 /** What can be done to the part with this number. `tone` is the colour of a box. */
@@ -60,6 +62,7 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
   // The handle stands beside the page, in what scrolls. In the page it would keep the page touched.
   const page = view.dom.closest("#page") ?? view.dom;
   const scroll = view.dom.closest<HTMLElement>("#scroll") ?? document.body;
+  const { from: first, to: last } = shownIn(editor.state);
   const elements = () => Array.from({ length: doc.childCount }, (_, at) => view.nodeDOM(placeOf(doc, at)) as HTMLElement | null);
   const rows = () => elements().map((one) => one?.getBoundingClientRect() ?? new DOMRect());
 
@@ -90,12 +93,12 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
     if (!own || !from || target === undefined) return;
     own.style.left = own.style.top = "0";
     const all = rows();
-    const box = all[target] ?? all.at(-1);
+    const box = target < last ? all[target] : all[last - 1];
     if (!box) return;
     const around = from.getBoundingClientRect();
     own.style.left = `${box.left - around.left}px`;
     own.style.width = `${box.width}px`;
-    own.style.top = `${(target < all.length ? box.top : box.bottom) - around.top + from.scrollTop - 1}px`;
+    own.style.top = `${(target < last ? box.top : box.bottom) - around.top + from.scrollTop - 1}px`;
   });
   useEffect(() => {
     if (opens === undefined) return;
@@ -129,7 +132,7 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
     const own = pressed.current;
     if (!own || (!own.moves && Math.abs(event.clientY - own.y) < STILL)) return;
     own.moves = true;
-    setTarget(gapAt(rows(), event.clientY));
+    setTarget(gapAt(rows(), event.clientY, first, last));
   };
   const letGo = (event: Pressed<HTMLButtonElement>) => {
     const own = pressed.current;
@@ -137,7 +140,7 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
     setTarget(undefined);
     if (!own) return;
     if (!own.moves) return setMenu({ at: own.from, spot: event.currentTarget.getBoundingClientRect() });
-    carry(own.from, gapAt(rows(), event.clientY))(editor.state, dispatch);
+    carry(own.from, gapAt(rows(), event.clientY, first, last))(editor.state, dispatch);
     setOver(undefined);
     view.focus();
   };
@@ -160,12 +163,11 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
   const part = menu && doc.maybeChild(menu.at);
   const canTurn = !!part && !part.isAtom && part.type.name !== "table";
   const tone = part?.type.name === "callout" ? (part.attrs["tone"] as Color) : undefined;
-  const first = unseenIn(doc);
   return (
     <>
       {createPortal(
         <>
-          <div ref={grip} id="grip" hidden={!editor.isEditable || over === undefined || over < first || over >= doc.childCount}>
+          <div ref={grip} id="grip" hidden={!editor.isEditable || over === undefined || over < first || over >= last}>
             <button type="button" id="add" tabIndex={-1} aria-label="Insert a block below" onClick={add}>
               <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
@@ -184,7 +186,7 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
       {menu && (
         <Choices
           name={{ turn: "Turn into", tone: "Colour", none: "This block" }[menu.step ?? "none"]}
-          lines={menu.step === "turn" ? turns : menu.step && tone ? tones(tone) : linesFor(doc.childCount, menu.at, first, canTurn, tone)}
+          lines={menu.step === "turn" ? turns : menu.step && tone ? tones(tone) : linesFor(last, menu.at, first, canTurn, tone)}
           spot={menu.spot}
           onChoose={act}
           onClose={() => {

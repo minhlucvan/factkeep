@@ -4,7 +4,8 @@ import { Refusal } from "../../client/wire.ts";
 import type { SignName } from "../../design/signs.tsx";
 import type { Tone } from "../../design/tile.tsx";
 import { UNTITLED } from "../../design/title.tsx";
-import { belowOf } from "../questions.ts";
+import type { PartOf } from "../folder/index.tsx";
+import { belowOf, placesIn } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -38,6 +39,13 @@ export const KINDS = {
   collection: { name: "Collection", says: "Pages with properties, as a table or a board", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
 } as const satisfies Record<string, Kind>;
 export type KindOfPage = keyof typeof KINDS;
+
+const LOOKS = { table: { icon: "sheet", color: "blue" }, tasks: { icon: "list", color: "pink" }, pages: { icon: "doc", color: "blue" } };
+/** Makes a page of its own for a part of a text. It shows the same place, and the part goes on doing so too. */
+export async function ownPage(space: Pick<Space, "act">, part: PartOf, place: string): Promise<{ key: string; version: number }> {
+  const node: Doc = { type: "part", attrs: { ...part, to: `/${place}`, whole: true } };
+  return make(space, part.title, `${place}/${nameFrom(part.title)}`, [front(LOOKS[part.show]), node].map((node) => ({ node })), [placesIn(place)]);
+}
 
 /** The page that was made here a moment ago. Whoever comes to it writes its title first. */
 let begun: string | undefined;
@@ -88,12 +96,12 @@ export async function copyPage(space: Space, key: string): Promise<{ key: string
 }
 
 /** Nobody's page is ever replaced: if the name is taken, the next free one is used. */
-async function make(space: Pick<Space, "act">, title: string, first: string, left: readonly { node: Doc }[], touches: readonly string[] = []): Promise<{ key: string; title: string }> {
+async function make(space: Pick<Space, "act">, title: string, first: string, left: readonly { node: Doc }[], touches: readonly string[] = []): Promise<{ key: string; title: string; version: number }> {
   for (let turn = 1; ; turn++) {
     const key = turn === 1 ? first : `${first}-${turn}`;
     try {
       const page = await space.act<PageSaved>("/api/page/save", { key, title, left }, touches);
-      return { key: page.key, title: page.title };
+      return { key: page.key, title: page.title, version: page.version };
     } catch (why) {
       if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
     }

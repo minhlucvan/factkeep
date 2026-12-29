@@ -350,11 +350,14 @@ export type Face = {
 
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
  * `about` is the first sentence of its text. */
-export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
+export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; whole?: "table" | "tasks" | "pages"; version: number; by: Author; at: string; checked?: unknown } & Face;
 
 /** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
  * `is_collection`: its pages are the rows of its views, so the side does not show them. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
+
+/** `GET /v1/kinds`: of each kind only what the app shows so far. */
+export type Kinds = { kinds: { key: string; name: string; icon?: string; color?: string }[] };
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };

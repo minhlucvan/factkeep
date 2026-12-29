@@ -155,3 +155,56 @@ A page SHALL show its open threads below its properties, and those about words a
 
 - **WHEN** a person who may only read opens a page with threads
 - **THEN** they read them, and nothing offers to reply or to resolve
+
+### Requirement: Other pages and tasks stand in the text of a page
+
+A person SHALL put a table, tasks or a list of pages between two paragraphs, with "/" or with "Add to this page". Such a part shows what belongs to a place, and is no copy. Taking it off MUST NOT change what it showed.
+
+#### Scenario: A table between two paragraphs
+
+- **WHEN** Ana opens the page of the varieties, whose text has a part with a table between two paragraphs
+- **THEN** the table stands between them with its title, its views and "New", and the list below the text is not shown a second time
+
+#### Scenario: A person puts tasks into a page
+
+- **WHEN** Ana types "/" in an empty line and takes "Tasks"
+- **THEN** the tasks of this page stand there, with a line below them to write on, and one undo takes them away again
+
+#### Scenario: A part shows what belongs to another page
+
+- **WHEN** Ana opens the menu of a part and takes another page below "Show what belongs to"
+- **THEN** the part shows the pages or tasks of that one, and says from where they are
+
+#### Scenario: A part is taken off
+
+- **WHEN** Ana takes a part off the page
+- **THEN** the app says that what is in it stays, and brings it back with "Undo"
+
+#### Scenario: A part whose place is gone
+
+- **WHEN** nothing stands any more where a part leads, or this person may not see it
+- **THEN** the part says so in its place, and the rest of the page is as before
+
+### Requirement: A page has tabs
+
+The tabs of a page SHALL stand below its title. The first one has the properties, the comments and the text before the first heading that is a tab. Whatever a person does in one tab MUST NOT change the text of another.
+
+#### Scenario: A page with two tabs
+
+- **WHEN** Ana opens a page with the tabs "Lots" and "Germination tests"
+- **THEN** it begins at "About". A press on "Lots", or the arrow keys, shows only the text of that tab, and a reload and a link show the same tab
+
+#### Scenario: A new tab
+
+- **WHEN** Ana presses the plus behind the tabs, or takes "A tab" from "Add to this page"
+- **THEN** she gives it a name and writes in it at once
+
+#### Scenario: The text of another tab stays
+
+- **WHEN** Ana chooses all in one tab and deletes it
+- **THEN** the text of the other tabs is as before
+
+#### Scenario: A tab is taken away
+
+- **WHEN** Ana takes a tab away
+- **THEN** its text stands at the end of the tab before it, below a heading with its name, and she can undo it
