@@ -96,9 +96,12 @@ test result: ok. 429 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fi
 test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 ```
 
+### Sums of sums
+
+`a_sum_adds_up_sums_of_sums_and_refuses_a_circle_through_them` was green at once, because the rule was there before it. With the search for circles through other kinds switched off, it failed, and so did `a_circle_is_found_also_through_other_pages`. Switched on again, all 430 tests of `cargo test -p factkeep-core --lib` and the other tests of that crate passed.
+
 ## Not run
 
-- After these runs one variable in `crates/core/src/formula/kinds.rs` got another name, because `cargo xtask check` asked for it. That is not compiled yet: the disk had less than 12 GB free.
 - `cargo xtask verify` and `cargo clippy`. No other crate was built with this.
 - Nothing calls these rules yet: not the ways in, the index, the rules of a kind or the app. So the scenario "Below a limit" has no test, and "Written by hand" and the checks are only shown in the core.
 - How long it takes over 10,000 pages of a store. The sum of 10,000 rows alone is a part of the tests.

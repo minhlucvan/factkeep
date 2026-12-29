@@ -92,6 +92,12 @@ A formula MUST have only the signs and words that the guide names. A circle SHAL
 - **WHEN** a shop, an agency, a clinic desk, a workshop and a software team write their formulas and checks
 - **THEN** each gives the right value, without a script
 
+#### Scenario: A sum of sums
+- **GIVEN** the Total of an Order adds up its lines, that of a Customer its orders, and that of a Region its customers
+- **WHEN** somebody opens a region
+- **THEN** it has the sum of all lines, and says how many lines had no amount
+- **AND** an amount of a line that is worked out from the total of the region is refused, and the answer names the circle
+
 #### Scenario: What others are added up from
 - **GIVEN** Kept of a Variety adds up the Weight of its batches in g
 - **WHEN** somebody takes Weight off the batches, or gives it the unit kg

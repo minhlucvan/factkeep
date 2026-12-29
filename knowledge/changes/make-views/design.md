@@ -306,6 +306,46 @@ holds = "State != \"Done\" or not empty(Release)"
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 
+## Each only once
+
+**Only on paper. No task builds this yet.** The number of an invoice should stand on one invoice only. Today `only_one` gives a hint and refuses nothing. In a folder it stays a hint. In a kind it would refuse, from a person's yes on, as a check does.
+
+**Which page has a number.** A page that stands in its place has the one of its newest version, and until the next yes also the one of its approved version. Else somebody could take INV-7 while a change of it to INV-8 still waits, and a refusal of that change would give two pages with INV-7. Numbers are compared as numbers, so 7 and 7.0 are one, and words as they are. An empty value takes nothing.
+
+| Case | What happens |
+| --- | --- |
+| **Two people write INV-7 at the same moment** | The first one that is stored has it. The second is refused, nothing of that write is stored, and what they wrote stays in the form. The answer names the other page |
+| **One write brings the same number twice** | All of it is refused |
+| **A draft or a suggestion waits** | It takes no number, or an agent could block them all. It gets a hint if the number is taken. The yes asks again and takes it in the same commit. Of two that wait with INV-7, the second yes is refused with the name of the first page, and the draft goes on waiting |
+| **A page goes into the trash** | Its number is free |
+| **It comes back, and the number is taken** | It stays in the trash. The answer names the other page. A person gives that one another number, or this one in the same step as it comes back |
+| **An older version is put back** | It is asked like any other write |
+| **Pages had the same number before the rule** | They stay, and the kind lists them. Only a write that brings or changes the number is refused |
+
+### A page that the writer may not see
+
+**A write is refused only because of a page that the writer may see.** If only a closed page has the number, the write is stored as if there were none. Any other answer tells of the page, also "choose another number" without a name: whoever tries INV-1 to INV-999 would then know each closed invoice.
+
+- **So with closed places the promise is smaller:** nobody finds two pages with one number among those that they may see *and* could have seen when they wrote. Two pages can have one number across a wall.
+- **Whoever may see both is told,** in Today and on both pages. If nobody may, nobody is told. The writer hears nothing, now or later, for that would tell them too.
+- **The setting says this always,** not only if there are closed pages: "Pages in places that a writer cannot open are not compared." Who needs a number without a gap or a double keeps all invoices where everybody who writes one can read them.
+- **The way there tells nothing either:** the same reads are done in both cases, the key of a conflict inside never goes out, and no log for the writer names it.
+- **A yes goes by the same rule,** with the rights of whoever gives it. A mandate has those of whoever gave the mandate, and its answer to an agent names no page that the agent may not see.
+
+### How two at one moment are kept apart
+
+Two new pages have two addresses, so the versions that their authors saw do not clash. The index follows later, so it cannot decide.
+
+- **Each number that is taken has a small fact of its own,** at an address made from the kind, the property and the value. It holds the ids of the pages that have it. The commit that writes the page writes this fact too, and says which version of it was seen. The store lets one of two such commits through, as it does for a page today. So this works over every storage, without a new call in the store.
+- **On a conflict the server reads again and decides again.** Only then it refuses, or stores a second id there if the first page is closed to the writer.
+- **A number that is given up** gets a version without that page. Nothing is deleted.
+- **Only the server reads these facts.** Their addresses can be guessed from a number, so no list, search, export or error may have them.
+- **They can be made again from the pages,** if a program wrote past them.
+
+Rejected: a lock in the server, because two programs can use one store. Rejected: a rule in the store, because it knows no kinds. Rejected: one fact for all numbers of a kind, because then all writes of invoices wait for each other.
+
+**Not decided, and for the owner:** whether a double across a wall is acceptable. The other way is to refuse and so tell that the number is taken, as most databases do. A number that Factkeep gives itself is another feature, and its gaps tell of closed pages too.
+
 ## Rights
 
 - **The reader's rights, always.** Each read goes through the same gate as a page. The view has no rights, nor does whoever made it.

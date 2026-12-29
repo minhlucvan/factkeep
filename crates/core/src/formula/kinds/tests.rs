@@ -168,6 +168,81 @@ fn a_circle_is_found_also_through_other_pages() {
     assert!(why.contains("Share of Batch") && why.contains("circle"), "{why}");
 }
 
+/// Scenario: computed-values: A sum of sums
+#[test]
+fn a_sum_adds_up_sums_of_sums_and_refuses_a_circle_through_them() {
+    let names = ["Line", "Order", "Customer", "Region"];
+    let keys = ["types/line", "types/order", "types/customer", "types/region"].map(key);
+    // Each kind leads to the next one, and has a Total of the pages that lead to it.
+    let has = |at: usize| {
+        let mut has = Vec::new();
+        if at < 3 {
+            has.push(
+                json!({"id": "up", "name": "Up", "field": "up", "type": "page", "to": {"key": keys[at + 1]}}),
+            );
+        }
+        has.push(match at {
+            0 => json!({"id": "sum", "name": "Amount", "field": "amount", "type": "number", "unit": "EUR"}),
+            _ => json!({"id": "sum", "name": "Total", "field": "total", "from":
+                {"kind": {"key": keys[at - 1]}, "through": "up", "how": "sum", "field": "sum"}}),
+        });
+        all(json!(has))
+    };
+    let mut stored = vec![has(0)];
+    for at in 1..4 {
+        let kind =
+            |at: usize, properties| KindOf { key: &keys[at], called: names[at], properties, checks: &[] };
+        let below: Vec<_> = stored.iter().enumerate().map(|(at, has)| kind(at, has.as_slice())).collect();
+        let settled = settled(kind(at, &has(at)), &below).unwrap();
+        let total = settled.properties.last().unwrap();
+        assert_eq!(
+            (total.kind.unwrap().word(), total.unit.as_deref()),
+            ("number", Some("EUR")),
+            "{}",
+            names[at]
+        );
+        stored.push(settled.properties);
+    }
+
+    // The same three steps with values: lines into orders, orders into customers, customers into a region.
+    let line = |amount: &str| {
+        let fields = [crate::Field { name: "amount".into(), held: crate::FieldValue::One(amount.into()) }];
+        crate::written(&stored[0][1], &fields)
+    };
+    let sum = |name: &str, rows: Vec<crate::Worked>| {
+        crate::added(AddUp::Sum, name, rows.into_iter().map(|row| (row, Some("EUR")))).worked
+    };
+    let order = |amounts: &[&str]| sum("Amount", amounts.iter().map(|amount| line(amount)).collect());
+    let ana = sum("Total", vec![order(&["10.10", "20.20"]), order(&["0.70", ""])]);
+    let ben = sum("Total", vec![order(&["5"]), order(&[])]);
+    let region = sum("Total", vec![ana, ben]);
+    assert_eq!(region.value.as_ref().map(ToString::to_string), Ok("36".to_owned()));
+    let left_out = &region.partly["Amount"];
+    assert_eq!((left_out.empty, left_out.unread), (1, 0), "the top still says that one line has no amount");
+
+    // Now an amount is worked out from the region that adds it up, three sums above.
+    let mut lines = has(0);
+    lines.pop();
+    lines.extend(all(json!([
+        {"id": "sum", "name": "Amount", "field": "amount", "type": "number", "unit": "EUR", "formula": "{all} / 100"},
+        {"id": "all", "name": "Of all", "field": "of_all", "from":
+            {"kind": {"key": keys[3]}, "through": "line", "how": "sum", "field": "sum"}},
+    ])));
+    stored[3].extend(all(json!([
+        {"id": "line", "name": "Line", "field": "line", "type": "page", "to": {"key": keys[0]}},
+    ])));
+    let above: Vec<_> = (1..4)
+        .map(|at| KindOf { key: &keys[at], called: names[at], properties: &stored[at], checks: &[] })
+        .collect();
+    let line = KindOf { key: &keys[0], called: names[0], properties: &lines, checks: &[] };
+    let why = settled(line, &above).unwrap_err();
+    for part in
+        ["Total of Region needs Total of Customer", "Total of Customer needs Total of Order", "circle"]
+    {
+        assert!(why.contains(part), "{part}: {why}");
+    }
+}
+
 /// Scenario: computed-values: What others are added up from
 #[test]
 fn what_another_kind_adds_up_stays_as_it_is_read_there() {
