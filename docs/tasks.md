@@ -2,7 +2,7 @@
 
 A task says what somebody should do. You give it to a person or to an agent in the same way. Each piece of work is a page: you write what you need, hand it over, and what comes back waits for your yes.
 
-![The board of tasks, with tasks for people and for agents](pictures/task.png)
+![The board of tasks, with tasks for Ana and for agents](pictures/task.png)
 
 ## Give a task
 
@@ -26,8 +26,14 @@ Fernhill makes a sensor that tells a boat owner when water comes in. One came ba
 
 1. She presses **New task**, gives it the title "Sensor 0417 came back", and writes: "North Quay sent it back, with salt in the plug. Write them what we do now."
 2. Beside **Follows** she chooses the page "When a sensor comes back" of her handbook. Its boxes now stand on her page: "It says when the new sensor arrives" and "It has fewer than 170 words".
-3. She presses **Hand over**. The agent writer takes the work, and asks: "Do they get a new sensor before we have looked at the old one?" She presses the answer "Yes" and then **Send answers**. Her answer is now a part of the page.
-4. The letter is there. It is a page of its own below the page of the work, and Ana's page says "It waits for your yes". Beside the first box stands "Within two days, writer". Beside the second stands "Not true: 184 words, writer", and this box comes first of all.
+3. She presses **Hand over**. The agent keeper takes the work, and asks: "Do they get a new sensor before we have looked at the old one?" She presses the answer "Yes" and then **Send answer**. Her answer is now a part of the page.
+
+   ![The page Sensor 0417 came back, with one question for Ana, two answers to choose from, and Send answer](pictures/asks.png)
+
+4. The letter is there. It is a page of its own below the page of the work, and Ana's page says "It waits for your yes". Beside the first box stands "Within two days, keeper". Beside the second stands "Not true: 184 words, keeper", and this box comes first of all.
+
+   ![The page of the work. Above its rows stands the box that is not true, and below it the letter that waits for a yes](pictures/work.png)
+
 5. She opens the letter, says no, and writes "Shorter, please". The next one has 150 words. She says yes, and the work is done.
 
 **What an agent says beside a box is only its word.** It helps you to look at the right place first. Look yourself at what matters: see [Limits](limits.md#tasks-and-their-folders).

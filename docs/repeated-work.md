@@ -2,7 +2,7 @@
 
 For work that comes again, such as a release or an answer to a customer, write down once how you do it. New work then follows that page, and ends with your yes. For work that you ask for only once, a [task](tasks.md) is enough.
 
-![The page of a work with three steps. Two are done, and the third waits for the yes of Ana](pictures/repeated-work.png)
+![The page of a work with four steps. Three are done, and the fourth waits for the yes of Ana](pictures/repeated-work.png)
 
 There are two ways to use such a page:
 
@@ -24,6 +24,8 @@ Write it like any page of your handbook, in your own words. Fernhill has this on
 > - [ ] It says when the new sensor arrives
 > - [ ] It has fewer than 170 words
 
+![The page When a sensor comes back, with its steps, its two boxes and the page inside it](pictures/follow.png)
+
 **Pages inside hold what is longer.** Below this page lies "A letter that went well". Make it with the plus beside the page in the side list. Whoever follows the page is told which pages lie in it, and can read them.
 
 **Then say yes to it.** An agent works by the version that you approved. If there is none, the row **Follows** says "It has no yes yet", and the agent takes the page only as something to know.
@@ -39,14 +41,14 @@ Write it like any page of your handbook, in your own words. Fernhill has this on
 Name who does what, and put the steps in a numbered list:
 
 > - Maker: builder
-> - Tester: checker
+> - Tester: tester
 >
 > 1. The maker puts everything together.
 > 2. The tester tries it, and goes through **What we check**.
 > 3. The maker writes what is new, and puts it into **News**.
 > 4. Ana reads all of it and signs it.
 
-builder, checker and Ana are examples: write the names of your own agents and people. Agents and people have the names that stand under [Members](people.md). A person is found by the whole name, such as Ana Berg, and by the first name alone if only one person has it. Write names of people with a large first letter. A name that the program does not know leaves the step with "nobody yet".
+builder, tester and Ana are examples: write the names of your own agents and people. Agents and people have the names that stand under [Members](people.md). A person is found by the whole name, such as Ana Berg, and by the first name alone if only one person has it. Write names of people with a large first letter. A name that the program does not know leaves the step with "nobody yet".
 
 "What we check" and "News" are links to pages here, so make those pages first. Then type `@` and the name.
 
