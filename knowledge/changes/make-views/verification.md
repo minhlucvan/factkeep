@@ -563,3 +563,12 @@ threshold was not raised and the measurement was not changed to look only at a w
 `crates/review/built`. `cargo xtask check` passed while it ran this worktree's own xtask. Not run here: `cargo xtask
 verify` (the lead runs it on the merged tree), the vault variants of the new team tests, and walks other than
 `walk::views`.
+
+## Addendum, 31 December 2026: only for me with a view in HTML
+
+A personal copy on a desk holds only `view.toml` and `README.md` (`crates/team/src/viewing.rs`, `save_only_view`).
+Its HTML look is opened from the view for all at the personal page's version number, so it can be missing or a
+different for-all version, and the personal reads and `may_reach` do not reach the HTML frame. This intersection was
+not built or tested with this change. It is documented as a known limit in `docs/views.md`, `docs/limits.md` and
+`docs/trusted-html.md`, and is flagged to the owner; see
+`knowledge/changes/run-html-you-trust/verification.md`.

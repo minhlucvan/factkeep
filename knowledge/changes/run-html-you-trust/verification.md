@@ -1,0 +1,104 @@
+# Verification
+
+Run on 31 December 2026 on a Mac (macOS, arm64). Browser runs used Chrome 159.0.8154.113 headless.
+
+## What was built
+
+The trust rule for an exact version, the stored trust decisions, the per-version frame policy and ticket, the
+`read`/`on` bridge, `--no-scripts` and `--no-scripts-in`, the web trust line, question and Stop, the HTML view look
+with its table fallback, the frame client and the agent guide.
+
+A separate agent wrote a hostile-page suite (`cc139544`). It was never linked or run on its own branch; it was first
+linked and run in the joined tree, where it found three holes. Two were fixed; the third is open.
+
+## Red and green
+
+**F1, the trusted view's own files.** With `base-uri 'none'`, Chrome refused the server's `<base href="/frame/<ticket>/file/">`:
+a security-policy violation for `base-uri` on `/frame/<ticket>/file/`, `window.fromAppJs === false`, and a relative
+`app.js` requested at `/frame/<ticket>` instead of under `/file/`. A trusted view whose document gets the injected base
+now has `base-uri 'self'`; a trusted page and every closed frame keep `base-uri 'none'`.
+
+- Red: the attack probe above; the wire assertion in `wire_policies_and_headers_keep_a_trusted_frame_apart` was
+  corrected from `base-uri 'none'` to `base-uri 'self'` for the view only.
+- Green: `cargo test -p factkeep --test server -- browser_a_trusted_views_relative_script_loads_with_the_base --ignored`:
+  `test result: ok. 1 passed; 0 failed` (`fromAppJs` true, `baseURI` under `/frame/<ticket>/file/`).
+
+**F3, an ended reader's open frame.** After `key.end`, the open ticket's bridge read and file load still returned 200
+and rows. `Open` now records the reader key id; every bridge read, bridge poll and file load asks `still_good` again,
+refuses an ended or expired login (403 `stopped`), refuses an agent that is out, and uses the role the key has now.
+
+- Red: the attack probe returned rows and `app.js` after the key ended.
+- Green: `cargo test -p factkeep --test server -- trusted` (31 December 2026): **20 passed; 0 failed; 9 ignored**.
+  This includes `wire_an_ended_reader_key_does_not_stop_its_open_frame` and the existing trust take-back tests.
+
+**F2, a frame leading itself to an address its view does not name. OPEN.** The suite's Chrome test fails with:
+
+```text
+thread 'trusted_attacks::browser_other_reads_direct_urls_and_self_navigation' panicked at
+crates/cli/tests/server/trusted_attacks.rs:1372:5:
+the frame led itself to an address its view does not name: http://127.0.0.1:61275/self-nav; listener saw []
+```
+
+The frame target became the unnamed address after `location.href`. `navigate-to` was removed from CSP and is not
+supported by Chrome or Safari; `frame-src 'none'` does not govern a frame's own navigation. The spec scenario
+"An address that is not named" says the browser refuses what a script "calls, loads from or leads to"; this case is not
+refused. No app-side fix is known that prevents the request before it leaves. **Owner decision needed**; task 1.4 is
+not ticked and the change is not archived.
+
+**Attack-suite corrections.** The suite was never run before the joined tree, so some expectations were never
+exercised. Corrected in the joined tree only where they contradicted the documented behaviour or Chrome's actual
+reporting: repeated identical uploads return 200 as well as 201; a second view version is pushed with `saw`; the
+agent-trust test no longer pre-trusts the view through its helper; a named `may_reach` origin may serve scripts and
+styles (docs/trusted-html.md) and the built-in policy includes it in `script-src`; bridge JSON carries the app's
+normal CSP header; multi-space browser frames are addressed under `/s/<space>/frame/<ticket>` and pages parse the
+ticket by finding `frame`; a browser-normalized traversal is a thrown fetch or 404, and no file content is returned;
+Chrome keeps inert targets for CSP-blocked iframes; a self-navigating page need not report; ancestors are parent and
+top plus `window.parent === window.top`; an ended page's safety is checked by the catch-all before the specific
+assertion. None of these removed a refusal or a leak check.
+
+## Chrome, 31 December 2026
+
+`cargo test -p factkeep --test server --locked -- trusted_attacks:: --ignored --test-threads=1`:
+**8 passed; 2 failed.** Passing: app/stores isolation, top/parent navigation and popups, forms/downloads/camera and
+false login, named versus unnamed reach, the endless loop with revocation and frame removal, a new version staying
+closed while the old one runs, as-of staying off unless personally trusted, the relative asset, other reads, direct
+URLs, embeds, and self-navigation into another workspace's app page. Failed: F2 above, and the not-written Stop
+placeholder below.
+
+The ignored walks also ran in Chrome:
+
+```text
+walk::views::a_person_asks_an_agent_makes_and_another_sees_it ... ok
+walk::space_code::a_space_is_handed_in_and_decided_in_today ... ok
+```
+
+(`walk::views`'s leak check was narrowed from the substring "for me" to the personal title, "Mine only" and "Yours",
+because the new visible **Only for me** button legitimately puts "for me" on the page for a writer.)
+
+## Web and the joined tree
+
+- `cargo xtask app`: app types, app types of the views, and the web tests passed; Vite built 545 files; first load
+  **199,330** bytes packed of 200,000; PDF reader **515,673** of 530,000.
+- `cargo clippy --quiet --workspace --all-targets --locked -- -D warnings`: exit 0 (after fixing the merge-order lint in
+  `crates/contract/src/reserved.rs`, the missing `Options` fields in store-remote tests, and test lints).
+- `cargo xtask verify`: FILL-VERIFY-HERE
+
+## Known limits and what was not run
+
+- **Only for me with a view in HTML is not fully supported.** A personal copy holds only `view.toml` and `README.md`.
+  Its HTML look opens the view for all at the personal copy's version number, which may be missing or a different
+  for-all version; personal read and `may_reach` changes do not reach the HTML frame. Documented in
+  `docs/views.md`, `docs/limits.md` and `docs/trusted-html.md`; not fixed in 0.4 and flagged to the owner.
+- **The Stop control in the app** is covered by `web/app/trusted/trusted.test.tsx` (component) and the frame removal
+  path by `browser_endless_loop_is_bounded_and_revocation_ends_it` (Chrome). The end-to-end Chrome test that opens an
+  endless view in the app and presses Stop is still a placeholder and fails when the ignored suite is run.
+  Not run: that end-to-end Stop test.
+- **No past-view UI in the web app.** `past` is wired through `View`, `OneLook` and `HtmlFrame` and the component
+  tests cover it; the backend tests cover `as_of`; no production `web/app` caller passes `past` to a view and the
+  client view query has no `as_of`/`public_by`. The as-of statement in `docs/trusted-html.md` describes the wired
+  component and the backend, not a page a person can currently open.
+- Not run: Firefox (not installed); Safari 27.0.1 (`safaridriver` answered 500, "You must enable 'Allow remote
+  automation' in the Developer section of Safari Settings", and `safaridriver --enable` failed on the password
+  prompt); Windows and Linux browsers.
+- Not run: the paid trial for task 1.6 (needs `build-apps-in-a-space`); it is outside this change.
+- The only-for-me HTML limit and the navigation finding need the owner's decision before anything is archived.

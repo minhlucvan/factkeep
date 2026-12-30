@@ -146,11 +146,14 @@ fn a_person_asks_an_agent_makes_and_another_sees_it() {
     tab.door.sign_in_with(&ben);
     tab.go("/pages/views", "document.querySelector('#main') && !document.querySelector('#main .opening') && document.querySelector('#main').innerText.includes('What is in the shop')");
     let list = main_words(&mut tab);
-    assert!(!list.contains("Mine only") && !list.contains("for me"), "{list}");
+    assert!(!list.contains("Mine only") && !list.contains("What is in the shop for me"), "{list}");
     tab.go(&format!("/pages/{view}"), "document.querySelector('#main') && document.querySelector('#main').innerText.includes('What is in the shop') && document.querySelector('#main').innerText.includes('A')");
     let again = main_words(&mut tab);
     assert!(
-        again.contains("What is in the shop") && !again.contains("for me") && !again.contains("Yours"),
+        again.contains("What is in the shop")
+            && !again.contains("What is in the shop for me")
+            && !again.contains("Mine only")
+            && !again.contains("Yours"),
         "{again}"
     );
     tab.ends_clean();
