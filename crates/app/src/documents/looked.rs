@@ -6,7 +6,7 @@ use factkeep_contract::{
     Cell, FileLook, InSearch, InTable, LookedArea, LookedCell, LookedChange, LookedKind, LookedParagraph,
     LookedSheet, LookedSlide, NotCompared, NotShown, NotShownKind, Unopened, UnopenedWhy,
 };
-use office::{Area, Content, Difference, Kind, Piece, Place, Reading, Refusal};
+use office::{Area, Content, Difference, Kind, Piece, Place, Print, Reading, Refusal};
 
 use super::{
     Artifact, Body, Bring, Bytes, DocumentError, Held, MOST_BYTES, cut_at, is_office, named, office, open,
@@ -82,6 +82,7 @@ pub fn look_at_file(
         signed: false,
         search: InSearch::Nothing,
         not_compared: None,
+        unseen_changes: Vec::new(),
     };
     if !is_office(name) {
         if ending(name) == "pdf" {
@@ -99,8 +100,10 @@ pub fn look_at_file(
             Some(refused(&Refusal::TooLarge(format!("it has {has}, and at most {most} are opened"))));
         return Ok(look);
     }
-    let reading = match read(artifact, ask.file, bring)? {
-        Ok(reading) => reading,
+    // The same bytes need no comparison.
+    let compares = old.is_some_and(|old| file_of(old, ask.file).is_ok_and(|(_, was)| was != bytes));
+    let (reading, print) = match read(artifact, ask.file, compares, bring)? {
+        Ok(read) => read,
         Err(refusal) => {
             look.unopened = Some(refused(&refusal));
             return Ok(look);
@@ -118,8 +121,16 @@ pub fn look_at_file(
         Some(Ok(old)) => old,
         None => None,
     };
+    let (old, was) = old.map_or((None, None), |(old, was)| (Some(old), was));
     let differences = match &old {
-        Some(old) => office::compare(&old.text, &reading.text),
+        Some(old) => {
+            let differences = office::compare(&old.text, &reading.text);
+            look.unseen_changes = match (&was, &print) {
+                (Some(was), Some(is)) => office::unseen(&differences, was, is),
+                _ => office::unsure(),
+            };
+            differences
+        }
         // Nobody asked, or it has the same bytes.
         None => reading.text.iter().map(|piece| Difference::Same { old: piece, new: piece }).collect(),
     };
@@ -162,18 +173,29 @@ fn kind(reading: &Reading) -> LookedKind {
     }
 }
 
+/// What was read, and what tells later whether something else changed, if somebody asked for that.
+type Read = (Reading, Option<Print>);
+
 /// Reads an Office file. The inner refusal is one that says something about the file. The outer error is about us, such as
 /// that others are at work, and must never be shown as a fault of the file.
 fn read(
     artifact: &Artifact,
     file: Option<&str>,
+    compares: bool,
     bring: &mut Bring<'_>,
-) -> Result<Result<Reading, Refusal>, DocumentError> {
+) -> Result<Result<Read, Refusal>, DocumentError> {
     match open(artifact, file, bring)? {
-        Held::Office(bytes) => match office::read(&bytes) {
-            Err(Refusal::Busy) => Err(Refusal::Busy.into()),
-            read => Ok(read),
-        },
+        Held::Office(bytes) => {
+            let read = if compares {
+                office::read_with_print(&bytes)
+            } else {
+                office::read(&bytes).map(|reading| (reading, None))
+            };
+            match read {
+                Err(Refusal::Busy) => Err(Refusal::Busy.into()),
+                read => Ok(read),
+            }
+        }
         Held::Text { .. } => Ok(Err(Refusal::NotOffice)),
         // Its size was over the limit.
         Held::Other { why, .. } => Ok(Err(Refusal::TooLarge(why.to_string()))),
@@ -187,7 +209,7 @@ fn older(
     file: Option<&str>,
     reading: &Reading,
     bring: &mut Bring<'_>,
-) -> Result<Result<Option<Reading>, NotCompared>, DocumentError> {
+) -> Result<Result<Option<Read>, NotCompared>, DocumentError> {
     // A folder can have been one file before, and the other way round.
     let Ok((name, bytes)) = file_of(old, file) else { return Ok(Err(NotCompared::New)) };
     if file_of(new, file).is_ok_and(|(_, now)| now == bytes) {
@@ -196,8 +218,8 @@ fn older(
     if !is_office(name) {
         return Ok(Err(NotCompared::OtherKind));
     }
-    Ok(match read(old, file, bring)? {
-        Ok(old) if old.card.kind == reading.card.kind => Ok(Some(old)),
+    Ok(match read(old, file, true, bring)? {
+        Ok(old) if old.0.card.kind == reading.card.kind => Ok(Some(old)),
         Ok(_) => Err(NotCompared::OtherKind),
         Err(_) => Err(NotCompared::OldUnopened),
     })

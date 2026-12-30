@@ -21,6 +21,11 @@ pub struct Document {
     links: Vec<Link>,
 }
 
+/// The parts of a document that hold its paragraphs, each with its first place.
+pub fn stories(file: &File) -> Result<Vec<(String, Option<Place>)>, Refusal> {
+    Ok(Document::open(file)?.stories.iter().map(Story::first).collect())
+}
+
 impl Document {
     pub fn open(file: &File) -> Result<Self, Refusal> {
         let links = links(&file.package, &file.main)?;

@@ -61,3 +61,15 @@ For a new version the app SHALL mark what is different from the approved one.
 #### Scenario: One cell
 - **WHEN** an agent changes B7 from 12 to 14
 - **THEN** the person sees B7 with 12 and 14, and no other mark
+
+#### Scenario: Something without a mark
+- **WHEN** a new version has another chart, lost its chart, or only made a word bold
+- **THEN** the app names that this changed, and names nothing that is the same
+
+#### Scenario: Only saved anew
+- **WHEN** Office saved a file again and only its own notes changed, such as the time, the packing or the numbers of parts
+- **THEN** the app names nothing
+
+#### Scenario: Something that nobody knows
+- **WHEN** a part changed and nobody can say what it is
+- **THEN** the app says that something else in the file changed

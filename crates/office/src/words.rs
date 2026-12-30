@@ -68,6 +68,13 @@ pub struct Story {
     pub last_id: u32,
 }
 
+impl Story {
+    /// Its part and its first place, if it has a paragraph.
+    pub fn first(&self) -> (String, Option<Place>) {
+        (self.part.clone(), self.paragraphs.first().map(|paragraph| paragraph.place.clone()))
+    }
+}
+
 pub fn pieces(stories: &[Story]) -> Vec<Piece> {
     let paragraphs = stories.iter().flat_map(|story| &story.paragraphs);
     let pieces = paragraphs.map(|paragraph| Piece {

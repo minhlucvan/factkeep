@@ -60,6 +60,52 @@ pub struct FileLook {
     /// Why nobody can say what changed, although somebody asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_compared: Option<NotCompared>,
+    /// What changed since the older version without a mark on a cell or a paragraph. Name it before you ask for a yes.
+    /// Nothing if all that changed is marked, or if nobody asked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unseen_changes: Vec<UnseenChange>,
+}
+
+/// Something that changed and has no mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct UnseenChange {
+    /// What it is.
+    pub what: UnseenKind,
+    /// Whether it is new, changed or gone. It is never `follows`.
+    pub change: LookedChange,
+    /// How many, for charts, pictures and files inside.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
+}
+
+/// The kinds of things that can change without a mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnseenKind {
+    /// How something looks: bold, colours, the form of a number, widths, the place of a text box.
+    Formatting,
+    /// Whether a sheet, a row, a column or a slide is hidden.
+    Hidden,
+    /// Comments, or the words that they belong to.
+    Comment,
+    /// Tracked changes: what they took out, who made them, or that somebody accepted them.
+    TrackedChange,
+    /// A chart, or its place.
+    Chart,
+    /// A picture, a sound or a film, or its place.
+    Picture,
+    /// A shape, or its place.
+    Drawing,
+    /// A pivot table or its data.
+    Pivot,
+    /// Another file inside this one.
+    FileInside,
+    /// Macros.
+    Macro,
+    /// Where a link leads that goes out of the file.
+    LinkOutside,
+    /// Something else in the file. Nobody can say here what it is.
+    Other,
 }
 
 /// What a file is, by its content for Office files and by its name for all others.

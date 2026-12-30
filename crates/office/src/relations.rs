@@ -13,8 +13,8 @@ pub struct Link {
     pub id: String,
     /// The last word of its type, such as `worksheet`.
     pub kind: String,
-    target: String,
-    outside: bool,
+    pub target: String,
+    pub outside: bool,
     from: String,
 }
 

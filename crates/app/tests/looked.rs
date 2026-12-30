@@ -159,6 +159,32 @@ fn a_changed_cell_is_told_from_one_that_only_follows() {
     assert_eq!(told(&gone, "cells", false), ["A1 gone Sum 1200 -"]);
 }
 
+/// Scenario: file-views: Something without a mark
+/// Scenario: file-views: Only saved anew
+/// Scenario: file-views: Something that nobody knows
+#[test]
+fn what_changed_without_a_mark_is_named() {
+    let mut shelf = Shelf::default();
+    let old = shelf.file("may.xlsx", sales().pack());
+    let mut named = |new: files::Parts| {
+        let new = shelf.file("may.xlsx", new.pack());
+        seen(&shelf, &new, Some(&old)).get("unseen_changes").cloned()
+    };
+    let chart = "xl/charts/chart1.xml";
+    assert_eq!(
+        named(sales().replaced(chart, "440", "a pie")),
+        Some(json!([{"what": "chart", "change": "changed", "count": 1}]))
+    );
+    assert_eq!(
+        named(sales().replaced("customXml/item1.xml", "nobody", "no one")),
+        Some(json!([{"what": "other", "change": "changed"}]))
+    );
+    assert_eq!(named(sales().with("docProps/app.xml", "<p>saved again</p>")), None);
+    // Nobody asked, so nothing is said.
+    let new = shelf.file("may.xlsx", sales().replaced(chart, "440", "a pie").pack());
+    assert_eq!(seen(&shelf, &new, None).get("unseen_changes"), None);
+}
+
 #[test]
 fn a_paragraph_that_is_gone_stands_where_it_stood() {
     let mut shelf = Shelf::default();

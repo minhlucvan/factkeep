@@ -15,6 +15,11 @@ pub struct Show {
     closed: bool,
 }
 
+/// The slides and their notes in the order of the show, each with its first place.
+pub fn stories(file: &File) -> Result<Vec<(String, Option<Place>)>, Refusal> {
+    Ok(Show::open(file)?.stories.iter().map(Story::first).collect())
+}
+
 impl Show {
     pub fn open(file: &File) -> Result<Self, Refusal> {
         let text = file.package.text(&file.main)?;

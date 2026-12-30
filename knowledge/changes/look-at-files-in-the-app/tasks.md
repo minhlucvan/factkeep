@@ -6,6 +6,7 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [x] 1.2 What is shown of a file and what is not, with the reader's rights. Failing test first. Files: `crates/app/src/documents/looked.rs`, `crates/contract/src/looked.rs`. Test: `cargo test -p factkeep-app --test looked`, `cargo test -p factkeep --test server looked_files::`
 - [ ] 1.3 The grid, the simple view, and what changed. Test: `pnpm --dir web test files`
 - [x] 1.4 The words in find. Files: `crates/server/src/index/files.rs`. Test: `cargo test -p factkeep --test server file_find::`, `cargo test -p factkeep-server index::`
+- [ ] 1.4a What changed without a mark. Written, never compiled. Files: `crates/office/src/unseen.rs`, `crates/app/src/documents/looked.rs`, `crates/contract/src/looked.rs`. Test: `cargo test -p factkeep-office --test unseen`, `cargo test -p factkeep-app --test looked`
 - [ ] 1.5 PDF in a closed frame. The owner said yes to PDF.js on 29 December 2026: `pdfjs-dist` 6.5.438 from npm, and no other package. Only `pdf.min.mjs` and `pdf.worker.min.mjs` are loaded, 1.75 MB together, and only when a PDF opens. Two decoders for scans, two fonts for signs and the maps of letters come one by one, only when a file needs them. `pdf.sandbox` stays out, so scripts in a PDF never run
 - [ ] 1.6 Files from real Excel, Word and PowerPoint. Until now all trial files were made by programs
 - [ ] 1.7 Walk: an agent hands in a workbook, a person looks at it and says yes. Test: `cargo test -p factkeep --test server walk::files`
