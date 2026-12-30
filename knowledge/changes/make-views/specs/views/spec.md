@@ -71,7 +71,7 @@ Whoever may approve a view SHALL be able to switch it off everywhere at once. A 
 - **THEN** it is refused, and the answer names the circle
 
 ### Requirement: A view can be only for one person
-Whoever may write SHALL be able to keep a change of a view only for themselves, on their own desk. Wherever the view or its draft is shown, a person who may write SHALL be able to say "Only for me" and keep the version that they see as their own copy, without a yes. Such a view MUST need no yes and SHALL be seen only by its owner: no list, page, kind, answer, guide, try, history, search, MCP door, yes or switch SHALL tell anybody else of it. Views in other views, rules, mandates and files SHALL always take the one for all. Wherever the view stands, its owner MUST see their own, with "Yours" beside its title and a way to look at the one for all; everybody else SHALL see the one for all, or nothing.
+Whoever may write SHALL be able to say "Only for me" wherever a view or its draft is shown, and keep the version they see as their own copy without a yes. Such a view SHALL be seen only by its owner: no other door SHALL tell of it. Views in other views, rules, mandates and files SHALL always take the one for all. Wherever it stands, its owner MUST see it with "Yours" beside its title and a way to look at the one for all; everybody else SHALL see the one for all, or nothing.
 
 #### Scenario: A view only for me
 - **WHEN** Ana changes a view and says "Only for me" where the view or its draft is shown
@@ -84,7 +84,7 @@ Whoever may write SHALL be able to keep a change of a view only for themselves, 
 - **AND** Ben sees the one for all there, or nothing
 
 #### Scenario: Nothing of mine at any other door
-- **WHEN** Ben asks for Ana's view at the answer, the list, the guide, a try, the history, the search, over MCP, or a yes or a switch
+- **WHEN** Ben asks for Ana's view at the answer, the list, a page, a kind, the guide, a try, the history, the search, over MCP, or a yes or a switch
 - **THEN** he gets the same words as for a view that never was, and learns nothing of it
 
 #### Scenario: What is mine never follows by itself
