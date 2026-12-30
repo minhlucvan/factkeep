@@ -6,11 +6,12 @@ mod common;
 use std::sync::Arc;
 
 use common::{World, agent, ana, block_on, done, key, made, new, nothing, who};
-use factkeep_contract::{Act, Artifact, FactId, Key, State, Store, Version, WorkQuestion};
+use factkeep_contract::{Act, Artifact, Asks, FactId, Key, State, Store, Version, WorkQuestion};
 use factkeep_core::ticks;
 use factkeep_team::shapes::{
     Answer, AnswerTo, Around, Ask, BeginJob, BoardAsk, ChangeTask, Claimed, GiveTask, GiveUp, Held, JobAsk,
-    Line, Made, Missing, MoveTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs, Who, WorkPage,
+    Judge, Line, Made, Missing, MoveTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs, Who,
+    WorkPage,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -41,6 +42,9 @@ over_both! {
     an_order_in_a_page_inside
     an_order_in_an_answer
     ana_takes_the_change_of_somebody_else
+    an_agent_throws_the_page_away
+    the_page_of_the_work_is_thrown_away
+    a_page_that_is_no_order_goes_at_once
     the_words_of_a_page_are_changed_there
     ana_chooses_what_it_follows
     nothing_is_chosen
@@ -606,6 +610,87 @@ fn ana_takes_the_change_of_somebody_else<S: Store>(world: World<S>) {
     assert_eq!(order(&world, &task).text, "Better words");
 }
 
+/// Somebody puts a page into the trash, or takes it out.
+fn throws<S: Store>(world: &World<S>, by: &Who, page: &Key, trashed: bool) {
+    let record = world.get(page.as_str()).unwrap();
+    let artifact = Artifact { trashed, ..there(world, page) };
+    let made = Made { key: page.clone(), saw: Some(record.version), artifact: artifact.to_value() };
+    world.push(by, &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+}
+
+fn there<S: Store>(world: &World<S>, page: &Key) -> Artifact {
+    Artifact::read(&world.get(page.as_str()).unwrap().fact).unwrap().unwrap()
+}
+
+fn answers_the_trash<S: Store>(world: &World<S>, page: &Key, act: Act) {
+    let judge = Judge {
+        key: page.clone(),
+        saw: version(world, page),
+        act,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    block_on(world.team.review(&ana(), &judge)).unwrap();
+}
+
+/// Scenario: work-pages: An agent throws the page away
+fn an_agent_throws_the_page_away<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let handed = version(&world, &page);
+    let asked = || {
+        let yes = block_on(world.team.whole_day(&ana(), &SeenBy::default())).unwrap().yes;
+        yes.into_iter().filter(|one| one.what.key == page).map(|one| one.asks).collect::<Vec<_>>()
+    };
+    throws(&world, &agent("checker"), &page, true);
+    assert_eq!((there(&world, &page).trashed, there(&world, &page).asks), (false, Some(Asks::Trash)));
+    assert_eq!(asked(), [Some(Asks::Trash)]);
+    let work = shown(&world, &page);
+    assert_eq!((work.order.unwrap().version, work.changed, work.may_give), (handed, None, false));
+    answers_the_trash(&world, &page, Act::Refuse);
+    assert_eq!((there(&world, &page).trashed, there(&world, &page).asks), (false, None));
+    assert_eq!(asked(), []);
+    let work = shown(&world, &page);
+    assert_eq!((work.order.unwrap().version, work.changed, work.may_give), (handed, None, false));
+    let order = order(&world, &task);
+    assert_eq!((order.text.as_str(), order.page.version, order.other_words), (LETTER, handed, false));
+}
+
+/// Scenario: work-pages: The page of the work is thrown away
+fn the_page_of_the_work_is_thrown_away<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    throws(&world, &agent("checker"), &page, true);
+    answers_the_trash(&world, &page, Act::Approve);
+    assert!(there(&world, &page).trashed);
+    assert!(world.claim(&writer()).is_none(), "nobody begins");
+    let named = world.claim_named(&writer(), &task).map(drop);
+    assert!(matches!(&named, Err(Error::NotReady { why, .. }) if why.contains("thrown away")), "{named:?}");
+    let asks = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap().questions;
+    assert!(matches!(&asks[0].state, State::Waiting(why) if why.contains("its page")), "{asks:?}");
+    throws(&world, &ana(), &page, false);
+    let yes = block_on(world.team.whole_day(&ana(), &SeenBy::default())).unwrap().yes;
+    assert!(
+        yes.iter().all(|one| one.what.key != page),
+        "a yes to the trash was no yes to its words: {yes:?}"
+    );
+    // Whoever has begun can finish.
+    let first = claimed(&world, &task);
+    assert_eq!(first.order.unwrap().text, LETTER);
+    throws(&world, &ana(), &page, true);
+    hands_in(&world, &first.held, Vec::new()).unwrap();
+}
+
+/// Scenario: work-pages: An agent throws the page away
+fn a_page_that_is_no_order_goes_at_once<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    hands_in(&world, &held, Vec::new()).unwrap();
+    throws(&world, &agent("checker"), &page, true);
+    assert!(there(&world, &page).trashed, "the work is over, and nobody approved its page");
+}
+
 /// Scenario: work-pages: What the agent reads
 fn the_words_of_a_page_are_changed_there<S: Store>(world: World<S>) {
     let (task, _) = handed(&world, LETTER);
@@ -689,12 +774,7 @@ fn the_page_is_gone<S: Store>(world: World<S>) {
     let (task, own) = begun(&world, LETTER);
     follow(&world, &task, RULE);
     give(&world, &ana(), &task, &own).unwrap();
-    let throws_away = |away: bool| {
-        let record = world.get(RULE).unwrap();
-        let artifact = Artifact { trashed: away, ..Artifact::read(&record.fact).unwrap().unwrap() };
-        let made = Made { key: key(RULE), saw: Some(record.version), artifact: artifact.to_value() };
-        world.push(&ana(), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
-    };
+    let throws_away = |away: bool| throws(&world, &ana(), &key(RULE), away);
     throws_away(true);
     assert_eq!(shown(&world, &own).follows.unwrap().missing, Some(Missing::Gone));
     assert!(world.claim(&writer()).is_none(), "it waits for a person");

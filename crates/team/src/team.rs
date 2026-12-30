@@ -14,6 +14,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
 use crate::journal::Log;
+use crate::planning::still_says;
 use crate::ruling::SeenByRules;
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, SaidNo, Stage, Step, Story,
@@ -625,6 +626,19 @@ impl<S: Store> Team<S> {
             let stand = standing(record, versions, decisions, by_a_person).standing;
             let decided = matches!(stand, Standing::Approved | Standing::LetOn | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
+        }
+        let plans = self.index().plans_to_compare();
+        for (plan, yes, now) in plans {
+            let versions = match self.history(std::slice::from_ref(&plan)).await {
+                // It asks for a yes then, which is the safe side.
+                Err(StoreError::Unreadable(_)) => continue,
+                versions => versions?.concat(),
+            };
+            // Someone can be faster, and then the next look finds out.
+            if versions.last().is_some_and(|record| record.version == now) {
+                let same = still_says(&versions, yes);
+                self.index().compared_plan(plan, yes, now, same);
+            }
         }
         Ok(())
     }

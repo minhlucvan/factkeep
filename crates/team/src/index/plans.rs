@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Key, State, Timestamp};
+use factkeep_contract::{Dependency, Key, State, Timestamp, Version};
 use factkeep_core::{MOST_DEPTH, Turn};
 
 use super::following::below_people;
@@ -57,6 +57,32 @@ impl Index {
         (!is_over).then_some(job)
     }
 
+    /// Whether it is known that these two versions of a plan have the same words.
+    fn says_the_same(&self, plan: &Key, yes: Version, now: Version) -> bool {
+        self.same_plan.get(plan).is_some_and(|(of, by, same)| (*of, *by) == (yes, now) && *same)
+    }
+
+    /// The plans with a version after the yes, if nobody has compared the two yet. With both versions.
+    pub fn plans_to_compare(&self) -> Vec<(Key, Version, Version)> {
+        let newer = self.plans.keys().filter_map(|plan| {
+            let yes = self.entry(self.job_of_plan(plan)?)?.job.as_ref()?.approved.as_ref()?.page.version;
+            let now = self.pages.get(plan)?.version;
+            let is_known = self.same_plan.get(plan).is_some_and(|(of, by, _)| (*of, *by) == (yes, now));
+            (now > yes && !is_known).then(|| (plan.clone(), yes, now))
+        });
+        newer.collect()
+    }
+
+    pub fn compared_plan(&mut self, plan: Key, yes: Version, now: Version, same: bool) {
+        self.same_plan.insert(plan, (yes, now, same));
+    }
+
+    /// Whether the plan that waits for a yes is in the trash.
+    pub(super) fn plan_is_away(&self, entry: &Entry) -> bool {
+        let plan = entry.job.as_ref().and_then(|plan| plan.page.as_ref());
+        entry.plan_waits() && plan.is_some_and(|page| self.is_trashed(page))
+    }
+
     /// The plans that wait for a yes, each once.
     pub(super) fn plans_that_wait(&self) -> impl Iterator<Item = NeedsYes> {
         self.plans.values().filter_map(|job| self.plan_that_waits(job))
@@ -67,11 +93,13 @@ impl Index {
         let entry = self.entry(job)?;
         let plan = entry.job.as_ref()?;
         let key = plan.page.as_ref()?;
-        // Whether it may go is asked first.
+        // Whether it may go is asked first. A no writes the same words again, and they need no other yes.
         let page = self.pages.get(key).filter(|page| !page.trashed && page.asks.is_none())?;
         // Without tasks that come first, the agent works on another version now.
         let goes_on = matches!(entry.state, State::Open | State::Claimed(_)) && !entry.after.is_empty();
-        let is_newer = plan.approved.as_ref().is_some_and(|yes| page.version > yes.page.version);
+        let is_newer = plan.approved.as_ref().is_some_and(|yes| {
+            page.version > yes.page.version && !self.says_the_same(key, yes.page.version, page.version)
+        });
         (entry.plan_waits() || (goes_on && is_newer)).then(|| NeedsYes {
             kind: Wants::Plan,
             what: Dependency::new(key.clone(), page.version),

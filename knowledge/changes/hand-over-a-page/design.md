@@ -74,6 +74,7 @@ The page has no parts of its own for this: each line above is a block or a prope
 | Risk | What we do |
 | --- | --- |
 | An agent writes orders into the page of the work | It counts only once a person hands over that version. A test tries it, also through a page inside and through an answer |
+| An agent throws away a page of work or a plan | It asks first, and the page stays until a person says yes. If it is in the trash, nobody begins, and Today says what is missing |
 | Somebody writes for an hour and forgets to press | The page says "Not handed over", and so does the list of tasks |
 | Agents ask too much | Five at most, in one go, and an answer is one press |
 | An agent says "152 words", and it is not true | It is the word of the agent. The page names it, and a person still says yes |

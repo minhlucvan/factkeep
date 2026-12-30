@@ -50,6 +50,14 @@ const REVIEWS: &str = "sys/reviews/";
 /// Why a task waits whose handbook page is gone.
 pub(crate) const FOLLOWS_NOTHING: &str =
     "the page that it follows was thrown away: choose another one for it, or none";
+/// Why a task waits whose own page is gone.
+const ORDER_AWAY: &str = "its page was thrown away: bring it back from the trash, or drop the work";
+/// Why a task from a plan waits.
+const PLAN_AWAY: &str =
+    "the plan that it comes from was thrown away: bring it back from the trash, or drop the job";
+/// Why a job waits whose plan nobody approved.
+pub(crate) const OWN_PLAN_AWAY: &str =
+    "its plan was thrown away before a person said yes: bring it back from the trash, or drop the job";
 /// For so long do the tasks that an agent asks for count as following from what it worked on.
 const FOLLOWS: u64 = 24 * 3_600_000;
 
@@ -316,6 +324,8 @@ pub(crate) struct Index {
     /// Whether only the person who approved a page changed it since, and wrote its newest version. For the versions of
     /// the page and of the decision at that time.
     own: HashMap<Key, (Version, Version, bool)>,
+    /// Whether the newest version of a plan has the same words as the approved one, for these two versions.
+    same_plan: HashMap<Key, (Version, Version, bool)>,
     /// When a page came, as far as it was looked up: the last commit without it, and the first with it that is known.
     came: HashMap<Key, (Option<CommitId>, Option<CommitId>)>,
     /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
@@ -478,6 +488,7 @@ impl Index {
 
     fn forget_judged(&mut self, key: &Key) {
         self.looked_up.remove(key);
+        self.same_plan.remove(key);
         self.own.remove(key);
         self.read.remove(key);
         self.approved.remove(key);
@@ -858,9 +869,8 @@ impl Index {
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
-            Turn::Ready if entry.follows.as_ref().is_some_and(|page| self.is_gone(page)) => {
-                Turn::Person(FOLLOWS_NOTHING.into())
-            }
+            Turn::Ready if let Some(why) = self.lacks(entry) => Turn::Person(why.into()),
+            Turn::Person(_) if self.plan_is_away(entry) => Turn::Person(OWN_PLAN_AWAY.into()),
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
@@ -869,6 +879,39 @@ impl Index {
                 Turn::Person(why)
             }
             turn => turn,
+        }
+    }
+
+    /// What was thrown away that this work needs before anybody begins it. A person who does it by hand has begun.
+    fn lacks(&self, entry: &Entry) -> Option<&'static str> {
+        let has_begun = entry.by_hand.as_deref().is_some_and(|hand| hand.begun.is_some());
+        let order = entry.order.as_ref().map(|order| &order.key);
+        let plan = entry.planned.as_ref().map(|planned| &planned.plan.key);
+        self.thrown_away(entry.follows.as_ref(), order, plan).filter(|_| !has_begun)
+    }
+
+    /// The same for a task as it was just read.
+    pub fn task_lacks(&self, task: &Task) -> Option<&'static str> {
+        let follows = task.follows.as_ref().map(|follows| &follows.page);
+        let order = task.order.as_ref().map(|order| &order.page.key);
+        let plan = task.planned.as_ref().map(|planned| &planned.plan.key);
+        self.thrown_away(follows, order, plan)
+    }
+
+    fn thrown_away(
+        &self,
+        follows: Option<&Key>,
+        order: Option<&Key>,
+        plan: Option<&Key>,
+    ) -> Option<&'static str> {
+        if order.is_some_and(|page| self.is_trashed(page)) {
+            Some(ORDER_AWAY)
+        } else if plan.is_some_and(|page| self.is_trashed(page)) {
+            Some(PLAN_AWAY)
+        } else if follows.is_some_and(|page| self.is_gone(page)) {
+            Some(FOLLOWS_NOTHING)
+        } else {
+            None
         }
     }
 
@@ -949,6 +992,15 @@ impl Index {
     pub fn has_newer_page(&self, entry: &Entry) -> bool {
         let order = entry.order.as_ref();
         order.is_some_and(|order| self.newest(&order.key).is_some_and(|newest| newest > order.version))
+    }
+
+    /// Whether this is the page of open work that a person handed over.
+    pub fn is_order(&self, page: &Key) -> bool {
+        let task = self.opened.get(page).and_then(|task| self.entry(task));
+        task.is_some_and(|task| {
+            let is_over = matches!(task.state, State::Done | State::Dropped(_));
+            task.order.as_ref().is_some_and(|order| order.key == *page) && !task.writing && !is_over
+        })
     }
 
     /// Whether this page was thrown away, or is not there at all.
@@ -1042,7 +1094,8 @@ impl Index {
     pub fn questions(&self, now: Timestamp) -> impl Iterator<Item = &Key> {
         // Today asks for the yes to a plan by itself.
         let waits = move |(key, entry): &(&Key, &Entry)| {
-            !entry.plan_waits() && matches!(self.turn(key, entry, now), Turn::Person(_))
+            (!entry.plan_waits() || self.plan_is_away(entry))
+                && matches!(self.turn(key, entry, now), Turn::Person(_))
         };
         self.live().filter(waits).map(|(key, _)| key)
     }

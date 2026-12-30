@@ -69,7 +69,10 @@ impl<S: Store> Team<S> {
         }
         if matches!(act, Act::Approve | Act::Refuse) {
             self.refresh().await?;
-            if let Some(job) = self.index().job_of_plan(key) {
+            let index = self.index();
+            // Whether it may go to the trash is a question like that about any page.
+            let is_about_the_trash = index.asks(key).is_some() && index.newest(key) == Some(*saw);
+            if let Some(job) = index.job_of_plan(key).filter(|_| !is_about_the_trash) {
                 return Err(Error::Invalid(format!(
                     "`{key}` is the plan of `{job}`, and a yes to it starts the work: say it with `plan.start`, or say with \
                      `plan.change` what should be different"

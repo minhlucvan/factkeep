@@ -14,7 +14,7 @@ use factkeep_core::{
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::by_hand::written;
 use crate::handing::{with_words, words_of};
-use crate::index::{FOLLOWS_NOTHING, by_a_person, cannot_be_read, is_lately};
+use crate::index::{OWN_PLAN_AWAY, by_a_person, cannot_be_read, is_lately};
 use crate::members::only_answers;
 use crate::planning::plan_waits;
 use crate::shapes::{
@@ -277,6 +277,10 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        // What it needs can have gone to the trash. Whoever has begun can finish, and nobody begins.
+        if let Some(why) = self.index().task_lacks(&task) {
+            return Err(not_ready(why.into()));
+        }
         // The tool sees the status of a fact, but nothing may rest on one that is known to be false.
         let is_false = |key: &Key| {
             let status = known.get(key).map(|record| record.fact.status);
@@ -566,6 +570,10 @@ impl<S: Store> Team<S> {
                 first = first.waits_for_work_only(&before);
             }
             if !answer.drop && plan_waits(&task) {
+                let plan = task.plan.as_ref().and_then(|plan| plan.page.as_ref());
+                if plan.is_some_and(|page| self.index().is_trashed(page)) {
+                    return Err(Error::Invalid(format!("an answer does not help here: {OWN_PLAN_AWAY}")));
+                }
                 return Err(Error::Invalid(format!(
                     "the plan of `{}` waits for a yes: start it with `plan.start`, or say with `plan.change` what should \
                      be different",
@@ -573,6 +581,7 @@ impl<S: Store> Team<S> {
                 )));
             }
             let before = first.states;
+            let lacks = self.index().task_lacks(&task);
             let states = task.after.iter().map(|key| (key, before.get(key)));
             let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
                 Turn::Over => {
@@ -587,8 +596,8 @@ impl<S: Store> Team<S> {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
                 }
-                Turn::Ready if task.follows.as_ref().is_some_and(|one| self.index().is_gone(&one.page)) => {
-                    return Err(Error::Invalid(format!("an answer does not help here: {FOLLOWS_NOTHING}")));
+                Turn::Ready if let Some(why) = lacks => {
+                    return Err(Error::Invalid(format!("an answer does not help here: {why}")));
                 }
                 _ if let Some(why) = self.for_nobody(&task) => {
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));

@@ -89,6 +89,8 @@ struct PlanNow {
     /// The agents that a yes lets in.
     agents: Vec<Dependency>,
     seal: String,
+    /// Whether a person said yes to the words that stand there now.
+    is_approved: bool,
 }
 
 impl PlanNow {
@@ -157,6 +159,13 @@ fn how_far(task: &Task, index: &Index, now: Timestamp) -> JobIs {
         _ if is_held => JobIs::Plans,
         _ => JobIs::Asked,
     }
+}
+
+/// Whether the newest version of a page has the same title and words as this one.
+pub(crate) fn still_says(versions: &[Record], then: Version) -> bool {
+    let Some(newest) = versions.last() else { return false };
+    let then = versions.iter().find(|record| record.version == then).and_then(words_of);
+    then.is_some() && then == words_of(newest)
 }
 
 /// Whether the yes of this caller could count for the plan of this job.
@@ -458,8 +467,9 @@ impl<S: Store> Team<S> {
             let Some(now) = self.plan_now(&job, around).await? else { return Err(no_plan(&job.key)) };
             let page = Dependency::new(now.page.key.clone(), ask.saw);
             let approved = job.task.plan.as_ref().and_then(|plan| plan.approved.as_ref());
-            // The same yes again.
-            if approved.is_some_and(|yes| yes.page == page) {
+            // The same yes again, also to a later version that says the same.
+            let is_known = now.is_approved && now.read.stops.is_empty() && now.page.version == ask.saw;
+            if is_known || approved.is_some_and(|yes| yes.page == page) {
                 return self.job_now(who, &job.key, around).await;
             }
             not_over(&job.key, &job.task)?;
@@ -877,7 +887,6 @@ impl<S: Store> Team<S> {
         let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
         let answers = task.plan.as_ref().map(|plan| plan.answers.as_slice()).unwrap_or_default();
         let plan = plan.map(|plan| {
-            let is_approved = approved.as_ref().is_some_and(|yes| yes.page.version == plan.page.version);
             let unsure = |all: &[PlanDoubt]| -> Vec<UnsureStep> {
                 let one = |one: &PlanDoubt| UnsureStep {
                     step: one.step.map_or(0, |step| step + 1),
@@ -909,7 +918,7 @@ impl<S: Store> Team<S> {
                 agents: plan.agents.clone(),
                 unsure: unsure(&plan.read.unsure),
                 stops: unsure(&plan.read.stops),
-                may_start: may_say_yes && !is_approved && plan.read.stops.is_empty(),
+                may_start: may_say_yes && !plan.is_approved && plan.read.stops.is_empty(),
             }
         });
         let page = task.own_page.as_ref().and_then(|own| Some(at(own, index.newest(own)?)));
@@ -944,11 +953,15 @@ impl<S: Store> Team<S> {
         };
         let Some((job, part)) = found else { return Ok(None) };
         let (_, task) = self.read_task(&job).await?;
-        let index = self.index();
         let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
-        let plan = task.plan.as_ref().and_then(|plan| plan.page.as_ref());
-        let newest = plan.and_then(|plan| index.newest(plan));
-        let is_new = newest.is_some_and(|now| approved.as_ref().is_none_or(|yes| yes.page.version != now));
+        let versions = match task.plan.as_ref().and_then(|plan| plan.page.as_ref()) {
+            Some(plan) => self.history(std::slice::from_ref(plan)).await?.concat(),
+            None => Vec::new(),
+        };
+        let stays = |page: &Record| !Artifact::is_trashed(&page.fact) && Artifact::asks(&page.fact).is_none();
+        let is_new = versions.last().is_some_and(stays)
+            && !approved.as_ref().is_some_and(|yes| still_says(&versions, yes.page.version));
+        let index = self.index();
         Ok(Some(PageOfJob {
             title: task.title.clone(),
             part,
@@ -1027,6 +1040,18 @@ impl<S: Store> Team<S> {
             ..PlanRead::default()
         });
 
+        // A yes to the plan is none to the trash, and what lies there starts nothing.
+        let away = if Artifact::is_trashed(&page.fact) {
+            Some("the plan is in the trash: bring it back first")
+        } else if Artifact::asks(&page.fact).is_some() {
+            Some(
+                "somebody asks whether the plan may go to the trash: answer that first, in Today or on its page",
+            )
+        } else {
+            None
+        };
+        now.stops.extend(away.map(|why| PlanDoubt { step: None, why: why.into() }));
+
         let mut olds = Vec::new();
         if let Some(yes) = &plan.approved {
             let found = self.newest(yes.tasks.values().cloned().collect()).await?;
@@ -1043,7 +1068,8 @@ impl<S: Store> Team<S> {
         }
         let same = same_steps(&now.steps, &olds.iter().map(Old::as_step).collect::<Vec<_>>());
         let names = names(&now, &same, &olds);
-        let is_approved = plan.approved.as_ref().is_some_and(|yes| yes.page.version == page.version);
+        // A no to the trash writes the same words again.
+        let is_approved = plan.approved.as_ref().is_some_and(|yes| still_says(&versions, yes.page.version));
         let will = same.iter().enumerate().map(|(at, old)| {
             let Some(old) = old.map(|old| &olds[old]) else { return PlanWill::Begin };
             match &old.task.state {
@@ -1067,7 +1093,7 @@ impl<S: Store> Team<S> {
             }
         }
         let seal = seal(&page, &now, &agents);
-        Ok(Some(PlanNow { page, before, read: now, names, same, will, olds, agents, seal }))
+        Ok(Some(PlanNow { page, before, read: now, names, same, will, olds, agents, seal, is_approved }))
     }
 
     /// Those of these agents that a yes lets in, each with its newest handbook, and why others stay out.

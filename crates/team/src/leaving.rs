@@ -77,8 +77,8 @@ fn unmoved(key: &Key, versions: &[Record]) -> Expected {
 
 impl<S: Store> Team<S> {
     /// Finds out which of these pages someone may only ask about: an agent, and a person who may not approve, for the
-    /// trash of what has a yes, and an agent for what a person put there. Everything else goes as it came, but without a
-    /// question that someone wrote by hand.
+    /// trash of what has a yes, and an agent for the page of open work and for what a person put there. Everything else
+    /// goes as it came, but without a question that someone wrote by hand.
     pub(crate) async fn ask_first(
         &self,
         who: &Who,
@@ -124,7 +124,12 @@ impl<S: Store> Team<S> {
                     Expected { key: both[0].clone(), version: Some(now.version) },
                     unmoved(&both[1], decisions),
                 ]);
-                if let Some(page) = asking(agent, versions, decisions, page, value, key)? {
+                // The yes to a page of work stands in its task, because a person handed it over.
+                let is_order = agent && is_trashed(value) && {
+                    self.refresh().await?;
+                    self.index().is_order(at)
+                };
+                if let Some(page) = asking(agent, is_order, versions, decisions, page, value, key)? {
                     let instead = Instead { value: page.to_value(), before: Some(now.fact.clone()) };
                     first.instead.insert(key.clone(), instead);
                     continue;
@@ -202,7 +207,8 @@ impl<S: Store> Team<S> {
         };
         let as_before = |trashed| before.map_or_else(|| turned(trashed), |at| versions[at].fact.clone());
         let (mut fact, says_yes, words) = match (asks, is_yes) {
-            (Asks::Trash, true) => (turned(true), true, ""),
+            // The page of open work stays without a yes to its words, also if it comes back.
+            (Asks::Trash, true) => (turned(true), was_approved, ""),
             (Asks::Trash, false) => {
                 let (fact, is_approved) = match before {
                     Some(at) => {
@@ -261,6 +267,7 @@ impl<S: Store> Team<S> {
 /// The page with the question that this write amounts to, or nothing if it may go as it is.
 fn asking(
     agent: bool,
+    is_order: bool,
     versions: &[Record],
     decisions: &[Record],
     page: Artifact,
@@ -270,7 +277,7 @@ fn asking(
     if !page.trashed {
         let has_a_yes =
             matches!(approval(&artifacts(versions), decisions, by_a_person), Approval::Version(_));
-        return Ok(has_a_yes.then_some(Artifact { asks: Some(Asks::Trash), ..page }));
+        return Ok((has_a_yes || is_order).then_some(Artifact { asks: Some(Asks::Trash), ..page }));
     }
     // Whoever wrote the first version of those in the trash put it there.
     let put = versions.iter().rev().take_while(|one| Artifact::is_trashed(&one.fact)).last();
