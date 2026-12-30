@@ -78,7 +78,7 @@ impl<S: Store> Team<S> {
         }
         let mut files = newest.and_then(|record| folder_of(&record.fact.value)).unwrap_or_default();
         if let Some(record) = newest
-            && self.says_the_same(who, record, &files, ask).await?
+            && self.is_the_same_view(who, record, &files, ask).await?
         {
             self.also_asked(who, record, &asked).await?;
             return Ok(SavedView { view: key.clone(), version: record.version });
@@ -377,7 +377,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Whether whoever hands this in changed nothing. The file can have the names that properties got since.
-    async fn says_the_same(
+    async fn is_the_same_view(
         &self,
         who: &Who,
         record: &Record,
