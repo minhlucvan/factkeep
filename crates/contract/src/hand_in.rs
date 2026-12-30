@@ -46,7 +46,25 @@ impl HandIn {
     /// Why this cannot be kept, or nothing. Whoever writes refuses it.
     #[must_use]
     pub fn problem(&self) -> Option<String> {
-        None
+        let is_line = !self.title.trim().is_empty()
+            && self.title.chars().count() <= Self::MOST_TITLE
+            && !self.title.chars().any(char::is_control);
+        if !is_line {
+            return Some(format!("say in one line of at most {} letters what it is for", Self::MOST_TITLE));
+        }
+        if self.parts.is_empty() {
+            return Some("nothing is different, so there is nothing to hand in".into());
+        }
+        if self.parts.len() > Self::MOST_PARTS {
+            let most = Self::MOST_PARTS;
+            return Some(format!("a hand-in has at most {most} parts, and this has {}", self.parts.len()));
+        }
+        let twice = self
+            .parts
+            .iter()
+            .enumerate()
+            .find(|(at, one)| self.parts[..*at].iter().any(|other| other.key == one.key));
+        twice.map(|(_, one)| format!("`{}` is in it twice: write each address once", one.key))
     }
 
     /// The one that a fact holds, if its value has the mark.

@@ -522,8 +522,60 @@ impl SpaceNow {
         here: &SpaceText,
         new_id: impl FnMut() -> String,
     ) -> Result<Vec<HandedPart>, Vec<SpaceProblem>> {
-        let _ = (got, here, new_id);
-        Ok(Vec::new())
+        let (joined, kinds, wrong) = self.looked_at(got, here);
+        if !wrong.is_empty() {
+            return Err(wrong);
+        }
+        self.parts(&joined.files, &kinds, new_id).map_err(|problem| vec![problem])
+    }
+
+    fn parts(
+        &self,
+        files: &SpaceText,
+        kinds: &BTreeSet<Key>,
+        new_id: impl FnMut() -> String,
+    ) -> Result<Vec<HandedPart>, SpaceProblem> {
+        let Asked { read, titles, whole, .. } = self.asked(files, kinds, new_id)?;
+        let called = |key: &Key| titles.get(key).cloned().unwrap_or_else(|| self.called(key));
+        // All that the reader sees fits. What does not fit now is about something else, and that is all they hear.
+        let hidden = |problem: factkeep_core::FileProblem| {
+            let problem = told(problem);
+            if self.closed.is_empty() {
+                return problem;
+            }
+            let why = "this does not fit something that is closed to you: ask a person who can see it";
+            SpaceProblem::new(problem.file, None, why)
+        };
+        let whole = checked_kinds(whole, &read, &self.stored, called).map_err(hidden)?;
+        let nothing = KindNow::default();
+        let mut parts = Vec::new();
+        for (key, has) in whole {
+            let stood = self.kinds.get(&key).unwrap_or(&nothing);
+            let title = called(&key);
+            let text = |name: &str| files.get(&path(&key, name)).cloned();
+            let is_first = stood.saw.about.is_none();
+            let about = text(ABOUT).or_else(|| is_first.then(|| standard_text(&key)).flatten());
+            let [page, begins] = &stood.pages;
+            if about != stood.about || title != stood.title || is_first {
+                let now = with_text(page.as_ref(), &title, about);
+                parts.push(HandedPart { key: key.clone(), saw: stood.saw.about, now: now.to_value() });
+            }
+            let first = text(BEGINS).filter(|now| Some(now) != stood.begins.as_ref());
+            let first = first.filter(|now| !now.is_empty() || begins.is_some());
+            if let Some((at, first)) = beginning_of(&key).zip(first) {
+                let now = with_text(begins.as_ref(), &title, Some(first));
+                parts.push(HandedPart { key: at, saw: stood.saw.begins, now: now.to_value() });
+            }
+            if self.stored.get(&key) != Some(&has) {
+                let page = Artifact {
+                    body: Body::Json(serde_json::json!(has)),
+                    ..text_page(&format!("The views of {key}"), String::new())
+                };
+                let at = views_of(Some(&key));
+                parts.push(HandedPart { key: at, saw: stood.saw.has, now: page.to_value() });
+            }
+        }
+        Ok(parts)
     }
 }
 

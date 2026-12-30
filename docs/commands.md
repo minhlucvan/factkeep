@@ -67,6 +67,7 @@ END
 | `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
+| `factkeep space` | Writes the kinds of a space with their rules into a folder, and says what that folder would change. See [space](#space) | only the folder |
 | `factkeep inbox` and [others](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -439,6 +440,17 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | `--dry-run` | The same as `status` |
 
 `sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.
+
+### space
+
+`factkeep space` writes how a space is built into a folder: each kind with what its pages have, its rules and its texts. An agent or a person changes the files, and asks what that would do. Nothing in the space changes.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep space get FOLDER` | Writes the files, or brings them up to date. What you changed there stays, also your comments. If the space changed the same lines, both stand in the file between marks, and the command ends with 1 |
+| `factkeep space check FOLDER` | Says in plain words what the folder would change. If something is wrong it names the file and the line, and ends with 1 |
+
+Without a folder, it is the one where you are. The first time it must be new or empty, and it cannot lie inside a vault. A file that you delete changes nothing in the space.
 
 ## Work in a team
 

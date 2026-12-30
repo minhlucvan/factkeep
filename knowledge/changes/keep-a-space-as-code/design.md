@@ -58,7 +58,8 @@ What a person reads in Today, and never as lines of a file:
 
 ## Decisions
 
-- **Suggestions, not writes.** `hand-in` stores all versions in one commit as one hand-in. Nothing counts before the yes. A yes is for exactly this commit.
+- **Suggestions, not writes.** What a kind has counts as soon as it stands there, so a hand-in does not write it. It is one fact of its own, below `sys/hand-ins/`, with everything that it would write and the version that each part was made from. A yes is for exactly one version of this fact. It writes all parts in one commit, together with the yes for each rule and each check that is new or another one.
+- **The server works out what is handed in.** The folder sends its files and how they were got. A program that sees only a part could not put back what is closed to it, and must not see it in the answer. So nobody reads the fact below `sys/hand-ins/` as it is: a reader gets the differences, as far as they may read them.
 - **Based on versions.** The folder knows from which versions it was got. If something was changed since then, `check` puts both together where different lines changed, and else asks the agent to look. Nothing is lost.
 - **What gives power is named one by one.** A rule, a mandate or a script that decides stands on its own line with "Look closely". A mandate is never given by the one yes: it keeps its own question, as today.
 - **`try` is a store in the memory of the program that runs it,** filled with what the agent may read. It sends nothing, starts no agent and makes no task.
