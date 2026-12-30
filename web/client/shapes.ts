@@ -403,7 +403,7 @@ export type FileLook = {
   not_compared?: "new" | "other_kind" | "old_unopened";
 };
 /** `GET /v1/page/look` */
-export type FileLooked = { key: string; version: number; since?: number; file: FileLook };
+export type FileLooked = { id: Id; key: string; version: number; since?: number; file: FileLook };
 
 /** `POST /v1/do/key.add`: a key for a person. `secret` stands only here. */
 export type KeyMade = { secret: string };

@@ -104,8 +104,8 @@ export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ 
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string, since?: number | null): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path, ...(since && { since: String(since) }) })}`;
 /** A part of a file for Excel, Word or PowerPoint, in words. */
-export const lookedAt = (key: string, version: number, { path, since, sheet, from }: { path?: string | undefined; since?: number | null | undefined; sheet?: string | undefined; from?: number }): string =>
-  `/v1/page/look?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }), ...(path !== undefined && { path }), ...(sheet !== undefined && { sheet }), ...(from && { from: String(from) }) })}`;
+export const lookedAt = (key: string, version: number, { path, since, sheet, from, at }: { path?: string | undefined; since?: number | null | undefined; sheet?: string | undefined; from?: number; at?: string | undefined }): string =>
+  `/v1/page/look?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }), ...(path !== undefined && { path }), ...(sheet !== undefined && { sheet }), ...(from && { from: String(from) }), ...(at !== undefined && { at }) })}`;
 
 /** The steps of a page, by where it stands or by what it is. */
 export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;

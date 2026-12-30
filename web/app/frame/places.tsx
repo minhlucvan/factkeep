@@ -16,7 +16,11 @@ import { WaitsAtSide } from "./waiting.tsx";
 type Listed = Answer["places"][number];
 
 /** What is no text, such as a table or an image, has a page of its own. So has a mandate, which is a folder. */
-export const addressOf = (key: string, page: { opens: boolean } | null): string => (!page || page.opens ? `/pages/${key}` : isMandate(key) ? mandateAddress(key) : `/w/${key}`);
+export function addressOf(key: string, page: { opens: boolean; /** Where in its file something was found. */ place?: { path?: string; at: string } } | null): string {
+  if (!page || page.opens) return `/pages/${key}`;
+  if (isMandate(key)) return mandateAddress(key);
+  return page.place ? `/w/${key}?${new URLSearchParams(page.place)}` : `/w/${key}`;
+}
 
 /** The pages that hold for everybody. */
 const COMPANY = "handbook";

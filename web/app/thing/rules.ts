@@ -2,14 +2,18 @@ import type { Block, Reviewed, Role } from "../../client/shapes.ts";
 import { isFolder, ownThing } from "../journal/index.tsx";
 import { isMandate, large, lastPart, many, nameOf, placeName, sentence } from "../words.ts";
 
+/** A place in a file, as a search says it. The path is there if the page is a folder. */
+export type Aim = { at: string; path?: string };
+
 /** What an address asks for: a version, since which one it is compared, whether both stand beside each other, and whether
  * all that is stored is wanted. */
-export type Asked = { version?: number; since?: number; isBeside: boolean; isStored: boolean };
+export type Asked = { version?: number; since?: number; isBeside: boolean; isStored: boolean; aim?: Aim };
 
 export function askedOf(query: URLSearchParams): Asked {
   const number = (name: string) => (/^[1-9]\d{0,8}$/.test(query.get(name) ?? "") ? Number(query.get(name)) : undefined);
   const [version, since] = [number("v"), number("since")];
-  return { ...(version && { version }), ...(since && { since }), isBeside: since !== undefined && query.get("side") === "1", isStored: query.get("stored") === "1" };
+  const [at, path] = [query.get("at"), query.get("path")];
+  return { ...(at && { aim: { at, ...(path && { path }) } }), ...(version && { version }), ...(since && { since }), isBeside: since !== undefined && query.get("side") === "1", isStored: query.get("stored") === "1" };
 }
 
 export const isHandbook = (key: string): boolean => /^agents\/[^/]+$/.test(key);

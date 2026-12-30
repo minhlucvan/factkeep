@@ -119,3 +119,8 @@
 .file-shown .in-text p {
   margin: 0;
 }
+/* Where a search leads. */
+.file-shown [aria-current="location"] {
+  box-shadow: 0 0 0 3px var(--yellow);
+  background: var(--yellow);
+}

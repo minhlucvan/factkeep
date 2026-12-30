@@ -14,7 +14,7 @@ fn find(office: &Office, key: &str, words: &str) -> Value {
 }
 
 /// Asks until every file was read. A page never waits for that, and the answer says so.
-fn find_all(office: &Office, key: &str, words: &str) -> Value {
+pub fn find_all(office: &Office, key: &str, words: &str) -> Value {
     let started = Instant::now();
     loop {
         let told = find(office, key, words);

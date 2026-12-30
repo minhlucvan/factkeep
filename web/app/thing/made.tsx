@@ -90,16 +90,16 @@ export function shownBy({ name, media }: Pick<FileInfo, "name" | "media">): "pdf
 }
 
 /** What stands in a PDF or in a file of Office. */
-export function Inside({ at, by, since, title, onRead }: Own & { by: "pdf" | "office"; since?: number | null | undefined; title: string }) {
+export function Inside({ at, by, since, aim, title, onRead }: Own & { by: "pdf" | "office"; since?: number | null | undefined; aim?: string | undefined; title: string }) {
   const { part: pdf, why: whyNoPdf } = usePdf(by === "pdf");
   const { part: office, why: whyNoOffice } = useOffice(by === "office");
   if (by === "pdf" && pdf) return <pdf.Pdf at={at} title={title} onRead={onRead} />;
-  if (by === "office" && office) return <office.Office at={at} since={since} onRead={onRead} />;
+  if (by === "office" && office) return <office.Office at={at} since={since} aim={aim} onRead={onRead} />;
   return whyNoPdf || whyNoOffice ? <p role="alert">This part of the app did not come. Load the page again.</p> : <p className="soft">Opening…</p>;
 }
 
 /** Any other file is named, and a person takes it to their computer to look at it. */
-export function MadeFile({ at, file: { name, media, size, show }, since, title, onRead }: Own & { file: FileInfo; since?: number | null | undefined; title: string }) {
+export function MadeFile({ at, file: { name, media, size, show }, since, aim, title, onRead }: Own & { file: FileInfo; since?: number | null | undefined; aim?: string | undefined; title: string }) {
   const by = shownBy({ name, media });
   const isShown = by !== undefined || show === "frame" || show === "image";
   const kind = kindOf(media === "application/octet-stream" ? name : media);
@@ -110,7 +110,7 @@ export function MadeFile({ at, file: { name, media, size, show }, since, title, 
   return (
     <>
       <About at={at} name={name} kind={kind} size={size} />
-      {by && <Inside at={at} by={by} since={since} title={title} onRead={onRead} />}
+      {by && <Inside at={at} by={by} since={since} aim={aim} title={title} onRead={onRead} />}
       {show === "frame" && <MadePage at={at} onRead={onRead} />}
       {show === "image" && <Picture at={at} title={title} onRead={onRead} />}
     </>

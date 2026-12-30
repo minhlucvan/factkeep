@@ -76,6 +76,15 @@ test("a text shows its headings, words and tables in order", () => {
   expect(html.indexOf("</table>")).toBeLessThan(html.indexOf("Done."));
 });
 
+test("a search leads to one cell or one paragraph", () => {
+  const cells = [cell("A1", 1, 1), cell("B7", 7, 2, { shows: "443" })];
+  expect(renderToStaticMarkup(<Grid sheet="May" cells={cells} aim="B7" />)).toMatch(/<b>B7<\/b>.*aria-selected="true"[^>]*><bdi>443/);
+  expect(renderToStaticMarkup(<Grid sheet="May" cells={cells} aim="Z9" />)).not.toContain('aria-selected="true"');
+  const html = renderToStaticMarkup(<Simple paragraphs={[words("paragraph 1", "a", { change: "gone", was: "b" }), words("paragraph 1", "Milk"), words("paragraph 2", "Tea")]} aim="paragraph 1" />);
+  expect(html.match(/aria-current/g)).toHaveLength(1);
+  expect(html).toMatch(/aria-current="location"><bdi>Milk/);
+});
+
 test("slides come one after the other, and what is only for the speaker says so", () => {
   const html = renderToStaticMarkup(<Simple slides={[{ number: 1, title: "Milk plan" }, { number: 2, hidden: true }]} paragraphs={[words("slide 1, paragraph 1", "Milk plan", { area: "slide", slide: 1 }), words("slide 1, notes 1", "Speak slowly", { area: "slide_notes", slide: 1 }), words("slide 2, paragraph 1", "40 boxes", { area: "slide", slide: 2 })]} />);
   for (const said of ["Slide 1", "Notes for the speaker", "Speak slowly", "Slide 2, hidden", "40 boxes"]) expect(html).toContain(said);

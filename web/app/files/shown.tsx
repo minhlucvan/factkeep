@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, use, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
@@ -9,11 +9,15 @@ import { piecesOf, type InCell } from "./says.ts";
 const spotOf = ({ row, column }: Spot): string => `${row}.${column}`;
 
 /** One sheet, as far as it is here. The arrows go from cell to cell, and the line above says all that is known of one. */
-export function Grid({ sheet, cells }: { sheet: string; cells: readonly LookedCell[] }) {
+export function Grid({ sheet, cells, aim }: { sheet: string; cells: readonly LookedCell[]; /** The address of the cell to begin at. */ aim?: string | undefined }) {
   const id = useId();
   const table = useRef<HTMLTableElement>(null);
-  const [spot, setSpot] = useState<Spot>();
+  const [spot, setSpot] = useState<Spot | undefined>(() => cells.find(({ at }) => at === aim));
   const { rows, columns, at } = useMemo(() => ({ rows: linesOf(cells.map(({ row }) => row)), columns: linesOf(cells.map(({ column }) => column)), at: new Map(cells.map((cell) => [spotOf(cell), cell])) }), [cells]);
+  const start = useRef(spot);
+  useEffect(() => {
+    if (start.current) document.getElementById(`${id}${spotOf(start.current)}`)?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [id]);
   if (!cells.length) return <p className="soft">This sheet is empty.</p>;
   const idOf = (spot: Spot) => `${id}${spotOf(spot)}`;
   const go = (to: Spot) => {
@@ -105,7 +109,16 @@ function InSheet({ cell }: { cell: LookedCell }) {
 const LABEL: Partial<Record<LookedParagraph["area"], string>> = { header: "Above each page", footer: "Below each page", footnotes: "Notes at the foot", endnotes: "Notes at the end", slide_notes: "Notes for the speaker" };
 
 /** A text or the slides in words, in their order. With `isPart` the rest is not here yet. */
-export function Simple({ paragraphs, slides = [], isPart = false }: { paragraphs: readonly LookedParagraph[]; slides?: NonNullable<FileLook["slides"]>; isPart?: boolean }) {
+export function Simple({ paragraphs, slides = [], isPart = false, aim }: { paragraphs: readonly LookedParagraph[]; slides?: NonNullable<FileLook["slides"]>; isPart?: boolean; /** The place to begin at. */ aim?: string | undefined }) {
+  return (
+    <AimContext value={paragraphs.find(({ at, change }) => at === aim && change !== "gone")}>
+      <Drawn paragraphs={paragraphs} slides={slides} isPart={isPart} />
+    </AimContext>
+  );
+}
+const AimContext = createContext<LookedParagraph | undefined>(undefined);
+
+function Drawn({ paragraphs, slides, isPart }: { paragraphs: readonly LookedParagraph[]; slides: NonNullable<FileLook["slides"]>; isPart: boolean }) {
   const parts: { slide?: number | undefined; area: LookedParagraph["area"]; all: LookedParagraph[] }[] = [];
   for (const one of paragraphs) {
     const last = parts.at(-1);
@@ -152,7 +165,16 @@ function Paragraph({ one }: { one: LookedParagraph }) {
   );
 }
 
-function WordsOf({ one: { shows, was, change, cut } }: { one: LookedParagraph }): ReactNode {
+function WordsOf({ one }: { one: LookedParagraph }): ReactNode {
+  const isAim = use(AimContext) === one;
+  const here = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (isAim) here.current?.scrollIntoView({ block: "center" });
+  }, [isAim]);
+  return isAim ? <span ref={here} aria-current="location"><Marked one={one} /></span> : <Marked one={one} />;
+}
+
+function Marked({ one: { shows, was, change, cut } }: { one: LookedParagraph }): ReactNode {
   const more = cut && "…";
   if (!change || change === "follows") return <><bdi>{shows}</bdi>{more}</>;
   return (

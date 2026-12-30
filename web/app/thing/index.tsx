@@ -23,7 +23,7 @@ import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
 import { About, Inside, kindOf, MadeFile, MadePage, Picture, shownBy } from "./made.tsx";
 import { MayDo } from "./may.tsx";
-import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Asked, type FileAt } from "./rules.ts";
+import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Aim, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
 export { filesOf, MadeFile, MadePage, withoutTitle };
@@ -170,11 +170,11 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
         <TipWords tip={tip} {...(since !== null && older && { older })} />
       </>
     ) : kind === "folder" && files.all.length ? (
-      <Files review={review} since={since} all={files} onRead={(path) => setRead((now) => new Set([...now, path]))} />
+      <Files review={review} since={since} all={files} aim={asked.aim} onRead={(path) => setRead((now) => new Set([...now, path]))} />
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
-        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={withoutTitle(review)} isWhole />}
       </>
     );
@@ -194,12 +194,12 @@ const isInHeading = (review: Reviewed): boolean => {
 /** So many files stand open. Each of the others opens with a press. */
 export const OPEN = 2;
 
-export function Files({ review: { key, version }, since, all: { all, gone }, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; onRead: (path: string) => void }) {
+export function Files({ review: { key, version }, since, all: { all, gone }, aim, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; aim?: Aim | undefined; onRead: (path: string) => void }) {
   return (
     <>
       {all.map((file, at) => (
         <Fragment key={file.path}>
-          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} since={since} isFirst={at < OPEN} onRead={onRead} />
+          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} since={since} isFirst={at < OPEN} aim={aim?.path === file.path ? aim.at : undefined} onRead={onRead} />
           {/* First the words by which it works, then what it may do. */}
           {at === 0 && isHandbook(key) && <MayDo review={{ key, version }} files={all} />}
         </Fragment>
@@ -216,8 +216,12 @@ export function Files({ review: { key, version }, since, all: { all, gone }, onR
   );
 }
 
-function OneFile({ at, file: { path, change }, question, since, isFirst, onRead }: { at: { name: string; version: number; path: string }; file: FileAt; question: string; since: number | null; isFirst: boolean; onRead: (path: string) => void }) {
-  const [isOpen, setOpen] = useState(isFirst);
+function OneFile({ at, file: { path, change }, question, since, isFirst, aim, onRead }: { at: { name: string; version: number; path: string }; file: FileAt; question: string; since: number | null; isFirst: boolean; /** Where in this file a search leads. */ aim: string | undefined; onRead: (path: string) => void }) {
+  const [isOpen, setOpen] = useState(isFirst || aim !== undefined);
+  const all = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (aim !== undefined) all.current?.scrollIntoView();
+  }, [aim]);
   const by = shownBy({ name: path, media: "application/octet-stream" });
   const { value, why } = useAnswer<TextFile>(isOpen ? question : null);
   useEffect(() => {
@@ -226,7 +230,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, onRead 
     // It is told once, and `onRead` is a new one with each drawing.
   }, [value, path]);
   return (
-    <details open={isOpen} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details ref={all} open={isOpen} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         <bdi>{path}</bdi>
         {change && <span className="soft">, {change === "new" ? "new" : "changed"}</span>}
@@ -234,7 +238,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, onRead 
       {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
         <>
           <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} kind={kindOf(path)} size={value.size} />
-          <Inside at={at} by={by} since={since} title={path} onRead={() => onRead(path)} />
+          <Inside at={at} by={by} since={since} aim={aim} title={path} onRead={() => onRead(path)} />
         </>
       ) : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
     </details>
