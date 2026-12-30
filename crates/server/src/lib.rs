@@ -60,6 +60,7 @@ mod trash;
 mod trust;
 mod values;
 mod web;
+mod window;
 mod work;
 mod workspace;
 

@@ -146,6 +146,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
 - [[changes/plan-before-the-work/proposal|plan-before-the-work]]
+- [[changes/open-in-a-window/proposal|open-in-a-window]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
 - [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]
 - [[changes/run-another-harness/proposal|run-another-harness]]

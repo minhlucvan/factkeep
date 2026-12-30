@@ -1,6 +1,10 @@
 // The code of the link stands behind `#`. A browser sends that to no server, so the code is in no log on the way.
 const code = document.querySelector("[name=code]");
-if (location.hash.length > 1) code.value = location.hash.slice(1);
+const [given, called] = location.hash.slice(1).split("&space=");
+if (given) code.value = given;
+// The desktop app names the folder that a person chose. It is only a beginning, and they can write another name.
+const space = document.querySelector("[name=space]");
+if (called && !space.value) space.value = decodeURIComponent(called).slice(0, 60);
 if (!code.value) {
   const wrong = document.createElement("p");
   wrong.setAttribute("role", "alert");

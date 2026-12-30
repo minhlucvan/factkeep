@@ -56,7 +56,7 @@ Never compare numbers from two computers or two days. Build the old commit again
 
 ## Files
 
-`cheap.py` says what one small request costs the server. `moved.py` asks what moves cost: two spaces with the same pages at the same addresses, and in one of them 1,000 came there by a move. `waits.py` shows where the time of a person goes among busy agents. `routes.py` alone knows the addresses of the server. `results/` holds each result as one file, without the name of the computer or a path. The command refuses a place that Git ignores.
+`cheap.py` says what one small request costs the server. `moved.py` asks what moves cost: two spaces with the same pages at the same addresses, and in one of them 1,000 came there by a move. `waits.py` shows where the time of a person goes among busy agents. `window.py` measures what a person waits for in Safari's engine, in Chrome and in the packed app for macOS, from the click until the page is there; its first lines say how to start it. `routes.py` alone knows the addresses of the server. `results/` holds each result as one file, without the name of the computer or a path. The command refuses a place that Git ignores.
 
 ## Results
 

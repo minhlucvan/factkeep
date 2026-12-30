@@ -6,6 +6,7 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
+import { asksAhead } from "./ahead.ts";
 import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
 import { capsOf } from "./key-names.ts";
 import { keys, useCommands } from "./keys.ts";
@@ -166,6 +167,7 @@ function Inside({ space }: { space: Space }) {
   }, [tabs]);
 
   useEffect(() => asksToLeave(space), [space]);
+  useEffect(() => asksAhead(space, going.place.before), [space, going.place.before]);
   useEffect(() => hearCopies(), []);
   useEffect(() => catchesFiles((says) => setSaid({ says })), []);
 

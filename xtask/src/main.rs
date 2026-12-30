@@ -3,6 +3,7 @@
 mod app;
 mod boundaries;
 mod checks;
+mod desktop;
 mod links;
 mod notes;
 mod routes;
@@ -95,6 +96,7 @@ fn verify(root: &Path) -> Result<(), String> {
     run_checks(root)?;
     app::compare(root)?;
     step(root, "tests", "cargo", &["test", "--quiet", "--workspace", "--locked"])?;
+    let left = desktop::verify(root)?;
     let openspec = root.join("node_modules/.bin/openspec");
     if !openspec.exists() {
         return Err(
@@ -103,6 +105,10 @@ fn verify(root: &Path) -> Result<(), String> {
     }
     let openspec = openspec.to_string_lossy();
     step(root, "specs", &openspec, &["validate", "--all", "--strict", "--no-interactive"])?;
+    println!("not run: the walks of the packed desktop app, see desktop/tests/packed.rs");
+    if let Some(why) = left {
+        println!("not run: the lint and the tests of desktop/, because {why}");
+    }
     println!("verify passed");
     Ok(())
 }

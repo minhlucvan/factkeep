@@ -1,7 +1,8 @@
 //! The folder of a server: its workspaces, its keys, and the lock that keeps a second server out.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Seek, Write};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use factkeep_team::shapes::Role;
 
 use crate::keys::{KeyLine, Keys, random};
 use crate::seed;
+use crate::window;
 use crate::workspace::Workspace;
 
 const KEYS: &str = "keys.db";
@@ -28,7 +30,20 @@ pub struct Folder {
 }
 
 /// While this lives, no other server can use the folder. It ends with the program, however that ends.
-pub(crate) struct Lock(#[expect(dead_code, reason = "holding the open file is all it does")] File);
+pub(crate) struct Lock(File);
+
+impl Lock {
+    /// Writes down which program holds it and where that listens, so that the desktop app finds a server that runs
+    /// already. It is true only as long as the lock is held, and after a server from before 0.4 it may be an older one.
+    /// Only the owner of the folder can read it, also if somebody opened the folder to others.
+    pub(crate) fn tell(&mut self, address: SocketAddr) -> std::io::Result<()> {
+        #[cfg(unix)]
+        self.0.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+        self.0.set_len(0)?;
+        self.0.rewind()?;
+        writeln!(self.0, "{} {address}", std::process::id())
+    }
+}
 
 impl Folder {
     /// Makes the folder of a new server. Only you can read it.
@@ -157,6 +172,28 @@ impl Folder {
             )));
         }
         self.keys.add(workspace, name, role, days)
+    }
+
+    /// A code that signs a window on this computer in once, as the person who made the first space here. It works for
+    /// [`window::LASTS_SECONDS`].
+    pub fn window(&self) -> Result<String, Error> {
+        if self.keys.first_person()?.is_empty() {
+            return Err(Error::Invalid(
+                "nobody made a space here in a browser, or their key ended: make the first one with \
+                 `factkeep server new`"
+                    .into(),
+            ));
+        }
+        window::make(&self.path, (self.clock)())
+    }
+
+    /// The own keys for a window that brings this code. The code is good once.
+    pub(crate) fn window_opens(&self, code: &str) -> Result<Vec<KeyLine>, Error> {
+        if window::spend(&self.path, code, (self.clock)())? {
+            self.keys.first_person()
+        } else {
+            Ok(Vec::new())
+        }
     }
 
     /// Where a workspace is. The name must come from a key or from [`Self::workspaces`], never from a request.

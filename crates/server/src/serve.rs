@@ -64,13 +64,14 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
             options.listen
         )));
     }
-    let _lock = folder.lock()?;
+    let mut lock = folder.lock()?;
     let failed = |error: std::io::Error| Error::Invalid(format!("the server cannot run: {error}"));
     let runtime =
         tokio::runtime::Builder::new_multi_thread().enable_all().max_blocking_threads(THREADS).build();
     let runtime = runtime.map_err(failed)?;
     let listener = runtime.block_on(bind(options.listen))?;
     let address = listener.local_addr().unwrap_or(options.listen);
+    lock.tell(address).map_err(failed)?;
     let code = if options.begin { Some(random()?) } else { None };
     let link = code.as_deref().map(|code| Link::new(code, (folder.clock())())).transpose()?;
     let server = Arc::new(Server {

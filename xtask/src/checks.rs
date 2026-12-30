@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::{Finding, boundaries, links, notes, routes, scenarios, web};
+use crate::{Finding, boundaries, desktop, links, notes, routes, scenarios, web};
 
 /// A rule the repository enforces on itself.
 pub struct Check {
@@ -14,6 +14,12 @@ pub struct Check {
 }
 
 pub const ALL: &[Check] = &[
+    Check {
+        name: "desktop",
+        why: "one setting is enough to let a page of a server act on the computer",
+        blind_spot: "what the shell does by itself. The walks of the packed app try a call from a page",
+        run: desktop::run,
+    },
     Check {
         name: "boundaries",
         why: "one easy import at a time turns clear crates into one tangle",

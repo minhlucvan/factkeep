@@ -19,7 +19,11 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - **The search finds tasks** by their title.
 - `factkeep keys`, and `/keys` on a server, list for agents what one can do in the app with keys, and the address that does the same.
 
+- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. Agents go on when you close the window. You build it yourself, for your own computer. [The desktop app](docs/desktop.md).
+
 ### Changed
+
+- A page is there faster: the app asks for it as soon as the pointer or the keyboard rests on its link.
 
 - **An agent can no longer move a page to where other mandates work,** because there more could count without your yes. It gets a 403 with the names of these mandates. People move pages as before.
 

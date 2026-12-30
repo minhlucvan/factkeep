@@ -61,6 +61,12 @@ pub enum ServerCommand {
         /// A new folder
         to: PathBuf,
     },
+    /// Print a code that signs a window on this computer in, once and within a minute. The desktop app asks for it
+    #[command(after_help = "Example: factkeep server window ./team")]
+    Window {
+        /// The folder of the server
+        folder: PathBuf,
+    },
     /// Make a workspace: the facts, files and tasks of one team
     Workspace {
         #[command(subcommand)]
