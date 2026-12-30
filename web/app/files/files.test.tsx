@@ -80,8 +80,8 @@ const may = (changed: number, more: Partial<FileLook> = {}) => look({ sheets: [{
 
 test("one line says what changed, also in what nobody sees here", () => {
   expect(whatChanged(may(1, { unseen_changes: [] }), 1, true)).toBe("1 change since version 1.");
-  expect(whatChanged(may(2, { unseen_changes: ["1 chart is gone", "colours and formats"] }), 1, true)).toBe("2 changes since version 1. Also different, but not shown here: 1 chart is gone, colours and formats.");
-  expect(whatChanged(may(0, { unseen_changes: ["1 chart"] }), 1, true)).toBe("Different from version 1, but not shown here: 1 chart.");
+  expect(whatChanged(may(2, { unseen_changes: [{ what: "chart", change: "gone", count: 1 }, { what: "formatting", change: "changed" }] }), 1, true)).toBe("2 changes since version 1. Also different, but not shown here: 1 chart is gone, formatting changed.");
+  expect(whatChanged(may(0, { unseen_changes: [{ what: "chart", change: "new", count: 1 }] }), 1, true)).toBe("Different from version 1, but not shown here: 1 chart is new.");
   expect(whatChanged(may(0, { unseen_changes: [] }), 1, true)).toBe("Saved again, without a change that you can see.");
   // Only the title of its page is another one, so nobody saved the file again.
   expect(whatChanged(may(0, { unseen_changes: [] }), 1, false)).toBe("No change since version 1.");
@@ -91,8 +91,18 @@ test("one line says what changed, also in what nobody sees here", () => {
   expect(whatChanged(may(1, { not_compared: "new" }), 1, true)).toBeUndefined();
 });
 
+test("what can do harm or was hidden comes first, and what nobody knows has a name too", () => {
+  const said = (...unseen_changes: NonNullable<FileLook["unseen_changes"]>) => whatChanged(may(0, { unseen_changes }), 1, true)?.replace(/^.*: /, "");
+  expect(said({ what: "formatting", change: "changed" }, { what: "other", change: "changed" }, { what: "hidden", change: "new" }, { what: "link_outside", change: "changed" }, { what: "picture", change: "new", count: 2 }, { what: "macro", change: "new" })).toBe("macros are new, links that lead out changed, something is hidden now, formatting changed, 2 pictures, sounds or films are new, something else in the file.");
+  expect(said({ what: "hidden", change: "gone" }, { what: "hidden", change: "changed" })).toBe("something is no longer hidden, what is hidden changed.");
+  expect(said({ what: "chart", change: "changed", count: 1 }, { what: "tracked_change", change: "gone" }, { what: "comment", change: "new" })).toBe("1 chart changed, tracked changes are gone, comments are new.");
+  // A server that is newer than this page can name a kind that it does not know. Nobody has to hear that twice.
+  expect(said({ what: "hologram" as "chart", change: "new", count: 3 }, { what: "constructor" as "chart", change: "new" }, { what: "other", change: "gone" })).toBe("something else in the file.");
+  expect(said({ what: "macro", change: "moved" as "new" })).toBe("macros changed.");
+});
+
 test("the warning goes only if all that changed is told", () => {
-  for (const file of [may(1, { unseen_changes: [] }), may(0, { unseen_changes: ["1 chart"] }), may(0, { unseen_changes: [] })]) expect(isAllTold(file, 1)).toBe(true);
+  for (const file of [may(1, { unseen_changes: [] }), may(0, { unseen_changes: [{ what: "chart", change: "new", count: 1 }] }), may(0, { unseen_changes: [] })]) expect(isAllTold(file, 1)).toBe(true);
   // Without the list nobody compared what is not shown, whatever has a mark.
   expect(isAllTold(may(1), 1)).toBe(false);
   expect(isAllTold(look({ unseen_changes: [], next: 5000 }), 1)).toBe(false);
