@@ -1,0 +1,1 @@
+import{ki as e}from"./tab-strip-Cg-N2zmR.js";var t=e();function n({children:e,action:n,more:r}){return t.jsxs(`div`,{className:`yellow`,role:`note`,children:[t.jsx(`p`,{children:e}),n,r&&t.jsx(`div`,{className:`more`,children:r})]})}export{n as t};

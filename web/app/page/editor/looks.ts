@@ -24,9 +24,9 @@ const emptyIn = ($at: ResolvedPos): string | undefined => {
 /** What there is to know about each step of a plan. It is drawn beside the text, and nobody can write in it. */
 export type Beside = readonly (readonly string[])[];
 const NOTHING: Doc = { type: "" };
-function noteBeside(notes: readonly string[]): HTMLElement {
+function noteBeside(notes: readonly string[], drawnAs = "beside-step"): HTMLElement {
   const note = document.createElement("p");
-  note.setAttribute("class", "beside-step");
+  note.setAttribute("class", drawnAs);
   note.contentEditable = "false";
   note.textContent = notes.join(" ");
   return note;
@@ -34,9 +34,7 @@ function noteBeside(notes: readonly string[]): HTMLElement {
 
 /** What an agent saw for a box. It is no part of the text, which is the order. */
 function seenBeside({ words, isBad }: { words: string; isBad: boolean }): HTMLElement {
-  const note = noteBeside([words]);
-  note.className = isBad ? "seen bad" : "seen";
-  return note;
+  return noteBeside([words], isBad ? "seen bad" : "seen");
 }
 
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */

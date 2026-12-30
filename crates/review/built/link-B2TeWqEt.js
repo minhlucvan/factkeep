@@ -1,0 +1,1 @@
+import{Gn as e,Tr as t,ki as n,ui as r}from"./tab-strip-Cg-N2zmR.js";var i=n(),a=({at:n})=>i.jsx(`time`,{dateTime:n,title:t(Date.parse(n)),children:e(Date.parse(n),Date.now())});function o({to:e,children:t}){let{href:n,onOpen:a}=r().link(e);return i.jsx(`a`,{href:n,onClick:e=>a(e),children:t})}export{a as n,o as t};
