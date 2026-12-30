@@ -449,7 +449,8 @@ fn a_result_is_one_press_away_from_its_work() {
 
     let result = link("[aria-label=\"Work\"]");
     tab.go(&format!("/pages/{own}"), &result);
-    assert_eq!(tab.run("document.querySelector('#doc').innerText"), order, "the order is as it was");
+    // The rows can stand there a moment before the text. The order is as it was.
+    tab.until(&format!("document.querySelector('#doc').innerText === {order}"));
     tab.run(&format!("{result}.click()"));
     tab.until(&format!("location.pathname === '/pages/{own}/letter' && document.querySelector('#main').innerText.includes('Dear customers')"));
     tab.ends_clean();
