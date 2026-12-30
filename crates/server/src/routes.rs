@@ -165,6 +165,8 @@ pub(crate) struct Me {
     version: &'static str,
     /// The number of the protocol that it speaks.
     protocol: u32,
+    /// The most bytes that one file may have. A larger one is refused with `too_large`.
+    largest_file: u64,
 }
 
 pub(crate) async fn me(
@@ -173,6 +175,7 @@ pub(crate) async fn me(
 ) -> Answered<Me> {
     let (key, instance) = (caller.key, caller.who.instance);
     let space = key.workspace.clone();
+    let largest_file = server.most_file;
     let title = server.blocking(move |server| Ok(server.folder.keys().title(&space)?)).await?;
     Ok(Json(Me {
         workspace: key.workspace,
@@ -186,6 +189,7 @@ pub(crate) async fn me(
         instance,
         version: env!("CARGO_PKG_VERSION"),
         protocol: PROTOCOL,
+        largest_file,
     }))
 }
 

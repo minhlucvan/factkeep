@@ -14,6 +14,7 @@
 - [x] 2.3b Four findings of the review of 56258ad4: a task that came later, names of key files, the clock on the wall, the name in the log. Test: as 2.3a, and `cargo test -p factkeep-core --test folder`
 - [x] 2.3c Try with a real connection what becomes of the rest of a body after an early refusal, if the line stays open. Measure the memory with four files near 64 MB at once
 - [x] 2.4 Putting a file in with the browser. Files: `web/app/page/put-in.ts`, `web/app/page/editor/putting.ts`. Test: `pnpm --dir web test put`
+- [ ] 2.5 `/v1/me` names the largest file. Written, never compiled. Files: `crates/server/src/routes.rs`, `web/client/shapes.ts`. Test: `cargo test -p factkeep --test server files::`, `shapes::`, `described::`
 - [ ] 3.1 Ten jobs, done by the same agent with our calls and with Claude artifacts: a report, five edits, a page of three files, a workbook, a conflict. Count right results, calls and tokens. The owner allows the cost first
 - [ ] 3.2 Everything. Test: `cargo xtask verify`
 

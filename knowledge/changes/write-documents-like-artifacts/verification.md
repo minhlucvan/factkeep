@@ -388,3 +388,7 @@ On 30 December 2026, on 19a8bb7f. Web tests, types and the built app only, and n
 A press on a file in the first second did not open it, because the page did not know yet where its links lead. It opens at once now.
 
 **Not tried:** the page of a piece of work with a server that knows it. It is drawn by the same code. No walk was written, because that needs the slot.
+
+## 2.5: the largest file
+
+On 30 December 2026, on 7e8a1722. `/v1/me` gives `largest_file`, the same number that `PUT /v1/files/{sha}` and the address for one file refuse by. **Written, never compiled, and no test ran, red or green.** `docs/openapi.json` does not have the field yet: it is written where the branches are joined, and until then `it_is_the_stored_one` and `described::` fail. The app does not read the number yet.
