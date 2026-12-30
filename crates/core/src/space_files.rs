@@ -22,7 +22,7 @@ mod reading;
 mod writing;
 
 pub use checking::checked_kinds;
-pub use closed::{CLOSED, kinds_as_seen, with_closed};
+pub use closed::{CLOSED, changes_closed, filled, kept_of_kind, kinds_as_seen, with_closed};
 pub use differing::{Difference, Differs, NamedKind, kind_differences};
 pub use reading::read_kinds;
 use reading::title_in;

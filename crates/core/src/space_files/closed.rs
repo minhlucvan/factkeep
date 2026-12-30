@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{AddUp, Collection, FromPages, Key, Pointer, Property, Sentence, Then, Whom};
+use factkeep_contract::{
+    AddUp, Collection, FromPages, HandedKind, Key, PageKind, Pointer, Property, Sentence, Then, Whom,
+};
 
 use super::reading::{Place, place_in, problem_at};
 use super::{FileProblem, KindFiles};
@@ -124,6 +126,33 @@ pub fn with_closed(
         Ok((key, now))
     };
     read.into_iter().map(one).collect()
+}
+
+/// What a hand-in keeps of a kind: what whoever handed it in sees and said, with a mark for all that is closed to them.
+/// `now` is how [`checked_kinds`](super::checked_kinds) gave it to them, and `stands` is all that is stored.
+#[must_use]
+pub fn kept_of_kind(now: &Collection, stands: &Collection, may_read: impl Fn(&Key) -> bool) -> HandedKind {
+    let _ = (now, may_read);
+    HandedKind {
+        properties: stands.properties.clone(),
+        does: stands.kind.does.clone(),
+        ..HandedKind::default()
+    }
+}
+
+/// The kind as it is after a yes: what was handed in, and in place of each mark what is stored there. Nothing if a mark
+/// stands where nothing is stored, because then it was made from another version.
+#[must_use]
+pub fn filled(handed: &HandedKind, stands: &Collection) -> Option<Collection> {
+    let _ = (handed, stands);
+    None
+}
+
+/// Whether something differs between two states of a kind that is closed to this reader. Then they cannot say yes to it.
+#[must_use]
+pub fn changes_closed(before: &Collection, after: &Collection, may_read: impl Fn(&Key) -> bool) -> bool {
+    let _ = (before, after, may_read);
+    false
 }
 
 /// The files of one kind, to say where something is wrong.

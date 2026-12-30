@@ -55,7 +55,10 @@ pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
-pub use space::{SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
+pub use space::{
+    HandedProblem, HandedShown, SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText, ToWrite,
+    both_sides, space_file,
+};
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};

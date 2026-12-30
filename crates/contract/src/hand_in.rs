@@ -2,11 +2,10 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::artifact::{unwrap, wrap};
 use crate::reserved::HAND_IN;
-use crate::{Fact, InvalidShape, Key, Kind, Status, Version};
+use crate::{Fact, InvalidShape, Key, Kind, KindCheck, Property, Sentence, Status, Version};
 
 /// What somebody hands in to be read, and approved or refused, as one change. It is the value of a fact under the single
 /// name `_hand_in`, below `sys/hand-ins/`.
@@ -31,8 +30,48 @@ pub struct HandedPart {
     /// The version that it was made from. Nothing if there was none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saw: Option<Version>,
-    /// The page that stands there after the yes, as the value of its fact.
-    pub now: Value,
+    /// What stands there after the yes. All else that is stored there stays as it is.
+    pub now: HandedNow,
+}
+
+/// What a hand-in says of one address, and nothing that it does not say.
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum HandedNow {
+    /// The page of a kind, or the text that its new pages begin with.
+    Page {
+        /// What people call it.
+        title: String,
+        /// Its text. Without it, what stands there stays.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
+    /// What a kind has and does.
+    Kind(HandedKind),
+}
+
+/// What a kind has and does, as whoever handed it in sees it.
+///
+/// What is closed to them is not in it. In its place stands only a mark, and the yes puts back what is stored there. So
+/// nobody has to keep closed content away from a reader in a second place.
+#[derive(Clone, Debug, Default, PartialEq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandedKind {
+    /// What each page has.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub properties: Vec<Property>,
+    /// What it does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub does: Vec<Sentence>,
+    /// What must hold on each page.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<KindCheck>,
+    /// Who works with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub works: Vec<Key>,
+    /// For each mark in `works`, in order: which one of the stored ones it is, from 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed_works: Vec<usize>,
 }
 
 impl HandIn {
@@ -87,7 +126,11 @@ mod tests {
     use super::*;
 
     fn one(title: &str, keys: &[&str]) -> HandIn {
-        let part = |key: &&str| HandedPart { key: Key::parse(key).unwrap(), saw: None, now: json!(1) };
+        let part = |key: &&str| HandedPart {
+            key: Key::parse(key).unwrap(),
+            saw: None,
+            now: HandedNow::Page { title: "Order".into(), text: None },
+        };
         HandIn { title: title.into(), parts: keys.iter().map(part).collect() }
     }
 

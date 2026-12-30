@@ -4,8 +4,11 @@
 mod common;
 
 use common::{World, block_on, key};
-use factkeep_app::{SpaceCheck, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
-use factkeep_contract::{Artifact, Body, Collection, Fact, HandedPart, Kind, Status, Version};
+use factkeep_app::{HandedProblem, SpaceCheck, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
+use factkeep_contract::{
+    Artifact, Body, Collection, Expected, Fact, HandIn, HandedKind, HandedNow, HandedPart, Key, Kind, Status,
+    Version, Write,
+};
 use serde_json::{Value, json};
 
 fn page(title: &str, text: &str) -> Value {
@@ -289,14 +292,18 @@ fn wants(parts: &[HandedPart]) -> Vec<(&str, Option<Version>)> {
     parts.iter().map(|one| (one.key.as_str(), one.saw)).collect()
 }
 
-fn as_fact(part: &HandedPart) -> Fact {
-    Fact::new(part.now.clone(), Kind::Derived, Status::Proposed)
+fn text(part: &HandedPart) -> (&str, Option<&str>) {
+    let HandedNow::Page { title, text } = &part.now else { panic!("{part:?}") };
+    (title, text.as_deref())
 }
 
-fn text(part: &HandedPart) -> (String, String) {
-    let page = Artifact::read(&as_fact(part)).unwrap().unwrap();
-    let Body::Markdown(text) = page.body else { panic!("{part:?}") };
-    (page.title, text)
+fn has(part: &HandedPart) -> &HandedKind {
+    let HandedNow::Kind(has) = &part.now else { panic!("{part:?}") };
+    has
+}
+
+fn stored(world: &World, name: &str) -> Collection {
+    Collection::read(&world.seen(name).record.fact).unwrap().unwrap()
 }
 
 /// Scenario: space-code: There and back
@@ -328,14 +335,13 @@ fn a_hand_in_has_only_what_is_different() {
             ("types/variety/collection.views", one),
         ]
     );
-    assert_eq!(text(&parts[0]), ("Order".into(), String::new()));
-    assert_eq!(text(&parts[2]), ("Variety".into(), "## Where it stands\n".into()));
-    let has = Collection::read(&as_fact(&parts[1])).unwrap().unwrap();
-    assert_eq!(has.properties[0].id, "id-1");
+    assert_eq!(text(&parts[0]), ("Order", None));
+    assert_eq!(text(&parts[2]), ("Variety", Some("## Where it stands\n")));
+    assert_eq!(has(&parts[1]).properties[0].id, "id-1");
     // What the file does not say, such as the ids, is as it was.
-    let has = Collection::read(&as_fact(&parts[3])).unwrap().unwrap();
-    assert_eq!((has.properties[0].id.as_str(), has.kind.does[0].id.as_str()), ("p-1", "s-1"));
-    assert_eq!(has.properties[0].max.as_ref().and_then(serde_json::Number::as_u64), Some(80));
+    let variety = has(&parts[3]);
+    assert_eq!((variety.properties[0].id.as_str(), variety.does[0].id.as_str()), ("p-1", "s-1"));
+    assert_eq!(variety.properties[0].max.as_ref().and_then(serde_json::Number::as_u64), Some(80));
 }
 
 /// Scenario: space-code: A file on the page of a kind
@@ -348,6 +354,7 @@ fn a_new_text_keeps_the_rest_of_the_page() {
     let parts = handed(&now(&world), &files, &here).unwrap();
     assert_eq!(wants(&parts), [("types/variety", Some(Version(1)))]);
     let (title, text) = text(&parts[0]);
+    let text = text.unwrap();
     assert_eq!(title, "Variety");
     assert!(text.contains("icon: 🌱") && text.contains("![A leaf](/files/leaf.png)"), "{text}");
 }
@@ -366,22 +373,186 @@ fn nothing_is_handed_in_if_one_part_is_wrong() {
     assert_eq!(wrong[0].file, KIND, "{wrong:?}");
 }
 
-/// Scenario: space-code: Something closed inside a kind that the agent may read
-#[test]
-fn what_is_closed_is_handed_in_as_it_is_stored() {
+/// These are closed to whoever hands in, or to whoever reads it.
+fn is_closed(key: &Key) -> bool {
+    ["types/batch", "people/ana", "agents/penna"].contains(&key.as_str())
+}
+
+fn is_open(key: &Key) -> bool {
+    !is_closed(key)
+}
+
+fn sees_all(_: &Key) -> bool {
+    true
+}
+
+/// Somebody to whom some things are closed changes a limit, and it is kept as it waits for a yes.
+fn waits_with_closed_parts() -> (World, Vec<HandedPart>) {
     let world = nursery();
-    let closed = |key: &factkeep_contract::Key| ["types/batch", "people/ana"].contains(&key.as_str());
-    let space = block_on(SpaceNow::read(world.store(), closed)).unwrap();
+    let space = block_on(SpaceNow::read(world.store(), is_closed)).unwrap();
     let files = space.files(&SpaceText::new());
     let mut here = files.clone();
     edit(&mut here, KIND, "max = 100", "max = 80");
     let parts = handed(&space, &files, &here).unwrap();
     assert_eq!(wants(&parts), [("types/variety/collection.views", Some(Version(1)))]);
-    let has = Collection::read(&as_fact(&parts[0])).unwrap().unwrap();
-    let stood = Collection::read(&world.seen("types/variety/collection.views").record.fact).unwrap().unwrap();
-    assert_eq!(has.properties[3], stood.properties[3]);
-    assert_eq!(has.kind.does, stood.kind.does);
-    // A folder at an address that is taken by something closed does not say what is there.
+    world.put("sys/hand-ins/one", HandIn { title: "Less stock".into(), parts: parts.clone() }.fact());
+    (world, parts)
+}
+
+/// None of their addresses, their names and what is said of them.
+fn says_nothing_closed(text: &str) {
+    let text = text.to_lowercase();
+    for word in ["batch", "people/ana", "penna", "b-1", "b-2", "sum"] {
+        assert!(!text.contains(word), "{word} in {text}");
+    }
+}
+
+/// Scenario: space-code: What waits is read past the app
+#[test]
+fn who_reads_a_hand_in_finds_nothing_closed() {
+    let (world, _) = waits_with_closed_parts();
+    let seen = world.seen("sys/hand-ins/one");
+    assert!(HandIn::read(&seen.record.fact).unwrap().is_ok());
+    says_nothing_closed(&serde_json::to_string(&seen.record).unwrap());
+}
+
+/// Scenario: space-code: What waits is read past the app
+#[test]
+fn the_history_of_a_hand_in_has_nothing_closed() {
+    let (world, parts) = waits_with_closed_parts();
+    let again = HandIn { title: "Less stock, again".into(), parts }.fact();
+    world.put_by("Mai", vec![("sys/hand-ins/one", Some(1), again)]);
+    let all = block_on(world.facts.history(&key("sys/hand-ins/one"))).unwrap();
+    assert_eq!(all.len(), 2);
+    all.iter().for_each(|one| says_nothing_closed(&serde_json::to_string(one).unwrap()));
+}
+
+/// Scenario: space-code: What waits is read past the app
+#[test]
+fn no_search_for_something_closed_finds_a_hand_in() {
+    let (world, _) = waits_with_closed_parts();
+    let finds = |text: &str| {
+        let found = common::found(&world.facts, &common::words(text));
+        found.contains(&"sys/hand-ins/one".to_owned())
+    };
+    // It is found by its own words, so the others would be found too if they were in it.
+    assert!(finds("stock"));
+    for text in ["batch", "penna", "people/ana"] {
+        assert!(!finds(text), "{text}");
+    }
+}
+
+/// Scenario: space-code: What waits is read past the app
+#[test]
+fn a_space_that_is_got_has_no_hand_in() {
+    let (world, _) = waits_with_closed_parts();
+    let files = block_on(SpaceNow::read(world.store(), is_closed)).unwrap().files(&SpaceText::new());
+    says_nothing_closed(&format!("{files:?}"));
+    assert!(files[KIND].contains("max = 100"), "nothing counts before the yes");
+    assert!(files.keys().all(|path| path.starts_with("types/variety/")), "{:?}", files.keys());
+}
+
+/// Scenario: space-code: A yes from a person who may not read all of it
+#[test]
+fn a_yes_leaves_what_is_closed_as_it_is_stored() {
+    let (world, parts) = waits_with_closed_parts();
+    let space = now(&world);
+    let before = stored(&world, "types/variety/collection.views");
+    // Closed to whoever handed it in and to whoever says yes, or to one of them.
+    for may_read in [is_open as fn(&Key) -> bool, sees_all] {
+        let shown = space.shown(&parts, may_read).unwrap();
+        assert!(!shown.closed, "{shown:?}");
+        assert_eq!(shown.differs.len(), 1, "{shown:?}");
+        let writes = space.to_write(&parts, may_read).unwrap();
+        assert_eq!(writes.len(), 1);
+        let Body::Json(data) = &writes[0].page.body else { panic!("{writes:?}") };
+        let after: Collection = serde_json::from_value(data.clone()).unwrap();
+        assert_eq!(after.properties[3], before.properties[3]);
+        assert_eq!((&after.kind.does, &after.kind.works), (&before.kind.does, &before.kind.works));
+        assert_eq!(after.properties[0].max.as_ref().and_then(serde_json::Number::as_u64), Some(80));
+    }
+}
+
+/// Scenario: space-code: A yes from a person who may not read all of it
+#[test]
+fn nobody_says_yes_to_what_is_closed_to_them() {
+    let world = nursery();
+    let files = got(&world);
+    // Whoever hands in sees all, and the person does not.
+    let sum = "how = \"sum\", field = \"kept\"";
+    let cases = [
+        (KIND, sum, "how = \"average\", field = \"kept\""),
+        ("types/variety/kind.toml", "works = [\"agents/penna\"]", "works = []"),
+        ("types/variety/rules.toml", "for = \"people/ana\"", "for = \"people/bo\""),
+        ("types/batch/README.md", "", "Seeds of one day.\n"),
+    ];
+    for (path, from, to) in cases {
+        let mut here = files.clone();
+        if from.is_empty() {
+            here.insert(path.into(), to.into());
+        } else {
+            edit(&mut here, path, from, to);
+        }
+        edit(&mut here, KIND, "max = 100", "max = 80");
+        let parts = handed(&now(&world), &files, &here).unwrap();
+        let space = now(&world);
+        assert_eq!(space.to_write(&parts, is_open), Err(HandedProblem::Closed), "{path}: {to}");
+        assert!(space.to_write(&parts, |_| true).is_ok(), "{path}: {to}");
+        let shown = space.shown(&parts, is_open).unwrap();
+        assert!(shown.closed, "{path}: {to}");
+        says_nothing_closed(&format!("{:?}", shown.differs));
+    }
+}
+
+/// Scenario: space-code: Something changed before the yes
+#[test]
+fn a_hand_in_is_out_of_date_when_something_moved() {
+    let (world, parts) = waits_with_closed_parts();
+    // Only the closed sum is another one.
+    let mut moved = stock(100);
+    moved[3]["from"] =
+        json!({"kind": {"key": "types/batch"}, "through": "b-1", "how": "average", "field": "b-2"});
+    world.set("types/variety/collection.views", 1, beside(&moved));
+    let space = now(&world);
+    let place = key("types/variety/collection.views");
+    let old = Err(HandedProblem::OutOfDate(vec![place]));
+    assert_eq!(space.to_write(&parts, |_| true), old);
+    // The kind itself is closed to this one, so its address is not named.
+    let nobody = space.to_write(&parts, |key| !key.as_str().starts_with("types/")).unwrap_err();
+    assert_eq!(nobody, HandedProblem::OutOfDate(Vec::new()));
+    assert!(space.shown(&parts, |_| true).is_err());
+}
+
+/// Scenario: space-code: The yes
+#[test]
+fn what_a_yes_writes_is_what_the_files_said() {
+    let world = nursery();
+    let files = got(&world);
+    let mut here = files.clone();
+    edit(&mut here, KIND, "max = 100", "max = 80");
+    here.insert("types/variety/begins.md".into(), "## Where it stands\n".into());
+    here.insert("types/order/kind.toml".into(), "title = \"Order\"\n".into());
+    let parts = handed(&now(&world), &files, &here).unwrap();
+    let writes = now(&world).to_write(&parts, |_| true).unwrap();
+    let expected = writes.iter().map(|one| Expected { key: one.key.clone(), version: one.saw }).collect();
+    let writes = writes
+        .into_iter()
+        .map(|one| Write::new(one.key, Fact::new(one.page.to_value(), Kind::Derived, Status::Proposed)));
+    let by = factkeep_contract::Author::default();
+    block_on(factkeep_contract::Store::commit(world.store(), writes.collect(), expected, by)).unwrap();
+    let after = now(&world).files(&SpaceText::new());
+    assert_eq!(after["types/variety/begins.md"], here["types/variety/begins.md"]);
+    assert!(after[KIND].contains("max = 80") && after["types/order/kind.toml"].contains("Order"));
+    assert_eq!(says(&now(&world).check(&files, &here)), [""; 0]);
+}
+
+/// Scenario: space-code: Something closed inside a kind that the agent may read
+#[test]
+fn an_address_that_is_taken_does_not_say_by_what() {
+    let world = nursery();
+    let space = block_on(SpaceNow::read(world.store(), is_closed)).unwrap();
+    let files = space.files(&SpaceText::new());
+    let mut here = files.clone();
     here.insert("types/batch/kind.toml".into(), "title = \"Mine\"\n".into());
     let wrong = handed(&space, &files, &here).unwrap_err();
     assert!(wrong[0].why.contains("another name") && !wrong[0].why.contains("Batch"), "{wrong:?}");
@@ -402,5 +573,5 @@ fn a_kind_of_factkeep_keeps_its_name() {
     let parts = handed(&now(&world), &files, &here).unwrap();
     assert_eq!(wants(&parts), [("types/task", None), ("types/task/collection.views", None)]);
     let (title, text) = text(&parts[0]);
-    assert!(title == "Task" && text.contains("icon:"), "{text}");
+    assert!(title == "Task" && text.is_some_and(|text| text.contains("icon:")), "{text:?}");
 }

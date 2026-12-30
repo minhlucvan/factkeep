@@ -4,12 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Body, Collection, Face, HandedPart, Key, Page, Property, Record, Store, Then, Version,
-    Whom, beginning_of, is_type, kind_of_beginning, place_of_views, type_at, type_name, views_of,
+    Artifact, At, Body, Collection, Face, HandedNow, HandedPart, Key, Page, Property, Record, Store, Then,
+    Version, Whom, beginning_of, is_type, kind_of_beginning, place_of_views, type_at, type_name, views_of,
 };
 use factkeep_core::{
-    Difference, KindDiffers, KindFiles, NamedKind, added_key, checked_kinds, joined_lines, kind_differences,
-    kinds_as_seen, read_kinds, standard, standard_page_problem, visible, with_closed, with_face, write_kind,
+    Difference, KindDiffers, KindFiles, NamedKind, added_key, changes_closed as changes_closed_in,
+    checked_kinds, filled_kind, joined_lines, kept_of_kind, kind_differences, kinds_as_seen, read_kinds,
+    standard, standard_page_problem, visible, with_closed, with_face, write_kind,
 };
 use serde::Deserialize;
 
@@ -468,15 +469,27 @@ impl SpaceNow {
         };
         let Asked { titles, seen: after, .. } = self.asked(files, kinds, new_id)?;
         let called = |key: &Key| titles.get(key).cloned().unwrap_or_else(|| self.called(key));
+        Ok(self.told_apart(&self.seen, after, &called, &text))
+    }
+
+    /// What differs for a reader, if these kinds come in place of those before. `text` gives the texts after that.
+    fn told_apart(
+        &self,
+        before: &BTreeMap<Key, Collection>,
+        after: BTreeMap<Key, Collection>,
+        called: &dyn Fn(&Key) -> String,
+        text: &dyn Fn(&Key, &str) -> Option<String>,
+    ) -> Vec<Difference> {
         let named = |all: &'_ BTreeMap<Key, Collection>| -> BTreeMap<Key, (String, Collection)> {
             all.iter().map(|(key, one)| (key.clone(), (called(key), one.clone()))).collect()
         };
-        let mut whole = self.seen.clone();
+        let mut whole = before.clone();
+        let kinds: Vec<Key> = after.keys().cloned().collect();
         whole.extend(after);
-        let (now, mut old) = (named(&whole), named(&self.seen));
+        let (now, mut old) = (named(&whole), named(before));
         old.iter_mut().for_each(|(key, one)| one.0 = self.called(key));
         let mut differs = kind_differences(&shown(&old), &shown(&now), called);
-        for key in kinds {
+        for key in &kinds {
             let stood = self.kinds.get(key);
             let title = visible(&called(key));
             let texts = [
@@ -504,14 +517,13 @@ impl SpaceNow {
                 });
             }
         }
-        Ok(differs)
+        differs
     }
 
     /// Everything that a yes to this folder would write, each with the version that whoever hands it in saw. It is empty if
     /// nothing is different. `new_id` gives an id that was never used.
     ///
-    /// Only a program that may read all may ask for it, such as a server for the one who hands in: what is closed to them
-    /// stands in it as it is stored.
+    /// What is closed to whoever hands it in is only a mark in it: see [`HandedKind`](factkeep_contract::HandedKind).
     ///
     /// # Errors
     ///
@@ -535,7 +547,7 @@ impl SpaceNow {
         kinds: &BTreeSet<Key>,
         new_id: impl FnMut() -> String,
     ) -> Result<Vec<HandedPart>, SpaceProblem> {
-        let Asked { read, titles, whole, .. } = self.asked(files, kinds, new_id)?;
+        let Asked { read, titles, seen, whole } = self.asked(files, kinds, new_id)?;
         let called = |key: &Key| titles.get(key).cloned().unwrap_or_else(|| self.called(key));
         // All that the reader sees fits. What does not fit now is about something else, and that is all they hear.
         let hidden = |problem: factkeep_core::FileProblem| {
@@ -547,7 +559,7 @@ impl SpaceNow {
             SpaceProblem::new(problem.file, None, why)
         };
         let whole = checked_kinds(whole, &read, &self.stored, called).map_err(hidden)?;
-        let nothing = KindNow::default();
+        let (nothing, no_kind) = (KindNow::default(), Collection::default());
         let mut parts = Vec::new();
         for (key, has) in whole {
             let stood = self.kinds.get(&key).unwrap_or(&nothing);
@@ -555,28 +567,220 @@ impl SpaceNow {
             let text = |name: &str| files.get(&path(&key, name)).cloned();
             let is_first = stood.saw.about.is_none();
             let about = text(ABOUT).or_else(|| is_first.then(|| standard_text(&key)).flatten());
-            let [page, begins] = &stood.pages;
+            let [_, begins] = &stood.pages;
             if about != stood.about || title != stood.title || is_first {
-                let now = with_text(page.as_ref(), &title, about);
-                parts.push(HandedPart { key: key.clone(), saw: stood.saw.about, now: now.to_value() });
+                let now = HandedNow::Page { title: title.clone(), text: about };
+                parts.push(HandedPart { key: key.clone(), saw: stood.saw.about, now });
             }
             let first = text(BEGINS).filter(|now| Some(now) != stood.begins.as_ref());
             let first = first.filter(|now| !now.is_empty() || begins.is_some());
             if let Some((at, first)) = beginning_of(&key).zip(first) {
-                let now = with_text(begins.as_ref(), &title, Some(first));
-                parts.push(HandedPart { key: at, saw: stood.saw.begins, now: now.to_value() });
+                let now = HandedNow::Page { title: title.clone(), text: Some(first) };
+                parts.push(HandedPart { key: at, saw: stood.saw.begins, now });
             }
-            if self.stored.get(&key) != Some(&has) {
-                let page = Artifact {
-                    body: Body::Json(serde_json::json!(has)),
-                    ..text_page(&format!("The views of {key}"), String::new())
-                };
-                let at = views_of(Some(&key));
-                parts.push(HandedPart { key: at, saw: stood.saw.has, now: page.to_value() });
+            let old = self.stored.get(&key).unwrap_or(&no_kind);
+            // A newer form alone is no change.
+            if *old != (Collection { format: old.format, ..has }) {
+                let Some(seen) = seen.get(&key) else { continue };
+                let now = HandedNow::Kind(kept_of_kind(seen, old, |key| !self.closed.contains(key)));
+                parts.push(HandedPart { key: views_of(Some(&key)), saw: stood.saw.has, now });
             }
         }
         Ok(parts)
     }
+}
+
+impl SpaceNow {
+    /// What a yes to these parts stores, with what is stored now in place of each mark. Whoever says yes may read what
+    /// `may_read` says.
+    ///
+    /// Read the space with nothing closed for this, and store all in one commit that expects each version.
+    ///
+    /// # Errors
+    ///
+    /// Why nobody can say yes to it now, or why this person cannot.
+    pub fn to_write(
+        &self,
+        parts: &[HandedPart],
+        may_read: impl Fn(&Key) -> bool,
+    ) -> Result<Vec<ToWrite>, HandedProblem> {
+        let after = self.after(parts, &may_read)?;
+        if after.changes_closed {
+            return Err(HandedProblem::Closed);
+        }
+        let called = |key: &Key| after.titles.get(key).cloned().unwrap_or_else(|| self.called(key));
+        let is_open = self.stored.keys().chain(self.stored.values().flat_map(led_to)).all(&may_read);
+        let unfit = |why: String| {
+            let closed = "it does not fit something that is closed to you: ask a person who can see it";
+            HandedProblem::DoesNotFit(if is_open { why } else { closed.into() })
+        };
+        for (key, title) in &after.titles {
+            self.may_be_called(key, Some(title)).map_err(&unfit)?;
+        }
+        let kinds = checked_kinds(after.kinds, &BTreeMap::new(), &self.stored, called)
+            .map_err(|problem| unfit(problem.to_string()))?;
+        let mut all = Vec::new();
+        for HandedPart { key, saw, now } in parts {
+            let place = Place::of(key).ok_or_else(|| no_place(key))?;
+            let page = match now {
+                HandedNow::Page { title, text } => {
+                    with_text(self.page_at(&place).as_ref(), title, text.clone())
+                }
+                HandedNow::Kind(_) => {
+                    let has = kinds.get(&place.kind).ok_or_else(|| no_place(key))?;
+                    let body = Body::Json(serde_json::json!(has));
+                    Artifact { body, ..text_page(&format!("The views of {}", place.kind), String::new()) }
+                }
+            };
+            all.push(ToWrite { key: key.clone(), saw: *saw, page });
+        }
+        Ok(all)
+    }
+
+    /// What a reader learns of these parts: what will be different, and only that there is something closed if there is.
+    ///
+    /// Read the space with nothing closed for this.
+    ///
+    /// # Errors
+    ///
+    /// If something was changed since it was handed in.
+    pub fn shown(
+        &self,
+        parts: &[HandedPart],
+        may_read: impl Fn(&Key) -> bool,
+    ) -> Result<HandedShown, HandedProblem> {
+        let after = self.after(parts, &may_read)?;
+        let called = |key: &Key| after.titles.get(key).cloned().unwrap_or_else(|| self.called(key));
+        let text = |kind: &Key, name: &str| {
+            let handed = parts.iter().find_map(|part| {
+                Place::of(&part.key).filter(|place| place.kind == *kind && place.file == name)?;
+                if let HandedNow::Page { text, .. } = &part.now { text.clone() } else { None }
+            });
+            let stood = self.kinds.get(kind);
+            handed.or_else(|| {
+                stood.and_then(|one| if name == ABOUT { one.about.clone() } else { one.begins.clone() })
+            })
+        };
+        let before = kinds_as_seen(&self.stored, &may_read);
+        let kinds = kinds_as_seen(&after.kinds, &may_read);
+        let differs = self.told_apart(&before, kinds, &called, &text);
+        Ok(HandedShown { differs, closed: after.changes_closed })
+    }
+
+    /// The kinds after these parts, with all that is closed to anybody in its place.
+    fn after(&self, parts: &[HandedPart], may_read: &dyn Fn(&Key) -> bool) -> Result<After, HandedProblem> {
+        let (mut titles, mut kinds) = (BTreeMap::new(), BTreeMap::new());
+        let (mut moved, mut changes_closed) = (BTreeSet::new(), false);
+        let (nothing, no_kind) = (Saw::default(), Collection::default());
+        for HandedPart { key, saw, now } in parts {
+            let place = Place::of(key).ok_or_else(|| no_place(key))?;
+            let stands = self.kinds.get(&place.kind).map_or(&nothing, |one| &one.saw);
+            let version = match place.file {
+                ABOUT => stands.about,
+                BEGINS => stands.begins,
+                _ => stands.has,
+            };
+            if version != *saw || self.trashed.contains(&place.kind) {
+                moved.insert(key.clone());
+                continue;
+            }
+            changes_closed |= !may_read(&place.kind);
+            let old = self.stored.get(&place.kind).unwrap_or(&no_kind);
+            match (now, place.file) {
+                (HandedNow::Page { title, .. }, ABOUT) => {
+                    titles.insert(place.kind.clone(), title.clone());
+                    kinds.entry(place.kind).or_insert_with(|| old.clone());
+                }
+                (HandedNow::Page { .. }, BEGINS) => {
+                    kinds.entry(place.kind).or_insert_with(|| old.clone());
+                }
+                (HandedNow::Kind(handed), KindFiles::KIND) => {
+                    let Some(whole) = filled_kind(handed, old) else {
+                        moved.insert(key.clone());
+                        continue;
+                    };
+                    changes_closed |= changes_closed_in(old, &whole, may_read);
+                    kinds.insert(place.kind, whole);
+                }
+                _ => return Err(no_place(key)),
+            }
+        }
+        if !moved.is_empty() {
+            // It can be out of date because of something that this reader must not hear of.
+            return Err(HandedProblem::OutOfDate(moved.into_iter().filter(may_read).collect()));
+        }
+        Ok(After { titles, kinds, changes_closed })
+    }
+
+    fn page_at(&self, place: &Place) -> Option<Artifact> {
+        let [page, begins] = &self.kinds.get(&place.kind)?.pages;
+        if place.file == ABOUT { page.clone() } else { begins.clone() }
+    }
+}
+
+/// One thing that a yes stores.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToWrite {
+    /// Where.
+    pub key: Key,
+    /// The version that must still stand there. Nothing if there must be none.
+    pub saw: Option<Version>,
+    /// What.
+    pub page: Artifact,
+}
+
+/// What a reader learns of a hand-in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HandedShown {
+    /// What will be different.
+    pub differs: Vec<Difference>,
+    /// Whether it changes something that is closed to them. Say so in the words of [`CLOSED`](factkeep_core::CLOSED), and
+    /// nothing else.
+    pub closed: bool,
+}
+
+/// Why a hand-in cannot be approved.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum HandedProblem {
+    /// Something changed since it was made. These are the places that the reader may read, and there can be none.
+    #[error("this was changed since it was handed in: ask whoever handed it in to get the space again")]
+    OutOfDate(Vec<Key>),
+    /// It changes something that is closed to this person.
+    #[error("it changes something that is closed to you: ask a person who can see it")]
+    Closed,
+    /// It cannot stand like this.
+    #[error("{0}")]
+    DoesNotFit(String),
+}
+
+fn no_place(key: &Key) -> HandedProblem {
+    HandedProblem::DoesNotFit(format!("a hand-in cannot write at `{key}`"))
+}
+
+/// Where a part of a hand-in stands: the kind, and the file that it is in a folder.
+struct Place {
+    kind: Key,
+    file: &'static str,
+}
+
+impl Place {
+    fn of(key: &Key) -> Option<Self> {
+        if is_type(key) {
+            return Some(Self { kind: key.clone(), file: ABOUT });
+        }
+        if let Some(kind) = place_of_views(key).filter(is_type) {
+            return Some(Self { kind, file: KindFiles::KIND });
+        }
+        kind_of_beginning(key).map(|kind| Self { kind, file: BEGINS })
+    }
+}
+
+/// The kinds that a hand-in changes, as they are after it.
+struct After {
+    titles: BTreeMap<Key, String>,
+    kinds: BTreeMap<Key, Collection>,
+    /// Whether it changes something that is closed to whoever asks.
+    changes_closed: bool,
 }
 
 /// What the files of some kinds say.

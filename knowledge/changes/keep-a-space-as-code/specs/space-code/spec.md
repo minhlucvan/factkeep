@@ -83,6 +83,24 @@ A hand-in SHALL be stored as one commit, and nothing of it MUST count before a p
 - **WHEN** a hand-in holds a mandate
 - **THEN** the yes to the change does not give it, and it asks by itself
 
+### Requirement: What waits has no copy of anything closed
+A hand-in SHALL keep only what whoever handed it in sees. Where something is closed to them it MUST keep a mark, which part it is and the version that it was made from, and never the closed content or its name.
+
+#### Scenario: What waits is read past the app
+- **GIVEN** a hand-in from an agent to which a sum, a person and another agent are closed
+- **WHEN** somebody reads the stored hand-in, its history, a search, or gets the space
+- **THEN** none of them has the closed content or its name
+
+#### Scenario: Something changed before the yes
+- **WHEN** a kind got another version after it was handed in, also if only a closed part changed
+- **THEN** nobody can say yes, nothing is stored, and the answer says that the hand-in is out of date
+- **AND** it names no place that this reader may not read
+
+#### Scenario: A yes from a person who may not read all of it
+- **WHEN** a person says yes who may not read a part
+- **THEN** that part is stored as it was if the hand-in does not change it
+- **AND** if the hand-in changes it, their yes is refused, and they read only "something here is closed to you"
+
 ### Requirement: A person reads what will be different
 The question for the yes SHALL say in plain words what is new, what changes and what goes, and SHALL name each rule and each page that no longer fits. It MUST NOT ask a person to read a file.
 
