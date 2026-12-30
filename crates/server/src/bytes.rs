@@ -41,6 +41,8 @@ const OF_A_PERSON: usize = 32;
 const AT_ONCE: usize = 16;
 /// How often the largest file fits into all that come in at once.
 const LARGEST: u64 = 4;
+/// Of both, nobody gets more than one part in this many, or a slow sender would keep everybody else waiting.
+const SHARE: usize = 2;
 /// The most that is kept of what somebody asked, in bytes of JSON.
 const MOST_ASKED: usize = 64 * 1024;
 
@@ -99,6 +101,12 @@ impl Asked {
             size,
         })
     }
+
+    /// Who has a share of what comes in: a person with everything of theirs, or an agent that belongs to nobody. More keys
+    /// or addresses give no more.
+    fn sender(&self) -> (&str, &Key) {
+        (&self.space, self.person.as_ref().unwrap_or(&self.who.name))
+    }
 }
 
 struct Address {
@@ -154,28 +162,40 @@ impl Addresses {
         Ok(secret)
     }
 
-    /// Takes it for the bytes that come now. From here it is used up, whatever becomes of them. Only a server that is full
-    /// leaves it open.
+    /// Takes it for the bytes that come now. From here it is used up, whatever becomes of them. Only if there is
+    /// no room, on the server or in the share of the sender, it stays open.
     fn take(self: &Arc<Self>, secret: &str, space: Option<&str>, now: Instant) -> Result<Taken, Refused> {
         let hash = hash(secret.as_bytes());
         let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
-        let coming = all.values().filter(|one| one.in_use).map(|one| one.asked.size);
-        let (count, bytes) =
-            coming.fold((0, 0_u64), |(count, sum), size| (count + 1, sum.saturating_add(size)));
-        let is_open = |one: &&mut Address| {
+        let is_open = |one: &&Address| {
             !one.in_use && now < one.ends && space.is_none_or(|space| space == one.asked.space)
         };
-        let one = all.get_mut(&hash).filter(is_open).ok_or_else(not_open)?;
-        if count >= AT_ONCE || bytes.saturating_add(one.asked.size) > self.together {
-            return Err(Refused::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "busy",
-                "too many files come in just now. Your address is still open: send the file again in some seconds",
-            ));
+        let asked = &all.get(&hash).filter(is_open).ok_or_else(not_open)?.asked;
+        let coming = || all.values().filter(|one| one.in_use).map(|one| &one.asked);
+        let has_room = |(count, bytes): (usize, u64), share: usize| {
+            count < AT_ONCE / share && bytes.saturating_add(asked.size) <= self.together / share as u64
+        };
+        let own = coming().filter(|one| one.sender() == asked.sender());
+        let why = if !has_room(taken_by(own), SHARE) {
+            "you, or all your logins together, send too many files at once. Finish one first"
+        } else if !has_room(taken_by(coming()), 1) {
+            "too many files come in just now. Wait some seconds"
+        } else {
+            ""
+        };
+        if !why.is_empty() {
+            let message = format!("{why}. This address is still open: send the file again then");
+            return Err(Refused::new(StatusCode::SERVICE_UNAVAILABLE, "busy", message));
         }
+        let one = all.get_mut(&hash).ok_or_else(not_open)?;
         one.in_use = true;
         Ok(Taken { asked: one.asked.clone(), ends: one.ends, hash, addresses: Arc::clone(self) })
     }
+}
+
+/// How many files these are, and how many bytes they have together.
+fn taken_by<'a>(coming: impl Iterator<Item = &'a Asked>) -> (usize, u64) {
+    coming.fold((0, 0), |(count, bytes), one| (count + 1, bytes.saturating_add(one.size)))
 }
 
 /// An address whose bytes come. When this goes, the address is gone.
@@ -363,17 +383,21 @@ mod tests {
     const LARGE: u64 = 1_000;
 
     fn asked(document: &str, size: u64) -> Asked {
-        let name = Key::parse("agents/writer").unwrap();
+        asked_by("k1", "agents/writer", None, document, size)
+    }
+
+    fn asked_by(id: &str, name: &str, owner: Option<&str>, document: &str, size: u64) -> Asked {
+        let name = Key::parse(name).unwrap();
         let line = KeyLine {
-            id: "k1".into(),
+            id: id.into(),
             workspace: "acme".into(),
             name: name.clone(),
             role: Role::Work,
             made_at: Timestamp::from_millis(0).unwrap(),
             ends_at: None,
             ended_at: None,
-            parent: None,
-            owner: None,
+            parent: owner.map(|_| "parent".into()),
+            owner: owner.map(|owner| Key::parse(owner).unwrap()),
             computer: None,
         };
         let who = Who { name, role: Role::Work, instance: "run-1".into(), chosen: true, model: None };
@@ -444,8 +468,12 @@ mod tests {
     fn a_full_server_leaves_an_address_open() {
         let all = Arc::new(Addresses::new(LARGE));
         let now = Instant::now();
-        let secrets: Vec<_> =
-            (0..5).map(|at| all.open(asked(&format!("a{at}"), LARGE), now).unwrap()).collect();
+        // Two of each, because nobody gets more than half.
+        let open = |at: usize| {
+            let name = format!("agents/a{}", at / 2);
+            all.open(asked_by(&name, &name, None, &format!("a{at}"), LARGE), now).unwrap()
+        };
+        let secrets: Vec<_> = (0..5).map(open).collect();
         let mut taken: Vec<_> = secrets[..4].iter().map(|one| all.take(one, None, now).unwrap()).collect();
         assert_eq!(refused(all.take(&secrets[4], None, now)), "busy");
         taken.pop();
@@ -453,6 +481,39 @@ mod tests {
         // One of one byte more than fits.
         let small = all.open(asked("b", 1), now).unwrap();
         assert_eq!(refused(all.take(&small, None, now)), "busy");
+    }
+
+    /// Scenario: agent-documents: One person with many uploads
+    #[test]
+    fn nobody_takes_more_than_half() {
+        // Many small ones are held by their number, and few large ones by their bytes.
+        for (size, most) in [(1, 8), (LARGE, 2)] {
+            let all = Arc::new(Addresses::new(LARGE));
+            let now = Instant::now();
+            // The own key, that of a computer and that of an agent: all of them count for the same person.
+            let mine = [
+                ("k1", "people/bo", None),
+                ("k2", "people/bo", Some("people/bo")),
+                ("k3", "agents/x", Some("people/bo")),
+            ];
+            let open = |at: usize| {
+                let (id, name, owner) = mine[at % mine.len()];
+                all.open(asked_by(id, name, owner, &format!("a{at}"), size), now).unwrap()
+            };
+            let secrets: Vec<_> = (0..=most).map(open).collect();
+            let mut taken: Vec<_> =
+                secrets[..most].iter().map(|one| all.take(one, None, now).unwrap()).collect();
+            assert_eq!(refused(all.take(&secrets[most], None, now)), "busy", "{size}");
+            // Two keys with the name of one agent that belongs to nobody have one share too, and it is another one.
+            let other = |id: &str, at: usize| {
+                all.open(asked_by(id, "agents/other", None, &format!("b{at}"), size), now).unwrap()
+            };
+            let others: Vec<_> = (0..most).map(|at| other(["k4", "k5"][at % 2], at)).collect();
+            taken.extend(others.iter().map(|one| all.take(one, None, now).unwrap()));
+            // Whoever had to wait gets on as soon as one of their own is done.
+            drop(taken.remove(0));
+            assert!(all.take(&secrets[most], None, now).is_ok(), "{size}");
+        }
     }
 
     #[test]

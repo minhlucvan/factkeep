@@ -61,12 +61,13 @@ Over MCP, `push` takes one document with `file`, its name and size, in place of 
 - 8 open or in use for each key, and 32 for a person with all their agents and computers.
 - Asking again for the same document ends the older address only for the same key and the same running copy, if that copy says which it is, and never one that takes bytes just now.
 - 16 uploads at the same time on the whole server, and together at most four times the largest file. Who comes when it is full is told to try again, and their address is not used up.
+- Half of both for one person with all agents and computers, or for an agent that belongs to nobody. It counts the name in its space, so more keys or addresses give no more. Decided by the lead on 30 December 2026.
 
 **What stays open, and is accepted:**
 
 - **A file without a version.** If somebody changes the page between 5 and 6, the push is refused and the file keeps its name in the folder. `PUT /v1/files` leaves the same after each refused push today. It is not removed, because another push may name the same bytes just then, and a backup counts on it that no named file goes. No document names it. Whoever has a key of this space and knows the SHA-256 of all its bytes can get it with `GET /v1/files/{sha}`, as every other file of the space. Nobody else can.
 - **The secret stands in the answer of MCP,** so also in what the agent's own program keeps of its conversation. It works once and for ten minutes.
-- **One person can take all places.** Four of the largest files that come slowly keep everybody else from sending for up to ten minutes. No address is lost by that. A share for each person was not in this design.
+- **Two who work together can take all places,** and so can one person who is in two spaces of the same server, for up to ten minutes. No address is lost by that. The same name in two spaces can be two people, so it is not counted together.
 - **An agent behind our wall cannot use it.** It reaches only its proxy, and that passes on only the model and `/mcp`. All else gets 403. This was read in the code and not tried. No wall was opened for it.
 
 ## Office files in a folder that is kept in step

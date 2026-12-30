@@ -290,6 +290,8 @@ test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered ou
 
 **Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run. Nobody else has tried to misuse it yet.
 
+**The share of one person** came after all of this, with the tests `nobody_takes_more_than_half` and `a_slow_sender_leaves_room_for_others`. The two tests of a full server now send from several names, because one alone gets no more than half. **None of it was compiled or run,** and there is no red run yet: another session had the build slot.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

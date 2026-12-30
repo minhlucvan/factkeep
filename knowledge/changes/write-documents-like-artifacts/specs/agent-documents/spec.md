@@ -223,6 +223,11 @@ An address for bytes MUST take one file of the named size for the named document
 - **WHEN** the server takes as many uploads as it may
 - **THEN** the next one is told to try again, and its address still works later
 
+#### Scenario: One person with many uploads
+- **WHEN** a person with all their keys, or an agent that belongs to nobody, takes half of the room for uploads
+- **THEN** their next one is told to wait, and its address still works later
+- **AND** others can still send
+
 ### Requirement: A document says what it rests on
 Over MCP, a new document without a task SHALL say what it rests on, or that it rests on nothing. The command line and HTTP do not ask for it.
 

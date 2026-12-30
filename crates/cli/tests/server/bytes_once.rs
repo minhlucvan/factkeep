@@ -574,14 +574,35 @@ fn asking_again_ends_only_the_own_older_address() {
     assert_eq!(office.version("offers/may"), 1);
 }
 
+/// Scenario: agent-documents: One person with many uploads
+#[test]
+fn a_slow_sender_leaves_room_for_others() {
+    let office = Office::with(&["--max-file", "1"]);
+    let large = vec![b'x'; 1024 * 1024];
+    let mine: Vec<_> =
+        (0..3).map(|at| office.open(&office.writer, &format!("offers/{at}"), None, &large)).collect();
+    let slow = [0, 1].map(|at| office.begin(&mine[at], large.len(), &large[..9]));
+    office.send(&mine[2], &large).refused(503, "busy");
+    let of_ana = office.open(&office.ana, "offers/ana", None, &large);
+    office.send(&of_ana, &large).is(200);
+    drop(slow);
+    office.has_only(
+        &office.files().into_iter().filter(|file| !file.to_string_lossy().contains("coming")).collect(),
+    );
+    office.send(&mine[2], &large).is(200);
+}
+
 /// Scenario: agent-documents: Too many uploads
 #[test]
 fn a_full_server_uses_no_address_up() {
     // All uploads together take at most four times the largest file.
     let office = Office::with(&["--max-file", "1"]);
     let large = vec![b'x'; 1024 * 1024];
+    let other = office.folder.key("acme", "agents/other", "work").1;
+    // Two of each, because nobody gets more than half.
+    let whose = [&office.writer, &office.writer, &office.ana, &office.ana, &other];
     let all: Vec<_> =
-        (0..5).map(|at| office.open(&office.writer, &format!("offers/{at}"), None, &large)).collect();
+        (0..5).map(|at| office.open(whose[at], &format!("offers/{at}"), None, &large)).collect();
     let mut coming: Vec<_> =
         all[..4].iter().map(|secret| office.begin(secret, large.len(), &large[..9])).collect();
     office.send(&all[4], &large).refused(503, "busy");
