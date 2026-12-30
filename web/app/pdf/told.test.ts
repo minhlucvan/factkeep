@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { whereIs } from "./parts.ts";
 import { lacks, told, whyNot } from "./told.ts";
 
 /// Scenario: file-views: PDF
@@ -10,6 +11,13 @@ test("of what the closed frame says, only what we know counts", () => {
   for (const wrong of [null, "open", {}, { is: "open", pages: "3" }, { is: "open", pages: 0 }, { is: "high", by: Number.NaN }, { is: "high", by: -4 }, { is: "high", by: 1e12 }, { is: "lacks", what: "<b>" }, { is: "not", why: "Call this number" }]) {
     expect(told(wrong)).toBeUndefined();
   }
+});
+
+test("the closed frame gets only the few files that a PDF can need, each by its name", () => {
+  expect(told({ is: "wants", what: "jbig2.wasm" })).toEqual({ is: "wants", what: "jbig2.wasm" });
+  expect(told({ is: "wants", what: 4 })).toBeUndefined();
+  for (const name of ["jbig2.wasm", "openjpeg.wasm", "FoxitSymbol.pfb", "FoxitDingbats.pfb", "UniGB-UCS2-H.bcmap", "V.bcmap"]) expect(whereIs(name), name).toBeTruthy();
+  for (const other of ["", "/v1/me", "../v1/me", "quickjs-eval.wasm", "openjpeg_nowasm_fallback.js", "constructor", "__proto__", "./V.bcmap"]) expect(whereIs(other), other).toBeUndefined();
 });
 
 /// Scenario: file-views: Too large, locked or damaged

@@ -137,9 +137,9 @@ export class Wire {
     return (await this.#send(this.#space + path, {})).blob();
   }
 
-  /** A built part of the app as its text, for a closed frame that can ask for nothing itself. */
-  async part(address: string): Promise<string> {
-    return (await this.#send(address, {})).text();
+  /** A built part of the app, for a closed frame that can ask for nothing itself. */
+  async part(address: string): Promise<Blob> {
+    return (await this.#send(address, {})).blob();
   }
 
   /** Sent twice, it is done once: the server sees that the new value stands there already. */

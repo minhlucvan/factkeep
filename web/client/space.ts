@@ -79,7 +79,7 @@ export class Space {
   }
 
   /** A built part of the app, to give it into a closed frame. */
-  part(address: string): Promise<string> {
+  part(address: string): Promise<Blob> {
     return this.#watched(this.#wire.part(address));
   }
 

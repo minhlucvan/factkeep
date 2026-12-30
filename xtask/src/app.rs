@@ -242,13 +242,22 @@ fn licences(root: &Path) -> Result<String, String> {
                 name.contains("licen") || name.starts_with("notice")
             })
             .collect();
+        // Parts of others inside of a package have a text of their own.
+        texts.extend(
+            one["also"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|text| folder.join(text)),
+        );
         texts.sort();
         if texts.is_empty() {
             return Err(format!("{name} {version} has no licence text, and the app has to carry it"));
         }
         all += &format!("\n==== {name} {version} ({}) ====\n", one["licence"].as_str().unwrap_or(""));
         for text in texts {
-            let text = fs::read_to_string(&text).map_err(|error| error.to_string())?;
+            let text = fs::read_to_string(&text).map_err(|error| format!("{}: {error}", text.display()))?;
             all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
         }
     }

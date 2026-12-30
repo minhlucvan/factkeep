@@ -27,9 +27,9 @@ const OWN: &str = "default-src 'none'; script-src 'self'; style-src 'self'; conn
 const CLOSED: &str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; \
                       base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 /// Reads a PDF of a stranger. It runs only its own first lines and what the app hands in. It belongs to no address, so it
-/// has no login, and it can ask nobody for anything. The sum is that of the script in `pdf.html`.
+/// has no login, and it can ask nobody for anything. It may run WebAssembly, which unpacks pictures of scans. The sum is that of the script in `pdf.html`.
 const READER: &str = "sandbox allow-scripts; default-src 'none'; \
-                      script-src 'sha256-kWzOyr2Zwpx/pwisBJ7WYAvhzCU7JBVrqscmEIy9jF8=' blob:; worker-src data:; \
+                      script-src 'sha256-kWzOyr2Zwpx/pwisBJ7WYAvhzCU7JBVrqscmEIy9jF8=' 'wasm-unsafe-eval' blob:; worker-src data:; \
                       style-src 'unsafe-inline'; img-src blob:; base-uri 'none'; form-action 'none'; \
                       frame-ancestors 'self'";
 /// Shows where a citation is, when the frame's address names it. It comes last so that it cannot change how the
@@ -99,6 +99,11 @@ impl Answer {
     /// An icon of an app.
     pub(crate) fn sign(svg: impl Into<Vec<u8>>) -> Self {
         Self::new(files::SVG, OWN, svg)
+    }
+
+    /// Bytes that a part of the app reads.
+    pub(crate) fn part_of_reader(bytes: impl Into<Vec<u8>>) -> Self {
+        Self::new("application/octet-stream", OWN, bytes)
     }
 
     /// Plain words of an app.
@@ -382,9 +387,11 @@ mod tests {
         assert!(policy.starts_with("sandbox allow-scripts; default-src 'none';"), "{policy}");
         // With its own address it would have the login of the person. Any of the others leads out.
         for way in
-            ["same-origin", "'self' ", "http", "connect-src", "allow-popups", "allow-top", "unsafe-eval"]
+            ["same-origin", "'self' ", "http", "connect-src", "allow-popups", "allow-top", "'unsafe-eval'"]
         {
             assert!(!policy.contains(way), "{way}: {policy}");
         }
+        // No page of the app itself may run anything that it did not bring as a script.
+        assert!(!OWN.contains("eval"), "{OWN}");
     }
 }

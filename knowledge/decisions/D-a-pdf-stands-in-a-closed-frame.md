@@ -14,7 +14,10 @@ The owner said yes to `pdfjs-dist` 6.5.438 on 29 December 2026, and to no other 
 
 - **Only `web/app/pdf/` may use it,** and it comes only when somebody opens a PDF.
 - **It runs in a frame of its own,** `crates/review/page/pdf.html`. The browser gives that frame no address, so it has no login, and its policy lets it ask nobody.
-- **The app hands everything in:** both scripts and the bytes of the file. It gets back only a few known words, such as how high the pages are. A word that the app does not know counts as not said.
+- **The app hands everything in:** both scripts and the bytes of the file. It gets back only a few known words, such as how high the pages are.
+- **Some files need more:** two decoders for scans, two fonts for signs, and the maps for letters of Chinese, Japanese and Korean. The frame asks the app for one by its name, and the app gives only those of a fixed list, each once and only when a file needs it.
+- **The decoders are WebAssembly.** The policy of this frame allows that with `'wasm-unsafe-eval'`. The policy of the app does not.
+- **What the frame says is not trusted.** A word that the app does not know counts as not said.
 - **Scripts in a PDF never run.** The part of PDF.js that runs them, `pdf.sandbox`, is not in the app. Links and forms are drawn and do nothing.
 - **What cannot be drawn is named** beside the file.
 - **Its optional package `@napi-rs/canvas` stays out,** by a line in `pnpm-workspace.yaml`.
