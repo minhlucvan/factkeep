@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 use factkeep_app::Error;
 use factkeep_contract::{
     Artifact, At, Changed, Clock, Commit, CommitId, Committed, Folder, HandIn, Key, Lock, Message, Page,
-    Record, Review, Store, StoreError, Suggestion,
+    Record, Review, Store, StoreError, Suggestion, is_desk,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -209,10 +209,15 @@ pub(crate) fn is_handed_in(key: &Key) -> bool {
     is_within(key.as_str(), HandIn::SCOPE)
 }
 
+/// Whether something is kept for one person alone: what somebody handed in, or a view only for them on their desk.
+fn is_private(key: &Key) -> bool {
+    is_handed_in(key) || is_desk(key)
+}
+
 /// The same error without the words of what was handed in.
 fn without_words(error: StoreError) -> StoreError {
     let StoreError::Unreadable(mut all) = error else { return error };
-    for bad in all.iter_mut().filter(|bad| is_handed_in(&bad.key)) {
+    for bad in all.iter_mut().filter(|bad| is_private(&bad.key)) {
         "it cannot be read".clone_into(&mut bad.problem);
     }
     StoreError::Unreadable(all)
@@ -239,7 +244,7 @@ impl Store for ReadOnly {
         // The answer says where each one stands, because it can be asked for by its id too.
         let mut found = self.0.get_many(keys, at).await.map_err(without_words)?;
         for one in &mut found {
-            one.take_if(|record| is_handed_in(&record.key));
+            one.take_if(|record| is_private(&record.key));
         }
         Ok(found)
     }
@@ -247,7 +252,7 @@ impl Store for ReadOnly {
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         let mut found = self.0.history(keys, at).await.map_err(without_words)?;
         for all in &mut found {
-            all.retain(|record| !is_handed_in(&record.key));
+            all.retain(|record| !is_private(&record.key));
         }
         Ok(found)
     }
@@ -257,7 +262,7 @@ impl Store for ReadOnly {
         loop {
             let found = self.0.scan(scope, page.clone(), at).await?;
             let (many, before, last) = (found.len(), all.len(), found.last().cloned());
-            all.extend(found.into_iter().filter(|key| !is_handed_in(key)));
+            all.extend(found.into_iter().filter(|key| !is_private(key)));
             // A part with fewer keys than there are would look like the end.
             if all.len() - before == many || all.len() >= wanted {
                 return Ok(all);
@@ -273,8 +278,8 @@ impl Store for ReadOnly {
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
         let mut news = self.0.changed(after, limit).await?;
-        news.records.retain(|record| !is_handed_in(&record.key));
-        news.unreadable.retain(|bad| !is_handed_in(&bad.key));
+        news.records.retain(|record| !is_private(&record.key));
+        news.unreadable.retain(|bad| !is_private(&bad.key));
         Ok(news)
     }
 }

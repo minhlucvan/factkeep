@@ -70,7 +70,57 @@ impl<S: Store> Team<S> {
         };
         self.refresh().await?;
         let missing = || Error::NotFound(ask.view.clone());
-        let kept = self.view_kept(who, &ask.view).await?.ok_or_else(missing)?;
+        // What this reader keeps only for themselves stands wherever the view stands, unless they ask for the one for
+        // all, a version that waits, or a day that is over. Those take the one for all.
+        let mine = self.only_loaded(who, &ask.view).await?;
+        let has_mine = mine.is_some();
+        let only = if past.is_none() && !ask.draft && !ask.for_all { mine } else { None };
+        let kept = self.view_kept(who, &ask.view).await?;
+        if let Some(only) = only {
+            let all = kept.as_ref().and_then(|kept| kept.approved.as_ref().map(|record| (kept, record)));
+            // A change of the view for all is told, and never followed by itself.
+            let all_changed = match (only.base, all.as_ref()) {
+                (Some(base), Some((_, record))) if base != record.version => Some(record.recorded_at),
+                _ => None,
+            };
+            let is_off = kept.as_ref().is_some_and(|kept| kept.is_off);
+            let at = Dependency::new(ask.view.clone(), only.page.version);
+            if is_off {
+                let title = only.view.title.clone();
+                return Ok(ShownView {
+                    view: Some(at),
+                    title,
+                    is_off: true,
+                    yours: true,
+                    has_mine: true,
+                    all_changed,
+                    ..nothing(only.view.title.clone(), self.now())
+                });
+            }
+            let seeing = self.seeing(who, None, ask.offset, ask.on.as_ref(), ask.whole, began).await?;
+            let faults = wrongly_set(&only.view, &ask.set);
+            if !faults.is_empty() {
+                return Err(Error::Invalid(faults.join("; ")));
+            }
+            let asked = Asked {
+                name: view_name(&ask.view).unwrap_or_default(),
+                view: &only.view,
+                names: &only.names,
+                set: &ask.set,
+                way: &[],
+            };
+            let (_, mut shown) = seeing.shown(asked).await?;
+            shown.view = Some(at);
+            shown.yours = true;
+            shown.has_mine = true;
+            shown.all_changed = all_changed;
+            if ask.file {
+                shown.file = Some(seeing.ground.text_of(&only.text, &only.view, &only.names));
+            }
+            seeing.in_time()?;
+            return Ok(shown);
+        }
+        let kept = kept.ok_or_else(missing)?;
         let sees = self.sees_draft(who, &kept).await?;
         let waits = kept.waits.as_ref().filter(|_| sees);
         let record = if ask.draft { waits } else { kept.approved.as_ref() }.ok_or_else(missing)?;
@@ -78,7 +128,7 @@ impl<S: Store> Team<S> {
         let at = Dependency::new(kept.key.clone(), record.version);
         if kept.is_off && !ask.draft {
             let title = loaded.view.title;
-            return Ok(ShownView { view: Some(at), is_off: true, ..nothing(title, self.now()) });
+            return Ok(ShownView { view: Some(at), is_off: true, has_mine, ..nothing(title, self.now()) });
         }
 
         let is_past = past.is_some();
@@ -92,6 +142,7 @@ impl<S: Store> Team<S> {
             Asked { name: view_name(&kept.key).unwrap_or_default(), view, names, set: &ask.set, way: &[] };
         let (_, mut shown) = seeing.shown(asked).await?;
         shown.view = Some(at);
+        shown.has_mine = has_mine;
         if let Some(record) = waits.filter(|_| !is_past) {
             shown.waits = Some(self.what_waits(&kept, record, &seeing.ground).await?);
         }
@@ -202,21 +253,60 @@ impl<S: Store> Team<S> {
         self.may(who, Role::Read, "looking at the views")?;
         self.refresh().await?;
         let mut views = Vec::new();
+        let mut only = self.all_only(who).await?;
+        let mut seen = BTreeSet::new();
         for kept in self.all_views(who).await? {
+            seen.insert(kept.key.clone());
             let sees = self.sees_draft(who, &kept).await?;
             let waits = kept.waits.as_ref().filter(|_| sees);
-            let Some(record) = kept.approved.as_ref().or(waits) else { continue };
+            let approved = kept.approved.as_ref().map(|record| record.version);
+            let waits = waits.map(|record| record.version);
+            let mine = only.remove(&kept.key);
+            if mine.is_none() && approved.is_none() && waits.is_none() {
+                continue;
+            }
             // One that nobody can read any more is still there, so its page can be opened and mended.
-            let loaded = self.loaded(&kept, record).await.ok();
+            let record =
+                kept.approved.as_ref().or(kept.waits.as_ref().filter(|record| Some(record.version) == waits));
+            let loaded = match record {
+                Some(record) => self.loaded(&kept, record).await.ok(),
+                None => None,
+            };
             let title = loaded.as_ref().map(|loaded| loaded.view.title.clone());
-            let named = || Artifact::read(&record.fact).and_then(Result::ok).map(|one| one.title);
+            let named = || {
+                record
+                    .and_then(|record| Artifact::read(&record.fact))
+                    .and_then(Result::ok)
+                    .map(|one| one.title)
+            };
             views.push(ViewLine {
-                title: title.or_else(named).unwrap_or_else(|| kept.key.to_string()),
-                approved: kept.approved.as_ref().map(|record| record.version),
-                waits: waits.map(|record| record.version),
+                title: mine
+                    .as_ref()
+                    .map(|only| only.view.title.clone())
+                    .or(title)
+                    .or_else(named)
+                    .unwrap_or_else(|| kept.key.to_string()),
+                approved,
+                waits,
                 is_off: kept.is_off,
                 top_of: loaded.and_then(|loaded| type_at(&loaded.view.top_of?)),
                 view: kept.key,
+                yours: mine.is_some(),
+            });
+        }
+        // A view that only this reader ever kept stands in their list alone, and without a yes.
+        for (view, mine) in only {
+            if seen.contains(&view) {
+                continue;
+            }
+            views.push(ViewLine {
+                view,
+                title: mine.view.title.clone(),
+                approved: None,
+                waits: None,
+                is_off: false,
+                top_of: None,
+                yours: true,
             });
         }
         views.sort_by_cached_key(|line| (line.title.to_lowercase(), line.view.clone()));
@@ -463,6 +553,9 @@ fn nothing(title: String, at: Timestamp) -> ShownView {
         show: Vec::new(),
         problems: Vec::new(),
         file: None,
+        yours: false,
+        has_mine: false,
+        all_changed: None,
     }
 }
 

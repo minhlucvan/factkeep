@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use factkeep_contract::{At, FactId, Key, Store, Version, is_today};
+use factkeep_contract::{At, FactId, Key, Store, Version, is_desk, is_today};
 use factkeep_team::shapes::PageAt;
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -34,9 +34,10 @@ pub(crate) struct Stands {
 
 /// Finds the page. If nothing stands at `key`, it is given back as it is, so that each read refuses it in its own words.
 ///
-/// The Today of a person is not there, for anybody. What opens or changes the own one asks `named_or_today`.
+/// The Today and the desk of a person are not there, for anybody. What opens or changes the own Today asks
+/// `named_or_today`; the doors of views read a desk themselves.
 pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Stands, Refused> {
-    seen(caller, id, key, &|key| !is_today(key))
+    seen(caller, id, key, &|key| !is_today(key) && !is_desk(key))
 }
 
 /// The same, and the own Today of whoever asks is there too, also before its first version.
@@ -45,7 +46,8 @@ pub(crate) fn named_or_today(
     id: Option<&FactId>,
     key: Option<&Key>,
 ) -> Result<Stands, Refused> {
-    let mut stands = seen(caller, id, key, &|key| !is_today(key) || own_today(caller, key))?;
+    let mut stands =
+        seen(caller, id, key, &|key| (!is_today(key) && !is_desk(key)) || own_today(caller, key))?;
     stands.is_there |= own_today(caller, &stands.key);
     Ok(stands)
 }

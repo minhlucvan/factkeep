@@ -478,3 +478,78 @@ They come from `cargo test --release -p factkeep-team --test kind_rules what_a_l
 The suites: core 529 passed, app 170, review 124, sync 114, team 1743, server 147 and `--test server` 794, and none failed. The new tests also passed over a vault. Clippy with `--all-targets` and `cargo xtask check` found nothing. `cargo xtask verify` did not run.
 
 Not built: a mandate that uses a worked-out value. The requirement names it, and no task does.
+
+### Tasks 3.7, 4.4 and 5.3: only for me, the walk, and 10,000 pages
+
+**Red first**, before the code of a desk or of `only_for_me` existed. The team tests named the scenario of the change
+spec and failed because a change only for one person was still an ordinary draft for all:
+
+```text
+$ cargo test -p factkeep-team --test views
+test result: FAILED. 17 passed; 12 failed; 12 ignored
+Conflict([Moved { key: Key("views/notes"), saw: None, now: Some(Version(1)) }])
+```
+
+The server and web tests were written before the code too, and were green as soon as the code was in; their red run was
+not kept separately. What was built:
+
+- **A desk, under `sys/desks/people/NAME/views/<view>`.** The changed file is a folder page there with `view.toml` and
+  `README.md`, and its `rests_on` names the for-all view and the version from which it came (`Fact::came_from`).
+- **A view only for me is resolved only for its owner's live read.** `for_all`, a waiting version and past views take
+  the one for all. Views in other views, a try, a kind's layout, views in need, the guide and files never take it.
+- **No other door tells of it.** `is_desk`/`own_desk` keep it out of `opens`, `view_ground`, the raw read store, the
+  page API and page history, `changed`, search, the list and the guide; its `view.save` is refused to agents, who make
+  drafts for all as before. The tests compare every door with a view that never was.
+- **"Yours" and a way to the one for all** stand in the list and in `View`, on a page, on a kind and on its own page.
+  The notice `all_changed` appears when the approved for-all version differs from the base; "Take it" and "Keep mine"
+  are `view.save` with `only_for_me` and the personal `saw`, so one shows the new one and the other keeps theirs and
+  records the newer base. A personal-only view is not put on top of a kind or offered in "add a view", because that
+  would name it to others.
+- **\"Mine is off when the view for all is off.\"** The switch is read from the for-all view; the owner's answer is off
+  with their own title. A personal copy created when no for-all view existed gets no `all_changed` when one appears.
+
+What ran after `cargo fmt --all`, each test set from this worktree's sources:
+
+```text
+$ cargo test -p factkeep-app --test views
+test result: ok. 47 passed; 0 failed
+
+$ cargo test -p factkeep-core views
+test result: ok. 86 passed; 0 failed (and `folder` 1 passed)
+
+$ cargo test -p factkeep-team --test views
+test result: ok. 29 passed; 0 failed; 12 ignored (the vault runs)
+
+$ cargo test -p factkeep --test server views::
+test result: ok. 28 passed; 0 failed; 1 ignored (the walk)
+
+$ pnpm --dir web test views
+Test Files 7 passed (7), Tests 45 passed (45)
+
+$ cargo test -p factkeep --test server walk::views -- --ignored --test-threads=1
+test walk::views::a_person_asks_an_agent_makes_and_another_sees_it ... ok
+test result: ok. 1 passed; 0 failed
+```
+
+The walk goes through the real window: Ana asks for a view in "New view", `agents/writer` claims the task and saves the
+draft with `held`, the page says "waits for your yes", Ana presses Approve, Ben signs in and sees the view, Ana keeps one
+only for herself with "Yours" and "Look at the one for all", and Ben's list and page show neither her own nor a view that
+only she made.
+
+**10,000 pages, target 300 ms.** The test is `views_large`; it measures a view of 10,000 Seeds that counts, sums and
+shows the first 20 rows over HTTP, after one warm answer, median of nine. Release (the shipped program):
+
+```text
+$ cargo test --release -p factkeep --test server views_large -- --ignored --nocapture
+10,000 pages: first answer 195 ms; then 195 ms, median of 9 (198 ms at worst)
+test views_large::views_large ... ok
+```
+
+The unoptimized build does not meet it: median 1447 ms (first 1619 ms, worst 1653 ms), so the same test without
+`--release` fails its 300 ms assertion, and on an earlier cold run the server's two-second patience answered 503. The
+threshold was not raised and the measurement was not changed to look only at a warm cache.
+
+`cargo xtask openapi` rewrote `docs/openapi.json` for the new shape fields, and `cargo xtask app` rebuilt
+`crates/review/built`. `cargo xtask check` passed while it ran this worktree's own xtask. Not run here: `cargo xtask
+verify` (the lead runs it on the merged tree), the vault variants of the new team tests, and walks other than
+`walk::views`.

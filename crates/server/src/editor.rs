@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use axum::http::StatusCode;
 use factkeep_contract::{
     Artifact, Asks, At, Author, Body, CommitId, Face, Fact, Frame, FromFile, Key, Kind,
-    Property as Described, Recipe, Record, Status, Timestamp, Version, is_today, views_of,
+    Property as Described, Recipe, Record, Status, Timestamp, Version, is_desk, is_today, views_of,
 };
 use factkeep_review::{
     Clash, FieldValue, Worked, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
@@ -710,6 +710,10 @@ pub(crate) fn gone(key: &Key) -> Refused {
 
 /// The versions of a page. The Today of somebody else has none, like a page that was never there.
 pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
+    // A desk is nobody's page to open, also not its owner's: the doors of views read what only they keep.
+    if is_desk(key) {
+        return Ok(Vec::new());
+    }
     if is_today(key) && !own_today(caller, key) {
         return Ok(Vec::new());
     }

@@ -86,7 +86,10 @@ pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{AddUp, Choice, FromPages, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
-pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
+pub use reserved::{
+    belongs_to_tasks, check_move, desk_of, desk_view_name, desk_view_of, desk_views_scope, is_desk, is_kept,
+    is_today, mark, own_desk, today_of,
+};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, SentBack, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.

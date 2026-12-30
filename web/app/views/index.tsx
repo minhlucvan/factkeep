@@ -34,7 +34,7 @@ export function linesOf(views: readonly ViewLine[], kinds: Readonly<Record<strin
       ...coming.map((task) => ({ page: task.scope ?? task.key, cells: [{ words: [task.title] }, ...(isOnTop ? [{}] : []), { words: [saysOf(task)] }] })),
       ...views.map((one) => ({
         page: one.view,
-        cells: [{ words: [one.title] }, ...(isOnTop ? [one.top_of ? { words: [kinds[one.top_of] ?? viewName(one.top_of)], leads: [one.top_of] } : {}] : []), { words: [standsNow(one)].filter(Boolean) }],
+        cells: [{ words: one.yours ? [one.title, "Yours"] : [one.title] }, ...(isOnTop ? [one.top_of ? { words: [kinds[one.top_of] ?? viewName(one.top_of)], leads: [one.top_of] } : {}] : []), { words: [standsNow(one)].filter(Boolean) }],
       })),
     ],
   };
@@ -101,17 +101,24 @@ function Own({ line }: { line: ViewLine }) {
   const decides = space.me.role === "approve" || space.me.role === "manage";
   // Before the first yes there is nothing but the draft.
   const isNew = approved === undefined;
+  const [forAll, setForAll] = useState(false);
   const [wants, setWants] = useState(false);
-  const isDraft = isNew || (wants && waits !== undefined);
+  // A view only for me needs no yes, and has no draft: the one for all is shown when asked for.
+  const isDraft = (!line.yours || forAll) && (isNew || (wants && waits !== undefined));
   const [turned, setTurned] = useState<Turned>({});
   const [isWhole, setWhole] = useState(false);
-  const asked = { view: key, set: turned, ...(isDraft && { draft: true }) };
+  const asked = { view: key, set: turned, ...(isDraft && { draft: true }), ...(forAll && { for_all: true }) };
   const question = viewOf(asked);
-  const { value, why } = useShown(isOff && !isDraft ? null : question);
+  const { value, why } = useShown(isOff && !isDraft && !line.yours ? null : question);
   const { value: rest } = useShown(isWhole ? viewOf({ ...asked, whole: true }) : null);
+  // The notice for a view of one's own asks for both files only when the view for all changed.
+  const note = value?.all_changed;
+  const { value: allFile } = useShown(note ? viewOf({ view: key, for_all: true, file: true }) : null);
+  const { value: mineFile } = useShown(note ? viewOf({ view: key, set: turned, file: true }) : null);
   const act = async (path: string, body: object): Promise<boolean> => {
     try {
-      await space.act(path, { view: key, ...body }, [VIEWS, TODAY, question]);
+      // A file that the notice takes or keeps is asked for with its own questions, so they are old too.
+      await space.act(path, { view: key, ...body }, [VIEWS, TODAY, question, viewOf({ view: key, set: turned, file: true }), viewOf({ view: key, for_all: true, file: true })]);
       return true;
     } catch (error) {
       tell(whyOf(error));
@@ -131,6 +138,11 @@ function Own({ line }: { line: ViewLine }) {
     setWants(false);
     setTurned({});
   };
+  const take = async (file: string | undefined) => {
+    const saw = value?.view?.version;
+    if (file === undefined || saw === undefined) return;
+    await act("/v1/do/view.save", { saw, file, only_for_me: true });
+  };
   const groups: MenuGroup[] = [
     { items: [{ id: "file", name: "See the file", sign: "doc" }, ...(decides && !isNew ? [{ id: "turn", name: isOff ? "Switch it on" : "Switch it off", sign: isOff ? ("start" as const) : ("stop" as const) }] : [])] },
   ];
@@ -140,8 +152,15 @@ function Own({ line }: { line: ViewLine }) {
       <Menu trigger={<SignButton sign="more" name="More" />} groups={groups} onChoose={(id) => (id === "file" ? go(`/w/${key}`) : void turn(isOff === true))} />
     </>
   );
+  const isMine = !forAll && Boolean(value?.yours ?? line.yours);
+  const title = value?.title ?? line.title;
+  const heading = isMine ? (
+    <h1 id="title">
+      <bdi>{title}</bdi> <small className="v-yours soft">Yours</small>
+    </h1>
+  ) : undefined;
   return (
-    <Page look={LOOKS.view} title={value?.title ?? line.title} way={WAY} tools={tools} isMid>
+    <Page look={LOOKS.view} title={title} way={WAY} tools={tools} isMid heading={heading}>
       {next && yesses && (
         <Yesses.Box
           label="This view waits"
@@ -158,7 +177,18 @@ function Own({ line }: { line: ViewLine }) {
       {isOff && !isDraft ? (
         <p className="soft">It is off, and shows nothing wherever it stands.</p>
       ) : value ? (
-        <View it={{ ...value, waits: undefined }} isAlone rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} />
+        <View
+          it={{ ...value, waits: undefined }}
+          isAlone
+          rest={rest}
+          onTurn={(now) => setTurned({ ...turned, ...now })}
+          onMore={() => setWhole(true)}
+          hidesYours={Boolean(value.yours)}
+          onAll={line.yours && !forAll && (approved !== undefined || waits !== undefined) ? () => setForAll(true) : undefined}
+          onMine={value.has_mine && !value.yours ? () => setForAll(false) : undefined}
+          onTake={value.all_changed ? () => void take(allFile?.file) : undefined}
+          onKeep={value.all_changed ? () => void take(mineFile?.file) : undefined}
+        />
       ) : why === undefined ? (
         <Waiting why={undefined} />
       ) : (

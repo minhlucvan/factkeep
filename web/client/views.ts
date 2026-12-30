@@ -28,7 +28,8 @@ export type Shown = {
 };
 export type ViewSetting = { name: string; label: string; type: Kind; unit?: string; choices?: string[]; now?: string | number | boolean };
 export type ViewWaits = { version: number; by: string; at: string; reads: string; reads_more?: string[] };
-/** One line of `/v1/views`. `waits` is the version that waits, for whoever may see it. */
-export type ViewLine = { view: string; title: string; approved?: number; waits?: number; is_off?: true; top_of?: string };
+/** One line of `/v1/views`. `waits` is the version that waits, for whoever may see it. `yours` is the reader's own, only for them. */
+export type ViewLine = { view: string; title: string; approved?: number; waits?: number; is_off?: true; top_of?: string; yours?: true };
 export type ViewList = { views: ViewLine[] };
-export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[] };
+/** `yours` marks the reader's own view; `has_mine` says they keep one; `all_changed` is when the view for all changed after it. */
+export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[]; file?: string; yours?: true; has_mine?: true; all_changed?: string };

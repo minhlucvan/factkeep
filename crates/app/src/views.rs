@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use factkeep_contract::{
     Act, Artifact, Collection, Color, Face, FactId, Key, Property, Record, Store, Timestamp, ViewFile,
-    ViewNames, is_beside, is_type, is_views, place_of_views, type_name,
+    ViewNames, is_beside, is_desk, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
     Field, FieldValue, KnownPage, KnownPages, ViewColumns, ViewFollow, ViewHistory, ViewLand, ViewPiece,
@@ -131,6 +131,10 @@ impl<S: Store> Facts<S> {
         let mut beside = BTreeSet::new();
         for seen in loaded.facts.values().filter(|seen| may_read(&seen.record)) {
             let record = &seen.record;
+            // What somebody keeps only for themselves is a page of their desk, and never a row of a view.
+            if is_desk(&record.key) {
+                continue;
+            }
             if let Some(place) = is_views(&record.key).then(|| place_of_views(&record.key)) {
                 beside.insert(record.key.clone());
                 if let Some(Ok(says)) = Collection::read(&record.fact) {

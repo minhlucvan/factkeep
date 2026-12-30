@@ -70,6 +70,41 @@ Whoever may approve a view SHALL be able to switch it off everywhere at once. A 
 - **WHEN** a view would show itself, directly or through another, or views stand more than three deep
 - **THEN** it is refused, and the answer names the circle
 
+### Requirement: A view can be only for one person
+Whoever may write SHALL be able to keep a change of a view only for themselves, on their own desk. Such a view MUST need no yes and SHALL be seen only by its owner: no list, page, kind, answer, guide, try, history, search, MCP door, yes or switch SHALL tell anybody else of it. Views in other views, rules, mandates and files SHALL always take the one for all. Wherever the view stands, its owner MUST see their own, with "Yours" beside its title and a way to look at the one for all; everybody else SHALL see the one for all, or nothing.
+
+#### Scenario: A view only for me
+- **WHEN** Ana changes a view and says "Only for me"
+- **THEN** Ana sees it with "Yours", and Ben sees nothing of it
+
+#### Scenario: Yours wherever it stands
+- **GIVEN** Ana has a view only for herself
+- **WHEN** it stands on a page and on top of a kind, and Ana looks at the list of views
+- **THEN** Ana sees her own with "Yours" wherever it stands, and can look at the one for all
+- **AND** Ben sees the one for all there, or nothing
+
+#### Scenario: Nothing of mine at any other door
+- **WHEN** Ben asks for Ana's view at the answer, the list, the guide, a try, the history, the search, over MCP, or a yes or a switch
+- **THEN** he gets the same words as for a view that never was, and learns nothing of it
+
+#### Scenario: What is mine never follows by itself
+- **GIVEN** Ana has a view only for herself from version 1
+- **WHEN** the view for all changes to version 2
+- **THEN** Ana still sees her own, and reads "The view for all changed" with "Take it" and "Keep mine"
+- **AND** "Take it" shows the new one for all, and "Keep mine" keeps hers and stops the notice
+
+#### Scenario: Mine never stands in for the one for all
+- **WHEN** a view stands inside another view, in a rule, in a mandate, or in files that go out
+- **THEN** it takes the one for all, and never the one that is only Ana's
+
+#### Scenario: Mine is off when the view for all is off
+- **WHEN** a person switches the view for all off
+- **THEN** Ana's own is off too, and reads nothing
+
+#### Scenario: Suggesting mine to all
+- **WHEN** Ana suggests her own view to all
+- **THEN** it becomes a draft that waits for a yes as usual, and others see it only after a yes
+
 ### Requirement: An agent can try a view before anybody sees it
 An agent SHALL be able to ask what there is to build with, and to try a file without storing it.
 

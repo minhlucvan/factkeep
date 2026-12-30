@@ -169,5 +169,5 @@ const THINGS = "/w/";
 const OWN_TASKS = `${THINGS}sys/tasks/`;
 /** One version of a page. */
 export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);
-/** What a view shows on this page. `whole` asks for all its rows. */
-export const viewOf = (asked: { view: string; on?: string; set?: Readonly<Record<string, string | number | boolean>>; whole?: boolean; draft?: boolean }): string => `/v1/ask/view ${JSON.stringify(asked)}`;
+/** What a view shows on this page. `whole` asks for all its rows, and `for_all` asks for the one for all. */
+export const viewOf = (asked: { view: string; on?: string; set?: Readonly<Record<string, string | number | boolean>>; whole?: boolean; draft?: boolean; for_all?: boolean; file?: boolean }): string => `/v1/ask/view ${JSON.stringify(asked)}`;

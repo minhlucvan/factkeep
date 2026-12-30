@@ -87,6 +87,10 @@ pub struct SaveView {
     /// The task in which it was made. Whoever asked for that task sees the draft too. An agent cannot name a person itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
+    /// Whether this change belongs only to whoever makes it, on their own desk: it needs no yes, and nobody else sees
+    /// it. `saw` is then the version of their own copy. Only a person can do this; an agent makes a draft for all.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_for_me: bool,
 }
 
 /// The version of a view that waits now.
@@ -151,6 +155,9 @@ pub struct AskView {
     /// How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offset: Option<i32>,
+    /// Whether to show the one for all, even for whoever keeps one only for themselves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_all: bool,
 }
 
 /// The views that somebody may read, by title.
@@ -179,6 +186,9 @@ pub struct ViewLine {
     /// The kind on top of whose pages it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_of: Option<Key>,
+    /// Whether this is the reader's own, kept only for them. Then "Yours" stands beside its title.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub yours: bool,
 }
 
 /// What one reader sees of a view, worked out with their rights.
@@ -210,6 +220,15 @@ pub struct ShownView {
     /// Whoever changes it hands in this text with the version of `view` as `saw`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    /// Whether this is the reader's own, kept only for them. Then "Yours" stands beside its title.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub yours: bool,
+    /// Whether this reader keeps one of their own, so that they may look at it instead. It is true also when `yours`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_mine: bool,
+    /// When the view for all changed after this personal one was made, if it did. Its owner may take it or keep theirs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all_changed: Option<Timestamp>,
 }
 
 /// A version that waits, for whoever says yes.

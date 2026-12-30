@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use factkeep_app::{Grip, fits_their_kinds};
 use factkeep_contract::{
     Act, Artifact, Author, Collection, Committed, Dependency, Edge, Expected, Fact, Folder, Frame, Key, Lock,
-    Mandate, Record, Review, ScriptTrust, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks,
+    Mandate, Record, Review, ScriptTrust, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_desk,
     is_today, is_type, is_views, mark, place_of_views, views_of,
 };
 use factkeep_core::{
@@ -475,12 +475,19 @@ impl<S: Store> Team<S> {
     }
 }
 
-/// Refuses what stands behind the Today of a person, to everybody: they themselves change it in another way.
+/// Refuses what stands behind the Today or on the desk of a person, to everybody: they themselves change it in another way.
 pub(crate) fn no_today(key: &Key) -> Result<(), Error> {
-    if !is_today(key) {
-        return Ok(());
+    if is_today(key) {
+        return Err(Error::Invalid(format!(
+            "`{key}` belongs to the Today of a person: only they change it, in the app"
+        )));
     }
-    Err(Error::Invalid(format!("`{key}` belongs to the Today of a person: only they change it, in the app")))
+    if is_desk(key) {
+        return Err(Error::Invalid(format!(
+            "`{key}` lies on a desk, where only the doors of views keep what is only for one person"
+        )));
+    }
+    Ok(())
 }
 
 fn no_kind_goes(kind: &Key) -> Error {

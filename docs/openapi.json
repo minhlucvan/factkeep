@@ -1319,6 +1319,10 @@
             "description": "Whether the answer has the text of the file too.",
             "type": "boolean"
           },
+          "for_all": {
+            "description": "Whether to show the one for all, even for whoever keeps one only for themselves.",
+            "type": "boolean"
+          },
           "offset": {
             "description": "How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.",
             "format": "int32",
@@ -24736,6 +24740,10 @@
             ],
             "description": "The task in which it was made. Whoever asked for that task sees the draft too. An agent cannot name a person itself."
           },
+          "only_for_me": {
+            "description": "Whether this change belongs only to whoever makes it, on their own desk: it needs no yes, and nobody else sees\nit. `saw` is then the version of their own copy. Only a person can do this; an agent makes a draft for all.",
+            "type": "boolean"
+          },
           "saw": {
             "anyOf": [
               {
@@ -26016,6 +26024,17 @@
       "ShownView": {
         "description": "What one reader sees of a view, worked out with their rights.",
         "properties": {
+          "all_changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the view for all changed after this personal one was made, if it did. Its owner may take it or keep theirs."
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When it was worked out."
@@ -26033,6 +26052,10 @@
               "string",
               "null"
             ]
+          },
+          "has_mine": {
+            "description": "Whether this reader keeps one of their own, so that they may look at it instead. It is true also when `yours`.",
+            "type": "boolean"
           },
           "is_off": {
             "description": "Whether somebody switched it off. Then nothing was read, and it is a plain link.",
@@ -26077,6 +26100,10 @@
               }
             ],
             "description": "The version that waits, for whoever may see it."
+          },
+          "yours": {
+            "description": "Whether this is the reader's own, kept only for them. Then \"Yours\" stands beside its title.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -32209,6 +32236,10 @@
               }
             ],
             "description": "The version that waits, for whoever may see it."
+          },
+          "yours": {
+            "description": "Whether this is the reader's own, kept only for them. Then \"Yours\" stands beside its title.",
+            "type": "boolean"
           }
         },
         "required": [

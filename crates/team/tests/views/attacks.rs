@@ -141,7 +141,8 @@ fn rare(space: &Space, price: &str) {
 /// Stores a view as Ana and gives its version.
 fn stored(space: &Space, view: &str, file: &str) -> Version {
     let saw = space.get(view).filter(|now| now.key == key(view)).map(|record| record.version);
-    let save = SaveView { view: key(view), saw, file: file.into(), words: None, held: None };
+    let save =
+        SaveView { view: key(view), saw, file: file.into(), words: None, held: None, only_for_me: false };
     block_on(space.team.save_view(&ana(), &save)).unwrap().version
 }
 
@@ -260,7 +261,14 @@ fn a_closed_view_is_one_that_never_was() {
         }
         all.push(tried(&team, &with_another("closed")));
         let file = with_another("closed");
-        let save = SaveView { view: key("views/around"), saw: None, file, words: None, held: None };
+        let save = SaveView {
+            view: key("views/around"),
+            saw: None,
+            file,
+            words: None,
+            held: None,
+            only_for_me: false,
+        };
         all.push(told(&block_on(team.save_view(&ben(), &save))));
         all
     };
@@ -360,8 +368,14 @@ fn the_guide_and_a_try_do_not_know_a_closed_kind() {
         {
             all.push(tried(&team, &file));
         }
-        let save =
-            SaveView { view: key("views/rare"), saw: None, file: RARE.into(), words: None, held: None };
+        let save = SaveView {
+            view: key("views/rare"),
+            saw: None,
+            file: RARE.into(),
+            words: None,
+            held: None,
+            only_for_me: false,
+        };
         all.push(told(&block_on(team.save_view(&ben(), &save))));
         all
     };
@@ -414,7 +428,14 @@ fn nobody_can_ask_whether_a_closed_view_has_this_text() {
         let space = space();
         approved(&space, "views/closed", its_text);
         let team = closed(&space, &["views/closed"]);
-        let save = SaveView { view: key("views/closed"), saw, file: SEEDS.into(), words: None, held: None };
+        let save = SaveView {
+            view: key("views/closed"),
+            saw,
+            file: SEEDS.into(),
+            words: None,
+            held: None,
+            only_for_me: false,
+        };
         told(&block_on(team.save_view(&ben(), &save)))
     };
     for saw in [None, Some(Version(1)), Some(Version(7))] {
