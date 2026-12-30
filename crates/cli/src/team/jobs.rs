@@ -6,22 +6,26 @@ use std::path::Path;
 use factkeep_app::{Error, Source, visible};
 use factkeep_contract::Dependency;
 use factkeep_team::shapes::{
-    AnswerPlan, BeginJob, ChangePlan, GivePlan, JobIs, JobShown, PlanShown, PlanStep, PlanWill, StartPlan,
-    ThreadAnswer,
+    AnswerPlan, BeginJob, ChangePlan, GivePlan, GiveTask, JobIs, JobShown, PlanShown, PlanStep, PlanWill,
+    StartPlan, ThreadAnswer,
 };
 use serde_json::json;
 
-use super::Desktop;
 use super::args::{JobCommand, PlanCommand};
+use super::{Desktop, show};
 use crate::Said;
 use crate::args::input;
 use crate::problem::Problem;
 
 pub fn job(command: JobCommand, desktop: &Desktop) -> Result<Said, Problem> {
     let shown = match command {
-        JobCommand::Begin { text, done_when, below, inputs, plan } => desktop
+        JobCommand::Begin { text, title, writing, done_when, below, inputs, plan } => desktop
             .office_to_write()?
-            .begin_job(&BeginJob { text, done_when, below, inputs, plan, ..BeginJob::default() })?,
+            .begin_job(&BeginJob { text, title, writing, done_when, below, inputs, plan })?,
+        JobCommand::Give { task, saw, plan } => {
+            let line = desktop.office_to_write()?.give_task(&GiveTask { task, saw, plan })?;
+            return Ok(Said::new(show::line(&line), json!(line)));
+        }
         JobCommand::Show { task } => desktop.office()?.0.job(&task)?,
     };
     Ok(Said::new(whole(&shown), json!(shown)))

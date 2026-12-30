@@ -260,3 +260,57 @@ fn a_page_says_of_its_work_how_far_it_is() {
     let work = both();
     assert_eq!((&work["writing"], &work["order"]["by"]), (&json!(false), &json!("people/ana")), "{work}");
 }
+
+/// Scenario: work-pages: Another space
+#[test]
+fn who_may_not_hand_over_a_page() {
+    let office = office();
+    let ask = json!({"title": "A letter", "text": "Write to the shops.", "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    let path = format!("/v1/page?key={}", job["page"]["key"].as_str().unwrap().replace('/', "%2F"));
+    let there = act(&office.server, &office.stranger, "task.give", &give).is(404);
+    let never = json!({"task": "sys/tasks/2026-01-01-none/job", "saw": 1});
+    let nowhere = act(&office.server, &office.stranger, "task.give", &never).is(404);
+    assert_eq!(there.json()["code"], nowhere.json()["code"], "it says nothing about another space");
+    office.server.with(&office.stranger, "GET", &path, b"").is(404);
+    for who in [&office.reader, &office.writer] {
+        act(&office.server, who, "task.give", &give).is(403);
+    }
+    let work = office.server.with(&office.ana, "GET", &path, b"").is(200).json()["work"].clone();
+    assert_eq!(work["writing"], json!(true), "{work}");
+    assert_eq!(office.server.tool(&office.writer, "claim", &json!({})).unwrap(), Value::Null);
+}
+
+/// Scenario: work-pages: What the agent reads
+#[test]
+fn an_agent_reads_the_page_over_mcp() {
+    let office = office();
+    let text = "Write to the shops.\n\n- [ ] It fits on one page\n";
+    let ask = json!({"title": "A letter", "text": text, "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    act(&office.server, &office.ana, "task.give", &give).is(200);
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    assert_eq!(claimed["title"], "A letter");
+    assert!(claimed["goal"].as_str().unwrap().starts_with("Write to the shops."), "{claimed}");
+    assert_eq!(claimed["order"]["by"], "people/ana");
+    assert_eq!(claimed["boxes"], json!(["It fits on one page"]));
+    let how = claimed["hand_in"].as_str().unwrap();
+    assert!(how.contains("`seen`") && how.contains("`questions`"), "{how}");
+
+    let questions = json!([{"text": "Who signs it?", "answers": ["Ana", "The shop"]}]);
+    let asks = json!({"held": claimed["held"], "do": "ask", "questions": questions});
+    office.server.tool(&office.writer, "hold", &asks).unwrap();
+    let saw = office.job(&job["task"])["version"].clone();
+    let answers = json!([{"question": "Who signs it?", "answer": "The shop"}]);
+    let said = json!({"task": job["task"], "saw": saw, "answers": answers});
+    act(&office.server, &office.ana, "task.answer", &said).is(200);
+
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    assert!(claimed["goal"].as_str().unwrap().contains("The shop"), "{claimed}");
+    let seen = json!([{"box": "It fits on one page", "is": false, "saw": "Two pages"}]);
+    let push = json!({"held": claimed["held"], "done": true, "note": "It is long", "seen": seen,
+        "documents": [{"key": "letters/shops", "title": "Letter", "markdown": "Dear shops"}]});
+    office.server.tool(&office.writer, "push", &push).unwrap();
+}

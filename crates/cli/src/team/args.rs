@@ -57,6 +57,9 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         /// The version of the task that the work follows, if a person changed it since the claim
         #[arg(long)]
         words: Option<u64>,
+        /// The version of the page of the task that the work follows, if a person changed it since the claim
+        #[arg(long)]
+        order: Option<u64>,
         /// Show what would be sent, but send nothing
         #[arg(long = "dry-run")]
         dry: bool,
@@ -73,7 +76,11 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     /// Ask a person something. The task then waits for the answer
     #[command(after_help = "Example: factkeep ask 'Is the price with or without tax?'")]
     Ask {
+        #[arg(default_value = "", required_unless_present = "questions", hide_default_value = true)]
         question: String,
+        /// Up to five questions before you begin, as JSON: [{"text": "Who signs?", "answers": ["Ana", "The shop"]}]
+        #[arg(long, value_name = "FILE")]
+        questions: Option<PathBuf>,
         #[command(flatten)]
         claim: ClaimArg,
     },
@@ -114,7 +121,12 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     Answer {
         #[arg(value_parser = Key::parse)]
         task: Key,
+        /// Your answer. It can be left out if an agent asked several things before it began
+        #[arg(default_value = "", hide_default_value = true)]
         text: String,
+        /// The answers to such questions, as JSON: [{"question": "Who signs?", "answer": "Ana"}]
+        #[arg(long, value_name = "FILE")]
+        answers: Option<PathBuf>,
         /// The version of the task that you read
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Version,
@@ -585,7 +597,14 @@ Example: factkeep job begin 'Our holiday rules are in nine files. Make one page 
 Begin with a name such as @penna if it must be this agent. Else whoever fits takes it.")]
     Begin {
         /// What you need, in your words
+        #[arg(default_value = "", required_unless_present = "writing", hide_default_value = true)]
         text: String,
+        /// What it is called. Without it, the first words
+        #[arg(long)]
+        title: Option<String>,
+        /// You still write on its page. Nobody takes it before `factkeep job give`
+        #[arg(long)]
+        writing: bool,
         /// When it is done. Give it once for each line
         #[arg(long = "done-when", value_name = "TEXT")]
         done_when: Vec<String>,
@@ -595,6 +614,18 @@ Begin with a name such as @penna if it must be this agent. Else whoever fits tak
         /// A page or file to work from. Give it once for each
         #[arg(long = "input", value_name = "KEY", value_parser = Key::parse)]
         inputs: Vec<Key>,
+        /// Nothing is written before you have said yes to a plan
+        #[arg(long)]
+        plan: bool,
+    },
+    /// Hand over the page of a task as you read it. That version is the order. Only for a person
+    #[command(after_help = "Example: factkeep job give sys/tasks/2026-12-30-7c1e/job --saw 3")]
+    Give {
+        #[arg(value_parser = Key::parse)]
+        task: Key,
+        /// The version of its page that you read. If there is a newer one, nothing is handed over
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
         /// Nothing is written before you have said yes to a plan
         #[arg(long)]
         plan: bool,

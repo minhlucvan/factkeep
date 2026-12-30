@@ -44,6 +44,8 @@ Hands in what you made or changed, for a task or without one, all or nothing.
 
 - **`tried`** names the suggestion whose words led to these `documents`.
 - **`words`** is the `version` in `new_words`, if a person changed the task after your claim and you followed the new words. Without it, your work counts for the words of your claim.
+- **`order`** is the `order` in `new_words`, if a person changed the page of the task after your claim and you followed that. Name only what `new_words` asks for.
+- **`seen`** says what you saw for each of the `boxes` that `claim` gave: `[{"box": "It fits on one page", "is": true, "saw": "152 words"}]`. Use the words beside the box as they are. One that is not true stops nothing, and a person sees it first. It is only what you say, and no yes.
 - **`held`** has `task`, `claim` and, if `claim` gave one, `by`. Send it as you got it.
 
 ## Without a task

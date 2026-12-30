@@ -79,13 +79,13 @@ fn lines(all: &[Line]) -> String {
 
 /// What a person changed about a task that is held.
 fn new_words(words: &NewWords) -> String {
-    let NewWords { version, by, title, goal, .. } = words;
+    let NewWords { version, by, title, goal, order } = words;
+    let name = order.map_or_else(|| format!("--words {}", version.0), |order| format!("--order {}", order.0));
     format!(
-        "{} changed the task: {}\n  {}\nIf your work follows this, say so: factkeep push --words {}\n",
+        "{} changed the task: {}\n  {}\nIf your work follows this, say so: factkeep push {name}\n",
         visible(by),
         visible(title),
         visible(goal),
-        version.0
     )
 }
 

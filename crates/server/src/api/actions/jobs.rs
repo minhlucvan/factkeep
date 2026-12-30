@@ -7,7 +7,8 @@ use axum::Extension;
 use axum::extract::{Request, State};
 use factkeep_contract::Key;
 use factkeep_team::shapes::{
-    AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobShown, Line, StartPlan, Who,
+    AnswerPlan, Around, BeginJob, ChangePlan, GivePlan, GiveTask, HandOver, JobAsk, JobShown, Line,
+    StartPlan, Who,
 };
 use pollster::block_on;
 
@@ -103,6 +104,26 @@ pub(crate) async fn start(
     act_as(&server, &caller, request, move |caller, ask: StartPlan| {
         let around = around(&own, caller, &ask.task)?;
         Ok(block_on(caller.workspace.team.start_plan(&caller.who, &ask, &around))?)
+    })
+    .await
+}
+
+/// Hands over a page of work. The links on it say what comes with it.
+pub(crate) async fn hand_in_page(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<Line>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: GiveTask| {
+        let (space, who) = (&caller.workspace, &caller.who);
+        let task = block_on(space.team.task(who, &ask.task))?;
+        let around = match task.line.line.own_page.as_ref() {
+            Some(page) => following::around(&own, caller, page)?,
+            // The team says what is wrong with it.
+            None => Around::default(),
+        };
+        Ok(block_on(space.team.give_task(who, &ask, &around))?)
     })
     .await
 }

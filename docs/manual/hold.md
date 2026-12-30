@@ -25,6 +25,7 @@ For a task that you hold: more time, a question, an answer, or ending it.
 | `plan` | For a job: a person reads your plan, and its steps become tasks only with their yes. You no longer hold the job |
 | `hand_over` | The task is for another agent now, with your `text`. You no longer hold it |
 
+- **`ask` takes `questions` too,** if `claim` gave you an `order`, which is a page that a person handed over. Ask all that you need before you begin in one go, at most five, each with at most four answers to choose from: `[{"text": "Who signs it?", "answers": ["Ana", "The shop"]}]`. The answers come onto that page. If the person leaves one open, go on, and say in your `note` what you took for granted.
 - **`suggest` takes `pages`,** 1 to 30, such as `[{"key": "shop/porto/plan", "title": "Plan", "about": "Who does what"}]`. In `text`, say what a person should know about them.
 - **`comment` takes `on`,** the page with the version that you read, such as `shop/launch@3`, or a thread to go on with. In `names`, name the people it is for, such as `["people/ana"]`. They find it in Today.
 - **`plan` takes the plan in Markdown as `text`.** `claim` says what helps in it. If you change a plan, give the one that you read as `on`, such as `people/rules/plan@2`, and in `answers` what you say to each comment. If the answer has `not_understood`, the server could not read something: a person sees that too.

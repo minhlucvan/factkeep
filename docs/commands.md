@@ -449,13 +449,13 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep inbox` | Shows the tasks that you hold and those you can claim. An agent also sees for a week what a person said no to outside of a task, and why. If you may approve, it first shows the questions and the artifacts that wait for you, each with its page in the web app, or with the command that settles it if you gave your own key. With `--wait` it ends when there is one, and with `--wait=60` after at most 60 seconds |
 | `factkeep claim` | Takes the oldest task that is ready, or the one you name, for `--minutes` |
 | `factkeep pull` | Claims a task too, and makes a folder with all it needs. `--into` names the folder |
-| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left. If a person changed the task meanwhile, the answer has the new words, and `--words` with their version says that you followed them |
+| `factkeep push` | Sends what is new and changed in that folder. `--done` ends the task, `--note` says what is left. If a person changed the task meanwhile, the answer has the new words, and `--words` with their version says that you followed them. If the page of the task is what changed, the answer names `--order` instead. What you saw for each box of the order goes into `seen.json` in that folder |
 | `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240. `factkeep pull --minutes` in the folder of a task does the same, also to a shorter time |
-| `factkeep ask` | Asks a person. The task then waits for the answer |
+| `factkeep ask` | Asks a person. The task then waits for the answer. `--questions` takes a file with up to five questions, for a task whose page a person handed over |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep hand-over` | Gives a task that you hold to an agent that fits better, with why. The next one may do no more than you |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
-| `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
+| `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. `--answers` takes a file with the answers to several questions, and the agent goes on without those that you leave out. Only for a person |
 | `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep take-back` | Takes your own yes or no back. `--decision` is its version, as `factkeep approve` gives it with `--json`. It is refused once something followed from it. Only for a person |
@@ -580,7 +580,8 @@ A **job** is what a person needs, in their words. It becomes a task with a page 
 
 | Command | What it does |
 | --- | --- |
-| `factkeep job begin` | Gives a job. Whoever fits takes it, or the agent whose name stands first, such as `@penna`. `--done-when` says when it is done, `--below` where its page comes, and `--input` what to work from. With `--plan`, nothing is written before you have said yes to a plan. Only for a person |
+| `factkeep job begin` | Gives a job. Whoever fits takes it, or the agent whose name stands first, such as `@penna`. `--done-when` says when it is done, `--below` where its page comes, and `--input` what to work from. With `--plan`, nothing is written before you have said yes to a plan. `--title` names its page. With `--writing`, you still write on that page, and nobody takes the job yet. Only for a person |
+| `factkeep job give` | Hands over the page of a task, at the version that `--saw` names. That version is the order, whoever writes there later. `--plan` asks for a plan first. If there is a newer version, nothing is handed over. Only for a person |
 | `factkeep job show` | Shows how far it is, with its plan as the server understood it, what the server did not understand, and the tasks |
 | `factkeep plan give` | Hands in a plan from a Markdown file, for the agent that holds the job. `--saw` is the version that it changes, and `--answers` a JSON file with what it says to comments |
 | `factkeep plan change` | Says what should be different, and lets it be planned again. `--thread` goes on with an open comment. Only for a person |

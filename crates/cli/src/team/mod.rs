@@ -401,14 +401,20 @@ impl Desktop {
         Ok(Said::new(show::pulled(&folder.root(), &claimed, &pulled), json))
     }
 
-    fn push(&self, done: bool, note: &str, words: Option<u64>, dry: bool) -> Result<Said, Problem> {
+    fn push(
+        &self,
+        done: bool,
+        note: &str,
+        (words, order): (Option<u64>, Option<u64>),
+        dry: bool,
+    ) -> Result<Said, Problem> {
         if dry {
             let (_, folder) = self.folder()?;
             let changes = folder.changes()?;
             return Ok(Said::new(show::changes(&changes), json!(changes)));
         }
         let (office, mut folder) = self.folder()?;
-        folder.follow(words.map(Version));
+        folder.follow(words.map(Version), order.map(Version));
         let sent = folder.push(&office, done, note)?;
         let mut json = json!(sent);
         json["held"] = json!(folder.held());
@@ -446,6 +452,14 @@ impl Desktop {
     }
 }
 
+/// A list from a file in JSON.
+fn listed<T: serde::de::DeserializeOwned>(file: &Path, what: &str, form: &str) -> Result<Vec<T>, Problem> {
+    let read = serde_json::from_str(&input(file)?);
+    Ok(read.map_err(|error| {
+        Error::Invalid(format!("the {what} cannot be read: {error}. Write them as {form}"))
+    })?)
+}
+
 /// A new folder with the name of the task.
 fn free(here: &Path, task: &Key) -> PathBuf {
     let name = task.as_str().rsplit('/').next().unwrap_or("task");
@@ -470,16 +484,21 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(text, json!({"claimed": claimed}))
         }
         TeamCommand::Pull { task, into, minutes } => desktop.pull(task, into, minutes)?,
-        TeamCommand::Push { done, note, words, dry } => desktop.push(done, &note, words, dry)?,
+        TeamCommand::Push { done, note, words, order, dry } => {
+            desktop.push(done, &note, (words, order), dry)?
+        }
         TeamCommand::Renew { minutes, claim } => {
             let (office, mut grip) = desktop.grip(claim)?;
             let claimed = office.renew(&grip.held(), minutes)?;
             grip.hold(claimed.held.clone())?;
             Said::new(show::claimed(&claimed), json!({"claimed": claimed}))
         }
-        TeamCommand::Ask { question, claim } => {
+        TeamCommand::Ask { question, questions, claim } => {
+            let form = r#"[{"text": "Who signs?", "answers": ["Ana", "The shop"]}]"#;
+            let questions = questions.map(|file| listed(&file, "questions", form)).transpose()?;
             let (office, grip) = desktop.grip(claim)?;
-            let line = office.ask(&Ask { held: grip.held(), question, questions: Vec::new() })?;
+            let ask = Ask { held: grip.held(), question, questions: questions.unwrap_or_default() };
+            let line = office.ask(&ask)?;
             Said::new(show::line(&line), json!(line))
         }
         TeamCommand::GiveUp { note, drop, claim } => {
@@ -505,9 +524,11 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let line = office.reply(&Reply { held: grip.held(), text, rests_on })?;
             Said::new(show::line(&line), json!(line))
         }
-        TeamCommand::Answer { task, text, saw, drop } => {
+        TeamCommand::Answer { task, text, answers, saw, drop } => {
+            let form = r#"[{"question": "Who signs?", "answer": "Ana"}]"#;
+            let answers = answers.map(|file| listed(&file, "answers", form)).transpose()?;
             let office = desktop.office()?.0;
-            let answer = Answer { task, saw, text, drop, answers: Vec::new() };
+            let answer = Answer { task, saw, text, drop, answers: answers.unwrap_or_default() };
             let line = office.answer(&answer).map_err(|refusal| office.not_decided(refusal, &answer.task))?;
             Said::new(show::line(&line), json!(line))
         }
