@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
+import type { WorkPage } from "../../client/handed.ts";
 import type { Space } from "../../client/space.ts";
 import type { Rows } from "../folder/index.tsx";
 import { FOLLOWABLE, journalOf, placesIn } from "../questions.ts";
@@ -16,6 +17,9 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(isSpace("website", rows())).toBe(true);
   expect(isSpace("website/releases", rows())).toBe(false);
   expect(isSpace("website", rows({ all: 0 }))).toBe(false);
+  // The page of a piece of work stands on the first level too, and people put files in it.
+  expect(isSpace("website", rows(), {} as WorkPage)).toBe(false);
+  expect(isSpace("website", rows(), null)).toBe(true);
   expect(["handbook", "skills", "policies", "mandates"].map((key) => isSpace(key, rows()))).toEqual([false, false, false, false]);
   expect(isSpace("website", rows({ collection: { format: 1, views: [{ id: "a", name: "All", layout: "list" }] } }))).toBe(false);
   expect(isSpace("website", rows({ columns: [price] })), "nobody would see the prices").toBe(false);

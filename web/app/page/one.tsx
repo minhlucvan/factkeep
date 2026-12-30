@@ -147,7 +147,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const isAList = trashed || isOld || isKindOfPages ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
   const isList = isAList === true;
   // Whoever chose a view, or a part of one, in the address sees the table.
-  const isPlace = !isKindOfPages && !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
+  const isPlace = !isKindOfPages && !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below, page.work);
   const isTable = isPlace && query.size > 0;
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;

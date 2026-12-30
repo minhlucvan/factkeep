@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import type { WorkPage } from "../../client/handed.ts";
 import type { Journal, JournalEntry, PageSteps, Places } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -15,8 +16,9 @@ import { HowTheWorkRuns } from "../work/index.tsx";
 import { beginPage } from "./making.ts";
 
 /** Whether this page is that of a space: one of the first places, with other pages in it that no view shows. Pages that
- * have values stay in a table, because here nobody would see the values. */
-export const isSpace = (key: string, rows: Rows): boolean => parents(key).length === 0 && !isApart(key) && rows.all > 0 && !isCollection(rows) && !rows.columns.some((one) => !one.empty && calledIn(one));
+ * have values stay in a table, because here nobody would see the values. The page of a piece
+ * of work is no space, whatever lies in it. */
+export const isSpace = (key: string, rows: Rows, work?: WorkPage | null): boolean => !work && parents(key).length === 0 && !isApart(key) && rows.all > 0 && !isCollection(rows) && !rows.columns.some((one) => !one.empty && calledIn(one));
 
 /** Whether the pages below stand in a table, which needs the room. Names alone do not. */
 export const standsInTable = (key: string, rows: Rows): boolean => rows.all > 0 && !isSpace(key, rows) && rows.columns.some((one) => !one.empty && calledIn(one) !== "");
