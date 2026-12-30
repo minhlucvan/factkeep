@@ -63,6 +63,12 @@ struct Named {
     alone: bool,
 }
 
+struct Row {
+    look: u64,
+    /// No cell in it holds anything, so no mark tells of it.
+    is_empty: bool,
+}
+
 type Sums = BTreeMap<UnseenKind, Vec<u64>>;
 
 /// One step in a text.
@@ -76,6 +82,8 @@ enum Token {
 pub struct Print {
     looks: HashMap<Place, Look>,
     named: HashMap<(UnseenKind, String), Named>,
+    /// Rows that have a height or a look of their own.
+    rows: HashMap<(Arc<str>, u32), Row>,
     /// Whole parts.
     parts: Sums,
     /// Things in a text or on a sheet.
@@ -119,11 +127,13 @@ impl Print {
         self.looks.get(place).copied().unwrap_or_default()
     }
 
+    fn has_sheet(&self, sheet: &Arc<str>) -> bool {
+        self.sheets.contains(sheet)
+    }
+
     fn has_sheet_of(&self, place: &Place) -> bool {
         match place {
-            Place::Cell { sheet, .. } => {
-                self.named.contains_key(&(UnseenKind::Formatting, format!("sheet {sheet}")))
-            }
+            Place::Cell { sheet, .. } => self.has_sheet(sheet),
             _ => false,
         }
     }
@@ -194,7 +204,14 @@ pub fn unseen(text: &[Piece], differences: &[Difference<'_>], old: &Print, new: 
     let mut elsewhere = moved(&old.ids, &new.ids);
     let mut seen: HashSet<&Place> = HashSet::new();
     let mut sheets: HashSet<&str> = HashSet::new();
+    // The rows that both versions have.
+    let mut rows: HashSet<(&str, u32)> = HashSet::new();
     for difference in differences {
+        if let Difference::Same { new, .. } | Difference::Changed { new, .. } = difference
+            && let Place::Cell { sheet, cell } = &new.place
+        {
+            rows.insert((sheet, cell.row()));
+        }
         match *difference {
             Difference::Same { old: was, new: is } => {
                 formatting |= old.look(&was.place).exact != new.look(&is.place).exact;
@@ -229,6 +246,14 @@ pub fn unseen(text: &[Piece], differences: &[Difference<'_>], old: &Print, new: 
             && old.has_sheet_of(place)
             && new.has_sheet_of(place)
             && old.look(place).exact != new.look(place).exact;
+    }
+
+    for key in old.rows.keys().chain(new.rows.keys()) {
+        let (was, is) = (old.rows.get(key), new.rows.get(key));
+        let has_none = |row: Option<&Row>| row.is_none_or(|row| row.is_empty);
+        let is_known = rows.contains(&(&*key.0, key.1))
+            || has_none(was) && has_none(is) && old.has_sheet(&key.0) && new.has_sheet(&key.0);
+        formatting |= is_known && was.map(|row| row.look) != is.map(|row| row.look);
     }
 
     let mut named: BTreeMap<UnseenKind, (usize, usize)> = BTreeMap::new();
@@ -1106,7 +1131,6 @@ impl Walk<'_> {
                     self.print.thing(UnseenKind::Other, sum(found), sum((sheet, row)));
                     continue;
                 }
-                is_empty = false;
                 let known = tag.get("r").and_then(|cell| cell.parse::<Cell>().ok());
                 let cell = known.or_else(|| Cell::new(column.saturating_add(1), row));
                 let cell = cell.ok_or_else(|| reader.broken("its cells are not in order"))?;
@@ -1118,6 +1142,7 @@ impl Walk<'_> {
                 let is_shared = tag.get("t").is_some_and(|kind| kind == "s");
                 let mut rich = Look::default();
                 while let Some(tag) = child(reader, depth + 2)? {
+                    is_empty = false;
                     match tag.name {
                         "is" => rich = self.rich(reader)?,
                         "v" if is_shared => {
@@ -1137,9 +1162,8 @@ impl Walk<'_> {
                 }
             }
             if !is_plain {
-                let key = format!("row {row} of {sheet}");
-                // A new row brings its height. One without cells has nothing that could be marked.
-                self.print.name(UnseenKind::Formatting, key, sum(look), is_empty);
+                self.file.package.room.take_one::<((Arc<str>, u32), Row)>(0)?;
+                self.print.rows.insert((sheet_name.clone(), row), Row { look: sum(look), is_empty });
             }
         }
         Ok(())

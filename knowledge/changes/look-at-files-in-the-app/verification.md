@@ -48,6 +48,36 @@ Of the other 22, 18 were noticed at once. The other four:
 
 ## What changed without a mark
 
-Written on 30 December 2026 and **never compiled**: another session had the turn to build. There is no red and no green run yet. The tests are in `crates/office/tests/unseen.rs` and `crates/app/tests/looked.rs`. The files in them are written by hand in the form that Office uses. No file was saved by a real Excel, Word or PowerPoint, which is task 1.6.
+On 30 December 2026, with 0283d7f0 and 80d36bcf merged. The code was written before it could be compiled, so the red runs come from breaking it on purpose.
 
-`docs/openapi.json` does not have the new field yet.
+**Red.** With a list that is always empty, 15 tests of `cargo test -p factkeep-office --test unseen` failed, among them:
+
+```text
+test a_chart_changed_moved_or_was_taken_out ... FAILED
+test a_look_that_changed_is_named_and_nothing_else ... FAILED
+test a_part_that_nobody_knows_is_something_else ... FAILED
+test words_a_comment_and_a_link_that_only_moved_are_named ... FAILED
+test a_file_of_openpyxl_without_its_chart_and_in_bold ... FAILED
+```
+
+**Broken in 33 other places,** 28 in the Office crate, 4 in the app and 1 in the review. The first time, 6 of them were not noticed. For five a test was missing or too weak. The sixth was a real fault: a row that got a height for the first time was not told, because only rows with a height were kept. The test `a_look_that_changed_is_named_and_nothing_else` failed for it, and is green now. With `only_bytes` always false:
+
+```text
+test a_file_says_whether_only_its_bytes_changed ... FAILED
+```
+
+**Green.** All of them are noticed now. Each run without a failure:
+
+- `cargo test -p factkeep-contract -p factkeep-office -p factkeep-app`: 443 passed, 5 ignored.
+- `cargo test` for `factkeep-review`, `xtask`, `factkeep-server`, `factkeep-team` and `factkeep`: 3,362 passed, 1,131 ignored. Of these, 923 need a vault that makes a Git commit each time, and 181 need a browser.
+- `a_chart_that_was_taken_out_is_named_without_a_mark` in the tests of the server came after that run, and passed with the tests of `looked_files`, `shapes` and `described`.
+- `cargo clippy --all-targets -- -D warnings` for these eight crates, `cargo fmt --all -- --check` and `cargo xtask check`.
+
+**Memory,** in a build without optimising. Reading a workbook with 660,000 cells takes 103 MB, and 205 MB if it is to be compared. A document with 90,000 paragraphs takes 86 MB and 98 MB. Two versions are read one after the other. A comparison takes two to three times as long as reading.
+
+**Not proven.**
+
+- No file was saved by a real Excel, Word or PowerPoint. The files are written by hand in the form that Office uses, or made from a file of openpyxl. So a program can note something for itself that is not on the list yet, and `other` or `formatting` is then named once too often. That is task 1.6.
+- No test has a file that is small enough to read and too large to compare.
+- The browser walks, the web tests and `cargo xtask verify` did not run here.
+- `docs/openapi.json` was written for the run, passed, and was put back. It is written where the branches are joined.

@@ -8,6 +8,8 @@ use crate::client::{Answer, Folder, Server};
 pub const SALES: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl.xlsx");
 pub const PLAN: &[u8] = include_bytes!("../../../office/tests/files/by-python-docx.docx");
 pub const DECK: &[u8] = include_bytes!("../../../office/tests/files/by-python-pptx.pptx");
+const NO_CHART: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl-no-chart.xlsx");
+const SAVED_AGAIN: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl-saved-again.xlsx");
 const PDF: &[u8] = b"%PDF-1.7 invented";
 
 pub struct Office {
@@ -93,6 +95,22 @@ fn a_workbook_shows_its_cells_and_names_what_is_left_out() {
     let second = office.look("key=sales/may&sheet=Year%27s%20sum");
     assert_eq!(second["file"]["cells"][0]["formula"], "May!B9*2", "{second}");
     office.ask(&office.ana, "key=sales/may&sheet=June").refused(400, "invalid");
+}
+
+/// Scenario: file-views: Something without a mark
+/// Scenario: file-views: Only saved anew
+#[test]
+fn a_chart_that_was_taken_out_is_named_without_a_mark() {
+    let office = Office::new();
+    for (saw, bytes) in [(None, SALES), (Some(1), SAVED_AGAIN), (Some(2), NO_CHART)] {
+        office.file(&office.writer, "sales/may", saw, "may.xlsx", bytes);
+    }
+    let unseen =
+        |more: &str| office.look(&format!("key=sales/may&{more}"))["file"].get("unseen_changes").cloned();
+    assert_eq!(unseen("version=2&since=1"), Some(json!([])));
+    assert_eq!(unseen("version=3&since=1"), Some(json!([{"what": "chart", "change": "gone", "count": 1}])));
+    // Nobody asked for a comparison.
+    assert_eq!(unseen("version=3"), None);
 }
 
 /// Scenario: file-views: Word

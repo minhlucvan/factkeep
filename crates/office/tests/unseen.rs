@@ -4,7 +4,7 @@ mod files;
 
 use factkeep_contract::LookedChange;
 use factkeep_office::{Value, change, compare, read_with_print, unseen};
-use files::{PLAN, Parts, document, links, presentation, sales, set, shape, words};
+use files::{PLAN, Parts, document, links, presentation, sales, set, shape, words, workbook};
 use miniz_oxide::deflate::compress_to_vec;
 
 const SHEET: &str = "xl/worksheets/sheet1.xml";
@@ -136,6 +136,16 @@ fn a_look_that_changed_is_named_and_nothing_else() {
     assert_eq!(told(&old, &all_of_it), formatted);
     let wide = old.clone().replaced(SHEET, "width=\"9\"", "width=\"30\"");
     assert_eq!(told(&old, &wide), formatted);
+    // Somebody made the row higher. The same row had no height of its own before.
+    let high = old.clone().replaced(SHEET, "<row r=\"6\">", "<row r=\"6\" ht=\"40\" customHeight=\"1\">");
+    assert_eq!(told(&old, &high), formatted);
+    assert_eq!(told(&high, &old), formatted);
+    let both = old.clone().replaced(SHEET, "s=\"1\"><v>440</v>", "s=\"6\"><v>443</v>");
+    assert_eq!(told(&old, &both), formatted);
+    // A new row brings its own look.
+    let row =
+        "<row r=\"13\" ht=\"40\" customHeight=\"1\"><c r=\"A13\" s=\"1\"><v>5</v></c></row></sheetData>";
+    assert_eq!(told(&old, &old.clone().replaced(SHEET, "</sheetData>", row)), NOTHING);
     // A new value in the same look is no change of the look.
     let value = old.clone().replaced(SHEET, "<v>440</v>", "<v>443</v>");
     assert_eq!(told(&old, &value), NOTHING);
@@ -222,14 +232,16 @@ fn a_hidden_sheet_and_the_target_of_a_link_are_named() {
 /// Scenario: file-views: Only saved anew
 #[test]
 fn a_document_tells_its_looks_from_its_notes() {
-    let old = document(PLAN);
     let part = "word/document.xml";
+    let page = "<w:sectPr w:rsidR=\"00B2\"><w:pgSz w:w=\"11906\"/></w:sectPr>";
+    let old = document(PLAN).replaced(part, "<w:sectPr/>", page);
     let saved = old
         .clone()
         .replaced(part, "00B2", "00D4")
         .replaced(part, "<w:proofErr w:type=\"spellStart\"/>", "<w:lastRenderedPageBreak/>")
         .replaced(part, "<w:t>0 bo</w:t>", "<w:t>0 b</w:t></w:r><w:r w:rsidR=\"00E5\"><w:t>o</w:t>");
     assert_eq!(told(&old, &saved), NOTHING);
+    assert_eq!(told(&old, &old.clone().replaced(part, "11906", "16838")), ["Formatting Changed"]);
     let plain = old.clone().replaced(part, "<w:rPr><w:b/></w:rPr>", "");
     assert_eq!(told(&old, &plain), ["Formatting Changed"]);
     let left = old.clone().replaced(part, "w:val=\"both\"", "w:val=\"left\"");
@@ -320,6 +332,11 @@ fn a_rule_for_other_rows_and_another_order_of_sheets_are_named() {
     let year = "<sheet name=\"Year\" sheetId=\"2\" state=\"hidden\" r:id=\"r2\"/>";
     let turned = old.clone().replaced(book, &format!("{may}{year}"), &format!("{year}{may}"));
     assert_eq!(told(&old, &turned), ["Other Changed"]);
+
+    let sheets = |third: &[(&str, &str)]| workbook(&[&[("May", "<sheetData/>")], third].concat());
+    let (two, three) = (sheets(&[]), sheets(&[("June", "<sheetData/>")]));
+    assert_eq!(told(&two, &three), ["Other Changed"]);
+    assert_eq!(told(&three, &two), ["Other Changed"]);
 }
 
 /// Scenario: file-views: Something that only moved
@@ -372,6 +389,21 @@ fn a_comment_at_other_words_of_the_same_line_is_named() {
     let first = document(&format!("<w:p>{start}{one}{end}{two}</w:p>"));
     let second = document(&format!("<w:p>{one}{start}{two}{end}</w:p>"));
     assert_eq!(told(&first, &second), ["Other Changed"]);
+}
+
+/// Scenario: file-views: Something without a mark
+#[test]
+fn the_second_form_of_a_drawing_is_told_if_only_that_changed() {
+    let drawn = |words: &str, second: &str| {
+        document(&format!(
+            "<w:p><w:r><w:t>{words}</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing/></mc:Choice>\
+             <mc:Fallback><w:pict w:style=\"{second}\"/></mc:Fallback></mc:AlternateContent></w:r></w:p>"
+        ))
+    };
+    let old = drawn("Buy green tea now", "red");
+    assert_eq!(told(&old, &drawn("Buy green tea now", "blue")), ["Other Changed"]);
+    // Word writes it anew when it saves other words.
+    assert_eq!(told(&old, &drawn("Buy green tea today", "blue")), NOTHING);
 }
 
 /// Scenario: file-views: Something that only moved
