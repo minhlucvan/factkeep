@@ -8,7 +8,7 @@ const leadsTo = (key: string): string => (key.startsWith("sys/tasks/") ? taskAdd
 
 /** What a yes covers and the text does not show. It stands beside the yes, always open. */
 export const CoversBox = ({ all }: { all: readonly Covered[] }) => (
-  <section aria-label="Your yes also covers">
+  <section className="yes-covers" aria-label="Your yes also covers">
     <p>
       <b>Your yes also covers</b>
     </p>

@@ -53,6 +53,16 @@ test("if somebody else wrote since, it says who and what, and one press makes it
   expect(plain(line(work({ order: { ...order, by: "people/tom" }, changed, may_give: true })))).toContain("|Changed since Tom handed it over, by penna.|");
 });
 
+// Scenario: work-pages: The page changed meanwhile
+test("what somebody else wrote is said once, and compared once", () => {
+  const changed = { version: 4, by: "agents/penna", at };
+  const news = { version: 4, since: 3, blocks: [{ shape: "paragraph", text: "Bring 200 plants.", marks: [], change: "new" }], also: [{ name: "known by", was: "asserted", now: "derived" }, { name: "status", was: "supported", now: "proposed" }] };
+  const words = plain(line(work({ order, changed, may_give: true }, { is: "in_work" }), { hasRead: false, news }));
+  expect(words).toContain("|penna changed this page while you had it open. Read what is new before you hand it over.|I read it|");
+  expect(words).toContain("Bring 200 plants.");
+  for (const other of ["Changed since", "See what changed", "known by", "asserted", "status"]) expect(words, other).not.toContain(other);
+});
+
 // Scenario: work-pages: One is not true
 test("a result says first which box is not true, and then where to read it", () => {
   const boxes = [{ box: "No price in it", ticked: false, seen: { box: "No price in it", is: false, saw: "It names 4 euros", by: "agents/penna", at } }];

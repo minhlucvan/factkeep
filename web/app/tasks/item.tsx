@@ -6,7 +6,7 @@ import { Avatar } from "../../design/controls.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { useGoing, useSpace } from "../using.tsx";
-import { askedIn, isAgent, nameOf, plainTitle } from "../words.ts";
+import { asksIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
 import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, standsOf, underOf, whereIs } from "./people.ts";
@@ -77,7 +77,7 @@ export function TaskItem({ line, called, acts, here, more }: Own) {
   const way = useTaskWay({ line, acts });
   const stands = STANDS[standsOf(line)];
   const who = doerOf(line);
-  const asks = askedIn(line);
+  const asks = asksIn(line);
   const under = underOf(line, me.name, called, here);
   return (
     <li className="tl">

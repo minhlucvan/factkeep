@@ -3,9 +3,9 @@ import { useState, type ReactNode } from "react";
 import { answerAll, answerWords, type WorkPage } from "../../client/handed.ts";
 import type { Column, Held, Page, Reviewed } from "../../client/shapes.ts";
 import { Sign, type SignName } from "../../design/signs.tsx";
-import { Compared } from "../comparing/index.tsx";
+import { Compared, forReaders } from "../comparing/index.tsx";
 import { OneValue } from "../folder/index.tsx";
-import { asked, untrue, wants } from "../handed.ts";
+import { asked, wants } from "../handed.ts";
 import { folderAddress, reviewOf, versionAddress } from "../questions.ts";
 import { doerName, doerOf, dayName, isHeld, mayMove, PageOfMenu, STANDS, StateMenu, standsOf, useNames, useTaskActs, WhoMenu } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
@@ -13,6 +13,7 @@ import { askedIn, many, nameOf } from "../words.ts";
 import { Press } from "./above.tsx";
 import { Answering } from "./answering.tsx";
 import { To } from "./parts.tsx";
+import { Untrue } from "./untrue.tsx";
 
 type LineOwn = { page: Page; work: WorkPage; hasRead: boolean; news: Reviewed | undefined; isSending: boolean; onSeen: () => void; onGive: () => void; touched: readonly string[] };
 
@@ -41,14 +42,7 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
     const decides = me.role === "approve" || me.role === "manage";
     return (
       <Line label="What came out of it">
-        {untrue(work).map(({ box, says }) => (
-          <p key={box}>
-            <b>
-              <bdi>{box}</bdi>
-            </b>{" "}
-            <span className="soft">{says}</span>
-          </p>
-        ))}
+        <Untrue work={work} />
         {results.length > 0 && (
           <p>
             {`It waits for ${decides ? "your yes" : "the yes of a person"}: `}
@@ -67,7 +61,7 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
   }
   return (
     <Line label="Hand over">
-      {what === "again" && changed && order && (
+      {hasRead && what === "again" && changed && order && (
         <header>
           <p>{`Changed since ${order.by === me.name ? "you" : nameOf(order.by)} handed it over, by ${nameOf(changed.by)}.`}</p>
         </header>
@@ -75,23 +69,23 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
       {!hasRead && (
         <>
           <div className="late">
-            <p>Someone else changed this page while you had it open. Read what is new before you hand it over.</p>
+            <p>{`${changed ? nameOf(changed.by) : "Someone else"} changed this page while you had it open. Read what is new before you hand it over.`}</p>
             {news && <Press onClick={onSeen}>I read it</Press>}
           </div>
-          <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>
+          <div className="diff">{news ? <Compared told={forReaders(news)} /> : <p>The comparison is not here yet.</p>}</div>
         </>
       )}
       <div className="acts">
         <Press kind="solid" disabled={!hasRead || isSending} onClick={onGive}>
           {what === "again" ? "Hand over again" : "Hand over"}
         </Press>
-        {what === "again" && (
+        {what === "again" && hasRead && (
           <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
             {isShown ? "Hide what changed" : "See what changed"}
           </Press>
         )}
       </div>
-      {isShown && <div className="diff">{since ? <Compared told={since} /> : <p>The comparison is not here yet.</p>}</div>}
+      {isShown && hasRead && <div className="diff">{since ? <Compared told={forReaders(since)} /> : <p>The comparison is not here yet.</p>}</div>}
     </Line>
   );
 }
@@ -103,12 +97,12 @@ const Line = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 /** What an agent wants to know before it goes on. */
-export function WorkQuestions({ page, work, touched }: { page: Page; work: WorkPage; touched: readonly string[] }) {
+export function WorkQuestions({ page, work, touched, onSent }: { page: Page; work: WorkPage; touched: readonly string[]; onSent?: (words: string) => void }) {
   const { task } = work;
   // Words without a list can be asked in the middle of the work, and going on without an answer is no answer to them.
   const isList = !!work.questions?.length;
   if (!isList && askedIn(task) === undefined) return null;
-  return <Answering page={page} all={asked(work)} touched={touched} onAnswer={(answers) => [isList ? answerAll(task, answers) : answerWords(task, answers[0]!.answer)]} {...(isList && { without: answerAll(task, []) })} />;
+  return <Answering page={page} all={asked(work)} touched={touched} {...(onSent && { onSent })} onAnswer={(answers) => [isList ? answerAll(task, answers) : answerWords(task, answers[0]!.answer)]} {...(isList && { without: answerAll(task, []) })} />;
 }
 
 const UNTIL: Column = { name: "until", id: "until", called: "Until", kind: "date" };
@@ -195,6 +189,8 @@ export function WorkRows({ page, work, touched }: { page: Page; work: WorkPage; 
             value={followed ? `[[${followed.key}]]` : null}
             column={FOLLOWS}
             writes
+            itself={page.key}
+            isOne
             link={led}
             onPut={async (_, now) => {
               const key = keyIn(now);

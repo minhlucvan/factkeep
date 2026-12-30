@@ -1,5 +1,5 @@
 import type { WorkPage } from "../client/handed.ts";
-import type { Doc, Me } from "../client/shapes.ts";
+import type { Doc, Me, Page } from "../client/shapes.ts";
 import { askedIn, nameOf } from "./words.ts";
 
 /** What stands beside a box, and whether it is not as it should be. */
@@ -26,6 +26,15 @@ export function untrue(work: WorkPage): { box: string; says: string }[] {
   const left = (work.boxes ?? []).filter(({ box, ticked }) => !ticked && noteOn(box, notes)?.isBad);
   return left.toSorted((one, other) => Number(!one.seen) - Number(!other.seen)).map(({ box }) => ({ box: simple(box), says: noteOn(box, notes)!.words }));
 }
+
+/** The task from which this draft came, by the key of the draft. */
+export const taskOfDraft = (key: string): string | undefined => {
+  const [, task] = /^sys\/drafts\/([^/]+\/.+)\/\d+$/.exec(key) ?? [];
+  return task && `sys/tasks/${task}`;
+};
+
+/** Whether there is a plan for this work, which stands with its task. An agent that works without one plans nothing. */
+export const hasPlan = ({ is, approved }: Partial<Pick<NonNullable<Page["job"]>, "is" | "approved">>): boolean => approved != null || is === "plan_waits";
 
 /** The words of an item in a list, without those of the lists in it. */
 export const wordsOfItem = ({ content = [] }: Doc): string => saidIn(content[0] ?? { type: "" });

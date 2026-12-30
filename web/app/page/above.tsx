@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from 
 
 import type { Asks as Wants, Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Below, Closed, FEW, showsAll, staysAsItIs, toRead, whatMoved, type Moved, type Told } from "../below.tsx";
-import { Compared, FromTo, valueWords, type Change } from "../comparing/index.tsx";
+import { Compared, forReaders, FromTo, valueWords, type Change } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { isAgent, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
@@ -207,7 +207,7 @@ function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSee
             {news && <Press onClick={onSeen}>I read it</Press>}
           </Late>
         )}
-        {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
+        {!hasRead && <div className="diff">{news ? <Compared told={forReaders(news)} /> : <p>The comparison is not here yet.</p>}</div>}
         {unchecked && <p>It can be approved when everything under it can be read.</p>}
         <Closed page={page} />
         {!unchecked && isOld && !stays && !page.closed && <p>It can be approved when what it rests on is up to date.</p>}

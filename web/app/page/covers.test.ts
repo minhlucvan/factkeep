@@ -78,6 +78,14 @@ test("what a page rests on is called as people call it, and leads there", () => 
   ]);
 });
 
+test("what it was made from and rests on stands there once", () => {
+  const review = page({ evidence: [{ source: "handbook/letters" }, { source: "fairs" }, { source: "seeds/pea", quote: "two cups" }], sources: { a: { key: "handbook/letters", version: 4, value: "Letters" }, b: { key: "seeds/pea", version: 1, value: "90" } }, sources_total: 2 });
+  expect(coversOf(review, undefined, {}, { "handbook/letters": "Letters", fairs: "Fairs", "seeds/pea": "Pea" })).toEqual([
+    { says: "What it was made from:", names: [{ name: "Fairs", key: "fairs" }, { name: "Pea", words: "two cups", key: "seeds/pea" }] },
+    { says: "What it rests on:", names: [{ name: "Letters", words: "version 4", key: "handbook/letters" }, { name: "Pea", words: "version 1, 90", key: "seeds/pea" }] },
+  ]);
+});
+
 test("a work is called one, and keeps the part of its key that tells it from others", () => {
   const review = page({ evidence: [{ source: "sys/runs/2026-02-06-1f0c" }] });
   expect(says(review)).toEqual([["What it was made from:", "a work that was started (2026-02-06-1f0c)"]]);

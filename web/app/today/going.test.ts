@@ -31,6 +31,7 @@ test("what nobody took is no question, and asks for no answer", () => {
   expect(one).toMatchObject({ id: "sys/tasks/1", is: "ask" });
   expect(one?.tag).toBeUndefined();
   expect(saysOfAsk(asks!)).toBe("reporter asks you something");
+  expect(saysOfAsk({ ...asks!, asks: 4 })).toBe("reporter asks you 4 questions");
   expect(saysOfAsk(left)).toBe("reporter has not taken it for an hour");
   expect(saysOfAsk({ ...left, for: null })).toBe("Nobody took it for an hour. It can still be taken");
 });

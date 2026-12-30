@@ -9,7 +9,7 @@ import { AGENTS, foundBy, KINDS, MEMBERS, placesIn, rowsOf } from "../questions.
 import { useAnswer } from "../using.tsx";
 import { isAgent, nameOf, whyOf } from "../words.ts";
 import { calledIn, said, type Rows } from "./asked.ts";
-import { kindFor, narrowed, partsOfHeld, toggled } from "./picks.ts";
+import { butItself, kindFor, narrowed, partsOfHeld, toggled } from "./picks.ts";
 
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
@@ -54,8 +54,8 @@ function usePages(column: Column, words: string, isWanted: boolean): Offers {
 }
 
 /** The value of a property that is a page or a person: one picks it by its name. A press takes that one in place of what is
- * there, and whoever wants several says so first. */
-export function Picking({ column, value, at, onSave, onClose }: { column: Column; value: Held; at: () => HTMLElement | null; onSave: (was: Held, now: Held) => Promise<void>; onClose: () => void }) {
+ * there, and whoever wants several says so first. With `isOne` there are never several, and `itself` is no page to choose. */
+export function Picking({ column, value, at, itself, isOne = false, onSave, onClose }: { itself?: string | undefined; isOne?: boolean; column: Column; value: Held; at: () => HTMLElement | null; onSave: (was: Held, now: Held) => Promise<void>; onClose: () => void }) {
   const called = useContext(LinkedContext);
   const [words, setWords] = useState("");
   const [now, setNow] = useState(value);
@@ -65,7 +65,8 @@ export function Picking({ column, value, at, onSave, onClose }: { column: Column
   const isWho = column.kind === "who";
   const people = useWho(isWho);
   const pages = usePages(column, words.trim(), !isWho);
-  const { all, isAsking } = isWho ? people : pages;
+  const { all: found, isAsking } = isWho ? people : pages;
+  const all = butItself(found, itself);
   const mine = partsOfHeld(now);
   const lineOf = (id: string): Choice => [...all, ...names].find((one) => one.id === id) ?? { id, name: said(id, column.kind, called), sign: isWho ? (isAgent(id) ? "agent" : "person") : "doc" };
   // What is there stands first, so that Enter alone changes nothing.
@@ -73,7 +74,7 @@ export function Picking({ column, value, at, onSave, onClose }: { column: Column
   const shown = isAsking && words.trim() ? [] : lines.slice(0, MOST).map((one) => ({ ...one, isChosen: mine.includes(one.id) }));
   const acts: Choice[] = words.trim()
     ? []
-    : [...(isSeveral ? [] : [{ id: SEVERAL, name: "Choose several", sign: "list" as const }]), ...(mine.length ? [{ id: NONE, name: "Empty", sign: "close" as const }] : [])];
+    : [...(isSeveral || isOne ? [] : [{ id: SEVERAL, name: "Choose several", sign: "list" as const }]), ...(mine.length ? [{ id: NONE, name: "Empty", sign: "close" as const }] : [])];
   const save = async (next: Held) => {
     try {
       await onSave(now, next);

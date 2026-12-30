@@ -207,6 +207,7 @@ function One(own: Own) {
     );
   }
   if (thing.is === "alike") return <Together {...own} group={thing.one} head={head} name={row.name} open={open} who={whoDid(row.who, me.name)} />;
+  if (thing.is === "ask" && !thing.one.nobody_took && thing.one.own_page && (thing.one.asks ?? 0) > 0) return <AskedOnPage {...own} head={head} name={row.name} open={open} page={thing.one.own_page} />;
   if (thing.is === "ask" && !thing.one.nobody_took) return <Asked {...own} head={head} name={row.name} open={open} />;
   if (thing.is === "talk") return <Talked {...own} one={thing.one} head={head} name={row.name} open={open} />;
   if (thing.is === "brief") return <Suggested one={thing.one} head={head} says={row.says} />;
@@ -318,6 +319,28 @@ function Asked(own: WithHead) {
         </Button>
         <PutAside {...own} name={name} />
       </Answers>
+    </>
+  );
+}
+
+/** The questions about a page of work, with the same answers to press as on the page itself. */
+function AskedOnPage({ page, head, name, open, onDone, ...own }: WithHead & { page: string }) {
+  const { part, why } = useTalk(true);
+  return (
+    <>
+      <div className="review-text">
+        {head}
+        {part ? (
+          <part.WorkAsks page={page} onSent={(words) => onDone({ choice: "said", words }, name)}>
+            <Waiting why={undefined} />
+          </part.WorkAsks>
+        ) : (
+          why !== undefined && <p role="alert">This part of the app did not come. Load the page again.</p>
+        )}
+      </div>
+      <Later {...own} onDone={onDone} name={name}>
+        {open}
+      </Later>
     </>
   );
 }
@@ -530,6 +553,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const space = useSpace();
   const { tell } = useTelling();
   const question = oneWaiting(thing.id);
+  // One box that is not true can be why somebody says no.
+  const { part: talk } = useTalk(thing.is === "yes" && thing.one.kind === "result");
   const { value: newest, why, isFresh } = useAnswer<WaitingOne>(question);
   const [seen, setSeen] = useState(newest);
   /** The version of which all that a yes covers stands here. */
@@ -582,6 +607,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           </p>
         )}
         <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
+          {value.kind === "result" && talk && <talk.UntrueOf draft={value.key} />}
           <Changes one={value} />
         </Whole>
         <Why one={value} />

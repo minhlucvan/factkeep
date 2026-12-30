@@ -162,8 +162,16 @@ const STEPS = "sys/steps/";
  * letters and an id in capitals, and the server knows no other form of it. */
 export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);
 
+/** What the server writes where an agent would ask, while a plan waits. It is no question: the plan has a yes of its own. The
+ * words are those of `PLAN_WAITS` in `crates/team/src/planning.rs`. */
+const PLAN_WAITS = "its plan waits for a yes";
 /** What an agent asks a person, as long as its task waits for that. */
-export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
+export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state && state.waiting !== PLAN_WAITS ? state.waiting : undefined);
+/** The same for one line of a list, where several questions are only a number. */
+export const asksIn = (line: Pick<TaskLine, "state" | "asks">): string | undefined => {
+  const words = askedIn(line);
+  return words !== undefined && line.asks !== undefined && line.asks > 1 ? many(line.asks, "question") : words;
+};
 
 const two = (part: number) => String(part).padStart(2, "0");
 /** The day of this person, as the server writes one. */

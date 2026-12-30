@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { planOf } from "../../client/jobs.ts";
-import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps, TaskStory } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
+import { hasPlan, taskOfDraft } from "../handed.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
 import { stepsIn } from "../plans.ts";
-import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, taskOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
@@ -83,9 +84,12 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   // The page knows best how it looks, also one of before or in the trash.
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
   const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
-  // A plan lies in its task, and that has a page of its own.
+  // A plan lies in its task, and that has a page of its own. So does what came out of one, until a yes puts it in its place.
   const plan = page && planOf(page);
-  const way = plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  const task = ofWork ? undefined : taskOfDraft(place);
+  const { value: story } = useAnswer<TaskStory>(task === undefined ? null : taskOf(task));
+  const from = story?.line;
+  const way = task !== undefined ? [{ name: "Tasks", to: "/tasks" }, ...(from ? [{ name: plainTitle(from.title), to: from.own_page ? folderAddress(from.own_page) : taskAddress(task) }] : [])] : plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -476,9 +480,6 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
-
-/** Whether agents plan this work, or work by a plan. The plan and its tasks stand with the task. */
-const hasPlan = ({ is, approved }: NonNullable<PageShown["job"]>): boolean => approved != null || is === "plans" || is === "plan_waits";
 
 /** The place that a page lies in, as the way to it names that. */
 const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | undefined => {

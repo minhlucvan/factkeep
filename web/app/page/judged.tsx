@@ -8,7 +8,8 @@ import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { partsOf } from "../folder/index.tsx";
-import { seenIn, type SeenNotes } from "../handed.ts";
+import { sameWords } from "../comparing/index.tsx";
+import { seenIn, taskOfDraft, type SeenNotes } from "../handed.ts";
 import { notesOf, planSays } from "../plans.ts";
 import { calledOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
@@ -23,6 +24,7 @@ import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";
 import { State } from "./state.tsx";
 import { Marked } from "./warnings.tsx";
+import { UntrueOf } from "./untrue.tsx";
 import { WorkLine, WorkQuestions } from "./work.tsx";
 import { Said } from "./yes.tsx";
 
@@ -94,11 +96,15 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const { version: read } = seen;
   const hasRead = isRead(page, read, me);
   const { value: news } = useAnswer<Reviewed>(!hasRead && !isPlain ? reviewOf(key, version, read) : null);
+  // What this person's own no put back, for one, has the words that they read before.
+  if (!hasRead && news?.version === version && news.since === read && sameWords(news)) setSeen({ ...seen, version });
   /** The version that this person wants to say yes to, though nobody asks them. */
   const [wanted, setWanted] = useState<number>();
   const part = useRef<HTMLElement>(null);
   const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
-  const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
+  // That a draft came out of its own task is no news.
+  const evidence = review?.evidence.filter(({ source, quote }) => quote || source !== taskOfDraft(key));
+  const covers = review && evidence ? coversOf({ ...review, evidence }, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.task), taskOf(plan.task), TODAY] : [])];
   const { act, approve, refuse, refuseNow, pen } = useDeciding(key, review, again);
@@ -184,6 +190,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       <RulesRest page={page} />
       {toDo && <WorkLine page={page} work={toDo} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isGiving} onSeen={() => setSeen(seenOf(page))} onGive={() => giveNow()} touched={touched} />}
       {toDo && <WorkQuestions page={page} work={toDo} touched={[...touched, taskOf(toDo.task.key), TODAY]} />}
+      {stands === "waits" && !page.asks && !page.trashed && <UntrueOf draft={key} />}
       {plan && !page.asks ? (
         !page.trashed && <PlanLine says={says} notes={notes?.above ?? []} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
       ) : (

@@ -276,6 +276,9 @@
   font-size: 1.1875rem;
   line-height: 1.5;
 }
+.review-text > :is(.answering, .asks) {
+  margin-top: 22px;
+}
 .change {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -384,13 +387,13 @@
   border-radius: 10px;
   background: var(--grey);
 }
-.why a,
+:is(.why, .yes-covers) a,
 .as-link {
   color: var(--act);
   text-decoration: underline transparent;
   text-underline-offset: 3px;
 }
-:is(.why a, .as-link):is(:hover, :focus-visible) {
+:is(.why a, .yes-covers a, .as-link):is(:hover, :focus-visible) {
   text-decoration-color: currentColor;
 }
 .review-answers {

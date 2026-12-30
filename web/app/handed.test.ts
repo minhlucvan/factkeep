@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import { give, type BoxShown, type WorkPage } from "../client/handed.ts";
 import type { TaskLine } from "../client/shapes.ts";
-import { asked, noteOn, seenIn, untrue, wants } from "./handed.ts";
+import { asked, hasPlan, noteOn, seenIn, taskOfDraft, untrue, wants } from "./handed.ts";
+import { askedIn, asksIn } from "./words.ts";
 
 const ME = { name: "people/ana", role: "approve" } as const;
 const at = "2026-12-30T08:00:00Z";
@@ -69,4 +70,29 @@ test("one text of an agent is a question like those of a list", () => {
 test("a plan first is asked for in the same press, and only if the person wants one", () => {
   expect(give("sys/tasks/letter", 4)).toEqual({ path: "/v1/do/task.give", body: { task: "sys/tasks/letter", saw: 4 } });
   expect(give("sys/tasks/letter", 4, true).body).toEqual({ task: "sys/tasks/letter", saw: 4, plan: true });
+});
+
+test("a draft names the work that it came from", () => {
+  expect(taskOfDraft("sys/drafts/2026-12-30-1f0c/job/1")).toBe("sys/tasks/2026-12-30-1f0c/job");
+  expect(taskOfDraft("sys/drafts/2026-12-30-1f0c/count/12")).toBe("sys/tasks/2026-12-30-1f0c/count");
+  for (const key of ["fairs/spring", "sys/tasks/2026-12-30-1f0c/job", "sys/drafts/2026-12-30-1f0c"]) expect(taskOfDraft(key), key).toBeUndefined();
+});
+
+test("a page of work leads to its task only if there is a plan", () => {
+  expect(hasPlan({ is: "plans" })).toBe(false);
+  expect(hasPlan({ is: "plan_waits" })).toBe(true);
+  expect(hasPlan({ is: "works", approved: { by: "people/ana", version: 1, at } })).toBe(true);
+});
+
+test("a plan that waits for a yes is no question", () => {
+  const state = { waiting: "its plan waits for a yes" };
+  expect(askedIn({ state })).toBeUndefined();
+  expect(asked({ task: { state } as TaskLine })).toEqual([]);
+});
+
+test("several questions are a number in a list, and one stands there in its words", () => {
+  const state = { waiting: "1. Paper or wood? 2. How many?" };
+  expect(asksIn({ state, asks: 2 })).toBe("2 questions");
+  expect(asksIn({ state: { waiting: "How many?" }, asks: 1 })).toBe("How many?");
+  expect(asksIn({ state: "open" })).toBeUndefined();
 });

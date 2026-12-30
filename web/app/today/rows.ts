@@ -156,9 +156,9 @@ function why(one: NeedsYes, who: string): string {
 }
 
 /** Why it stands among what waits. What nobody took is no question, and there is nothing to answer. */
-export function saysOfAsk({ for: agent, nobody_took: isLeft }: AgentAsks): string {
+export function saysOfAsk({ for: agent, nobody_took: isLeft, asks = 0 }: AgentAsks): string {
   if (isLeft) return agent ? `${nameOf(agent)} has not taken it for an hour` : "Nobody took it for an hour. It can still be taken";
-  return `${agent ? nameOf(agent) : "An agent"} asks you something`;
+  return `${agent ? nameOf(agent) : "An agent"} asks you ${asks > 1 ? many(asks, "question") : "something"}`;
 }
 
 /** What an agent asks, in its own words. */
