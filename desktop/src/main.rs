@@ -188,8 +188,12 @@ fn end(app: &AppHandle) {
     window::keep_place(app);
     let is_asked = shell.is_ending.swap(true, Ordering::SeqCst);
     let says = if is_asked { None } else { at_work(&shell) };
-    let server = shell.server().take();
-    if let (Some(server), Some(says)) = (server, says)
+    let Some(mut server) = shell.server().take() else { return };
+    if server.is_left() {
+        mac::say_here("A server goes on", server::UNSURE);
+        return;
+    }
+    if let Some(says) = says
         && !mac::ask_here(
             &says,
             "The server on this Mac can go on without the app until you open it again.",

@@ -55,6 +55,19 @@ pub fn ask_here(title: &str, says: &str, yes: &str, no: &str) -> bool {
     alert.runModal() == NSAlertFirstButtonReturn
 }
 
+/// Says something on the thread that draws, and waits until it is read.
+pub fn say_here(title: &str, says: &str) {
+    #[cfg(feature = "trial")]
+    if crate::trial::answer(title).is_some() {
+        return;
+    }
+    let Some(here) = MainThreadMarker::new() else { return };
+    let alert = NSAlert::new(here);
+    alert.setMessageText(&NSString::from_str(title));
+    alert.setInformativeText(&NSString::from_str(says));
+    alert.runModal();
+}
+
 /// Asks the person once whether the app may show notices. The system keeps the answer.
 pub fn may_notice() {
     #[cfg(feature = "trial")]

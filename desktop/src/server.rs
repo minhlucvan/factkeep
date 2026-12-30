@@ -27,8 +27,8 @@ pub struct Server {
 enum Whose {
     /// This app started it now.
     Child(Child),
-    /// This app started it before, and ended by a fault or let it go on.
-    Before(u32),
+    /// This app started it before, and ended by a fault or let it go on. It has the number and the start of the process.
+    Before(u32, String),
     /// A person started it. It is used and never stopped.
     Theirs,
 }
@@ -96,9 +96,17 @@ impl Server {
     /// Uses the server that runs on the folder, or starts one. Without a space it also gives the link that makes one.
     pub fn start(program: &Path, data: &Path) -> Result<(Self, Option<String>), Trouble> {
         let (folder, log) = (folder(data), data.join("server.log"));
-        if let Some((id, port)) = held(&folder) {
-            let before = fs::read_to_string(data.join("pid")).ok().and_then(|id| id.trim().parse().ok());
-            let whose = if before == Some(id) { Whose::Before(id) } else { Whose::Theirs };
+        let holder = holder(&folder);
+        if let Holder::Unsure = holder {
+            return Err(Trouble::new(UNSURE));
+        }
+        if let Holder::Known(id, port) = holder {
+            let whose = match kept(data) {
+                Some((before, begun)) if before == id && started(id).as_ref() == Some(&begun) => {
+                    Whose::Before(id, begun)
+                }
+                _ => Whose::Theirs,
+            };
             let server = Self { port, folder, log, whose };
             if has_space(data) {
                 return Ok((server, None));
@@ -126,9 +134,11 @@ impl Server {
             .stdout(Stdio::null())
             .stderr(out)
             .spawn()?;
-        fs::write(data.join("pid"), child.id().to_string())?;
+        let id = child.id();
         // From here on, whatever fails also stops it.
         let mut server = Self { port: known, folder, log, whose: Whose::Child(child) };
+        // Without its start, a later app would not know it for sure, and would leave it alone.
+        fs::write(data.join("pid"), format!("{id} {}", started(id).unwrap_or_default()))?;
         let end = Instant::now() + START;
         loop {
             let said = fs::read_to_string(&server.log)?;
@@ -167,7 +177,7 @@ impl Server {
         }
         match &mut self.whose {
             Whose::Child(child) => !matches!(child.try_wait(), Ok(None)),
-            _ => held(&self.folder).is_none(),
+            _ => !is_held(&self.folder),
         }
     }
 
@@ -177,18 +187,38 @@ impl Server {
     }
 }
 
+impl Server {
+    /// The process to stop, if it is for sure the one that this app started and that runs on this folder. On one
+    /// computer several servers can run, and a number alone may be that of any of them.
+    fn to_stop(&self) -> Option<u32> {
+        match &self.whose {
+            Whose::Child(child) => Some(child.id()),
+            Whose::Before(id, begun) => {
+                let is_it = matches!(holder(&self.folder), Holder::Known(now, _) if now == *id);
+                (is_it && started(*id).as_ref() == Some(begun)).then_some(*id)
+            }
+            Whose::Theirs => None,
+        }
+    }
+
+    /// Whether this app started it, and still cannot be sure enough to stop it.
+    pub fn is_left(&mut self) -> bool {
+        matches!(self.whose, Whose::Before(..)) && !self.is_gone() && self.to_stop().is_none()
+    }
+}
+
+/// What a person reads if a server goes on because nobody knows for sure whose it is.
+pub const UNSURE: &str = "A server runs on the folder of Factkeep, and the app cannot tell which one. It stopped nothing. \
+                          Stop that server where you started it, or restart the Mac, then try again.";
+
 impl Drop for Server {
-    /// Asks it to stop, so that it finishes what it writes. One that a person started goes on.
+    /// Asks it to stop, so that it finishes what it writes. One that a person started goes on, and so does one that
+    /// is not known for sure.
     fn drop(&mut self) {
-        let id = match &self.whose {
-            Whose::Child(child) => child.id(),
-            // Another program may have the number by now, but not the lock.
-            Whose::Before(id) if held(&self.folder).is_some_and(|(now, _)| now == *id) => *id,
-            _ => return,
-        };
         if self.is_gone() {
             return;
         }
+        let Some(id) = self.to_stop() else { return };
         let _ = Command::new("/bin/kill").args(["-TERM", &id.to_string()]).status();
         let end = Instant::now() + FINISH;
         while !self.is_gone() && Instant::now() < end {
@@ -201,31 +231,60 @@ impl Drop for Server {
     }
 }
 
-/// The program that holds the lock of the folder, and the port on which it listens.
-fn held(folder: &Path) -> Option<(u32, u16)> {
+/// Who has the lock of a folder.
+enum Holder {
+    Nobody,
+    /// The process, and the port on which it listens.
+    Known(u32, u16),
+    /// Somebody, and what stands in the lock is not from them.
+    Unsure,
+}
+
+fn is_held(folder: &Path) -> bool {
+    let file = File::options().read(true).write(true).open(folder.join("server.lock"));
+    // If nobody holds it, it is let go of again at once.
+    file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
+}
+
+/// Finds who has the lock. What stands in it may be from a server that ended by a fault, if one from before 0.4 has it
+/// now. So the system must say that this process has this very file open.
+fn holder(folder: &Path) -> Holder {
     let path = folder.join("server.lock");
     let end = Instant::now() + Duration::from_secs(2);
-    loop {
-        let file = File::options().read(true).write(true).open(&path).ok()?;
-        // If nobody holds it, it is let go of again at once.
-        if !matches!(file.try_lock(), Err(TryLockError::WouldBlock)) {
-            return None;
-        }
+    while is_held(folder) {
         let known = fs::read_to_string(&path).ok().and_then(|said| told(&said));
-        // What stands there may be from a server that ended by a fault, if one from before 0.4 holds the lock now.
-        let known = known.filter(|(id, _)| is_factkeep(*id));
+        if let Some((id, port)) = known.filter(|(id, _)| has_open(*id, &path)) {
+            return Holder::Known(id, port);
+        }
         // It takes the lock a moment before it says where it listens.
-        if known.is_some() || Instant::now() > end {
-            return known;
+        if Instant::now() > end {
+            return Holder::Unsure;
         }
         thread::sleep(AGAIN);
     }
+    Holder::Nobody
 }
 
-/// Whether the program with this number is a `factkeep`. Another one may have got the number since.
-fn is_factkeep(id: u32) -> bool {
-    let said = Command::new("/bin/ps").args(["-o", "comm=", "-p", &id.to_string()]).output();
-    said.is_ok_and(|said| Path::new(String::from_utf8_lossy(&said.stdout).trim()).ends_with("factkeep"))
+fn has_open(id: u32, path: &Path) -> bool {
+    let said = Command::new("/usr/sbin/lsof").args(["-w", "-t", "--"]).arg(path).output();
+    said.is_ok_and(|said| {
+        String::from_utf8_lossy(&said.stdout).lines().any(|line| line.trim() == id.to_string())
+    })
+}
+
+/// When a process began, to the second. A number comes again, but not with the same start.
+fn started(id: u32) -> Option<String> {
+    let said =
+        Command::new("/bin/ps").env("LC_ALL", "C").args(["-o", "lstart=", "-p", &id.to_string()]).output();
+    let said = String::from_utf8(said.ok()?.stdout).ok()?.trim().to_owned();
+    (!said.is_empty()).then_some(said)
+}
+
+/// The process that this app started last, and when that began.
+fn kept(data: &Path) -> Option<(u32, String)> {
+    let said = fs::read_to_string(data.join("pid")).ok()?;
+    let (id, begun) = said.split_once(' ')?;
+    (!begun.is_empty()).then_some((id.parse().ok()?, begun.to_owned()))
 }
 
 fn told(said: &str) -> Option<(u32, u16)> {

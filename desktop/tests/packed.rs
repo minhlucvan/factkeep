@@ -326,21 +326,59 @@ fn a_killed_shell_leaves_one_server_that_the_next_start_stops() {
     assert!(!listens(port), "nobody stops the server of the first start");
 }
 
-/// A server from before 0.4 holds the lock and says nothing. What a crashed one left there may be the number of another
-/// program by now, and that one is never stopped.
+fn started(id: u32) -> String {
+    let said =
+        Command::new("/bin/ps").env("LC_ALL", "C").args(["-o", "lstart=", "-p", &id.to_string()]).output();
+    String::from_utf8(said.unwrap().stdout).unwrap().trim().to_owned()
+}
+
+/// Several servers run on one computer. The lock of the first folder names the process of the second, as it can after a
+/// fault, and somebody else has that lock. Whatever the app kept, the second server goes on.
 #[test]
 #[ignore = "needs the packed app"]
-fn an_old_number_in_the_lock_stops_nobody() {
-    let place = Place::new("stale");
-    let mut other = Running(Command::new("/bin/sleep").arg("60").spawn().unwrap());
-    let (id, lock) = (other.0.id(), place.folder().join("server.lock"));
-    fs::write(&lock, format!("{id} 127.0.0.1:9\n")).unwrap();
-    fs::write(place.0.join("data/pid"), id.to_string()).unwrap();
+fn the_server_of_another_folder_is_never_stopped() {
+    let (place, other) = (Place::new("first"), Place::new("second"));
+    let (mut server, port) = other.serve("run", 0);
+    let (id, lock) = (server.id(), place.folder().join("server.lock"));
+    fs::write(&lock, format!("{id} 127.0.0.1:{port}\n")).unwrap();
     let held = File::options().write(true).open(&lock).unwrap();
     held.try_lock().unwrap();
-    place.start("return 1", &[]).ends();
-    assert!(place.read("notes").contains("asked: Factkeep could not start"), "{}", place.read("notes"));
-    assert!(other.0.try_wait().unwrap().is_none(), "the app stopped another program");
+    // The last one is the worst case: the number and the start both fit, and only the lock does not.
+    for kept in [
+        String::new(),
+        id.to_string(),
+        format!("{id} Thu Jan  1 00:00:00 1970"),
+        format!("{id} {}", started(id)),
+    ] {
+        fs::write(place.0.join("data/pid"), &kept).unwrap();
+        place.start("return 1", &[]).ends();
+        assert!(
+            place.read("notes").contains("asked: Factkeep could not start"),
+            "{kept}: {}",
+            place.read("notes")
+        );
+        assert!(
+            server.try_wait().unwrap().is_none() && listens(port),
+            "{kept}: the app stopped another server"
+        );
+    }
+    drop(held);
+    // With the lock free, the app starts its own, and quitting stops only that one.
+    let own: u16 = place.run(&format!("{SEEN} {PORT}"), &[]).parse().unwrap();
+    assert!(own != port && !listens(own) && listens(port));
+    stop(&mut server);
+}
+
+/// The number that the app kept is that of a server which a person started later on the same folder. The start differs.
+#[test]
+#[ignore = "needs the packed app"]
+fn a_number_that_came_again_stops_nobody() {
+    let place = Place::new("number");
+    let (mut server, port) = place.serve("run", 0);
+    fs::write(place.0.join("data/pid"), format!("{} Thu Jan  1 00:00:00 1970", server.id())).unwrap();
+    assert_eq!(place.run(&format!("{SEEN} {PORT}"), &[]), port.to_string());
+    assert!(listens(port), "the app stopped a server that it did not start");
+    stop(&mut server);
 }
 
 /// A server that ends by a fault begins again, and the window is signed in to it.
