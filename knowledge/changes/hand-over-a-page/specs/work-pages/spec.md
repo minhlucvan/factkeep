@@ -172,6 +172,10 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 - **THEN** they stand on the page of the work, and as one line in Today
 - **AND** each has its answers to press and a line for another one
 
+#### Scenario: What it asks first
+- **WHEN** an agent takes a page of work
+- **THEN** it is told to look for the answers itself, and to ask first what it did not find of these: why it is wanted and for whom, an earlier one that went well and one that did not, what must not happen, and how one sees that it is good
+
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open
 - **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open

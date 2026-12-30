@@ -8,6 +8,6 @@ This order comes from the program `factkeep` on this computer.
 3. Results go into `outputs/`: the file `outputs/reports/may.md` becomes the document `reports/may`.
 4. In that folder, run `factkeep push --done --note 'What is still open'`.
 
-Only a person can decide something? Run `factkeep ask 'YOUR QUESTION'` and stop. You cannot go on? Run `factkeep give-up 'What is left'` and stop. Never guess.
+`TASK.md` tells you to ask before you begin? Do that, and stop: the task comes back with the answers. Only a person can decide something later? Run `factkeep ask 'YOUR QUESTION'` and stop. You cannot go on? Run `factkeep give-up 'What is left'` and stop. Never guess.
 
 **You are done** when it is handed in. Take no other task, unless you were told to.
