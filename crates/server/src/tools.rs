@@ -12,11 +12,11 @@ use factkeep_contract::{
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow, Followable,
-    FollowedPage, GivePlan, GiveUp, Given, HandOver, Held, Inbox, Line, LockedPage, Made, NameResult,
-    NewTask, NewWords, NotHere, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed, Query,
-    ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SawBox, SendBack, Skip, Start, Stop, SuggestPages,
-    Thread, ThreadAnswer, Trying, Who,
+    Ask, AskViewGuide, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow,
+    Followable, FollowedPage, GivePlan, GiveUp, Given, HandOver, Held, Inbox, Line, LockedPage, Made,
+    NameResult, NewTask, NewWords, NotHere, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed,
+    Query, ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SaveView, SawBox, SendBack, Skip, Start, Stop,
+    SuggestPages, Thread, ThreadAnswer, TryView, Trying, Who,
 };
 use factkeep_team::{JobWants, announced, results_below};
 use pollster::block_on;
@@ -28,6 +28,8 @@ use serde_json::{Map, Value, json};
 
 use crate::Server;
 use crate::api::actions::jobs;
+use crate::api::reads::views;
+use crate::api::unknown::misread;
 use crate::bytes::{self, Addresses, Asked, Moment};
 use crate::caller::Caller;
 use crate::files::{Part, inside, parts};
@@ -1004,13 +1006,91 @@ struct QueryInput {
     question: String,
 }
 
+/// What an agent can do with views. The words of the tools have no room for more, so these are reached through `query`.
+const DOORS: [(&str, &str); 4] = [
+    (
+        "view.guide",
+        "How to write a view, and the properties there are. `manual` with the topic `views` says the rest",
+    ),
+    ("view.try", "The question is the text of `view.toml`: what is wrong with it, or what it would show"),
+    (
+        "view.save",
+        "Hands in a view: `view`, `file`, `words`, the `held` of your task, and `saw` to change one, as JSON",
+    ),
+    ("view.answer", "What a view shows now: `view`, as JSON"),
+];
+
+/// Goes through one of these doors.
+async fn view_door(
+    server: &Arc<Server>,
+    caller: &Caller,
+    door: &str,
+    question: &str,
+) -> Result<String, Refused> {
+    let mut shown = match door {
+        "view.guide" => {
+            let ask: AskViewGuide = view_question(question)?;
+            let work =
+                move |caller: &Caller| Ok(block_on(caller.workspace.team.view_guide(&caller.who, &ask))?);
+            json!(caller.run(server, work).await?)
+        }
+        "view.try" => {
+            // The file as it is, so that nobody writes TOML inside JSON inside JSON.
+            let ask = if question.trim_start().starts_with('{') {
+                view_question(question)?
+            } else {
+                TryView { file: question.to_owned(), ..TryView::default() }
+            };
+            json!(views::tried(server, caller, ask).await?)
+        }
+        "view.answer" => json!(views::answered(server, caller, view_question(question)?).await?),
+        "view.save" => {
+            let mut asked: Value = view_question(question)?;
+            let held = asked.as_object_mut().and_then(|asked| asked.remove("held"));
+            let mut ask: SaveView = view_question(&asked.to_string())?;
+            // The claim says in which of its windows an agent works, as with every other tool.
+            let mut who = caller.who.clone();
+            if let Some(held) = held.filter(|held| !held.is_null()) {
+                let (held, by) = open_held(caller, held)?;
+                ask.held = Some(held);
+                who = by;
+            }
+            let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.save_view(&who, &ask))?);
+            // It holds nothing that others wrote.
+            return Ok(json!(caller.run(server, work).await?).to_string());
+        }
+        "view.approve" | "view.switch" => {
+            let next = "a person says yes to a view, or switches it off, on its page in the app";
+            return Err(Refused::only_people(OnlyPeople::Decide, next));
+        }
+        _ => {
+            let doors = DOORS.map(|(door, _)| format!("`{door}`")).join(", ");
+            return Err(Refused::invalid(format!("there is no `{door}`: there is {doors}")));
+        }
+    };
+    shown["about"] = json!(CARE);
+    Ok(shown.to_string())
+}
+
+/// Reads what somebody asks at such a door.
+fn view_question<T: DeserializeOwned>(question: &str) -> Result<T, Refused> {
+    let question = if question.trim().is_empty() { "{}" } else { question };
+    serde_json::from_str(question).map_err(|error| misread("the question is not right", &error.to_string()))
+}
+
 /// Lists the tools of the team, asks one, or looks for the answer of an earlier question.
 async fn query(server: &Arc<Server>, caller: &Caller, given: QueryInput) -> Result<String, Refused> {
     let QueryInput { tool, question } = given;
     let Some(tool) = tool else {
         let list = move |caller: &Caller| Ok(block_on(caller.workspace.team.tools(&caller.who))?);
-        return Ok(json!(caller.run(server, list).await?).to_string());
+        let mut shown = json!(caller.run(server, list).await?);
+        let doors = DOORS.map(|(tool, about)| json!({"tool": tool, "about": about}));
+        shown["views"] = json!(doors);
+        return Ok(shown.to_string());
     };
+    if tool.as_str().starts_with("view.") {
+        return view_door(server, caller, tool.as_str(), &question).await;
+    }
     let task = if is_within(tool.as_str(), Task::SCOPE) {
         tool
     } else {

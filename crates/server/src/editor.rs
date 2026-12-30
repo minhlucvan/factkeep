@@ -50,7 +50,17 @@ pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<InAp
     let page = opened(server, caller, &key, version)?;
     let job = block_on(caller.workspace.team.job_of_page(&caller.who, &page.shown.key))?;
     let work = block_on(caller.workspace.team.page_of_work(&caller.who, &page.shown.key))?;
-    Ok(InApp { page, job, work })
+    let view_on_top = view_on_top(caller, &page)?;
+    Ok(InApp { page, job, work, view_on_top })
+}
+
+/// The view that stands on top of this page. The view is the one of now, so an old version and the trash have none.
+pub(crate) fn view_on_top(caller: &Caller, page: &Opened) -> Result<Option<Key>, Refused> {
+    let is_now = page.shown.version == page.shown.newest && !page.trashed;
+    match page.shown.kind.as_ref().filter(|_| is_now) {
+        Some(kind) => Ok(block_on(caller.workspace.team.view_on_top(&caller.who, &kind.key))?),
+        None => Ok(None),
+    }
 }
 
 pub(crate) fn opened(
@@ -147,6 +157,9 @@ pub(crate) struct InApp {
     /// What it says of its work, if a task was opened as this page.
     #[serde(skip_serializing_if = "Option::is_none")]
     work: Option<WorkPage>,
+    /// The view that stands on top of the pages of its kind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    view_on_top: Option<Key>,
 }
 
 /// A page in Markdown, open to be read and changed.
@@ -206,7 +219,7 @@ pub(crate) struct Shown {
     properties: Properties,
     /// Which kind of page it is.
     #[serde(skip_serializing_if = "Option::is_none")]
-    kind: Option<KindOfPage>,
+    pub(crate) kind: Option<KindOfPage>,
     /// Whether nobody can say yet what kind it is and which pages lead here, because the lists are being prepared.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     kind_unknown: bool,

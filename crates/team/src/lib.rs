@@ -49,6 +49,7 @@ mod tips;
 mod today;
 mod triggering;
 mod under;
+mod viewing;
 pub mod workspace;
 mod writing;
 

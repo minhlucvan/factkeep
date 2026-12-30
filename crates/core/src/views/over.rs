@@ -18,7 +18,7 @@ use crate::artifact::{about, by_a_person, verdicts};
 use crate::fields::{Field, FieldValue, fields};
 use crate::formula::Moment;
 use crate::mandates::{Past, accepted_by};
-use crate::past::{left_by, versions_public_by};
+use crate::past::{left_by, versions_public_among};
 use crate::plain::quoted;
 use crate::triggers::day_of;
 use crate::value_story::held_now;
@@ -41,8 +41,13 @@ impl ViewFollow {
     #[must_use]
     pub fn facts(&self) -> BTreeSet<Key> {
         let of_page = |page: &Key| [page.clone(), Review::decision_key(page), Ruling::key(page)];
-        let described = self.described_at.iter().map(|place| views_of(Some(place)));
-        self.pages.iter().flat_map(of_page).chain(described).collect()
+        self.pages.iter().flat_map(of_page).chain(self.described()).collect()
+    }
+
+    /// The fact whose versions say in which unit a value was. A reader who sees the pages can still not see this one.
+    #[must_use]
+    pub fn described(&self) -> Option<Key> {
+        self.described_at.as_ref().map(|place| views_of(Some(place)))
     }
 }
 
@@ -52,6 +57,9 @@ pub struct ViewHistory<'a> {
     /// Every version of the facts that [`ViewFollow::facts`] names, and in a view of what was public also of all that they
     /// rest on. Those of one fact stand in their order.
     pub records: &'a [Record],
+    /// The facts that this reader may not read, with what was decided about them. One of them can have stood where a page
+    /// stands that they may read.
+    pub closed: &'a BTreeSet<FactId>,
     /// Whether each day shows what was public by then, and not what was recorded.
     pub is_public: bool,
     /// The moment of the last day: now, or that of the past view.
@@ -83,6 +91,9 @@ pub struct ViewWent {
     pub things: Vec<ViewThing>,
     /// What has to be said beside it.
     pub told: ViewTold,
+    /// How many versions of these pages, and of what describes them, this reader may open. In a past view none that came
+    /// after its day, and none that was not public by then. **Whoever has a limit asks this, and never how many were read.**
+    pub open: usize,
 }
 
 /// What whoever draws pages over time says below, with the sentence that these are the values as they were recorded.
@@ -133,25 +144,25 @@ pub(super) fn wrong_points(words: &str) -> String {
     format!("`last` is how many days a read looks at, from 1 to {most}, and not {}", quoted(words))
 }
 
-/// Why nobody follows so many pages, or so many versions, or nothing. Then no part of it is shown either, because a line
-/// through a part looks like one through all.
+/// Why nobody follows so many pages. Then no part of them is shown either, because a line through a part looks like one
+/// through all.
 #[must_use]
-pub fn follow_problem(pages: usize, versions: usize, is_public: bool) -> Option<String> {
-    let most_versions = if is_public { ViewFile::MOST_PUBLIC_VERSIONS } else { ViewFile::MOST_VERSIONS };
-    let (most, what) = if pages > ViewFile::MOST_FOLLOWED {
-        (ViewFile::MOST_FOLLOWED, "these are more than")
-    } else if versions > most_versions {
-        (most_versions, "these pages have more than")
-    } else {
-        return None;
-    };
-    let things = if pages > ViewFile::MOST_FOLLOWED { "pages" } else { "versions" };
-    Some(format!(
-        "{what} {} {things}, and a view follows no more over time: choose fewer pages with `below`, or in a read of their \
-         own that this one takes with `read`",
-        with_groups(most)
-    ))
+pub fn too_many_followed(pages: usize) -> Option<String> {
+    (pages > ViewFile::MOST_FOLLOWED)
+        .then(|| format!("these are more than {} pages, {FEWER}", with_groups(ViewFile::MOST_FOLLOWED)))
 }
+
+/// What a view says if its pages have more versions than one can follow.
+///
+/// **It says the same whether the reader may open too many or too much was read,** and it has no number. Else it would tell
+/// that there are versions which the reader may not open.
+#[must_use]
+pub fn too_many_versions() -> String {
+    format!("these pages changed too often, {FEWER}")
+}
+
+const FEWER: &str = "and a view follows no more over time: choose fewer pages with `below`, or in a read of their own that \
+                     this one takes with `read`";
 
 /// Which fact a record belongs to. One that nobody recorded yet has no id, and never moved either.
 type Name = (Option<FactId>, Option<Key>);
@@ -177,7 +188,7 @@ impl<'a> Stood<'a> {
         if self.history.is_public {
             // To place a version at its own public date alone would show it too early, so the whole rule is asked again.
             self.then.clear();
-            for record in versions_public_by(self.history.records, moment) {
+            for record in versions_public_among(self.history.records, moment, self.history.closed) {
                 self.then.entry(name(&record)).or_default().push(record);
             }
             return;
@@ -236,8 +247,18 @@ pub fn view_went(
     last.go(history.until);
     let standing = last.then.iter().filter_map(|(name, all)| Some((all.last()?.now().clone(), name.clone())));
     let names: BTreeMap<Key, Name> = standing.collect();
-    let went = Went { follow, history, facts: &facts, names: &names };
-    let units = follow.described_at.as_ref().map(|place| views_of(Some(place)));
+    let units = follow.described();
+    // It is asked with the records as they are stored.
+    let open_of = |key: &Key| -> BTreeSet<Version> {
+        let stored = names.get(key).and_then(|name| facts.get(name)).into_iter().flatten();
+        stored.filter(|one| (history.may_open)(key, one)).map(|one| one.version).collect()
+    };
+    let open: BTreeMap<Key, BTreeSet<Version>> =
+        follow.pages.iter().chain(&units).map(|key| (key.clone(), open_of(key))).collect();
+    let went = Went { follow, history, open: &open };
+    let count_of = |key: &Key| {
+        last.versions(names.get(key)).iter().filter(|one| went.may_open(key, one.version)).count()
+    };
 
     let now: BTreeMap<&Key, &ViewThing> =
         land.pages.iter().chain(land.gone).map(|page| (&page.key, page)).collect();
@@ -253,7 +274,10 @@ pub fn view_went(
     let gone: BTreeSet<&Key> = land.gone.iter().map(|page| &page.key).collect();
     let mut stood = Stood::new(history, &facts);
     let mut before: BTreeMap<&Key, ([usize; 4], Option<Counted>)> = BTreeMap::new();
+    // A page of which nothing can be opened leaves no trace, and not even a gap.
+    let pages: Vec<&Key> = follow.pages.iter().filter(|page| count_of(page) > 0).collect();
     let mut all = ViewWent {
+        open: follow.pages.iter().chain(&units).map(count_of).sum(),
         told: ViewTold { days: follow.days.clone(), ..ViewTold::default() },
         ..ViewWent::default()
     };
@@ -269,7 +293,7 @@ pub fn view_went(
         let described = units.as_ref().map(|at| (at, stood.versions(names.get(at))));
         let lacks = described.map(|(at, described)| went.by_unit(at, described)).unwrap_or_default();
         let mut here = Vec::new();
-        for key in &follow.pages {
+        for key in pages.iter().copied() {
             let Some(page) = now.get(key) else { continue };
             if (is_last && gone.contains(key)) || (history.was_trashed)(key, moment) {
                 continue;
@@ -341,16 +365,13 @@ pub(super) fn said(thing: &ViewThing, word: &str) -> Option<String> {
 struct Went<'a> {
     follow: &'a ViewFollow,
     history: &'a ViewHistory<'a>,
-    facts: &'a BTreeMap<Name, Vec<&'a Record>>,
-    names: &'a BTreeMap<Key, Name>,
+    /// The versions of each fact that the reader can open.
+    open: &'a BTreeMap<Key, BTreeSet<Version>>,
 }
 
 impl Went<'_> {
-    /// Whether the reader can open this version. It is asked with the record as it is stored.
     fn may_open(&self, key: &Key, version: Version) -> bool {
-        let stored = self.names.get(key).and_then(|name| self.facts.get(name));
-        let stored = stored.and_then(|all| all.iter().find(|one| one.version == version));
-        stored.is_some_and(|record| (self.history.may_open)(key, record))
+        self.open.get(key).is_some_and(|open| open.contains(&version))
     }
 
     fn day(&self, moment: Timestamp) -> Option<String> {
@@ -362,7 +383,30 @@ impl Went<'_> {
     ///
     /// It is the newest one with a yes, from a person or a mandate. If no version has one, it is the newest one that nobody
     /// has to say yes to and that nobody refused.
+    ///
+    /// **Nothing here goes by what a version says that the reader cannot open,** nor by what was decided about it. If one is
+    /// newer than the one that counts, there is a gap, also if it was only proposed or in the trash. Else a gap that comes or
+    /// goes would tell which of these it was.
     fn counted(&self, key: &Key, past: Past<'_>) -> Option<Counted> {
+        let gap = || Counted {
+            title: String::new(),
+            fields: None,
+            since: BTreeMap::new(),
+            waits: false,
+            is_there: true,
+        };
+        let closed = past.versions.iter().rev().map(|one| one.version).find(|one| !self.may_open(key, *one));
+        if closed.is_some() && closed == past.versions.last().map(|newest| newest.version) {
+            return Some(gap());
+        }
+        let is_after_closed = |version: Version| closed.is_none_or(|closed| version > closed);
+        let open: Vec<Record>;
+        let past = if closed.is_none() {
+            past
+        } else {
+            open = past.versions.iter().filter(|one| self.may_open(key, one.version)).cloned().collect();
+            Past { versions: &open, ..past }
+        };
         let newest = past.versions.last().filter(|newest| !is_gone(newest))?;
         let said = verdicts(past.versions, past.decisions, by_a_person);
         let mut yes: BTreeMap<Version, Timestamp> = BTreeMap::new();
@@ -390,12 +434,14 @@ impl Went<'_> {
             .filter(|one| if is_by_yes { has_yes(one) } else { needs_none(one) })
             .collect();
         let is_refused = said.get(&newest.version).is_some_and(|(act, _)| *act == Act::Refuse);
-        let may_wait = !is_refused && self.may_open(key, newest.version);
-        let Some(record) = counting.last() else {
+        let Some(record) = counting.last().filter(|one| is_after_closed(one.version)) else {
+            if closed.is_some() {
+                return Some(gap());
+            }
             let own = says(newest).1;
             let says_one =
                 self.follow.properties.iter().any(|one| held_now(one, &own) != FieldValue::Nothing);
-            return (may_wait && says_one).then(|| Counted {
+            return (!is_refused && says_one).then(|| Counted {
                 title: String::new(),
                 fields: None,
                 since: BTreeMap::new(),
@@ -405,16 +451,6 @@ impl Went<'_> {
         };
         let version = record.version;
         let (title, own) = says(record);
-        if !self.may_open(key, version) {
-            // Whether the newer one says something else would tell of this one.
-            return Some(Counted {
-                title,
-                fields: None,
-                since: BTreeMap::new(),
-                waits: false,
-                is_there: true,
-            });
-        }
         let mut since = BTreeMap::new();
         if !self.history.is_public {
             for property in &self.follow.properties {
@@ -424,7 +460,7 @@ impl Went<'_> {
                 }
                 let same = counting.iter().rev().take_while(|one| {
                     one.version == version
-                        || (self.may_open(key, one.version) && held_now(property, &says(one).1) == held)
+                        || (is_after_closed(one.version) && held_now(property, &says(one).1) == held)
                 });
                 let began = same.last().and_then(|one| {
                     let counts =
@@ -434,7 +470,7 @@ impl Went<'_> {
                 since.extend(began.map(|day| (property.id.clone(), day)));
             }
         }
-        let waits = newest.version > version && may_wait && {
+        let waits = newest.version > version && !is_refused && {
             let (_, newer) = says(newest);
             self.follow.properties.iter().any(|one| held_now(one, &own) != held_now(one, &newer))
         };
@@ -447,15 +483,13 @@ impl Went<'_> {
         let units = units(then);
         let may_open = self.may_open(at, then.version);
         let lack = |property: &Property| {
-            let was = units.get(&property.id)?;
-            let lack = if !may_open {
-                ViewLack::OutOfSight
-            } else if *was == property.unit {
-                return None;
+            // Which properties a closed one has, and in which unit, is not told. So it hides the values of all.
+            let lack = if may_open {
+                units.get(&property.id).filter(|was| **was != property.unit).map(|_| ViewLack::OtherUnit)
             } else {
-                ViewLack::OtherUnit
+                Some(ViewLack::OutOfSight)
             };
-            Some((property.id.clone(), lack))
+            Some((property.id.clone(), lack?))
         };
         self.follow
             .properties
@@ -470,14 +504,14 @@ impl Went<'_> {
         let one = |property: &Property| {
             let differs =
                 |record: &Record| units(record).get(&property.id).is_some_and(|unit| *unit != property.unit);
-            let last = described.iter().rposition(differs)?;
-            let (then, next) = (&described[last], described.get(last + 1)?);
-            // What the reader cannot open is not told, and neither is its day.
-            let is_open = self.may_open(at, then.version) && self.may_open(at, next.version);
+            // What the reader cannot open is not told, and neither is its day. It is not even looked at.
+            let is_open = |record: &Record| self.may_open(at, record.version);
+            let last = described.iter().rposition(|one| is_open(one) && differs(one))?;
+            let (then, next) = (&described[last], described.get(last + 1).filter(|next| is_open(next))?);
             Some(ViewOtherUnit {
                 property: property.called().to_owned(),
                 unit: units(then).remove(&property.id)?,
-                until: self.day(next.recorded_at).filter(|_| is_open)?,
+                until: self.day(next.recorded_at)?,
             })
         };
         self.follow.properties.iter().filter(|property| ids.contains(&property.id)).filter_map(one).collect()

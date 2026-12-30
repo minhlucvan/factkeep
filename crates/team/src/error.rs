@@ -130,6 +130,10 @@ pub enum Error {
     /// Others wrote at the same moment, again and again.
     #[error("too many others wrote at the same moment: try again")]
     Busy,
+    /// An answer took longer than anybody should wait. The words are the same for everybody and for every view, so they tell
+    /// nothing of what was read.
+    #[error("this view takes too long to answer: ask for less, such as fewer days or one kind of page")]
+    Slow,
     /// A change to a fact was refused.
     #[error(transparent)]
     Facts(#[from] factkeep_app::Error),
@@ -202,7 +206,7 @@ impl Error {
             Self::OutOfDate(_) => "out_of_date",
             Self::Conflict(_) | Self::ConflictWith { .. } => "conflict",
             Self::Invalid(_) => "invalid",
-            Self::Busy | Self::Later(_) => "busy",
+            Self::Busy | Self::Later(_) | Self::Slow => "busy",
             Self::Facts(error) => error.report().code,
             Self::Store(error) => factkeep_app::Error::from(error.clone()).report().code,
         }

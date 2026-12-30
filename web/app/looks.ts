@@ -1,6 +1,6 @@
 import { isPageSign, type PageSign } from "../design/signs.tsx";
 import { isColor, TONES, type Look, type Tone } from "../design/tile.tsx";
-import { isMandate } from "./words.ts";
+import { isMandate, isView } from "./words.ts";
 
 /** One of so many, and always the same one for the same words. */
 function steady(words: string, many: number): number {
@@ -29,6 +29,7 @@ const KNOWN = new Map<string, Look>([
   ["policies", { sign: "shield", tone: "green" }],
   ["mandates", { sign: "seal", tone: "yellow" }],
   ["types", { sign: "data", tone: "teal" }],
+  ["views", { sign: "gallery", tone: "blue" }],
   ["skills", { sign: "star", tone: "green" }],
   ["playbooks", { sign: "list", tone: "grey" }],
   ["plugins", { sign: "box", tone: "orange" }],
@@ -49,6 +50,7 @@ export function lookOf(key: string, page: { icon?: string; color?: string; table
 
 function kindOf(key: string, page: { table?: boolean } | null): Look {
   if (isMandate(key)) return LOOKS.mandate;
+  if (isView(key)) return LOOKS.view;
   if (key.startsWith("policies/")) return LOOKS.policy;
   if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
   if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
@@ -76,6 +78,7 @@ export const LOOKS = {
   policy: { sign: "policy", tone: "green" },
   mandates: { sign: "seal", tone: "yellow" },
   mandate: { sign: "seal", tone: "yellow" },
+  view: { sign: "gallery", tone: "blue" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
   skills: { sign: "bulb", tone: "yellow" },

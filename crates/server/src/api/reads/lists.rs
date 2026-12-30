@@ -12,7 +12,7 @@ use factkeep_contract::{
 };
 use factkeep_team::shapes::{
     Aside, BoardAsk, BoardLine, BriefShown, ChangedFact, JournalAsk, JournalEntry, KindList, Line,
-    MandateDay, Mentioned, NeedsYes, News, Sampled, Stage, TaskIs, Under, WaitsForMe,
+    MandateDay, Mentioned, NeedsYes, News, Sampled, Stage, TaskIs, Under, ViewInNeed, WaitsForMe,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -496,6 +496,9 @@ pub(crate) struct TodayRead {
     /// The briefs of this person whose pages wait for them, the newest first, at most 20.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     briefs: Vec<BriefShown>,
+    /// The views that do not work any more, one line for each, for whoever says yes to views.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    views: Vec<ViewInNeed>,
     /// What others changed since this person last looked, the newest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     news: Option<Few<Named<News>>>,
@@ -562,6 +565,7 @@ pub(crate) async fn today(
             aside: None,
             aside_total: None,
             briefs: Vec::new(),
+            views: Vec::new(),
             news: None,
         };
         if is_first {
@@ -575,6 +579,7 @@ pub(crate) async fn today(
             read.aside = Some(day.aside.into_iter().take(SAMPLE).collect());
             read.briefs = day.briefs;
             members::all_heard_of(server, caller, &mut read.briefs)?;
+            read.views = block_on(team.views_in_need(&caller.who))?;
         }
         if is_first || matches!(last, Some(LastOfDay::Stopped(..))) {
             let is_later = |one: &NeedsYes| match &last {

@@ -97,4 +97,5 @@ mod tools;
 mod trash;
 mod trust;
 mod values;
+mod views;
 mod walk;

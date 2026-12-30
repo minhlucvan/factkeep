@@ -32,7 +32,12 @@ pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
     let read = Arc::clone(&time);
     let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
     let store = Arc::new(open(Arc::clone(&clock)));
-    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)).with_reader(kept), store, clock, time }
+    World {
+        team: Team::new(Arc::clone(&store), Arc::clone(&clock)).with_reader(kept).with_keeper(keep),
+        store,
+        clock,
+        time,
+    }
 }
 
 /// The small files of all tests, by their SHA-256.
@@ -40,6 +45,11 @@ static KEPT: Mutex<BTreeMap<String, Vec<u8>>> = Mutex::new(BTreeMap::new());
 
 pub fn kept(sha256: &str) -> Result<Vec<u8>, String> {
     KEPT.lock().unwrap().get(sha256).cloned().ok_or_else(|| format!("the file {sha256} is not here"))
+}
+
+fn keep(bytes: &[u8]) -> Result<(), String> {
+    KEPT.lock().unwrap().insert(Hash::of(bytes).to_string(), bytes.to_vec());
+    Ok(())
 }
 
 /// The page that holds these files.

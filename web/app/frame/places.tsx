@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import type { KindAtSide, Places as Answer } from "../../client/shapes.ts";
+import type { ViewList } from "../../client/views.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Deep, DropLine, Row } from "../../design/row.tsx";
 import { lookOf } from "../looks.ts";
-import { folderAddress, KINDS, placeIn, placesIn } from "../questions.ts";
+import { folderAddress, KINDS, placeIn, placesIn, VIEWS } from "../questions.ts";
 import { usePlace } from "../place.ts";
 import { useAnswer, useGoing, useOpening, useSpace, type Place } from "../using.tsx";
 import { isMandate, isUnknown, mandateAddress, mandateAt, namesIn } from "../words.ts";
@@ -32,8 +33,10 @@ const POLICIES = "policies";
 const MANDATED = "mandates";
 /** What each kind of pages is. All of them have one page, and each has its own. */
 const KIND = "types";
+/** What people and agents made to see the pages in another way. Its page lists all of them. */
+const VIEWED = "views";
 /** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "Members". */
-export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, KIND, SKILLS, "agents"].includes(key);
+export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, KIND, VIEWED, SKILLS, "agents"].includes(key);
 const OWN: Readonly<Record<string, string>> = { [POLICIES]: "/trust", [MANDATED]: "/trust?mandates", [KIND]: "/kinds" };
 /** Where the way at the top leads for a place above. */
 export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
@@ -162,7 +165,7 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
 }
 
 /** What stands in Company. Factkeep itself reads these places, so they stay where they are. */
-const FIXED: readonly string[] = [COMPANY, POLICIES, MANDATED, KIND, SKILLS];
+const FIXED: readonly string[] = [COMPANY, POLICIES, MANDATED, KIND, VIEWED, SKILLS];
 
 /** The dots, the plus and the right click of a row. All of them open the one menu of the list. */
 export function useRowMenu(one: OnePlace, onNew?: () => void) {
@@ -205,28 +208,42 @@ export function useRowMenu(one: OnePlace, onNew?: () => void) {
   };
 }
 
-const NAMES: Readonly<Record<string, string>> = { [COMPANY]: "Handbook", [POLICIES]: "Policies", [MANDATED]: "Mandates", [KIND]: "Kinds", [SKILLS]: "Skills" };
+const NAMES: Readonly<Record<string, string>> = { [COMPANY]: "Handbook", [POLICIES]: "Policies", [MANDATED]: "Mandates", [KIND]: "Kinds", [VIEWED]: "Views", [SKILLS]: "Skills" };
 /** What holds for everybody: the handbook, the policies, the mandates, and what every agent can do. Policies and mandates
  * stand there before the first of them, because this is where one makes them. */
 export function Company() {
   const { value } = useAnswer<Answer>(placesIn(""));
   const kinds = useAnswer<{ kinds: KindAtSide[] }>(KINDS);
+  const views = useAnswer<ViewList>(VIEWS);
   if (!value) return null;
   const shown = FIXED.flatMap((key) => {
     const one = value.places.find((one) => one.key === key);
     // A server that knows no kinds has at most a folder of this name.
     if (key === KIND && !kinds.value) return one && isUnknown(kinds.why) ? [one] : [];
+    // Nobody makes a view here, so without one there is nothing to open. What lies there can be a draft that this person
+    // may not see, so only the list of the server counts.
+    if (key === VIEWED) return views.value?.views.length || one?.page ? [{ key, page: one?.page ?? null, below: 0, is_collection: false, written: null } satisfies Listed] : [];
     return one ? [one] : key in OWN ? [{ key, page: null, below: 0, is_collection: false, written: null } satisfies Listed] : [];
   });
   return (
     <>
       <h2>Company</h2>
       <ul>
-        {shown.map((one) => one.key === KIND && kinds.value ? <Kinds key={KIND} all={kinds.value.kinds} /> : (
+        {shown.map((one) => one.key === KIND && kinds.value ? <Kinds key={KIND} all={kinds.value.kinds} /> : one.key === VIEWED ? <Views key={VIEWED} name={one.page?.title ?? NAMES[VIEWED]!} /> : (
           <Item key={one.key} one={one} name={one.page?.title ?? NAMES[one.key] ?? one.key} depth={0} />
         ))}
       </ul>
     </>
+  );
+}
+
+/** One row for all views. No page begins in here, so there is nothing to press but the way to them. */
+function Views({ name }: { name: string }) {
+  const { place, link } = useGoing();
+  return (
+    <li>
+      <Row look={lookOf(VIEWED, null)} name={name} {...link(folderAddress(VIEWED))} isHere={hereOf(place) === VIEWED} />
+    </li>
   );
 }
 

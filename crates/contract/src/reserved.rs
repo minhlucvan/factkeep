@@ -26,6 +26,10 @@ pub(crate) const SUGGESTION: &str = "_suggestion";
 pub(crate) const EDGE: &str = "_edge";
 pub(crate) const MESSAGE: &str = "_message";
 pub(crate) const HAND_IN: &str = "_hand_in";
+pub(crate) const VIEW: &str = "_view";
+pub(crate) const VIEW_SWITCH: &str = "_view_switch";
+/// The place of all that is kept of views beside their files.
+pub(crate) const VIEWS_KEPT: &str = "sys/views";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 /// The one key that says what an edge is a copy of. There is no place below it.
@@ -40,8 +44,7 @@ const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
 const VALUES: &[&str] = &[
-    ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, STEPS, FOLDER, MEMBER, RULING, TALLY, SUGGESTION,
-    MESSAGE, HAND_IN,
+    ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, STEPS, FOLDER, MEMBER, RULING, TALLY, SUGGESTION, MESSAGE, HAND_IN, VIEW, VIEW_SWITCH,
 ];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
@@ -57,7 +60,7 @@ const PLACES: &[&str] = &[
     Tally::SCOPE,
     Suggestion::SCOPE,
     Message::SCOPE,
-    HandIn::SCOPE,
+    HandIn::SCOPE, VIEWS_KEPT,
     TODAY,
 ];
 
@@ -124,7 +127,7 @@ pub fn is_kept(key: &Key) -> bool {
 }
 
 /// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft, a suggestion, a message, a hand-in, the triggers of
-/// a bundle, the tally of a mandate or the Today of a person. Only a team changes those, because each change has rules of
+/// a bundle, the tally of a mandate, what is kept of a view or the Today of a person. Only a team changes those, because each change has rules of
 /// its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
     [
@@ -139,6 +142,7 @@ pub fn belongs_to_tasks(key: &Key) -> bool {
         Message::SCOPE,
         HandIn::SCOPE,
         Tally::SCOPE,
+        VIEWS_KEPT,
         TODAY,
     ]
     .iter()

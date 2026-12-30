@@ -59,6 +59,8 @@ On a page it is a link, so every other Markdown program shows something useful:
 [What to order](/views/what-to-order "part: view; below: 600")
 ```
 
+What stands behind `view` are names and values of settings, whatever they are called: `kind`, `view` and `whole` mean nothing special here. A title that cannot be read so is a plain link, and a page is no view of itself. The page asks for a view only by its address, and the answer says whether the reader may see it. Where two versions of a page stand beside each other, what each of them sets stands there too.
+
 On the page of a kind, `{this}` is the page that is open:
 
 ```toml
@@ -428,7 +430,7 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Something waits now** | Below the chart: "2 pages have a newer value that waits." A page that was only ever proposed counts there too. So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
 | **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
 | **Open now, hidden then** | Its old versions are drawn, **if this reader can open them today in the history of the page.** Whoever takes down a wall is told already that everybody can then read the page "with its older versions" |
-| **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then |
+| **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then. **The gap is the same whatever that version was,** also only proposed or in the trash, and it lasts until a newer version counts. A page of which no version can be opened leaves no gap either |
 | **A place that the view names is hidden** | "Of what you may see", as in every view |
 | **No new value** | The last one goes on, because it still stood. The line goes in steps, and each point says since when its value stands |
 | **No value yet, or emptied** | A gap, and never zero. A sum says at each point how many pages had none. A page that did not exist yet is no gap and is not counted |
@@ -467,11 +469,12 @@ A version holds the whole text of its page, so 10,000 pages with 50 versions are
 | Points | 60 |
 | Reads with `over` | 2 in one view, with all views in it |
 | Pages | 500 |
-| Versions of all these pages, with those of their yeses | 5,000, read 100 pages at a time. It stops at the first one more |
-| "Public by" | The same with 1,000 versions, because the rule runs once for each point and reads the sources too |
+| Versions of all these pages and of what describes them, **that the reader may open** | 5,000. In a past view none after its day |
+| "Public by" | The same with 1,000 versions, and only those that were public by its day, because the rule runs once for each point |
+| Records read of these pages, with those of their yeses | Four times as many. **Sources never count, and neither does a kind that the reader may not read,** or the limit would tell that they are there |
 | Time | 2 seconds for all, then the last answer with its time, as elsewhere |
 
-**Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages have more than 5,000 versions: ask for fewer with `only`, `below` or `last`." If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.
+**Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages changed too often, and a view follows no more over time", and how to choose fewer. It has no number, and is the same for both limits: else a reader who can open 3 versions would learn that there are thousands If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.
 
 **Then, from the index, for 10,000 pages:** a table with one row for each value that began: page, word of the field, commit, value. Most versions change one or two fields, so I expect one or two rows for each. It is made from the versions and can always be made again. Three things about it are open, and none is measured:
 
@@ -536,7 +539,7 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 | An agent | The same, as a draft |
 | Whoever may approve there | Let others see it, put it on top of a kind, switch it off |
 
-- **A draft is seen by who asked for it and by who may approve.** For others the block shows the last approved version, or nothing.
+- **On a page, a draft is shown to who asked for it and to who may approve.** For others the block shows the last approved version, or nothing. It is a stored page as every draft is, so everybody in the space can open it there: `docs/limits.md` says so.
 - **A yes is for exactly one version,** and reads: "It reads Stock and Supplier of all Varieties. It changes nothing."
 - **A mandate may cover it:** "Agents may change how views look, as long as they read nothing more."
 
@@ -549,12 +552,43 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 
 **The same is checked at every way in,** by one rule in `crates/core`, as with values of a kind: unknown kinds, fields and looks, a sum of words, two units, a circle, a field that is read and never used.
 
+## The doors
+
+The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must do stands in `crates/cli/tests/server/views.rs`. The code behind them is written and was never compiled: that waits for the checks of the reads (3.4).
+
+| Door | Address | Who |
+| --- | --- | --- |
+| `view.guide` | `GET /v1/views/guide` | Read |
+| `view.try` | `POST /v1/ask/view_try` | Read: it stores nothing |
+| `view.answer` | `POST /v1/ask/view` | Read |
+| The list | `GET /v1/views` | Read |
+| `view.save` | `POST /v1/do/view.save` | Work |
+| `view.approve`, `view.switch` | `POST /v1/do/…` | Approve, and only a person |
+
+- **Over MCP they are asked through `query`,** with the name of the door as `tool`. The words of all tools take 9,641 of 9,700 characters for an agent and 9,680 for a person, and one more tool takes about 330. So `query` lists the doors beside the tools of plugins, its own words stay as they are, and the manual gets a topic `views`. A key that may only read has no `query`, so it reads views only in the app.
+- **The server fills in all words,** and the app only draws. So the app, the try and an agent say the same.
+- **Who asked is taken from the task,** and an agent cannot name a person itself. Else it could put drafts before anybody.
+- **`view.approve` is the yes that every page has,** at one address of its own. A yes from Today counts the same.
+- **Off is no version.** A new version does not switch a view on, and neither does the yes to it.
+- **A yes looks for a circle again,** because two changes that are right alone can make one together.
+- **Rights are asked by the id of a page and by where it stands now,** also in a past view. There a page has the address of that day, and a page that now stands in a closed place would come through by its old one.
+- **A past view has the layout of today,** and says so in a note. Only its rows, its sums and `{today}` are of that day.
+- **An answer ends after two seconds,** for everybody with the same words, also while it still waits for its turn. How long an answer takes can tell how much there is, also of what is hidden.
+- **Every way to a commit goes past one check,** so a file that nobody can read is not stored by a push either, and the ids of its words are kept in any case.
+- **Today has one line for each view that does not work any more,** for whoever says yes to views. It is worked out when Today is read, so nothing is stored and nobody is told twice.
+- **`whole` gives each look all its rows,** for whoever presses "and 2 more".
+- **A note can name the one page that it is about,** if this reader may open it. Then it leads there.
+- **The text of the file is asked with `file`,** and has the names of now. Handing in the same text is no change.
+
 ## For a person
 
-- **"Add to this page"** lists the ready views with a small picture, then "Say what you want to see". No builder with forms at first.
+- **"Add to this page" and "/"** have "A view", and the next step lists the approved ones by name. Without any there is no such line. "Say what you want to see" comes with 4.3. No builder with forms at first.
+- **Views under Company** is an ordinary page: people can write on it, and the views stand below as rows. The line at the side is there as soon as this person may read one.
+- **"New view"** stands below the views and opens the window and the box of "New page". The words become a task for the team, and nobody is chosen. Its place (`scope`) is the address that the view will have, so the agent writes only there, and the app finds the task by that address. Until the draft is there, the row and the page at that address say how far it is, for whoever asked.
 - **On a block:** another look, what can be turned, "Say what to change", and open the view. Four things.
-- **The page of a view** shows it live, then in words what it reads, where it stands, who made it and when. The file is behind "See the file".
-- **On the page of a kind:** "How a Variety looks", with the layout on top. The text that people wrote always stays below, whole.
+- **The page of a view** shows it live. If a version waits, one line below the title says so, and "Look at it" shows that version with what it reads and the button for the yes. The file is behind "See the file".
+- **On each page of a kind** its layout stands on top, without a name, because the page is what it is about. The text that people wrote always stays below, whole. The list of views says which kind each is on top of.
+- **In Today** a view that no longer works has one line that says why.
 
 ## If something is wrong
 

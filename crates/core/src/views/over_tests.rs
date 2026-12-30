@@ -136,6 +136,18 @@ fn asked<T>(
     set: &[(&str, &str)],
     ask: impl Fn(&ViewFile, &ViewWorld<'_>, BTreeMap<String, ViewRows>) -> T,
 ) -> Result<T, String> {
+    asked_with(shop, read, work, eyes, set, |view, world, rows, _| ask(view, world, rows))
+}
+
+/// The same, with how the pages went.
+fn asked_with<T>(
+    shop: &Shop,
+    read: &Value,
+    work: &Value,
+    eyes: &Eyes<'_>,
+    set: &[(&str, &str)],
+    ask: impl Fn(&ViewFile, &ViewWorld<'_>, BTreeMap<String, ViewRows>, &BTreeMap<String, ViewWent>) -> T,
+) -> Result<T, String> {
     let has = [stock("g")];
     let kinds = [ViewSource { word: "variety", called: "Variety", properties: &has }];
     let world = ViewWorld { kinds: &kinds, places: &[], view: &|_| None };
@@ -165,6 +177,7 @@ fn asked<T>(
     let records = shop.records.borrow();
     let history = ViewHistory {
         records: &records,
+        closed: &BTreeSet::new(),
         is_public: eyes.is_public,
         until: noon(eyes.day),
         minutes_ahead: 0,
@@ -177,7 +190,12 @@ fn asked<T>(
     }
     land.over = &over;
     let rows = view_rows(&view, &world, &land, &reader)?;
-    Ok(ask(&view, &world, rows))
+    Ok(ask(&view, &world, rows, &over))
+}
+
+/// How many versions count for the limit.
+fn counted(shop: &Shop, eyes: &Eyes<'_>) -> usize {
+    asked_with(shop, &by("month", 3), &json!({}), eyes, &[], |_, _, _, over| over["stock"].open).unwrap()
 }
 
 fn by(every: &str, last: usize) -> Value {
@@ -400,10 +418,71 @@ fn what_the_history_hides_is_a_gap_without_its_day() {
 
 /// Scenario: view-reading: A version that the history hides
 #[test]
-fn a_condition_does_not_tell_a_value_that_the_history_hides() {
+fn a_gap_is_the_same_whatever_the_hidden_version_was() {
+    let with = |hidden: &dyn Fn(&Shop)| {
+        let shop = Shop::default();
+        shop.stock("seeds/kale", "02-05", "400");
+        shop.says("seeds/kale", "02-06", Act::Approve, 1);
+        hidden(&shop);
+        shop.stock("seeds/kale", "05-05", "250");
+        shop.says("seeds/kale", "05-05", Act::Approve, 3);
+        let hides = |_: &Key, one: &Record| one.version != Version(2);
+        went(&shop, "month", 5, &Eyes { may_open: &hides, ..ALL })
+    };
+    let (rows, told) = with(&|shop| _ = shop.stock("seeds/kale", "03-05", "777"));
+    assert_eq!(rows[1..3], ["03-31 kale OutOfSight", "04-30 kale OutOfSight"]);
+    let front = "type: variety\nstock: 777";
+    let others: [&dyn Fn(&Shop); 4] = [
+        &|shop| _ = shop.proposed("seeds/kale", "03-05", "777"),
+        &|shop| _ = shop.written("seeds/kale", "03-05", front, Status::Supported, true),
+        &|shop| _ = shop.page("seeds/kale", "03-05", front, Status::Superseded),
+        &|shop| {
+            shop.proposed("seeds/kale", "03-05", "777");
+            shop.says("seeds/kale", "03-06", Act::Approve, 2);
+        },
+    ];
+    for other in others {
+        assert_eq!(with(other), (rows.clone(), told.clone()));
+    }
+}
+
+/// Scenario: view-reading: A version that the history hides
+#[test]
+fn a_hidden_version_of_a_kind_does_not_tell_its_unit() {
+    let with = |hidden: &str| {
+        let shop = Shop::default();
+        shop.unit("01-05", "kg");
+        shop.stock("seeds/kale", "01-05", "4");
+        shop.unit("02-03", "g");
+        shop.unit("04-03", hidden);
+        shop.unit("05-03", "g");
+        let place = views_of(type_at("variety").as_ref());
+        let hides = |key: &Key, one: &Record| *key != place || one.version != Version(3);
+        went(&shop, "month", 6, &Eyes { may_open: &hides, ..ALL })
+    };
+    let (rows, told) = with("g");
+    assert_eq!((rows[0].as_str(), rows[3].as_str()), ("01-31 kale OtherUnit", "04-30 kale OutOfSight"));
+    assert_eq!(told.other_units[0].until, "2026-02-03");
+    assert_eq!(with("kg"), (rows, told));
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+#[test]
+fn a_page_of_which_nothing_can_be_opened_has_no_gap_either() {
     let shop = Shop::default();
     shop.stock("seeds/kale", "03-05", "777");
     let hides = |_: &Key, _: &Record| false;
+    let (rows, told) = went(&shop, "month", 3, &Eyes { may_open: &hides, ..ALL });
+    assert_eq!((rows, told.waits), (vec![], 0));
+}
+
+/// Scenario: view-reading: A version that the history hides
+#[test]
+fn a_condition_does_not_tell_a_value_that_the_history_hides() {
+    let shop = Shop::default();
+    shop.stock("seeds/kale", "02-05", "400");
+    shop.stock("seeds/kale", "03-05", "777");
+    let hides = |_: &Key, one: &Record| one.version != Version(2);
     let mut read = by("month", 1);
     for test in ["over", "under"] {
         read["stock"]["only"] = json!([{ "property": "Stock", "test": test, "value": 500 }]);
@@ -564,12 +643,39 @@ fn a_setting_says_how_many_days_and_a_wrong_one_is_told() {
 /// Scenario: view-reading: More than it may read
 #[test]
 fn beyond_a_limit_there_is_a_sentence() {
-    let most = (ViewFile::MOST_FOLLOWED, ViewFile::MOST_VERSIONS);
-    assert_eq!(follow_problem(most.0, most.1, false), None);
-    assert!(follow_problem(most.0 + 1, 0, false).unwrap().contains("500 pages"));
-    assert!(follow_problem(1, most.1 + 1, false).unwrap().contains("5,000 versions"));
-    assert_eq!(follow_problem(1, ViewFile::MOST_PUBLIC_VERSIONS, true), None);
-    assert!(follow_problem(1, ViewFile::MOST_PUBLIC_VERSIONS + 1, true).unwrap().contains("1,000 versions"));
+    assert_eq!(too_many_followed(ViewFile::MOST_FOLLOWED), None);
+    assert!(too_many_followed(ViewFile::MOST_FOLLOWED + 1).unwrap().contains("500 pages"));
+    // A number of versions would tell of those that the reader may not open.
+    assert!(!too_many_versions().contains(|one: char| one.is_ascii_digit()));
+}
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn only_versions_that_the_reader_may_open_are_counted() {
+    let shop = Shop::default();
+    for (day, held) in [("02-05", "400"), ("03-05", "777"), ("05-05", "250")] {
+        shop.stock("seeds/kale", day, held);
+    }
+    // What was decided and what is on no such page is not counted.
+    shop.says("seeds/kale", "05-06", Act::Approve, 3);
+    shop.put("counts/spring", "02-01", record("x", 1, &[]));
+    let hides = |_: &Key, one: &Record| one.version != Version(2);
+    assert_eq!(counted(&shop, &ALL), 3);
+    assert_eq!(counted(&shop, &Eyes { may_open: &hides, ..ALL }), 2);
+    // Nothing after the day of a past view.
+    assert_eq!(counted(&shop, &Eyes { day: "04-15", ..ALL }), 2);
+}
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn by_a_public_date_what_was_not_public_is_not_counted() {
+    let shop = Shop::default();
+    shop.stock("seeds/kale", "02-05", "400");
+    shop.stock("seeds/kale", "03-05", "250");
+    let eyes = Eyes { is_public: true, ..ALL };
+    assert_eq!(counted(&shop, &eyes), 2);
+    shop.records.borrow_mut()[1].fact.public_at = Some(noon("12-01"));
+    assert_eq!(counted(&shop, &eyes), 1);
 }
 
 #[test]
@@ -596,6 +702,7 @@ fn a_page_whose_versions_are_not_there_is_told_and_not_left_out() {
     };
     let history = ViewHistory {
         records: &[],
+        closed: &BTreeSet::new(),
         is_public: false,
         until: noon("06-15"),
         minutes_ahead: 0,

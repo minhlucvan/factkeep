@@ -446,14 +446,97 @@ look = "table"
 rows = "stock"
 "#;
 
+/// Only the titles, which need no property.
+const TITLES: &str = r#"view = 1
+title = "Which there were"
+
+[read.stock]
+kind = "variety"
+over = { every = "month", last = 2 }
+fields = ["page.day", "title"]
+
+[[show]]
+look = "table"
+rows = "stock"
+"#;
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn over_time_no_number_of_hidden_versions_changes_anything() {
+    let most =
+        factkeep_contract::ViewFile::MOST_PUBLIC_VERSIONS * factkeep_contract::ViewFile::READ_PER_VERSION;
+    // A count that Ben may not read, on which a page rests that he may read.
+    let source = |versions: usize| {
+        let world = hidden_world(false);
+        let count = |number: u64| json!({"value": number, "kind": "derived"});
+        world.on("01-02").add("secret/count", count(0));
+        for version in 1..versions as u64 {
+            world.on("01-02").set("secret/count", version, count(version));
+        }
+        let mut kale = page("Kale", "type: variety\nstock: 90");
+        kale["rests_on"] = json!([{"key": "secret/count"}]);
+        world.on("02-05").set("seeds/kale", 1, kale);
+        world.on("04-10");
+        went(&world.public_by("04-01"), ben, &|_, _| true).unwrap()
+    };
+    assert_eq!(source(1), source(most + 1));
+    // What describes the kind, hidden from Ben. Its page is not.
+    let kind = |versions: usize| {
+        let world = hidden_world(false);
+        for version in 1..=versions as u64 {
+            // The same words again would be no new version.
+            let one =
+                json!({"id": "p", "name": format!("Part {version}"), "field": "part", "type": "number"});
+            let says = beside(&json!({"format": 3, "properties": [one]}));
+            world.on("01-02").set("types/variety/collection.views", version, says);
+        }
+        world.on("04-10");
+        let sees = |one: &Record| ben(one) && one.key != key("types/variety/collection.views");
+        went_of(TITLES, &world.public_by("04-01"), sees, &|_, _| true).unwrap()
+    };
+    assert_eq!(kind(1), kind(most + 1));
+}
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn over_time_no_number_of_later_versions_changes_a_past_view() {
+    let most =
+        factkeep_contract::ViewFile::MOST_PUBLIC_VERSIONS * factkeep_contract::ViewFile::READ_PER_VERSION;
+    let world = hidden_world(false);
+    stock_of(&world, "seeds/kale", "Kale", "03-05", 1, 90);
+    world.on("04-02");
+    let before = went(&world.public_by("04-01"), ben, &|_, _| true).unwrap();
+    // Two reads take from one budget, so a later version must cost the second one nothing either.
+    let two = WENT.replace("[work.all]", "[read.again]\nkind = \"variety\"\nover = { every = \"month\", last = 2 }\nfields = [\"page.day\", \"Stock\"]\n\n[work.all]")
+        + "\n[[show]]\nlook = \"table\"\nrows = \"again\"\n";
+    let both = went_of(&two, &world.public_by("04-01"), ben, &|_, _| true).unwrap();
+    for version in 2..=most as u64 + 2 {
+        stock_of(&world, "seeds/kale", "Kale", "04-05", version, u32::try_from(version % 90).unwrap());
+    }
+    world.on("04-10");
+    assert_eq!(went(&world.public_by("04-01"), ben, &|_, _| true).unwrap(), before);
+    assert_eq!(went_of(&two, &world.public_by("04-01"), ben, &|_, _| true).unwrap(), both);
+    // On a day that has them all, they do count.
+    assert!(went(&world.public_by("04-06"), ben, &|_, _| true).is_err());
+}
+
 /// The answer over time, with what this reader may read and which versions they may open.
 fn went(
     facts: &Facts<Arc<MemoryStore>>,
     may_read: impl Fn(&Record) -> bool,
     may_open: &dyn Fn(&Key, &Record) -> bool,
 ) -> Result<ViewAnswer, Vec<String>> {
+    went_of(WENT, facts, may_read, may_open)
+}
+
+fn went_of(
+    text: &str,
+    facts: &Facts<Arc<MemoryStore>>,
+    may_read: impl Fn(&Record) -> bool,
+    may_open: &dyn Fn(&Key, &Record) -> bool,
+) -> Result<ViewAnswer, Vec<String>> {
     let ground = block_on(facts.view_ground(may_read, 0)).unwrap();
-    let view = ground.view("went", WENT, &|_| None).unwrap();
+    let view = ground.view("went", text, &|_| None).unwrap();
     let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
     let sight = ViewSight { may_open, was_trashed: &|_, _| false };
     block_on(facts.view_answer(&ground, &view, &ViewNames::default(), &opened, &sight)).unwrap()
@@ -565,5 +648,10 @@ fn over_time_one_version_too_many_gives_a_sentence_and_no_part() {
     let last = factkeep_contract::ViewFile::MOST_VERSIONS as u64 - there as u64 + 1;
     stock_of(&world, "seeds/kale", "Kale", "02-05", last, 1);
     let says = went(&world.facts, ben, &|_, _| true).unwrap_err();
-    assert!(says.len() == 1 && says[0].contains("5,000 versions"), "{says:?}");
+    assert!(says.len() == 1 && says[0].contains("changed too often"), "{says:?}");
+    // One of them is hidden from this reader, so for them there is not one too many, and nothing tells of it.
+    let hides = |page: &Key, one: &Record| *page != key("seeds/kale") || one.version.0 != 2;
+    assert!(went(&world.facts, ben, &hides).is_ok());
+    // More than anybody reads, whatever they may open: the same words.
+    assert_eq!(went(&world.public_by("04-01"), ben, &|_, _| false).unwrap_err(), says);
 }

@@ -182,10 +182,12 @@ function ToSteps({ line, steps }: { line: string; steps: readonly string[] }) {
   );
 }
 
-const PartName = ({ part: { show, title } }: { part: PartOf }) => (
+/** What a page sets on a view stands there too, or nobody would see in two versions that a limit is another one. */
+const PartName = ({ part: { show, title, set = {} } }: { part: PartOf }) => (
   <p className="part-name">
     <Sign name={SHOWS[show].sign} />
     <bdi>{title}</bdi>
+    {Object.entries(set).map(([name, value]) => <span key={name} className="soft"><bdi>{` ${name}: ${value}`}</bdi></span>)}
   </p>
 );
 

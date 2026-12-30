@@ -48,6 +48,28 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Committed, Error> {
+        self.write_for(who, session, writes, expected, &BTreeSet::new()).await
+    }
+
+    /// The same for views that these people asked for, so that they see them before the yes.
+    pub(crate) async fn write_asked(
+        &self,
+        who: &Who,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        asked: &BTreeSet<Key>,
+    ) -> Result<Committed, Error> {
+        self.write_for(who, &who.instance, writes, expected, asked).await
+    }
+
+    async fn write_for(
+        &self,
+        who: &Who,
+        session: &str,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        asked: &BTreeSet<Key>,
+    ) -> Result<Committed, Error> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
         self.may_work(who, "writing a fact").await?;
         writes.iter().try_for_each(no_key_in_a_recipe)?;
@@ -59,7 +81,7 @@ impl<S: Store> Team<S> {
         }
         for _ in 0..ROUNDS {
             let all = self.checked(who, &writes, &expected).await?;
-            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, (&by, asked)).await? {
                 self.stop_corrected(who).await;
                 return Ok(done);
             }
@@ -96,7 +118,7 @@ impl<S: Store> Team<S> {
             expected.push(unmoved);
         }
         let all: Vec<Expected> = expected.iter().cloned().chain(more).collect();
-        match self.with_noes(who, &writes, &expected, all, &author(who)).await {
+        match self.with_noes(who, &writes, &expected, all, (&author(who), &BTreeSet::new())).await {
             Err(Error::Store(StoreError::Conflict { .. })) => Ok(None),
             done => done,
         }
@@ -158,7 +180,7 @@ impl<S: Store> Team<S> {
             }
             let more = self.unlocked(&moves.places, None).await?.into_iter().chain(moves.unmoved);
             all.extend(more.filter(|one| !expected.iter().any(|own| own.key == one.key)));
-            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, (&by, &BTreeSet::new())).await? {
                 self.stop_corrected(who).await;
                 return Ok(done);
             }
@@ -167,16 +189,18 @@ impl<S: Store> Team<S> {
     }
 
     /// Commits these writes together with what the refusals among them do. `None` means that something moved
-    /// which the caller does not know of, so all must be looked at again.
+    /// which the caller does not know of, so all must be looked at again. `asked` wanted the views among them.
     async fn with_noes(
         &self,
         who: &Who,
         writes: &[Write],
         expected: &[Expected],
         mut all: Vec<Expected>,
-        by: &Author,
+        (by, asked): (&Author, &BTreeSet<Key>),
     ) -> Result<Option<Committed>, Error> {
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let (views, unmoved) = self.along_with_views(who, writes, asked).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let first = self.ask_first_of(who, writes).await?;
         let writes = &first.put(writes);
         all.extend(first.expected.into_iter().filter(|new| !known(&new.key)));
@@ -198,6 +222,7 @@ impl<S: Store> Team<S> {
             .into_iter()
             .chain(along)
             .chain(opened)
+            .chain(views)
             .chain(placed.writes)
             .chain(brought.writes)
             .chain(accepting.writes);

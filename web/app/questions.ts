@@ -84,6 +84,8 @@ export const belowOf = (key: string): string => rowsOf({ in: key });
 export const TRUST = "/v1/trust";
 /** The kinds of pages, each with its look. */
 export const KINDS = "/v1/kinds";
+/** The views that this reader may read. */
+export const VIEWS = "/v1/views";
 /** What a person approved ahead of time. */
 export const MANDATES = "/v1/mandates";
 const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;
@@ -162,3 +164,5 @@ const THINGS = "/w/";
 const OWN_TASKS = `${THINGS}sys/tasks/`;
 /** One version of a page. */
 export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);
+/** What a view shows on this page. `whole` asks for all its rows. */
+export const viewOf = (asked: { view: string; on?: string; set?: Readonly<Record<string, string | number | boolean>>; whole?: boolean; draft?: boolean }): string => `/v1/ask/view ${JSON.stringify(asked)}`;

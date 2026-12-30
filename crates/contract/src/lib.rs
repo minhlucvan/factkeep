@@ -17,6 +17,7 @@ mod face;
 mod fact;
 mod folder;
 mod hand_in;
+mod kept_view;
 mod key;
 mod looked;
 mod mandate;
@@ -64,6 +65,7 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use hand_in::{HandIn, HandInEnd, HandInEnded, HandedKind, HandedNow, HandedPart};
+pub use kept_view::{KeptView, VIEWS, ViewSwitch, view_at, view_name};
 pub use key::{InvalidKey, Key};
 pub use looked::{
     FileLook, InSearch, InTable, LookedArea, LookedCell, LookedChange, LookedKind, LookedParagraph,

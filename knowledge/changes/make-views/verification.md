@@ -250,7 +250,59 @@ Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo 
 - **A view reads no tasks, no journal and no facts yet,** and says so. So 3.3 stays open.
 - Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
 - No time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
-- 3.4 and all after it are not built.
+- **The doors of 3.5 are a draft that was never compiled:** the shapes with their examples, and the tests in `crates/cli/tests/server/views.rs`. None was seen red. `cargo fmt` ran.
+- **The first look of 4.1 draws answers that were written by hand.** `tsc` passed, and so did the 10 tests of `web/app/views`. The whole web run failed 3 of 1,102 tests the first time, none of them of views, while the computer had other work. Alone, one of the three ran past its 5 seconds. The next whole run passed all 1,102. It was looked at wide and on a phone, light and dark. Later cards, the calendar and a view in a view were looked at too, in light. The block that asks the server is `web/app/views/on-page.tsx`, tried with answers written by hand. Since then the text of a page shows it: "A view on a page" below.
+- **The limit of versions was mended and never compiled.** It counted versions before anybody asked who may open them, so "more than 5,000 versions" told of hidden ones. Now it counts only what this reader may open, and in a past view nothing after its day. The new tests, in `over_tests.rs` and in `crates/app/tests/views.rs`, were not run, so none was seen red.
+- **What is left of it:** if the pages that a reader may read have four times as many records as the limit allows, the view stops also for whoever may open few of them, with the same words. The lead accepted that, and `docs/limits.md` says so. Hidden sources and a hidden kind do not count there.
+- **So nothing limits how many sources a "public by" view reads.** They are read before anybody knows which of them are hidden, and the rule runs over all of them once for each point. The time is not measured. The 2 seconds of the doors must end it, and that alone can still tell by its time.
+- **`crates/team/tests/views.rs` is a draft too.** It asks that a page which now stands in a closed place is in no past view. Only in `crates/team` can a test close a place.
+- 3.4 is not done, and nothing after 3.6 is finished.
+
+### A view on a page, a part of 4.2
+
+Written while no build was free, on top of the views on `release/0.4.0`.
+
+- **Web, red first:** 5 of the new or changed tests in `shown.test.ts`, `part.test.tsx` and `adding.test.ts` failed before the code, each for what was missing. A sixth failed only because the test made its refusal wrongly, and was mended. The test in `text.test.tsx` came with its code and was not seen red. Then `tsc` found nothing and all 1,113 tests passed.
+- **Size:** the first load was 192,316 bytes and is 192,449 of 200,000. What draws a view comes only with a page that has one.
+- **Rust, not compiled and not run:** `shown.rs` in `core`, `editor.rs` in `review` with their tests, and the new count of versions in `core` and `app` with `over_time_no_number_of_hidden_versions_changes_anything`. Only `cargo fmt` read them. Nobody has seen these tests red.
+- **Not looked at in the real app,** because the doors are not there.
+- **Not there yet:** the layout of a kind, views under Company, and a way to put a view on a page from the menu of the editor.
+
+### The doors, 3.5, and the rest of 4.2
+
+**The Rust code of both was written without a build.** It was never compiled, and none of its tests ran, neither red nor green: `crates/cli/tests/server/views.rs`, `crates/team/tests/views.rs`, and the topic `views` of the manual. Only `cargo fmt --all` passed. `docs/openapi.json` is not written anew. So 3.5 and 4.2 stay open.
+
+What ran is the web part. Its tests came after the code, so they were not seen red, except the one for the line under Company, which failed on a mistake in the test itself. All 1,121 web tests passed, and the type check found nothing. The pages were looked at in the frame of the real app, with answers made up for that, on a wide window and on a phone in the dark: Views under Company, a view with a change that waits, a view on top of a page of a kind, and "/" with the choice of a view. No page was ever opened from a server.
+
+The first load grew by 228 bytes, from 192,449 to 192,677.
+
+What came after a first reading by somebody else, also without a build of the Rust part:
+
+- **Versions from after the day of a past view used up what it may read,** so the view stopped because of what came later. Now only what the past view shows counts. Test: `over_time_no_number_of_later_versions_changes_a_past_view`. It did not run.
+- **A view on a page kept its last answer after a refusal,** and showed it again at the next turn of a setting. Seen red: `expected { title: 'What to order', …(2) } to be undefined`. Now a refusal takes it away at once, also on the page of the view, and a server that is only away or busy takes nothing.
+- **Storing at the address of a closed view answered that it had moved,** with its version. Now it answers as if there were none. Test: `a_closed_view_is_none_at_each_door`. It did not run.
+- **A closed view inside a view** has a test too, `a_closed_view_inside_a_view_is_none`. It did not run.
+
+- **A closed view hid one that had left its address.** The old address led nowhere, and so told that something came there. Now only what this reader may open counts, also within a view. Found by checker by reading. Test: `a_closed_view_does_not_stand_before_one_that_left`. It did not run.
+
+- **What checker's attacks found on 2d20e63b,** all red there, in `attack-views-red-on-2d20e63b-app.txt` and `-team.txt` of the shared notes:
+  - A hidden version told by the gap whether it was in the trash or only proposed, and a hidden version of a kind which properties and which unit it had. Now nothing goes by what a hidden version says. Tests: `a_gap_is_the_same_whatever_the_hidden_version_was`, `a_hidden_version_of_a_kind_does_not_tell_its_unit`.
+  - A page of which nothing can be opened left a row with its title. Now it leaves nothing. Test: `a_page_of_which_nothing_can_be_opened_has_no_gap_either`. `a_condition_does_not_tell_a_value_that_the_history_hides` expected a gap for such a page, so its page now has one open version too.
+  - In a view of what was public, a hidden page took the address from one that the reader may read. Test: `a_closed_fact_takes_no_address_and_its_date_still_counts`.
+  - A yes to a new view went to the one that had left its address, if nobody had looked since. Approving, switching, the view on top and the views in need now look at the newest first.
+  - Two of our own tests were set up wrong and never got to what they test.
+
+**These mends were not compiled and no test of them ran** when they were written.
+
+**No test holds the list of links of a page against a closed view.** The server cannot close a place yet: `Caller::may_see` says yes to everything. At the doors only a draft can be out of sight, and `a_view_that_somebody_may_not_see_is_none_at_each_door` holds that. Whoever brings closed places to the server writes the test for the links.
+
+### 4.3, the first screen: asking for a new view
+
+"New view" on the page of all views, the row while an agent makes it, and the page at its address. Tried in a browser with answers that were made up, light, dark and on a phone. No agent made a view yet. **An agent that has no name of its own for its window could not hand in a view with its claim,** because the window was not read from `held`. So whoever asked would not have seen the draft. It is mended, and `whoever_asked_an_agent_for_a_view_sees_its_draft` holds it. Neither was compiled.
+
+Asking from "/" and saying what to change come after the first screen is accepted.
+
+What 200 views cost is not measured yet: `what_many_views_cost` does it.
 
 ### Task 2.2b
 

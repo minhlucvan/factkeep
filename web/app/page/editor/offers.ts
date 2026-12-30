@@ -3,6 +3,7 @@ import { Selection } from "@tiptap/pm/state";
 
 import type { SignName } from "../../../design/signs.tsx";
 import type { KindList } from "../../../client/shapes.ts";
+import type { ViewLine } from "../../../client/views.ts";
 import type { PartOf, Shows } from "../../folder/index.tsx";
 import { manyOf } from "../../words.ts";
 import { putPart, takeOff } from "./adding.ts";
@@ -28,10 +29,12 @@ const HERE: readonly Offer[] = [
   { id: "list", sign: "table", name: "A list of …", says: "A table, a board or cards", also: "table board gallery collection database" },
   { id: "put pages", sign: "doc", name: "Pages in here", also: "list folder" },
 ];
+const VIEW: Offer = { id: "view", sign: "gallery", name: "A view", says: "Numbers, tables and charts", also: "chart graph dashboard number calendar" };
 
-/** All that "/" and "Add to this page" offer: what stands by itself first, and then the blocks. */
-export const offersFor = ({ onPage, onProperty, onFile }: Pick<Beyond, "onPage" | "onProperty" | "onFile">): readonly Offer[] => [
+/** All that "/" and "Add to this page" offer: what stands by itself first, and then the blocks. A view only if there is one. */
+export const offersFor = ({ onPage, onProperty, onFile }: Pick<Beyond, "onPage" | "onProperty" | "onFile">, hasViews = false): readonly Offer[] => [
   ...HERE,
+  ...(hasViews ? [VIEW] : []),
   { id: "link", sign: "link", name: "A link to a page", says: "Or type @ or [[ and its name", also: "mention page" },
   ...(onFile ? [{ id: "file", sign: "out" as const, name: "File", says: "From your computer", also: "upload pdf excel word picture image attachment" }] : []),
   ...(onPage ? [{ id: "page", sign: "plus" as const, name: "A new page inside" }] : []),
@@ -46,14 +49,17 @@ export const listsOf = (kinds: KindList["kinds"] = []): readonly Offer[] => [
   ...kinds.map(({ key, name }): Offer => ({ id: `put table ${key.split("/").at(-1)}`, sign: "table", name: manyOf(name) })),
 ];
 
-const NAMES: Record<Shows, string> = { table: "All pages", tasks: "Tasks", pages: "Pages" };
+/** The views that can stand on a page. One that nobody said yes to would show nothing to the others. */
+export const viewsOf = (views: readonly ViewLine[] = []): readonly Offer[] => views.filter(({ approved, is_off }) => approved !== undefined && !is_off).map(({ view, title }) => ({ id: `put view ${view}`, sign: "gallery", name: title }));
+
+const NAMES: Record<Exclude<Shows, "view">, string> = { table: "All pages", tasks: "Tasks", pages: "Pages" };
 
 /** Does what a person chose from these. `asked` are the words that stood there for it, such as `/tasks`. */
 export function add(editor: Editor, one: Offer, asked: { from: number; to: number }, { onPage, onProperty, onFile, onTab, onAdded }: Beyond): void {
   const { state, view } = editor;
   const [act, show, kind = null] = one.id.split(" ");
   if (act === "put") {
-    const part: PartOf = { show: show as Shows, to: "#", title: kind === null ? NAMES[show as Shows] : one.name, kind, view: null, whole: false };
+    const part: PartOf = show === "view" ? { show, to: `/${kind}`, title: one.name, kind: null, view: null, whole: false } : { show: show as Shows, to: "#", title: kind === null ? NAMES[show as keyof typeof NAMES] : one.name, kind, view: null, whole: false };
     const before = new Set(partsIn(editor));
     putPart(part, asked)(state, view.dispatch);
     const mine = partsIn(editor).find((node) => !before.has(node));

@@ -40,10 +40,13 @@ fn part_or_tab(node: &Value) -> Option<Value> {
             Some(self::node("heading", Some(attrs), words(&tab_of(&line)?)))
         }
         kind @ Kind::Paragraph(_) => {
-            let PagePart { shows, to, title, kind, view, whole } = PagePart::of(&kind)?;
-            let attrs = json!({
+            let PagePart { shows, to, title, kind, view, whole, set } = PagePart::of(&kind)?;
+            let mut attrs = json!({
                 "show": shows.word(), "to": to, "title": title, "kind": kind, "view": view, "whole": whole,
             });
+            if !set.is_empty() {
+                attrs["set"] = json!(set);
+            }
             Some(self::node("part", Some(attrs), Vec::new()))
         }
         _ => None,
@@ -65,8 +68,15 @@ fn written_alone(node: &Value) -> Result<Kind, String> {
 fn as_link(node: &Value) -> Result<Kind, String> {
     let shows = Shows::ALL.into_iter().find(|one| one.word() == attr(node, "show"));
     let named = |name: &str| node["attrs"][name].as_str().map(str::to_owned);
+    let set = node["attrs"]["set"].as_object().into_iter().flatten().map(|(name, value)| match value {
+        Value::String(words) => Ok((name.clone(), words.clone())),
+        Value::Number(_) | Value::Bool(_) => Ok((name.clone(), value.to_string())),
+        _ => Err("what is set on a view is a word, a number, or yes or no: write one, and save again"),
+    });
     let part = PagePart {
-        shows: shows.ok_or("a part shows `table`, `tasks` or `pages`: choose one, and save again")?,
+        set: set.collect::<Result<_, _>>()?,
+        shows: shows
+            .ok_or("a part shows `table`, `tasks` or `pages`, or one `view`: choose one, and save again")?,
         to: attr(node, "to").to_owned(),
         title: attr(node, "title").to_owned(),
         kind: named("kind"),

@@ -136,6 +136,8 @@ export type Page = {
   /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
   kind?: OfKind;
   kind_unknown?: boolean;
+  /** The view that stands on top of the pages of its kind. */
+  view_on_top?: string;
   led_here?: LedHere[];
   /** Left out if it cannot be read as one. */
   doc?: Doc;
@@ -711,11 +713,14 @@ export type Aside = { key: string; version: number; title: string; until: string
 /** `/v1/today/past`: what this person decided and finished on a day that is over, and what mandates did then. */
 export type PastDay = { day: string; decided: JournalEntry[]; decided_total: number; finished: JournalEntry[]; finished_total: number; without: { mandate: string; title: string; accepted: number; some: PageAt[] }[] };
 
+/** A view that does not work any more, until somebody changes it. */
+export type ViewInNeed = { view: string; title: string; why: string };
+
 /** An open thread in which somebody named this person, who has said nothing since. */
 export type Mentioned = { thread: string; page: PageAt; by: string; at: string; text: string };
 
 /** What this person has put aside is in none of the other lists. `briefs` are those whose pages wait for them. A server that cannot do it does not name `aside`. */
-export type Today = { aside?: Aside[]; aside_total?: number; mentions?: Mentioned[]; mentions_total?: number; briefs?: BriefShown[]; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+export type Today = { views?: ViewInNeed[]; aside?: Aside[]; aside_total?: number; mentions?: Mentioned[]; mentions_total?: number; briefs?: BriefShown[]; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; asks?: Asks; changed?: ChangedPage };

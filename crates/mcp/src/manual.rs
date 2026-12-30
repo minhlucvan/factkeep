@@ -45,12 +45,13 @@ const TOOLS: [Page; 15] = [
     page!("write", ["write"]),
 ];
 
-const JOBS: [Page; 6] = [
+const JOBS: [Page; 7] = [
     page!("task", ["claim", "push"]),
     page!("facts", []),
     page!("pages", ["push"]),
     page!("questions", ["hold"]),
     page!("mandates", ["push"]),
+    page!("views", ["query"]),
     page!("errors", []),
 ];
 
@@ -148,7 +149,8 @@ mod tests {
     #[test]
     fn the_list_names_each_topic_with_one_line() {
         let list = look(None, &ALL).unwrap();
-        let wanted = [&ALL[..], &["task", "facts", "pages", "questions", "mandates", "errors"]].concat();
+        let wanted =
+            [&ALL[..], &["task", "facts", "pages", "questions", "mandates", "views", "errors"]].concat();
         assert_eq!(topics(&list), wanted);
         assert!(list.len() <= 1_500, "{} characters", list.len());
         for page in pages() {

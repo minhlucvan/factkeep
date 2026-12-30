@@ -416,10 +416,13 @@ impl ViewFile {
     pub const MOST_POINTS: usize = 60;
     /// The most pages that it follows.
     pub const MOST_FOLLOWED: usize = 500;
-    /// The most versions of these pages, with those of all that was decided about them.
+    /// The most versions of these pages, and of what describes them, that this reader may open.
     pub const MOST_VERSIONS: usize = 5_000;
-    /// The same in a view of what was public, with all that these pages rest on.
+    /// The same in a view of what was public.
     pub const MOST_PUBLIC_VERSIONS: usize = 1_000;
+    /// So many times as many records are read at most of the pages that this reader may read, with all that was decided
+    /// about them. In a past view only what it shows counts. What they rest on does not, and neither does a kind that is hidden from this reader.
+    pub const READ_PER_VERSION: usize = 4;
 
     /// The kind of the page on which it stands, if it says one.
     #[must_use]

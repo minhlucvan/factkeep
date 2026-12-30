@@ -39,6 +39,9 @@ export const parents = (key: string): string[] =>
     .map((_, at, parts) => parts.slice(0, at + 1).join("/"));
 
 /** A place without a page: as its folder is called outside, or else in the words of its name. */
+/** What stands in place of a part of a page that leads to nothing. It does not say which of the two it is. */
+export const GONE = "What stood here is gone, or you may not see it.";
+
 export function placeName(key: string, written?: string | null): string {
   if (!written) return part(lastPart(key));
   const [first = ""] = written.split(/\s/);
@@ -58,6 +61,10 @@ export const withTitles = (words: string, titles: Readonly<Record<string, string
 export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
 /** A kind of pages. What lies deeper belongs to one, such as the text with which a new page begins. */
 export const isKind = (key: string): boolean => /^types\/[^/]+$/.test(key);
+/** A view. What lies deeper is a page like any other. */
+export const isView = (key: string): boolean => /^views\/[^/]+$/.test(key);
+/** What to call it before its title is here. */
+export const viewName = (key: string): string => placeName(lastPart(key));
 /** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
 export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
 /** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */

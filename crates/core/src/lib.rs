@@ -113,7 +113,7 @@ pub use page_kinds::{
     standard_page_problem, with_standard, word_for,
 };
 pub use passages::{Passage, passages};
-pub use past::{public_by, versions_public_by};
+pub use past::{public_by, versions_public_among, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
 pub use power::{
@@ -162,11 +162,7 @@ pub use types::{
 };
 pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
 pub use views::{
-    Respelled, RowsRead, ViewAdded, ViewCell, ViewFault, ViewFollow, ViewGives, ViewGroup, ViewHistory,
-    ViewLack, ViewLand, ViewOtherUnit, ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep,
-    ViewThen, ViewThing, ViewTold, ViewWent, ViewWorld, follow_problem, nesting_problem, part_problem,
-    setting_problem, view_faults, view_follows, view_names, view_results, view_rows, view_went,
-    with_view_names, with_view_words,
+    Respelled, RowsRead, ViewAdded, ViewCell, ViewFault, ViewFollow, ViewGives, ViewGroup, ViewHistory, ViewLack, ViewLand, ViewOtherUnit, ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewTold, ViewWent, ViewWorld, follow_problem, nesting_problem, part_problem, setting_problem, view_faults, view_follows, view_names, view_results, view_rows, view_went, with_view_names, with_view_words, ViewColumns, ViewPiece, ViewReads, ViewValue, too_many_followed, too_many_versions, view_columns, view_reads, view_said
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
 pub use word_edits::{WordEdits, nearly, once};

@@ -1,6 +1,6 @@
 # history
 
-The versions of a fact, the newest first, each with what it changed.
+The versions of a fact, and what each changed.
 
 ## Fields
 

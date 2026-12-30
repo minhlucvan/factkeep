@@ -18,7 +18,7 @@ import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
 import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, oldPages, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
 import { Review } from "./review.tsx";
-import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { acceptedRow, mandateSays, newsRow, oncePerPage, pageOfSteps, sampleRow, viewRow, yesRow, type DayRow } from "./rows.ts";
 import { asksOf, needed, overYes } from "../waits.ts";
 import { talkAddress, useRowOf } from "./thing.ts";
 import "./today.css";
@@ -495,9 +495,9 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
 export function Rest({ day, decides }: { day: Answer; decides: boolean }) {
   const { me } = useSpace();
   const { link } = useGoing();
-  const { mandates = [], sample = [], own, news, upto, unreadable = [] } = day;
+  const { mandates = [], sample = [], views = [], own, news, upto, unreadable = [] } = day;
   const all = link("/journal");
-  if (!mandates.length && !(decides && sample.length) && !news?.total && !own?.total && !unreadable.length) return null;
+  if (!mandates.length && !views.length && !(decides && sample.length) && !news?.total && !own?.total && !unreadable.length) return null;
   return (
     <Section
       name="Went without you"
@@ -508,6 +508,7 @@ export function Rest({ day, decides }: { day: Answer; decides: boolean }) {
       }
     >
       <div className="news">
+        <Part name="Views that no longer work" few={{ list: views, total: views.length, complete: true }} row={viewRow} first={FIRST} />
         <Mandates all={mandates} />
         {decides && <Part name="Picked by chance, so that you see how it goes" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
         <Part name="New since you last looked" few={news} row={(one) => newsRow(one, me.name)} first={FIRST}>
@@ -661,7 +662,7 @@ function Row({ row }: { row: DayRow }) {
     <li>
       <Tile look={row.look} />
       <b>
-        <a {...(way && { href: way.href, onClick: way.onOpen })} title={[row.about, row.isTimeless && wholeTime(at)].filter(Boolean).join(", ") || undefined}>
+        <a {...(way && { href: way.href, onClick: way.onOpen })} title={[row.about, row.isTimeless && row.at && wholeTime(at)].filter(Boolean).join(", ") || undefined}>
           <bdi>{row.name}</bdi>
         </a>
       </b>

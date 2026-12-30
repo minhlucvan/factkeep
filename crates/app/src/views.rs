@@ -1,20 +1,19 @@
 //! What a view reads, with the rights of whoever looks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use factkeep_contract::{
-    Act, Artifact, Collection, FactId, Key, Property, Record, Store, Timestamp, ViewFile, ViewNames,
-    is_beside, is_type, is_views, place_of_views, type_name,
+    Act, Artifact, Collection, Color, Face, FactId, Key, Property, Record, Store, Timestamp, ViewFile,
+    ViewNames, is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult,
-    ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem, standard,
-    view_follows, view_results, view_rows, view_went, with_view_names,
+    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem, standard, view_follows, view_results, view_rows, view_went, with_view_names, ViewColumns, ViewPiece, ViewReads, ViewStep, too_many_followed, too_many_versions, view_columns, view_faults, view_names, view_reads, view_said
 };
 
 use crate::load::Wanted;
-use crate::{Error, Facts, Seen, View};
+use crate::{Error, Facts, Seen, View, from_toml};
 
 mod text;
 
@@ -27,10 +26,16 @@ pub struct ViewGround {
     pages: Vec<ViewThing>,
     kinds: Vec<Known>,
     places: Vec<Known>,
+    /// The facts that say what the pages of a kind or a place have, of those that this reader may read.
+    beside: BTreeSet<Key>,
+    /// Where each of the pages stands in `pages`.
+    at: BTreeMap<Key, usize>,
     /// The addresses that these pages left.
     left: BTreeMap<Key, Key>,
     /// The pages in the trash that this reader may read. Only a read with `over` asks for them.
     gone: Vec<ViewThing>,
+    /// The facts that this reader may not read, if this is a view of what was public. Nothing tells of them.
+    closed: BTreeSet<FactId>,
     /// The moment of this reading, or that of the past view.
     now: Timestamp,
     minutes_ahead: i32,
@@ -55,10 +60,29 @@ impl Known {
 /// What a view has to show to one reader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewAnswer {
+    /// The view with the words of now.
+    pub view: ViewFile,
+    /// What the columns of each read are.
+    pub columns: BTreeMap<String, ViewColumns>,
+    /// Each text of the view with its values for this reader, by the text as it stands in `view`.
+    pub said: BTreeMap<String, Vec<ViewPiece>>,
     /// The rows of each read.
     pub rows: BTreeMap<String, ViewRows>,
     /// What is worked out of them. It is worked out of the rows that this reader gets, and never taken from somebody else.
     pub results: BTreeMap<String, ViewResult>,
+}
+
+/// How a page looks in a list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewFace<'a> {
+    /// Where it stands.
+    pub key: &'a Key,
+    /// Its title.
+    pub title: String,
+    /// The sign that somebody chose for it.
+    pub icon: Option<String>,
+    /// Its colour.
+    pub color: Option<String>,
 }
 
 /// Who opens a view, and where.
@@ -95,14 +119,16 @@ impl<S: Store> Facts<S> {
         may_read: impl Fn(&Record) -> bool,
         minutes_ahead: i32,
     ) -> Result<ViewGround, Error> {
-        let loaded = self.load(Wanted::Theirs, false, 0).await?;
+        let loaded = self.load_for(&may_read).await?;
         // Everything below sees only what is in here. A page, a kind and what stands beside a folder all come past this gate.
         let mut known = KnownPages::default();
         let mut pages: Vec<(&Seen, String, Arc<KnownPage>)> = Vec::new();
         let mut places = Vec::new();
+        let mut beside = BTreeSet::new();
         for seen in loaded.facts.values().filter(|seen| may_read(&seen.record)) {
             let record = &seen.record;
             if let Some(place) = is_views(&record.key).then(|| place_of_views(&record.key)) {
+                beside.insert(record.key.clone());
                 if let Some(Ok(says)) = Collection::read(&record.fact) {
                     known.put_beside(record.key.clone(), Some(Arc::new(says)));
                     places.extend(place.filter(|_| !record.trashed));
@@ -174,9 +200,12 @@ impl<S: Store> Facts<S> {
             today: day(now, minutes_ahead)?,
             kinds,
             places,
+            beside,
             left: left.into_iter().map(|(key, (_, now))| (key, now)).collect(),
+            at: things.iter().enumerate().map(|(at, thing)| (thing.key.clone(), at)).collect(),
             pages: things,
             gone,
+            closed: loaded.closed,
             now,
             minutes_ahead,
             known,
@@ -205,22 +234,30 @@ impl<S: Store> Facts<S> {
         };
         let is_public = matches!(self.view, View::PublicBy(_));
         let most = if is_public { ViewFile::MOST_PUBLIC_VERSIONS } else { ViewFile::MOST_VERSIONS };
+        // Here nobody knows yet what the reader may open, so this only ends a reading that would take too long.
+        let mut left = most * ViewFile::READ_PER_VERSION;
         let mut histories = BTreeMap::new();
-        let mut read = 0;
         for (name, follow) in &follows {
-            if let Some(says) = follow_problem(follow.pages.len(), 0, is_public) {
+            if let Some(says) = too_many_followed(follow.pages.len()) {
                 return Ok(Err(vec![says]));
             }
             // Two reads of one view share what they may read.
-            let Some(records) = self.histories(&follow.facts(), most - read).await? else {
-                return Ok(Err(follow_problem(0, most + 1, is_public).into_iter().collect()));
+            let mut facts = follow.facts();
+            // How often a kind changed that this reader may not read is not theirs to know, so it does not count.
+            let hidden = follow.described().filter(|one| !ground.beside.contains(one));
+            let hidden: BTreeSet<Key> = hidden.into_iter().filter(|one| facts.remove(one)).collect();
+            let Some((mut records, own)) = self.histories(&facts, left, &ground.closed).await? else {
+                return Ok(Err(vec![too_many_versions()]));
             };
-            read += records.len();
-            histories.insert(name.clone(), records);
+            left = left.saturating_sub(own);
+            let hidden = self.histories(&hidden, usize::MAX, &ground.closed).await?;
+            records.extend(hidden.unwrap_or_default().0);
+            histories.insert(name.clone(), records.into_values().flatten().collect::<Vec<_>>());
         }
         let went = |name: &String, land: &ViewLand<'_>| {
             let history = ViewHistory {
                 records: &histories[name],
+                closed: &ground.closed,
                 is_public,
                 until: ground.now,
                 minutes_ahead: ground.minutes_ahead,
@@ -236,6 +273,9 @@ impl<S: Store> Facts<S> {
                 .collect::<Result<BTreeMap<_, _>, String>>()
         });
         Ok(match over {
+            Ok(over) if over.values().map(|went| went.open).sum::<usize>() > most => {
+                Err(vec![too_many_versions()])
+            }
             Ok(over) => ground.read_with(view, names, opened, &over),
             Err(says) => Err(vec![says]),
         })
@@ -317,6 +357,103 @@ impl ViewGround {
         self.with_world(others, |world| view_from_text(name, text, world))
     }
 
+    /// The same for a view that is stored with these names, by the words of now.
+    ///
+    /// # Errors
+    ///
+    /// All that is wrong with it now, each with its place.
+    pub fn view_again(
+        &self,
+        name: &str,
+        view: &ViewFile,
+        names: &ViewNames,
+        others: &dyn Fn(&str) -> Option<ViewFile>,
+    ) -> Result<ViewFile, Vec<String>> {
+        self.with_world(others, |world| {
+            let now = with_view_names(view, names, world);
+            let mut faults = now.faults;
+            if faults.is_empty() {
+                faults = view_faults(name, &now.view, world);
+            }
+            if faults.is_empty() {
+                Ok(now.view)
+            } else {
+                Err(faults.iter().map(|fault| fault.in_words(|_| None)).collect())
+            }
+        })
+    }
+
+    /// Which property each word of the view means now.
+    #[must_use]
+    pub fn names(&self, view: &ViewFile) -> ViewNames {
+        self.with_world(&|_| None, |world| view_names(view, world))
+    }
+
+    /// What a stored view needs and is gone, in sentences for people.
+    #[must_use]
+    pub fn misses(&self, view: &ViewFile, names: &ViewNames) -> BTreeSet<String> {
+        self.with_world(&|_| None, |world| with_view_names(view, names, world).misses)
+    }
+
+    /// The text of a stored view with the words that properties have now. All else stays as it was written, also the
+    /// remarks. What was taken off keeps its old word.
+    #[must_use]
+    pub fn text_of(&self, text: &str, view: &ViewFile, names: &ViewNames) -> String {
+        let now = self.with_world(&|_| None, |world| with_view_names(view, names, world));
+        if now.changed.is_empty() {
+            return text.to_owned();
+        }
+        let written = respelled(text, &now.changed);
+        let is_right = |written: &String| from_toml::<ViewFile>(written).is_ok_and(|view| view == now.view);
+        // Only without its remarks, if a word cannot be put in where it stands. That is still the same view.
+        let anew = || toml::to_string(&now.view).unwrap_or_else(|_| text.to_owned());
+        written.filter(is_right).unwrap_or_else(anew)
+    }
+
+    /// What a view asks for, for whoever says yes to it.
+    #[must_use]
+    pub fn reads(&self, view: &ViewFile, names: &ViewNames) -> Vec<ViewReads> {
+        self.with_world(&|_| None, |world| view_reads(&with_view_names(view, names, world).view, world))
+    }
+
+    /// Each kind that this reader may read: its word in a file, what people call it, and what its pages have.
+    pub fn kinds(&self) -> impl Iterator<Item = (&str, &str, &[Property])> {
+        self.kinds.iter().map(|one| (one.word.as_str(), one.called.as_str(), one.properties.as_slice()))
+    }
+
+    /// How a page looks in a list. `None` if there is none that this reader may open, whatever the reason.
+    #[must_use]
+    pub fn face(&self, page: &Key) -> Option<ViewFace<'_>> {
+        let page = &self.pages[*self.at.get(page)?];
+        let one = |fields: &'_ [Field], name: &str| {
+            fields.iter().find(|field| field.name == name).and_then(|field| match &field.held {
+                FieldValue::One(held) => Some(held.clone()),
+                _ => None,
+            })
+        };
+        let icon = one(&page.fields, Face::ICON).filter(|icon| Face::is_sign(icon));
+        let is_color = |word: &String| Color::ALL.iter().any(|color| color.word() == word);
+        let color = one(&page.fields, Face::COLOR).filter(is_color);
+        Some(ViewFace { key: &page.key, title: one(&page.fixed, "title").unwrap_or_default(), icon, color })
+    }
+
+    /// The word of the kind of a page that this reader may open.
+    #[must_use]
+    pub fn kind_of(&self, page: &Key) -> Option<&str> {
+        self.pages[*self.at.get(page)?].kind.as_deref()
+    }
+
+    /// All pages that this reader may read, also those in the trash, by where they stand.
+    pub fn pages(&self) -> impl Iterator<Item = &Key> {
+        self.pages.iter().chain(&self.gone).map(|page| &page.key)
+    }
+
+    /// The moment of this reading, or that of the past view.
+    #[must_use]
+    pub fn moment(&self) -> Timestamp {
+        self.now
+    }
+
     /// What a view that is stored with these names reads and works out for this reader. One with `over` needs
     /// [`Facts::view_answer`].
     ///
@@ -342,7 +479,9 @@ impl ViewGround {
         self.with_view(view, names, opened, over, |view, world, land, reader| {
             let rows = view_rows(view, world, land, reader)?;
             let results = view_results(view, world, &rows)?;
-            Ok(ViewAnswer { rows, results })
+            let columns = view_columns(view, world)?;
+            let said = view_said(view, world, land, reader, &results)?;
+            Ok(ViewAnswer { view: view.clone(), columns, said, rows, results })
         })
     }
 
@@ -374,6 +513,9 @@ impl ViewGround {
         }
         self.with_world(&|_| None, |world| {
             let now = with_view_names(view, names, world);
+            if !now.misses.is_empty() {
+                return Err(now.misses.into_iter().collect());
+            }
             if !now.faults.is_empty() {
                 return Err(now.faults.iter().map(|fault| fault.in_words(|_| None)).collect());
             }
@@ -404,4 +546,46 @@ impl ViewGround {
         let reader = ViewReader { me: opened.me, today: &self.today, this: opened.this, set: opened.set };
         ask(&land, &reader)
     }
+}
+
+/// The text with these values at their places. `None` if one of the places is not in it.
+fn respelled(text: &str, changed: &[(Vec<ViewStep>, String)]) -> Option<String> {
+    let table = DeTable::parse(text).ok()?;
+    let places = changed.iter().map(|(at, new)| Some((found(table.get_ref(), at)?.1, new)));
+    let mut all = places.collect::<Option<Vec<_>>>()?;
+    // From the end, so that the places before stay right.
+    all.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
+    let mut now = text.to_owned();
+    for (span, new) in all {
+        now.get(span.clone())?;
+        now.replace_range(span, &toml::Value::String(new.clone()).to_string());
+    }
+    Some(now)
+}
+
+/// The line of a place in the file, from 1. A word has the line where it is written.
+fn line(text: &str, table: &DeTable<'_>, at: &[ViewStep]) -> Option<usize> {
+    let (start, _) = found(table, at)?;
+    Some(1 + text.get(..start)?.matches('\n').count())
+}
+
+/// Where a place begins in the file, and where its value stands.
+fn found(table: &DeTable<'_>, at: &[ViewStep]) -> Option<(usize, Range<usize>)> {
+    let mut place = None;
+    let mut here: Option<&DeValue<'_>> = None;
+    for step in at {
+        let (start, value) = match step {
+            ViewStep::Word(word) => {
+                let table = here.map_or(Some(table), DeValue::as_table)?;
+                let (key, value) = table.get_key_value(word.as_str())?;
+                (key.span().start, value)
+            }
+            ViewStep::At(number) => {
+                let value = here?.as_array()?.get(*number)?;
+                (value.span().start, value)
+            }
+        };
+        (place, here) = (Some((start, value.span())), Some(value.get_ref()));
+    }
+    place
 }

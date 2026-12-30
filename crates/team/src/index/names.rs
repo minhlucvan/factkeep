@@ -59,10 +59,16 @@ impl Names {
 
     /// The page that was last at this address. Whoever asks knows that nothing stands there.
     pub fn went(&self, key: &Key) -> Option<&Record> {
+        self.went_among(key, |_| true)
+    }
+
+    /// The same among the pages that `may` lets through, as if there were no others.
+    pub fn went_among(&self, key: &Key, may: impl Fn(&FactId) -> bool) -> Option<&Record> {
         let when = |page: &&Record| {
             page.addresses.iter().filter(|address| address.key == *key).map(|address| address.commit).max()
         };
-        self.that_left(key).max_by_key(when).filter(|page| page.key != *key)
+        let known = self.that_left(key).filter(|page| page.id.as_ref().is_some_and(&may));
+        known.max_by_key(when).filter(|page| page.key != *key)
     }
 
     /// Where the page stands that was at this address after that commit, or came there first since.

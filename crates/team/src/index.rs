@@ -508,6 +508,15 @@ impl Index {
         if self.versions.contains_key(key) { None } else { self.names.went(key).map(|page| &page.key) }
     }
 
+    /// The same key, or where the page went that left it, for whoever may read only some pages. Any other counts as if it
+    /// had never been there, whether it stands there now or left it too.
+    pub fn place_among(&self, key: &Key, may: impl Fn(&FactId) -> bool) -> Key {
+        if self.id(key).is_some_and(&may) {
+            return key.clone();
+        }
+        self.names.went_among(key, may).map_or(key, |page| &page.key).clone()
+    }
+
     /// Where the answer to this question stands.
     pub fn answer_to(&self, task: &Key) -> Option<Key> {
         let question = self.entry(task)?.question.as_ref()?;
