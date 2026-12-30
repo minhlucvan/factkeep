@@ -405,5 +405,5 @@ pub(crate) async fn file_edit(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<FileOpened> {
-    on(server, &caller, query, |_, caller, ask: &OpenFile| Ok(open_file(caller, ask)?)).await
+    on(server, &caller, query, |_, caller, ask: &OpenFile| open_file(caller, ask)).await
 }

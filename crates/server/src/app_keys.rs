@@ -99,7 +99,6 @@ pub fn text() -> Result<String, serde_json::Error> {
 }
 
 #[cfg(test)]
-#[expect(clippy::unwrap_used, reason = "a failure should stop the test")]
 mod tests {
     use super::*;
 

@@ -318,5 +318,5 @@ pub(crate) async fn file_save(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<FileSaved>> {
-    act_as(&server, &caller, request, |caller, ask: SaveFile| Ok(save_file(caller, ask)?)).await
+    act_as(&server, &caller, request, |caller, ask: SaveFile| save_file(caller, ask)).await
 }

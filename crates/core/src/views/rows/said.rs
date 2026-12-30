@@ -17,7 +17,7 @@ pub enum ViewPiece {
     /// Words of whoever wrote the view.
     Words(String),
     /// What stood in braces. It can come from a page, so whoever shows it shows it as words and nothing else.
-    Value(ViewValue),
+    Value(Box<ViewValue>),
 }
 
 /// One value that a view knows.
@@ -99,9 +99,9 @@ pub fn view_said(
     texts.extend(view.can_set.values().filter_map(|setting| setting.start.as_ref()).map(Given::to_string));
     let mut all = BTreeMap::new();
     for text in texts {
-        if !all.contains_key(&text) {
-            let said = reading.said(&text, results)?;
-            all.insert(text, said);
+        if let std::collections::btree_map::Entry::Vacant(entry) = all.entry(text) {
+            let said = reading.said(entry.key(), results)?;
+            entry.insert(said);
         }
     }
     Ok(all)
@@ -121,7 +121,9 @@ impl Reading<'_> {
         let piece = |piece: Piece<'_>| {
             Ok(match piece {
                 Piece::Words(words) => ViewPiece::Words(plain(words)),
-                Piece::Slot(slot, written) => ViewPiece::Value(self.known(&slot, written, results)?),
+                Piece::Slot(slot, written) => {
+                    ViewPiece::Value(Box::new(self.known(&slot, written, results)?))
+                }
             })
         };
         pieces(text)?.into_iter().map(piece).collect()

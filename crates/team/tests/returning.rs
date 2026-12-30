@@ -68,7 +68,7 @@ fn the_old_one_finished_first<S: Store>(world: World<S>) {
     world.push(&copy("old"), &done(&held)).unwrap();
     let before = world.get(task.as_str()).unwrap().version;
     assert_eq!(take(&world, "back", "old"), TookOver::default());
-    let took = block_on(world.team.take_over(&copy("back"), "old", &[task.clone()])).unwrap();
+    let took = block_on(world.team.take_over(&copy("back"), "old", std::slice::from_ref(&task))).unwrap();
     assert_eq!((took.took.len(), &took.left[0].task), (0, &task));
     assert!(took.left[0].why.contains("finished"), "{}", took.left[0].why);
     assert_eq!(world.get(task.as_str()).unwrap().version, before);

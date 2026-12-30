@@ -253,9 +253,8 @@ impl<S: Store> Team<S> {
 
     /// When the pages above these went to the trash, and came back.
     async fn trash_above(&self, ground: &ViewGround) -> Result<BTreeMap<Key, Vec<(Timestamp, bool)>>, Error> {
-        let above = ground
-            .pages()
-            .flat_map(|page| std::iter::successors(parent(page), |above| parent(above)).collect::<Vec<_>>());
+        let above =
+            ground.pages().flat_map(|page| std::iter::successors(parent(page), parent).collect::<Vec<_>>());
         let above: Vec<Key> = above.collect::<BTreeSet<_>>().into_iter().collect();
         let histories = self.store().history(&above, At::Latest).await?;
         let when = |versions: Vec<Record>| {

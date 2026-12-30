@@ -728,7 +728,7 @@ impl SpaceNow {
             }
         }
         // Whoever handed it in could see all that it names, and its title can say so.
-        let is_open = names_in(parts).iter().all(|key| may_read(key));
+        let is_open = names_in(parts).iter().all(&may_read);
         Ok(HandedShown {
             differs,
             texts,
