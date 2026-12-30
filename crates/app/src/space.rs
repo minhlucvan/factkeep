@@ -123,8 +123,18 @@ fn is_mark_of_two(line: &str) -> bool {
 /// beginning and at the end stands there once.
 #[must_use]
 pub fn both_sides(here: &str, space: &str) -> String {
-    let _ = space;
-    here.into()
+    let (one, other): (Vec<&str>, Vec<&str>) = (here.lines().collect(), space.lines().collect());
+    let first = one.iter().zip(&other).take_while(|(one, other)| one == other).count();
+    let (one, other) = (&one[first..], &other[first..]);
+    let last = one.iter().rev().zip(other.iter().rev()).take_while(|(one, other)| one == other).count();
+    let start = here.lines().take(first);
+    let mut all: Vec<&str> = start.chain([MARKS[0]]).collect();
+    all.extend(&one[..one.len() - last]);
+    all.push(MARKS[1]);
+    all.extend(&other[..other.len() - last]);
+    all.push(MARKS[2]);
+    all.extend(&one[one.len() - last..]);
+    all.join("\n") + "\n"
 }
 
 fn text_in(record: &Record) -> Option<String> {
@@ -252,22 +262,112 @@ impl SpaceNow {
     /// The files of the space. With those from before, what is the same stays letter by letter, with its comments.
     #[must_use]
     pub fn files(&self, before: &SpaceText) -> SpaceText {
-        let _ = before;
-        SpaceText::new()
+        let mut files = SpaceText::new();
+        for (key, one) in &self.kinds {
+            let old = |name: &str| before.get(&path(key, name));
+            let both = old(KindFiles::KIND).map(|kind| KindFiles {
+                kind: kind.clone(),
+                rules: old(KindFiles::RULES).cloned().unwrap_or_default(),
+            });
+            let Some(kind) = write_kind(key, Some(&one.title), &self.seen, both.as_ref()) else { continue };
+            let rules = Some(kind.rules).filter(|rules| !rules.is_empty());
+            let texts = [
+                (ABOUT, one.about.clone()),
+                (BEGINS, one.begins.clone()),
+                (KindFiles::KIND, Some(kind.kind)),
+                (KindFiles::RULES, rules),
+            ];
+            files.extend(texts.into_iter().filter_map(|(name, text)| Some((path(key, name), text?))));
+        }
+        files
     }
 
     /// Puts a folder together with what changed in the space. `got` has the files as they were got, and `here` as they are
     /// now.
     #[must_use]
     pub fn joined(&self, got: &SpaceText, here: &SpaceText) -> SpaceJoined {
-        let _ = got;
-        SpaceJoined { files: here.clone(), ..SpaceJoined::default() }
+        let now = self.files(got);
+        let mut all = SpaceJoined::default();
+        for (path, now) in now.iter().filter(|(path, _)| !here.contains_key(*path)) {
+            all.files.insert(path.clone(), now.clone());
+            all.left.push(path.clone());
+        }
+        for (path, mine) in here {
+            let (base, now) = (got.get(path), now.get(path));
+            let text = match (base, now) {
+                // It says what the folder is, and the space knows nothing of it.
+                _ if path == SPACE => mine.clone(),
+                _ if now == Some(mine) || (now.is_none() && base.is_none()) => mine.clone(),
+                // Nobody touched it here, so it goes as it does in the space.
+                (Some(base), None) if base == mine => continue,
+                (Some(base), Some(now)) if base == mine => {
+                    all.came.push(path.clone());
+                    now.clone()
+                }
+                (Some(base), Some(now)) if base == now => mine.clone(),
+                _ => {
+                    let whole = base.zip(now).and_then(|(base, now)| joined_lines(base, mine, now));
+                    if whole.is_some() {
+                        all.came.push(path.clone());
+                    } else {
+                        all.both.insert(path.clone(), now.cloned().unwrap_or_default());
+                    }
+                    whole.unwrap_or_else(|| mine.clone())
+                }
+            };
+            all.files.insert(path.clone(), text);
+        }
+        all
     }
 
     /// What this folder would change, and what is wrong with it. It writes nothing.
     #[must_use]
     pub fn check(&self, got: &SpaceText, here: &SpaceText) -> SpaceCheck {
-        SpaceCheck { joined: self.joined(got, here), ..SpaceCheck::default() }
+        let joined = self.joined(got, here);
+        let mut wrong = Vec::new();
+        for (path, theirs) in &joined.both {
+            let why = if theirs.is_empty() {
+                "it is gone in the space, and it changed here: get the space again, or take it out here"
+            } else {
+                "somebody changed the same lines in the space: get the space again, and look at both"
+            };
+            wrong.push(SpaceProblem::new(path, None, why));
+        }
+        let now = self.files(got);
+        let mut kinds = BTreeSet::new();
+        for (path, text) in &joined.files {
+            let stood = now.get(path);
+            if stood == Some(text) {
+                continue;
+            }
+            if let Some(at) = text.lines().position(is_mark_of_two) {
+                let why = "both sides still stand here: keep what is right, and take the three marks out";
+                wrong.push(SpaceProblem::new(path, Some(at + 1), why));
+                continue;
+            }
+            if let Some(line) = added_key(stood.map_or("", String::as_str), text) {
+                let why = "this looks like a key or a password: take it out of the file";
+                wrong.push(SpaceProblem::new(path, Some(line), why));
+            }
+            match kind_of_path(path) {
+                Ok(None) => wrong.extend(space_problem(text)),
+                Ok(Some(key)) if self.trashed.contains(&key) => {
+                    let why = "this kind is in the trash: a person can bring it back, or give the folder another name";
+                    wrong.push(SpaceProblem::new(path, None, why));
+                }
+                Ok(Some(key)) => {
+                    kinds.insert(key);
+                }
+                Err(why) => wrong.push(SpaceProblem::new(path, None, why)),
+            }
+        }
+        if wrong.is_empty() {
+            match self.changed(&joined.files, &kinds) {
+                Ok(differs) => return SpaceCheck { joined, wrong, differs },
+                Err(problem) => wrong.push(problem),
+            }
+        }
+        SpaceCheck { joined, wrong, differs: Vec::new() }
     }
 
     /// What differs after these kinds are as their files say.

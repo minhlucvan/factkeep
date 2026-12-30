@@ -184,8 +184,57 @@ pub fn space(
 }
 
 fn get(root: &Path, name: &str, now: &SpaceNow) -> Result<Said, Problem> {
-    let _ = (root, name, now);
-    Ok(Said::new(String::new(), Value::Null))
+    std::fs::create_dir_all(root).map_err(|error| disk(root, &error))?;
+    let got = Got::read(root, name)?;
+    if got.is_none() {
+        let mut entries = std::fs::read_dir(root).map_err(|error| disk(root, &error))?;
+        let is_other = |name: &std::ffi::OsStr| !name.to_string_lossy().starts_with('.');
+        if entries.any(|entry| entry.is_ok_and(|entry| is_other(&entry.file_name()))) {
+            let why = "this folder has other files, and nothing was written: name a new or an empty folder";
+            return Err(wrong(why));
+        }
+    }
+    let base = got.map(|got| got.files).unwrap_or_default();
+    let mine = read_all(root)?;
+    let mut joined = now.joined(&base, &mine);
+    for (path, theirs) in &joined.both {
+        if let Some(text) = joined.files.get_mut(path).filter(|_| !theirs.is_empty()) {
+            *text = both_sides(text, theirs);
+        }
+    }
+    let called = root.canonicalize().ok();
+    let called = called.as_deref().and_then(Path::file_name).and_then(std::ffi::OsStr::to_str);
+    let (first, text) = space_file(called.unwrap_or("space"));
+    joined.files.entry(first).or_insert(text);
+
+    let mut written = Vec::new();
+    for (path, text) in joined.files.iter().filter(|(path, text)| mine.get(*path) != Some(*text)) {
+        let at = place(root, path)?;
+        write_private(&at, text.as_bytes()).map_err(|error| disk(&at, &error))?;
+        written.push(path);
+    }
+    // Nobody changed these here, and they are gone in the space.
+    let gone: Vec<&String> = mine.keys().filter(|path| !joined.files.contains_key(*path)).collect();
+    for path in &gone {
+        let at = place(root, path)?;
+        std::fs::remove_file(&at).map_err(|error| disk(&at, &error))?;
+    }
+    // Last, so that a round that broke off begins again from the same state.
+    let state = Got { form: FORM, space: name.into(), files: now.files(&base) };
+    let many = state.files.len();
+    let state = serde_json::to_vec_pretty(&state).map_err(|error| wrong(error.to_string()))?;
+    let at = root.join(STATE);
+    write_private(&at, &state).map_err(|error| disk(&at, &error))?;
+
+    let both: Vec<&String> = joined.both.keys().collect();
+    let mut text = format!("{} of the space, {} written\n", files(many), files(written.len()));
+    text += &lines("Gone in the space, and here too", &gone);
+    text += &lines(
+        "Changed on both sides in the same place. Look at them, then run `factkeep space check`",
+        &both,
+    );
+    let json = json!({"written": written, "gone": gone, "both": both});
+    Ok(Said { found_problems: !both.is_empty(), ..Said::new(text, json) })
 }
 
 fn files(many: usize) -> String {
