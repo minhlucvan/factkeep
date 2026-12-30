@@ -319,7 +319,7 @@ export const flows = [
         before: async o => {
           await o.world.does('builder', 'task.hand_in', { held: o.held, done: true, note: 'Kiteline asks 5.40 for each.', artifacts: [{ key: 'notes/offers/kiteline-500-cases', artifact: page('A price for 500 cases', 'Kiteline Cases asks 5.40 for each case if we take 500. That is 0.70 less than now.\n') }] }); },
         play: async o => { await o.keys('g t', 700); await o.see('A price for 500 cases', 'main'); await o.keys('j', 300); await o.keys('Enter', 1000); await o.see('5.40', '.review'); await o.still(); await o.keys('y', 900); } },
-      { seconds: 4, words: 'And this is all that you know.', play: async o => { await o.keys('g g', 1800); await o.still(); } },
+      { seconds: 4, words: 'A whole day, and no mouse.', play: async o => { await o.keys('g g', 1800); await o.still(); } },
     ] },
 
   { id: 'deepagent-work', boxed: 'buyer', first: 'An agent without<br>an open window.', who: 'DeepAgent works on your Mac. You see each step.', last: 'You see what it does,<br>and you can stop it.', needs: ['/v1/do/message.write'],
