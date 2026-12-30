@@ -149,6 +149,7 @@ impl Office {
             follows: None,
             seen: Vec::new(),
             questions: Vec::new(),
+            answered: Vec::new(),
             under: None,
             needs_yes: false,
             gives: vec![],

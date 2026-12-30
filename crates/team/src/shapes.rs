@@ -267,6 +267,9 @@ pub struct Line {
     /// The page that it was opened as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_page: Option<Key>,
+    /// Who had it last, also when it waits or is over. Absent if nobody ever took it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_by: Option<String>,
     /// The last day for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,

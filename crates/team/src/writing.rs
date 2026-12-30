@@ -177,7 +177,7 @@ impl<S: Store> Team<S> {
         let accepting = self.by_mandates(who, writes, by).await?;
         let writes = &accepting.put(writes);
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
-        let (titles, unmoved) = self.same_titles(writes).await?;
+        let (titles, unmoved) = self.same_titles(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let (along, unmoved) = self.yes_along(writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));

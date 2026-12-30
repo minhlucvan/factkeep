@@ -100,6 +100,7 @@ test("several questions are a number in a list, and one stands there in its word
   expect(asksIn({ state: "open" })).toBeUndefined();
 });
 
+/// Scenario: work-pages: Open without a place
 test("a page of work belongs to Tasks until somebody puts it into another page", () => {
   expect(standsAtTasks({ key: "untitled", work: work(writing) })).toBe(true);
   expect(standsAtTasks({ key: "fairs/untitled", work: work(writing) })).toBe(false);

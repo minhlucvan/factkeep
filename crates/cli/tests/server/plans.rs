@@ -57,7 +57,7 @@ impl Office {
     }
 
     fn address(task: &Value) -> String {
-        format!("job?task={}", task.as_str().unwrap().replace('/', "%2F"))
+        format!("job?task={}", encoded(task))
     }
 
     /// A job whose plan the agent handed in over MCP.
@@ -70,6 +70,10 @@ impl Office {
         self.server.tool(&self.admin, "hold", &give).unwrap();
         self.job(&job["task"])
     }
+}
+
+fn encoded(key: &Value) -> String {
+    key.as_str().unwrap().replace('/', "%2F")
 }
 
 fn yes_to(job: &Value) -> Value {
@@ -194,6 +198,46 @@ fn what_an_agent_makes_of_a_message_waits_for_a_yes() {
     waits(&job["task"]);
     let ana = person(&office.server, &office.ana);
     waits(&ana.json(&["job", "begin", WORDS])["task"]);
+}
+
+/// Scenario: work-pages: The list at the side
+/// Scenario: work-pages: Put into another page
+#[test]
+fn a_page_of_work_without_a_place_is_with_the_tasks() {
+    let office = office();
+    let page = |key: &str, title: &str| {
+        let page =
+            json!({"key": key, "artifact": {"_artifact": {"title": title, "body": {"markdown": "Words"}}}});
+        office.server.post(&office.ana, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
+    };
+    page("fairs", "Fairs");
+    let ask = json!({"title": "A letter", "text": WORDS, "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let own = job["page"]["key"].as_str().unwrap();
+    assert!(!own.contains('/'), "{job}");
+    page(&format!("{own}/cable"), "The cable");
+    let list = |key: &str, path: &str| office.server.with(key, "GET", path, b"").is(200).json();
+    let names = |list: &Value| -> Vec<String> {
+        list["places"].as_array().unwrap().iter().map(|one| one["key"].as_str().unwrap().to_owned()).collect()
+    };
+    let side = list(&office.ana, "/api/pages");
+    assert!(names(&side).contains(&"fairs".to_owned()), "{side}");
+    assert!(!names(&side).iter().any(|key| key == own), "{side}");
+    assert_eq!(side["total"], names(&side).len(), "{side}");
+
+    let all = list(&office.writer, "/v1/pages");
+    let found = |key: &str| all["places"].as_array().unwrap().iter().find(|one| one["key"] == key).unwrap();
+    assert_eq!((&found(own)["task"], &found(own)["below"]), (&job["task"], &json!(1)), "{all}");
+    assert!(found("fairs").get("task").is_none(), "{all}");
+
+    let story =
+        look(&office.server, &office.ana, &format!("task?key={}", encoded(&job["task"]))).is(200).json();
+    let line = &story["line"];
+    let put = json!({"task": job["task"], "saw": line["version"], "title": line["title"], "until": null,
+        "page": "fairs"});
+    act(&office.server, &office.ana, "task.change", &put).is(200);
+    let inside = list(&office.ana, "/api/pages?in=fairs");
+    assert_eq!((names(&inside).len(), &inside["places"][0]["task"]), (1, &job["task"]), "{inside}");
 }
 
 /// Scenario: work-pages: What it asks first

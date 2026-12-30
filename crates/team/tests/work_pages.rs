@@ -32,6 +32,8 @@ over_both! {
     a_space_from_before
     a_task_from_before_is_handed_over
     a_task_that_needed_no_yes
+    ana_writes_on_an_opened_page_while_an_agent_works
+    who_had_it_last
     an_agent_splits_its_work
     what_the_agent_reads
     pages_inside_and_links
@@ -428,21 +430,62 @@ fn a_task_from_before_is_handed_over<S: Store>(world: World<S>) {
 
 /// Scenario: work-pages: A task that needed no yes
 fn a_task_that_needed_no_yes<S: Store>(world: World<S>) {
-    let tasks = world.assign(vec![new("sum"), NewTask { agent: Some(key("people/ana")), ..new("mine") }]);
+    let mine = NewTask { agent: Some(key("people/ana")), ..new("mine") };
+    let tasks = world.assign(vec![new("sum"), mine, new("words"), new("given"), new("moved")]);
     let opens = |task: &Key| {
         let ask = OpenTask { task: task.clone(), saw: version(&world, task) };
-        block_on(world.team.open_task(&ana(), &ask)).unwrap()
+        block_on(world.team.open_task(&ana(), &ask)).unwrap().page.key
     };
-    assert!(!world.task(&tasks[0]).needs_yes, "who asked for it said nothing of a yes");
+    let waits = |task: &Key| world.task(task).needs_yes;
+    // Ana only looks at it.
     opens(&tasks[0]);
     let held = claimed(&world, &tasks[0]).held;
     hands_in(&world, &held, Vec::new()).unwrap();
-    assert!(world.get("letters/lamp").is_none(), "its page is the order now, so this waits");
+    assert!(!waits(&tasks[0]) && world.get("letters/lamp").is_some(), "nobody asked for a yes");
 
-    opens(&tasks[1]);
-    assert!(!world.task(&tasks[1]).needs_yes, "what Ana does herself needs no yes");
+    let page = opens(&tasks[4]);
+    change(&world, &tasks[4], |ask| ask.agent = Some(None)).unwrap();
+    assert!(!waits(&tasks[4]), "whoever may do it, nobody wrote there");
+    types(&world, &writer(), &page, "moved", "Words of an agent");
+    assert!(!waits(&tasks[4]), "an agent gives no order");
+
+    let page = opens(&tasks[1]);
+    types(&world, &ana(), &page, "mine", LETTER);
+    assert!(!waits(&tasks[1]), "what Ana does herself needs no yes");
     change(&world, &tasks[1], |ask| ask.agent = Some(None)).unwrap();
-    assert!(world.task(&tasks[1]).needs_yes, "now an agent may do it");
+    assert!(waits(&tasks[1]), "now an agent may do it");
+
+    let page = opens(&tasks[2]);
+    types(&world, &ana(), &page, "words", LETTER);
+    assert!(waits(&tasks[2]), "Ana wrote on its page");
+    let page = opens(&tasks[3]);
+    give(&world, &ana(), &tasks[3], &page).unwrap();
+    assert!(waits(&tasks[3]), "Ana handed it over");
+}
+
+/// Scenario: work-pages: Ana writes on it while an agent works
+fn ana_writes_on_an_opened_page_while_an_agent_works<S: Store>(world: World<S>) {
+    let task = world.assign(vec![new("sum")]).remove(0);
+    let ask = OpenTask { task: task.clone(), saw: version(&world, &task) };
+    let page = block_on(world.team.open_task(&ana(), &ask)).unwrap().page.key;
+    let held = claimed(&world, &task).held;
+    types(&world, &ana(), &page, "sum", LETTER);
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert!(world.get("letters/lamp").is_none(), "the page is the order now, so this waits");
+}
+
+/// Scenario: work-pages: Who had it last
+fn who_had_it_last<S: Store>(world: World<S>) {
+    let (task, _) = handed(&world, LETTER);
+    let last = || {
+        let board = block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap();
+        board.lines.into_iter().find(|shown| shown.line.key == task).unwrap().line.held_by
+    };
+    assert_eq!(last(), None, "nobody took it yet");
+    let held = claimed(&world, &task).held;
+    assert_eq!(last().as_deref(), Some("agents/writer"));
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert_eq!(last().as_deref(), Some("agents/writer"), "also after it");
 }
 
 /// Scenario: work-pages: An agent splits its work

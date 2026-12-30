@@ -16,8 +16,41 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 
 #### Scenario: A task that needed no yes
 - **GIVEN** a task for which nobody asked for a yes
-- **WHEN** Ana opens it as a page, or gives her own to the agents
-- **THEN** what an agent makes of it waits for a yes, and what a person does themself does not
+- **WHEN** Ana opens it as a page only to look at it
+- **THEN** nothing changes for its result
+- **AND** once a person writes on that page or hands it over, what an agent makes of it waits for a yes, and what a person does themself does not
+
+#### Scenario: Ana writes on it while an agent works
+- **GIVEN** a task for which nobody asked for a yes, which Ana opened as a page and an agent took
+- **WHEN** Ana writes on the page before the agent hands in
+- **THEN** the result waits for a yes
+
+#### Scenario: Who had it last
+- **WHEN** an agent took a task, and it waits or is over
+- **THEN** each list of tasks still says which agent that was, to whoever may see the task
+
+#### Scenario: Left without a word
+- **GIVEN** Ana began new work, and wrote no title and no text
+- **WHEN** she goes on to another page
+- **THEN** the task is dropped, and its page is in the trash
+- **AND** whatever she typed, saved or chose there keeps both
+
+### Requirement: Work without a place stands with the tasks
+The own page of a task that stands in no other page SHALL be found with the tasks. The list of pages in the app MUST NOT show or count it, and `/v1/pages` SHALL say which task a page belongs to.
+
+#### Scenario: The list at the side
+- **GIVEN** a page of work that stands in no other page, with a page inside
+- **WHEN** Ana looks at the pages at the side
+- **THEN** neither is there, and the total does not count them
+- **AND** an agent finds the page in `/v1/pages`, with its task
+
+#### Scenario: Put into another page
+- **WHEN** Ana puts the page of work into another page
+- **THEN** it stands there at the side
+
+#### Scenario: Open without a place
+- **WHEN** Ana reads a page of work that stands in no other page
+- **THEN** Tasks is marked at the side, and no page is
 
 #### Scenario: An agent splits its work
 - **WHEN** an agent makes 50 tasks below its own

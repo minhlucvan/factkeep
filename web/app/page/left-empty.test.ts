@@ -13,6 +13,7 @@ test("a page without a title and a text is blank", () => {
   expect(isBlank(page({ doc: undefined })), "nobody knows its text").toBe(false);
 });
 
+/// Scenario: work-pages: Left without a word
 test("only what this person began and left as it was goes away again", () => {
   const begun = { key: "sys/tasks/a/job", version: 1 };
   expect(leftOver(undefined, page(), true), "a page that was there").toBeUndefined();

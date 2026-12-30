@@ -253,6 +253,7 @@ impl<S: Store> Team<S> {
                 by: who.name.to_string(),
                 at: self.now(),
                 answers: Vec::new(),
+                only_opened: false,
             });
             task.plan = Some(Plan { first: ask.plan, ..Plan::default() });
             task.own_page = Some(own.clone());

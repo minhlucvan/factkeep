@@ -14,7 +14,7 @@ use crate::asking::{a_day, a_title, for_someone, is_agent, too_long};
 use crate::claiming::{Holding, holder, needed};
 use crate::day::day_there;
 use crate::error::{Error, Moved};
-use crate::handing::{is_theirs, wants_a_yes, with_words, words_of};
+use crate::handing::{has_words, is_ordered, is_theirs, wants_a_yes, with_words, words_in, words_of};
 use crate::index::{BriefPart, Entry, Index};
 use crate::shapes::{
     AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
@@ -116,7 +116,7 @@ impl<S: Store> Team<S> {
                     if ask.for_nobody {
                         task.agent = None;
                     }
-                    if task.order.is_some() {
+                    if is_ordered(task) {
                         wants_a_yes(task);
                     }
                 }
@@ -220,7 +220,7 @@ impl<S: Store> Team<S> {
                 }
                 undo.agent = Some(std::mem::replace(&mut task.agent, to.clone()));
                 task.begun = None;
-                if task.order.is_some() {
+                if is_ordered(task) {
                     wants_a_yes(task);
                 }
             }
@@ -277,6 +277,9 @@ impl<S: Store> Team<S> {
                 None => None,
             };
             let new_text = self.with_boxes(who, ask, task, there.as_ref()).await?;
+            if new_text.is_some() {
+                has_words(task);
+            }
             if let Some(own) = own {
                 let above = own.as_str().rsplit_once('/').map(|(above, _)| above);
                 let place = stands_on(task).cloned();
@@ -389,11 +392,8 @@ impl<S: Store> Team<S> {
                     by: who.name.to_string(),
                     at: self.now(),
                     answers: Vec::new(),
+                    only_opened: true,
                 });
-                // This hands it over. What is over gave its results before that.
-                if !matches!(task.state, State::Done | State::Dropped(_)) {
-                    wants_a_yes(task);
-                }
             }
             keep_the_claim(task, holding.version);
             let writes = vec![Write::new(own.clone(), fact)];
@@ -470,27 +470,48 @@ impl<S: Store> Team<S> {
         Ok((place, writes, expected))
     }
 
-    /// If these writes change the title of a page that a task was opened as, the task that is not among them gets it too.
-    pub(crate) async fn same_titles(&self, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
-        let others: Vec<(Key, String)> = {
+    /// If these writes change the title of a page that a task was opened as, the task that is not among them gets it too. And
+    /// if a person writes the first words on such a page, the task hears that it is an order now.
+    pub(crate) async fn same_titles(
+        &self,
+        who: &Who,
+        writes: &[Write],
+    ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let others: Vec<(Key, Option<String>, Option<&Write>)> = {
             let index = self.index();
-            let title = |write: &Write| {
+            let changed = writes.iter().filter_map(|write| {
                 let title = title_of(write)?;
                 let (task, old) = index.opened_as(&write.key)?;
-                (old != title && !writes.iter().any(|one| one.key == *task)).then(|| (task.clone(), title))
-            };
-            writes.iter().filter_map(title).collect()
+                let title = (old != title).then_some(title);
+                let first = (!is_agent(who) && index.is_only_opened(task)).then_some(write);
+                let is_here = writes.iter().any(|one| one.key == *task);
+                ((title.is_some() || first.is_some()) && !is_here).then(|| (task.clone(), title, first))
+            });
+            changed.collect()
         };
         let (mut more, mut unmoved) = (Vec::new(), Vec::new());
-        for (key, title) in others {
-            let Some(record) = self.newest([key.clone()].into()).await?.remove(&key) else { continue };
+        for (key, title, first) in others {
+            let asked = first.map(|write| write.key.clone()).into_iter().chain([key.clone()]);
+            let mut known = self.newest(asked.collect()).await?;
+            let Some(record) = known.remove(&key) else { continue };
             let Some(mut task) = self.task_in(&record) else { continue };
-            if a_title(&title).as_ref() != Ok(&title) {
-                return Err(Error::Invalid(format!(
-                    "this page is the task `{key}`, and the title of a task is one short line: choose another one"
-                )));
+            // A new icon or property is no word.
+            let is_new = |write: &Write| known.get(&write.key).and_then(words_of) != words_in(&write.fact);
+            let has_first_words = first.is_some_and(is_new);
+            if title.is_none() && !has_first_words {
+                continue;
             }
-            task.title = title;
+            if let Some(title) = title {
+                if a_title(&title).as_ref() != Ok(&title) {
+                    return Err(Error::Invalid(format!(
+                        "this page is the task `{key}`, and the title of a task is one short line: choose another one"
+                    )));
+                }
+                task.title = title;
+            }
+            if has_first_words {
+                has_words(&mut task);
+            }
             keep_the_claim(&mut task, record.version);
             more.push(Write::new(key.clone(), task.fact()));
             unmoved.push(Expected { key, version: Some(record.version) });

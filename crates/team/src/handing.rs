@@ -4,6 +4,8 @@
 //! it over. Once anybody else wrote there, also one who may hand it over, nothing after that is an order before somebody
 //! hands the page over again. So nobody gives an agent orders in the name of another one.
 
+use std::collections::BTreeMap;
+
 use factkeep_contract::{
     Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, PageOrder, Plan,
     Record, Review, State, Status, Store, Task, Version,
@@ -64,6 +66,7 @@ impl OrderNow {
                         by: by.to_owned(),
                         at: record.recorded_at,
                         answers: handed.answers.clone(),
+                        only_opened: handed.only_opened,
                     };
                     before.push(std::mem::replace(&mut order, next));
                     words = new;
@@ -90,7 +93,12 @@ impl OrderNow {
 
 /// The title and the words of a page. None for one that is no Markdown.
 pub(crate) fn words_of(page: &Record) -> Option<(String, String)> {
-    let Artifact { title, body: Body::Markdown(text), .. } = Artifact::read(&page.fact)?.ok()? else {
+    words_in(&page.fact)
+}
+
+/// The same for a page that is about to be written.
+pub(crate) fn words_in(fact: &Fact) -> Option<(String, String)> {
+    let Artifact { title, body: Body::Markdown(text), .. } = Artifact::read(fact)?.ok()? else {
         return None;
     };
     Some((title, text))
@@ -100,6 +108,22 @@ pub(crate) fn words_of(page: &Record) -> Option<(String, String)> {
 /// themself needs none.
 pub(crate) fn wants_a_yes(task: &mut Task) {
     task.needs_yes |= !task.agent.as_ref().is_some_and(|name| name.as_str().starts_with("people/"));
+}
+
+/// Whether the page of this task is an order. One that somebody only opened, to look at it, is none.
+pub(crate) fn is_ordered(task: &Task) -> bool {
+    task.order.as_ref().is_some_and(|order| !order.only_opened)
+}
+
+/// A person wrote on the page of this task, so from now on its rules count.
+pub(crate) fn has_words(task: &mut Task) {
+    if let Some(order) = &mut task.order {
+        order.only_opened = false;
+        // What is over gave its results before that. If it begins again, it is asked for there.
+        if !matches!(task.state, State::Done | State::Dropped(_)) {
+            wants_a_yes(task);
+        }
+    }
 }
 
 /// Refuses to write on a page while someone asks whether it may go to the trash or come back: with other words, that
@@ -220,7 +244,7 @@ impl<S: Store> Team<S> {
                 return wrong("is worked on already: take it back first if you want to see a plan");
             }
             let stands = OrderNow::of(task, &versions).is_some_and(|now| now.other.is_none());
-            if stands && !task.writing && !wants_plan {
+            if stands && !task.writing && !wants_plan && is_ordered(task) {
                 return self.line(&ask.task).await;
             }
             if task.writing {
@@ -236,6 +260,7 @@ impl<S: Store> Team<S> {
                 by: who.name.to_string(),
                 at: self.now(),
                 answers: Vec::new(),
+                only_opened: false,
             });
             let mut linked = 0;
             for link in around.links.values() {
@@ -314,6 +339,18 @@ impl<S: Store> Team<S> {
             questions_by: last_holder(&task).filter(|_| asks),
             questions: if asks { task.questions } else { Vec::new() },
         }))
+    }
+
+    /// The tasks that some of these pages are the own page of, by the page. Only those of which this caller may know.
+    pub async fn tasks_of(&self, who: &Who, pages: &[Key]) -> Result<BTreeMap<Key, Key>, Error> {
+        self.refresh().await?;
+        let index = self.index();
+        let task = |page: &Key| {
+            let (task, _) = index.opened_as(page).filter(|_| !index.is_gone(page))?;
+            let is_seen = index.entry(task).is_some_and(|entry| self.sees(who, &index, entry));
+            is_seen.then(|| (page.clone(), task.clone()))
+        };
+        Ok(pages.iter().filter_map(task).collect())
     }
 
     /// The order of a task as it is now. None if its goal is the order.
