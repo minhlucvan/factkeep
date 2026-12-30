@@ -82,7 +82,7 @@ pub fn look_at_file(
         signed: false,
         search: InSearch::Nothing,
         not_compared: None,
-        unseen_changes: Vec::new(),
+        unseen_changes: None,
     };
     if !is_office(name) {
         if ending(name) == "pdf" {
@@ -118,17 +118,21 @@ pub fn look_at_file(
             look.not_compared = Some(why);
             None
         }
-        Some(Ok(old)) => old,
+        Some(Ok(old)) => {
+            // The same bytes were compared too.
+            look.unseen_changes = Some(Vec::new());
+            old
+        }
         None => None,
     };
     let (old, was) = old.map_or((None, None), |(old, was)| (Some(old), was));
     let differences = match &old {
         Some(old) => {
             let differences = office::compare(&old.text, &reading.text);
-            look.unseen_changes = match (&was, &print) {
+            look.unseen_changes = Some(match (&was, &print) {
                 (Some(was), Some(is)) => office::unseen(&differences, was, is),
                 _ => office::unsure(),
-            };
+            });
             differences
         }
         // Nobody asked, or it has the same bytes.

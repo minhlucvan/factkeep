@@ -68,7 +68,11 @@ For a new version the app SHALL mark what is different from the approved one.
 
 #### Scenario: Only saved anew
 - **WHEN** Office saved a file again and only its own notes changed, such as the time, the packing or the numbers of parts
-- **THEN** the app names nothing
+- **THEN** the app says that it was saved again without a change that a person can see
+
+#### Scenario: Nothing to compare with
+- **WHEN** the older file cannot be opened, or that version did not have it
+- **THEN** the app does not say that nothing else changed
 
 #### Scenario: Something that nobody knows
 - **WHEN** a part changed and nobody can say what it is

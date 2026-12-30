@@ -171,16 +171,14 @@ fn what_changed_without_a_mark_is_named() {
         seen(&shelf, &new, Some(&old)).get("unseen_changes").cloned()
     };
     let chart = "xl/charts/chart1.xml";
-    assert_eq!(
-        named(sales().replaced(chart, "440", "a pie")),
-        Some(json!([{"what": "chart", "change": "changed", "count": 1}]))
-    );
+    assert_eq!(named(sales().replaced(chart, "440", "a pie")), Some(json!(["1 chart is different"])));
     assert_eq!(
         named(sales().replaced("customXml/item1.xml", "nobody", "no one")),
-        Some(json!([{"what": "other", "change": "changed"}]))
+        Some(json!(["something else in the file"]))
     );
-    assert_eq!(named(sales().with("docProps/app.xml", "<p>saved again</p>")), None);
-    // Nobody asked, so nothing is said.
+    assert_eq!(named(sales().with("docProps/app.xml", "<p>saved again</p>")), Some(json!([])));
+    assert_eq!(named(sales()), Some(json!([])));
+    // Nobody asked, so nothing was compared.
     let new = shelf.file("may.xlsx", sales().replaced(chart, "440", "a pie").pack());
     assert_eq!(seen(&shelf, &new, None).get("unseen_changes"), None);
 }
@@ -208,6 +206,7 @@ fn a_paragraph_that_is_gone_stands_where_it_stood() {
     );
 }
 
+/// Scenario: file-views: Nothing to compare with
 #[test]
 fn what_cannot_be_compared_says_so() {
     let mut shelf = Shelf::default();
@@ -218,6 +217,7 @@ fn what_cannot_be_compared_says_so() {
         let all = seen(&shelf, &book, Some(old));
         assert_eq!((&all["not_compared"], &all["sheet"]), (&json!(why), &json!("May")), "{all}");
         assert_eq!(told(&all, "cells", true), Vec::<String>::new());
+        assert_eq!(all.get("unseen_changes"), None, "{all}");
     }
 }
 

@@ -12,27 +12,102 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
-use factkeep_contract::{LookedChange, UnseenChange, UnseenKind};
-
 use crate::package::Package;
 use crate::relations::{File, Link, links};
 use crate::room::{Room, Turn};
 use crate::xml::{Event, Reader, Space, Tag};
 use crate::{Cell, Difference, Kind, Place, Refusal, powerpoint, word};
 
-const KINDS: [UnseenKind; 12] = [
-    UnseenKind::Formatting,
-    UnseenKind::Hidden,
-    UnseenKind::Comment,
-    UnseenKind::TrackedChange,
-    UnseenKind::Chart,
-    UnseenKind::Picture,
-    UnseenKind::Drawing,
-    UnseenKind::Pivot,
-    UnseenKind::FileInside,
-    UnseenKind::Macro,
-    UnseenKind::LinkOutside,
-    UnseenKind::Other,
+/// The kinds of things that can change without a mark.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Unseen {
+    /// How something looks: bold, colours, the form of a number, widths, the place of a text box.
+    Formatting,
+    /// Whether a sheet, a row, a column or a slide is hidden.
+    Hidden,
+    /// Comments, or the words that they belong to.
+    Comment,
+    /// Tracked changes: what they took out, who made them, or that somebody accepted them.
+    TrackedChange,
+    /// A chart, or its place.
+    Chart,
+    /// A picture, a sound or a film, or its place.
+    Picture,
+    /// A shape, or its place.
+    Drawing,
+    /// A pivot table or its data.
+    Pivot,
+    /// Another file inside this one.
+    FileInside,
+    /// Macros.
+    Macro,
+    /// Where a link leads that goes out of the file.
+    LinkOutside,
+    /// Something else in the file. Nobody can say here what it is.
+    Other,
+}
+
+/// What became of it.
+#[derive(Clone, Copy)]
+enum Became {
+    New,
+    Different,
+    Gone,
+}
+
+/// Says it in a few words, without a full stop, so that the app can join them.
+fn phrase(what: Unseen, became: Became, count: usize) -> String {
+    let (one, many) = match what {
+        Unseen::Chart => ("chart", "charts"),
+        Unseen::Picture => ("picture", "pictures"),
+        Unseen::FileInside => ("file inside it", "files inside it"),
+        // How many there are is not known, so nothing here may sound as if all of them went.
+        _ => return some(what, became),
+    };
+    let became = match became {
+        Became::New => "new",
+        Became::Different => "different",
+        Became::Gone => "gone",
+    };
+    if count == 1 { format!("1 {one} is {became}") } else { format!("{count} {many} are {became}") }
+}
+
+fn some(what: Unseen, became: Became) -> String {
+    let name = match what {
+        Unseen::Formatting => return "colours and formats".into(),
+        Unseen::Hidden => return "what is hidden".into(),
+        Unseen::TrackedChange => "tracked changes",
+        Unseen::Comment => "comments",
+        Unseen::Drawing => "drawings",
+        Unseen::Pivot => "pivot tables",
+        Unseen::Macro => "macros",
+        Unseen::LinkOutside => "links out of the file",
+        Unseen::Chart | Unseen::Picture | Unseen::FileInside | Unseen::Other => {
+            return "something else in the file".into();
+        }
+    };
+    match (what, became) {
+        (_, Became::Different) => name.into(),
+        (_, Became::New) => format!("{name} added"),
+        // Somebody accepted or refused them, or took them out.
+        (Unseen::TrackedChange, Became::Gone) => format!("{name} no longer marked"),
+        (_, Became::Gone) => format!("{name} taken out"),
+    }
+}
+
+const KINDS: [Unseen; 12] = [
+    Unseen::Formatting,
+    Unseen::Hidden,
+    Unseen::Comment,
+    Unseen::TrackedChange,
+    Unseen::Chart,
+    Unseen::Picture,
+    Unseen::Drawing,
+    Unseen::Pivot,
+    Unseen::FileInside,
+    Unseen::Macro,
+    Unseen::LinkOutside,
+    Unseen::Other,
 ];
 
 /// The key is another one each time the program starts, so nobody can make two parts that have the same sum.
@@ -63,13 +138,13 @@ struct Named {
     alone: bool,
 }
 
-type Sums = BTreeMap<UnseenKind, Vec<u64>>;
+type Sums = BTreeMap<Unseen, Vec<u64>>;
 
 /// The sums of one file. They mean something only to the running program, so do not keep them.
 #[derive(Default)]
 pub struct Print {
     looks: HashMap<Place, Look>,
-    named: HashMap<(UnseenKind, String), Named>,
+    named: HashMap<(Unseen, String), Named>,
     /// Whole parts.
     parts: Sums,
     /// Things in a text or on a sheet.
@@ -82,16 +157,16 @@ pub struct Print {
 }
 
 impl Print {
-    fn part(&mut self, what: UnseenKind, sum: u64) {
+    fn part(&mut self, what: Unseen, sum: u64) {
         self.parts.entry(what).or_default().push(sum);
     }
 
-    fn thing(&mut self, what: UnseenKind, is: u64, place: u64) {
+    fn thing(&mut self, what: Unseen, is: u64, place: u64) {
         self.things.entry(what).or_default().push(is);
         self.places.entry(what).or_default().push(sum((is, place)));
     }
 
-    fn name(&mut self, what: UnseenKind, name: String, sum: u64, alone: bool) {
+    fn name(&mut self, what: Unseen, name: String, sum: u64, alone: bool) {
         self.named.insert((what, name), Named { sum, alone });
     }
 
@@ -102,7 +177,7 @@ impl Print {
     fn has_sheet_of(&self, place: &Place) -> bool {
         match place {
             Place::Cell { sheet, .. } => {
-                self.named.contains_key(&(UnseenKind::Formatting, format!("sheet {sheet}")))
+                self.named.contains_key(&(Unseen::Formatting, format!("sheet {sheet}")))
             }
             _ => false,
         }
@@ -120,7 +195,7 @@ fn left(old: Option<&Vec<u64>>, new: Option<&Vec<u64>>) -> (usize, usize) {
 }
 
 /// Names what changed beside the cells and paragraphs, which `differences` has already.
-pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<UnseenChange> {
+pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<String> {
     // Nothing came or went, so whatever stands elsewhere was moved.
     let (mut settled, mut is_same) = (true, true);
     let mut formatting = false;
@@ -150,7 +225,7 @@ pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<U
             && old.look(place).exact != new.look(place).exact;
     }
 
-    let mut named: BTreeMap<UnseenKind, (usize, usize)> = BTreeMap::new();
+    let mut named: BTreeMap<Unseen, (usize, usize)> = BTreeMap::new();
     for (key, was) in &old.named {
         let (gone, came) = match new.named.get(key) {
             Some(is) => (usize::from(is.sum != was.sum), usize::from(is.sum != was.sum)),
@@ -169,11 +244,11 @@ pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<U
         let (parts, things) = (of(&old.parts, &new.parts), of(&old.things, &new.things));
         let moved = if settled { of(&old.places, &new.places) } else { (0, 0) };
         let named = named.get(&what).copied().unwrap_or_default();
-        if what == UnseenKind::Formatting {
+        if what == Unseen::Formatting {
             // A new text brings its own look. That is no change of the look.
             let both = things.0 > 0 && things.1 > 0;
             if formatting || both || [parts, named, moved].iter().any(|found| *found != (0, 0)) {
-                all.push(UnseenChange { what, change: LookedChange::Changed, count: None });
+                all.push(phrase(what, Became::Different, 0));
             }
             continue;
         }
@@ -181,25 +256,23 @@ pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<U
         let most = |one: (usize, usize), other: (usize, usize)| (one.0.max(other.0), one.1.max(other.1));
         let found = most(most(parts, things), named);
         let (gone, came) = if found == (0, 0) { moved } else { found };
-        let is_counted = matches!(what, UnseenKind::Chart | UnseenKind::Picture | UnseenKind::FileInside);
+        let is_counted = matches!(what, Unseen::Chart | Unseen::Picture | Unseen::FileInside);
         if is_counted {
             let changed = gone.min(came);
-            for (change, count) in [
-                (LookedChange::Changed, changed),
-                (LookedChange::New, came - changed),
-                (LookedChange::Gone, gone - changed),
-            ] {
+            for (became, count) in
+                [(Became::Different, changed), (Became::New, came - changed), (Became::Gone, gone - changed)]
+            {
                 if count > 0 {
-                    all.push(UnseenChange { what, change, count: Some(count) });
+                    all.push(phrase(what, became, count));
                 }
             }
         } else if (gone, came) != (0, 0) {
-            let change = match (gone, came) {
-                (0, _) => LookedChange::New,
-                (_, 0) => LookedChange::Gone,
-                _ => LookedChange::Changed,
+            let became = match (gone, came) {
+                (0, _) => Became::New,
+                (_, 0) => Became::Gone,
+                _ => Became::Different,
             };
-            all.push(UnseenChange { what, change, count: None });
+            all.push(phrase(what, became, 0));
         }
     }
     if all.is_empty()
@@ -213,12 +286,12 @@ pub fn unseen(differences: &[Difference<'_>], old: &Print, new: &Print) -> Vec<U
 }
 
 /// What to say if the sums of a file could not be made, because it is too large.
-pub fn unsure() -> Vec<UnseenChange> {
-    vec![UnseenChange { what: UnseenKind::Other, change: LookedChange::Changed, count: None }]
+pub fn unsure() -> Vec<String> {
+    vec![phrase(Unseen::Other, Became::Different, 0)]
 }
 
 /// What a part holds, by where Office puts it, in lower case. `None` if it says nothing about the content.
-fn kind_of(part: &str) -> Option<UnseenKind> {
+fn kind_of(part: &str) -> Option<Unseen> {
     let file = part.rsplit('/').next().unwrap_or_default();
     let has = |words: &[&str]| words.iter().any(|word| part.contains(word));
     let own_notes = part == "[content_types].xml"
@@ -241,28 +314,28 @@ fn kind_of(part: &str) -> Option<UnseenKind> {
             || has(&["/threadedcomments/", "/comments/", "/persons/"])
             || matches!(file, "people.xml" | "authors.xml")
         {
-            UnseenKind::Comment
+            Unseen::Comment
         } else if file.starts_with("chart") && has(&["/charts/", "/chartex"]) {
-            UnseenKind::Chart
+            Unseen::Chart
         } else if has(&["/media/"]) {
-            UnseenKind::Picture
+            Unseen::Picture
         } else if has(&["/embeddings/", "/activex/"]) {
-            UnseenKind::FileInside
+            Unseen::FileInside
         } else if has(&["vbaproject", "vbadata", "/macrosheets/"]) {
-            UnseenKind::Macro
+            Unseen::Macro
         } else if has(&["/pivottables/", "/pivotcache/"]) {
-            UnseenKind::Pivot
+            Unseen::Pivot
         } else if has(&["/externallinks/"]) {
-            UnseenKind::LinkOutside
+            Unseen::LinkOutside
         } else if has(&["/drawings/", "/diagrams/"]) {
-            UnseenKind::Drawing
+            Unseen::Drawing
         } else if has(&["/theme/", "/fonts/", "/slidemasters/", "/slidelayouts/", "/notesmasters/"])
             || has(&["/handoutmasters/"])
             || matches!(file, "styles.xml" | "fonttable.xml" | "numbering.xml" | "tablestyles.xml")
         {
-            UnseenKind::Formatting
+            Unseen::Formatting
         } else {
-            UnseenKind::Other
+            Unseen::Other
         },
     )
 }
@@ -421,7 +494,7 @@ impl Walk<'_> {
     fn leave(&mut self) {
         let links = std::mem::take(&mut self.links);
         for link in links.values().filter(|link| link.outside && !self.used.contains(&link.id)) {
-            self.print.thing(UnseenKind::LinkOutside, sum((&link.kind, &link.target)), 0);
+            self.print.thing(Unseen::LinkOutside, sum((&link.kind, &link.target)), 0);
         }
     }
 
@@ -435,7 +508,7 @@ impl Walk<'_> {
                     if link.outside {
                         self.used.insert(link.id.clone());
                         let place = sum(self.words);
-                        self.print.thing(UnseenKind::LinkOutside, sum((&link.kind, &link.target)), place);
+                        self.print.thing(Unseen::LinkOutside, sum((&link.kind, &link.target)), place);
                     } else {
                         self.met.push(link.id.clone());
                     }
@@ -484,7 +557,7 @@ impl Walk<'_> {
         if tag.space == Space::Word && is_mark {
             let change = self.whole(reader, tag, sorted)?;
             let place = sum(self.words);
-            self.print.thing(UnseenKind::TrackedChange, sum(change), place);
+            self.print.thing(Unseen::TrackedChange, sum(change), place);
             return Ok(None);
         }
         self.whole(reader, tag, sorted)
@@ -531,7 +604,7 @@ impl Walk<'_> {
         }
         // The colours of a chart, its data and the shapes on it belong to it.
         let mut owned = HashSet::new();
-        let charts = names.iter().filter(|(_, lower)| kind_of(lower) == Some(UnseenKind::Chart));
+        let charts = names.iter().filter(|(_, lower)| kind_of(lower) == Some(Unseen::Chart));
         for (name, lower) in charts {
             let mut inside = Vec::new();
             for link in links(&self.file.package, name)?.iter().filter(|link| !link.outside) {
@@ -613,26 +686,26 @@ impl Walk<'_> {
     }
 
     /// What the links that were met since then lead to, and what kind of thing that makes.
-    fn targets(&mut self, since: usize) -> (UnseenKind, u64) {
+    fn targets(&mut self, since: usize) -> (Unseen, u64) {
         let met = self.met.split_off(since.min(self.met.len()));
-        let mut what = UnseenKind::Drawing;
+        let mut what = Unseen::Drawing;
         let mut contents = Vec::new();
         for link in met.iter().filter_map(|id| self.links.get(id)) {
             let kind = link.kind.to_ascii_lowercase();
             let is = if kind.starts_with("chart") {
-                UnseenKind::Chart
+                Unseen::Chart
             } else if matches!(kind.as_str(), "oleobject" | "package") {
-                UnseenKind::FileInside
+                Unseen::FileInside
             } else if matches!(kind.as_str(), "image" | "video" | "audio" | "media" | "hdphoto") {
-                UnseenKind::Picture
+                Unseen::Picture
             } else {
-                UnseenKind::Drawing
+                Unseen::Drawing
             };
             // A chart counts more than the picture in it.
             let weight = |kind| match kind {
-                UnseenKind::Chart => 3,
-                UnseenKind::FileInside => 2,
-                UnseenKind::Picture => 1,
+                Unseen::Chart => 3,
+                Unseen::FileInside => 2,
+                Unseen::Picture => 1,
                 _ => 0,
             };
             if weight(is) > weight(what) {
@@ -719,7 +792,7 @@ impl Walk<'_> {
                         let name = tag.get("name").unwrap_or_default();
                         let state = tag.get("state").filter(|state| state != "visible");
                         if let Some(state) = state {
-                            self.print.thing(UnseenKind::Hidden, sum((&name, state)), 0);
+                            self.print.thing(Unseen::Hidden, sum((&name, state)), 0);
                         }
                         let link = tag.get_in(Space::Link, "id").and_then(|id| self.links.get(&id));
                         if let Some(link) = link.filter(|link| link.kind == "worksheet") {
@@ -734,13 +807,13 @@ impl Walk<'_> {
                         let (own, _) = self.tag(&tag);
                         let (words, _) = reader.words()?;
                         if !is_filter {
-                            self.print.thing(UnseenKind::Other, own, sum(words));
+                            self.print.thing(Unseen::Other, own, sum(words));
                         }
                     }
                 }
                 name => {
                     if let Some(found) = self.tree(&mut reader, &tag, true)? {
-                        self.print.name(UnseenKind::Other, name.to_owned(), found, true);
+                        self.print.name(Unseen::Other, name.to_owned(), found, true);
                     }
                 }
             }
@@ -807,12 +880,12 @@ impl Walk<'_> {
                     while let Some(tag) = child(&mut reader, 2)? {
                         self.dxfs = lists.get("dxfs").cloned().unwrap_or_default();
                         let found = self.tree(&mut reader, &tag, false)?;
-                        self.print.part(UnseenKind::Formatting, found.unwrap_or_default());
+                        self.print.part(Unseen::Formatting, found.unwrap_or_default());
                     }
                 }
                 _ => {
                     if let Some(found) = self.tree(&mut reader, &list, false)? {
-                        self.print.part(UnseenKind::Formatting, found);
+                        self.print.part(Unseen::Formatting, found);
                     }
                 }
             }
@@ -822,7 +895,7 @@ impl Walk<'_> {
         // What looks like the first one looks like a cell that is not there.
         let first = looks.first().copied();
         if let Some(first) = first {
-            self.print.name(UnseenKind::Formatting, "the usual look".into(), first, false);
+            self.print.name(Unseen::Formatting, "the usual look".into(), first, false);
         }
         Ok(looks.into_iter().map(|look| if Some(look) == first { 0 } else { look }).collect())
     }
@@ -903,7 +976,7 @@ impl Walk<'_> {
                         let look = look.and_then(|at: usize| styles.get(at)).copied().unwrap_or_default();
                         let span = (get("min"), get("max"));
                         if tag.yes("hidden", false) {
-                            self.print.thing(UnseenKind::Hidden, sum("column"), sum((name, &span)));
+                            self.print.thing(Unseen::Hidden, sum("column"), sum((name, &span)));
                         }
                         formatting.push(sum((span, get("width"), get("outlineLevel"), look)));
                         reader.skip()?;
@@ -931,7 +1004,7 @@ impl Walk<'_> {
                     let is_picture = tag.name == "picture";
                     let (_, targets) = self.targets(since);
                     let Some(found) = found else { continue };
-                    let what = if is_look { UnseenKind::Formatting } else { UnseenKind::Other };
+                    let what = if is_look { Unseen::Formatting } else { Unseen::Other };
                     if !ranges.is_empty() {
                         self.print.places.entry(what).or_default().push(sum((name, ranges)));
                     }
@@ -940,9 +1013,9 @@ impl Walk<'_> {
                 }
             }
         }
-        self.print.name(UnseenKind::Formatting, format!("sheet {name}"), sum(formatting), false);
+        self.print.name(Unseen::Formatting, format!("sheet {name}"), sum(formatting), false);
         if !other.is_empty() {
-            self.print.name(UnseenKind::Other, format!("sheet {name}"), sum(other), true);
+            self.print.name(Unseen::Other, format!("sheet {name}"), sum(other), true);
         }
         self.leave();
         Ok(())
@@ -955,7 +1028,7 @@ impl Walk<'_> {
         let target = link.map(|link| link.target.clone()).unwrap_or_default();
         self.used.extend(link.map(|link| link.id.clone()));
         let is = sum((target, get("location"), get("tooltip")));
-        self.print.thing(UnseenKind::LinkOutside, is, sum((sheet, get("ref"))));
+        self.print.thing(Unseen::LinkOutside, is, sum((sheet, get("ref"))));
     }
 
     fn rows(
@@ -979,7 +1052,7 @@ impl Walk<'_> {
             }
             row = tag.get("r").and_then(|row| row.parse().ok()).unwrap_or(row.saturating_add(1));
             if tag.yes("hidden", false) {
-                self.print.thing(UnseenKind::Hidden, sum("row"), sum((sheet, row)));
+                self.print.thing(Unseen::Hidden, sum("row"), sum((sheet, row)));
             }
             let get = |name: &str| tag.get(name).unwrap_or_default();
             let of_row = if tag.yes("customFormat", false) { style(&tag) } else { 0 };
@@ -991,7 +1064,7 @@ impl Walk<'_> {
             while let Some(tag) = child(reader, depth + 1)? {
                 if tag.name != "c" {
                     let found = self.tree(reader, &tag, false)?;
-                    self.print.thing(UnseenKind::Other, sum(found), sum((sheet, row)));
+                    self.print.thing(Unseen::Other, sum(found), sum((sheet, row)));
                     continue;
                 }
                 is_empty = false;
@@ -1001,7 +1074,7 @@ impl Walk<'_> {
                 column = cell.column();
                 // Something that is more than a value, such as a picture in the cell.
                 if tag.find("vm").is_some() {
-                    self.print.thing(UnseenKind::Other, sum("a rich value"), sum((sheet, cell.to_string())));
+                    self.print.thing(Unseen::Other, sum("a rich value"), sum((sheet, cell.to_string())));
                 }
                 let is_shared = tag.get("t").is_some_and(|kind| kind == "s");
                 let mut rich = Look::default();
@@ -1027,7 +1100,7 @@ impl Walk<'_> {
             if !is_plain {
                 let key = format!("row {row} of {sheet}");
                 // A new row brings its height. One without cells has nothing that could be marked.
-                self.print.name(UnseenKind::Formatting, key, sum(look), is_empty);
+                self.print.name(Unseen::Formatting, key, sum(look), is_empty);
             }
         }
         Ok(())
@@ -1233,7 +1306,7 @@ impl Walk<'_> {
             let id = if tag.name == element { tag.get(key) } else { tag.get("abstractNumId") };
             let name = format!("{part} {} {}", tag.name, id.unwrap_or_default());
             if let Some(found) = self.tree(&mut reader, &tag, true)? {
-                self.print.name(UnseenKind::Formatting, name, found, false);
+                self.print.name(Unseen::Formatting, name, found, false);
             }
         }
         self.leave();
@@ -1247,7 +1320,7 @@ impl Walk<'_> {
         let mut reader = Reader::new(&main, &text)?;
         let top = root(&mut reader)?;
         if let Some(found) = self.tree(&mut reader, &top, false)? {
-            self.print.name(UnseenKind::Other, "show".into(), found, true);
+            self.print.name(Unseen::Other, "show".into(), found, true);
         }
         self.leave();
         let mut read: Vec<String> = stories.iter().map(|(part, _)| part.clone()).collect();
@@ -1296,7 +1369,7 @@ impl Walk<'_> {
         self.print.looks.extend(text.looks);
         if !is_word {
             let rest = text.rest.finish();
-            self.print.thing(UnseenKind::Formatting, rest, 0);
+            self.print.thing(Unseen::Formatting, rest, 0);
         }
         self.leave();
         Ok(())
@@ -1344,7 +1417,7 @@ impl Walk<'_> {
                 let look = self.tree(reader, tag, true)?;
                 if let (Some(look), Some(Open { is: Is::Cell(first), .. })) = (look, text.open.last()) {
                     if *first == text.looks.len() {
-                        self.print.thing(UnseenKind::Formatting, look, sum(self.words));
+                        self.print.thing(Unseen::Formatting, look, sum(self.words));
                     }
                     for (_, known) in text.looks.iter_mut().skip(*first) {
                         *known = Look { exact: sum((known.exact, look)), rough: sum((known.rough, look)) };
@@ -1361,7 +1434,7 @@ impl Walk<'_> {
                     // The page of all that stands before it.
                     text.sections += 1;
                     let name = format!("section {} of {part}", text.sections);
-                    self.print.name(UnseenKind::Formatting, name, found, false);
+                    self.print.name(Unseen::Formatting, name, found, false);
                 } else if let Some(open) = text.open.last_mut() {
                     open.look = sum((open.look, found));
                 }
@@ -1374,7 +1447,7 @@ impl Walk<'_> {
             match tag.name {
                 "background" => {
                     let found = self.tree(reader, tag, false)?;
-                    self.print.part(UnseenKind::Formatting, sum(found));
+                    self.print.part(Unseen::Formatting, sum(found));
                     return Ok(None);
                 }
                 "del" | "moveFrom" => {
@@ -1395,7 +1468,7 @@ impl Walk<'_> {
                 }
                 "commentReference" => {
                     reader.skip()?;
-                    self.print.thing(UnseenKind::Comment, 0, place);
+                    self.print.thing(Unseen::Comment, 0, place);
                     return Ok(None);
                 }
                 "instrText" | "delInstrText" => {
@@ -1428,13 +1501,13 @@ impl Walk<'_> {
         }
         if is_slide && tag.name == "sld" {
             if !tag.yes("show", true) {
-                self.print.thing(UnseenKind::Hidden, sum("slide"), place);
+                self.print.thing(Unseen::Hidden, sum("slide"), place);
             }
             return plain(0);
         }
         if matches!(tag.name, "oMath" | "oMathPara") {
             let found = self.tree(reader, tag, false)?;
-            self.print.thing(UnseenKind::Other, sum(found), place);
+            self.print.thing(Unseen::Other, sum(found), place);
             return Ok(None);
         }
         let is_text = if text.is_word { is_word } else { is_drawing };
@@ -1521,7 +1594,7 @@ impl Walk<'_> {
                 if let Some(Holder::Thing(thing)) = text.holders.pop() {
                     let (what, contents) = self.targets(thing.since);
                     // One with words has marks on them, and only its frame is unseen.
-                    let what = if thing.has_words { UnseenKind::Formatting } else { what };
+                    let what = if thing.has_words { Unseen::Formatting } else { what };
                     self.print.thing(what, sum((thing.hasher.finish(), contents)), place);
                     if let Some(Holder::Thing(around)) = text.holders.last_mut() {
                         around.has_words |= thing.has_words;
@@ -1530,7 +1603,7 @@ impl Walk<'_> {
             }
             Is::Mark => {
                 if let Some(mark) = text.marks.pop() {
-                    self.print.thing(UnseenKind::TrackedChange, mark.finish(), place);
+                    self.print.thing(Unseen::TrackedChange, mark.finish(), place);
                 }
             }
             Is::Table => text.tables = text.tables.saturating_sub(1),
@@ -1547,7 +1620,7 @@ impl Walk<'_> {
         let field = paragraph.field.split_whitespace().collect::<Vec<_>>().join(" ");
         if !field.is_empty() {
             let leads_out = ["HYPERLINK", "INCLUDE", "LINK", "DDE"].iter().any(|word| field.contains(word));
-            let what = if leads_out { UnseenKind::LinkOutside } else { UnseenKind::Other };
+            let what = if leads_out { Unseen::LinkOutside } else { Unseen::Other };
             self.print.thing(what, sum(field), place);
         }
         if paragraph.has_words {
@@ -1560,7 +1633,7 @@ impl Walk<'_> {
             text.write(look.exact);
         } else if !paragraph.has_thing {
             // An empty line. It counts if nothing came with it.
-            self.print.thing(UnseenKind::Formatting, look.exact, place);
+            self.print.thing(Unseen::Formatting, look.exact, place);
         }
     }
 }
