@@ -179,21 +179,20 @@ export function Write({ agent, stand, uses, onSay, isSending }: { agent: string;
   const send = async (now: boolean) => {
     if (words.trim() && (await onSay({ words: { text: words.trim(), ...(now && { now }) } }))) type("");
   };
-  const says = tokensOf(uses).isSpent
-    ? "It has no tokens left today, so it reads this tomorrow."
-    : stand.is === "closed"
-      ? "It reads this when its window opens."
-      : stand.is === "open"
-        ? "It reads this when it looks into its inbox."
-        : stand.is === "work"
-      ? "It reads this when its turn is over."
-      : stand.is === "away" || stand.is === "never"
-        ? "It reads this when its computer is on."
-        : isHalted(stand)
-          ? "Writing to it lets it go on."
-          : stand.is === "stopping"
-            ? "It stops first, then reads this and goes on."
-            : "It starts and answers.";
+  // Each message to a window says already what it waits for.
+  const says = stand.is === "closed" || stand.is === "open"
+    ? ""
+    : tokensOf(uses).isSpent
+      ? "It has no tokens left today, so it reads this tomorrow."
+      : stand.is === "work"
+        ? "It reads this when its turn is over."
+        : stand.is === "away" || stand.is === "never"
+          ? "It reads this when its computer is on."
+          : isHalted(stand)
+            ? "Writing to it lets it go on."
+            : stand.is === "stopping"
+              ? "It stops first, then reads this and goes on."
+              : "It starts and answers.";
   const press = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
