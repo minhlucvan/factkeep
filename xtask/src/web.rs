@@ -26,6 +26,9 @@ const MAY_USE: &[(&str, &[&str], &[&str])] = &[
 ];
 const EDITOR: &str = "app/page/editor/";
 const FOR_THE_EDITOR: &[&str] = &["@tiptap/core", "@tiptap/pm"];
+/// Only here, and what is here runs in a closed frame: see the note D-a-pdf-stands-in-a-closed-frame.
+const PDF: &str = "app/pdf/";
+const FOR_THE_PDF: &[&str] = &["pdfjs-dist"];
 /// Every folder may use this in a file that ends with `.test.ts` or `.test.tsx`.
 const FOR_TESTS: &str = "vitest";
 
@@ -181,6 +184,7 @@ fn wrong_package(source: &Source, packages: &[&str], used: &str) -> Option<(Stri
     let name = used.splitn(parts + 1, '/').take(parts).collect::<Vec<_>>().join("/");
     let is_fine = packages.contains(&&*name)
         || (source.path.starts_with(EDITOR) && FOR_THE_EDITOR.contains(&&*name))
+        || (source.path.starts_with(PDF) && FOR_THE_PDF.contains(&&*name))
         || (source.is_test() && name == FOR_TESTS);
     let fix = "do it in a folder that may use it, and pass the result in; widening MAY_USE in xtask/src/web.rs needs a \
                decision note";
@@ -790,6 +794,13 @@ mod tests {
         let text = "import { Editor } from \"@tiptap/core\";\nimport { keymap } from \"@tiptap/pm/keymap\";";
         passes(direction, "web/app/page/editor/writing.ts", text);
         fails(direction, "web/app/page/index.tsx", 1, text.lines().next().unwrap(), "`@tiptap/core`");
+    }
+
+    #[test]
+    fn only_the_view_of_a_pdf_uses_its_reader() {
+        let text = "import { getDocument } from \"pdfjs-dist/build/pdf.min.mjs\";";
+        passes(direction, "web/app/pdf/inside.ts", text);
+        fails(direction, "web/app/thing/made.tsx", 1, text, "`pdfjs-dist`");
     }
 
     #[test]

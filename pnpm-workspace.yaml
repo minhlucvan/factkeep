@@ -16,3 +16,5 @@ overrides:
   tar: 8.0.2
   # Vitest would like this one on Windows. Nobody allowed it, and the tests run without it.
   napi-windows-process-start-time: '-'
+  # PDF.js would like this one to draw outside a browser. The owner's yes of 29 December 2026 is for PDF.js alone.
+  '@napi-rs/canvas': '-'

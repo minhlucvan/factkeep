@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FileInfo } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { coming } from "../on-need.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { sentence, whyOf } from "../words.ts";
 
@@ -75,21 +76,29 @@ export function Picture({ at: { name, version, path }, title, onRead }: Own & { 
   return <img className="made-picture" src={address} alt={title} onLoad={onRead} onError={() => setWhy("This file says that it is a picture, but it cannot be shown as one.")} />;
 }
 
+const usePdf = coming(() => import("../pdf/index.tsx"));
+
 /** Any other file is named, and a person takes it to their computer to look at it. */
 export function MadeFile({ at, file: { name, media, size, show }, title, onRead }: Own & { file: FileInfo; title: string }) {
-  const isShown = show === "frame" || show === "image";
+  // One from before says only that it is a file, and then its name says more.
+  const isPdf = media === "application/pdf" || (media === "application/octet-stream" && /\.pdf$/i.test(name));
+  const isShown = isPdf || show === "frame" || show === "image";
+  const { part: pdf, why } = usePdf(isPdf);
   useEffect(() => {
     if (!isShown) onRead?.();
     // It is told once, and `onRead` is a new one with each drawing.
   }, [isShown]);
   return (
     <>
-      <p className="soft">
-        <bdi>{name}</bdi>, {kindOf(media)}, {sizeOf(size)}
+      <p className="soft made-about">
+        <span>
+          <bdi>{name}</bdi>, {kindOf(media)}, {sizeOf(size)}
+        </span>
+        <Download at={at} name={name} />
       </p>
+      {isPdf && (pdf ? <pdf.Pdf at={at} title={title} onRead={onRead} /> : why ? <p role="alert">This part of the app did not come. Load the page again.</p> : <p className="soft">Opening…</p>)}
       {show === "frame" && <MadePage at={at} onRead={onRead} />}
       {show === "image" && <Picture at={at} title={title} onRead={onRead} />}
-      <Download at={at} name={name} />
     </>
   );
 }
@@ -110,9 +119,9 @@ function Download({ at: { name: key, version, path }, name }: { at: Lies; name: 
     }
   };
   return (
-    <p>
-      <Button onClick={() => void save()}>Download</Button>
-    </p>
+    <Button kind="quiet" onClick={() => void save()}>
+      Download
+    </Button>
   );
 }
 

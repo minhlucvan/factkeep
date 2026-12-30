@@ -7,7 +7,9 @@ import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
+import { toPage } from "../heights.ts";
 import { isFolder } from "../journal/index.tsx";
+import { Leaving } from "../keyboard.tsx";
 import { To, When } from "../link.tsx";
 import { Nothing } from "../nothing.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -43,10 +45,18 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
   useEffect(() => {
     if (page) go(folderAddress(name, asked.version ? [["v", String(asked.version)]] : []), "instead");
   }, [page, go, name, asked.version]);
+  // The frame is drawn anew when the content comes. A keyboard that was on it goes on there, and no other.
+  const wasHere = useRef(false);
+  const isDrawn = Boolean(value && part && (!mayBePage || whyNoPage));
+  useEffect(() => {
+    if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
+    wasHere.current = false;
+  }, [isDrawn]);
   if (isMissing(why)) return <Nothing />;
   if (!value || !part || (mayBePage && !whyNoPage)) {
     return (
       <Page look={lookOf(name, {})} title={placeName(name)}>
+        <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
         <Waiting why={why ?? (whyNoPart && "This part of the app did not come. Load the page again.")} />
       </Page>
     );
@@ -169,10 +179,9 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
       </>
     );
   return (
-    <>
+    <Decide review={review} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} isLine={!asked.isBeside && Boolean(review.file ?? review.frame)}>
       <div className="thing told">{content}</div>
-      <Decide review={review} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} />
-    </>
+    </Decide>
   );
 }
 
@@ -282,7 +291,8 @@ export function BeforeYes({ review, rule, role }: { review: Reviewed; rule: Retu
   );
 }
 
-function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf } }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes }) {
+/** The content, and the yes to it. A file can be long, so its yes is one quiet line above it, as on every page. */
+function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf }, isLine, children }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes; isLine: boolean; children: ReactNode }) {
   const { me } = useSpace();
   const { key, standing, version, latest, moved, unchecked } = review;
   const { value: called } = useAnswer<Called>(calledOf(sourcesOf(review)));
@@ -292,35 +302,44 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
   const covers = may && standing !== "approved" ? coversOf(review, undefined, {}, called?.names) : [];
   const decides = me.role === "approve" || me.role === "manage";
   const isOpen = version === latest && standing !== "approved" && decides;
+  const waits = may && standing !== "approved";
+  const yes = version === latest && me.role !== "read" && (
+    <section className={isLine ? "thing-line" : "thing-yes"} aria-label="Your yes">
+      {isLine ? waits && <p>{standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes."}</p> : <BeforeYes review={review} rule={rule} role={me.role} />}
+      {covers.length > 0 && <CoversBox all={covers} />}
+      <Made review={review} />
+      {pen ? (
+        <PenBox pageKey={key} pen={pen} />
+      ) : (
+        <p className="acts">
+          {waits && (
+            <Button kind={isLine ? "quiet" : "main"} disabled={!isReady || unchecked || moved.length > 0} onClick={() => void approve()}>
+              Yes
+            </Button>
+          )}
+          {may && standing !== "refused" && (
+            <Button kind={isLine ? "quiet" : "line"} onClick={refuse}>
+              {standing === "approved" ? "Take back the yes" : "No"}
+            </Button>
+          )}
+          <Button kind="quiet" onClick={() => begin("comment", {}, "/api/comment", { at: null }, "Your comment is saved.")}>
+            Comment
+          </Button>
+        </p>
+      )}
+      {isLine && waits && <Unsearched files={review.unseen} isSmall />}
+      {waits && (unchecked || moved.length > 0) && <p className="soft small">{unchecked ? "You can say yes when everything below it can be read." : "You can say yes when it is up to date with what it rests on."}</p>}
+    </section>
+  );
   return (
     <>
+      {isLine && yes}
+      {children}
       <Said called={called?.names} me={me.name} review={review} why={undefined} part={part} />
       <Comments review={review} me={me.name} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} />
       {isOpen && isDraft(key) && <p className="soft">The yes to a draft stands in <To to="/today">Today</To>, with the place where it goes.</p>}
       {isOpen && isMandate(key) && <p className="soft">The yes to a mandate stands on <To to={mandateAddress(key)}>its page</To>, with what it would have done.</p>}
-      {version === latest && me.role !== "read" && (
-        <section className="thing-yes" aria-label="Your yes">
-          <BeforeYes review={review} rule={rule} role={me.role} />
-          {covers.length > 0 && <CoversBox all={covers} />}
-          <Made review={review} />
-          {pen ? (
-            <PenBox pageKey={key} pen={pen} />
-          ) : (
-            <p className="acts">
-              {may && standing !== "approved" && (
-                <Button kind="main" disabled={!isReady || unchecked || moved.length > 0} onClick={() => void approve()}>
-                  Yes
-                </Button>
-              )}
-              {may && standing !== "refused" && <Button onClick={refuse}>{standing === "approved" ? "Take back the yes" : "No"}</Button>}
-              <Button kind="quiet" onClick={() => begin("comment", {}, "/api/comment", { at: null }, "Your comment is saved.")}>
-                Comment
-              </Button>
-            </p>
-          )}
-          {may && standing !== "approved" && (unchecked || moved.length > 0) && <p className="soft small">{unchecked ? "You can say yes when everything below it can be read." : "You can say yes when it is up to date with what it rests on."}</p>}
-        </section>
-      )}
+      {!isLine && yes}
     </>
   );
 }

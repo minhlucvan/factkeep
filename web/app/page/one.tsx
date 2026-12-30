@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
+import { Leaving } from "../keyboard.tsx";
 import { lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
@@ -108,12 +109,6 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
       {isThere && !isAsking ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
-}
-
-/** Says whether the page has the keyboard in the moment in which its frame goes. */
-function Leaving({ onLeave }: { onLeave: (isHere: boolean) => void }) {
-  useLayoutEffect(() => () => onLeave(document.activeElement?.id === "scroll"), []);
-  return null;
 }
 
 /** Where Factkeep keeps what is no page, such as a mandate or the rule of a folder. Nobody can write a page there. */

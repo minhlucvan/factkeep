@@ -19,7 +19,8 @@ const app: BuildEnvironmentOptions = {
     input: "app/main.tsx",
     // What the editor shares with the page around it. Else Vite puts these into the files of the page and of the folder, and
     // then the editor needs all of both.
-    output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "beside-editor", test: BESIDE_EDITOR }] } },
+    // A server gives a script only if its name ends as that of a script.
+    output: { assetFileNames: ({ names }) => (names[0]?.endsWith(".mjs") ? "[name]-[hash].js" : "[name]-[hash][extname]"), codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "beside-editor", test: BESIDE_EDITOR }] } },
   },
 };
 

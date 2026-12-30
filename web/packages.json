@@ -83,6 +83,7 @@
   {"name": "nanoid", "version": "3.3.20", "licence": "MIT", "in": "builders"},
   {"name": "obug", "version": "3.0.0", "licence": "MIT", "in": "builders"},
   {"name": "orderedmap", "version": "2.1.1", "licence": "MIT", "in": "app"},
+  {"name": "pdfjs-dist", "version": "6.5.438", "licence": "Apache-2.0", "in": "app", "why": "Shows a PDF, in a closed frame and only when one is opened"},
   {"name": "picocolors", "version": "1.1.1", "licence": "ISC", "in": "builders"},
   {"name": "picomatch", "version": "4.0.7", "licence": "MIT", "in": "builders"},
   {"name": "postcss", "version": "8.5.35", "licence": "MIT", "in": "builders"},

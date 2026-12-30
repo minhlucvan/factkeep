@@ -78,6 +78,11 @@ export class Space {
     return this.#watched(this.#wire.file(`/api/content?${new URLSearchParams({ key, version: String(version), ...(path !== undefined && { path }) })}`));
   }
 
+  /** A built part of the app, to give it into a closed frame. */
+  part(address: string): Promise<string> {
+    return this.#watched(this.#wire.part(address));
+  }
+
   /** Where a closed frame finds a page that an agent made. The address is good for a short time. */
   async framed(key: string, version: number, path?: string): Promise<string> {
     return (await this.#watched(this.#wire.act<{ frame: string }>("/api/frame", { key, version, ...(path !== undefined && { path }) }))).frame;

@@ -14,6 +14,8 @@ use crate::view::{TOO_LARGE, at_version, read};
 const STYLE: &str = include_str!("../page/app.css");
 const SCRIPT: &str = include_str!("../page/app.js");
 const ICON: &str = include_str!("../page/icon.svg");
+/// The empty page in which the app shows a PDF. It holds nothing of a space, so it is the same for everybody.
+const PDF: &str = include_str!("../page/pdf.html");
 
 pub const JSON: &str = "application/json";
 const HTML: &str = "text/html; charset=utf-8";
@@ -24,6 +26,12 @@ const OWN: &str = "default-src 'none'; script-src 'self'; style-src 'self'; conn
 /// A page an agent made: no scripts, forms, network, storage or way out. Its own styles and images are allowed.
 const CLOSED: &str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; \
                       base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+/// Reads a PDF of a stranger. It runs only its own first lines and what the app hands in. It belongs to no address, so it
+/// has no login, and it can ask nobody for anything. The sum is that of the script in `pdf.html`.
+const READER: &str = "sandbox allow-scripts; default-src 'none'; \
+                      script-src 'sha256-kWzOyr2Zwpx/pwisBJ7WYAvhzCU7JBVrqscmEIy9jF8=' blob:; worker-src data:; \
+                      style-src 'unsafe-inline'; img-src blob:; base-uri 'none'; form-action 'none'; \
+                      frame-ancestors 'self'";
 /// Shows where a citation is, when the frame's address names it. It comes last so that it cannot change how the
 /// page itself is read.
 const POINTER: &str =
@@ -104,6 +112,7 @@ impl Answer {
             "/app.css" => Some(Self::style(STYLE)),
             "/app.js" => Some(Self::script(SCRIPT)),
             "/icon.svg" => Some(Self::sign(ICON)),
+            "/pdf" => Some(Self::new(HTML, READER, PDF)),
             _ => None,
         }
     }
@@ -350,4 +359,32 @@ async fn content<S: Store>(
         }
     };
     Ok(Answer { download: true, ..Answer::new(media, CLOSED, body) })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "this only runs in tests")]
+mod tests {
+    use sha2::{Digest, Sha256};
+
+    use super::*;
+
+    /// Scenario: file-views: PDF
+    #[test]
+    fn what_reads_a_pdf_has_no_login_and_reaches_nobody() {
+        let answer = Answer::part("/pdf").unwrap();
+        let page = String::from_utf8(answer.body.clone()).unwrap();
+        let script = page.split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
+        let sum = STANDARD.encode(Sha256::digest(script));
+        assert!(READER.contains(&format!("'sha256-{sum}'")), "the script is now {sum}");
+        let headers = answer.headers();
+        let policy = headers.iter().find(|(name, _)| *name == "Content-Security-Policy").unwrap().1;
+        assert_eq!(policy, READER);
+        assert!(policy.starts_with("sandbox allow-scripts; default-src 'none';"), "{policy}");
+        // With its own address it would have the login of the person. Any of the others leads out.
+        for way in
+            ["same-origin", "'self' ", "http", "connect-src", "allow-popups", "allow-top", "unsafe-eval"]
+        {
+            assert!(!policy.contains(way), "{way}: {policy}");
+        }
+    }
 }
