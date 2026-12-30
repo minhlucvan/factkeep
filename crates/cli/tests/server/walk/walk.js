@@ -1872,7 +1872,9 @@ async function today(step) {
     await until("under new", () => row(NEW, "Old list")?.textContent.includes("Moved it to the trash"));
     is("a yes for an approved one", row(WAITS, "Old prices"));
     await load("/journal");
-    await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "List", "Prices"].every((words) => it.textContent.includes(words))));
+    // What a person approved stays until someone says yes, so the two are not one act.
+    const byDi = (words) => lines().some((it) => says(it.textContent, "people/di") && it.textContent.includes(words));
+    await until("the one that went, and the one that is asked for", () => byDi("moved Old list to the trash") && byDi("asked to put Old prices into the trash"));
     is("not what was written", !lines().some((it) => it.textContent.includes("to the trash") && it.textContent.includes("reports/")));
     await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
   });

@@ -87,7 +87,7 @@ export function stepsNamed(line: string, titles: readonly string[]): { from: num
 
 /** Goes to the step with this title in the text in which the link stands. */
 export function toStep(link: Element, title: string): void {
-  const text = link.closest(".ProseMirror, .page-text");
+  const text = link.closest("[contenteditable], [data-text]");
   const all = [...(text?.querySelectorAll(":scope > ol > li") ?? [])];
   all.find((one) => one.textContent.trim().startsWith(title))?.scrollIntoView({ block: "center", behavior: "smooth" });
 }

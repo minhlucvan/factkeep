@@ -25,7 +25,7 @@ export type Beside = readonly (readonly string[])[];
 const NOTHING: Doc = { type: "" };
 function noteBeside(notes: readonly string[]): HTMLElement {
   const note = document.createElement("p");
-  note.className = "beside-step";
+  note.setAttribute("class", "beside-step");
   note.contentEditable = "false";
   note.textContent = notes.join(" ");
   return note;
