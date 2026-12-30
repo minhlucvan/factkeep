@@ -60,36 +60,11 @@ const isPart = ({ next, sheets = [] }: FileLook): boolean => next !== undefined 
 export const isAllTold = (file: FileLook, since: number | null | undefined): boolean =>
   Boolean(since) && !file.unopened && file.not_compared === undefined && file.unseen_changes !== undefined && (changedIn(file) > 0 || file.unseen_changes.length > 0 || !isPart(file));
 
-type Unseen = NonNullable<FileLook["unseen_changes"]>[number];
-/** In this order: what can do harm, leads away or was kept out of sight, and then the rest as the server has it. */
-const FIRST: readonly Unseen["what"][] = ["macro", "link_outside", "hidden"];
-const HIDDEN: Partial<Record<Unseen["change"], string>> = { new: "something is hidden now", gone: "something is no longer hidden" };
-/** The words of `CALLED` that would not fit here. */
-const UNSEEN = new Map<string, readonly [string, string]>([...Object.entries(CALLED), ["tracked_change", ["tracked change", "tracked changes"]]]);
-const ELSE = "something else in the file";
-
-function unseenOf({ what, change, count }: Unseen): string {
-  if (what === "formatting") return "formatting changed";
-  if (what === "hidden") return HIDDEN[change] ?? "what is hidden changed";
-  const called = UNSEEN.get(what);
-  if (!called) return ELSE;
-  const name = count === undefined ? called[1] : many(count, ...called);
-  return change === "new" || change === "gone" ? `${name} ${count === 1 ? "is" : "are"} ${change}` : `${name} changed`;
-}
-
-function unseenIn(all: readonly Unseen[]): string {
-  const place = ({ what }: Unseen) => (FIRST.includes(what) ? FIRST.indexOf(what) : FIRST.length);
-  const said = new Set(all.toSorted((one, two) => place(one) - place(two)).map(unseenOf));
-  // It says the least, so it stands at the end.
-  if (said.delete(ELSE)) said.add(ELSE);
-  return [...said].join(", ");
-}
-
 /** What changed, in one line. `isOther` says that the file surely has other bytes than before. */
 export function whatChanged(file: FileLook, since: number | null | undefined, isOther: boolean): string | undefined {
   if (!since || file.not_compared !== undefined) return undefined;
   const [changed, unseen] = [changedIn(file), file.unseen_changes];
-  const more = unseen?.length ? `, but not shown here: ${unseenIn(unseen)}.` : undefined;
+  const more = unseen?.length ? `, but not shown here: ${unseen.join(", ")}.` : undefined;
   if (!changed && more) return `Different from version ${since}${more}`;
   if (!changed && unseen && isOther && !isPart(file)) return "Saved again, without a change that you can see.";
   return `${changed ? many(changed, "change") : "No change"}${isPart(file) ? " so far" : ""} since version ${since}.${more ? ` Also different${more}` : ""}`;
