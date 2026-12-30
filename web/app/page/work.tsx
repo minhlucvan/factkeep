@@ -13,7 +13,7 @@ import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { askedIn, many, nameOf } from "../words.ts";
 import { Press } from "./above.tsx";
 import { Answering } from "./answering.tsx";
-import { isBlank } from "./left-empty.ts";
+import { isBlank } from "./blank.ts";
 import { To } from "./parts.tsx";
 import { Untrue } from "./untrue.tsx";
 
@@ -133,7 +133,7 @@ const keyIn = (held: Held): string | null => {
 export function WorkRows({ page, work, touched }: { page: Page; work: WorkPage; touched: readonly string[] }) {
   const { me } = useSpace();
   const { link } = useGoing();
-  const acts = useTaskActs(touched);
+  const acts = useTaskActs(touched, page.key);
   const { task: line, follows, boxes_to_add: more } = work;
   // What waits for a yes stands in the line above already.
   const made = (line.made ?? []).filter(({ key }) => !line.decide?.some((one) => one.key === key));
@@ -187,19 +187,20 @@ export function WorkRows({ page, work, touched }: { page: Page; work: WorkPage; 
         />
       </Row>
       <Row name="State" sign="choice">
-        <StateMenu
-          line={line}
-          onChoose={(to) => void acts.move(line, to)}
-          trigger={
-            may ? (
+        {/* What the server does not know yet cannot be moved. */}
+        {may && line.key ? (
+          <StateMenu
+            line={line}
+            onChoose={(to) => void acts.move(line, to)}
+            trigger={
               <button type="button" className={`tag tone-${stands.tone}`}>
                 {stands.words}
               </button>
-            ) : (
-              <span className={`tag tone-${stands.tone}`}>{stands.words}</span>
-            )
-          }
-        />
+            }
+          />
+        ) : (
+          <span className={`tag tone-${stands.tone}`}>{stands.words}</span>
+        )}
       </Row>
       <Row name="Follows" sign="book">
         {may ? (

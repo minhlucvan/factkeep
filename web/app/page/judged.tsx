@@ -20,7 +20,7 @@ import { runWith, whyOf } from "../words.ts";
 import { Above, RulesRest } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
-import { isBlank } from "./left-empty.ts";
+import { isBlank } from "./blank.ts";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
 import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";

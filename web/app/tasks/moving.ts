@@ -1,5 +1,6 @@
 import type { ChangedTask, ChangeTask, MovedTask, MoveTask, OpenedTask, TakeForDay, TaskIs, TaskLine } from "../../client/shapes.ts";
 import { pageAddress } from "../journal/index.tsx";
+import { actOn } from "../page/index.tsx";
 import { myTasks, taskOf, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayId, plainTitle, whyOf } from "../words.ts";
@@ -8,14 +9,14 @@ import { STANDS, whereIs, type Standing } from "./people.ts";
 export type TaskChange = Omit<ChangeTask, "task" | "saw">;
 
 /** Moves and changes tasks by hand. Each says what it did, with the way back that the server gave. `lists` are the
- * questions whose answers are old then. */
-export function useTaskActs(lists: readonly string[] = []) {
+ * questions whose answers are old then, and `page` is the page of the work, if that can be new. */
+export function useTaskActs(lists: readonly string[] = [], page = "") {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { go } = useGoing();
   const touched = (task: string) => [TODAY, myTasks(dayId(new Date())), taskOf(task), ...lists];
-  const sendMove = (ask: MoveTask) => space.act<MovedTask>("/v1/do/task.move", ask, touched(ask.task));
-  const sendChange = (ask: ChangeTask) => space.act<ChangedTask>("/v1/do/task.change", ask, touched(ask.task));
+  const sendMove = (ask: MoveTask) => actOn<MovedTask>(space, page, "/v1/do/task.move", ask, touched(ask.task));
+  const sendChange = (ask: ChangeTask) => actOn<ChangedTask>(space, page, "/v1/do/task.change", ask, touched(ask.task));
   const sendTake = (ask: TakeForDay) => space.act<{ undo: TakeForDay }>("/v1/do/today.take", ask, touched(ask.task));
   const failed = (error: unknown) => tell(whyOf(error));
   return {
