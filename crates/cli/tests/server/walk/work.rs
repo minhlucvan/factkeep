@@ -347,9 +347,7 @@ fn a_plan_is_started_on_its_page() {
     tab.post_as(&checker, "/v1/do/page.trash", &json!({"key": at, "saw": saw}));
     tab.until(&format!("{no} && !{yes}"));
     tab.run(&format!("{no}.click()"));
-    // The page has a new version with the same words, and says so.
-    tab.until(&format!("{read} && !{no}"));
-    tab.run(&format!("{read}.click()"));
+    // The page has a new version with the same words, so there is nothing new to read.
     tab.until(&format!("{yes} && !{yes}.disabled && !{no}"));
     tab.run(&format!("{yes}.click()"));
     tab.until(&format!("!{yes}"));
