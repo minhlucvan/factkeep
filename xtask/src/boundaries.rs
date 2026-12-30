@@ -9,7 +9,8 @@ use crate::{Finding, notes};
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-contract", &["jiff", "schemars", "serde", "serde_json", "thiserror"]),
-    ("factkeep-core", &["factkeep-contract", "pulldown-cmark", "similar"]),
+    // `toml_edit` changes the files of a kind and keeps the comments in them. It reads text and no file.
+    ("factkeep-core", &["factkeep-contract", "pulldown-cmark", "similar", "toml_edit"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
     ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),

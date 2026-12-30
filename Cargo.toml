@@ -60,6 +60,8 @@ thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["rt", "sync"] }
 tokio-util = { version = "0.7", features = ["io"] }
 toml = "1"
+# Changes a TOML file and keeps the comments in it. `toml` uses the same parser.
+toml_edit = "0.25"
 unicode-normalization = "0.1.26"
 ureq = { version = "3.6", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 

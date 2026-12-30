@@ -37,6 +37,7 @@ mod runs;
 mod scopes;
 mod shape;
 mod sources;
+mod space_files;
 mod spread;
 mod staleness;
 mod steps;
@@ -127,6 +128,9 @@ pub use runs::{
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
+pub use space_files::{
+    Difference, Differs, FileProblem, KindFiles, NamedKind, kind_differences, read_kinds, write_kind,
+};
 pub use staleness::{stale, stale_through};
 pub use steps::{
     LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
