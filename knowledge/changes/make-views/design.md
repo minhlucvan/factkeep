@@ -549,6 +549,27 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 
 **The same is checked at every way in,** by one rule in `crates/core`, as with values of a kind: unknown kinds, fields and looks, a sum of words, two units, a circle, a field that is read and never used.
 
+## The doors
+
+The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must do stands in `crates/cli/tests/server/views.rs`. Nothing behind them is built yet.
+
+| Door | Address | Who |
+| --- | --- | --- |
+| `view.guide` | `GET /v1/views/guide` | Read |
+| `view.try` | `POST /v1/ask/view_try` | Read: it stores nothing |
+| `view.answer` | `POST /v1/ask/view` | Read |
+| The list | `GET /v1/views` | Read |
+| `view.save` | `POST /v1/do/view.save` | Work |
+| `view.approve`, `view.switch` | `POST /v1/do/…` | Approve, and only a person |
+
+- **Over MCP they are asked through `query`,** with the name of the door as `tool`. The words of all tools take 9,641 of 9,700 characters for an agent and 9,680 for a person, and one more tool takes about 330. So `query` lists the doors beside the tools of plugins, its own words stay as they are, and the manual gets a topic `views`. A key that may only read has no `query`, so it reads views only in the app.
+- **The server fills in all words,** and the app only draws. So the app, the try and an agent say the same.
+- **Who asked is taken from the task,** and an agent cannot name a person itself. Else it could put drafts before anybody.
+- **`view.approve` is the yes that every page has,** at one address of its own. A yes from Today counts the same.
+- **Off is no version.** A new version does not switch a view on, and neither does the yes to it.
+- **A yes looks for a circle again,** because two changes that are right alone can make one together.
+- **The text of the file is asked with `file`,** and has the names of now. Handing in the same text is no change.
+
 ## For a person
 
 - **"Add to this page"** lists the ready views with a small picture, then "Say what you want to see". No builder with forms at first.

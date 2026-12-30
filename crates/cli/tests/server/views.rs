@@ -285,9 +285,11 @@ fn a_file_that_cannot_be_is_refused_at_every_way_in() {
 fn a_file_is_kept_as_it_was_written() {
     let all = World::new();
     let version = all.saved(&all.agent, LOW, None, FILE);
-    let read =
-        |name: &str| look(&all.server, &all.ana, &format!("page/file?key={LOW}&name={name}")).is(200).text();
-    assert_eq!(read("view.toml"), FILE);
+    let words = |version: u64| {
+        let file = format!("page/file?key={LOW}&version={version}&path=README.md");
+        look(&all.server, &all.ana, &file).is(200).json()["blocks"].clone()
+    };
+    assert_eq!(all.shown(&all.ana, &json!({"draft": true, "file": true}))["file"], FILE);
     assert_eq!(all.listed(&all.ana), [json!({"view": LOW, "title": "What is low", "waits": version})]);
     let made = look(&all.server, &all.ana, &format!("page/versions?key={LOW}")).is(200).text();
     assert!(made.contains("agents/sorter"), "{made}");

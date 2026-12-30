@@ -163,6 +163,8 @@
             "rows": [
               {
                 "page": "varieties/kale",
+                "icon": "leaf",
+                "color": "green",
                 "cells": [
                   {
                     "words": [
@@ -395,6 +397,8 @@
           "rows": [
             {
               "page": "varieties/kale",
+              "icon": "leaf",
+              "color": "green",
               "cells": [
                 {
                   "words": [
@@ -463,6 +467,7 @@
       "show": [
         {
           "look": "line",
+          "by": 0,
           "columns": [
             {
               "name": "Day",

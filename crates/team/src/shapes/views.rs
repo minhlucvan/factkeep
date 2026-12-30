@@ -251,6 +251,9 @@ pub struct Shown {
     /// What each row has, in this order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<ShownColumn>,
+    /// Which of `columns` holds the days of a calendar or a line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<usize>,
     /// The rows, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rows: Vec<ShownRow>,
@@ -301,6 +304,12 @@ pub struct ShownRow {
     /// The page that it opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<Key>,
+    /// The sign that somebody chose for that page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Its colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// One for each of `columns`.
     pub cells: Vec<ShownValue>,
     /// In which of `groups` it stands.
