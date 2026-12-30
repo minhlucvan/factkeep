@@ -213,4 +213,15 @@ fn a_page_says_which_job_it_belongs_to() {
     assert_eq!(plan["may_start"], json!(true));
     assert_eq!(read(&office.tom, &job["plan"]["page"])["may_start"], json!(false));
     assert_eq!(read(&office.ana, &job["page"])["part"], json!("task"));
+    // The app opens a page by a route of its own. It hears the same there, and once.
+    let opens = |page: &Value| {
+        let path = format!("/api/page?key={}", page["key"].as_str().unwrap());
+        office.server.with(&office.ana, "GET", &path, b"").is(200).json()
+    };
+    assert_eq!(opens(&job["plan"]["page"])["job"], plan);
+    assert_eq!(opens(&job["page"])["job"]["part"], json!("task"));
+    let other = json!({"artifacts": [{"key": "people/holidays", "artifact": {"_artifact": {
+        "title": "Holidays", "body": {"markdown": "Thirty days"}}}}]});
+    office.server.post(&office.ana, "/v1/team/push", &other).is(200);
+    assert_eq!(opens(&json!({"key": "people/holidays"})).get("job"), None);
 }
