@@ -206,7 +206,7 @@ pub(crate) struct Shown {
     properties: Properties,
     /// Which kind of page it is.
     #[serde(skip_serializing_if = "Option::is_none")]
-    kind: Option<KindOfPage>,
+    pub(crate) kind: Option<KindOfPage>,
     /// Whether nobody can say yet what kind it is and which pages lead here, because the lists are being prepared.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     kind_unknown: bool,

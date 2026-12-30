@@ -1,6 +1,6 @@
 # read
 
-A document, one file or one part of it, and what a person decided about it.
+A document, a file or part of it, and what a person decided.
 
 ## Fields
 

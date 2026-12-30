@@ -68,7 +68,7 @@ fn shop<S: Store>(world: &World<S>) -> Timestamp {
 fn closed_for_ben<S: Store>(world: &World<S>, page: &str) -> Team<S> {
     let closed = world.get(page).unwrap().id.unwrap();
     let may = move |who: &Who, page: &FactId| who.name.as_str() != "people/ben" || *page != closed;
-    Team::new(Arc::clone(&world.store), world.clock.clone()).with_walls(may)
+    Team::new(Arc::clone(&world.store), world.clock.clone()).with_reader(common::kept).with_walls(may)
 }
 
 /// The count, and the page of each row.

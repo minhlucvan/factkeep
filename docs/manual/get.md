@@ -1,6 +1,6 @@
 # get
 
-Facts in full by their keys, with why any of them needs attention.
+Facts in full by their keys, and why one needs attention.
 
 ## Fields
 

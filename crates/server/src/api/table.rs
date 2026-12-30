@@ -15,24 +15,26 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveRule, Ask, AskBrief,
-    AskForMandate, AskPage, AskedForMandate, AskedPage, Assign, Assigned, BeginJob, BeginPage, BeginThread,
-    BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection,
-    ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind, ChangedMandate,
-    ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage,
-    DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk,
-    Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage,
-    Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
-    MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
-    NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
-    ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine,
-    RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember,
-    SetProperty, SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop,
-    SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
-    TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread,
-    TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk,
-    WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
+    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveRule, ApproveView, Ask, AskBrief,
+    AskForMandate, AskPage, AskView, AskViewGuide, AskedForMandate, AskedPage, Assign, Assigned, BeginJob,
+    BeginPage, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief,
+    ChangeCollection, ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind,
+    ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk,
+    DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow,
+    FollowableAsk, Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents,
+    HarnessAsk, HearMessage, Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line,
+    MakeKind, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace,
+    MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay,
+    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside,
+    PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread,
+    RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SaidInThread, SavePage, SaveView,
+    SavedPage, SavedView, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage,
+    ShownView, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages, SwitchView,
+    TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack,
+    TookSet, ToolList, TrashPlace, TriedView, TriggerAsk, Triggered, TryMandate, TryView, TurnPage,
+    TurnThread, TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, ViewGuide,
+    ViewList, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief,
+    WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -44,7 +46,8 @@ use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
 use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
 use crate::api::reads::{
-    following as read_following, lists as read_lists, pages, people as read_people, work as read_work,
+    following as read_following, lists as read_lists, pages, people as read_people, views as read_views,
+    work as read_work,
 };
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -785,6 +788,46 @@ pub(crate) const ROUTES: &[Route] = &[
             "ask_rows",
             "Gives the pages of a collection in a view that need not be saved.",
             || post(read_lists::ask_rows),
+        )
+    },
+    Route {
+        gives: json::<Part<ViewList>>(),
+        ..Route::read("/v1/views", "views", "Lists the views that you may read, by title.", || {
+            get(read_views::list)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<AskViewGuide>),
+        gives: json::<ViewGuide>(),
+        ..Route::read(
+            "/v1/views/guide",
+            "view_guide",
+            "Says how to write a view, and which kinds and properties there are to show.",
+            || get(read_views::guide),
+        )
+    },
+    Route {
+        takes: json::<AskView>(),
+        gives: json::<ShownView>(),
+        refuses: &[(404, "not_found"), (503, "busy")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/view",
+            "ask_view",
+            "Gives what a view shows, worked out now and with your own rights. It ends after two seconds.",
+            || post(read_views::answer),
+        )
+    },
+    Route {
+        takes: json::<TryView>(),
+        gives: json::<TriedView>(),
+        refuses: &[(503, "busy")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/view_try",
+            "try_view",
+            "Says what is wrong with the file of a view, or what it would show. It stores nothing.",
+            || post(read_views::try_it),
         )
     },
     Route {
@@ -1906,6 +1949,41 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_begin",
             "Begins a page with the text and the sign of its kind.",
             || post(actions::kinds::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SaveView>(),
+        gives: json::<Did<SavedView>>(),
+        ..Route::action(
+            "/v1/do/view.save",
+            "view_save",
+            "Stores one more version of a view. It waits for the yes of a person.",
+            || post(actions::views::save),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveView>(),
+        gives: json::<Did<SavedView>>(),
+        ..Route::action(
+            "/v1/do/view.approve",
+            "view_approve",
+            "Says yes to the newest version of a view, so that everybody sees it.",
+            || post(actions::views::approve),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<SwitchView>(),
+        gives: json::<Did<SwitchView>>(),
+        ..Route::action(
+            "/v1/do/view.switch",
+            "view_switch",
+            "Switches a view off everywhere, or on again. No version is lost.",
+            || post(actions::views::switch),
         )
     },
     Route {

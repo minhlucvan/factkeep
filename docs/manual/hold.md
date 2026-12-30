@@ -1,6 +1,6 @@
 # hold
 
-For a task that you hold: more time, a question, an answer, or ending it.
+For a task that you hold: more time, a question, or its end.
 
 ## Fields
 

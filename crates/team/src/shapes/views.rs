@@ -228,6 +228,17 @@ pub struct ViewWaits {
     pub reads_more: Vec<String>,
 }
 
+/// A view that does not work any more, until somebody changes it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ViewInNeed {
+    /// Which one.
+    pub view: Key,
+    /// What people call it.
+    pub title: String,
+    /// What it needs, in one sentence.
+    pub why: String,
+}
+
 /// Something that a person can turn where the view stands.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ShownSetting {

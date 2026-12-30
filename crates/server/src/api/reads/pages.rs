@@ -220,6 +220,9 @@ pub(crate) struct PageRead {
     /// What it says of its work, if a task was opened as this page.
     #[serde(skip_serializing_if = "Option::is_none")]
     work: Option<WorkPage>,
+    /// The view that stands on top of the pages of its kind, if a person said yes to one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    view_on_top: Option<Key>,
     /// What a person needs to judge this version.
     review: Compared,
 }
@@ -267,7 +270,12 @@ pub(crate) async fn page(
             let review = named(caller, review)?;
             let job = block_on(caller.workspace.team.job_of_page(&caller.who, &stands.key))?;
             let work = block_on(caller.workspace.team.page_of_work(&caller.who, &stands.key))?;
-            return Ok(PageRead { page: stands, version, newest, text, job, work, review });
+            let kind = text.as_ref().and_then(|text| text.page.shown.kind.as_ref());
+            let view_on_top = match kind.filter(|_| ask.version.is_none()) {
+                Some(kind) => block_on(caller.workspace.team.view_on_top(&caller.who, &kind.key))?,
+                None => None,
+            };
+            return Ok(PageRead { page: stands, version, newest, text, job, work, view_on_top, review });
         }
         Err(Refused::busy("many people change this page at this moment: read it again"))
     })

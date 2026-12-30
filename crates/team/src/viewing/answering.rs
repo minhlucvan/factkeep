@@ -17,7 +17,7 @@ use super::{Kept, Loaded};
 use crate::Error;
 use crate::day::may_be_ahead;
 use crate::shapes::{
-    AskView, Role, ShownNote, ShownView, TriedView, TryView, ViewLine, ViewList, ViewWaits, Who,
+    AskView, Role, ShownNote, ShownView, TriedView, TryView, ViewInNeed, ViewLine, ViewList, ViewWaits, Who,
 };
 use crate::team::Team;
 
@@ -175,9 +175,9 @@ impl<S: Store> Team<S> {
         Ok(None)
     }
 
-    /// The approved views that do not work any more, each with its title and why, for whoever may mend them. Nothing is
-    /// written, so nobody is told twice.
-    pub async fn views_in_need(&self, who: &Who) -> Result<Vec<(Key, String, String)>, Error> {
+    /// The approved views that do not work any more, for whoever may say yes to others. Nothing is written, so nobody is
+    /// told twice.
+    pub async fn views_in_need(&self, who: &Who) -> Result<Vec<ViewInNeed>, Error> {
         self.may(who, Role::Read, "looking at the views")?;
         if self.may(who, Role::Approve, "mending a view").is_err() {
             return Ok(Vec::new());
@@ -192,7 +192,7 @@ impl<S: Store> Team<S> {
             let Some(record) = kept.approved.as_ref().filter(|_| !kept.is_off) else { continue };
             let Ok(Loaded { view, names, .. }) = self.loaded(&kept, record).await else { continue };
             if let Some(why) = ground.misses(&view, &names).into_iter().next() {
-                found.push((kept.key, view.title, why));
+                found.push(ViewInNeed { view: kept.key, title: view.title, why });
             }
         }
         Ok(found)

@@ -554,7 +554,7 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 
 ## The doors
 
-The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must do stands in `crates/cli/tests/server/views.rs`. Nothing behind them is built yet.
+The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must do stands in `crates/cli/tests/server/views.rs`. The code behind them is written and was never compiled: that waits for the checks of the reads (3.4).
 
 | Door | Address | Who |
 | --- | --- | --- |
@@ -572,6 +572,10 @@ The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must d
 - **Off is no version.** A new version does not switch a view on, and neither does the yes to it.
 - **A yes looks for a circle again,** because two changes that are right alone can make one together.
 - **Rights are asked by the id of a page and by where it stands now,** also in a past view. There a page has the address of that day, and a page that now stands in a closed place would come through by its old one.
+- **A past view has the layout of today,** and says so in a note. Only its rows, its sums and `{today}` are of that day.
+- **An answer ends after two seconds,** for everybody with the same words, also while it still waits for its turn. How long an answer takes can tell how much there is, also of what is hidden.
+- **Every way to a commit goes past one check,** so a file that nobody can read is not stored by a push either, and the ids of its words are kept in any case.
+- **Today has one line for each view that does not work any more,** for whoever says yes to views. It is worked out when Today is read, so nothing is stored and nobody is told twice.
 - **`whole` gives each look all its rows,** for whoever presses "and 2 more".
 - **A note can name the one page that it is about,** if this reader may open it. Then it leads there.
 - **The text of the file is asked with `file`,** and has the names of now. Handing in the same text is no change.
