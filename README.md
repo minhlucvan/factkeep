@@ -153,7 +153,7 @@ More: [comments](docs/comments.md), or [let an agent write it down](docs/brief.m
 
 It runs on a Mac that you choose, and for now only there. You write to it, and see on its page what it does. It is off until you turn it on.
 
-![The page of the agent scout in another invented company. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
+![The page of the agent buyer in Fernhill. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
 
 **Not all of it is proven yet.** The real harness has worked behind its wall on one day, in one invented space. Our tests of the button Stop and of the limits ran once, and passed. [How it works, and what was not tried](docs/deepagent.md).
 
