@@ -235,7 +235,7 @@ impl<S: Store> Team<S> {
                     let Some(now) = self.newest([own.clone()].into()).await?.remove(&own) else { continue };
                     if let Some(Ok(page)) = Artifact::read(&now.fact) {
                         let mut fact = now.fact.clone();
-                        fact.value = Artifact { title: title.clone(), ..page }.to_value();
+                        fact.value = Artifact { title: title.clone(), asks: None, ..page }.to_value();
                         fact.status = Status::Proposed;
                         // It can move in the same commit.
                         match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
@@ -284,6 +284,7 @@ impl<S: Store> Team<S> {
                 cites: Vec::new(),
                 from_file: None,
                 trashed: false,
+                asks: None,
             };
             let fact = Fact::new(page.to_value(), Kind::Asserted, Status::Proposed);
             task.own_page = Some(own.clone());

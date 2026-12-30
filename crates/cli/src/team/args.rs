@@ -365,7 +365,7 @@ Not needed:
   per_day      so many changes on one day, 100 without it
   corrections  { allowed = 2, of_last = 50 }: more corrections by people stop it
   sample       of a hundred changes, so many are shown to a person afterwards, 5 without it
-  over_people  true also takes over new versions of what people wrote or approved
+  over_people  true also takes over new versions of what people wrote or approved, and lets such pages go to the trash
   check        what each change must pass. Without one, all that it covers passes
 Rules of a check:
   moves-at-most  percent

@@ -23,6 +23,8 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ folder: "sys/folders/shop" })).toEqual(["Zhu", "It changed in the folder shop, after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop", trashed: true })).toEqual(["Zhu", "It went to the trash, as in the folder shop", "/pages/teas/zhu"]);
   expect(says({ by: ME, trashed: true })).toEqual(["Zhu", "You moved it to the trash", "/pages/teas/zhu"]);
+  expect(says({ by: ME, trashed: true, asks: "trash" })).toEqual(["Zhu", "You want to put it in the trash", "/pages/teas/zhu"]);
+  expect(says({ by: ME, asks: "back" })).toEqual(["Zhu", "You want to bring it back from the trash", "/pages/teas/zhu"]);
   expect(says({ by: null })[1]).toBe("Someone changed it after a yes");
 });
 

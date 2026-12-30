@@ -30,9 +30,9 @@ use factkeep_team::shapes::{
     RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty,
     SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages,
     TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack,
-    TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace,
-    Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way,
-    WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
+    TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPage,
+    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside,
+    WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -1115,24 +1115,24 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         needs: Needs::Role(Role::Work),
         takes: json::<TurnPage>(),
-        gives: json::<Did<PageAt>>(),
+        gives: json::<Did<TurnedPage>>(),
         refuses: PAGE,
         ..Route::action(
             "/v1/do/page.trash",
             "page_trash",
-            "Moves a page to the trash, as a new version.",
+            "Moves a page to the trash, as a new version. If a person approved it, only one who may approve does that at once, and else it waits.",
             || post(actions::pages::trash),
         )
     },
     Route {
         needs: Needs::Role(Role::Work),
         takes: json::<TurnPage>(),
-        gives: json::<Did<PageAt>>(),
+        gives: json::<Did<TurnedPage>>(),
         refuses: PAGE,
         ..Route::action(
             "/v1/do/page.restore",
             "page_restore",
-            "Takes a page out of the trash, as a new version.",
+            "Takes a page out of the trash, as a new version. For an agent, one that a person put there waits for a yes.",
             || post(actions::pages::restore),
         )
     },

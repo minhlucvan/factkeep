@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, Ruling, State, Store, StoreError,
-    Suggestion, Task, Timestamp, Tip, TryAct, Version, is_views, place_of_views,
+    Act, Artifact, Asks, At, CommitId, Dependency, Folder, Key, Record, Review, Ruling, State, Store,
+    StoreError, Suggestion, Task, Timestamp, Tip, TryAct, Version, is_views, place_of_views,
 };
 use factkeep_core::day_of;
 
@@ -91,7 +91,13 @@ enum What {
         act: Act,
         /// The comment with the words.
         words: Option<Dependency>,
+        /// What it says itself, if it answers what someone wanted for a page.
+        answer: Option<&'static str>,
+        /// Whether the page went to the trash with it.
+        went: bool,
     },
+    /// Pages that somebody wants in the trash, or back from there. None of them went.
+    Wanted(Asks, Vec<Change>),
     /// Something about other words that an agent tries.
     Tried {
         /// The suggestion.
@@ -131,10 +137,15 @@ impl Entry {
             What::Learned(at) => What::Learned(link(at)),
             What::Changed(changes) => What::Changed(all(changes)),
             What::Trashed(changes) => What::Trashed(all(changes)),
+            What::Wanted(asks, changes) => What::Wanted(*asks, all(changes)),
             What::Views(at) => What::Views(link(at)),
-            What::Said { about, act, words } => {
-                What::Said { about: link(about), act: *act, words: words.as_ref().map(link) }
-            }
+            What::Said { about, act, words, answer, went } => What::Said {
+                about: link(about),
+                act: *act,
+                words: words.as_ref().map(link),
+                answer: *answer,
+                went: *went,
+            },
             What::Tried { on, did, page, wrote } => {
                 What::Tried { on: on.clone(), did: *did, page: link(page), wrote: *wrote }
             }
@@ -151,9 +162,12 @@ struct Commit {
     learned: Vec<What>,
     changed: Vec<Change>,
     trashed: Vec<Change>,
+    wanted: BTreeMap<Asks, Vec<Change>>,
     views: Vec<What>,
     tried: Vec<(Dependency, TryDid, Dependency)>,
     said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
+    /// What the answers of people say, by the version that each wrote.
+    answered: BTreeMap<Dependency, &'static str>,
 }
 
 impl<S: Store> Team<S> {
@@ -276,7 +290,9 @@ impl<S: Store> Team<S> {
                 index.entry(&at.key).is_none_or(|entry| self.sees(who, &index, entry))
             }
             What::Learned(at) | What::Views(at) => may(at),
-            What::Changed(all) | What::Trashed(all) => all.iter().all(|change| may(&change.at)),
+            What::Changed(all) | What::Trashed(all) | What::Wanted(_, all) => {
+                all.iter().all(|change| may(&change.at))
+            }
             What::Said { about, .. } => may(about),
             What::Tried { page, .. } => may(page) && self.may_hear(who, entry),
         }
@@ -376,9 +392,28 @@ impl<S: Store> Team<S> {
 /// Whether this is a decision of whoever did it.
 fn decides(what: &What) -> bool {
     match what {
-        What::Said { act, .. } => *act != Act::Comment,
+        What::Said { act, answer, .. } => *act != Act::Comment || answer.is_some(),
         What::Tried { did, .. } => !matches!(did, TryDid::Began | TryDid::Withdrew),
         _ => false,
+    }
+}
+
+/// What a version says that answers whether its page may go to the trash, or come back. `None` if it is no answer, or if
+/// the trash says it.
+fn answer(before: &Record, record: &Record) -> Option<&'static str> {
+    let asks = Artifact::asks(&before.fact)?;
+    let page = |record: &Record| Artifact::read(&record.fact)?.ok();
+    let (before, now) = (page(before)?, page(record)?);
+    let trashed = now.trashed;
+    // Someone who changed the words did more than answer.
+    if now != (Artifact { asks: None, trashed, ..before }) {
+        return None;
+    }
+    match (asks, trashed) {
+        (Asks::Trash, true) => None,
+        (Asks::Trash, false) => Some("Said no to the trash: it stays."),
+        (Asks::Back, true) => Some("Said no to bringing it back: it stays in the trash."),
+        (Asks::Back, false) => Some("Brought it back from the trash."),
     }
 }
 
@@ -409,9 +444,11 @@ impl Commit {
             learned: Vec::new(),
             changed: Vec::new(),
             trashed: Vec::new(),
+            wanted: BTreeMap::new(),
             views: Vec::new(),
             tried: Vec::new(),
             said: BTreeMap::new(),
+            answered: BTreeMap::new(),
         }
     }
 
@@ -457,6 +494,13 @@ impl Commit {
             self.learned.push(What::Learned(at(record)));
         } else if is_views(&record.key) {
             self.views.push(What::Views(at(record)));
+        } else if let Some(asks) = Artifact::asks(&record.fact) {
+            let change = Change { at: at(record), task: None, folder: folder_of(record) };
+            self.wanted.entry(asks).or_default().push(change);
+        } else if let Some(answer) = before.and_then(|before| answer(before, record)) {
+            // Often a decision in the same commit is about this version too, and both are one act.
+            self.said.entry(at(record)).or_default();
+            self.answered.insert(at(record), answer);
         } else if Artifact::is_trashed(&record.fact)
             && !before.is_some_and(|old| Artifact::is_trashed(&old.fact))
         {
@@ -493,6 +537,15 @@ impl Commit {
         if self.changed.len() < placed {
             self.said.retain(|about, _| !(is_draft(&about.key) && approved.contains(about)));
         }
+        // So is a yes to the trash.
+        let gone: BTreeSet<Dependency> = self
+            .trashed
+            .iter()
+            .map(|change| &change.at)
+            .filter(|at| approved.contains(at))
+            .cloned()
+            .collect();
+        self.trashed.retain(|change| !gone.contains(&change.at));
         // Taking back a yes that put a draft at its place moves the page to the trash. That is one act too.
         let back: BTreeSet<Dependency> = self
             .said
@@ -509,12 +562,16 @@ impl Commit {
         }
         let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));
         let trashed = (!self.trashed.is_empty()).then_some(What::Trashed(self.trashed));
-        let said = self.said.into_iter().filter_map(|(about, (act, words))| {
+        let wanted = self.wanted.into_iter().map(|(asks, all)| What::Wanted(asks, all));
+        let answered = self.answered;
+        let said = self.said.into_iter().filter_map(move |(about, (act, words))| {
+            let answer = answered.get(&about).copied();
             // Settling a comment is neither.
-            let act = act.or_else(|| words.as_ref().map(|_| Act::Comment))?;
-            Some(What::Said { about, act, words })
+            let act = act.or_else(|| (words.is_some() || answer.is_some()).then_some(Act::Comment))?;
+            let went = gone.contains(&about);
+            Some(What::Said { about, act, words, answer, went })
         });
-        let work = self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed);
+        let work = self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed).chain(wanted);
         work.chain(self.views).chain(tried).chain(said)
     }
 }
@@ -525,7 +582,9 @@ impl Log {
         match &entry.what {
             What::Ended(at) | What::Asked(at) | What::Learned(at) | What::Views(at) => vec![at],
             What::Changed(all) => self.left(entry.commit, all).take(1).map(|change| &change.at).collect(),
-            What::Trashed(all) => all.iter().take(1).map(|change| &change.at).collect(),
+            What::Trashed(all) | What::Wanted(_, all) => {
+                all.iter().take(1).map(|change| &change.at).collect()
+            }
             What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
             What::Tried { on, page, .. } => vec![on, page],
         }
@@ -540,7 +599,7 @@ impl Log {
     fn folder<'a>(&self, entry: &'a Entry) -> Option<&'a Key> {
         let all: Vec<&Change> = match &entry.what {
             What::Changed(all) => self.left(entry.commit, all).collect(),
-            What::Trashed(all) => all.iter().collect(),
+            What::Trashed(all) | What::Wanted(_, all) => all.iter().collect(),
             _ => return None,
         };
         let folder = all.first()?.folder.as_ref()?;
@@ -579,6 +638,7 @@ impl Log {
             under: None,
             judged: None,
             trashed: false,
+            asks: None,
             suggestion: None,
             tried: None,
             wrote: false,
@@ -640,7 +700,12 @@ impl Log {
                 let pages = all.iter().map(|change| change.at.clone()).collect();
                 JournalEntry { pages, trashed: true, ..new(Did::Did, title) }
             }
-            What::Said { about, act, words } => {
+            What::Wanted(asks, all) => {
+                let title = title(read(&all.first()?.at)?);
+                let pages = all.iter().map(|change| change.at.clone()).collect();
+                JournalEntry { pages, asks: Some(*asks), ..new(Did::Did, title) }
+            }
+            What::Said { about, act, words, answer, went } => {
                 let (record, comment) = (read(about)?, words.as_ref().and_then(read));
                 let judged = match act {
                     Act::Approve => Some(Judged::Approved),
@@ -649,9 +714,16 @@ impl Log {
                     Act::TakeBack => Some(Judged::Waiting),
                     Act::Comment => None,
                 };
-                let words = comment.map(|comment| comment.fact.text.clone()).unwrap_or_default();
+                let words = comment.map(|comment| comment.fact.text.clone());
+                let words = words.or(answer.map(str::to_owned)).unwrap_or_default();
                 let pages = vec![about.clone()];
-                JournalEntry { words: cut(words), pages, judged, ..new(Did::Did, title(record)) }
+                JournalEntry {
+                    words: cut(words),
+                    pages,
+                    judged,
+                    trashed: *went,
+                    ..new(Did::Did, title(record))
+                }
             }
             What::Tried { on, did, page, wrote } => {
                 let (one, record) = (Suggestion::read(&read(on)?.fact)?, read(page)?);

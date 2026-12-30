@@ -91,7 +91,7 @@ mod tests {
 
     fn page(title: &str, text: &str) -> Artifact {
         let body = Body::Markdown(text.into());
-        Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false }
+        Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
     }
 
     fn all(before: &Artifact, after: &Artifact) -> Vec<(Option<String>, Option<String>, Option<String>)> {

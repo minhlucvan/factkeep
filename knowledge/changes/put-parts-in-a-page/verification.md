@@ -49,3 +49,11 @@ verify passed
 
 4,092 tests passed, 0 failed, 964 ignored (a vault, a browser or a measurement). `cargo test -p factkeep --test server` alone:
 737 passed.
+
+## A table of one kind, on 30 December
+
+The app asked `/v1/ask/rows` with `kind`, and the server refused it on the build of 1c52d95a: "there is no field `kind`: did you mean `kinds`?" So such a part showed an error. No test asked the server what the app asks.
+
+**Red,** on the code of `0b7e284f`: `kinds::a_list_can_ask_for_the_pages_of_one_kind`, `kinds::a_list_of_one_kind_goes_on` and `kinds::a_list_of_a_kind_can_be_empty_and_an_unknown_kind_is_refused` all got `HTTP/1.1 400 Bad Request` where they wanted 200 or 404.
+
+**Green:** these three, and the walk `walk::kinds::a_list_of_one_kind_in_a_page_shows_its_rows` in a browser. The walk was not run on the old code.

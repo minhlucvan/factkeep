@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
-    Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question, Record, Review,
-    Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today,
-    is_views,
+    Act, Address, Artifact, Asks, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted,
+    FactId, Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question, Record,
+    Review, Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version,
+    is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -158,6 +158,8 @@ struct Page {
     id: Option<FactId>,
     /// Whether it is in the trash.
     trashed: bool,
+    /// What someone wants for it.
+    asks: Option<Asks>,
 }
 
 impl Entry {
@@ -781,6 +783,7 @@ impl Index {
                 folder,
                 file_of,
                 trashed: read.trashed,
+                asks: read.asks,
                 id,
             };
             // A draft stands only with its task, and how a collection is shown is no page. So neither is news.

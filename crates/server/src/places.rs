@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use factkeep_app::Facts;
-use factkeep_contract::{Artifact, At, Key, Page, Store, Version};
+use factkeep_contract::{Artifact, At, Dependency, Key, Page, Store, Version};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
     BoardAsk, Made, MovePlace, MovedPlace, Push, RestorePlace, Stage, TrashPlace, TurnedPlace,
@@ -158,7 +158,8 @@ fn few(many: usize) -> Result<(), Refused> {
     )))
 }
 
-/// Puts all of them into the trash or takes them out, or changes nothing.
+/// Puts all of them into the trash or takes them out, or changes nothing. Those that only a person decides about wait, and
+/// the answer has them apart.
 fn turned(caller: &Caller, pages: Vec<(Key, Version)>, trashed: bool) -> Result<TurnedPlace, Refused> {
     few(pages.len())?;
     let changed = |key: &Key| {
@@ -187,6 +188,10 @@ fn turned(caller: &Caller, pages: Vec<(Key, Version)>, trashed: bool) -> Result<
         Err(Error::Conflict(_)) => return Err(changed(&push.artifacts[0].key)),
         done => done?,
     };
-    let pages = pushed.written.into_iter().map(|one| told(caller, one.key, one.version));
-    Ok(TurnedPlace { pages: pages.collect() })
+    let (waits, pages): (Vec<_>, Vec<_>) =
+        pushed.written.into_iter().partition(|one| pushed.waits.contains(&one.key));
+    let told = |all: Vec<Dependency>| {
+        all.into_iter().map(|one| told(caller, one.key, one.version)).collect::<Vec<_>>()
+    };
+    Ok(TurnedPlace { pages: told(pages), waits: told(waits) })
 }

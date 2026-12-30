@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
-use crate::editor::{gone, history, is_page, write};
+use crate::editor::{Turned, gone, history, is_page, turn_to};
 use crate::faces::Collections;
 use crate::index::{Known, Line};
 use crate::listing::{is_listed, known};
@@ -129,10 +129,11 @@ pub(crate) struct Back {
 
 /// Takes anything out of the trash as a new version, also what the editor cannot open.
 pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, Refused> {
-    Ok(json!({"key": key, "version": restored(caller, key, *saw)?}))
+    let Turned { version, waits } = restored(caller, key, *saw)?;
+    Ok(json!({"key": key, "version": version, "waits": waits}))
 }
 
-pub(crate) fn restored(caller: &Caller, key: &Key, saw: Version) -> Result<Version, Refused> {
+pub(crate) fn restored(caller: &Caller, key: &Key, saw: Version) -> Result<Turned, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let faster = || {
@@ -150,5 +151,5 @@ pub(crate) fn restored(caller: &Caller, key: &Key, saw: Version) -> Result<Versi
     if !artifact.trashed {
         return Err(Refused::invalid(format!("`{key}` is not in the trash")));
     }
-    write(caller, key, Some(saw), &Artifact { trashed: false, ..artifact })?.ok_or_else(faster)
+    turn_to(caller, key, saw, &Artifact { trashed: false, ..artifact })?.ok_or_else(faster)
 }

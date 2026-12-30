@@ -19,6 +19,7 @@ mod following;
 mod harness;
 mod index;
 mod journal;
+mod leaving;
 mod mandates;
 mod members;
 mod messaging;

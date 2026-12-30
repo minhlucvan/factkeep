@@ -169,6 +169,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const trash = async () => {
     const done = await does<PageShown>("/api/page/trash", { key, saw: newest }, touchedBy(key));
     if (!done) return;
+    if (done.asks) return say({ says: "A person approved this page, so it stays until one says yes in Today." });
     say({ says: "In the trash.", undo: () => void does("/api/page/back", { key, saw: done.newest }, touchedBy(key)) });
   };
   const copy = async () => {
@@ -314,7 +315,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
             <InTheTrash policy={policy} /> <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b>
             {page.by.agent && " (agent)"} put it there, <When at={page.at} />. <AllHere policy={policy} />
           </p>
-          {page.writes && (
+          {page.writes && !page.asks && (
             <Press kind="solid" onClick={() => void does("/api/page/back", { key, saw: newest }, touchedBy(key))}>
               Bring it back
             </Press>

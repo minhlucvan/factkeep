@@ -326,7 +326,8 @@ fn a_page_is_still_right_and_goes_to_the_trash_and_back() {
     assert_eq!((&done["key"], &done["version"]), (&json!(NOTE), &json!(2)));
 
     act(&all.server, &all.bo, "page.trash", &json!({"key": NOTE, "saw": 1})).refused(409, "conflict");
-    let thrown = all.done(&all.bo, "page.trash", &json!({"id": done["id"], "saw": 2}));
+    // It has a yes, so only who may approve throws it away at once.
+    let thrown = all.done(&all.ana, "page.trash", &json!({"id": done["id"], "saw": 2}));
     assert_eq!((&thrown["key"], &thrown["version"]), (&json!(NOTE), &json!(3)));
     act(&all.server, &all.bo, "page.trash", &json!({"key": NOTE, "saw": 3})).refused(400, "invalid");
     act(&all.server, &all.bo, "page.save", &json!({"key": NOTE, "saw": 3, "text": "x"}))

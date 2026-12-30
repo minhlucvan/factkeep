@@ -82,8 +82,11 @@ pub fn in_words(mandate: &Mandate) -> String {
         1 => format!(" if {passes} 1 check"),
         many => format!(" if {passes} {many} checks"),
     };
-    let over =
-        if *over_people { " That includes new versions of what people wrote or approved." } else { "" };
+    let over = if *over_people {
+        " That includes new versions of what people wrote or approved, and putting such a page into the trash."
+    } else {
+        ""
+    };
     let has = |is_one: fn(&Rule) -> bool| {
         mandate.checks.iter().any(|check| matches!(check, Check::Rule(rule) if is_one(rule)))
     };

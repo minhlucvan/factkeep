@@ -44,7 +44,7 @@ pub mod wire;
 pub use access::{Access, Level, WrongAccess};
 pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
-    Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
+    Act, Artifact, Asks, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
 };
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
