@@ -293,12 +293,12 @@ impl<S: Store> Team<S> {
             plans.any(|page| page == key) || self.index().is_plan(key)
         };
         // The same holds for throwing away the page of open work: without it, nobody begins.
-        let is_order = |write: &Write| {
-            Artifact::asks(&write.fact) == Some(Asks::Trash) && self.index().is_order(&write.key)
+        let is_work = |write: &Write| {
+            Artifact::asks(&write.fact) == Some(Asks::Trash) && self.index().is_open_work(&write.key)
         };
         let asked = asked
             .into_iter()
-            .filter(|write| !is_asked(&write.key) && !is_plan(&write.key) && !is_order(write));
+            .filter(|write| !is_asked(&write.key) && !is_plan(&write.key) && !is_work(write));
         let asked: Vec<&Write> = asked.collect();
         if asked.is_empty() {
             return Ok(none);

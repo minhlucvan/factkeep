@@ -717,6 +717,7 @@ impl<S: Store> Team<S> {
             }
             task.order = Some(order);
             if let Some((fact, was)) = fact {
+                task.answered.append(&mut lines);
                 writes.push(Write::new(own.clone(), fact));
                 expected.push(Expected { key: own, version: Some(was) });
             }

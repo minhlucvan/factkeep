@@ -21,7 +21,7 @@ use crate::briefing::named;
 use crate::by_hand::{keep_the_claim, name_for};
 use crate::claiming::{Holding, needed, the_end};
 use crate::following::words;
-use crate::handing::{no_question_open, with_words, words_of};
+use crate::handing::{no_question_open, wants_a_yes, with_words, words_of};
 use crate::index::Index;
 use crate::members::is_an_agent;
 use crate::placing::is_draft;
@@ -244,9 +244,10 @@ impl<S: Store> Team<S> {
             let Some(mut task) = Task::read(&write.fact) else { return Err(Error::Busy) };
             task.goal.clone_from(&ask.text);
             task.writing = ask.writing;
-            // An agent does it. What it makes waits for a yes, as for a page that is handed over.
-            task.needs_yes = !ask.writing;
             // Sending a message hands it over, with the page that comes from it.
+            if !ask.writing {
+                wants_a_yes(&mut task);
+            }
             task.order = (!ask.writing).then(|| PageOrder {
                 page: Dependency::new(own.clone(), Version(1)),
                 by: who.name.to_string(),

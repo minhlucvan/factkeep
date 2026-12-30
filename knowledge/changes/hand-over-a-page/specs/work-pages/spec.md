@@ -14,6 +14,11 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 - **WHEN** Ana opens it
 - **THEN** it opens as a page that begins with its words
 
+#### Scenario: A task that needed no yes
+- **GIVEN** a task for which nobody asked for a yes
+- **WHEN** Ana opens it as a page, or gives her own to the agents
+- **THEN** what an agent makes of it waits for a yes, and what a person does themself does not
+
 #### Scenario: An agent splits its work
 - **WHEN** an agent makes 50 tasks below its own
 - **THEN** no pages are made for them until somebody opens one
@@ -94,6 +99,10 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 - **WHEN** an agent throws away the page of open work that Ana handed over, and Ana says no
 - **THEN** the page stands there all the time, and it is the order as before, without another press
 
+#### Scenario: An agent throws away what Ana still writes
+- **WHEN** an agent throws away a page of work that Ana has not handed over yet
+- **THEN** the page stays, and Today asks her whether it may go
+
 #### Scenario: Somebody writes while the question is open
 - **GIVEN** an agent asks whether the page may go to the trash
 - **WHEN** somebody answers a question of an agent, adds boxes, or gives the work a new title
@@ -102,7 +111,7 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 #### Scenario: The page of the work is thrown away
 - **WHEN** the page of open work is in the trash
 - **THEN** the work waits for a person if nobody has begun it and says what was thrown away, and whoever has begun can finish
-- **AND** it goes on once the page is back
+- **AND** that is told as something to bring back, and not as a question to answer. It goes on once the page is back
 
 #### Scenario: Another space
 - **WHEN** somebody with a key of another space asks for the page, or hands it over
@@ -183,6 +192,10 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open
 - **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open
+
+#### Scenario: An agent writes the page anew
+- **WHEN** an agent writes the page of the work anew and leaves out an answer of Ana that stands there
+- **THEN** nothing is written, and it hears which words are missing. With them it can write, in another form too
 
 #### Scenario: Begin without the answers
 - **WHEN** Ana chooses to answer nothing

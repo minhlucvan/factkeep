@@ -59,7 +59,7 @@ Only a person who may approve SHALL start a plan. The yes MUST name the version 
 - **THEN** there are no second tasks
 
 ### Requirement: Nobody does more than the plan says
-A task from a plan MUST write only where the plan says. Whatever else is needed SHALL be asked. A plan with a yes MUST stay until a person says yes when an agent throws it away, and a plan in the trash MUST start nothing.
+A task from a plan MUST write only where the plan says. Whatever else is needed SHALL be asked. A plan with a yes, or in which a person wrote, MUST stay until a person says yes when an agent throws it away, and a plan in the trash MUST start nothing.
 
 #### Scenario: A page outside the plan
 - **WHEN** an agent hands in a page that the plan does not name and that is not below its places
@@ -78,6 +78,11 @@ A task from a plan MUST write only where the plan says. Whatever else is needed 
 - **GIVEN** a plan with a yes, whose tasks are in work
 - **WHEN** an agent throws the plan away, and Ana says no
 - **THEN** the plan stands there all the time, and it and its tasks go on without another yes
+
+#### Scenario: An agent throws away a plan in which Ana wrote
+- **GIVEN** a plan that waits for a yes, and in which Ana changed a sentence
+- **WHEN** an agent throws the plan away, and Ana says no
+- **THEN** the plan stands there all the time, and waits for its yes as before. One in which no person wrote goes at once
 
 #### Scenario: An agent hands in a plan while the question is open
 - **WHEN** an agent hands in a new version of a plan about which somebody asks whether it may go to the trash

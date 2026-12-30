@@ -14,7 +14,7 @@ use crate::asking::{a_day, a_title, for_someone, is_agent, too_long};
 use crate::claiming::{Holding, holder, needed};
 use crate::day::day_there;
 use crate::error::{Error, Moved};
-use crate::handing::{is_theirs, with_words, words_of};
+use crate::handing::{is_theirs, wants_a_yes, with_words, words_of};
 use crate::index::{BriefPart, Entry, Index};
 use crate::shapes::{
     AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
@@ -115,6 +115,9 @@ impl<S: Store> Team<S> {
                     (task.state, task.begun, task.tries) = (State::Open, None, 0);
                     if ask.for_nobody {
                         task.agent = None;
+                    }
+                    if task.order.is_some() {
+                        wants_a_yes(task);
                     }
                 }
                 TaskIs::InWork => {
@@ -217,6 +220,9 @@ impl<S: Store> Team<S> {
                 }
                 undo.agent = Some(std::mem::replace(&mut task.agent, to.clone()));
                 task.begun = None;
+                if task.order.is_some() {
+                    wants_a_yes(task);
+                }
             }
             if let Some(to) = &ask.page {
                 undo.page = Some(stands_on(task).cloned());
@@ -384,6 +390,10 @@ impl<S: Store> Team<S> {
                     at: self.now(),
                     answers: Vec::new(),
                 });
+                // This hands it over. What is over gave its results before that.
+                if !matches!(task.state, State::Done | State::Dropped(_)) {
+                    wants_a_yes(task);
+                }
             }
             keep_the_claim(task, holding.version);
             let writes = vec![Write::new(own.clone(), fact)];

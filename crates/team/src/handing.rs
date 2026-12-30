@@ -96,6 +96,12 @@ pub(crate) fn words_of(page: &Record) -> Option<(String, String)> {
     Some((title, text))
 }
 
+/// The order of a person is on the page of this task. What an agent makes of it waits for a yes, and what a person does
+/// themself needs none.
+pub(crate) fn wants_a_yes(task: &mut Task) {
+    task.needs_yes |= !task.agent.as_ref().is_some_and(|name| name.as_str().starts_with("people/"));
+}
+
 /// Refuses to write on a page while someone asks whether it may go to the trash or come back: with other words, that
 /// question would be gone, and nobody had answered it.
 pub(crate) fn no_question_open(page: &Record) -> Result<(), Error> {
@@ -220,8 +226,7 @@ impl<S: Store> Team<S> {
             if task.writing {
                 task.goal.clone_from(&text);
             }
-            // What an agent makes of it waits for a yes. What a person does themself needs none.
-            task.needs_yes |= !task.agent.as_ref().is_some_and(|name| name.as_str().starts_with("people/"));
+            wants_a_yes(task);
             if wants_plan {
                 task.plan.get_or_insert_with(Plan::default).first = true;
             }

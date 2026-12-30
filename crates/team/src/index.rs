@@ -925,6 +925,8 @@ impl Index {
             Turn::Over => (over(&entry.state), entry.state.clone(), Vec::new()),
         };
         let (is, decide) = (self.is(entry, stage), self.to_decide(entry));
+        let is_away = |why: &str| [ORDER_AWAY, PLAN_AWAY, OWN_PLAN_AWAY, FOLLOWS_NOTHING].contains(&why);
+        let thrown_away = matches!(&state, State::Waiting(why) if is_away(why));
         let hand = entry.by_hand.as_deref();
         let line = Line {
             is: Some(is),
@@ -937,6 +939,7 @@ impl Index {
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
             nobody_took: false,
+            thrown_away,
             writing: entry.writing && is == TaskIs::ToDo,
             asks: entry.asks,
             key: key.clone(),
@@ -994,13 +997,10 @@ impl Index {
         order.is_some_and(|order| self.newest(&order.key).is_some_and(|newest| newest > order.version))
     }
 
-    /// Whether this is the page of open work that a person handed over.
-    pub fn is_order(&self, page: &Key) -> bool {
+    /// Whether this is the page of open work. A person began it, also if they still write there.
+    pub fn is_open_work(&self, page: &Key) -> bool {
         let task = self.opened.get(page).and_then(|task| self.entry(task));
-        task.is_some_and(|task| {
-            let is_over = matches!(task.state, State::Done | State::Dropped(_));
-            task.order.as_ref().is_some_and(|order| order.key == *page) && !task.writing && !is_over
-        })
+        task.is_some_and(|task| !matches!(task.state, State::Done | State::Dropped(_)))
     }
 
     /// Whether this page was thrown away, or is not there at all.
