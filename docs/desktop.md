@@ -4,11 +4,11 @@ Open Factkeep like any other program on your Mac. The app has the server inside,
 
 **There is no download yet.** You build it from this repository, for your own computer. Only macOS is tried.
 
-```bash
+```sh
 cargo build --release --locked --package factkeep
 ```
 
-```bash
+```sh
 desktop/pack.sh target/release/factkeep
 ```
 

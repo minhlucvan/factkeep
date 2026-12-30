@@ -10,9 +10,9 @@ use factkeep_contract::{
 use super::closed::{CLOSED, is_mark};
 use super::whole;
 use crate::formula::{added_in_words, formula_in_words};
-use crate::kind_rules::kind_rule_in_words;
+use crate::kind_rules::{kind_rule_in_words, kind_rule_problem};
 use crate::page_kinds::word_for;
-use crate::plain::{short, visible};
+use crate::plain::{safe, short, visible};
 
 /// Whether something comes, changes or goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +89,7 @@ struct Told<'a> {
 
 /// What people call one property.
 fn name(one: &Property) -> String {
-    short(one.called())
+    safe(one.called())
 }
 
 /// `one, two and three`
@@ -149,11 +149,11 @@ impl Told<'_> {
     /// What people call a kind, now or before.
     fn kind(&self, key: &Key) -> String {
         let found = self.after.get(key).or_else(|| self.before.get(key));
-        found.map_or_else(|| short(&(self.called)(key)), |one| short(one.called))
+        found.map_or_else(|| safe(&(self.called)(key)), |one| safe(one.called))
     }
 
     fn begins(&self, new: &NamedKind<'_>, all: &mut Vec<Difference>) {
-        let title = short(new.called);
+        let title = safe(new.called);
         let has: Vec<String> = live(&new.all.properties).map(name).collect();
         let with = if has.is_empty() { String::new() } else { format!(", with {}", list(&has)) };
         let mut kind = self.one(Differs::New, format!("A new kind: {title}{with}."), false);
@@ -165,9 +165,9 @@ impl Told<'_> {
     }
 
     fn changes(&self, old: &NamedKind<'_>, new: &NamedKind<'_>, all: &mut Vec<Difference>) {
-        let title = short(new.called);
+        let title = safe(new.called);
         if old.called != new.called {
-            let says = format!("The kind {} is now called {title}.", short(old.called));
+            let says = format!("The kind {} is now called {title}.", safe(old.called));
             all.push(self.one(Differs::Changed, says, false));
         }
         let (before, after) = (&old.all.properties[..], &new.all.properties[..]);
@@ -201,7 +201,7 @@ impl Told<'_> {
         let mut facts: Vec<String> =
             self.facts((&nothing, &[]), (one, all)).into_iter().map(|(fact, _)| fact).collect();
         if word_for(one.called(), |_| false) != one.field {
-            facts.push(format!("it stands in the pages as `{}`", short(&one.field)));
+            facts.push(format!("it stands in the pages as `{}`", safe(&one.field)));
         }
         let facts = if facts.is_empty() { "nothing is said of its values".into() } else { list_of(&facts) };
         format!("{}: {facts}.", name(one))
@@ -222,8 +222,8 @@ impl Told<'_> {
         if old.field != new.field {
             let fact = format!(
                 "it stands in the pages as `{}` now, and before as `{}`",
-                short(&new.field),
-                short(&old.field)
+                safe(&new.field),
+                safe(&old.field)
             );
             facts.push((fact, true));
         }
@@ -271,7 +271,7 @@ impl Told<'_> {
                 false,
             );
         }
-        let words = |all: &[String]| all.iter().map(|one| format!("“{}”", short(one))).collect::<Vec<_>>();
+        let words = |all: &[String]| all.iter().map(|one| format!("“{}”", safe(one))).collect::<Vec<_>>();
         let only = |all: &[String], other: &[String]| -> Vec<String> {
             all.iter().filter(|one| !other.contains(one)).cloned().collect()
         };
@@ -306,7 +306,9 @@ impl Told<'_> {
             }
         }
         if *to != old.to {
-            let kind = |one: &Option<Pointer>| one.as_ref().map(|one| self.kind(&one.key));
+            let kind = |one: &Option<Pointer>| {
+                one.as_ref().map(|one| format!("{} ({})", self.kind(&one.key), one.key))
+            };
             let none = "it leads to pages of any kind";
             say(turned("it leads to pages of the kind", kind(&old.to), kind(to), none), false);
         }
@@ -349,7 +351,8 @@ impl Told<'_> {
         }
         let has = kinds.get(&from.kind.key).map(|one| whole(&from.kind.key, &one.all.properties));
         let has = has.unwrap_or_default();
-        let all = added_in_words(from, &self.kind(&from.kind.key), &has);
+        let called = format!("{} ({})", self.kind(&from.kind.key), from.kind.key);
+        let all = added_in_words(from, &called, &has);
         let Some(only) = &from.only else { return all };
         format!("{all}: only where {}", asked(only, &has))
     }
@@ -408,7 +411,7 @@ impl Told<'_> {
                 |rule| format!("What it does: {}", kind_rule_in_words(rule, has, self.called)),
             );
             let off = if one.on { "" } else { " It is switched off." };
-            format!("“{}”. {rule}{off}", visible(&one.words))
+            format!("“{}”. {rule}{off}", safe(&one.words))
         };
         let what = |one: &Sentence| if one.rule.is_some() { "rule" } else { "sentence" };
         for one in &new.kind.does {
@@ -421,6 +424,12 @@ impl Told<'_> {
             let look = one.rule.is_some() || other.rule.is_some();
             if was != is {
                 let says = format!("A {} of {title} changes. Before: {was} Now: {is}", what(one));
+                all.push(self.one(Differs::Changed, says, look));
+            } else if let Some(rule) = one.rule.as_ref()
+                && kind_rule_problem(rule, &old.properties).is_some()
+                && kind_rule_problem(rule, &new.properties).is_none()
+            {
+                let says = format!("A {} of {title} counts again: {}", what(one), told(one, &after));
                 all.push(self.one(Differs::Changed, says, look));
             } else if one != other {
                 let says = format!(
@@ -440,8 +449,8 @@ impl Told<'_> {
         let after = whole(self.key, &new.properties);
         let before = with_names_of(whole(self.key, &old.properties), &after);
         let told = |one: &KindCheck, has: &[Property]| {
-            let holds = visible(&formula_in_words(&one.holds, has));
-            format!("“{}”. What must hold: {holds}", visible(&one.words))
+            let holds = safe(&formula_in_words(&one.holds, has));
+            format!("“{}”. What must hold: {holds}", safe(&one.words))
         };
         for one in &new.kind.checks {
             let says = match old.kind.checks.iter().find(|other| other.id == one.id) {
@@ -488,7 +497,7 @@ fn list_of(facts: &[String]) -> String {
 }
 
 fn quoted(one: &Option<String>) -> Option<String> {
-    one.as_deref().map(short)
+    one.as_deref().map(safe)
 }
 
 /// What something is now, and what it was before if there was something.
@@ -511,19 +520,19 @@ fn choices(old: &Property, new: &Property, say: &mut impl FnMut(String, bool)) {
     for one in &after {
         match before.iter().find(|other| other.id == one.id) {
             None => {
-                more.push(short(&one.word));
+                more.push(safe(&one.word));
                 if !one.was.is_empty() {
-                    renamed.push((format!("for the choice {} {}", short(&one.word), also(&one.was)), false));
+                    renamed.push((format!("for the choice {} {}", safe(&one.word), also(&one.was)), false));
                 }
             }
             Some(other) => {
                 if other.word != one.word {
                     let fact =
-                        format!("the choice {} is now called {}", short(&other.word), short(&one.word));
+                        format!("the choice {} is now called {}", safe(&other.word), safe(&one.word));
                     renamed.push((fact, false));
                 }
                 if other.was != one.was {
-                    renamed.push((format!("for the choice {} {}", short(&one.word), also(&one.was)), true));
+                    renamed.push((format!("for the choice {} {}", safe(&one.word), also(&one.was)), true));
                 }
             }
         }
@@ -531,7 +540,7 @@ fn choices(old: &Property, new: &Property, say: &mut impl FnMut(String, bool)) {
     let less: Vec<String> = before
         .iter()
         .filter(|one| !after.iter().any(|other| other.id == one.id))
-        .map(|one| short(&one.word))
+        .map(|one| safe(&one.word))
         .collect();
     if !more.is_empty() {
         say(format!("one can choose {}", list(&more)), false);
@@ -549,7 +558,7 @@ fn choices(old: &Property, new: &Property, say: &mut impl FnMut(String, bool)) {
 
 /// Which older words count for a choice.
 fn also(was: &[String]) -> String {
-    let words: Vec<String> = was.iter().map(|one| format!("“{}”", short(one))).collect();
+    let words: Vec<String> = was.iter().map(|one| format!("“{}”", safe(one))).collect();
     if words.is_empty() { "no older word counts".into() } else { format!("{} counts too", list(&words)) }
 }
 
@@ -579,9 +588,9 @@ fn asked(one: &Condition, has: &[Property]) -> String {
     let called = property.map_or_else(|| "something that is gone".into(), name);
     let choice = ask.choice.as_deref().map(|id| {
         let found = property.and_then(|one| one.choices.iter().find(|one| one.id == id));
-        found.map_or_else(|| "a choice that is gone".into(), |one| short(&one.word))
+        found.map_or_else(|| "a choice that is gone".into(), |one| safe(&one.word))
     });
-    let value = [choice, Some(short(&ask.value)).filter(|value| !value.is_empty())];
+    let value = [choice, Some(safe(&ask.value)).filter(|value| !value.is_empty())];
     let value: Vec<String> = value.into_iter().flatten().collect();
     let says = match ask.test {
         Test::Is => "is",

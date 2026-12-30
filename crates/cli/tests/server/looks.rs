@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 
 use crate::actions::act;
 use crate::client::{Answer, Folder, Server};
-use crate::commands::{Someone, err};
+use crate::commands::{Someone, err, text};
 use crate::reads::look;
-use crate::starting::{approve, begun, prepare};
+use crate::starting::{approve, begun, prepare, window};
 
 struct Who<'a>(&'a Server, String);
 
@@ -495,6 +495,7 @@ fn an_agent_has_a_look_and_keeps_its_yes() {
 #[test]
 fn a_person_says_in_which_program_an_agent_works() {
     let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
     let act = |name: &str, ask: &Value| act(&space.server, &space.key, name, ask);
     let say = |of: &str, program: Value| json!({"in": of, "what": {"page": {"program": program}}});
     let hand_in = |saw: u64, seat: &str| {

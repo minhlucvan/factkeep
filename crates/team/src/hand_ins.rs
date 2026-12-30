@@ -12,6 +12,8 @@ use factkeep_contract::{
     Key, Kind, Record, Review, Status, Store, StoreError, Unreadable, Version, Write, beginning_of,
     place_of_views, views_of,
 };
+use std::collections::BTreeSet;
+
 use factkeep_core::{Approval, CLOSED, OnlyPeople, approval, artifacts, looks_like_a_key};
 use serde_json::json;
 
@@ -199,8 +201,18 @@ impl<S: Store> Team<S> {
                 return Err(Error::OutOfDate(CHANGED.into()));
             }
             self.are_free(new_in(&found.one.parts)).await?;
+            let deps: BTreeSet<Key> = space
+                .depended_on(&found.one.parts)
+                .into_iter()
+                .filter(|key| self.knows_of(who, key, &may_see))
+                .collect();
+            let known = self.newest(deps.clone()).await?;
+            let extra: Vec<Expected> = deps
+                .into_iter()
+                .map(|key| Expected { version: known.get(&key).map(|record| record.version), key })
+                .collect();
             let beside = vec![found.ends(self.end_by(who, HandInEnd::Yes, text.clone()))];
-            if self.write_kinds(who, &found, all, beside).await? {
+            if self.write_kinds(who, &found, all, beside, extra).await? {
                 return Ok(after);
             }
         }
@@ -214,6 +226,7 @@ impl<S: Store> Team<S> {
         found: &Found,
         all: Vec<ToWrite>,
         mut beside: Vec<(Write, Expected)>,
+        extra: Vec<Expected>,
     ) -> Result<bool, Error> {
         // What stands there already is no news to a rule that begins now.
         let (_, upto) = self.news(found.first.commit, |_| false).await?;
@@ -231,6 +244,15 @@ impl<S: Store> Team<S> {
             }
             expected.push(Expected { key: key.clone(), version: saw });
             writes.push(Write::new(key, fact));
+        }
+        for one in extra {
+            let known = |key: &Key| {
+                expected.iter().any(|own| own.key == *key)
+                    || beside.iter().any(|(write, _)| write.key == *key)
+            };
+            if !known(&one.key) {
+                expected.push(one);
+            }
         }
         Ok(self.write_with(who, writes, expected, beside).await?.is_some())
     }
@@ -325,7 +347,7 @@ impl<S: Store> Team<S> {
         let is_open = names_in(&found.one.parts).iter().all(&sees);
         let mut shown = HandInShown {
             what: Dependency::new(found.newest.key.clone(), found.newest.version),
-            title: is_open.then(|| found.one.title.clone()),
+            title: is_open.then(|| factkeep_core::visible(&found.one.title)),
             by: found.by().filter(sees),
             at: found.first.recorded_at,
             differs: Vec::new(),
@@ -333,6 +355,7 @@ impl<S: Store> Team<S> {
             closed: None,
             stuck: None,
             ended: found.one.ended.clone(),
+            basis: String::new(),
         };
         if let Some(ended) = &mut shown.ended {
             if !is_open {
@@ -341,7 +364,8 @@ impl<S: Store> Team<S> {
             return shown;
         }
         match space.shown(&found.one.parts, sees) {
-            Ok(HandedShown { differs, texts, closed, .. }) => {
+            Ok(HandedShown { differs, texts, closed, basis, .. }) => {
+                shown.basis = basis;
                 shown.differs = differs.into_iter().map(will_differ).collect();
                 let say = |one: factkeep_app::HandedText| WillSay {
                     what: one.what,

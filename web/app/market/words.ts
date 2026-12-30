@@ -39,7 +39,7 @@ export function chosen(all: readonly File[]): Chosen | { why: string } {
   const [folder = ""] = (all[0]?.webkitRelativePath ?? "").split("/");
   if (!all.length || !folder) return { why: "There is no file in this folder." };
   const inside = all.map((file) => ({ path: file.webkitRelativePath.slice(folder.length + 1), file }));
-  const isKept = ({ path }: { path: string }) => !path.split("/").some((part) => part.startsWith(".") || part === "node_modules");
+  const isKept = ({ path }: { path: string }) => !path.split("/").some((part) => part.startsWith(".") || part.startsWith("node_") && part.endsWith("modules") && part.length === 12);
   const files = inside.filter(isKept);
   const has = (name: string) => files.some(({ path }) => path === name);
   const place = has("plugin.toml") ? "plugins" : has("AGENTS.md") ? "agents" : undefined;

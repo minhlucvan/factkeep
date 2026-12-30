@@ -340,6 +340,7 @@ pub(crate) const ROUTES: &[Route] = &[
         gives: json::<Committed>(),
         refuses: &[
             (400, "unreadable"),
+            (403, "replaced"),
             (404, "unknown_commit"),
             (409, "conflict"),
             (409, "moved"),

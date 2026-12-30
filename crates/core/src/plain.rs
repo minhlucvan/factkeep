@@ -5,7 +5,26 @@ use std::fmt::Write;
 /// What a terminal acts on, or what makes text read in another order than it is stored.
 pub(crate) fn obeyed(letter: char) -> bool {
     letter.is_control()
-        || matches!(letter, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        || matches!(
+            letter,
+            '\u{61c}'
+                | '\u{ad}'
+                | '\u{34f}'
+                | '\u{115f}'
+                | '\u{1160}'
+                | '\u{17b4}'
+                | '\u{17b5}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{3164}'
+                | '\u{fe00}'..='\u{fe0f}'
+                | '\u{feff}'
+                | '\u{ffa0}'
+                | '\u{e0000}'..='\u{e007f}'
+                | '\u{e0100}'..='\u{e01ef}'
+        )
 }
 
 /// The text with everything that a terminal would act on written out, such as `\u{1b}`.
@@ -37,11 +56,31 @@ pub fn visible_json(json: &str) -> String {
 /// The most letters of a word from a page that a message shows.
 const MOST_SHOWN: usize = 100;
 
+/// Text that a person reads in a question: what is invisible or turns words round is written out, a name that mixes
+/// scripts keeps its letters apart, and a quote cannot look like ours.
+pub fn safe(text: &str) -> String {
+    let shown = visible(text);
+    let mut out = String::with_capacity(shown.len());
+    for token in shown.split_inclusive(char::is_whitespace) {
+        let has_ascii = token.chars().any(|letter| letter.is_ascii_alphabetic());
+        for letter in token.chars() {
+            let escape =
+                matches!(letter, '“' | '”') || (has_ascii && !letter.is_ascii() && letter.is_alphabetic());
+            if escape {
+                let _ = write!(out, "\\u{{{:x}}}", u32::from(letter));
+            } else {
+                out.push(letter);
+            }
+        }
+    }
+    out
+}
+
 /// Words that someone wrote, on one line and short enough for a message.
 pub(crate) fn short(text: &str) -> String {
     // Nobody waits for a text of megabytes of which a line is shown.
     let start = text.split_whitespace().take(MOST_SHOWN).map(|word| word.chars().take(MOST_SHOWN + 1));
-    let line = visible(&start.map(Iterator::collect::<String>).collect::<Vec<_>>().join(" "));
+    let line = safe(&start.map(Iterator::collect::<String>).collect::<Vec<_>>().join(" "));
     if line.chars().count() <= MOST_SHOWN {
         return line;
     }

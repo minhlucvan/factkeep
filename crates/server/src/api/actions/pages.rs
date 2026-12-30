@@ -273,7 +273,16 @@ pub(crate) async fn look(
     request: Request,
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, SetLook { id, key, was, now }| {
-        let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
+        let key = match there_or_today(caller, id.as_ref(), key.as_ref()) {
+            Ok(stands) => unmoved(stands)?,
+            Err(refused)
+                if refused.code() == "unknown_name"
+                    && key.as_ref().is_some_and(crate::faces::is_an_agent) =>
+            {
+                return Err(Refused::not_found("there is no agent with this name"));
+            }
+            Err(refused) => return Err(refused),
+        };
         let version = faces::put(caller, &key, &was, &now)?;
         Ok(told(caller, key, version))
     })

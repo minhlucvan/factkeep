@@ -44,7 +44,7 @@ impl Team {
     /// The task that this copy claimed, as `held`.
     fn claims(&self, copy: &str, task: &str) -> Value {
         give(&self.server, &self.ana, task, "agents/writer");
-        by(&self.server, &self.writer, copy, "/v1/do/task.claim", &json!({})).is(200).json()["did"]["held"]
+        by(&self.server, &self.writer, copy, "/v1/do/task.claim", &json!({})).is(200).json()["held"]
             .clone()
     }
 
@@ -62,7 +62,7 @@ impl Team {
     }
 
     fn word(&self, copy: Option<&str>) -> String {
-        self.asks(&self.ana, copy).is(200).json()["did"]["word"].as_str().unwrap().to_owned()
+        self.asks(&self.ana, copy).is(200).json()["word"].as_str().unwrap().to_owned()
     }
 
     fn comes(&self, copy: &str, word: &str) -> Answer {
@@ -86,13 +86,9 @@ fn a_new_window_takes_the_place_of_the_old_one() {
     let word = team.word(None);
     // Nothing changed so far.
     let more = json!({"held": held, "minutes": 40});
-    by(&team.server, &team.writer, "old", "/v1/do/task.renew", &more).is(200);
-    let held = {
-        let renewed = by(&team.server, &team.writer, "old", "/v1/do/task.renew", &more).is(200).json();
-        renewed["did"]["held"].clone()
-    };
+    let held = by(&team.server, &team.writer, "old", "/v1/do/task.renew", &more).is(200).json()["held"].clone();
 
-    let came = team.comes("new", &word).is(200).json()["did"].clone();
+    let came = team.comes("new", &word).is(200).json();
     assert_eq!((&came["by"], &came["copy"]), (&json!("people/ana"), &json!("old")));
     assert_eq!((&came["took"][0]["task"], &came["took"][0]["instance"]), (&held["task"], &json!("new")));
     assert_eq!(came["computer"], "laptop");
@@ -100,8 +96,10 @@ fn a_new_window_takes_the_place_of_the_old_one() {
 
     // The old one writes nothing more, and hears why. It still reads.
     give(&team.server, &team.ana, "next", "agents/writer");
-    let fact =
-        json!({"writes": [{"key": "a", "fact": {"value": 1, "kind": "observed", "status": "proposed"}}]});
+    let fact = json!({
+        "writes": [{"key": "a", "fact": {"value": 1, "kind": "observed", "status": "proposed"}}],
+        "expected": []
+    });
     for (path, body) in [
         ("/v1/team/push", json!({"held": held, "done": true, "note": "Finished"})),
         ("/v1/do/task.claim", json!({})),
@@ -164,7 +162,7 @@ fn only_a_person_who_answers_for_it_does_this() {
     let theirs = team.server.get_once(&eve, "/v1/agent/copies?agent=agents/writer").is(200).json();
     assert_eq!(theirs, json!({"copies": []}));
     // Ben let it in, so he can.
-    team.asks(&team.ben, None).is(200);
+    team.asks(&team.ben, Some("old")).is(200);
 }
 
 fn pull(someone: &Someone, copy: Option<&str>, to: &Path) -> Output {
@@ -192,7 +190,7 @@ fn with_a_writer() -> (Space, Someone) {
 fn word(space: &Space) -> String {
     let ask = json!({"agent": "agents/writer"});
     let back = space.server.post(&space.key, "/v1/do/agent.back", &ask).is(200).json();
-    back["did"]["word"].as_str().unwrap().to_owned()
+    back["word"].as_str().unwrap().to_owned()
 }
 
 /// The name that an order gave to a window.
@@ -228,7 +226,8 @@ fn a_replaced_window_reads_and_answers_no_message() {
 #[test]
 fn two_windows_without_names_do_not_share_a_task() {
     let (space, someone) = with_a_writer();
-    give(&space.server, &space.key, "report", "agents/writer");
+    let made = space.server.post(&space.key, "/v1/team/assign", &json!({"tasks": [{"name": "report", "title": "report", "goal": "Sum up.", "for": "agents/writer"}]})).is(200).json();
+    let report = made["tasks"][0].as_str().unwrap().to_owned();
     let begin = || {
         let order = text(&someone.command(&someone.work, &["start", "agent", "writer"]).output().unwrap());
         name_in(&order)
@@ -236,7 +235,7 @@ fn two_windows_without_names_do_not_share_a_task() {
     let (one, two) = (begin(), begin());
     assert_ne!(one, two);
     let pull = |copy: &str, into: &str| {
-        nameless(&someone, &someone.work, Some(copy), &["pull", "report", "--into", into])
+        nameless(&someone, &someone.work, Some(copy), &["pull", &report, "--into", into])
     };
     text(&pull(&one, "first"));
     let second = pull(&two, "second");
@@ -262,14 +261,15 @@ fn a_program_without_names_gets_one() {
     give(&space.server, &space.key, "report", "agents/writer");
     let folder: PathBuf = someone.work.join("report");
     text(&pull(&someone, None, &folder));
-    std::fs::write(folder.join("half.md"), "Half").unwrap();
+    std::fs::create_dir_all(folder.join("outputs")).unwrap();
+    std::fs::write(folder.join("outputs/half.md"), "Half").unwrap();
 
     let word = word(&space);
     let order =
         text(&someone.command(&someone.work, &[&start[..], &["--back", &word]].concat()).output().unwrap());
     let name = name_in(&order);
     assert!(name.starts_with("back-") && order.contains("report"), "{order}");
-    assert_eq!(std::fs::read_to_string(folder.join("half.md")).unwrap(), "Half");
+    assert_eq!(std::fs::read_to_string(folder.join("outputs/half.md")).unwrap(), "Half");
 
     refused(
         &nameless(&someone, &folder, None, &["push", "--done", "--note", "x"]),

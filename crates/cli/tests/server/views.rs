@@ -203,7 +203,7 @@ fn the_guide_is_short_and_its_examples_work() {
         names.sort();
         names
     };
-    assert_eq!(names(&guide).len(), 21, "{guide}");
+    assert_eq!(names(&guide).len(), 26, "{guide}");
     for look in [
         "number", "table", "board", "cards", "list", "calendar", "bars", "line", "progress", "text",
         "columns", "stack", "view",
@@ -335,7 +335,7 @@ fn a_draft_is_there_only_for_who_asked_and_who_may_approve() {
     let all = World::new();
     let ask = json!({"tasks": [{"name": "low", "title": "A view", "goal": "Show what is low"}]});
     all.server.post(&all.ben, "/v1/team/assign", &ask).is(200);
-    let held = all.server.tool(&all.agent, "claim", &json!({})).unwrap()["held"].clone();
+    let held = all.server.tool_as(&all.agent, Some("run-1"), "claim", &json!({})).unwrap()["held"].clone();
     let draft = json!({"view": LOW, "file": FILE, "words": "# Low\n", "held": held});
     act(&all.server, &all.agent, "view.save", &draft).is(200);
 
@@ -592,7 +592,10 @@ fn nobody_reaches_a_view_of_another_space() {
     all.ask(&eve, &json!({})).refused(404, "not_found");
     all.approve(&eve, LOW, 1).refused(404, "not_found");
     act(&all.server, &eve, "view.switch", &json!({"view": LOW, "on": false})).refused(404, "not_found");
-    assert_eq!(look(&all.server, &eve, "views/guide").is(200).json()["kinds"], json!({}));
+    let guide = look(&all.server, &eve, "views/guide").is(200).json();
+    let kinds = guide["kinds"].as_object().unwrap();
+    assert_eq!(kinds.keys().map(String::as_str).collect::<Vec<_>>(), ["decision", "mandate", "meeting", "project", "task"]);
+    assert!(guide["more"].as_array().is_none_or(Vec::is_empty), "{guide}");
     assert_eq!(all.rows(&all.kim, &json!({})), ["bean", "leek"]);
 }
 

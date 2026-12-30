@@ -128,6 +128,8 @@ mod tests {
             StoreError::LongKey { start: "team/".into(), length: 501 },
             StoreError::LongPart { start: "team".into(), length: 241 },
             StoreError::NotAllowed("no".into()),
+            StoreError::Replaced("another window took your place".into()),
+            StoreError::Invalid("the words are not right".into()),
             StoreError::UnknownCommit(CommitId(9)),
             StoreError::NotRecorded("full".into()),
             StoreError::Backend("full".into()),
@@ -154,6 +156,8 @@ mod tests {
                 | StoreError::LongKey { .. }
                 | StoreError::LongPart { .. }
                 | StoreError::NotAllowed(_)
+                | StoreError::Replaced(_)
+                | StoreError::Invalid(_)
                 | StoreError::UnknownCommit(_)
                 | StoreError::NotRecorded(_)
                 | StoreError::Backend(_) => {}

@@ -467,6 +467,7 @@ impl Store for Guarded {
         self.space.team.write_in(&who, &session, writes, expected).await.map_err(|error| match error {
             factkeep_team::Error::Store(error) => error,
             factkeep_team::Error::Busy => StoreError::Backend(error.to_string()),
+            factkeep_team::Error::Replaced(why) => StoreError::Replaced(why),
             refused => StoreError::NotAllowed(refused.to_string()),
         })
     }

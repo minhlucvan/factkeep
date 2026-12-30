@@ -123,6 +123,9 @@ pub struct HandInShown {
     /// How it ended. Without it, it waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<HandInEnded>,
+    /// What the question rests on besides the parts, so that a change there invalidates the yes.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub basis: String,
 }
 
 impl HandInShown {

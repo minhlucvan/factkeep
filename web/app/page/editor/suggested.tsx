@@ -1,12 +1,11 @@
 import type { Editor } from "@tiptap/core";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import type { Agents, ThreadAsked } from "../../../client/shapes.ts";
-import { partsOf, Text } from "../../folder/index.tsx";
 import { nameOf } from "../../words.ts";
-import { Waiting } from "../answer.tsx";
-import { newWords, type Suggestion } from "../suggested.ts";
+import { coming } from "../../on-need.ts";
+import type { Suggestion } from "../suggested.ts";
 import { elementOf, foundIn, wants } from "./suggesting.ts";
 
 /** How a person asks an agent for other words, and what came of it. */
@@ -24,44 +23,19 @@ export type Suggesting = {
   onPlaces: (threads: ReadonlySet<string>) => void;
 };
 
-/** Marks what is new without a change to the text, as comments do. */
-const NAME = "suggested";
-function markNew(inside: HTMLElement, was: string): (() => void) | undefined {
-  const all = (globalThis as { CSS?: { highlights?: HighlightRegistry } }).CSS?.highlights;
-  if (!all) return undefined;
-  const walker = document.createTreeWalker(inside, NodeFilter.SHOW_TEXT);
-  const pieces: { node: Text; at: number }[] = [];
-  let now = "";
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Text;
-    pieces.push({ node, at: now.length });
-    now += `${node.data}\n`;
-  }
-  const spot = (at: number): [Text, number] => {
-    const piece = pieces.findLast((one) => one.at <= at)!;
-    return [piece.node, Math.min(at - piece.at, piece.node.length)];
-  };
-  const ranges = newWords(was, now).map(([from, to]) => {
-    const range = document.createRange();
-    range.setStart(...spot(from));
-    range.setEnd(...spot(to));
-    return range;
-  });
-  const marks = all.get(NAME) ?? new Highlight();
-  all.set(NAME, marks);
-  for (const range of ranges) marks.add(range);
-  return () => ranges.forEach((range) => marks.delete(range));
+/** The answer of an agent is drawn only when there is one, so the editor does not carry the text renderer. */
+const useAnswer = coming(() => import("./suggested-answer.tsx"));
+
+function Answer({ one }: { one: Suggestion }) {
+  const { part } = useAnswer(true);
+  if (!part) return null;
+  return <part.Answer one={one} />;
 }
 
-function Answer({ one: { answer, words } }: { one: Suggestion }) {
-  const inside = useRef<HTMLDivElement>(null);
-  const parts = useMemo(() => (answer?.doc ? partsOf(answer.doc, "") : []), [answer]);
-  useEffect(() => (inside.current ? markNew(inside.current, words) : undefined), [parts, words]);
-  return (
-    <div ref={inside}>
-      <Text parts={parts} links={answer?.links ?? {}} />
-    </div>
-  );
+function Wait({ one, agents }: { one: { for: string; stage: string; quiet: boolean }; agents: Agents }) {
+  const { part } = useAnswer(true);
+  if (!part) return null;
+  return <part.Wait one={one} agents={agents} />;
 }
 
 /** What agents suggest, each below the parts that it is about. */
@@ -84,7 +58,7 @@ export function Suggested({ editor, suggesting, inBar, onTake, onKeep }: { edito
     const names = one.asked.map(({ agent }) => nameOf(agent)).join(" and ");
     return createPortal(
       <div role="group" aria-label={answer ? `${nameOf(answer.by)} suggests other words` : `${names} was asked for other words`}>
-        {answer ? <Answer one={one} /> : one.asked.map(({ agent, ...is }) => agents && <Waiting key={is.question} one={{ ...is, for: agent }} agents={agents} />)}
+        {answer ? <Answer one={one} /> : one.asked.map(({ agent, ...is }) => agents && <Wait key={is.question} one={{ ...is, for: agent }} agents={agents} />)}
         <footer>
           <span className="soft" title={one.wish}>
             {answer ? nameOf(answer.by) : names}: {one.wish}

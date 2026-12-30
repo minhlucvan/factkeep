@@ -229,7 +229,11 @@ impl SpaceNow {
             let has = found.get(&views_of(Some(&key)));
             let version = |one: Option<&Record>| one.map(|one| one.version);
             let saw = Saw { about: version(page), begins: version(begins), has: version(has) };
+            let begins_trashed = begins.is_some_and(is_trashed);
             let begins = begins.filter(|page| !is_trashed(page));
+            if begins_trashed {
+                space.trashed.insert(key.clone());
+            }
             let all = match has.and_then(|record| Collection::read(&record.fact)) {
                 Some(Ok(all)) => all,
                 Some(Err(why)) => {
@@ -510,11 +514,12 @@ impl SpaceNow {
             ];
             for (name, stood, what) in texts {
                 let now = text(key, name);
-                if now.as_ref() == stood || now.as_deref().is_none_or(str::is_empty) && stood.is_none() {
+                if now.as_ref() == stood {
                     continue;
                 }
-                let how = if stood.is_none() { KindDiffers::New } else { KindDiffers::Changed };
-                let says = format!("{what} {}.", if stood.is_none() { "is new" } else { "changes" });
+                let stood = self.kinds.contains_key(key);
+                let how = if stood { KindDiffers::Changed } else { KindDiffers::New };
+                let says = format!("{what} {}.", if stood { "changes" } else { "is new" });
                 // An agent goes by the text that its page begins with, so a person reads it.
                 differs.push(Difference {
                     how,
@@ -599,6 +604,35 @@ impl SpaceNow {
 }
 
 impl SpaceNow {
+    /// The keys that a yes must still find as this reader saw them, besides the pages that it writes. A change here
+    /// changes what a rule does, what a sum adds up, or whom it tells.
+    #[must_use]
+    pub fn depended_on(&self, parts: &[HandedPart]) -> BTreeSet<Key> {
+        let mut keys = BTreeSet::new();
+        for HandedPart { key, now, .. } in parts {
+            if let Some(place) = Place::of(key) {
+                keys.insert(place.kind.clone());
+                keys.insert(views_of(Some(&place.kind)));
+                if let Some(begins) = beginning_of(&place.kind) {
+                    keys.insert(begins);
+                }
+            }
+            if let HandedNow::Kind(HandedKind { properties, does, works, .. }) = now {
+                let kind = PageKind { does: does.clone(), works: works.clone(), ..PageKind::default() };
+                let one = Collection { properties: properties.clone(), kind, ..Collection::default() };
+                keys.extend(led_to(&one).into_iter().cloned());
+            }
+        }
+        for one in self.stored.values() {
+            keys.extend(led_to(one).into_iter().cloned());
+        }
+        let kinds: Vec<Key> = keys.iter().filter(|key| is_type(key)).cloned().collect();
+        for kind in kinds {
+            keys.insert(views_of(Some(&kind)));
+        }
+        keys
+    }
+
     /// What a yes to these parts stores, with what is stored now in place of each mark. Whoever says yes may read what
     /// `may_read` says.
     ///
@@ -694,8 +728,14 @@ impl SpaceNow {
             }
         }
         // Whoever handed it in could see all that it names, and its title can say so.
-        let is_open = names_in(parts).iter().all(may_read);
-        Ok(HandedShown { differs, texts, closed: after.changes_closed, is_open })
+        let is_open = names_in(parts).iter().all(|key| may_read(key));
+        Ok(HandedShown {
+            differs,
+            texts,
+            closed: after.changes_closed,
+            basis: self.basis_for(parts, &may_read),
+            is_open,
+        })
     }
 
     /// The kinds after these parts, with all that is closed to anybody in its place.
@@ -743,6 +783,56 @@ impl SpaceNow {
         Ok(After { titles, kinds, changes_closed })
     }
 
+    /// What the question rests on, besides the parts themselves: the kinds it names, their properties, and the names of
+    /// people and kinds. A change here is a change to what a person agreed to. Only what this reader may read counts.
+    fn basis_for(&self, parts: &[HandedPart], may_read: &impl Fn(&Key) -> bool) -> String {
+        let mut rows = Vec::new();
+        for key in self.depended_on(parts) {
+            if !may_read(&key) {
+                rows.push(serde_json::json!({"closed": true}));
+                continue;
+            }
+            if let Some(kind) = place_of_views(&key) {
+                rows.push(serde_json::json!({"key": key, "stored": self.stored.get(&kind)}));
+            } else if is_type(&key) {
+                rows.push(serde_json::json!({"key": key, "stored": self.stored.get(&key)}));
+                if let Some(one) = self.kinds.get(&key) {
+                    rows.push(serde_json::json!({
+                        "key": key,
+                        "title": one.title,
+                        "about": one.about,
+                        "begins": one.begins,
+                        "trashed": self.trashed.contains(&key),
+                    }));
+                }
+            } else if let Some(kind) = kind_of_beginning(&key) {
+                if let Some(one) = self.kinds.get(&kind) {
+                    rows.push(serde_json::json!({
+                        "key": key,
+                        "kind": kind,
+                        "title": one.title,
+                        "begins": one.begins,
+                        "trashed": self.trashed.contains(&kind),
+                    }));
+                }
+            } else {
+                rows.push(serde_json::json!({
+                    "key": key,
+                    "name": self.names.get(&key),
+                    "closed": self.closed.contains(&key),
+                }));
+            }
+        }
+        let text = serde_json::to_string(&rows).unwrap_or_default();
+        // A small hash, so that what crosses the wire is short and tells no more than the reader may see.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in text.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        format!("{hash:016x}")
+    }
+
     fn page_at(&self, place: &Place) -> Option<Artifact> {
         let [page, begins] = &self.kinds.get(&place.kind)?.pages;
         if place.file == ABOUT { page.clone() } else { begins.clone() }
@@ -770,6 +860,8 @@ pub struct HandedShown {
     pub closed: bool,
     /// The texts that it writes. Agents go by them, so nobody says yes without having them.
     pub texts: Vec<HandedText>,
+    /// What the question rests on, besides the parts themselves.
+    pub basis: String,
     /// Whether this reader may read all that the hand-in names. If not, its title is not for them either.
     pub is_open: bool,
 }

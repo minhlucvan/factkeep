@@ -383,6 +383,9 @@ pub(crate) fn bring_back(
         )));
     }
     let CopyList { mut copies } = copies(server, caller, &CopiesAsk { agent: agent.clone() })?;
+    if !copies.iter().any(|one| one.may_replace) {
+        return Err(Refused::only_people(OnlyPeople::ReplaceWindow, who_can));
+    }
     let at = match &copy {
         Some(copy) => copies.iter().position(|one| one.instance == *copy).ok_or_else(|| {
             Refused::not_found(format!(

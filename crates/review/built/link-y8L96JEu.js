@@ -1,1 +1,0 @@
-import{Q as e,V as t,lt as n,r}from"./words-oMKK-TqU.js";var i=n(),a=({at:e})=>i.jsx(`time`,{dateTime:e,title:t(Date.parse(e)),children:r(Date.parse(e),Date.now())});function o({to:t,children:n}){let{href:r,onOpen:a}=e().link(t);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:n})}export{a as n,o as t};

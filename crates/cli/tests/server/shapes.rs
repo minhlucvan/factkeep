@@ -575,7 +575,7 @@ fn of_a_harness() -> Value {
         server.ask("POST", "/v1/do/task.claim", &headers, b"{}").is(200);
         json!({
             "copies": server.get_once(&ana, "/v1/agent/copies?agent=agents/writer").is(200).json(),
-            "way": server.post(&ana, "/v1/do/agent.back", &json!({"agent": "agents/writer"})).is(200).json()["did"],
+            "way": server.post(&ana, "/v1/do/agent.back", &json!({"agent": "agents/writer"})).is(200).json(),
         })
     };
     let work = json!({"runs": true, "at": talk()["messages"][0]["key"], "steps": [{"id": "1", "what": "ls", "is": "done"}], "uses": uses});

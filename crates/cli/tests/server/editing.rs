@@ -373,12 +373,12 @@ fn a_task_is_found_by_its_title() {
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
     page(&server, &key, "teas/green", "Green tea", "Mild");
-    let give = |title: &str, goal: &str| {
-        let task = json!({"title": title, "goal": goal});
+    let give = |name: &str, title: &str, goal: &str| {
+        let task = json!({"name": name, "title": title, "goal": goal});
         server.post(&key, "/v1/do/task.assign", &json!({"tasks": [task]})).is(200);
     };
-    give("Order green tea", "Ten boxes");
-    give("Wash the pots", "All that is green too");
+    give("green", "Order green tea", "Ten boxes");
+    give("pots", "Wash the pots", "All that is green too");
     let ana = Person::new(&server, &key);
     let titles = |words: &str| {
         let found = ana.get(&format!("/api/pages/find?words={words}"));

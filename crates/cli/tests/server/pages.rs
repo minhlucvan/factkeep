@@ -630,7 +630,7 @@ fn reading_everything_writes_nothing() {
         assert_eq!(answer.status, 200, "{path}: {}", answer.text());
         // A file that is given out is no text of ours.
         if !path.starts_with("/api/") {
-            open.extend(links(&answer.text()));
+            open.extend(links(&answer.text()).into_iter().filter(|path| !path.starts_with("/v1/do/")));
         }
     }
     assert!(seen.len() > 15, "{seen:?}");

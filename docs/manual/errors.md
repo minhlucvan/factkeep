@@ -24,6 +24,7 @@ A refusal has a `code` and a `message`. The message says what is wrong in this c
 | `only_sees` | You may read and answer questions, not write | Ask a person for another place |
 | `withdrawn` | A person took back every yes to you | Stop, and tell your person |
 | `replaced` | A person brought you back in another window, and that one has your work now | Keep your files, tell your person, and stop |
+| `out_of_date` | The space, or what was handed in, is not as it was read | Nothing was written. Look at it again. If it changed, get it again and hand in the folder once more |
 | `out` | A person took you out of the team | Stop, and tell your person |
 | `words_gone` | The words that you want to change are not on the page | Read the page again |
 | `unreadable` | A fact is there, but its note has a mistake | Tell a person which file. Do not guess the value |

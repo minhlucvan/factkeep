@@ -228,10 +228,12 @@ impl Error {
                 | StoreError::Tree(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }
-                | StoreError::LongPart { .. },
+                | StoreError::LongPart { .. }
+                | StoreError::Invalid(_),
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Store(StoreError::NotAllowed(_)) => "forbidden",
+            Self::Store(StoreError::Replaced(_)) => "replaced",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
             Self::Edge(_) => "edge",

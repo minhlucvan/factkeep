@@ -8,7 +8,7 @@ use factkeep_contract::{FieldKind, KindRule, PageKind, Property, Test, Then, Tim
 use crate::collections::{holds_on, words};
 use crate::fields::{Field, Said, said_of};
 use crate::numbers::Digits;
-use crate::plain::short;
+use crate::plain::{safe, short};
 
 /// So many days may lie between a day in a page and what a rule does about it: ten years.
 const MOST_DAYS: u32 = 3_650;
@@ -103,14 +103,14 @@ pub fn kind_rule_in_words(
     called: impl Fn(&factkeep_contract::Key) -> String,
 ) -> String {
     let find = |id: &str| properties.iter().find(|one| one.id == id);
-    let name = |id: &str| find(id).map_or_else(|| "something that is gone".into(), |one| short(one.called()));
+    let name = |id: &str| find(id).map_or_else(|| "something that is gone".into(), |one| safe(one.called()));
     let when = match &rule.when {
         When::Becomes { property, test, value } => {
             let is_day = find(property)
                 .is_some_and(|one| matches!(one.kind, Some(FieldKind::Date | FieldKind::DateTime)));
             let unit =
-                find(property).and_then(|one| one.unit.as_deref()).map(|unit| format!(" {}", short(unit)));
-            let value = format!("{}{}", short(value), unit.unwrap_or_default());
+                find(property).and_then(|one| one.unit.as_deref()).map(|unit| format!(" {}", safe(unit)));
+            let value = format!("{}{}", safe(value), unit.unwrap_or_default());
             let says = match test {
                 Test::Is => format!("becomes {value}"),
                 Test::IsNot => format!("is no longer {value}"),
@@ -133,16 +133,17 @@ pub fn kind_rule_in_words(
     };
     let who = |whom: &Whom| match whom {
         Whom::Property(id) => format!("whoever stands in {}", name(id)),
-        Whom::Is(key) => short(&called(key)),
+        Whom::Is(key) if key.as_str() == "sys/closed" => safe(&called(key)),
+        Whom::Is(key) => format!("{} ({key})", safe(&called(key))),
     };
     match &rule.then {
         Then::Task { words, whom: None } => {
-            format!("{when}: make the task “{}”, open to everybody.", short(words))
+            format!("{when}: make the task “{}”, open to everybody.", safe(words))
         }
         Then::Task { words, whom: Some(whom) } => {
-            format!("{when}: make the task “{}” for {}.", short(words), who(whom))
+            format!("{when}: make the task “{}” for {}.", safe(words), who(whom))
         }
-        Then::Tell { words, whom } => format!("{when}: tell {} “{}”.", who(whom), short(words)),
+        Then::Tell { words, whom } => format!("{when}: tell {} “{}”.", who(whom), safe(words)),
     }
 }
 
@@ -315,7 +316,7 @@ mod tests {
             (
                 json!({"becomes": {"property": "v", "test": "under", "value": "2026-02-06"}}),
                 &json!({"task": {"words": "Ask", "for": {"is": "people/tom"}}}),
-                "When Next visit becomes earlier than 2026-02-06: make the task “Ask” for Tom.",
+                "When Next visit becomes earlier than 2026-02-06: make the task “Ask” for Tom (people/tom).",
             ),
             (
                 json!({"quiet": {"days": 30}}),

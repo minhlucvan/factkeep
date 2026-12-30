@@ -396,6 +396,12 @@ pub enum StoreError {
     /// Whoever asks may not do this. Only a store that knows who asks says so.
     #[error("this is not allowed: {0}")]
     NotAllowed(String),
+    /// A person put another window in the place of this running copy, so it writes nothing more.
+    #[error("{0}")]
+    Replaced(String),
+    /// The content of the write is not right, and what to do instead.
+    #[error("{0}")]
+    Invalid(String),
     /// The requested point in history does not exist.
     #[error("commit {0:?} is not in this store: use a commit this store returned")]
     UnknownCommit(CommitId),

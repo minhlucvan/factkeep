@@ -184,7 +184,18 @@ pub fn filled(handed: &HandedKind, stands: &Collection) -> Option<Collection> {
 /// Whether something differs between two states of a kind that is closed to this reader. Then they cannot say yes to it.
 #[must_use]
 pub fn changes_closed(before: &Collection, after: &Collection, may_read: impl Fn(&Key) -> bool) -> bool {
-    closed_in(before, &may_read) != closed_in(after, &may_read)
+    if closed_in(before, &may_read) != closed_in(after, &may_read) {
+        return true;
+    }
+    // A rule whose words changed is a new thing for a person to agree to, and they cannot see whom it tells.
+    after.kind.does.iter().any(|one| {
+        let closed = match &one.rule.as_ref().map(|rule| &rule.then) {
+            Some(Then::Task { whom: Some(Whom::Is(key)), .. })
+            | Some(Then::Tell { whom: Whom::Is(key), .. }) => !may_read(key),
+            _ => false,
+        };
+        closed && !before.kind.does.iter().any(|old| old == one)
+    })
 }
 
 /// All that is closed in a kind, each with the place where it stands.

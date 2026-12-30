@@ -90,7 +90,7 @@ function FromFolder() {
     target.value = "";
     if ("why" in one) return setSays(one.why);
     setSending(true);
-    setSays(`${many(one.files.length, "file")} on the way${one.left ? `. ${many(one.left, "file")} stay on your computer, because they are hidden or in node_modules` : ""}.`);
+    setSays(`${many(one.files.length, "file")} on the way${one.left ? `. ${many(one.left, "file")} stay on your computer, because they are hidden or in a build folder` : ""}.`);
     try {
       await bring(space, one);
       go(`/w/${one.key}`);

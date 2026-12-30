@@ -201,7 +201,7 @@ fn come_back(name: &Key, word: &str, desktop: &Desktop) -> Result<Came, Problem>
         let own = named.clone().map_or_else(|| locate::instance(author), Ok)?;
         let client = locate::client_of(name, &server, &own)?.ok_or_else(|| no_login(name))?;
         match client.tell::<_, serde_json::Value>("/v1/do/agent.return", &json!({"word": word})) {
-            Ok(did) => break (own, serde_json::from_value::<CameBack>(did["did"].clone()).map_err(wrong)?),
+            Ok(did) => break (own, serde_json::from_value::<CameBack>(did).map_err(wrong)?),
             // One conversation can be open in two windows, and then both have its name.
             Err(refusal) if refusal.code == "same_window" && named.is_none() => {
                 named = Some(settings::new_instance("back"));

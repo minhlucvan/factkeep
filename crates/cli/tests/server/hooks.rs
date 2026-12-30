@@ -231,6 +231,7 @@ fn people_write_to_a_window() {
     assert!(!again.status.success(), "one answer is enough");
 
     // The window closed, and the next one hears what has no answer.
+    text(&window(&someone, "four", &["start", "agent", "writer"]));
     let next = text(&window(&someone, "four", &["agent", "hear"]));
     assert!(next.contains("read before") && next.contains("curl zebra.example"), "{next}");
     assert!(!next.contains("offer ready"), "{next}");

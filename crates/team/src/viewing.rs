@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{ViewGround, from_toml};
 use factkeep_contract::{
-    Act, Artifact, At, Body, Expected, Fact, FactId, FileRef, KeptView, Key, Kind, Record, Review, Show,
+    Act, Artifact, At, Body, Expected, Fact, FactId, FileRef, KeptView, Key, StoreError, Kind, Record, Review, Show,
     State, Status, Store, Task, ViewFile, ViewNames, ViewSwitch, Write, is_today, view_at, view_name,
 };
 use factkeep_core::{OnlyPeople, Standing, standing};
@@ -212,7 +212,7 @@ impl<S: Store> Team<S> {
             let name = view_name(&write.key).unwrap_or_default();
             let view = ground
                 .view(name, &text, &|name| others.get(name).cloned())
-                .map_err(|faults| Error::Invalid(format!("`{}`: {}", write.key, faults.join("; "))))?;
+                .map_err(|faults| Error::Store(StoreError::Invalid(format!("`{}`: {}", write.key, faults.join("; ")))))?;
             let names = ground.names(&view);
             let (write, expected) = self.keep_names(&write.key, &sha256, names, asked).await?;
             along.extend(write);
@@ -235,7 +235,10 @@ impl<S: Store> Team<S> {
             let others = self.others(who, &loaded.view, false).await?;
             let name = view_name(&key).unwrap_or_default();
             ground.view_again(name, &loaded.view, &loaded.names, &|name| others.get(name).cloned()).map_err(
-                |faults| Error::Invalid(format!("`{key}` cannot get a yes as it is: {}", faults.join("; "))),
+                |faults| Error::Store(StoreError::Invalid(format!(
+                    "`{key}` cannot get a yes as it is: {}",
+                    faults.join("; ")
+                ))),
             )?;
             still.push(Expected { version: Some(newest.version), key });
         }

@@ -326,8 +326,19 @@
               "null"
             ]
           },
+          "look": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The sign, the colour and the cover that a person chose for it. Only a server says this."
+          },
           "owner": {
             "description": "The person who logged it in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "program": {
+            "description": "The program in whose window it works, as a person said it. Only a server says this.",
             "type": [
               "string",
               "null"
@@ -788,6 +799,25 @@
           "key",
           "saw",
           "id"
+        ],
+        "type": "object"
+      },
+      "ApproveView": {
+        "additionalProperties": false,
+        "description": "Says yes to exactly one version of a view. From then on others see it. Needs `approve`, and only a person can.",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that they saw."
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The view."
+          }
+        },
+        "required": [
+          "view",
+          "version"
         ],
         "type": "object"
       },
@@ -1263,6 +1293,80 @@
         },
         "required": [
           "tool"
+        ],
+        "type": "object"
+      },
+      "AskView": {
+        "additionalProperties": false,
+        "description": "Asks what a view shows now.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it showed at this moment, by when things were recorded. Never together with `public_by`."
+          },
+          "draft": {
+            "description": "The version that waits, in place of the approved one. For whoever may not see it, it is not there.",
+            "type": "boolean"
+          },
+          "file": {
+            "description": "Whether the answer has the text of the file too.",
+            "type": "boolean"
+          },
+          "offset": {
+            "description": "How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page on which it stands, for `{this}`."
+          },
+          "public_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it could show of what was public by this moment."
+          },
+          "set": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Given"
+            },
+            "description": "What is set there, by the names in `can_set`. A name that is not there is refused.",
+            "type": "object"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The view."
+          },
+          "whole": {
+            "description": "Whether each look has all its rows, as many as one read gives, and not only its first ones.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "view"
         ],
         "type": "object"
       },
@@ -2710,6 +2814,28 @@
         },
         "required": [
           "briefs"
+        ],
+        "type": "object"
+      },
+      "BringBack": {
+        "additionalProperties": false,
+        "description": "Which copy of an agent a new window shall replace.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Such as `agents/writer`."
+          },
+          "copy": {
+            "default": null,
+            "description": "The name of the copy, as `agent.copies` gives it. It may be left out if there is only one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "agent"
         ],
         "type": "object"
       },
@@ -5034,6 +5160,20 @@
         ],
         "type": "object"
       },
+      "ComeBack": {
+        "additionalProperties": false,
+        "description": "What a new window says that takes the place of another one.",
+        "properties": {
+          "word": {
+            "description": "The word that the person got.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word"
+        ],
+        "type": "object"
+      },
       "CommentPage": {
         "additionalProperties": false,
         "description": "Says something about one exact version of a page.",
@@ -5845,6 +5985,117 @@
         ],
         "type": "object"
       },
+      "CopyHolds": {
+        "description": "A task that a running copy holds.",
+        "properties": {
+          "given": {
+            "description": "What was handed in for it so far. Whatever else there is lies with the copy.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "description": "The running copy.",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "until": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the claim ends by itself. This can be over: then the task goes to whoever asks first."
+          }
+        },
+        "required": [
+          "instance",
+          "task",
+          "title",
+          "until"
+        ],
+        "type": "object"
+      },
+      "CopyList": {
+        "description": "The running copies of an agent that count: those that hold a task or were heard lately, or else the last one that was\nheard. Whether one of them still runs, nobody knows.",
+        "properties": {
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/CopyShown"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies"
+        ],
+        "type": "object"
+      },
+      "CopyShown": {
+        "description": "A running copy of an agent.",
+        "properties": {
+          "computer": {
+            "description": "What that person calls the computer. Only whoever may replace the copy sees it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heard_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last heard, to the minute, if that is known."
+          },
+          "holds": {
+            "description": "What it holds.",
+            "items": {
+              "$ref": "#/components/schemas/CopyHolds"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "description": "Its name, which its program chose.",
+            "type": "string"
+          },
+          "may_replace": {
+            "description": "Whether whoever asks may put a new window in its place.",
+            "type": "boolean"
+          },
+          "nameless": {
+            "description": "Whether it stands for every window on that computer that has no name of its own.",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person through whose login it came in."
+          }
+        },
+        "required": [
+          "instance",
+          "heard_at",
+          "nameless",
+          "holds",
+          "may_replace"
+        ],
+        "type": "object"
+      },
       "Corrections": {
         "additionalProperties": false,
         "description": "How many corrections by people stop a mandate.",
@@ -5923,6 +6174,41 @@
         },
         "required": [
           "from"
+        ],
+        "type": "object"
+      },
+      "DecideHandIn": {
+        "additionalProperties": false,
+        "description": "What a person says about a hand-in.",
+        "properties": {
+          "hand_in": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The hand-in."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version that was read."
+          },
+          "shown": {
+            "description": "What was read, as `shown` of the hand-in says. A yes needs it, and holds only if all of that is still so.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The words. A no needs some.",
+            "type": "string"
+          },
+          "yes": {
+            "description": "Whether it is a yes.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hand_in",
+          "saw",
+          "yes"
         ],
         "type": "object"
       },
@@ -6312,6 +6598,17 @@
               "null"
             ]
           },
+          "look": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The sign, the colour and the cover that a person chose for it. Only a server says this."
+          },
+          "program": {
+            "description": "The program in whose window it works, as a person said it. Only a server says this.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "quiet": {
             "default": false,
             "description": "Whether that is more than 26 hours ago.",
@@ -6566,6 +6863,63 @@
           "place",
           "quiet",
           "pages"
+        ],
+        "type": "object"
+      },
+      "DidCameBack": {
+        "description": "What an action did.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The person who brought the agent back."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "computer": {
+            "description": "What the server calls its computer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "description": "The copy whose place this one took.",
+            "type": "string"
+          },
+          "heard_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that one was last heard, if it is known."
+          },
+          "left": {
+            "description": "The tasks that the other one had, and that did not come along.",
+            "items": {
+              "$ref": "#/components/schemas/LeftBehind"
+            },
+            "type": "array"
+          },
+          "took": {
+            "description": "The tasks that are now with this copy.",
+            "items": {
+              "$ref": "#/components/schemas/CopyHolds"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit",
+          "by",
+          "copy",
+          "heard_at",
+          "took"
         ],
         "type": "object"
       },
@@ -7072,6 +7426,30 @@
         ],
         "type": "object"
       },
+      "DidHandedIn": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "hand_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hand-in, which waits for a person. Nothing if the files say the same as the space."
+          }
+        },
+        "required": [
+          "commit"
+        ],
+        "type": "object"
+      },
       "DidIt": {
         "description": "What an action did.",
         "properties": {
@@ -7571,7 +7949,7 @@
           "tips": {
             "description": "The tips that came with it, as `task.tips.given` has them. Renewing gives none again.",
             "items": {
-              "$ref": "#/components/schemas/Given"
+              "$ref": "#/components/schemas/Given2"
             },
             "type": "array"
           },
@@ -8306,6 +8684,29 @@
         ],
         "type": "object"
       },
+      "DidSavedView": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that waits. It is the one that was there if nothing changed."
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The view."
+          }
+        },
+        "required": [
+          "commit",
+          "view",
+          "version"
+        ],
+        "type": "object"
+      },
       "DidStarted": {
         "description": "What an action did.",
         "properties": {
@@ -8334,6 +8735,33 @@
           "run",
           "playbook",
           "tasks"
+        ],
+        "type": "object"
+      },
+      "DidSwitchView": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "on": {
+            "description": "Whether it is on after that.",
+            "type": "boolean"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The view."
+          },
+          "why": {
+            "description": "Why, which everybody can read who may read the view.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "view",
+          "on"
         ],
         "type": "object"
       },
@@ -8750,6 +9178,39 @@
           "commit",
           "task",
           "undo"
+        ],
+        "type": "object"
+      },
+      "DidWayBack": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "copy": {
+            "$ref": "#/components/schemas/CopyShown",
+            "description": "The copy whose place the new window takes."
+          },
+          "text": {
+            "description": "What the person pastes into the new window.",
+            "type": "string"
+          },
+          "until": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Until when it works."
+          },
+          "word": {
+            "description": "It works once, for this agent, in `factkeep start agent NAME --back WORD`. Without the login of the agent it does\nnothing.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "word",
+          "text",
+          "until",
+          "copy"
         ],
         "type": "object"
       },
@@ -10892,6 +11353,13 @@
               "null"
             ]
           },
+          "tasks": {
+            "description": "Tasks with all the words in their title. They are no pages, so `total` does not count them. First those that are\nnot over, of each the newest first, and at most 5. Only the first part has them.",
+            "items": {
+              "$ref": "#/components/schemas/FoundTask"
+            },
+            "type": "array"
+          },
           "total": {
             "description": "How many there are.",
             "format": "uint",
@@ -10919,6 +11387,33 @@
         ],
         "type": "object"
       },
+      "FoundTask": {
+        "description": "A task that has the words.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that it was opened as."
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
       "Frame": {
         "additionalProperties": false,
         "description": "How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.",
@@ -10937,6 +11432,17 @@
           "locked": {
             "description": "Whether the app keeps people from writing in it by accident. It is no right, and nothing is refused for it.",
             "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The sign, the colour and the cover of an agent. All other pages say that themselves. The folder of an agent cannot,\nbecause each change of it waits for a yes."
+          },
+          "program": {
+            "description": "The program in whose window an agent works, as a person said it, such as `claude-code`. It is told and nothing is\nheld to it. What runs an agent by itself stands in its folder.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "small": {
             "description": "Whether its text is small.",
@@ -11008,6 +11514,22 @@
             },
             "required": [
               "locked"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The program in whose window an agent works, such as `claude-code`. Without one, nobody says it.",
+            "properties": {
+              "program": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "program"
             ],
             "type": "object"
           }
@@ -11280,6 +11802,23 @@
         "type": "object"
       },
       "Given": {
+        "anyOf": [
+          {
+            "description": "Yes or no.",
+            "type": "boolean"
+          },
+          {
+            "description": "A number.",
+            "type": "number"
+          },
+          {
+            "description": "Words, a day, or something that the view knows.",
+            "type": "string"
+          }
+        ],
+        "description": "A value in a file, written as whoever writes it finds natural: `100`, `\"100\"`, `true` or `\"{below}\"`."
+      },
+      "Given2": {
         "description": "A tip that comes with a task.",
         "properties": {
           "approved": {
@@ -11461,6 +12000,302 @@
           "by",
           "at",
           "arrived"
+        ],
+        "type": "object"
+      },
+      "HandInEnd": {
+        "description": "The ways in which a hand-in ends.",
+        "oneOf": [
+          {
+            "const": "yes",
+            "description": "A person said yes, and all of it counts.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "A person said no, or wants something else.",
+            "type": "string"
+          },
+          {
+            "const": "withdrawn",
+            "description": "Whoever handed it in took it back.",
+            "type": "string"
+          }
+        ]
+      },
+      "HandInEnded": {
+        "additionalProperties": false,
+        "description": "How a hand-in ended. This is written in the same commit as all that a yes writes, so it can never be approved twice.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Who did it."
+          },
+          "how": {
+            "$ref": "#/components/schemas/HandInEnd",
+            "description": "What happened."
+          },
+          "text": {
+            "description": "What they said. A no has some words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "how",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "HandInRead": {
+        "description": "One hand-in, as far as this reader may read it.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "basis": {
+            "description": "What the question rests on besides the parts, so that a change there invalidates the yes.",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who handed it in, if this reader may know of them."
+          },
+          "closed": {
+            "description": "Says that it changes something that is closed to this reader, and nothing else of it. Then somebody else decides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "differs": {
+            "description": "What will be different.",
+            "items": {
+              "$ref": "#/components/schemas/WillDiffer"
+            },
+            "type": "array"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandInEnded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended. Without it, it waits."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "shown": {
+            "description": "Names all that is shown here. Send it back with a yes, so that it holds only for what the person saw.",
+            "type": "string"
+          },
+          "stuck": {
+            "description": "Why nobody can say yes to it now, such as a change of the space since then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "texts": {
+            "description": "The texts that a yes writes. Agents go by them.",
+            "items": {
+              "$ref": "#/components/schemas/WillSay"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What it is for. Nothing if it names something that is closed to this reader, because the title could say what.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "at",
+          "shown"
+        ],
+        "type": "object"
+      },
+      "HandInShown": {
+        "description": "A hand-in, as far as this reader may read it.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "basis": {
+            "description": "What the question rests on besides the parts, so that a change there invalidates the yes.",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who handed it in, if this reader may know of them."
+          },
+          "closed": {
+            "description": "Says that it changes something that is closed to this reader, and nothing else of it. Then somebody else decides.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "differs": {
+            "description": "What will be different.",
+            "items": {
+              "$ref": "#/components/schemas/WillDiffer"
+            },
+            "type": "array"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandInEnded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it ended. Without it, it waits."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "stuck": {
+            "description": "Why nobody can say yes to it now, such as a change of the space since then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "texts": {
+            "description": "The texts that a yes writes. Agents go by them.",
+            "items": {
+              "$ref": "#/components/schemas/WillSay"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What it is for. Nothing if it names something that is closed to this reader, because the title could say what.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "at"
+        ],
+        "type": "object"
+      },
+      "HandInSpace": {
+        "additionalProperties": false,
+        "description": "The files of a space, to be read by a person as one change. Nothing of them counts before the yes.",
+        "properties": {
+          "got": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The text of each file as it was got, by its path, such as `types/order/kind.toml`.",
+            "type": "object"
+          },
+          "here": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The text of each file as it is now. One that is not here stays as it is in the space.",
+            "type": "object"
+          },
+          "title": {
+            "description": "What it is for, in one line, such as \"Orders, with a rule\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "got",
+          "here"
+        ],
+        "type": "object"
+      },
+      "HandIns": {
+        "description": "The hand-ins of a space.",
+        "properties": {
+          "hand_ins": {
+            "description": "Those that wait, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/HandInShown"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "Those that nobody can read.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hand_ins"
         ],
         "type": "object"
       },
@@ -11716,7 +12551,7 @@
       },
       "HearMessage": {
         "additionalProperties": false,
-        "description": "Says what became of a message. Only the runner of that agent does this, with the login of the agent.",
+        "description": "Says what became of a message. Only that agent does this, or its runner with the login of the agent.",
         "properties": {
           "became": {
             "$ref": "#/components/schemas/Became",
@@ -14287,6 +15122,29 @@
         ],
         "type": "object"
       },
+      "LeftBehind": {
+        "description": "A task that did not go to the new copy.",
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "title",
+          "why"
+        ],
+        "type": "object"
+      },
       "LeftFactNamed": {
         "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
@@ -14867,6 +15725,76 @@
           "upto"
         ],
         "type": "object"
+      },
+      "Look": {
+        "description": "A way to draw something. We make them all.",
+        "oneOf": [
+          {
+            "const": "number",
+            "description": "One number or day, large.",
+            "type": "string"
+          },
+          {
+            "const": "table",
+            "description": "Rows and columns.",
+            "type": "string"
+          },
+          {
+            "const": "board",
+            "description": "One column for each group.",
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Cards.",
+            "type": "string"
+          },
+          {
+            "const": "list",
+            "description": "One line for each row.",
+            "type": "string"
+          },
+          {
+            "const": "calendar",
+            "description": "The days of a month.",
+            "type": "string"
+          },
+          {
+            "const": "bars",
+            "description": "One bar for each row or group.",
+            "type": "string"
+          },
+          {
+            "const": "line",
+            "description": "A line through days.",
+            "type": "string"
+          },
+          {
+            "const": "progress",
+            "description": "How much of a whole.",
+            "type": "string"
+          },
+          {
+            "const": "text",
+            "description": "Words.",
+            "type": "string"
+          },
+          {
+            "const": "columns",
+            "description": "Others side by side.",
+            "type": "string"
+          },
+          {
+            "const": "stack",
+            "description": "Others below each other.",
+            "type": "string"
+          },
+          {
+            "const": "view",
+            "description": "Another view.",
+            "type": "string"
+          }
+        ]
       },
       "LookedArea": {
         "description": "The text of a file that a paragraph belongs to.",
@@ -16564,6 +17492,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "replaced": {
+            "description": "Why it writes nothing more, if a person put another window in its place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "role": {
             "$ref": "#/components/schemas/Role",
             "description": "What this key allows."
@@ -18051,17 +18986,24 @@
         "type": "object"
       },
       "OfferList": {
-        "description": "The agents that come with the program.",
+        "description": "The agents and the plugins that come with the program.",
         "properties": {
           "offers": {
             "items": {
               "$ref": "#/components/schemas/OfferShown"
             },
             "type": "array"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/PluginShown"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "offers"
+          "offers",
+          "plugins"
         ],
         "type": "object"
       },
@@ -18077,12 +19019,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "writes": {
+            "description": "Whether it may write. Without it, it only reads and answers.",
+            "type": "boolean"
           }
         },
         "required": [
           "name",
           "about",
-          "handbook"
+          "handbook",
+          "writes"
         ],
         "type": "object"
       },
@@ -18964,6 +19911,17 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "view_on_top": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The view that stands on top of the pages of its kind, if a person said yes to one."
           },
           "work": {
             "anyOf": [
@@ -20790,6 +21748,37 @@
           "plugins",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "PluginShown": {
+        "description": "A plugin that a person can take.",
+        "properties": {
+          "about": {
+            "description": "What it does, in one line.",
+            "type": "string"
+          },
+          "files": {
+            "description": "The names of its files.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "description": "Where it stands once it was taken, such as `plugins/care`.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "about",
+          "files"
         ],
         "type": "object"
       },
@@ -23356,6 +24345,54 @@
         },
         "type": "object"
       },
+      "SaveView": {
+        "additionalProperties": false,
+        "description": "Stores a view, or a new version of one. It waits for a yes, whoever wrote it. Needs `work`.",
+        "properties": {
+          "file": {
+            "description": "The text of `view.toml`. It is stored as it is, byte by byte.",
+            "type": "string"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Held"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task in which it was made. Whoever asked for that task sees the draft too. An agent cannot name a person itself."
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version that whoever changes it read. Without it, it is a new view."
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands, such as `views/what-to-order`."
+          },
+          "words": {
+            "description": "The text of `README.md`, which says in words what the view is for. Without it, the words that are there stay.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "view",
+          "file"
+        ],
+        "type": "object"
+      },
       "SavedView": {
         "additionalProperties": false,
         "description": "One way to look at a collection. It names properties by their ids, so a new name changes nothing here.",
@@ -24086,6 +25123,127 @@
         ],
         "type": "object"
       },
+      "Shown": {
+        "description": "One thing to draw. Its words are ready to read, and every `{...}` in them is filled in.",
+        "properties": {
+          "by": {
+            "description": "Which of `columns` holds the days of a calendar or a line.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "columns": {
+            "description": "What each row has, in this order.",
+            "items": {
+              "$ref": "#/components/schemas/ShownColumn"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "description": "Each column of a board in its order, also one that is empty. `group` of a row is a place in this list.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "in": {
+            "description": "What stands in it.",
+            "items": {
+              "$ref": "#/components/schemas/Shown"
+            },
+            "type": "array"
+          },
+          "label": {
+            "description": "Words beside it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look",
+            "description": "How it is drawn."
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A limit that is drawn through bars or a line."
+          },
+          "more": {
+            "description": "How many more rows there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "notes": {
+            "description": "What must be known to read it right.",
+            "items": {
+              "$ref": "#/components/schemas/ShownNote"
+            },
+            "type": "array"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole of which `value` is a part."
+          },
+          "rows": {
+            "description": "The rows, in their order.",
+            "items": {
+              "$ref": "#/components/schemas/ShownRow"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The words of `text`, in Markdown. What came from a page is written so that it can only be read as words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number of `number` and `progress`."
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other view of `view`."
+          }
+        },
+        "required": [
+          "look"
+        ],
+        "type": "object"
+      },
       "ShownAs": {
         "description": "How a file can be shown.",
         "oneOf": [
@@ -24110,6 +25268,266 @@
             "type": "string"
           }
         ]
+      },
+      "ShownColumn": {
+        "description": "A property of rows.",
+        "properties": {
+          "name": {
+            "description": "What people call it now.",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldKind",
+            "description": "What its values are."
+          },
+          "unit": {
+            "description": "The unit of its numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ShownNote": {
+        "description": "One thing that must be known to read a look right.",
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that it is about, if it is about exactly one and this reader may open that."
+          },
+          "words": {
+            "description": "One short sentence, such as `2 pages have a newer value that waits.`",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "type": "object"
+      },
+      "ShownRow": {
+        "description": "One row: a page, or a group.",
+        "properties": {
+          "cells": {
+            "description": "One for each of `columns`.",
+            "items": {
+              "$ref": "#/components/schemas/ShownValue"
+            },
+            "type": "array"
+          },
+          "color": {
+            "description": "Its colour.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "description": "In which of `groups` it stands.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "The sign that somebody chose for that page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that it opens."
+          }
+        },
+        "required": [
+          "cells"
+        ],
+        "type": "object"
+      },
+      "ShownSetting": {
+        "description": "Something that a person can turn where the view stands.",
+        "properties": {
+          "choices": {
+            "description": "What there is to choose from.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "description": "What people read beside it.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name in the file and in the link.",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Given"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is now."
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldKind",
+            "description": "What its values are."
+          },
+          "unit": {
+            "description": "The unit of its numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ShownValue": {
+        "description": "One value. Without words it is empty.",
+        "properties": {
+          "leads": {
+            "description": "The page that each of the words leads to, if it leads to one that this reader may open.",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "unit": {
+            "description": "The unit, if no column says it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "Why there is no value, in words. It is the same for a page that is hidden and one that is not there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "The words. A number is written with a point, and a day as `2026-12-30`: whoever draws it writes it as people do.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ShownView": {
+        "description": "What one reader sees of a view, worked out with their rights.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was worked out."
+          },
+          "can_set": {
+            "description": "What can be turned here.",
+            "items": {
+              "$ref": "#/components/schemas/ShownSetting"
+            },
+            "type": "array"
+          },
+          "file": {
+            "description": "The text of `view.toml`, if somebody asked for it: as it was written, with the names that properties have now.\nWhoever changes it hands in this text with the version of `view` as `saw`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_off": {
+            "description": "Whether somebody switched it off. Then nothing was read, and it is a plain link.",
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "Why it does not work, in sentences for people, such as `This needs Stock, which was taken off Variety.`",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "show": {
+            "description": "What people see, from the top down. Nothing if it is off or does not work.",
+            "items": {
+              "$ref": "#/components/schemas/Shown"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The view. A try of a new one has none."
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewWaits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that waits, for whoever may see it."
+          }
+        },
+        "required": [
+          "title",
+          "at"
+        ],
+        "type": "object"
       },
       "Sign": {
         "additionalProperties": false,
@@ -25975,6 +27393,32 @@
           },
           {
             "additionalProperties": false,
+            "description": "A person put another window in the place of this running copy, so it writes nothing more.",
+            "properties": {
+              "replaced": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "replaced"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The content of the write is not right, and what to do instead.",
+            "properties": {
+              "invalid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "invalid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "The requested point in history does not exist.",
             "properties": {
               "unknown_commit": {
@@ -26228,6 +27672,29 @@
         ],
         "type": "object"
       },
+      "SwitchView": {
+        "additionalProperties": false,
+        "description": "Switches a view off everywhere at once, or on again. Needs `approve`, and only a person can.",
+        "properties": {
+          "on": {
+            "description": "Whether it is on after that.",
+            "type": "boolean"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The view."
+          },
+          "why": {
+            "description": "Why, which everybody can read who may read the view.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "on"
+        ],
+        "type": "object"
+      },
       "TakeBack": {
         "additionalProperties": false,
         "description": "Takes back a yes or a no of one's own, as if it had not been said. Needs `approve`, and the person who said it.\n\nIt must be the newest decision, and nothing may have followed from it. Else it is refused with what did, and with the\nway that is left.",
@@ -26290,17 +27757,20 @@
         "description": "Which one to take, and what it is called here.",
         "properties": {
           "name": {
-            "description": "Such as `scout`, which means `agents/scout`.",
-            "type": "string"
+            "default": null,
+            "description": "Such as `scout`, which means `agents/scout`. Without it, the name of the offer. A plugin keeps its key.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "offer": {
-            "description": "Its name in the list of offers.",
+            "description": "Its name in the list of offers, or the key of a plugin there.",
             "type": "string"
           }
         },
         "required": [
-          "offer",
-          "name"
+          "offer"
         ],
         "type": "object"
       },
@@ -27976,6 +29446,13 @@
             "$ref": "#/components/schemas/CommitId",
             "description": "The commit that this part was read at. A later part can be of a later one."
           },
+          "views": {
+            "description": "The views that do not work any more, one line for each, for whoever says yes to views.",
+            "items": {
+              "$ref": "#/components/schemas/ViewInNeed"
+            },
+            "type": "array"
+          },
           "yes": {
             "anyOf": [
               {
@@ -28280,6 +29757,37 @@
           "stopped",
           "looks"
         ],
+        "type": "object"
+      },
+      "TriedView": {
+        "description": "What came of a try. Nothing of it is stored.",
+        "properties": {
+          "faults": {
+            "description": "What is wrong, each with its line and what would fit. Then there is nothing else.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "in_words": {
+            "description": "What would be seen, from the top down, such as `One number, 14, to order.`",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same as a person would get it, with the first rows."
+          }
+        },
         "type": "object"
       },
       "TriedWords": {
@@ -28794,6 +30302,57 @@
             "type": "string"
           }
         ]
+      },
+      "TryView": {
+        "additionalProperties": false,
+        "description": "Tries the text of a `view.toml` without storing it.",
+        "properties": {
+          "file": {
+            "description": "The text of the file.",
+            "type": "string"
+          },
+          "offset": {
+            "description": "How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page on which it would stand."
+          },
+          "set": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Given"
+            },
+            "description": "What is set there, by the names in `can_set`.",
+            "type": "object"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The view that it would change. Without it, it is a new one."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
       },
       "Trying": {
         "description": "What an agent tries, as it comes with a task. No person approved any of these words.",
@@ -29890,6 +31449,206 @@
         ],
         "type": "object"
       },
+      "ViewGuide": {
+        "description": "What there is to build a view with, for whoever asks. It names only kinds that they may read.",
+        "properties": {
+          "examples": {
+            "description": "Whole files that work in any space.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "how": {
+            "description": "How to write the file, in a few sentences.",
+            "type": "string"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Each kind by its name in the file, with its properties, such as `Stock (number, g)`.",
+            "type": "object"
+          },
+          "looks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each look, with the words that it takes.",
+            "type": "object"
+          },
+          "more": {
+            "description": "Kinds whose properties had no room here, by their names in the file. Ask with one of them as `kind`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "how",
+          "looks",
+          "kinds",
+          "examples"
+        ],
+        "type": "object"
+      },
+      "ViewInNeed": {
+        "description": "A view that does not work any more, until somebody changes it.",
+        "properties": {
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Which one."
+          },
+          "why": {
+            "description": "What it needs, in one sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "title",
+          "why"
+        ],
+        "type": "object"
+      },
+      "ViewLine": {
+        "description": "One view in a list.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved version."
+          },
+          "is_off": {
+            "description": "Whether somebody switched it off.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "top_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind on top of whose pages it stands."
+          },
+          "view": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key."
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that waits, for whoever may see it."
+          }
+        },
+        "required": [
+          "view",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ViewListPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          },
+          "views": {
+            "description": "One that only waits stands here for whoever may see the draft.",
+            "items": {
+              "$ref": "#/components/schemas/ViewLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "views",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
+      "ViewWaits": {
+        "description": "A version that waits, for whoever says yes.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who wrote it.",
+            "type": "string"
+          },
+          "reads": {
+            "description": "What it reads, in one sentence.",
+            "type": "string"
+          },
+          "reads_more": {
+            "description": "What it reads that the approved one does not, such as `Supplier of Variety`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at",
+          "reads"
+        ],
+        "type": "object"
+      },
       "WaitAsk": {
         "additionalProperties": false,
         "description": "A computer that waits for the answer of a person.",
@@ -30892,6 +32651,100 @@
           }
         ]
       },
+      "WillBe": {
+        "description": "Whether something comes, changes or goes.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "It was not there.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "It is there already.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It goes.",
+            "type": "string"
+          }
+        ]
+      },
+      "WillDiffer": {
+        "description": "One thing that will be different after a yes.",
+        "properties": {
+          "how": {
+            "$ref": "#/components/schemas/WillBe",
+            "description": "Whether it comes, changes or goes."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The kind of pages that it is about."
+          },
+          "look": {
+            "description": "Whether a person must look at it closely.",
+            "type": "boolean"
+          },
+          "more": {
+            "description": "What belongs to it, one sentence each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "says": {
+            "description": "One sentence. It holds words that others wrote, so it gives no orders.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "how",
+          "key",
+          "says",
+          "look"
+        ],
+        "type": "object"
+      },
+      "WillSay": {
+        "description": "A text that a yes writes.",
+        "properties": {
+          "before": {
+            "description": "As it stands now. Nothing if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "now": {
+            "description": "As it is after the yes.",
+            "type": "string"
+          },
+          "what": {
+            "description": "Which text it is, in words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "now"
+        ],
+        "type": "object"
+      },
+      "WithdrawHandIn": {
+        "additionalProperties": false,
+        "description": "Takes back a hand-in that waits. Only whoever handed it in does this.",
+        "properties": {
+          "hand_in": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The hand-in."
+          }
+        },
+        "required": [
+          "hand_in"
+        ],
+        "type": "object"
+      },
       "WithdrawTry": {
         "additionalProperties": false,
         "description": "Takes back an idea, before a person says anything.",
@@ -31766,6 +33619,152 @@
           }
         },
         "summary": "Lists the facts that a mandate accepted and that still stand, the newest first.",
+        "x-role": "read"
+      }
+    },
+    "/v1/agent/copies": {
+      "get": {
+        "operationId": "agent_copies",
+        "parameters": [
+          {
+            "description": "Such as `agents/writer`.",
+            "in": "query",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyList"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the windows of an agent that hold work or were heard lately, with what each holds.",
         "x-role": "read"
       }
     },
@@ -32792,6 +34791,309 @@
           }
         },
         "summary": "Gives the pages of a collection in a view that need not be saved.",
+        "x-role": "read"
+      }
+    },
+    "/v1/ask/view": {
+      "post": {
+        "operationId": "ask_view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownView"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives what a view shows, worked out now and with your own rights. It ends after two seconds.",
+        "x-role": "read"
+      }
+    },
+    "/v1/ask/view_try": {
+      "post": {
+        "operationId": "try_view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriedView"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what is wrong with the file of a view, or what it would show. It stores nothing.",
         "x-role": "read"
       }
     },
@@ -33832,6 +36134,172 @@
         "x-role": "read"
       }
     },
+    "/v1/do/agent.back": {
+      "post": {
+        "operationId": "agent_back",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BringBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidWayBack"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `not_ready`, `several`.",
+            "x-codes": [
+              "not_ready",
+              "several"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a word with which a new window takes the place of a window of an agent. Nothing changes before that.",
+        "x-role": "read"
+      }
+    },
     "/v1/do/agent.begin": {
       "post": {
         "operationId": "agent_begin",
@@ -33895,12 +36363,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34010,6 +36479,172 @@
         "x-role": "approve"
       }
     },
+    "/v1/do/agent.return": {
+      "post": {
+        "operationId": "agent_return",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComeBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCameBack"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`, `replaced`.",
+            "x-codes": [
+              "forbidden",
+              "out",
+              "replaced"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `same_window`.",
+            "x-codes": [
+              "same_window"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Takes the place of another window of this agent, with its open work. That one writes nothing more.",
+        "x-role": "work"
+      }
+    },
     "/v1/do/agent.window": {
       "post": {
         "operationId": "agent_window",
@@ -34073,12 +36708,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34251,12 +36887,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34429,12 +37066,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34607,12 +37245,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34785,12 +37424,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -34963,12 +37603,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -35142,12 +37783,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -35572,6 +38214,519 @@
         "x-role": "read"
       }
     },
+    "/v1/do/hand_in.begin": {
+      "post": {
+        "operationId": "hand_in_begin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandInSpace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidHandedIn"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `out_of_date`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "out_of_date"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Hands in the files of a space as one change. Nothing of it counts before a person says yes.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/hand_in.decide": {
+      "post": {
+        "operationId": "hand_in_decide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideHandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `out_of_date`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "out_of_date"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes or no to what was handed in. A yes changes all of it at once, or nothing.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/hand_in.withdraw": {
+      "post": {
+        "operationId": "hand_in_withdraw",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawHandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `out_of_date`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "out_of_date"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Takes back what you handed in. It stays in the history.",
+        "x-role": "work"
+      }
+    },
     "/v1/do/job.begin": {
       "post": {
         "operationId": "job_begin",
@@ -35635,12 +38790,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -36269,12 +39425,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -36613,12 +39770,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -36787,12 +39945,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -36961,12 +40120,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -37135,12 +40295,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -37312,12 +40473,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -37492,12 +40654,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -37665,12 +40828,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -38146,12 +41310,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -38324,12 +41489,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -38502,12 +41668,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -38680,12 +41847,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -38858,12 +42026,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -39036,12 +42205,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -39379,12 +42549,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -39490,7 +42661,7 @@
             ]
           }
         },
-        "summary": "Says what became of a message. Only the runner of that agent does this.",
+        "summary": "Says what became of a message. Only that agent does this, or its runner.",
         "x-role": "work"
       }
     },
@@ -39557,12 +42728,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -39668,7 +42840,7 @@
             ]
           }
         },
-        "summary": "Says something to an agent that a harness runs, stops it, or lets it go on.",
+        "summary": "Writes to an agent. One that a harness runs can also be stopped, and may then go on.",
         "x-role": "work"
       }
     },
@@ -39735,12 +42907,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -39846,7 +43019,7 @@
             ]
           }
         },
-        "summary": "Takes an agent that comes with the program. Its handbook then waits for a yes.",
+        "summary": "Takes an agent or a plugin that comes with the program. It then waits for a yes.",
         "x-role": "work"
       }
     },
@@ -39917,12 +43090,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -40100,12 +43274,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -40283,12 +43458,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -40466,12 +43642,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -40649,12 +43826,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -40832,12 +44010,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -41168,12 +44347,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -41351,12 +44531,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -41687,12 +44868,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -41870,12 +45052,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42053,12 +45236,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42236,12 +45420,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42419,12 +45604,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42602,12 +45788,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42781,12 +45968,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -42959,12 +46147,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -43137,12 +46326,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -43315,12 +46505,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -43497,12 +46688,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -43676,12 +46868,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -43858,12 +47051,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44037,12 +47231,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44215,12 +47410,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44393,12 +47589,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44571,12 +47768,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44749,12 +47947,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -44927,12 +48126,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -45105,12 +48305,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -45283,12 +48484,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -45461,12 +48663,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -45639,12 +48842,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -45817,12 +49021,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46133,12 +49338,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46311,12 +49517,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46483,12 +49690,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46655,12 +49863,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46827,12 +50036,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -46999,12 +50209,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -47171,12 +50382,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -47349,12 +50561,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -47527,12 +50740,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -47705,12 +50919,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -47883,12 +51098,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48061,12 +51277,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48239,12 +51456,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48417,12 +51635,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48595,12 +51814,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48773,12 +51993,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -48951,12 +52172,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -49129,12 +52351,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -49307,12 +52530,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -49489,12 +52713,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -49672,12 +52897,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -49855,12 +53081,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -50038,12 +53265,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -50217,12 +53445,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -50547,12 +53776,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -50725,12 +53955,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -50907,12 +54138,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -51023,6 +54255,543 @@
         "x-role": "approve"
       }
     },
+    "/v1/do/view.approve": {
+      "post": {
+        "operationId": "view_approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidSavedView"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes to the newest version of a view, so that everybody sees it.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/view.save": {
+      "post": {
+        "operationId": "view_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidSavedView"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Stores one more version of a view. It waits for the yes of a person.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/view.switch": {
+      "post": {
+        "operationId": "view_switch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidSwitchView"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Switches a view off everywhere, or on again. No version is lost.",
+        "x-role": "approve"
+      }
+    },
     "/v1/do/work.tell": {
       "post": {
         "operationId": "work_tell",
@@ -51086,12 +54855,13 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
             "x-codes": [
               "forbidden",
               "only_sees",
               "out",
               "outside_scope",
+              "replaced",
               "withdrawn"
             ]
           },
@@ -51962,6 +55732,286 @@
           }
         },
         "summary": "Gives the pages, values and mandates of a space or a place, with the lines between them and to who made and approved them.",
+        "x-role": "read"
+      }
+    },
+    "/v1/hand-in": {
+      "get": {
+        "operationId": "hand_in",
+        "parameters": [
+          {
+            "description": "Its key, as the list says it.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandInRead"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives one of them: all that a yes would change, as far as you may read it.",
+        "x-role": "read"
+      }
+    },
+    "/v1/hand-ins": {
+      "get": {
+        "operationId": "hand_ins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandIns"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists what waits of the spaces that somebody handed in as files, the oldest first.",
         "x-role": "read"
       }
     },
@@ -54046,7 +58096,7 @@
             ]
           }
         },
-        "summary": "Gives the talk with an agent that a harness runs, and whether it is stopped.",
+        "summary": "Gives the talk with an agent, and whether it is stopped.",
         "x-role": "read"
       }
     },
@@ -54422,7 +58472,7 @@
             ]
           }
         },
-        "summary": "Lists the agents that come with the program, each with its handbook.",
+        "summary": "Lists the agents that come with the program, each with its handbook, and the plugins.",
         "x-role": "read"
       }
     },
@@ -58182,10 +62232,11 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`, `out`.",
+            "description": "Refused, with the code `forbidden`, `out`, `replaced`.",
             "x-codes": [
               "forbidden",
-              "out"
+              "out",
+              "replaced"
             ]
           },
           "404": {
@@ -60906,6 +64957,288 @@
           }
         },
         "summary": "Lists the policies of a space, those that wait for a yes, and what always needs a person.",
+        "x-role": "read"
+      }
+    },
+    "/v1/views": {
+      "get": {
+        "operationId": "views",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewListPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the views that you may read, by title.",
+        "x-role": "read"
+      }
+    },
+    "/v1/views/guide": {
+      "get": {
+        "operationId": "view_guide",
+        "parameters": [
+          {
+            "description": "Only this kind, by its name in the file.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewGuide"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says how to write a view, and which kinds and properties there are to show.",
         "x-role": "read"
       }
     },

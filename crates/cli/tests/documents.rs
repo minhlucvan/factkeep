@@ -71,6 +71,14 @@ cd ..
         "it needs Claude Code and an account.",
     ),
     ("cargo install --path crates/cli --locked\n", "it builds the program that this test already has"),
+    (
+        "cargo build --release --locked --package factkeep\n",
+        "it builds the desktop app, which needs the Tauri packages on a Mac",
+    ),
+    (
+        "desktop/pack.sh target/release/factkeep\n",
+        "it packs the desktop app, which needs the Tauri packages on a Mac",
+    ),
     ("pnpm install\n", "it downloads tools for work on this repository"),
     ("cargo xtask verify\n", "it runs this test"),
     ("factkeep review --by Mai\n", "it needs a terminal and goes on until it is stopped: see review.rs"),

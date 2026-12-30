@@ -1,6 +1,6 @@
 # map
 
-What is in the space or in one place of it, and which rules hold there.
+What is in a space or one place, and which rules hold there.
 
 Use it first in a space that you do not know, before you search.
 

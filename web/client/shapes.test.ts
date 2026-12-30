@@ -1332,16 +1332,16 @@ const samples = /* samples */ {
     { "instance": "old", "heard_at": "2026-01-05T09:00:00Z", "owner": "people/ana", "computer": "desk", "nameless": false, "holds": [{ "instance": "old", "task": "sys/tasks/a/report", "title": "Report", "until": "2026-01-05T09:30:00Z" }], "may_replace": true }
   ] },
   "way_back": {
-    "word": "abcdefghjkmn", "text": "Join the space", "until": "2026-01-05T09:10:00Z",
+    "commit": 1, "word": "abcdefghjkmn", "text": "Join the space", "until": "2026-01-05T09:10:00Z",
     "copy": { "instance": "old", "heard_at": "2026-01-05T09:00:00Z", "owner": "people/ana", "computer": "desk", "nameless": false, "holds": [{ "instance": "old", "task": "sys/tasks/a/report", "title": "Report", "until": "2026-01-05T09:30:00Z" }], "may_replace": true }
   },
   "file_opened": {
     "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {},
-    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }] }
+    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }, { "type": "paragraph", "content": [{ "type": "text", "text": "Writes short texts." }] }] }
   },
   "file_saved": {
     "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {}, "written": false, "joined": false,
-    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }] }
+    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }, { "type": "paragraph", "content": [{ "type": "text", "text": "Writes short texts." }] }] }
   },
   "harness_agents": {
     "bundle": "plugins/box",

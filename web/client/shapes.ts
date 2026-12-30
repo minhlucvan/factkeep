@@ -333,7 +333,7 @@ export type AgentCopy = { instance: string; heard_at: string | null; owner?: str
 /** `GET /v1/agent/copies`. */
 export type AgentCopies = { copies: AgentCopy[] };
 /** `POST /v1/do/agent.back`: what a person pastes into the window that takes the place of a copy. */
-export type WayBack = { word: string; text: string; until: string; copy: AgentCopy };
+export type WayBack = { commit: Commit; word: string; text: string; until: string; copy: AgentCopy };
 /** `GET /v1/offers`: the agents and the plugins that come with the program. */
 export type Offered = { offers: { name: string; about: string; handbook: string; writes: boolean }[]; plugins: { key: string; title: string; about: string; files: string[] }[] };
 /** `GET /v1/tool-answer`: how far a question to a plugin is, and its answer in Markdown. */

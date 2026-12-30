@@ -11,7 +11,7 @@ const drawn = (one: React.ReactNode) =>
   renderToStaticMarkup(<GoingContext value={going}>{one}</GoingContext>)
     .replaceAll(/<[^>]+>/g, " ")
     .replaceAll(/\s+/g, " ");
-const way: WayBack = { word: "7f3a", text: "Join the space “Tea” as writer.", until: new Date(Date.now() + 600_000).toISOString(), copy: copy() };
+const way: WayBack = { commit: 1, word: "7f3a", text: "Join the space “Tea” as writer.", until: new Date(Date.now() + 600_000).toISOString(), copy: copy() };
 
 // Scenario: agent-return: Half of the work
 test("the line comes with what goes along, and with what can still be in the old window", () => {

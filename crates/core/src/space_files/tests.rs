@@ -1160,7 +1160,7 @@ fn a_new_kind_says_what_its_pages_have() {
     assert_eq!(
         all[0].more,
         [
-            "Supplier: it is a link to a page, and it leads to pages of the kind Batch.",
+            "Supplier: it is a link to a page, and it leads to pages of the kind Batch (types/batch).",
             "Amount: it is a number, its unit is g, and every page needs it.",
             "Status: it is one of a few that say how far something is, and one can choose Open and Came.",
         ]
@@ -1168,7 +1168,7 @@ fn a_new_kind_says_what_its_pages_have() {
     assert_eq!((all[1].how, all[1].look), (Differs::New, true));
     assert_eq!(
         all[1].says,
-        "A new rule of Order: “Say when it came”. What it does: When Status becomes Came: tell Ana “It is here”."
+        "A new rule of Order: “Say when it came”. What it does: When Status becomes Came: tell Ana (people/ana) “It is here”."
     );
 }
 
@@ -1230,7 +1230,7 @@ fn a_change_behind_many_letters_is_told_too() {
     let named = |all| BTreeMap::from([(at.clone(), NamedKind { called: "Variety", all })]);
     let all = kind_differences(&named(&before[&at]), &named(&after[&at]), ToString::to_string);
     assert_eq!(all.len(), 1);
-    assert!(all[0].look && all[0].says.contains("too long"), "{all:?}");
+    assert!(all[0].look && all[0].says.contains("one") && all[0].says.contains("two"), "{all:?}");
 }
 
 /// No line of another can come in by a name, and nothing turns round what a person reads.

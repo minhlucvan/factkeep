@@ -107,12 +107,16 @@ fn two_changes_of_one_file_are_joined_or_both_are_shown() {
     let doc = saved["doc"].to_string();
     assert!(doc.contains("At the end.") && doc.contains("Near the start."), "{doc}");
 
-    let mut other = same(&opened);
-    other.push(paragraph("Another end."));
-    let refused = scribe.save(HANDBOOK, 1, &json!(other));
+    // Two changes of one part: the slower one chooses.
+    let mut first = same(&opened);
+    first[1] = paragraph("The role, as I write it.");
+    scribe.save(HANDBOOK, 1, &json!(first)).is(200);
+    let mut second = same(&opened);
+    second[1] = paragraph("The role, as another writes it.");
+    let refused = scribe.save(HANDBOOK, 1, &json!(second));
     refused.refused(409, "both");
-    assert_eq!(refused.json()["newest"], 3);
-    assert_eq!(scribe.open(HANDBOOK).is(200).json()["newest"], 3, "nothing was saved");
+    assert_eq!(refused.json()["newest"], 4);
+    assert_eq!(scribe.open(HANDBOOK).is(200).json()["newest"], 4, "nothing was saved");
 }
 
 /// Scenario: agents-as-pages: What an agent may do
@@ -158,7 +162,7 @@ fn an_agent_gets_no_yes_by_writing_in_its_handbook() {
 fn an_agent_of_another_space_is_not_there() {
     let folder = Folder::new();
     let (here, there) =
-        (folder.key("acme", "people/ana", "manage").1, folder.key("shop", "people/ben", "manage").1);
+        (folder.key("acme", "people/ana", "manage").1, folder.key("beta", "people/ben", "manage").1);
     let server = folder.serve();
     act(&server, &here, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
     let open =
@@ -178,7 +182,7 @@ fn an_agent_of_another_space_is_not_there() {
 fn another_space_neither_reads_nor_answers_a_message() {
     let folder = Folder::new();
     let (here, there) =
-        (folder.key("acme", "people/ana", "manage").1, folder.key("shop", "agents/scribe", "work").1);
+        (folder.key("acme", "people/ana", "manage").1, folder.key("beta", "agents/scribe", "work").1);
     let server = folder.serve();
     act(&server, &here, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
     let yes = json!({"key": "agents/scribe", "saw": 1, "act": "approve"});

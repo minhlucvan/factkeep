@@ -1165,6 +1165,7 @@ The message can change between releases. The code does not. `current` is there w
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
 | `does_not_fit` | A value is not what the kind of the page allows. Nothing was written | Correct each value in `values`, as `fits` says |
 | `moved` | The fact stands at another key now | Use the key in the message |
+| `replaced` | A person brought this agent back in another window, so this copy writes nothing more | Keep your files, tell your person, and stop |
 | `out_of_date` | The space, or what was handed in, is not as it was read. Nothing was written | Look at it again. If the space changed, get it again and hand in the folder once more |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
