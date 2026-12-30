@@ -303,6 +303,106 @@ fn work_is_given_in_ones_own_words() {
     tab.ends_clean();
 }
 
+/// Scenario: task-plans: The yes
+/// Scenario: task-plans: An agent throws the plan away
+/// Whether it may go is asked alone. After a no, the plan waits for its yes as before, and that yes makes the tasks.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_plan_is_started_on_its_page() {
+    let (mut tab, address) = a_shop();
+    let key = |name: &str| tab.door.folder().key(&address, name, "work").1;
+    let (planner, checker) = (key("agents/planner"), key("agents/checker"));
+    let ask = json!({"text": "@planner Make one page of our opening hours.", "plan": true});
+    let job = tab.post("/v1/do/job.begin", &ask);
+    let plan =
+        "1. **Write the page.** It has the hours of each day.\n2. **Hang it up.** Ana puts it on the door.\n";
+    tool(&tab, &planner, |held| json!({"held": held, "do": "plan", "text": plan}));
+    let task = job["task"].as_str().unwrap().replace('/', "%2F");
+    let shown = |tab: &Tab| tab.get(&format!("/v1/job?task={task}"));
+    let at = shown(&tab)["plan"]["page"]["key"].as_str().unwrap().to_owned();
+    let (yes, no) = (press("Approve and start"), press("No, it stays"));
+    tab.go(&format!("/pages/{at}"), &format!("{yes} && !{yes}.disabled"));
+    tab.run(&format!("{yes}.click()"));
+    tab.until(&format!("!{yes}"));
+    assert_eq!(shown(&tab)["tasks"].as_array().unwrap().len(), 2);
+
+    tab.go(&format!("/pages/{at}"), "document.querySelector('[aria-label=\"The plan\"]')");
+
+    // A person wants it different, and while the new plan waits, another agent wants all of it gone.
+    let saw = shown(&tab)["plan"]["page"]["version"].clone();
+    tab.post("/v1/do/plan.change", &json!({"task": job["task"], "saw": saw, "text": "Tom hangs it up."}));
+    let other = plan.replace("Ana puts", "Tom puts");
+    {
+        let server = tab.door.server();
+        let server = server.as_ref().unwrap();
+        let held = server.tool(&planner, "claim", &json!({"task": job["task"]})).unwrap()["held"].clone();
+        let give = json!({"held": held, "do": "plan", "text": other, "on": format!("{at}@{saw}")});
+        server.tool(&planner, "hold", &give).unwrap();
+    }
+    let read = press("I read it");
+    tab.until(&read);
+    tab.run(&format!("{read}.click()"));
+    tab.until(&format!("{yes} && !{yes}.disabled"));
+    let saw = shown(&tab)["plan"]["page"]["version"].clone();
+    tab.post_as(&checker, "/v1/do/page.trash", &json!({"key": at, "saw": saw}));
+    tab.until(&format!("{no} && !{yes}"));
+    tab.run(&format!("{no}.click()"));
+    // The page has a new version with the same words, and says so.
+    tab.until(&format!("{read} && !{no}"));
+    tab.run(&format!("{read}.click()"));
+    tab.until(&format!("{yes} && !{yes}.disabled && !{no}"));
+    tab.run(&format!("{yes}.click()"));
+    tab.until(&format!("!{yes}"));
+    assert_eq!(shown(&tab)["plan"]["approved"]["by"], "people/ana");
+    tab.ends_clean();
+}
+
+/// Scenario: work-pages: Ana answers
+/// Scenario: work-pages: One is not true
+/// An agent asks on the page of the work, a person answers there, and beside the box stands what the agent saw.
+#[test]
+#[ignore = "it needs a browser"]
+fn an_agent_asks_and_says_what_it_saw_on_the_page() {
+    let (mut tab, address) = a_shop();
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let text = "Write to the customers.\n\n- [ ] It fits on one page\n";
+    let job = tab.post("/v1/do/job.begin", &json!({"title": "A letter", "text": text, "writing": true}));
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    tab.post("/v1/do/task.give", &give);
+    let asks = json!([{"text": "Who signs it?", "answers": ["Ana", "The shop"]}]);
+    tool(&tab, &writer, |held| json!({"held": held, "do": "ask", "questions": asks}));
+
+    let choice = "document.querySelector('.answering input[value=\"The shop\"]')";
+    tab.go(&format!("/pages/{}", job["page"]["key"].as_str().unwrap()), choice);
+    tab.run(&format!("{choice}.click()"));
+    tab.run(&format!("{}.click()", press("Send answer")));
+    tab.until("!document.querySelector('.answering')");
+    let claimed = tab.door.server().as_ref().unwrap().tool(&writer, "claim", &json!({})).unwrap();
+    assert!(claimed["goal"].as_str().unwrap().contains("The shop"), "{claimed}");
+
+    let letter = json!({"key": "shop/letter", "title": "Letter", "markdown": "Dear customers"});
+    let seen = json!([{"box": "It fits on one page", "is": false, "saw": "Two pages"}]);
+    let push = json!({"held": claimed["held"], "done": true, "note": "It is long", "seen": seen, "documents": [letter]});
+    tab.door.server().as_ref().unwrap().tool(&writer, "push", &push).unwrap();
+    tab.until("document.querySelector('#doc .seen.bad')?.textContent.includes('Two pages')");
+    tab.ends_clean();
+}
+
+/// The button with these words.
+fn press(words: &str) -> String {
+    format!(
+        "[...document.querySelectorAll('#main button')].find((it) => it.textContent.trim() === '{words}')"
+    )
+}
+
+/// Takes the next task as this agent, and calls `hold` with what is made of it.
+fn tool(tab: &Tab, key: &str, hold: impl FnOnce(&Value) -> Value) {
+    let server = tab.door.server();
+    let server = server.as_ref().unwrap();
+    let claimed = server.tool(key, "claim", &json!({})).unwrap();
+    server.tool(key, "hold", &hold(&claimed["held"])).unwrap();
+}
+
 /// Scenario: tasks-for-people: The own page of a task ends it
 #[test]
 #[ignore = "it needs a browser"]

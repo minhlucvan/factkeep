@@ -220,6 +220,8 @@ impl<S: Store> Team<S> {
             if task.writing {
                 task.goal.clone_from(&text);
             }
+            // What an agent makes of it waits for a yes. What a person does themself needs none.
+            task.needs_yes |= !task.agent.as_ref().is_some_and(|name| name.as_str().starts_with("people/"));
             if wants_plan {
                 task.plan.get_or_insert_with(Plan::default).first = true;
             }

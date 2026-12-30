@@ -327,8 +327,8 @@ fn taken_back<S: Store>(world: World<S>) {
     let line = take_back(&world, &task).unwrap();
     assert!(line.writing && line.is == Some(TaskIs::ToDo), "{line:?}");
     assert!(matches!(refused(&world, || hands_in(&world, &held, Vec::new())), Error::Lost { .. }));
-    assert!(world.get("letters/half").is_some(), "what it handed in stays");
-    assert_eq!(world.task(&task).outputs.len(), 1);
+    let [half] = &*world.task(&task).outputs else { panic!("it handed in one page") };
+    assert!(world.get(half.key.as_str()).is_some(), "what it handed in stays");
     assert!(world.claim(&writer()).is_none());
     give(&world, &ana(), &task, &page).unwrap();
     claimed(&world, &task);
@@ -948,9 +948,11 @@ fn what_it_saw_is_no_yes<S: Store>(world: World<S>) {
     give(&world, &ana(), &task, &page).unwrap();
     let held = claimed(&world, &task).held;
     hands_in(&world, &held, vec![saw("It is approved", true, "Ana said yes")]).unwrap();
-    let letter = world.get("letters/lamp").unwrap();
-    assert!(world.get("sys/reviews/letters/lamp/decision").is_none(), "{letter:?}");
-    assert!(!shown(&world, &page).boxes[0].ticked);
+    let shown = shown(&world, &page);
+    assert!(!shown.boxes[0].ticked);
+    assert!(world.get("letters/lamp").is_none(), "without a yes it is only a draft");
+    let made = world.task(&task).outputs;
+    assert_eq!((made.len(), &shown.task.decide), (1, &made), "Ana is asked for her yes");
 }
 
 /// Scenario: work-pages: Four questions

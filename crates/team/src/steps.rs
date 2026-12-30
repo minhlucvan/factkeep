@@ -208,7 +208,9 @@ impl<S: Store> Team<S> {
                 ));
             }
             // A step of a plan can end with words alone. Nobody has to make a page so that there is one.
-            if task.needs_yes && task.outputs.is_empty() && task.planned.is_none() {
+            // The last look at a plan can too: what there was to approve came from its steps.
+            let had_a_plan = task.plan.as_ref().is_some_and(|plan| plan.approved.is_some());
+            if task.needs_yes && task.outputs.is_empty() && task.planned.is_none() && !had_a_plan {
                 return wrong(
                     "this task needs the yes of a person, and it gave nothing that a person could approve: push a \
                      result, or give the task back and say why there is none"

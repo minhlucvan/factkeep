@@ -178,15 +178,13 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     tab.until("document.activeElement.matches('[role=menuitem]')");
     has(&tab.browser.heard(), "menuitem \"Give work To writer\"");
     tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.ariaLabel === 'What you want'");
-    tab.browser.press(&["Escape"]);
-    tab.until("!document.querySelector('[role=dialog]') && document.activeElement.ariaLabel === 'More'");
+    let begun = "document.querySelector('[aria-label=Work] [aria-label=\"Who: writer\"]')";
+    tab.until(begun);
+    tab.go("/agents/writer", &there("writer"));
     tab.tab_to("Give it work");
     tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.ariaLabel === 'What you want'");
-    tab.browser.press(&["Escape"]);
-    tab.until("!document.querySelector('[role=dialog]')");
-    assert_eq!(tab.here(), "Give it work");
+    tab.until(begun);
+    tab.go("/agents/writer", &there("writer"));
 
     // Its page has its last acts, and all of them are in the journal.
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
