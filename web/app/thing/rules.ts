@@ -125,9 +125,9 @@ const OTHER = ["stays for another reason, such as a file that cannot be read", "
 /** Why the program holds so many files back, for one and for more. */
 export const heldSays = ({ why, count }: { why: string; count: number }): string => sentence(`${count.toLocaleString("en-GB")} ${((Object.hasOwn(HELD, why) && HELD[why]) || OTHER)[count === 1 ? 0 : 1]}`);
 
-/** What is told below a file. Once the change has its mark in the file, nobody has to hear that it cannot have one. If more
- * than the bytes differs, the warning stays. */
-export const besideFile = (review: Reviewed, isMarked: boolean): Reviewed => (isMarked && review.file?.only_bytes ? { ...review, not_compared: null } : review);
+/** What is told below a file. Once all that changed is told in the file, nobody has to hear that it cannot be marked. If
+ * more than the bytes differs, the warning stays. */
+export const besideFile = (review: Reviewed, isTold: boolean): Reviewed => (isTold && review.file?.only_bytes ? { ...review, not_compared: null } : review);
 
 /** The title stands above the text already. A first heading that says only the same is left out, and one with more in it, like
  * a link, stays. */

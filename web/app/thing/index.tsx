@@ -142,7 +142,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
   const { value: before, why: whyNotBefore } = useAnswer<unknown>((isRule || isTip) && since !== null ? allOf(key, since) : null);
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
-  const [isMarked, setMarked] = useState(false);
+  const [isTold, setTold] = useState(false);
   const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
@@ -175,8 +175,8 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
-        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} onMarked={() => setMarked(true)} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
-        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isMarked)} isWhole />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} onTold={() => setTold(true)} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
       </>
     );
   return (
@@ -239,7 +239,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, aim, on
       {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
         <>
           <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} kind={kindOf(path)} size={value.size} />
-          <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} onRead={() => onRead(path)} />
+          <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} isOther={value.change === "changed"} onRead={() => onRead(path)} />
         </>
       ) : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
     </details>

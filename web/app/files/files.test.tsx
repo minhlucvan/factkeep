@@ -5,7 +5,7 @@ import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.
 import { Refusal } from "../../client/wire.ts";
 import { columnName, linesOf, nextChanged, step, whatOf } from "./grid.ts";
 import { Grid, Simple } from "./shown.tsx";
-import { changedIn, isChangeMarked, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
+import { changedIn, isAllTold, isOpening, noWords, notShown, piecesOf, whatChanged, whyUnopened } from "./says.ts";
 
 const cell = (at: string, row: number, column: number, more: Partial<LookedCell> = {}): LookedCell => ({ at, row, column, shows: at, ...more });
 const words = (at: string, shows: string, more: Partial<LookedParagraph> = {}): LookedParagraph => ({ at, area: "body", shows, ...more });
@@ -76,14 +76,41 @@ test("a text shows its headings, words and tables in order", () => {
   expect(html.indexOf("</table>")).toBeLessThan(html.indexOf("Done."));
 });
 
-test("a change counts as marked only where a mark stands", () => {
-  const sheets = [{ name: "May", cells: 2, changed: 1 }];
-  expect(isChangeMarked(look({ sheets }), 1)).toBe(true);
-  expect(isChangeMarked(look({ sheets }), undefined)).toBe(false);
-  // Such as another chart, a file that nobody can open, or an older one that nobody can read.
-  expect(isChangeMarked(look({ sheets: [{ name: "May", cells: 2 }] }), 1)).toBe(false);
-  expect(isChangeMarked(look({ sheets, not_compared: "old_unopened" }), 1)).toBe(false);
-  expect(isChangeMarked(look({ sheets, unopened: { why: "damaged", says: "" } }), 1)).toBe(false);
+const may = (changed: number, more: Partial<FileLook> = {}) => look({ sheets: [{ name: "May", cells: 2, ...(changed && { changed }) }], ...more });
+
+test("one line says what changed, also in what nobody sees here", () => {
+  expect(whatChanged(may(1, { unseen_changes: [] }), 1, true)).toBe("1 change since version 1.");
+  expect(whatChanged(may(2, { unseen_changes: [{ what: "chart", change: "gone", count: 1 }, { what: "formatting", change: "changed" }] }), 1, true)).toBe("2 changes since version 1. Also different, but not shown here: 1 chart is gone, formatting changed.");
+  expect(whatChanged(may(0, { unseen_changes: [{ what: "chart", change: "new", count: 1 }] }), 1, true)).toBe("Different from version 1, but not shown here: 1 chart is new.");
+  expect(whatChanged(may(0, { unseen_changes: [] }), 1, true)).toBe("Saved again, without a change that you can see.");
+  // Only the title of its page is another one, so nobody saved the file again.
+  expect(whatChanged(may(0, { unseen_changes: [] }), 1, false)).toBe("No change since version 1.");
+  // More of a long text is still to come.
+  expect(whatChanged(look({ unseen_changes: [], next: 5000 }), 1, true)).toBe("No change so far since version 1.");
+  for (const none of [undefined, null]) expect(whatChanged(may(1), none, true)).toBeUndefined();
+  expect(whatChanged(may(1, { not_compared: "new" }), 1, true)).toBeUndefined();
+});
+
+test("what can do harm or was hidden comes first, and what nobody knows has a name too", () => {
+  const said = (...unseen_changes: NonNullable<FileLook["unseen_changes"]>) => whatChanged(may(0, { unseen_changes }), 1, true)?.replace(/^.*: /, "");
+  expect(said({ what: "formatting", change: "changed" }, { what: "other", change: "changed" }, { what: "hidden", change: "new" }, { what: "link_outside", change: "changed" }, { what: "picture", change: "new", count: 2 }, { what: "macro", change: "new" })).toBe("some macros are new, some links that lead out changed, something is hidden now, formatting changed, 2 pictures, sounds or films are new, something else in the file.");
+  expect(said({ what: "hidden", change: "gone" }, { what: "hidden", change: "changed" })).toBe("something is no longer hidden, what is hidden changed.");
+  expect(said({ what: "chart", change: "changed", count: 1 }, { what: "tracked_change", change: "gone" }, { what: "comment", change: "new" })).toBe("1 chart changed, some tracked changes are gone, some comments are new.");
+  // A server that is newer than this page can name a kind that it does not know. Nobody has to hear that twice.
+  expect(said({ what: "hologram" as "chart", change: "new", count: 3 }, { what: "constructor" as "chart", change: "new" }, { what: "other", change: "gone" })).toBe("something else in the file.");
+  expect(said({ what: "macro", change: "moved" as "new" })).toBe("some macros changed.");
+  // Without a number it can be one of several, and nobody may think that none is left.
+  expect(said({ what: "macro", change: "gone" })).toBe("some macros are gone.");
+});
+
+test("the warning goes only if all that changed is told", () => {
+  for (const file of [may(1, { unseen_changes: [] }), may(0, { unseen_changes: [{ what: "chart", change: "new", count: 1 }] }), may(0, { unseen_changes: [] })]) expect(isAllTold(file, 1)).toBe(true);
+  // Without the list nobody compared what is not shown, whatever has a mark.
+  expect(isAllTold(may(1), 1)).toBe(false);
+  expect(isAllTold(look({ unseen_changes: [], next: 5000 }), 1)).toBe(false);
+  expect(isAllTold(may(1, { unseen_changes: [], not_compared: "old_unopened" }), 1)).toBe(false);
+  expect(isAllTold(may(1, { unseen_changes: [], unopened: { why: "damaged", says: "" } }), 1)).toBe(false);
+  expect(isAllTold(may(1, { unseen_changes: [] }), undefined)).toBe(false);
 });
 
 test("a search leads to one cell or one paragraph", () => {
@@ -107,20 +134,6 @@ test("a slide without words is one too, and a slide that is gone is not left out
   for (const said of ["Slide 1", "Slide 2", "Slide 3, gone", "Ask Ben"]) expect(html).toContain(said);
   // While more is to come, nobody says that a slide has no words.
   expect(renderToStaticMarkup(<Simple slides={slides} paragraphs={all.slice(0, 1)} isPart />)).not.toContain("Slide 2");
-});
-
-/// Scenario: file-views: A chart and a comment
-test("beside another version, what is not shown may have changed too, and a person hears it", () => {
-  const chart = { not_shown: [{ what: "chart" as const, count: 1 }] };
-  expect(notShown(look(chart), 1)).toBe("Not shown here: 1 chart. It may have changed too.");
-  expect(notShown(look({ not_shown: [{ what: "chart", count: 2 }] }), 1)).toBe("Not shown here: 2 charts. They may have changed too.");
-  expect(notShown(look({ not_shown: [...chart.not_shown, { what: "macro" }] }), 1)).toBe("Not shown here: 1 chart and macros. They may have changed too.");
-  expect(notShown(look({ not_shown: [{ what: "no_result", count: 1 }] }), 1)).toBe("Not shown here: the result of 1 formula. It may have changed too.");
-  expect(notShown(look({ not_shown: [{ what: "other", parts: ["a.xml"] }] }), 1)).toBe("Not shown here: other parts (a.xml). They may have changed too.");
-  // Nothing was compared, and that is said beside it.
-  for (const not_compared of ["new", "old_unopened", "other_kind"] as const) expect(notShown(look({ ...chart, not_compared }), 1)).toBe("Not shown here: 1 chart.");
-  expect(notShown(look(chart), null)).toBe("Not shown here: 1 chart.");
-  expect(notShown(look({}), 1)).toBeUndefined();
 });
 
 /// Scenario: file-views: A chart and a comment
