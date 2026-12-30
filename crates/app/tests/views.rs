@@ -484,7 +484,10 @@ fn over_time_no_number_of_hidden_versions_changes_anything() {
     let kind = |versions: usize| {
         let world = hidden_world(false);
         for version in 1..=versions as u64 {
-            let says = beside(&json!({"format": 3, "properties": []}));
+            // The same words again would be no new version.
+            let one =
+                json!({"id": "p", "name": format!("Part {version}"), "field": "part", "type": "number"});
+            let says = beside(&json!({"format": 3, "properties": [one]}));
             world.on("01-02").set("types/variety/collection.views", version, says);
         }
         world.on("04-10");

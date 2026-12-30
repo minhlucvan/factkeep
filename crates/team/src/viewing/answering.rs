@@ -165,6 +165,7 @@ impl<S: Store> Team<S> {
     /// first by its key.
     pub async fn view_on_top(&self, who: &Who, kind: &Key) -> Result<Option<Key>, Error> {
         self.may(who, Role::Read, "reading a view")?;
+        self.refresh().await?;
         for kept in self.all_views(who).await? {
             let Some(record) = kept.approved.as_ref().filter(|_| !kept.is_off) else { continue };
             let Ok(loaded) = self.loaded(&kept, record).await else { continue };
@@ -182,6 +183,7 @@ impl<S: Store> Team<S> {
         if self.may(who, Role::Approve, "mending a view").is_err() {
             return Ok(Vec::new());
         }
+        self.refresh().await?;
         let all = self.all_views(who).await?;
         if all.is_empty() {
             return Ok(Vec::new());

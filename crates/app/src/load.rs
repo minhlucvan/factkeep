@@ -6,7 +6,7 @@ use factkeep_contract::{
     Act, At, CommitId, Dependency, Drafted, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record,
     Review, Ruling, Status, Store, StoreError, Unreadable, Value, Version, is_kept,
 };
-use factkeep_core::{Sources, Standing, about, accepts_at, review, standing, versions_public_by};
+use factkeep_core::{Sources, Standing, about, accepts_at, review, standing, versions_public_among};
 
 use crate::{Decision, Error, Facts, Finding, Reason, Seen, UnderMandate, View};
 
@@ -63,6 +63,9 @@ pub(crate) struct Loaded {
     pub versions: Versions,
     /// The facts that cannot be read, and why. None of them was asked for by its key.
     pub unreadable: BTreeMap<Key, String>,
+    /// In a view of what was public, the facts that the reader may not read, with what was decided about them. None of them
+    /// is in `facts`.
+    pub closed: BTreeSet<FactId>,
     /// The addresses that these facts left, and where each of them leads.
     left: BTreeMap<Key, Key>,
     copied: Option<Key>,
@@ -112,15 +115,29 @@ impl<S: Store> Facts<S> {
         history: bool,
         within_days: u32,
     ) -> Result<Loaded, Error> {
+        let read = self.settled(wanted, history).await?;
+        self.judge(read, within_days, |_| true)
+    }
+
+    /// Loads every fact but those that Factkeep keeps for itself, for one reader. In a view of what was public, a fact that
+    /// they may not read takes no address from one that they may.
+    ///
+    /// **Facts that they may not read can still be among these.** Whoever asks leaves them out.
+    pub(crate) async fn load_for(&self, may_read: impl Fn(&Record) -> bool) -> Result<Loaded, Error> {
+        let read = self.settled(Wanted::Theirs, false).await?;
+        self.judge(read, 0, may_read)
+    }
+
+    async fn settled(&self, wanted: Wanted<'_>, history: bool) -> Result<Read, Error> {
         let mut before = self.read(wanted, history).await?;
         if let Wanted::Rows(..) = wanted {
             // What was there by a commit never changes, so it is of one moment.
-            return self.judge(before, within_days);
+            return Ok(before);
         }
         for _ in 1..READINGS {
             let now = self.read(wanted, history).await?;
             if now == before {
-                return self.judge(now, within_days);
+                return Ok(now);
             }
             before = now;
         }
@@ -160,11 +177,13 @@ impl<S: Store> Facts<S> {
     ///
     /// **What they rest on is never counted,** because it can be hidden from whoever looks, and a limit would tell of it.
     ///
-    /// A fact that cannot be read is not there. Whoever asks looks for those that they need.
+    /// A fact that cannot be read is not there. Whoever asks looks for those that they need. `closed` are those that whoever
+    /// looks may not read.
     pub(crate) async fn histories(
         &self,
         facts: &BTreeSet<Key>,
         most: usize,
+        closed: &BTreeSet<FactId>,
     ) -> Result<Option<(Versions, usize)>, Error> {
         let at = if let View::AsOf(date) = self.view { At::Time(date) } else { At::Latest };
         let keys: Vec<Key> = facts.iter().cloned().collect();
@@ -181,7 +200,7 @@ impl<S: Store> Facts<S> {
                 let asked = asked.iter().filter_map(|now| found.versions.get(*now)?.last());
                 let asked: BTreeSet<_> = asked.map(of).collect();
                 let records: Vec<Record> = found.versions.values().flatten().cloned().collect();
-                let shown = versions_public_by(&records, date);
+                let shown = versions_public_among(&records, date, closed);
                 counted += shown.iter().filter(|record| asked.contains(&of(record))).count();
                 all.extend(found.versions);
             } else {
@@ -403,14 +422,21 @@ impl<S: Store> Facts<S> {
         }
     }
 
-    fn judge(&self, read: Read, within_days: u32) -> Result<Loaded, Error> {
+    fn judge(
+        &self,
+        read: Read,
+        within_days: u32,
+        may_read: impl Fn(&Record) -> bool,
+    ) -> Result<Loaded, Error> {
         let Read { versions, unreadable, decisions, copied } = read;
         let others = || decisions.iter().filter(|(key, _)| !versions.contains_key(*key)).map(|(_, all)| all);
         let all = || versions.values().chain(others());
+        let mut closed = BTreeSet::new();
         let public = if let View::PublicBy(date) = self.view {
+            closed = closed_to(&versions, &decisions, may_read);
             let every: Vec<Record> = all().flatten().cloned().collect();
             let mut public = Versions::new();
-            for record in versions_public_by(&every, date) {
+            for record in versions_public_among(&every, date, &closed) {
                 public.entry(record.key.clone()).or_default().push(record);
             }
             Some(public)
@@ -468,7 +494,7 @@ impl<S: Store> Facts<S> {
         };
         let left = left(&shown);
         let facts = shown.into_iter().map(seen).collect();
-        Ok(Loaded { facts, versions: public.unwrap_or(versions), unreadable, left, copied, outside })
+        Ok(Loaded { facts, versions: public.unwrap_or(versions), unreadable, closed, left, copied, outside })
     }
 
     fn horizon(&self, days: u32) -> Result<factkeep_contract::Timestamp, Error> {
@@ -476,6 +502,26 @@ impl<S: Store> Facts<S> {
         factkeep_contract::Timestamp::from_millis(millis)
             .map_err(|_| Error::Invalid(format!("{days} days from now is too far: ask for fewer")))
     }
+}
+
+/// The facts that a reader may not read, and what was decided and said about them: that stood where they stood.
+fn closed_to(
+    versions: &Versions,
+    decisions: &Versions,
+    may_read: impl Fn(&Record) -> bool,
+) -> BTreeSet<FactId> {
+    let id = |all: &Vec<Record>| all.last().and_then(|newest| newest.id.clone());
+    let is_closed = |(key, all): &(&Key, &Vec<Record>)| {
+        all.last().is_some_and(|newest| !may_read(&Record { key: (*key).clone(), ..newest.clone() }))
+    };
+    let closed: BTreeMap<&Key, &Vec<Record>> = versions.iter().filter(is_closed).collect();
+    let is_about = |(key, _): &(&Key, &Vec<Record>)| {
+        let of =
+            Ruling::about(key).or_else(|| Review::decides(key)).or_else(|| Some(Review::comments_on(key)?.0));
+        of.is_some_and(|of| closed.contains_key(&of))
+    };
+    let about = decisions.iter().filter(is_about).filter_map(|(_, all)| id(all));
+    closed.values().filter_map(|all| id(all)).chain(about).collect()
 }
 
 /// The addresses that these facts left, and where each leads: to the one that left it last.

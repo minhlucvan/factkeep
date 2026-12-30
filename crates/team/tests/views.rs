@@ -6,7 +6,7 @@ mod common;
 use std::sync::Arc;
 
 use common::{World, agent, ana, block_on, in_a_file, key, made, nothing, who};
-use factkeep_contract::{FactId, Store, Timestamp};
+use factkeep_contract::{Expected, Fact, FactId, Kind, Status, Store, Timestamp, Write};
 use factkeep_team::shapes::{
     ApproveView, AskView, Push, Role, SaveView, ShownView, SwitchView, TryView, Who,
 };
@@ -104,7 +104,11 @@ fn a_page_that_now_stands_in_a_closed_place_is_in_no_past_view<S: Store>(world: 
 fn a_page_is_not_closed_because_a_closed_one_stood_there<S: Store>(world: World<S>) {
     let then = shop(&world);
     world.move_page("shop/launch", "board/launch");
-    page(&world, "shop/launch", "Another one");
+    // Only a write that says so can take an address that a page left.
+    let another = json!({"_artifact": {"title": "shop/launch", "body": {"markdown": "Another one"}}});
+    let write = Write::new(key("shop/launch"), Fact::new(another, Kind::Asserted, Status::Supported)).anew();
+    let expected = vec![Expected { key: key("shop/launch"), version: None }];
+    block_on(world.team.write(&ana(), vec![write], expected)).unwrap();
     let team = closed_for_ben(&world, "board/launch");
     let both = ("2".into(), vec!["shop/launch".into(), "shop/plan".into()]);
     assert_eq!(seen(&team, &ben(), &json!({})), both);

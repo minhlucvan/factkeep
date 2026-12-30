@@ -16,7 +16,6 @@ use factkeep_core::{
 };
 use toml::de::{DeTable, DeValue};
 
-use crate::load::Wanted;
 use crate::{Error, Facts, Seen, View, from_toml};
 
 /// All that one reader may read for views, at one moment.
@@ -34,6 +33,8 @@ pub struct ViewGround {
     left: BTreeMap<Key, Key>,
     /// The pages in the trash that this reader may read. Only a read with `over` asks for them.
     gone: Vec<ViewThing>,
+    /// The facts that this reader may not read, if this is a view of what was public. Nothing tells of them.
+    closed: BTreeSet<FactId>,
     /// The moment of this reading, or that of the past view.
     now: Timestamp,
     minutes_ahead: i32,
@@ -117,7 +118,7 @@ impl<S: Store> Facts<S> {
         may_read: impl Fn(&Record) -> bool,
         minutes_ahead: i32,
     ) -> Result<ViewGround, Error> {
-        let loaded = self.load(Wanted::Theirs, false, 0).await?;
+        let loaded = self.load_for(&may_read).await?;
         // Everything below sees only what is in here. A page, a kind and what stands beside a folder all come past this gate.
         let mut known = KnownPages::default();
         let mut pages: Vec<(&Seen, String, Arc<KnownPage>)> = Vec::new();
@@ -203,6 +204,7 @@ impl<S: Store> Facts<S> {
             at: things.iter().enumerate().map(|(at, thing)| (thing.key.clone(), at)).collect(),
             pages: things,
             gone,
+            closed: loaded.closed,
             now,
             minutes_ahead,
             known,
@@ -243,16 +245,18 @@ impl<S: Store> Facts<S> {
             // How often a kind changed that this reader may not read is not theirs to know, so it does not count.
             let hidden = follow.described().filter(|one| !ground.beside.contains(one));
             let hidden: BTreeSet<Key> = hidden.into_iter().filter(|one| facts.remove(one)).collect();
-            let Some((mut records, own)) = self.histories(&facts, left).await? else {
+            let Some((mut records, own)) = self.histories(&facts, left, &ground.closed).await? else {
                 return Ok(Err(vec![too_many_versions()]));
             };
             left = left.saturating_sub(own);
-            records.extend(self.histories(&hidden, usize::MAX).await?.unwrap_or_default().0);
+            let hidden = self.histories(&hidden, usize::MAX, &ground.closed).await?;
+            records.extend(hidden.unwrap_or_default().0);
             histories.insert(name.clone(), records.into_values().flatten().collect::<Vec<_>>());
         }
         let went = |name: &String, land: &ViewLand<'_>| {
             let history = ViewHistory {
                 records: &histories[name],
+                closed: &ground.closed,
                 is_public,
                 until: ground.now,
                 minutes_ahead: ground.minutes_ahead,

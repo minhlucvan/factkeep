@@ -177,6 +177,7 @@ fn asked_with<T>(
     let records = shop.records.borrow();
     let history = ViewHistory {
         records: &records,
+        closed: &BTreeSet::new(),
         is_public: eyes.is_public,
         until: noon(eyes.day),
         minutes_ahead: 0,
@@ -417,10 +418,71 @@ fn what_the_history_hides_is_a_gap_without_its_day() {
 
 /// Scenario: view-reading: A version that the history hides
 #[test]
-fn a_condition_does_not_tell_a_value_that_the_history_hides() {
+fn a_gap_is_the_same_whatever_the_hidden_version_was() {
+    let with = |hidden: &dyn Fn(&Shop)| {
+        let shop = Shop::default();
+        shop.stock("seeds/kale", "02-05", "400");
+        shop.says("seeds/kale", "02-06", Act::Approve, 1);
+        hidden(&shop);
+        shop.stock("seeds/kale", "05-05", "250");
+        shop.says("seeds/kale", "05-05", Act::Approve, 3);
+        let hides = |_: &Key, one: &Record| one.version != Version(2);
+        went(&shop, "month", 5, &Eyes { may_open: &hides, ..ALL })
+    };
+    let (rows, told) = with(&|shop| _ = shop.stock("seeds/kale", "03-05", "777"));
+    assert_eq!(rows[1..3], ["03-31 kale OutOfSight", "04-30 kale OutOfSight"]);
+    let front = "type: variety\nstock: 777";
+    let others: [&dyn Fn(&Shop); 4] = [
+        &|shop| _ = shop.proposed("seeds/kale", "03-05", "777"),
+        &|shop| _ = shop.written("seeds/kale", "03-05", front, Status::Supported, true),
+        &|shop| _ = shop.page("seeds/kale", "03-05", front, Status::Superseded),
+        &|shop| {
+            shop.proposed("seeds/kale", "03-05", "777");
+            shop.says("seeds/kale", "03-06", Act::Approve, 2);
+        },
+    ];
+    for other in others {
+        assert_eq!(with(other), (rows.clone(), told.clone()));
+    }
+}
+
+/// Scenario: view-reading: A version that the history hides
+#[test]
+fn a_hidden_version_of_a_kind_does_not_tell_its_unit() {
+    let with = |hidden: &str| {
+        let shop = Shop::default();
+        shop.unit("01-05", "kg");
+        shop.stock("seeds/kale", "01-05", "4");
+        shop.unit("02-03", "g");
+        shop.unit("04-03", hidden);
+        shop.unit("05-03", "g");
+        let place = views_of(type_at("variety").as_ref());
+        let hides = |key: &Key, one: &Record| *key != place || one.version != Version(3);
+        went(&shop, "month", 6, &Eyes { may_open: &hides, ..ALL })
+    };
+    let (rows, told) = with("g");
+    assert_eq!((rows[0].as_str(), rows[3].as_str()), ("01-31 kale OtherUnit", "04-30 kale OutOfSight"));
+    assert_eq!(told.other_units[0].until, "2026-02-03");
+    assert_eq!(with("kg"), (rows, told));
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+#[test]
+fn a_page_of_which_nothing_can_be_opened_has_no_gap_either() {
     let shop = Shop::default();
     shop.stock("seeds/kale", "03-05", "777");
     let hides = |_: &Key, _: &Record| false;
+    let (rows, told) = went(&shop, "month", 3, &Eyes { may_open: &hides, ..ALL });
+    assert_eq!((rows, told.waits), (vec![], 0));
+}
+
+/// Scenario: view-reading: A version that the history hides
+#[test]
+fn a_condition_does_not_tell_a_value_that_the_history_hides() {
+    let shop = Shop::default();
+    shop.stock("seeds/kale", "02-05", "400");
+    shop.stock("seeds/kale", "03-05", "777");
+    let hides = |_: &Key, one: &Record| one.version != Version(2);
     let mut read = by("month", 1);
     for test in ["over", "under"] {
         read["stock"]["only"] = json!([{ "property": "Stock", "test": test, "value": 500 }]);
@@ -640,6 +702,7 @@ fn a_page_whose_versions_are_not_there_is_told_and_not_left_out() {
     };
     let history = ViewHistory {
         records: &[],
+        closed: &BTreeSet::new(),
         is_public: false,
         until: noon("06-15"),
         minutes_ahead: 0,

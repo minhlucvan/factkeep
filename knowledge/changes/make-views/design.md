@@ -430,7 +430,7 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Something waits now** | Below the chart: "2 pages have a newer value that waits." A page that was only ever proposed counts there too. So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
 | **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
 | **Open now, hidden then** | Its old versions are drawn, **if this reader can open them today in the history of the page.** Whoever takes down a wall is told already that everybody can then read the page "with its older versions" |
-| **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then |
+| **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then. **The gap is the same whatever that version was,** also only proposed or in the trash, and it lasts until a newer version counts. A page of which no version can be opened leaves no gap either |
 | **A place that the view names is hidden** | "Of what you may see", as in every view |
 | **No new value** | The last one goes on, because it still stood. The line goes in steps, and each point says since when its value stands |
 | **No value yet, or emptied** | A gap, and never zero. A sum says at each point how many pages had none. A page that did not exist yet is no gap and is not counted |

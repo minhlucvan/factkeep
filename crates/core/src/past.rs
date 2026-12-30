@@ -30,6 +30,13 @@ pub fn public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
 ///
 /// A recipe that names something which is not shown says only of which kind it is.
 pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
+    versions_public_among(history, date, &BTreeSet::new())
+}
+
+/// The same for whoever may not read the facts in `closed`: none of them is given, and none takes an address from another
+/// fact. What rests on one of them waits for its date all the same.
+pub fn versions_public_among(history: &[Record], date: Timestamp, closed: &BTreeSet<FactId>) -> Vec<Record> {
+    let is_closed = |record: &Record| record.id.as_ref().is_some_and(|id| closed.contains(id));
     let facts = Facts::new(history);
     let link_to = |link: &Dependency| facts.version(link);
     let is_early = |(place, record): &(usize, &Record)| {
@@ -45,7 +52,7 @@ pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
         });
         let hidden = spread(links, start.clone());
         let before = start.len();
-        start.extend(facts.in_the_way(&hidden, date));
+        start.extend(facts.in_the_way(&hidden, date, is_closed));
         if start.len() == before {
             break hidden;
         }
@@ -105,7 +112,8 @@ pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
         });
         record
     };
-    (0..history.len()).filter(|place| !hidden.contains(place)).map(as_then).collect()
+    let is_given = |place: &usize| !hidden.contains(place) && !is_closed(&history[*place]);
+    (0..history.len()).filter(is_given).map(as_then).collect()
 }
 
 /// The moves of a fact until `date`.
@@ -170,10 +178,15 @@ impl<'a> Facts<'a> {
     }
 
     /// The versions of each fact whose key at that date belongs to another one that is shown.
-    fn in_the_way(&self, hidden: &BTreeSet<usize>, date: Timestamp) -> Vec<usize> {
+    fn in_the_way(
+        &self,
+        hidden: &BTreeSet<usize>,
+        date: Timestamp,
+        is_closed: impl Fn(&Record) -> bool,
+    ) -> Vec<usize> {
         let mut there: BTreeMap<&Key, &One> = BTreeMap::new();
         let mut out = Vec::new();
-        for one in self.all.iter().filter(|one| one.last(hidden).is_some()) {
+        for one in self.all.iter().filter(|one| one.last(hidden).is_some() && !is_closed(one.newest)) {
             let key = key_at(one.newest, date);
             let first = |one: &One| one.versions.keys().next().copied();
             let loser = match there.get(key) {
@@ -240,6 +253,27 @@ mod tests {
         let history = [quoted("a", 1, 3, Some(4))];
         assert!(view(&history, 3).is_empty());
         assert_eq!(view(&history, 4), one("a", 1));
+    }
+
+    /// Two facts had one address, and the reader may not read the first.
+    #[test]
+    fn a_closed_fact_takes_no_address_and_its_date_still_counts() {
+        let mut hush = quoted("shop/a", 1, 1, None);
+        hush.id = Some(crate::testing::id(1));
+        let mut open = quoted("shop/a", 1, 20, Some(4));
+        open.id = Some(crate::testing::id(2));
+        let history = [hush.clone(), open.clone()];
+        let ids = |all: Vec<Record>| all.into_iter().map(|one| one.id).collect::<Vec<_>>();
+        assert_eq!(ids(versions_public_by(&history, time(6))), [hush.id.clone()]);
+        let closed = BTreeSet::from([hush.id.unwrap()]);
+        assert_eq!(ids(versions_public_among(&history, time(6), &closed)), [open.id]);
+        // What rests on a closed one waits for it as before.
+        let mut spend = quoted("spend", 1, 3, Some(5));
+        spend.id = Some(crate::testing::id(3));
+        let history = [derived("pace", 3, &[("spend", 1)]), spend.clone()];
+        let closed = BTreeSet::from([spend.id.unwrap()]);
+        assert_eq!(versions_public_among(&history, time(4), &closed).len(), 0);
+        assert_eq!(versions_public_among(&history, time(5), &closed).len(), 1);
     }
 
     /// Scenario: past-views: The public date is unknown
