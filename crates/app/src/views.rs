@@ -553,8 +553,8 @@ impl ViewGround {
 /// The text with these values at their places. `None` if one of the places is not in it.
 fn respelled(text: &str, changed: &[(Vec<ViewStep>, String)]) -> Option<String> {
     let table = DeTable::parse(text).ok()?;
-    let one = |(at, new): &(Vec<ViewStep>, String)| Some((found(table.get_ref(), at)?.1, new));
-    let mut all = changed.iter().map(one).collect::<Option<Vec<_>>>()?;
+    let places = changed.iter().map(|(at, new)| Some((found(table.get_ref(), at)?.1, new)));
+    let mut all = places.collect::<Option<Vec<_>>>()?;
     // From the end, so that the places before stay right.
     all.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
     let mut now = text.to_owned();
