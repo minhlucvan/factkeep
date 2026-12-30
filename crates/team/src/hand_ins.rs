@@ -143,7 +143,7 @@ impl<S: Store> Team<S> {
                     "somebody else handed this in, and only they take it back: a person can say no to it";
                 return Err(StoreError::NotAllowed(help.into()).into());
             }
-            let (write, expected) = found.ends(self.ended(who, HandInEnd::Withdrawn, String::new()));
+            let (write, expected) = found.ends(self.end_by(who, HandInEnd::Withdrawn, String::new()));
             if let Some(done) = self.commit(who, vec![write], vec![expected]).await? {
                 return Ok(Dependency::new(ask.hand_in.clone(), done.versions[0]));
             }
@@ -178,7 +178,7 @@ impl<S: Store> Team<S> {
             }
             let after = Dependency::new(ask.hand_in.clone(), next(ask.saw));
             if !ask.yes {
-                let (write, expected) = found.ends(self.ended(who, HandInEnd::No, text.clone()));
+                let (write, expected) = found.ends(self.end_by(who, HandInEnd::No, text.clone()));
                 if self.commit(who, vec![write], vec![expected]).await?.is_some() {
                     return Ok(after);
                 }
@@ -192,7 +192,7 @@ impl<S: Store> Team<S> {
                 return Err(Error::OutOfDate(CHANGED.into()));
             }
             self.are_free(&found.one.parts).await?;
-            let beside = vec![found.ends(self.ended(who, HandInEnd::Yes, text.clone()))];
+            let beside = vec![found.ends(self.end_by(who, HandInEnd::Yes, text.clone()))];
             if self.write_kinds(who, &found, all, beside).await? {
                 return Ok(after);
             }
@@ -277,7 +277,7 @@ impl<S: Store> Team<S> {
         may_see(key) && self.sees_place(who, &self.index(), key)
     }
 
-    fn ended(&self, who: &Who, how: HandInEnd, text: String) -> HandInEnded {
+    fn end_by(&self, who: &Who, how: HandInEnd, text: String) -> HandInEnded {
         HandInEnded { how, by: who.name.clone(), at: self.now(), text }
     }
 

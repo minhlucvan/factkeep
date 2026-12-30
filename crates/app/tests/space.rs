@@ -6,8 +6,8 @@ mod common;
 use common::{World, block_on, key};
 use factkeep_app::{HandedProblem, SpaceCheck, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
 use factkeep_contract::{
-    Artifact, Body, Collection, Expected, Fact, HandIn, HandedKind, HandedNow, HandedPart, Key, Kind, Status,
-    Version, Write,
+    Body, Collection, Expected, Fact, HandIn, HandedKind, HandedNow, HandedPart, Key, Kind, Status, Version,
+    Write,
 };
 use serde_json::{Value, json};
 
