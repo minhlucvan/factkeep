@@ -10,6 +10,6 @@ The owner said go on 30 December 2026: "Add all three".
 
 ## 2. For real
 
-- [ ] 2.1 The admin of the owner behind the real wall, with a stand-in for the model: it builds a space with an agent and a mandate, and moves a page
+- [x] 2.1 The admin of the owner behind the real wall, with a stand-in for the model: it builds a space with an agent and a mandate, and moves a page
 - [ ] 2.2 The same once with `deepseek-flash`. The owner names the limit of the cost
 - [ ] 2.3 Everything. `cargo xtask verify`

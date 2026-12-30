@@ -6,6 +6,14 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Added
 
+- **An agent of your own in the seat of admin can do more behind its wall,** if its plugin asks for it and you approve that: hand in the handbook of a new agent with its files, try a mandate before it hands one in, and move a page that nobody approved. The agent and the mandate wait for your yes. A server of 0.3.0 refuses a plugin that asks for this.
+
+### Changed
+
+- **An agent can no longer move a page to where other mandates work,** because there more could count without your yes. It gets a 403 with the names of these mandates. People move pages as before.
+
+### Added
+
 - **A marketplace.** The agents and plugins that come with the program stand on one page, each with what it reads, writes and costs. An agent or a plugin of your own comes in from a folder. Nothing works before your yes. [DeepAgent](docs/deepagent.md#another-agent).
 - **The page of admin shows what it found,** with a button to look again now, and the time of its round each morning.
 
