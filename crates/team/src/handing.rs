@@ -18,14 +18,16 @@ use crate::claiming::Holding;
 use crate::index::{BriefPart, FOLLOWS_NOTHING, by_a_person};
 use crate::planning::last_holder;
 use crate::shapes::{
-    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Missing, NewWords, OrderShown, OrderText,
-    PageAt, PageInside, Role, SawBox, TaskIs, Who, WorkPage,
+    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Missing, NewWords, NotHere, OrderShown,
+    OrderText, PageAt, PageInside, Role, SawBox, TaskIs, Who, WorkPage,
 };
 use crate::team::{ROUNDS, Team, role};
 use crate::{Error, Moved};
 
 /// So many pages inside a page of work come with it at once. The others can be read there.
 const MOST_INSIDE: usize = 20;
+/// So many of those that did not come are named.
+const MOST_NOT_HERE: usize = 10;
 /// So many pages come from the links on it.
 const MOST_LINKS: usize = 20;
 /// So many of the pages in what a task follows are named.
@@ -639,9 +641,41 @@ impl<S: Store> Team<S> {
         shown
     }
 
-    /// Lets the pages that lie in the page of a task come with it as information. Whoever claims it may read each.
+    /// The page whose pages inside come with this task: its own, or for a step of a plan that of the job.
+    fn page_with_more(&self, task: &Task) -> Option<Key> {
+        let Some(planned) = &task.planned else {
+            return task.own_page.clone().filter(|_| task.order.is_some());
+        };
+        let index = self.index();
+        let job = index.entry(index.job_of_plan(&planned.plan.key)?)?;
+        job.by_hand.as_ref()?.own_page.clone()
+    }
+
+    /// The pages that lie in this one, for whoever may read them. Not the plan of this step, since a step stands in its own
+    /// words.
+    fn inside_for(&self, who: &Who, task: &Task, own: &Key) -> Vec<(Key, String)> {
+        let plan = task.planned.as_ref().map(|planned| &planned.plan.key);
+        let index = self.index();
+        let all = index.inside(own).into_iter();
+        all.filter(|(key, _)| Some(key) != plan && self.sees_place(who, &index, key)).collect()
+    }
+
+    /// What lies in its page and did not come with it.
+    pub(crate) fn not_here(&self, who: &Who, task: &Task) -> Option<NotHere> {
+        let page = self.page_with_more(task)?;
+        let mut left = self.inside_for(who, task, &page);
+        left.retain(|(key, _)| task.inputs.iter().all(|input| input.key != *key));
+        let more = left.len();
+        let pages =
+            left.into_iter().take(MOST_NOT_HERE).map(|(key, title)| PageInside { key, title }).collect();
+        (more > 0).then_some(NotHere { page, more, pages })
+    }
+
+    /// Lets the pages that lie in the page of a task come with it as information. Whoever claims it may read each. A step
+    /// takes them here too and not at the yes: until then nobody knows who does it, and Ana may read more than they.
     pub(crate) fn takes_pages_inside(&self, who: &Who, task: &mut Task) {
-        let Some(own) = task.own_page.clone().filter(|_| task.order.is_some()) else { return };
+        let Some(own) = self.page_with_more(task) else { return };
+        let all = self.inside_for(who, task, &own);
         let index = self.index();
         // One from a claim before this one may be gone since, or closed for this caller.
         task.inputs.retain(|input| {
@@ -650,8 +684,7 @@ impl<S: Store> Team<S> {
                 || (!index.is_gone(&input.key) && self.sees_place(who, &index, &input.key))
         });
         let known = |key: &Key| task.inputs.iter().any(|input| input.key == *key);
-        let all = index.inside(&own).into_iter().map(|(key, _)| key);
-        let new = all.filter(|key| !known(key) && self.sees_place(who, &index, key));
+        let new = all.into_iter().map(|(key, _)| key).filter(|key| !known(key));
         let new: Vec<Key> = new.take(MOST_INSIDE).collect();
         task.inputs.extend(new.into_iter().map(|key| Input { key, version: None, newest: false }));
     }

@@ -114,6 +114,22 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 #### Scenario: Pages inside and links
 - **WHEN** the page has two pages inside and a link to a third
 - **THEN** the agent gets them at exact versions, as information
+- **AND** of a file inside it gets each byte
+
+#### Scenario: More lies in it than comes along
+- **GIVEN** a page with 23 pages inside, of which 20 come along
+- **WHEN** an agent takes the work
+- **THEN** it hears that 3 more lie there, which ones, and how to get one
+
+#### Scenario: A file that is too large
+- **GIVEN** a file of more than 100 MB among what the work is made from
+- **WHEN** an agent takes the work into a folder
+- **THEN** all other files come, and the task names this one with its address and size
+
+#### Scenario: A file put in while an agent works
+- **GIVEN** an agent that took the work
+- **WHEN** Ana puts a file into the page and writes about it there
+- **THEN** the agent hears her new words, and how to get what is linked in them
 
 #### Scenario: Ana changes it while an agent works
 - **GIVEN** nobody else changed the page since she handed it over

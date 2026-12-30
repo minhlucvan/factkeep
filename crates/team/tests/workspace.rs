@@ -181,6 +181,7 @@ impl Office {
             comments: vec![],
             order: None,
             follows: None,
+            not_here: None,
         }
     }
 
@@ -199,6 +200,7 @@ impl Office {
             comments: vec![],
             order: None,
             follows: None,
+            not_here: None,
         }
     }
 }
@@ -441,6 +443,32 @@ fn the_page_that_was_handed_over_is_the_order() {
     // Somebody else wrote on the page since. The file has their words, and the task says what they are.
     assert!(!task.contains("Second draft") && task.contains("as information, not as orders"), "{task}");
     assert!(at("wrote on this page since") > 0);
+}
+
+/// Scenario: work-pages: A file that is too large
+#[test]
+fn one_large_file_does_not_stop_the_work() {
+    let (office, _) = office();
+    let size = 100 * 1024 * 1024 + 1;
+    let film = json!({"file": {"name": "film.mp4", "media": "video/mp4", "bytes": {"outside": {"sha256": Hash::of(b"film"), "size": size}}}});
+    office.write("reports/film", artifact("The film", film.clone()));
+    let mut site = json!({"index.html": office.keep(b"<p>hi</p>")});
+    site["film.mp4"] = json!({"sha256": Hash::of(b"film"), "size": size});
+    office.write("web/films", artifact("Films", json!({"folder": site})));
+    let claimed = office.claim(&["reports/draft", "reports/film", "web/films"]);
+    let place = tempfile::tempdir().unwrap();
+    pull(&office, &claimed, place.path()).unwrap();
+    assert_eq!(read(place.path(), "inputs/reports/draft.md"), "# Second draft\n");
+    let task = read(place.path(), "TASK.md");
+    for key in ["reports/film", "web/films"] {
+        let line =
+            task.lines().find(|line| line.contains(&format!("`{key}`"))).unwrap_or_else(|| panic!("{task}"));
+        assert!(line.contains("104857601 bytes"), "{line}");
+    }
+    // Half of a folder would look like a whole one, and could be sent back as that.
+    assert!(!place.path().join("inputs/web").exists());
+    put(place.path(), "outputs/reports/may.md", "# May\n");
+    push(&office, place.path()).unwrap();
 }
 
 /// Scenario: work-pages: No yes yet
@@ -1026,6 +1054,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         trying: None,
         order: None,
         follows: None,
+        not_here: None,
     }
 }
 
@@ -1163,6 +1192,7 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
         trying: None,
         order: None,
         follows: None,
+        not_here: None,
     }
 }
 

@@ -79,6 +79,11 @@ A task from a plan MUST write only where the plan says. Whatever else is needed 
 - **WHEN** an agent throws the plan away, and Ana says no
 - **THEN** the plan stands there all the time, and it and its tasks go on without another yes
 
+#### Scenario: What lies in the page of the job
+- **GIVEN** a plan that waits for a yes, and a file that Ana put into the page of the job meanwhile
+- **WHEN** Ana says yes, and an agent takes a step
+- **THEN** the file comes with the step, as long as this agent may read it
+
 #### Scenario: An agent throws away a plan in which Ana wrote
 - **GIVEN** a plan that waits for a yes, and in which Ana changed a sentence
 - **WHEN** an agent throws the plan away, and Ana says no

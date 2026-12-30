@@ -236,6 +236,7 @@ impl<S: Store> Team<S> {
                 let comments = self.beside_the_plan(who, &task).await;
                 let order = self.order_of_claim(key, &task).await?;
                 let follows = self.follows_of_claim(who, key, &task).await?;
+                let not_here = self.not_here(who, &task);
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
                     new_words: self.words_since(key, &task, version).await?,
@@ -248,6 +249,7 @@ impl<S: Store> Team<S> {
                     comments,
                     order,
                     follows,
+                    not_here,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -362,6 +364,7 @@ impl<S: Store> Team<S> {
         }
         let done = self.commit(who, writes, expected).await?;
         let comments = if done.is_some() { self.beside_the_plan(who, &task).await } else { Vec::new() };
+        let not_here = self.not_here(who, &task);
         Ok(done.map(|done| Claimed {
             held: Held { task: key.clone(), claim: done.versions[0] },
             task: as_ordered(task, order.as_ref(), follows.as_ref()),
@@ -374,6 +377,7 @@ impl<S: Store> Team<S> {
             comments,
             order,
             follows,
+            not_here,
         }))
     }
 
@@ -448,6 +452,7 @@ impl<S: Store> Team<S> {
                     comments: Vec::new(),
                     order: None,
                     follows: None,
+                    not_here: None,
                 });
             }
         }

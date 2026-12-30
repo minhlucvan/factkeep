@@ -14,9 +14,9 @@ use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow, Followable,
     FollowedPage, GivePlan, GiveUp, Given, HandOver, Held, Inbox, Line, LockedPage, Made, NameResult,
-    NewTask, NewWords, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed, Query, ReadDocument,
-    Reply, ReplyInThread, Role, RunsAsk, SawBox, SendBack, Skip, Start, Stop, SuggestPages, Thread,
-    ThreadAnswer, Trying, Who,
+    NewTask, NewWords, NotHere, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed, Query,
+    ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SawBox, SendBack, Skip, Start, Stop, SuggestPages,
+    Thread, ThreadAnswer, Trying, Who,
 };
 use factkeep_team::{JobWants, announced};
 use pollster::block_on;
@@ -164,6 +164,9 @@ struct ClaimShown {
     /// The page that says how such work is done.
     #[serde(skip_serializing_if = "Option::is_none")]
     follows: Option<Value>,
+    /// What else lies in its page. `read` reads one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    not_here: Option<NotHere>,
     /// What was said beside the plan of this job and is not resolved.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     comments: Vec<Value>,
@@ -1032,8 +1035,9 @@ fn tell_new_words(shown: &mut Value, words: Option<&NewWords>) {
         shown["new_words"] = json!(words);
         // If the page of the task changed, only that has to be named.
         let name = if words.order.is_some() { "`order` as `order`" } else { "`version` as `words`" };
+        let linked = if words.order.is_some() { ". What is linked there you get with `read`" } else { "" };
         shown["new_words"]["note"] = json!(format!(
-            "A person changed the task. Follow these words if you can, and then name {name} in `push`"
+            "A person changed the task. Follow these words if you can, and then name {name} in `push`{linked}"
         ));
     }
 }
@@ -1098,6 +1102,7 @@ fn claim_shown(
         comments,
         order,
         follows,
+        not_here,
     }: Claimed,
     held: Value,
 ) -> ClaimShown {
@@ -1154,6 +1159,7 @@ fn claim_shown(
         goal,
         order: order.as_ref().map(order_shown),
         follows: follows.as_ref().map(follows_shown),
+        not_here,
         comments: comments.iter().map(comment_shown).collect(),
         new_words,
         instructions,

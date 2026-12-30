@@ -87,6 +87,17 @@ pub struct PageInside {
     pub title: String,
 }
 
+/// Pages that lie in the page of a task and did not come with it, because there are many.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct NotHere {
+    /// The page that they lie in.
+    pub page: Key,
+    /// How many there are.
+    pub more: usize,
+    /// The first ones.
+    pub pages: Vec<PageInside>,
+}
+
 /// What an agent says about one box when it hands in.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

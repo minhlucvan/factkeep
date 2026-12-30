@@ -75,7 +75,7 @@ test("a plan first is asked for in the same press, and only if the person wants 
   expect(give("sys/tasks/letter", 4, true).body).toEqual({ task: "sys/tasks/letter", saw: 4, plan: true });
 });
 
-test("a draft names the work that it came from", () => {
+test("a draft names its work", () => {
   expect(taskOfDraft("sys/drafts/2026-12-30-1f0c/job/1")).toBe("sys/tasks/2026-12-30-1f0c/job");
   expect(taskOfDraft("sys/drafts/2026-12-30-1f0c/count/12")).toBe("sys/tasks/2026-12-30-1f0c/count");
   for (const key of ["fairs/spring", "sys/tasks/2026-12-30-1f0c/job", "sys/drafts/2026-12-30-1f0c"]) expect(taskOfDraft(key), key).toBeUndefined();
