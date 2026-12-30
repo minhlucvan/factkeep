@@ -1,0 +1,24 @@
+[package]
+name = "factkeep-desktop"
+description = "The trial of a window for Factkeep. It is no part of a release"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# A workspace of its own, so nobody who builds `factkeep` gets the packages of Tauri.
+[workspace]
+
+[features]
+# Lets a test run a script in the page. Never in an app that a person gets.
+trial = ["dep:serde_json"]
+
+[dependencies]
+tauri = { version = "2", default-features = false, features = ["wry"] }
+serde_json = { version = "1", optional = true }
+
+[build-dependencies]
+tauri-build = { version = "2", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"

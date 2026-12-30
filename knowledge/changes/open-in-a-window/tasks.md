@@ -1,0 +1,34 @@
+# Tasks
+
+**On 30 December 2026 the owner said: "join desktop release in v0.4".** So parts 1 to 3 are for 0.4. Part 1 is done but for two hours of use and what a screen reader is told: see [verification](verification.md). 2.0 is in 0.3 already. Part 4 still needs a word of its own for each line. Each task begins with a failing test, and puts the red run into `verification.md`.
+
+## 1. The trial: may fail, and is thrown away then
+
+- [x] 1.1 Bring the measuring script into `evals/speed`: the same steps in the Mac's web view and in Chrome, with a server near and 100 ms away. Every wait has a limit, and the window stays in front, because a hidden one draws nothing. `python3 evals/speed/window.py`
+- [x] 1.2 A packed Tauri app that starts `factkeep`, signs in and shows a space. It answers three questions: does a packed app load plain HTTP from this computer, does the cookie stay, is every command refused to a page. `cargo test --manifest-path desktop/Cargo.toml`
+- [x] 1.3 The walks of the app in Safari's engine: menus, writing, pasting, moving, approving. Each difference is noted, with what it would cost to mend. `FACTKEEP_TEST_BROWSER=target/webkit cargo test -p factkeep --test server walk:: -- --ignored`
+- [ ] 1.4 A table of the limits in the design beside what the packed app does, also after two hours of use. The owner reads it. `python3 evals/speed/window.py --app "PATH/Factkeep Trial.app"`
+
+**It fails if** a rule for scripts must be made weaker, a limit is missed by more than a half, or writing in a page has a fault that we cannot mend. Then 1.2 to 1.4 are done again with Electron.
+
+## 2. The app for macOS
+
+- [ ] 2.0 First: more than 100 changes of the history in 10 seconds leave the page as it is, and opening a page writes only what is new. `pnpm --dir web test`, and the walks in Safari's engine
+- [ ] 2.1 Signing in the window: a link that works once, for a short time, from this computer. `cargo test -p factkeep-server page::`
+- [ ] 2.2 Starting, watching and stopping the server: the port, one app at a time, a server that already runs, a shell that was killed. `cargo test --manifest-path desktop/Cargo.toml server`
+- [ ] 2.3 The window: other addresses, no rights for pages, its place and size after a new start. `cargo test --manifest-path desktop/Cargo.toml window`
+- [ ] 2.4 Menu bar, the question before quitting, the key that brings the window, and notices. `cargo test --manifest-path desktop/Cargo.toml notices`
+- [ ] 2.5 The first start: choose a folder in the window of the system, and go on with the steps that a new space has. `cargo test --manifest-path desktop/Cargo.toml first`
+- [ ] 2.6 Asking for a page before the click, without counting it as seen. `pnpm --dir web test`
+
+## 3. Guard
+
+- [ ] 3.1 `cargo xtask verify` also checks `desktop/`: its tests, and that no setting gives a page a right. A computer without the packages of Tauri says "not run", and never "passed"
+- [ ] 3.2 `docs/desktop.md`, `docs/limits.md`, and [[D-paste-first-manager-if-wanted]] with the owner's decision. `cargo xtask verify`
+
+## 4. Each needs a word of its own
+
+- Signing with an Apple account, and giving the app to others
+- Updates over the network. The key for them must never be lost, or nobody who has the app gets an update
+- A copy of a team's pages on the disk
+- Windows, then Linux

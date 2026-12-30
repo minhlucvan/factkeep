@@ -1,0 +1,7 @@
+{
+  "productName": "Factkeep Trial",
+  "version": "0.0.0",
+  "identifier": "dev.factkeep.trial",
+  "build": { "frontendDist": "ui" },
+  "app": { "windows": [], "security": { "capabilities": [] } }
+}
