@@ -7,12 +7,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Asks, At, Dependency, Expected, Fact, Key, Kind, Mandate, Record, Review, Status, Store,
-    Value, Version, Write, is_type,
+    Act, Artifact, Asks, At, Body, Dependency, Expected, Fact, Key, Kind, Mandate, Record, Review, Status,
+    Store, Value, Version, Write, is_type,
 };
 use factkeep_core::{Approval, approval, artifacts, by_a_person, is_all_their_own};
 
 use crate::asking::is_agent;
+use crate::handing::words_of;
 use crate::placing::{Placed, approved};
 use crate::shapes::{Role, Who};
 use crate::team::{Team, role};
@@ -77,8 +78,9 @@ fn unmoved(key: &Key, versions: &[Record]) -> Expected {
 
 impl<S: Store> Team<S> {
     /// Finds out which of these pages someone may only ask about: an agent, and a person who may not approve, for the
-    /// trash of what has a yes, and an agent for the page of open work and for what a person put there. Everything else
-    /// goes as it came, but without a question that someone wrote by hand.
+    /// trash of what has a yes, and an agent for the page of open work, for a plan in which a person wrote and for what a
+    /// person put there. Everything else goes as it came, but without a question that someone wrote by hand. An agent that
+    /// writes the page of work anew and leaves out what a person answered there is refused.
     pub(crate) async fn ask_first(
         &self,
         who: &Who,
@@ -97,6 +99,9 @@ impl<S: Store> Team<S> {
         if wanted.is_empty() {
             return Ok(first);
         }
+        if agent {
+            self.refresh().await?;
+        }
         let read;
         let known = if let Some(known) = known {
             known
@@ -110,6 +115,12 @@ impl<S: Store> Team<S> {
                 continue;
             }
             let before = now.and_then(|(at, now)| Some((at, now, Artifact::read(&now.fact)?.ok()?)));
+            if agent
+                && !is_trashed(value)
+                && let Some((at, now, _)) = &before
+            {
+                first.expected.extend(self.keeps_answers(at, now, value).await?);
+            }
             let turns = before.as_ref().is_some_and(|(_, _, page)| page.trashed != is_trashed(value));
             // Nobody asks for what an agent cannot have at all: whoever writes refuses that.
             let is_refused = agent && is_type(key) && is_trashed(value);
@@ -124,12 +135,12 @@ impl<S: Store> Team<S> {
                     Expected { key: both[0].clone(), version: Some(now.version) },
                     unmoved(&both[1], decisions),
                 ]);
-                // The yes to a page of work stands in its task, because a person handed it over.
-                let is_order = agent && is_trashed(value) && {
-                    self.refresh().await?;
-                    self.index().is_order(at)
+                // Nobody approves a page of work, and a plan that waits has no yes yet. The words of a person stay too.
+                let is_theirs = agent && is_trashed(value) && {
+                    let index = self.index();
+                    index.is_open_work(at) || (index.job_of_plan(at).is_some() && a_person_wrote(versions))
                 };
-                if let Some(page) = asking(agent, is_order, versions, decisions, page, value, key)? {
+                if let Some(page) = asking(agent, is_theirs, versions, decisions, page, value, key)? {
                     let instead = Instead { value: page.to_value(), before: Some(now.fact.clone()) };
                     first.instead.insert(key.clone(), instead);
                     continue;
@@ -143,6 +154,38 @@ impl<S: Store> Team<S> {
             }
         }
         Ok(first)
+    }
+
+    /// Refuses what an agent writes on the page of a task if an answer of a person stands there now and not in the new
+    /// text. Words that a person took out themself are not missed. Gives what must not have moved, or an answer could
+    /// come in between.
+    async fn keeps_answers(
+        &self,
+        page: &Key,
+        now: &Record,
+        value: &Value,
+    ) -> Result<Option<Expected>, Error> {
+        let task = self.index().opened_as(page).map(|(task, _)| task.clone());
+        let Some(task) = task else { return Ok(None) };
+        let (_, task) = self.read_task(&task).await?;
+        let old = words_of(now).map(|(_, text)| only_letters(&text)).unwrap_or_default();
+        let new = match page_in(value).map(|page| page.body) {
+            Some(Body::Markdown(text)) => only_letters(&text),
+            _ => String::new(),
+        };
+        let mut lost = task.answered.iter().filter(|said| {
+            let said = only_letters(said);
+            old.contains(&said) && !new.contains(&said)
+        });
+        let Some(first) = lost.next() else {
+            return Ok(Some(Expected { key: page.clone(), version: Some(now.version) }));
+        };
+        let all: Vec<String> = std::iter::once(first).chain(lost).map(|said| format!("\n\n{said}")).collect();
+        Err(Error::Invalid(format!(
+            "a person answered on `{page}`, and your text leaves that out. Nothing was written. Take these words in as they \
+             are, and send it again:{}",
+            all.concat()
+        )))
     }
 
     /// The same for writes that are no push. A decision that somebody writes by hand answers no question, because the page
@@ -264,10 +307,21 @@ impl<S: Store> Team<S> {
     }
 }
 
+/// Whether a person wrote words of this page, and did not only move it or say no to the trash.
+fn a_person_wrote(versions: &[Record]) -> bool {
+    let is_new = |at: usize| at == 0 || words_of(&versions[at]) != words_of(&versions[at - 1]);
+    versions.iter().enumerate().any(|(at, one)| by_a_person(one) && is_new(at))
+}
+
+/// The letters and numbers alone, so that another line break or another sign of Markdown loses no words.
+fn only_letters(text: &str) -> String {
+    text.chars().filter(|letter| letter.is_alphanumeric()).collect()
+}
+
 /// The page with the question that this write amounts to, or nothing if it may go as it is.
 fn asking(
     agent: bool,
-    is_order: bool,
+    is_theirs: bool,
     versions: &[Record],
     decisions: &[Record],
     page: Artifact,
@@ -277,7 +331,7 @@ fn asking(
     if !page.trashed {
         let has_a_yes =
             matches!(approval(&artifacts(versions), decisions, by_a_person), Approval::Version(_));
-        return Ok((has_a_yes || is_order).then_some(Artifact { asks: Some(Asks::Trash), ..page }));
+        return Ok((has_a_yes || is_theirs).then_some(Artifact { asks: Some(Asks::Trash), ..page }));
     }
     // Whoever wrote the first version of those in the trash put it there.
     let put = versions.iter().rev().take_while(|one| Artifact::is_trashed(&one.fact)).last();

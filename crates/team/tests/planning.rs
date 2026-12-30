@@ -52,6 +52,7 @@ over_both! {
     no_new_plan_takes_the_question_off
     the_plan_is_thrown_away
     a_plan_without_a_yes_is_thrown_away
+    a_waiting_plan_with_words_of_a_person
 }
 
 const WORDS: &str = "Our holiday rules are in nine files.\n\nMake *one* page of them.";
@@ -919,6 +920,26 @@ fn a_plan_without_a_yes_is_thrown_away<S: Store>(world: World<S>) {
     let asks = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap().questions;
     let asked = asks.iter().find(|line| line.key == waits.task).unwrap();
     assert!(matches!(&asked.state, State::Waiting(why) if why.contains("thrown away")), "{asked:?}");
+    assert!(asked.thrown_away, "an answer does not help, so it is no question");
     throws(&world, &ana(), &page, false);
     assert_eq!(start(&world, &ana(), &yes_to(&job(&world, &waits.task))).unwrap().tasks.len(), 3);
+}
+
+/// Scenario: task-plans: An agent throws away a plan in which Ana wrote
+fn a_waiting_plan_with_words_of_a_person<S: Store>(world: World<S>) {
+    let waits = planned(&world, PLAN);
+    let page = waits.plan.as_ref().unwrap().page.key.clone();
+    types(&world, &waits, &PLAN.replace("one page of the files", "two pages of the files"));
+    throws(&world, &admin(), &page, true);
+    let there = plan_page(&world, &page);
+    assert_eq!((there.trashed, there.asks), (false, Some(Asks::Trash)), "it stays until Ana says yes");
+    assert_eq!(asks_about(&world, &page), [(Wants::Page, Some(Asks::Trash))], "and she is asked, once");
+    let line = job(&world, &waits.task);
+    assert_eq!(line.is, JobIs::PlanWaits);
+
+    answers(&world, &page, Act::Refuse);
+    assert_eq!(plan_page(&world, &page).asks, None);
+    assert_eq!(asks_about(&world, &page), [(Wants::Plan, None)], "that was no yes to the plan");
+    let now = job(&world, &waits.task);
+    assert_eq!(start(&world, &ana(), &yes_to(&now)).unwrap().tasks.len(), 3);
 }

@@ -132,6 +132,8 @@ pub(crate) struct Entry {
     writing: bool,
     /// The page that is its order, at the version that whoever claimed it last goes by.
     order: Option<Dependency>,
+    /// Whether that page is no order yet, because nobody wrote there or handed it over.
+    only_opened: bool,
     /// The page that it follows.
     pub follows: Option<Key>,
     /// How many questions of an agent wait for an answer.
@@ -697,6 +699,7 @@ impl Index {
             job: task.plan.map(Box::new),
             planned: task.planned.map(Box::new),
             writing: task.writing,
+            only_opened: task.order.as_ref().is_some_and(|order| order.only_opened),
             order: task.order.map(|order| order.page),
             follows: task.follows.map(|follows| follows.page),
             asks: if matches!(task.state, State::Waiting(_)) { task.questions.len() } else { 0 },
@@ -925,11 +928,14 @@ impl Index {
             Turn::Over => (over(&entry.state), entry.state.clone(), Vec::new()),
         };
         let (is, decide) = (self.is(entry, stage), self.to_decide(entry));
+        let is_away = |why: &str| [ORDER_AWAY, PLAN_AWAY, OWN_PLAN_AWAY, FOLLOWS_NOTHING].contains(&why);
+        let thrown_away = matches!(&state, State::Waiting(why) if is_away(why));
         let hand = entry.by_hand.as_deref();
         let line = Line {
             is: Some(is),
             page: entry.stands_on().cloned(),
             own_page: hand.and_then(|hand| hand.own_page.clone()),
+            held_by: entry.held_by.last().map(|last| last.by.clone()),
             until: hand.and_then(|hand| hand.until.clone()),
             begun: hand.and_then(|hand| hand.begun.clone()),
             changed: hand.and_then(|hand| hand.changed.clone()),
@@ -937,6 +943,7 @@ impl Index {
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
             nobody_took: false,
+            thrown_away,
             writing: entry.writing && is == TaskIs::ToDo,
             asks: entry.asks,
             key: key.clone(),
@@ -994,13 +1001,15 @@ impl Index {
         order.is_some_and(|order| self.newest(&order.key).is_some_and(|newest| newest > order.version))
     }
 
-    /// Whether this is the page of open work that a person handed over.
-    pub fn is_order(&self, page: &Key) -> bool {
+    /// Whether this is the page of open work. A person began it, also if they still write there.
+    pub fn is_open_work(&self, page: &Key) -> bool {
         let task = self.opened.get(page).and_then(|task| self.entry(task));
-        task.is_some_and(|task| {
-            let is_over = matches!(task.state, State::Done | State::Dropped(_));
-            task.order.as_ref().is_some_and(|order| order.key == *page) && !task.writing && !is_over
-        })
+        task.is_some_and(|task| !matches!(task.state, State::Done | State::Dropped(_)))
+    }
+
+    /// Whether this task has a page only because somebody looked at it.
+    pub fn is_only_opened(&self, task: &Key) -> bool {
+        self.entry(task).is_some_and(|entry| entry.only_opened)
     }
 
     /// Whether this page was thrown away, or is not there at all.

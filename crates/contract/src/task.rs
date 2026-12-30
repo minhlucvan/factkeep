@@ -96,6 +96,10 @@ pub struct Task {
     /// What an agent wants to know before it begins, while nobody has answered.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<WorkQuestion>,
+    /// What people answered to such questions, as it stands on the page of the task. An agent that writes the page anew
+    /// must keep it there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answered: Vec<String>,
     /// What it has to do with what agents learned.
     #[serde(default, skip_serializing_if = "Tips::is_empty")]
     pub tips: Tips,
@@ -306,6 +310,10 @@ pub struct PageOrder {
     /// there too. They are part of the order all the same.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<PlanAnswer>,
+    /// Whether somebody only opened the task as a page. That is no order of theirs, so the task asks for a yes only if
+    /// whoever made it said so. It ends as soon as a person writes there or hands the page over.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_opened: bool,
 }
 
 /// The page that a task follows.

@@ -750,7 +750,7 @@ impl<S: Store> Team<S> {
         let own = writes.len();
         let mut writes = accepting.put(&writes);
         self.same_title_here(&mut writes);
-        let (titles, unmoved) = self.same_titles(&writes).await?;
+        let (titles, unmoved) = self.same_titles(who, &writes).await?;
         let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
         let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();

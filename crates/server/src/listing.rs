@@ -479,6 +479,10 @@ pub(crate) struct PlaceLine {
     key: Key,
     /// Nothing, if there are only pages below it.
     page: Option<PageLine>,
+    /// The task that it is the own page of. People find such a page with the tasks, so the app does not list one that stands
+    /// at the top.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    task: Option<Key>,
     /// How many pages are below it.
     below: usize,
     /// What a person called the folder that it came from.
@@ -495,13 +499,20 @@ struct LastPlace {
     order: Option<Version>,
 }
 
+/// The tasks that some of these are the own page of. See [`factkeep_team::Team::tasks_of`].
+fn tasks_of(caller: &Caller, pages: &[Key]) -> Result<BTreeMap<Key, Key>, Refused> {
+    Ok(block_on(caller.workspace.team.tasks_of(&caller.who, pages))?)
+}
+
+/// `is_side` is for the list at the side of the app, which has no page of work that stands in no other page.
 fn places_after(
+    caller: &Caller,
     pages: &BTreeMap<Key, Line>,
-    place: Option<&Key>,
+    (place, is_side): (Option<&Key>, bool),
     above: &Collections,
     after: Option<&LastPlace>,
     most: usize,
-) -> (Places, bool) {
+) -> Result<(Places, bool), Refused> {
     let start = place.map_or(0, |place| place.as_str().len() + 1);
     let mut found: BTreeMap<&str, (Option<&Line>, usize, Option<&str>)> = BTreeMap::new();
     let from = place.map_or(Bound::Unbounded, Bound::Excluded);
@@ -520,6 +531,13 @@ fn places_after(
         } else {
             entry.1 += 1;
             entry.2 = entry.2.or_else(|| written(&name[..end], key, &line.file.as_ref()?.path));
+        }
+    }
+    if is_side && place.is_none() {
+        let tops = found.iter().filter(|(_, (page, ..))| page.is_some());
+        let tops: Vec<Key> = tops.filter_map(|(name, _)| Key::parse(name).ok()).collect();
+        for page in tasks_of(caller, &tops)?.keys() {
+            found.remove(page.as_str());
         }
     }
     let total = found.len();
@@ -542,11 +560,17 @@ fn places_after(
         .map(|(name, (line, below, written), _)| {
             let key = Key::parse(name).expect("the beginning of a key is a key");
             let page = line.map(|line| above.line(&key, line));
-            PlaceLine { key, page, below, written: written.map(str::to_owned) }
+            PlaceLine { key, page, task: None, below, written: written.map(str::to_owned) }
         })
         .collect();
     let more = cut(&mut places, most);
-    (Places { places, total }, more)
+    let shown = places.iter().filter(|line| line.page.is_some());
+    let shown: Vec<Key> = shown.map(|line| line.key.clone()).collect();
+    let mut tasks = tasks_of(caller, &shown)?;
+    for line in &mut places {
+        line.task = tasks.remove(&line.key);
+    }
+    Ok((Places { places, total }, more))
 }
 
 pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
@@ -562,7 +586,7 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
         key,
         order: None,
     });
-    Ok(json!(places_after(&known.pages, place.as_ref(), &above, after.as_ref(), MOST).0))
+    Ok(json!(places_after(caller, &known.pages, (place.as_ref(), true), &above, after.as_ref(), MOST)?.0))
 }
 
 pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Places>, Refused> {
@@ -579,7 +603,7 @@ pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Place
         let help = "somebody put these pages in another order: read the list again from its start";
         return Err(Refused::new(StatusCode::BAD_REQUEST, "wrong_cursor", help));
     }
-    let (places, more) = places_after(&known.pages, place, &above, after.as_ref(), most);
+    let (places, more) = places_after(caller, &known.pages, (place, false), &above, after.as_ref(), most)?;
     let last = places.places.last().filter(|_| more).map(|last| LastPlace {
         key: last.key.clone(),
         id: last.page.as_ref().map(|page| page.id.clone()),

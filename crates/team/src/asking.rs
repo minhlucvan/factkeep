@@ -301,6 +301,7 @@ impl<S: Store> Team<S> {
                 follows: None,
                 seen: Vec::new(),
                 questions: Vec::new(),
+                answered: Vec::new(),
                 applies: Vec::new(),
                 tips: Tips { needed: task.needs_tip, ..Tips::default() },
                 question: None,

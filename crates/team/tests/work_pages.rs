@@ -10,8 +10,8 @@ use factkeep_contract::{Act, Artifact, Asks, FactId, Key, State, Store, Version,
 use factkeep_core::ticks;
 use factkeep_team::shapes::{
     Answer, AnswerTo, Around, Ask, BeginJob, BoardAsk, ChangeTask, Claimed, GiveTask, GiveUp, Held, JobAsk,
-    Judge, Line, Made, Missing, MoveTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs, Who,
-    WorkPage,
+    Judge, Line, Made, Missing, MoveTask, NewTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs,
+    Who, WorkPage,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -31,6 +31,9 @@ over_both! {
     what_came_of_a_message
     a_space_from_before
     a_task_from_before_is_handed_over
+    a_task_that_needed_no_yes
+    ana_writes_on_an_opened_page_while_an_agent_works
+    who_had_it_last
     an_agent_splits_its_work
     what_the_agent_reads
     pages_inside_and_links
@@ -46,6 +49,7 @@ over_both! {
     an_agent_throws_the_page_away
     the_page_of_the_work_is_thrown_away
     a_page_that_is_no_order_goes_at_once
+    a_page_that_ana_still_writes_stays
     no_answer_takes_the_question_off
     no_box_takes_the_question_off
     no_title_takes_the_question_off
@@ -65,6 +69,7 @@ over_both! {
     what_it_saw_is_no_yes
     four_questions
     ana_answers
+    an_agent_writes_the_page_anew
     begin_without_the_answers
     six_questions
     somebody_else_types_in_the_page_meanwhile
@@ -402,7 +407,7 @@ fn what_came_of_a_message<S: Store>(world: World<S>) {
 fn a_space_from_before<S: Store>(world: World<S>) {
     let task = world.assign(vec![new("sum")]).remove(0);
     let stored = world.get(task.as_str()).unwrap().fact.value.to_string();
-    for word in ["writing", "order", "follows", "seen", "questions"] {
+    for word in ["writing", "order", "follows", "seen", "questions", "answered"] {
         assert!(
             !stored.contains(&format!("\"{word}\"")),
             "{word} is only there if it says something: {stored}"
@@ -421,6 +426,66 @@ fn a_task_from_before_is_handed_over<S: Store>(world: World<S>) {
     let work = shown(&world, &opened.page.key);
     assert!(!work.writing && work.order.is_some(), "she wrote what stands there: {work:?}");
     assert_eq!(order(&world, &task).text, world.task(&task).goal);
+}
+
+/// Scenario: work-pages: A task that needed no yes
+fn a_task_that_needed_no_yes<S: Store>(world: World<S>) {
+    let mine = NewTask { agent: Some(key("people/ana")), ..new("mine") };
+    let tasks = world.assign(vec![new("sum"), mine, new("words"), new("given"), new("moved")]);
+    let opens = |task: &Key| {
+        let ask = OpenTask { task: task.clone(), saw: version(&world, task) };
+        block_on(world.team.open_task(&ana(), &ask)).unwrap().page.key
+    };
+    let waits = |task: &Key| world.task(task).needs_yes;
+    // Ana only looks at it.
+    opens(&tasks[0]);
+    let held = claimed(&world, &tasks[0]).held;
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert!(!waits(&tasks[0]) && world.get("letters/lamp").is_some(), "nobody asked for a yes");
+
+    let page = opens(&tasks[4]);
+    change(&world, &tasks[4], |ask| ask.agent = Some(None)).unwrap();
+    assert!(!waits(&tasks[4]), "whoever may do it, nobody wrote there");
+    types(&world, &writer(), &page, "moved", "Words of an agent");
+    assert!(!waits(&tasks[4]), "an agent gives no order");
+
+    let page = opens(&tasks[1]);
+    types(&world, &ana(), &page, "mine", LETTER);
+    assert!(!waits(&tasks[1]), "what Ana does herself needs no yes");
+    change(&world, &tasks[1], |ask| ask.agent = Some(None)).unwrap();
+    assert!(waits(&tasks[1]), "now an agent may do it");
+
+    let page = opens(&tasks[2]);
+    types(&world, &ana(), &page, "words", LETTER);
+    assert!(waits(&tasks[2]), "Ana wrote on its page");
+    let page = opens(&tasks[3]);
+    give(&world, &ana(), &tasks[3], &page).unwrap();
+    assert!(waits(&tasks[3]), "Ana handed it over");
+}
+
+/// Scenario: work-pages: Ana writes on it while an agent works
+fn ana_writes_on_an_opened_page_while_an_agent_works<S: Store>(world: World<S>) {
+    let task = world.assign(vec![new("sum")]).remove(0);
+    let ask = OpenTask { task: task.clone(), saw: version(&world, &task) };
+    let page = block_on(world.team.open_task(&ana(), &ask)).unwrap().page.key;
+    let held = claimed(&world, &task).held;
+    types(&world, &ana(), &page, "sum", LETTER);
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert!(world.get("letters/lamp").is_none(), "the page is the order now, so this waits");
+}
+
+/// Scenario: work-pages: Who had it last
+fn who_had_it_last<S: Store>(world: World<S>) {
+    let (task, _) = handed(&world, LETTER);
+    let last = || {
+        let board = block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap();
+        board.lines.into_iter().find(|shown| shown.line.key == task).unwrap().line.held_by
+    };
+    assert_eq!(last(), None, "nobody took it yet");
+    let held = claimed(&world, &task).held;
+    assert_eq!(last().as_deref(), Some("agents/writer"));
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert_eq!(last().as_deref(), Some("agents/writer"), "also after it");
 }
 
 /// Scenario: work-pages: An agent splits its work
@@ -685,6 +750,7 @@ fn the_page_of_the_work_is_thrown_away<S: Store>(world: World<S>) {
     assert!(matches!(&named, Err(Error::NotReady { why, .. }) if why.contains("thrown away")), "{named:?}");
     let asks = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap().questions;
     assert!(matches!(&asks[0].state, State::Waiting(why) if why.contains("its page")), "{asks:?}");
+    assert!(asks[0].thrown_away, "an answer does not help, so it is no question");
     throws(&world, &ana(), &page, false);
     let yes = block_on(world.team.whole_day(&ana(), &SeenBy::default())).unwrap().yes;
     assert!(
@@ -705,6 +771,19 @@ fn a_page_that_is_no_order_goes_at_once<S: Store>(world: World<S>) {
     hands_in(&world, &held, Vec::new()).unwrap();
     throws(&world, &agent("checker"), &page, true);
     assert!(there(&world, &page).trashed, "the work is over, and nobody approved its page");
+}
+
+/// Scenario: work-pages: An agent throws away what Ana still writes
+fn a_page_that_ana_still_writes_stays<S: Store>(world: World<S>) {
+    let (_, page) = begun(&world, "Half of a letter");
+    throws(&world, &agent("checker"), &page, true);
+    assert_eq!((there(&world, &page).trashed, there(&world, &page).asks), (false, Some(Asks::Trash)));
+    let yes = block_on(world.team.whole_day(&ana(), &SeenBy::default())).unwrap().yes;
+    assert!(yes.iter().any(|one| one.what.key == page && one.asks == Some(Asks::Trash)), "{yes:?}");
+    answers_the_trash(&world, &page, Act::Refuse);
+    assert_eq!(text(&world, &page), "Half of a letter");
+    throws(&world, &ana(), &page, true);
+    assert!(there(&world, &page).trashed, "it is hers");
 }
 
 /// An agent wants this page in the trash. Until a person says yes or no, this changes nothing and says what to do first.
@@ -1001,6 +1080,27 @@ fn ana_answers<S: Store>(world: World<S>) {
     let order = claimed.order.unwrap();
     assert_eq!((order.text.as_str(), order.page.version, order.answers.len()), (now.as_str(), Version(2), 0));
     assert!(claimed.task.note.contains(PRICE), "it knows that one was left open: {}", claimed.task.note);
+}
+
+/// Scenario: work-pages: An agent writes the page anew
+fn an_agent_writes_the_page_anew<S: Store>(world: World<S>) {
+    let (task, page) = asked(&world);
+    answers(&world, &ana(), &task, &[(WHEN, "Friday"), (TONE, "Like to a neighbour.")]).unwrap();
+    let writes = |by: &Who, words: &str| {
+        let made = made(page.as_str(), Some(version(&world, &page).0), words);
+        world.push(by, &Push { artifacts: vec![made], ..nothing(None) })
+    };
+    let half = format!("Other words.\n\n- {WHEN} *Friday*");
+    let error = refused(&world, || writes(&writer(), &half)).to_string();
+    assert!(
+        error.contains(TONE) && error.contains("Like to a neighbour."),
+        "it says what is missing: {error}"
+    );
+    assert!(!error.contains(WHEN), "and only that: {error}");
+    writes(&writer(), &format!("{half}\n- {TONE} Like to a neighbour.")).unwrap();
+    // Ana may take her own words out. Nobody has to bring them back.
+    writes(&ana(), "All new").unwrap();
+    writes(&writer(), "Newer still").unwrap();
 }
 
 /// Scenario: work-pages: Begin without the answers

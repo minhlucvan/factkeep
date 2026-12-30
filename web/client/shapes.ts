@@ -695,7 +695,7 @@ export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "drop
 export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
 /** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
  * it. While it is `writing`, a person has not handed it over. A server of before says none of it. */
-export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[]; asks?: number };
+export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[]; asks?: number; held_by?: string; thrown_away?: boolean };
 
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
 export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;

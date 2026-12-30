@@ -84,6 +84,7 @@ fn speed() {
                 follows: None,
                 seen: Vec::new(),
                 questions: Vec::new(),
+                answered: Vec::new(),
                 under: None,
                 needs_yes: false,
                 gives: Vec::new(),
@@ -260,6 +261,7 @@ fn chains(world: &common::World<SqliteStore>, count: usize) {
                     held,
                     question: "Is it good?".into(),
                     questions: Vec::new(),
+                    answered: Vec::new(),
                 };
                 block_on(world.team.ask(&me, &ask)).unwrap();
             }
