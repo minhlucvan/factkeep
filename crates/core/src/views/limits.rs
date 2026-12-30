@@ -2,7 +2,7 @@
 
 use factkeep_contract::{Given, Show, ViewAsk, ViewFile};
 
-use super::slots::{Days, Piece, Slot, pieces};
+use super::slots::{Days, Piece, Slot, alone, pieces};
 use super::{Place, ViewFault};
 
 /// Where the view has too much. Each part of it is counted once.
@@ -22,6 +22,8 @@ pub(super) fn limits(view: &ViewFile) -> Vec<ViewFault> {
         most(at, setting.choices.len(), ViewFile::MOST_CHOICES, "choices", "take some out");
     }
     most(top.word("read"), view.read.len(), ViewFile::MOST_READS, "reads", elsewhere);
+    let over = view.read.values().filter(|read| read.over.is_some()).count();
+    most(top.word("read"), over, ViewFile::MOST_OVER, "reads with `over`", "take some out");
     // With too many reads there can be any number of these too.
     for (name, read) in view.read.iter().take(ViewFile::MOST_READS) {
         let at = top.word("read").word(name);
@@ -54,8 +56,15 @@ pub(super) fn counts_days(view: &ViewFile, name: &str) -> bool {
     texts.extend(view.can_set.values().filter_map(|setting| words(setting.start.as_ref())));
     view.read.values().for_each(|read| of_asks(&read.only, &mut texts));
     of_looks(&view.show, &mut texts);
-    let is_it = |piece: &Piece<'_>| matches!(piece, Piece::Slot(Slot::Today(Some(Days::Setting(days))), _) if days == name);
+    let is_it = |piece: &Piece<'_>| matches!(piece, Piece::Slot(Slot::Today(Some(Days::Setting { name: days, .. })), _) if days == name);
     texts.into_iter().any(|text| pieces(text).is_ok_and(|pieces| pieces.iter().any(is_it)))
+}
+
+/// Whether a read looks at as many days as this setting says.
+pub(super) fn counts_points(view: &ViewFile, name: &str) -> bool {
+    let of = |text: String| pieces(&text).ok().and_then(|pieces| alone(&pieces));
+    let mut all = view.read.values().filter_map(|read| of(read.over.as_ref()?.last.to_string()));
+    all.any(|slot| slot == Slot::Name(name.to_owned()))
 }
 
 fn words(given: Option<&Given>) -> Option<&str> {

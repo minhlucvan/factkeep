@@ -20,10 +20,15 @@ pub(super) enum Slot {
 /// How many days.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Days {
-    /// This many.
-    Fixed,
+    /// This many after today, or before it.
+    Fixed(i64),
     /// As a setting says.
-    Setting(String),
+    Setting {
+        /// Its name.
+        name: String,
+        /// Whether it counts back.
+        is_back: bool,
+    },
 }
 
 /// A part of a text, as it stands there.
@@ -77,7 +82,17 @@ pub(super) fn alone(pieces: &[Piece<'_>]) -> Option<Slot> {
 
 /// Whether these words are a number of days that can be counted from today.
 pub(super) fn is_days(words: &str) -> bool {
-    words.parse::<u32>().is_ok_and(|days| days <= MOST_DAYS)
+    count_of_days(words).is_some()
+}
+
+/// The same with the number.
+pub(super) fn count_of_days(words: &str) -> Option<i64> {
+    words.parse::<u32>().ok().filter(|days| *days <= MOST_DAYS).map(i64::from)
+}
+
+/// Words with one brace for each two.
+pub(super) fn plain(words: &str) -> String {
+    words.replace("{{", "{").replace("}}", "}")
 }
 
 /// Whether the word can stand in braces for a property of the open page.
@@ -92,10 +107,13 @@ fn slot(inside: &str) -> Result<Slot, String> {
     }
     // `{today_count}` is a name like any other.
     let days = inside.strip_prefix("today").map(str::trim_start);
-    if let Some(days) = days.and_then(|days| days.strip_prefix(['+', '-'])).map(str::trim) {
-        return match days {
-            days if is_days(days) => Ok(Slot::Today(Some(Days::Fixed))),
-            name if is_name(name) => Ok(Slot::Today(Some(Days::Setting(name.to_owned())))),
+    if let Some(sign) = days.filter(|days| days.starts_with(['+', '-'])) {
+        let (is_back, days) = (sign.starts_with('-'), sign[1..].trim());
+        return match (count_of_days(days), days) {
+            (Some(days), _) => Ok(Slot::Today(Some(Days::Fixed(if is_back { -days } else { days })))),
+            (None, name) if is_name(name) => {
+                Ok(Slot::Today(Some(Days::Setting { name: name.to_owned(), is_back })))
+            }
             _ => Err(format!(
                 "after `today` comes `+` or `-` with 0 to {MOST_DAYS} days or a setting, such as `{{today+30}}`"
             )),

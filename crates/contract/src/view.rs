@@ -75,6 +75,9 @@ pub struct ViewRead {
     /// The rows of another read of this view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read: Option<String>,
+    /// How these pages went over time. Then a row is one page on one day, and `page.day` is that day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<ViewOver>,
     /// Which rows. All of these must hold.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub only: Vec<ViewAsk>,
@@ -83,6 +86,29 @@ pub struct ViewRead {
     pub sort: Option<ViewSort>,
     /// What it gives of each row, by the words that people read. It gives nothing else.
     pub fields: Vec<String>,
+}
+
+/// The days on which a read looks at its pages.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ViewOver {
+    /// How far the days are apart.
+    pub every: Every,
+    /// How many days, such as `12` or `"{months}"`. The last one is today, and each one before it is the end of a day, a
+    /// week or a month.
+    pub last: Given,
+}
+
+/// How far two days of a chart over time are apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Every {
+    /// Each day.
+    Day,
+    /// The end of each week, a Sunday.
+    Week,
+    /// The end of each month.
+    Month,
 }
 
 /// What a read takes that is no page.
@@ -384,6 +410,16 @@ impl ViewFile {
     pub const MOST_LEVELS: usize = 4;
     /// The most conditions in one read.
     pub const MOST_ASKED: usize = 50;
+    /// The most reads with `over` in one view, with those of all views that stand in it.
+    pub const MOST_OVER: usize = 2;
+    /// The most days that such a read looks at.
+    pub const MOST_POINTS: usize = 60;
+    /// The most pages that it follows.
+    pub const MOST_FOLLOWED: usize = 500;
+    /// The most versions of these pages, with those of all that was decided about them.
+    pub const MOST_VERSIONS: usize = 5_000;
+    /// The same in a view of what was public, with all that these pages rest on.
+    pub const MOST_PUBLIC_VERSIONS: usize = 1_000;
 
     /// The kind of the page on which it stands, if it says one.
     #[must_use]

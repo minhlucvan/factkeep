@@ -60,7 +60,7 @@ pub fn stand_without(text: &str, edits: &[(&str, &str)], one: usize) -> bool {
 }
 
 /// What a page says there, in the words of now. An empty value is nothing.
-fn held_now(property: &Property, own: &[Field]) -> FieldValue {
+pub(crate) fn held_now(property: &Property, own: &[Field]) -> FieldValue {
     let word = |word: &String| property.choice(word).map_or(word, |choice| &choice.word).clone();
     let held = match said_of(property, own) {
         Said::Missing | Said::Empty => return FieldValue::Nothing,

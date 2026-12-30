@@ -160,6 +160,75 @@ test result: ok. 431 passed; 0 failed    (core)
 
 Two tests came after that run, for the title of another page and for the seventh screen. With them only the tests of views ran again, `cargo test -p factkeep-core --lib views`: 37 passed, none failed.
 
+### The rows of a view, the part of 3.3 in `core`
+
+Red, with a rule that gives no rows for any read:
+
+```text
+$ cargo test -p factkeep-core --lib reading_tests
+test result: FAILED. 1 passed; 8 failed
+```
+
+- **The one that passed was too weak.** `a_step_never_reads_another_kind_or_one_of_several` asked something of all rows, and there were none. It counts them now.
+- Before that all nine failed for a mistake in the tests: their views had no `show`.
+- **Three lines of the rule were broken on purpose, one at a time,** and each time one test failed: the kind of the page that a step leads to, a step to several pages, and a hidden page told as an empty value.
+
+Green, with the rule as it was written:
+
+```text
+$ cargo test -p factkeep-core -p factkeep-contract
+test result: ok. 95 passed; 0 failed     (contract)
+test result: ok. 442 passed; 0 failed    (core)
+```
+
+The other tests of both crates passed too, and one that was ignored before still is.
+
+### The sums of a view, the part of 3.3 in `core`
+
+On top of a5c7228e. Red, against a stand-in that gives 0 for everything:
+
+```text
+$ cargo test -p factkeep-core --lib views
+test result: FAILED. 46 passed; 7 failed
+```
+
+The seven are the new ones in `result_tests.rs`. The real rule passed them at its first run, so **eight lines were broken on purpose, one at a time,** and each time at least one test failed: the old value in a page counts, three spellings of one person are three groups, what was left out is not told, a part gets a sum, a part is counted by its kept rows, a hidden page is told as unclear, choices stand by their words, and a condition asks the page for a value that is worked out.
+
+Green:
+
+```text
+$ cargo test -p factkeep-core -p factkeep-contract
+test result: ok. 96 passed; 0 failed     (contract)
+test result: ok. 481 passed; 0 failed    (core)
+```
+
+The other tests of both crates passed too, and one that was ignored before still is.
+
+### Rows judged by a partial sum, 3.3 in `core`
+
+Red, with the new word there and always empty: `test result: FAILED. 53 passed; 1 failed`, for `it_is_said_once_that_partial_sums_judged_some_rows`. Two cases came after the rule, for a sum on the open page and for a read that takes the rows of another. They were seen red by breaking the rule there, and so was that nothing is told when another condition decides.
+
+Green: contract 96 passed, core 482 passed, none failed.
+
+After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, none failed, and so did the other tests of both crates.
+
+### Rights from the store to the rows, 3.3 in `crates/app`, and values over time, 3.6
+
+Both were written without a build. On release/0.4.0 (59b9fa52) they compiled at the first try. Red at the first run:
+
+```text
+$ cargo test -p factkeep-app --test views
+test result: FAILED. 13 passed; 5 failed
+```
+
+All five were the ones over time, and the mistake was in the tests: their pages were only proposed, and a chart draws none of those. **It showed a real gap, too:** such a page was not even counted among those that wait, so the chart was empty without a word. A test for that was red (`left: ([], 0), right: ([], 1)`), and then the rule was mended.
+
+All other new tests passed at first sight. So **thirty lines were broken on purpose, one at a time,** and each new test was red at least once. One break was noticed by none, because a second filter did the same as the first: it is gone. A test for what a mandate accepted came last, and was red when that rule was taken out.
+
+Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo clippy` for core, contract and app.
+
+`cargo xtask verify` did not run through in one piece. Format, lint, the checks and the app passed in it, and so did the tests of the package `factkeep` (858 passed). Then the disk was below its limit, so the run was stopped and the other crates were tested one after the other, with `cargo test -p`: none failed. `openspec validate --all --strict` ran by itself and passed. In the first run `boxed::an_agent_that_uses_too_much_is_stopped` never ended, while another build ran beside it. Alone and in the second run it passed.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -177,9 +246,11 @@ Two tests came after that run, for the title of another page and for the seventh
 
 ### Views
 
-- `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- 3.3, 3.4 and all after them are not built.
+- **A view reads no tasks, no journal and no facts yet,** and says so. So 3.3 stays open.
+- Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
+- No time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
+- 3.4 and all after it are not built.
 
 ### Task 2.2b
 

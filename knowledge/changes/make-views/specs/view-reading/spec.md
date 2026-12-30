@@ -54,6 +54,25 @@ Numbers MUST be added exactly. A view MUST NOT show a result of a part as if it 
 - **WHEN** a value is empty
 - **THEN** it is not counted as zero, and the view says how many were empty
 
+#### Scenario: A sum over a relation
+- **GIVEN** a kind whose property is worked out from the pages that lead to it
+- **WHEN** a view shows, adds up or asks that property
+- **THEN** it takes the value that is worked out, never one that stands in the page from before, and says what was left out within it
+
+#### Scenario: A row that a partial sum judges
+- **GIVEN** pages whose sum leaves out some pages without a value
+- **WHEN** a condition compares that sum
+- **THEN** it takes the number that the reader sees, and the answer says once that some rows were judged by such a sum, with its name and without a number of pages
+
+#### Scenario: A row in two groups
+- **GIVEN** a page with the tags seed and tool
+- **WHEN** a view gives a sum or a share for each tag
+- **THEN** the page counts in both groups and once in the whole, and the view says how many pages are in several groups
+
+#### Scenario: One person written in several ways
+- **WHEN** pages name a person by the address, by a link with other words, and by an address that the person left
+- **THEN** they are one group
+
 ### Requirement: A view keeps to the day it is asked for
 In a past view, a view MUST read only what that past view shows.
 
@@ -72,6 +91,11 @@ A view SHALL be able to read a property of the page that a property leads to, su
 - **GIVEN** jobs that lead to a person, and each person has Hours
 - **WHEN** a view reads the Hours of the person of each job
 - **THEN** each row has the Hours of its own person, and two steps are refused
+
+#### Scenario: A hidden page changes no number
+- **GIVEN** two spaces that are the same, and one of them has more pages that Ben may not read
+- **WHEN** Ben opens the same view in both
+- **THEN** both answers are the same, with every value, every count of what was left out and the order
 
 #### Scenario: The other page is hidden
 - **GIVEN** a job whose person is a page that Ben may not read
