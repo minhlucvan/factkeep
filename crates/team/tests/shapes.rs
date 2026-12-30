@@ -154,8 +154,15 @@ fn asking_for_work() {
         "held": held(), "task": task(), "tips": [given], "instructions": "i", "from_outside": "f", "on_trial": true,
         "trying": {"note": "n", "suggestions": [own_try()]},
     })]);
-    agrees::<Ask>(&[json!({"held": held(), "question": "Which month?"})]);
-    agrees::<Answer>(&[json!({"task": "sys/tasks/1", "saw": 2, "text": "May", "drop": true})]);
+    let asks = json!([{"text": "Which month?", "answers": ["May", "June"]}, {"text": "For whom?"}]);
+    agrees::<Ask>(&[
+        json!({"held": held(), "question": "Which month?"}),
+        json!({"held": held(), "questions": asks}),
+    ]);
+    agrees::<Answer>(&[
+        json!({"task": "sys/tasks/1", "saw": 2, "text": "May", "drop": true}),
+        json!({"task": "sys/tasks/1", "saw": 2, "answers": [{"question": "Which month?", "answer": "May"}]}),
+    ]);
     agrees::<GiveUp>(&[json!({"held": held(), "note": "No access", "drop": true})]);
     agrees::<Outbox>(&[json!({"asked": [line()], "asked_total": 1, "waits_for_approval": [at()]})]);
 }
@@ -166,7 +173,8 @@ fn handing_in() {
         json!({
             "held": held(), "used": [at()], "artifacts": [{"key": "a", "saw": 1, "artifact": {"free": 1}}],
             "edits": [{"key": "a", "saw": 1, "edits": [{"old": "a", "new": "b"}]}], "facts": [{"free": 1}], "done": true,
-            "note": "n", "stays": {"prices/may": "Still right"}, "next": [new_task()], "dry_run": true,
+            "note": "n", "stays": {"prices/may": "Still right"}, "next": [new_task()], "dry_run": true, "order": 3,
+            "seen": [{"box": "It fits on one page", "is": false, "saw": "Two pages"}],
         }),
         json!({}),
     ]);
@@ -436,12 +444,15 @@ fn work_at() -> Value {
 fn doing_tasks_by_hand() {
     let task = "sys/tasks/1";
     for to in ["to_do", "in_work", "waits", "done", "dropped"] {
-        agrees::<MoveTask>(&[json!({"task": task, "saw": 1, "to": to, "note": "n", "for_nobody": true})]);
+        agrees::<MoveTask>(&[
+            json!({"task": task, "saw": 1, "to": to, "note": "n", "for_nobody": true, "writing": true}),
+        ]);
     }
     let all = json!({
         "task": task, "saw": 1, "title": "t", "goal": "g", "for": "people/tom", "page": "a", "until": "2026-12-31",
+        "follows": "handbook/letters", "add_boxes": true,
     });
-    let none = json!({"task": task, "saw": 1, "for": null, "page": null, "until": null});
+    let none = json!({"task": task, "saw": 1, "for": null, "page": null, "until": null, "follows": null});
     agrees::<ChangeTask>(&[all.clone(), none.clone(), json!({"task": task, "saw": 1})]);
     let undo = json!({"task": task, "saw": 2, "to": "to_do"});
     agrees::<MovedTask>(&[json!({"line": line(), "undo": undo})]);
@@ -454,7 +465,34 @@ fn doing_tasks_by_hand() {
         "this_week": [line()], "this_week_total": 1, "later": [line()], "later_total": 1, "asked": [line()],
         "asked_total": 1, "days": [{"task": "sys/tasks/1", "day": "2026-12-29"}], "done": [line()], "done_total": 1,
     })]);
-    agrees::<NewWords>(&[json!({"version": 3, "by": "people/ana", "title": "t", "goal": "g"})]);
+    agrees::<NewWords>(&[json!({"version": 3, "by": "people/ana", "title": "t", "goal": "g", "order": 4})]);
+}
+
+/// What a page says about the work that it is, and what a claim says about the page.
+#[test]
+fn a_page_that_is_work() {
+    let page = json!({"id": "f1042-3-k9f2", "key": "handbook/letters", "version": 3});
+    let inside = json!([{"key": "handbook/letters/examples", "title": "Examples"}]);
+    let follows =
+        json!({"page": page, "title": "Letters", "approved": true, "works_by": 2, "inside": inside});
+    let seen = json!({"box": "It is short", "is": true, "saw": "152 words", "by": "agents/writer", "at": AT});
+    let work = json!({
+        "task": with(line(), json!({"writing": true, "nobody_took": true})), "is": "waits", "writing": true,
+        "may_give": true, "order": {"version": 2, "by": "people/ana", "at": AT},
+        "changed": {"version": 3, "by": "agents/checker", "at": AT}, "works_by": 1, "follows": follows, "boxes_to_add": 1,
+        "boxes": [{"box": "It is short", "heading": "Done when", "ticked": false, "seen": seen}],
+        "questions": [{"text": "Which month?", "answers": ["May"]}],
+    });
+    agrees::<WorkPage>(&[work]);
+    agrees::<GiveTask>(&[json!({"task": "sys/tasks/1", "saw": 2})]);
+    let gone = |why: &str| json!({"approved": false, "missing": why});
+    agrees::<FollowedPage>(&[follows, gone("gone"), gone("closed")]);
+    let answer = json!({"question": "Which month?", "answer": "May", "by": "people/ana", "at": AT});
+    agrees::<OrderText>(&[json!({
+        "page": at(), "by": "people/ana", "at": AT, "title": "A letter", "text": "Write it", "answers": [answer],
+        "boxes": ["It is short"], "other_words": true,
+    })]);
+    agrees::<BeginJob>(&[json!({"title": "A letter", "writing": true}), json!({"text": "Write a letter"})]);
 }
 
 /// To take the last day away is not the same as to say nothing about it.

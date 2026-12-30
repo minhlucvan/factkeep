@@ -238,6 +238,7 @@ fn work() {
         json!("done"),
         json!({"dropped": "Not needed"}),
     ];
+    let told = json!({"question": "Which month?", "answer": "May", "by": "ana", "at": AT});
     agrees::<Task>(&states.map(|state| {
         json!({
             "title": "Sum", "goal": "Add up", "for": "agents/writer", "asked_by": "ana", "asked_at": AT, "number": 2,
@@ -249,9 +250,19 @@ fn work() {
             "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
             "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true,
                 "chosen": {"place": "b", "by": "ana"}, "went_back": true}], "reason": "r", "locks": ["a"],
+            "writing": true, "order": {"page": dependency(), "by": "ana", "at": AT, "answers": [told]},
+            "follows": {"page": "handbook/letters", "version": 3, "approved": true},
+            "seen": [{"box": "It is short", "is": true, "saw": "152 words", "by": "agents/writer", "at": AT}],
+            "questions": [{"text": "Which month?", "answers": ["May", "June"]}],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })
     }));
+    // One from before, which says nothing of all this.
+    let old = json!({"title": "Sum", "goal": "Add up", "asked_by": "ana", "asked_at": AT, "depth": 0, "tries": 0,
+        "asked": 0, "state": "open"});
+    let read: Task = serde_json::from_value(old.clone()).unwrap();
+    assert!(!read.writing && read.order.is_none() && read.questions.is_empty(), "it is handed over");
+    assert_eq!(serde_json::to_value(read).unwrap(), old, "and it is written as it was");
     agrees::<Lock>(&[json!({"task": "sys/tasks/1", "until": AT})]);
     agrees::<Tip>(&[
         json!({"title": "t", "when": "w", "do": "d", "why": "y", "not_when": "n", "ends_if": "e"}),
