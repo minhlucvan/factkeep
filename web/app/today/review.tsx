@@ -17,7 +17,7 @@ import { threadsOf, useTalk } from "../page/index.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { UnsearchedIn } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
-import { calledAs, daysAgo, missesIn, parents, sentence, whyOf, wholeTime } from "../words.ts";
+import { calledAs, daysAgo, large, missesIn, parents, whyOf, wholeTime } from "../words.ts";
 import { besideWork, allIsNew, countOf, DID, fromElse, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
@@ -157,7 +157,7 @@ function One(own: Own) {
       </div>
       {thing.is !== "brief" && (
         <p className="soft">
-          {row.did && !isOnItsPage(thing) ? <bdi>{`${sentence(row.did)} `}</bdi> : row.who && `${whoDid(row.who, me.name)}, `}
+          {row.did && !isOnItsPage(thing) ? <bdi>{`${large(row.did.replace(/\.$/, ""))}, `}</bdi> : row.who && `${whoDid(row.who, me.name)}, `}
           <time dateTime={thing.at} title={wholeTime(at)}>
             {daysAgo(at, Date.now())}
           </time>

@@ -13,6 +13,7 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
     return [row.name, ...row.says, row.to];
   };
   expect(says({ kind: "result", key: "sys/drafts/a/may", title: "May", place: "reports/may-2" })).toEqual(["May", "writer finished it", "It goes to Reports / May 2", "/w/sys/drafts/a/may"]);
+  expect(says({ kind: "result", key: "sys/drafts/a/offer", title: "Offer for Gull Point", place: "offers/offer-for-gull-point" })[2], "its name is written as in its title").toBe("It goes to Offers / Offer for Gull Point");
   expect(says({ kind: "agent", key: "agents/buyer", version: 1, title: "The buyer", by: "agents/admin" })).toEqual(["buyer", "admin prepared this agent. Is its handbook right?", "/w/agents/buyer"]);
   expect(says({ kind: "agent", key: "agents/buyer", by: "agents/admin" })).toEqual(["buyer", "admin changed its handbook. Is it still right?", "/w/agents/buyer"]);
   expect(says({ kind: "folder", key: "sys/folders/shop", version: 1, by: "agents/admin" })).toEqual(["The folder shop", "admin suggested what comes in", "/w/sys/folders/shop"]);

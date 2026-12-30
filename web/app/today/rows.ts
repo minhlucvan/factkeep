@@ -78,6 +78,12 @@ export const isDraft = (key: string): boolean => key.startsWith("sys/drafts/");
 /** One after the other. Some of them end with a mark of their own. */
 export const inSentences = (says: readonly string[]): string => says.map((one, at) => (at === says.length - 1 || /[.?!…]$/.test(one) ? one : `${one}.`)).join(" ");
 
+/** Where a draft goes. Its own name stands there as its title writes it, such as "Gull Point". */
+const placeOf = (place: string, title?: string | null): string[] => {
+  const last = placeName(place);
+  return [...parents(place).map((key) => placeName(key)), title && title.toLowerCase() === last.toLowerCase() ? title : last];
+};
+
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
 export function yesRow(one: Both, me: string, page?: string): DayRow {
   // The checks of a kind are kept beside its page.
@@ -88,7 +94,7 @@ export function yesRow(one: Both, me: string, page?: string): DayRow {
     name: called(key, one.title),
     // Where steps are kept is no page to read.
     to: pageOfSteps(one) === undefined ? addressOf(key) : page && pageAddress(page),
-    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
+    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${placeOf(one.place, one.title).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
     by: null,
     at: one.at,
     isTimeless: true,

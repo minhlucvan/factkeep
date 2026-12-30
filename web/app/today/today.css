@@ -401,6 +401,7 @@
 }
 .review-answers {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   width: 100%;
@@ -408,6 +409,10 @@
   margin: 0 auto;
   padding: 14px 0 20px;
   border-top: 1px solid var(--line);
+}
+.review-answers > button {
+  flex: none;
+  white-space: nowrap;
 }
 .review-answers .room {
   flex: 1;
@@ -467,9 +472,6 @@ body:has(.review) .toast p {
   }
   .rows > li > .r {
     display: none;
-  }
-  .review-answers {
-    flex-wrap: wrap;
   }
   .review-answers kbd {
     display: none;
