@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { Called, Page, Reviewed, WaitingOne } from "../../client/shapes.ts";
+import type { Called, Page, Reviewed, TaskStory, WaitingOne } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Below, Closed, isAllThere, staysAsItIs, useBelow } from "../below.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { useBesideYes } from "../page/index.tsx";
-import { calledOf, pageOf, reviewOf } from "../questions.ts";
+import { calledOf, pageOf, reviewOf, taskOf } from "../questions.ts";
 import { Files, filesOf, MadeFile, MadePage, OPEN, Value, withoutTitle } from "../thing/index.tsx";
 import { useAnswer } from "../using.tsx";
 import { sentence } from "../words.ts";
-import { hidesMore, withoutSaid } from "./going.ts";
+import { besideWork, hidesMore, withoutSaid } from "./going.ts";
 
 export type Moved = NonNullable<Page["moved"]>;
 
@@ -22,6 +22,7 @@ export type Moved = NonNullable<Page["moved"]>;
 export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may: boolean, moved?: Moved) => void; children?: ReactNode }) {
   const { key, version, before, trashed } = one;
   const { value: review, why } = useAnswer<Reviewed>(reviewOf(key, version, before));
+  const { value: story } = useAnswer<TaskStory>(one.task ? taskOf(one.task) : null);
   const { part, why: whyNoPart } = useBesideYes(true);
   const { value: called } = useAnswer<Called>(part && review ? calledOf(part.sourcesOf(review)) : null);
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
@@ -57,7 +58,7 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
   const { CoversBox, coversOf, Marked, Warnings } = part;
   // That it came out of its own task is no news.
   const evidence = review.evidence.filter(({ source, quote }) => source !== one.task || quote);
-  const covers = coversOf({ ...review, evidence }, undefined, {}, called?.names);
+  const covers = coversOf({ ...besideWork(review, story?.line.own_page), evidence }, undefined, {}, called?.names);
   const isNew = before === undefined;
   const told = withoutSaid(withoutTitle(review));
   const at = { name: key, version };

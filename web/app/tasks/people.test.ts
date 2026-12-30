@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine } from "../../client/shapes.ts";
-import { byPage, byPerson, dayName, doerOf, isUnnamed, mayMove, movesOf, standsOf, underOf, whereIs } from "./people.ts";
+import { byPage, byPerson, columnName, dayName, doerOf, isUnnamed, mayMove, movesOf, standsOf, underOf, waitsFor, whereIs } from "./people.ts";
 
 const line = (more: Partial<TaskLine> = {}): TaskLine => ({ key: "sys/tasks/1", version: 1, title: "Weigh the peas", state: "open", asked_by: "people/ana", changed_at: "2026-12-29T09:00:00Z", ...more });
 const ana = { name: "people/ana", role: "work" } as const;
@@ -81,4 +81,16 @@ test("below its title stand the page and whoever asked, but not what the list sa
 test("a day reads as people say it, wherever the browser is", () => {
   expect(dayName("2026-12-31")).toBe("Thu 31 Dec");
   expect(dayName("2027-01-08")).toBe("Fri 8 Jan");
+});
+
+test("the board has one column for all that waits for a person, and each card says for what", () => {
+  const line = (more: object) => ({ key: "sys/tasks/1", title: "Letter", state: { waiting: "1. Red?\n2. Blue?" }, is: "waits", ...more }) as unknown as TaskLine;
+  expect(columnName("waits")).toBe("Waits for you");
+  expect(columnName("done")).toBe("Done");
+  expect(waitsFor(line({ asks: 2 }))).toBe("2 questions");
+  expect(waitsFor(line({ asks: 1 }))).toBe("1 question");
+  expect(waitsFor(line({ state: { waiting: "Which year?" } }))).toBe("1 question");
+  expect(waitsFor(line({ state: "done", decide: [{ key: "a", version: 1 }] }))).toBe("A yes");
+  expect(waitsFor(line({ thrown_away: true }))).toBe("Page in the trash");
+  expect(waitsFor(line({ is: "in_work" }))).toBeUndefined();
 });

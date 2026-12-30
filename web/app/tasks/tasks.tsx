@@ -16,7 +16,7 @@ import { NewWork } from "./giving.tsx";
 import { TaskCard, TaskItem } from "./item.tsx";
 import { useTaskActs, type TaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
-import { byPage, byPerson, COLUMNS, movesOf, STANDS, whereIs } from "./people.ts";
+import { byPage, byPerson, columnName, COLUMNS, movesOf, STANDS, whereIs } from "./people.ts";
 import { behind, countOf, isStage, isWanted, STAGES } from "./says.ts";
 import "./tasks.css";
 
@@ -168,7 +168,8 @@ export function Board({ all, isWhole, called, acts }: { all: readonly TaskLine[]
     <div className="board" role="region" aria-label="Tasks" tabIndex={0}>
       {COLUMNS.map((column) => {
         const own = all.filter((line) => whereIs(line) === column);
-        const { words, tone } = STANDS[column];
+        const { tone } = STANDS[column];
+        const words = columnName(column);
         return (
           <section
             key={column}

@@ -9,7 +9,7 @@ import { useGoing, useSpace } from "../using.tsx";
 import { asksIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
-import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, waitsWords, whereIs } from "./people.ts";
+import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, waitsFor, waitsWords, whereIs } from "./people.ts";
 import { Written } from "./words.tsx";
 
 type Own = {
@@ -129,6 +129,7 @@ export function TaskCard({ line, called, acts, onHold }: Own & { onHold: () => v
   const way = useTaskWay({ line, acts });
   const who = doerOf(line);
   const moves = movesOf(line, me);
+  const waits = waitsFor(line);
   return (
     <li className="card tk" draggable={moves.length > 0} onDragStart={onHold}>
       <b>
@@ -143,6 +144,7 @@ export function TaskCard({ line, called, acts, onHold }: Own & { onHold: () => v
             <bdi className="soft">{doerName(who, me.name)}</bdi>
           </>
         )}
+        {waits && <span>{waits}</span>}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
       </div>

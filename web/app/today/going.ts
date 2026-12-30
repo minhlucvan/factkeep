@@ -7,7 +7,7 @@ import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, a step of work that is theirs, words that name them, or
  * the pages that an agent would make. Of the last one nobody knows the time, and `at` is empty. */
-export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe } | { is: "talk"; one: Mentioned } | { is: "brief"; one: BriefShown });
+export type OneThing = { id: string; at: string; tag?: "Look closely" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe } | { is: "talk"; one: Mentioned } | { is: "brief"; one: BriefShown });
 
 const byAge = (one: OneThing, other: OneThing) => Date.parse(other.at) - Date.parse(one.at);
 
@@ -32,7 +32,7 @@ export function together(rest: readonly OneThing[], groups: readonly Alike[]): O
  * the rest, the last one first. What asks for no yes comes after that. All that is counted is here. */
 export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
-  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, ...(!one.nobody_took && !one.thrown_away && { tag: "Waits for your answer" as const }), is: "ask", one }));
+  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
   const briefs = (day.briefs ?? []).map((one): OneThing => ({ id: one.brief, at: "", is: "brief", one }));
   const talks = (day.mentions ?? []).map((one): OneThing => ({ id: one.thread, at: one.at, is: "talk", one }));
@@ -86,6 +86,14 @@ export const fromElse = (from: readonly PageAt[], review: Pick<Reviewed, "source
   const rests = new Set(Object.values(review?.sources ?? {}).map(({ key }) => key));
   return from.filter(({ key }) => !rests.has(key));
 };
+
+/** What a yes covers, without the page of the work that it came from: that is no news, and it stands with a link where it says
+ * from what the text came. If that page changed since, it stays, because the yes is also for that. */
+export function besideWork(review: Reviewed, work: string | null | undefined): Reviewed {
+  const all = Object.entries(review.sources);
+  const rest = all.filter(([, { key }]) => key !== work || review.moved.includes(key));
+  return rest.length === all.length ? review : { ...review, sources: Object.fromEntries(rest), sources_total: review.sources_total - (all.length - rest.length) };
+}
 
 /** A value with each link told by the name of its page, and not as the file has it. A yes covers where a link leads, so other
  * words of its own do not hide that. */

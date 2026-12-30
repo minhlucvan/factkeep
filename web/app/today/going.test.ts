@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, fromElse, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, besideWork, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, fromElse, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
 import { askedIn, asksIn, missesIn } from "../words.ts";
 import { inSentences, saysOfAsk, yesRow } from "./rows.ts";
 
@@ -21,7 +21,8 @@ const day = {
 test("what is unusual and what holds up others stands first, then the rest by its age", () => {
   expect(allThatWaits(day, true).map(({ id }) => id)).toEqual(["odd", "sys/tasks/1", "new", "old"]);
   expect(allThatWaits(day, true)[0]?.tag).toBe("Look closely");
-  expect(allThatWaits(day, true)[1]?.tag).toBe("Waits for your answer");
+  // Its line says already that somebody asks.
+  expect(allThatWaits(day, true)[1]?.tag).toBeUndefined();
 });
 
 // Scenario: task-plans: Nobody takes it
@@ -316,4 +317,11 @@ test("a page is not named twice, once as what it came from and once as what it r
   const review = { sources: { a: letters } } as unknown as Parameters<typeof fromElse>[1];
   expect(fromElse([letters, fair], review)).toEqual([fair]);
   expect(fromElse([letters], undefined)).toEqual([letters]);
+});
+
+test("the page of its own work is no news in what a yes covers, unless it changed since", () => {
+  const review = (moved: boolean) => ({ sources: { a: { key: "fairs/letter", version: 1 }, b: { key: "handbook/letters", version: 2 } }, sources_total: 5, moved: moved ? ["fairs/letter"] : [] }) as unknown as Parameters<typeof besideWork>[0];
+  expect(besideWork(review(false), "fairs/letter")).toMatchObject({ sources: { b: { key: "handbook/letters" } }, sources_total: 4 });
+  expect(Object.keys(besideWork(review(true), "fairs/letter").sources)).toEqual(["a", "b"]);
+  expect(Object.keys(besideWork(review(false), undefined).sources)).toEqual(["a", "b"]);
 });

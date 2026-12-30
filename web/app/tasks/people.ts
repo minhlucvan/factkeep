@@ -1,6 +1,6 @@
 import type { Me, TaskIs, TaskLine } from "../../client/shapes.ts";
 import type { Tone } from "../../design/tile.tsx";
-import { isAgent, many, nameOf, wayName } from "../words.ts";
+import { askedIn, isAgent, many, nameOf, wayName } from "../words.ts";
 
 /** While a person still writes it, nobody else hears of it. */
 export type Standing = TaskIs | "writing";
@@ -14,6 +14,8 @@ export const STANDS = {
   done: { words: "Done", tone: "green" },
   dropped: { words: "Dropped", tone: "grey" },
 } as const satisfies Record<Standing, { words: string; tone: Tone }>;
+/** What stands above a column of the board. What waits has one, whether that is for a yes or for an answer. */
+export const columnName = (column: TaskIs): string => (column === "waits" ? "Waits for you" : STANDS[column].words);
 export const COLUMNS = ["to_do", "in_work", "waits", "done"] as const satisfies readonly TaskIs[];
 
 /** The server says it in one word. One of before does not, and then it follows from the state. */
@@ -26,6 +28,13 @@ export function whereIs({ is, state, decide }: TaskLine): TaskIs {
 
 /** What it waits for, if that is no yes. */
 export const waitsWords = (line: TaskLine, asks: boolean): string | undefined => (line.thrown_away ? "Page in the trash" : asks && whereIs(line) === "waits" ? "Waits for an answer" : undefined);
+
+/** The same in a word or two for its card, because a column does not say which it is. */
+export function waitsFor(line: TaskLine): string | undefined {
+  if (whereIs(line) !== "waits") return undefined;
+  if (line.thrown_away) return "Page in the trash";
+  return askedIn(line) === undefined ? "A yes" : many(line.asks ?? 1, "question");
+}
 
 /** The same for its label, which also says that nobody was asked yet. */
 export const standsOf = (line: TaskLine): Standing => (line.writing && whereIs(line) === "to_do" ? "writing" : whereIs(line));

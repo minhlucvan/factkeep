@@ -23,21 +23,21 @@ const list = (type: "bulletList" | "orderedList"): Doc => ({ type, content: [{ t
 /** What stands above the text and is no part of it: the sign, its colour and the first properties. */
 const front = (all: Record<string, string>): Doc => ({ type: "front", attrs: { text: ["---", ...Object.entries(all).map(([name, value]) => `${name}: ${value}`), "---"].join("\n") } });
 
-type Kind = { name: string; says: string; sign: SignName; tone: Tone; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" }[] };
+type Kind = { name: string; sign: SignName; tone: Tone; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" }[] };
 
 /** What a new page can begin as, in the order of the window. A file waits until the app can take one. */
 export const KINDS = {
-  page: { name: "Empty page", says: "Just write", sign: "doc", tone: "grey", parts: () => [] },
-  meeting: { name: "Meeting notes", says: "The day, what we talked about, what we decided", sign: "people", tone: "teal", parts: (day) => [front({ icon: "people", color: "teal", Date: day }), heading("What we talked about"), list("bulletList"), heading("What we decided")] },
-  decision: { name: "Decision", says: "What we decided, why, what would change our mind", sign: "bulb", tone: "yellow", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
+  page: { name: "Empty page", sign: "doc", tone: "grey", parts: () => [] },
+  meeting: { name: "Meeting notes", sign: "people", tone: "teal", parts: (day) => [front({ icon: "people", color: "teal", Date: day }), heading("What we talked about"), list("bulletList"), heading("What we decided")] },
+  decision: { name: "Decision", sign: "bulb", tone: "yellow", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
   how: {
     name: "How we do it",
-    says: "When you need this, the steps, what often goes wrong",
+   
     sign: "book",
     tone: "blue",
     parts: () => [front({ icon: "book", color: "blue" }), { type: "callout", attrs: { word: "note|blue", tone: "blue", fold: null, next: "wrap" }, content: [paragraph("When you need this")] }, heading("Steps"), list("orderedList"), heading("What often goes wrong")],
   },
-  collection: { name: "Collection", says: "Pages with properties, as a table or a board", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
+  collection: { name: "Collection", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
 } as const satisfies Record<string, Kind>;
 export type Template = keyof typeof KINDS;
 /** What a new page begins as: a template of the app, a page for tasks, or one of a kind that the server knows. */

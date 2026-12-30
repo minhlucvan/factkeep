@@ -934,7 +934,7 @@ async function tips(step) {
     await load("/w/prices/june");
     await until("the newer one waits as before", () => text().includes("Better words") && belowTitle().includes("Nobody has approved it yet"));
     await load("/today");
-    await until("Today", () => region("Went without you") && text().includes("Your agents learned something"));
+    await until("Today", () => text("h1").startsWith("Good ") && text().includes("Your agents learned something"));
     is("a tip is no value that waits", !text().includes("Nobody approved"));
     is("no doubt is left", !rows().length);
   });
@@ -1770,7 +1770,7 @@ async function today(step) {
     await load("/");
     await until("the draft", () => row(WAITS, "May"));
     await until("who made it, and what it is", () => ["writer finished it", "goes to Reports / May"].every((words) => line_(row(WAITS, "May")).includes(words)));
-    is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && ["writer asks you something", "Waits for your answer"].every((words) => line_(row(WAITS, "North")).includes(words)));
+    is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && line_(row(WAITS, "North")).includes("writer asks you something"));
     is("how many, here and at the side", region("2 things wait for you") && all("#side a").some((it) => it.textContent === "Today2 wait for you"));
     is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("Made the page") && / ago$|, just now$/.test(row(NEW, name).textContent.trim())));
     is("each in one part", !row(NEW, "May") && !row(WAITS, "Green"));
@@ -1989,7 +1989,8 @@ async function yes(step) {
     is(`the fields are no heading: ${read}`, !headings().some((it) => it.textContent.includes("stock")) && read.includes("340"));
     is(`no warning: ${read}`, !read.includes("not shown") && !read.includes("Your yes also covers") && !inOrder("[role=note], [role=alert]", one("#main .review-main")).length);
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
-    await click("Open all of it");
+    is("all of it is here, so no button leads to more", !read.includes("Open all of it"));
+    await load(`/w/${new URLSearchParams(page.location.search).get("go")}`);
     await until("the draft on its own page", () => page.location.pathname.includes("/w/sys/drafts/") && text("h1") === "Bean" && text().includes("Order more seeds"));
     is(`its title stands there once too: ${text()}`, inOrder("h1, h2, h3, h4, h5, h6", one("#main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
   });
@@ -2560,9 +2561,7 @@ async function journey(step) {
   await step("with the yes it finds its place, also in the folder", async () => {
     const draft = await openResult("Week 48");
     is(`where it goes: ${draft.textContent}`, draft.textContent.includes("Goes to"));
-    await click("Open all of it");
-    await until("all its words", () => text().includes("The beds are empty"));
-    await openResult("Week 48");
+    await until("all its words", () => text(".review-main").includes("The beds are empty"));
     (await until("a yes", yesNow)).click();
     await until("it is said", () => text(".toast").includes("you said yes"));
     await load(`${space}/pages/trials/2026/week-48`);

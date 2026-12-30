@@ -151,3 +151,30 @@ export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, r
   if (standing === "accepted") return "A mandate accepted it already. After your yes it stands on the word of a person.";
   return "People and agents can rely on it after your yes.";
 }
+
+type Wrote = { version: number; wrote?: readonly (readonly [what: string, who: string])[] };
+const versionsOf = ({ versions }: Pick<Reviewed, "versions">): Wrote[] => (Array.isArray(versions) ? (versions as Wrote[]) : []);
+const isBy = (me: string, { wrote = [] }: Wrote): boolean => wrote.some(([what, who]) => what === "person" && who === me) && !wrote.some(([what]) => what === "agent");
+/** Whether this person wrote the newest version themself, and no agent for them. */
+export function isMine(review: Pick<Reviewed, "versions">, me: string): boolean {
+  const newest = versionsOf(review).toSorted((one, other) => other.version - one.version)[0];
+  return newest !== undefined && isBy(me, newest);
+}
+
+/** How a file stands that this person put in, in the words of every page. What somebody else or an agent made has none: that
+ * waits for a yes. */
+export function ownLine(review: Pick<Reviewed, "standing" | "before" | "decision" | "versions">, me: string): string | undefined {
+  const { standing, before, decision } = review;
+  if (standing !== "waiting" || !isMine(review, me)) return undefined;
+  if (before !== null) return decision?.by === me ? "Changed after your yes" : undefined;
+  return versionsOf(review).every((one) => isBy(me, one)) ? "Draft, only you wrote here" : "Nobody has approved it yet";
+}
+
+/** The new name of a file, which keeps its ending: without that no computer knows how to open it. Nothing if it is no new one. */
+export function fileNamed(words: string, was: string): string | undefined {
+  const name = words.trim();
+  const end = /\.[a-z0-9]{1,8}$/i.exec(was)?.[0] ?? "";
+  if (!name || name === was) return undefined;
+  const whole = name.toLowerCase().endsWith(end.toLowerCase()) ? name : name + end;
+  return whole === was ? undefined : whole;
+}

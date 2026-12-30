@@ -53,4 +53,4 @@ The three dots beside a page in the side list open its menu, and so does a right
 - **"This page is locked. Unlock it in the menu with three dots."** Someone did that so that nobody changes it by accident. You can unlock it.
 - **"(no page yet)" behind a link.** No page has this name. Make it, or correct the name.
 - **"2 hidden notes in this text, which agents read."** Someone put words into the file that the page does not show. Press **Show them**, and read them before you say yes to the page.
-- **You want to put a file in.** The app cannot take one. [The command line](commands.md#work-in-a-team) and [a folder in step](folder.md) can. An Office file or a PDF that came in that way is a download.
+- **You put in the wrong file, or it has the wrong name.** Open it. **More** at the top right renames it, and moves it to the trash. A new name keeps the ending, such as `.pdf`.

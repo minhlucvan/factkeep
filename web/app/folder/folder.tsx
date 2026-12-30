@@ -15,9 +15,10 @@ import { belowOf, calledOf, folderAddress, rowsOf, stepsOf } from "../questions.
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
-import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, type Rows } from "./asked.ts";
+import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, withRare, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "../linked.ts";
+import { useWorkIn, WorkContext } from "./work-in.ts";
 import { NewRow } from "./new-row.tsx";
 import { Pages, Unclear } from "./pages.tsx";
 import { useRows } from "./rows.ts";
@@ -145,6 +146,7 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
     const now = newest.current.here;
     if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && (next?.id === id || next?.id === kept.id) ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
   };
+  const work = useWorkIn(place, value !== undefined && value.all > 0);
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
   if (isBare(base) && !isAhead && !inText) return null;
@@ -156,7 +158,8 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
     );
   }
   const { view, saved, isChanged } = now;
-  const { columns: every, writes } = value ?? base;
+  const { columns: all, writes } = value ?? base;
+  const every = withRare(all, (value ?? base).groups);
   // What hardly anyone wants stands last in each menu.
   const columns = every.toSorted((one, two) => Number(isQuiet(one)) - Number(isQuiet(two)));
   const isKeeping = keeping !== undefined && views[whereIs(keeping, views)] === saved;
@@ -205,7 +208,7 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
   };
   const shown = held ?? value;
   const found = shown && withChanges(shown, changes);
-  const rows = found && { ...found, columns: apart(found.columns) };
+  const rows = found && { ...found, columns: withRare(apart(found.columns), found.groups) };
   const heading = (column: Column, inside: ReactNode) => <Heading column={column} view={view} columns={columns} writes={writes} inside={inside} onView={turn} onChange={async (what) => (await change(what)) !== undefined} />;
   const seen = rows ? columnsIn(rows.columns, view, asked) : [];
   const own = rows && { title, place, rows, columns: seen, more, isAsking, onPut: put, onEdit: (isOn: boolean) => setHeld(isOn ? value : undefined), heading, onMonth: setMonth };
@@ -242,27 +245,29 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
         </Note>
       ) : (
         <LinkedContext value={linked?.names ?? {}}>
-          <Pages {...own} />
-          {rows.next && (
-            <p className="soft">
-              {`These are the first ${rows.groups.length} of ${rows.many.toLocaleString("en-GB")} groups.`}{" "}
-              <Button kind="quiet" disabled={isAsking} onClick={() => more("groups")}>
-                Show more groups
-              </Button>
-            </p>
-          )}
-          <Unclear {...own} />
-          {total === 0 && view.layout !== "calendar" && <p className="soft folder-says">{looksFor ? "Nothing found." : whole ? "No page fits. Take a condition away." : "Nothing here yet."}</p>}
-          {isNew && <NewRow place={place} isBelow />}
-          {none.length > 0 && (
-            <p className="soft small folder-says">
-              {`${many(none.length, "property is", "properties are")} empty on every page. `}
-              <Button kind="quiet" onClick={() => setAsked(new Set([...asked, ...none.map(({ id }) => id)]))}>
-                Show {none.map(calledIn).join(", ")}
-              </Button>
-            </p>
-          )}
-          {(rows.unreadable?.length ?? 0) > 0 && <p className="soft small folder-says">{`${many(rows.unreadable?.length ?? 0, "page")} cannot be read.`}</p>}
+          <WorkContext value={work}>
+            <Pages {...own} />
+            {rows.next && (
+              <p className="soft">
+                {`These are the first ${rows.groups.length} of ${rows.many.toLocaleString("en-GB")} groups.`}{" "}
+                <Button kind="quiet" disabled={isAsking} onClick={() => more("groups")}>
+                  Show more groups
+                </Button>
+              </p>
+            )}
+            <Unclear {...own} />
+            {total === 0 && view.layout !== "calendar" && <p className="soft folder-says">{looksFor ? "Nothing found." : whole ? "No page fits. Take a condition away." : "Nothing here yet."}</p>}
+            {isNew && <NewRow place={place} isBelow />}
+            {none.length > 0 && (
+              <p className="soft small folder-says">
+                {`${many(none.length, "property is", "properties are")} empty on every page. `}
+                <Button kind="quiet" onClick={() => setAsked(new Set([...asked, ...none.map(({ id }) => id)]))}>
+                  Show {none.map(calledIn).join(", ")}
+                </Button>
+              </p>
+            )}
+            {(rows.unreadable?.length ?? 0) > 0 && <p className="soft small folder-says">{`${many(rows.unreadable?.length ?? 0, "page")} cannot be read.`}</p>}
+          </WorkContext>
         </LinkedContext>
       )}
     </section>

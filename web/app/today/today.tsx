@@ -375,7 +375,7 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
           <bdi>{thing.is === "alike" ? `${whoDid(who, me.name)}, in ${says}` : inRow(says, known)}</bdi>
         </small>
       </div>
-      {thing.tag && <Label tone={thing.is === "ask" ? "blue" : "orange"}>{thing.tag}</Label>}
+      {thing.tag && <Label tone="orange">{thing.tag}</Label>}
       <time className="soft r" dateTime={thing.at} title={wholeTime(at)}>
         {daysAgo(at, Date.now())}
       </time>

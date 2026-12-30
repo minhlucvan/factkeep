@@ -135,7 +135,7 @@ function One({ page, one: { text, choices = [] }, role, people, onEnter }: { pag
   const names = useAtNames({ words, setWords, who: people, input });
   const group = useId();
   const offers = role === "answers" ? choices : [];
-  const hint = role === "asks" ? "@ asks somebody" : `${offers.length ? "Another" : "Your"} answer, or @ to ask somebody`;
+  const hint = role === "asks" ? "@ asks somebody" : `${offers.length ? "Another" : "Your"} answer`;
   return (
     <div className="plan-question" role="group" aria-label={text}>
       <p>{text}</p>

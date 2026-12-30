@@ -405,7 +405,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     }
     tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
     tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({window}).includes('A list or a board')"));
+    tab.until(&format!("({window}).includes('Tasks')"));
     // It knows the place, and a person can choose another one. Escape closes only the menu.
     tab.run("document.querySelector('.goes .chip').click()");
     tab.until("(document.querySelector('.menu')?.innerText ?? '').includes('Spaces, on its own')");
@@ -423,7 +423,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     // An empty page takes an empty table, as the template "Collection" of before did.
     tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
     tab.run(&format!("{opens}.click()"));
-    tab.until(&format!("({window}).includes('Just write')"));
+    tab.until(&format!("({window}).includes('Empty page')"));
     tab.run(&press("Empty page"));
     tab.until(&format!("{is_in_title} && document.querySelector('.add-here')"));
     tab.run("document.querySelector('.add-here').click()");

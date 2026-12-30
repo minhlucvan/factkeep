@@ -69,22 +69,10 @@
 .starts button:hover {
   border-color: var(--act);
 }
-.starts :is(b, small) {
-  display: block;
-  overflow: hidden;
-}
 .starts b {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.starts small {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.starts small {
-  color: var(--soft);
-  font-size: 0.8125rem;
 }
 .dialog.wide > [role="alert"] {
   margin-top: 12px;

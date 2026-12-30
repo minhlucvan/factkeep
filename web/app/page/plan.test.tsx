@@ -88,7 +88,7 @@ test("a question has its choices and a line for another answer, and who may not 
   expect(plain(html)).toContain("|One question for you|");
   const choice = /<input type="radio"[^>]* value="40"/;
   expect(html).toMatch(choice);
-  expect(html).toContain('placeholder="Another answer, or @ to ask somebody"');
+  expect(html).toContain('placeholder="Another answer"');
   const work = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks()} />, "work");
   expect(work).not.toMatch(choice);
   expect(work).toContain('placeholder="@ asks somebody"');

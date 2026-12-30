@@ -135,10 +135,11 @@ export const About = ({ at, name, isNamed = false, kind, size }: { at: Lies; nam
   </p>
 );
 
-function Download({ at: { name: key, version, path }, name }: { at: Lies; name: string }) {
+/** Saves it on the computer of this person. */
+export function useDownload(): (at: Lies, name: string) => Promise<void> {
   const space = useSpace();
   const { tell } = useTelling();
-  const save = async () => {
+  return async ({ name: key, version, path }, name) => {
     try {
       const address = URL.createObjectURL(await space.file(key, version, path));
       const link = document.createElement("a");
@@ -150,8 +151,12 @@ function Download({ at: { name: key, version, path }, name }: { at: Lies; name: 
       tell(whyOf(error));
     }
   };
+}
+
+function Download({ at, name }: { at: Lies; name: string }) {
+  const save = useDownload();
   return (
-    <Button kind="quiet" onClick={() => void save()}>
+    <Button kind="quiet" onClick={() => void save(at, name)}>
       Download
     </Button>
   );

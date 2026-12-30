@@ -20,10 +20,11 @@ import { Unsearched } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { isMandate, mandateAddress, nameOf, parents, placeName, sentence } from "../words.ts";
 import { Comments } from "./comments.tsx";
+import { FileMenu, FileTitle, useStoredFile } from "./file.tsx";
 import { FolderWords } from "./folder.tsx";
 import { About, Inside, kindOf, MadeFile, MadePage, Picture, shownBy } from "./made.tsx";
 import { MayDo } from "./may.tsx";
-import { askedOf, besideFile, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Aim, type Asked, type FileAt } from "./rules.ts";
+import { askedOf, besideFile, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, isMine, meansOf, nameOfThing, ownLine, ruleIn, strangeIn, withoutTitle, type Aim, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
 export { filesOf, MadeFile, MadePage, withoutTitle };
@@ -32,10 +33,13 @@ export { filesOf, MadeFile, MadePage, withoutTitle };
  * version. Here a person reads all of it, compares it, and says yes or no. */
 export function Thing({ name, query }: { name: string; query: URLSearchParams }) {
   const { go } = useGoing();
+  const { me } = useSpace();
   const asked = askedOf(query);
   const question = newestOf(name, asked);
   const { value: newest, why } = useAnswer<Reviewed>(question);
   const [seen, setSeen] = useState<{ question: string; review: Reviewed }>();
+  // What this person did with a file themself is no news to them, such as another name or a way out of the trash.
+  if (newest?.file && seen?.question === question && seen.review.version < newest.version && isMine(newest, me.name)) setSeen({ question, review: newest });
   const { shown: value, isOlder } = whatIsShown(seen?.question === question ? seen.review : undefined, newest);
   if (value && (value !== seen?.review || question !== seen.question)) setSeen({ question, review: value });
   const { part, why: whyNoPart } = useBesideYes(true);
@@ -88,15 +92,21 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
   const since = asked.since ?? undefined;
   const older = since ?? before ?? (version > 1 ? version - 1 : null);
   const isOld = version !== latest;
+  const isFile = review.file !== undefined && !name.startsWith("sys/");
+  const stored = useStoredFile(isFile && !isOld ? name : null, version);
+  const isAway = stored?.trashed === true;
+  const mayWrite = me.role !== "read" && !isOld && !isAway;
   return (
     <Page
       look={looksLike(name)}
       title={title}
+      {...(isFile && mayWrite && { heading: <FileTitle review={review} title={title} stored={stored} question={question} /> })}
       way={wayTo(name, me.title, called?.names)}
       tools={
         <>
-          {review.file && !name.startsWith("sys/") && <Star key={name} place={name} />}
+          {isFile && <Star key={name} place={name} />}
           <Versions place={name} now={version} addressOf={(one) => address(one)} />
+          {isFile && <FileMenu review={review} title={title} mayWrite={mayWrite} />}
         </>
       }
       isWide={asked.isBeside || (review.file !== undefined && kindOf(review.file.name) === "Excel")}
@@ -117,6 +127,11 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
       {onNewer && (
         <p className="yellow" role="alert">
           A newer version came while you read. This is the one before it. <Button onClick={onNewer}>Show the newer one</Button>
+        </p>
+      )}
+      {isAway && (
+        <p className="yellow" role="note">
+          It is in the trash.
         </p>
       )}
       {isOld && (
@@ -140,7 +155,10 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
 
 /** Its content for people, and below it the yes. That comes only when all that it is about could be read. */
 function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes; isOlder: boolean }) {
+  const { me } = useSpace();
   const { key, kind, version } = review;
+  // Nobody compares what only they wrote with their own version before it, unless they ask for that.
+  const isOwn = review.file !== undefined && asked.since === undefined && ownLine(review, me.name) !== undefined;
   const since = asked.since ?? review.since ?? null;
   const isRule = isFolder(key) && kind === "fact";
   const isTip = tipsBeside(key) !== undefined && kind === "fact";
@@ -182,7 +200,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
       <>
         {!asked.isBeside && <Value review={review} />}
         {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} onTold={() => setTold(true)} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
-        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : !isOwn && (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
       </>
     );
   return (
@@ -321,9 +339,10 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
   const decides = me.role === "approve" || me.role === "manage";
   const isOpen = version === latest && standing !== "approved" && decides;
   const waits = may && standing !== "approved";
+  const own = ownLine(review, me.name);
   const yes = version === latest && me.role !== "read" && (
     <section className={isLine ? "thing-line" : "thing-yes"} aria-label="Your yes">
-      {isLine ? waits && <p>{standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes."}</p> : <BeforeYes review={review} rule={rule} role={me.role} />}
+      {isLine ? (own || waits) && <p>{own ?? (standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes.")}</p> : <BeforeYes review={review} rule={rule} role={me.role} />}
       {covers.length > 0 && <CoversBox all={covers} />}
       <Made review={review} />
       {pen ? (
@@ -332,10 +351,11 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
         <p className="acts">
           {waits && (
             <Button kind={isLine ? "quiet" : "main"} disabled={!isReady || unchecked || moved.length > 0} onClick={() => void approve()}>
-              Yes
+              {isLine && own ? "Approve" : "Yes"}
             </Button>
           )}
-          {may && standing !== "refused" && (
+          {/* Nobody says no to what only they wrote. */}
+          {may && standing !== "refused" && !(isLine && own) && (
             <Button kind={isLine ? "quiet" : "line"} onClick={refuse}>
               {standing === "approved" ? "Take back the yes" : "No"}
             </Button>

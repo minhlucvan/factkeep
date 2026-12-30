@@ -10,6 +10,8 @@ import { KindsPage } from "./kinds/index.tsx";
 import { NewJob } from "./new-job.tsx";
 import { KINDS } from "./questions.ts";
 import { Activity, Journal, Tasks, Tips, Trust } from "./rest/index.tsx";
+import { Invites } from "./settings/invite.tsx";
+import { needsItsPage, Why } from "./today/review.tsx";
 import { Rest, YourDay } from "./today/today.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
 
@@ -64,4 +66,17 @@ test("that a key was made by hand is said once", () => {
   const agent = { key: "agents/penna", version: 1, by_hand: true, works: [], works_total: 0 } as unknown as Parameters<typeof OneAgent>[0]["agent"];
   expect(inSpace(<OneAgent agent={agent} />)).toContain("Its key was made by hand.");
   expect(inSpace(<OneAgent agent={agent} hasKeys />)).not.toContain("by hand");
+});
+
+test("what nobody can press is not offered to whoever invites", () => {
+  const html = inSpace(<Invites all={[]} isManager={false} onClose={() => undefined} onAsk={() => undefined} onCopy={() => undefined} />);
+  expect(html).toContain("An agent you already have");
+  expect(html).not.toMatch(/admin has to be in the team|Only who may manage/);
+});
+
+test("what a yes touches is told only if there is something", () => {
+  const one = { key: "fairs/spring", version: 1, reaches: [], reaches_total: 0 } as unknown as Parameters<typeof Why>[0]["one"];
+  expect(inSpace(<Why one={one} />)).not.toContain("Touches");
+  expect(inSpace(<Why one={{ ...one, reaches: [{ key: "fairs/plan", version: 1 }], reaches_total: 1 }} />)).toContain("Touches");
+  expect([needsItsPage(one, undefined), needsItsPage({ ...one, before: 2 }, undefined), needsItsPage({ ...one, asks: "trash" }, undefined), needsItsPage(one, { unchecked: true, moved: [] } as never)]).toEqual([false, true, true, true]);
 });
