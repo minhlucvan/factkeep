@@ -61,7 +61,23 @@ Both that fail say the same: `docs/openapi.json` does not have the five new rout
 ## Not there yet
 
 - Closed parts are real only when a server says what a reader may read. The command line reads all that the store gives
-- Views and mandates in a folder are refused with a sentence, until their form is agreed
-- No page of the app shows a hand-in yet, and Today does not name one. That is 1.8. Until then a person reads and decides in the terminal
+- (The views and mandates folders and the Today hand-in page are now in place; see the Green section below.)
 - Which pages would no longer fit is not told yet. That is 1.8 too
 - Whoever has the file of a store without a server reads all of it, also what was handed in. Walls are only on a server
+
+## Green on 31 December 2026, after the join
+
+At `2c952fff` (the space-files branch merged into the release tree) and the walk fix `eb8fbde2`:
+
+| Command | Passed | Failed | Not run |
+| --- | --- | --- | --- |
+| `cargo test -p factkeep-team --test attack_hand_in` | 36 | 0 | 10 over a vault |
+| `cargo test -p factkeep --test space` | 10 | 0 | 0 |
+| `cargo test -p factkeep --test server -- --ignored walk::space_code` | 1 (Chrome) | 0 | 0 |
+| `cargo test -p factkeep --test documents` | 15 | 0 | 0 |
+| `cargo test -p factkeep --test server hand_ins` | 4 | 0 | 0 |
+| `cargo test -p factkeep-team --test space_code` | 44 | 0 | 22 over a vault |
+
+The Today walk first failed because it called the POST-only `/v1/store/get` with GET; the fix uses `Tab::post`. The walk then passed. Views and mandates as files, the whole-change back (`factkeep space back KEY [--yes]`), and the guide are in `docs/space-code.md`.
+
+Not run: the paid `track orders` trial (1.10) and the final `cargo xtask verify` for the whole release (1.11).
