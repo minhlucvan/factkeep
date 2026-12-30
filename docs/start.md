@@ -12,7 +12,7 @@ Only want facts and notes, without agents or a server? Go to [Facts in a folder 
 
 ## Install
 
-You need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. This is version 0.3, and you build it yourself. Go into a copy of this repository, and type:
+You need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. This is version 0.4, and you build it yourself. Go into a copy of this repository, and type:
 
 ```sh
 cargo install --path crates/cli --locked

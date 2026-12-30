@@ -51,7 +51,7 @@ Press the link, and the file opens in the app:
 | Word, PowerPoint | Headings, words and tables, in a simple view |
 | PDF | Its pages |
 | Text | Its lines |
-| A web page in HTML | The page, in a closed frame. No script in it runs |
+| A web page in HTML | The page in a closed frame. Its scripts stay off until you trust that version: [Trusted HTML](trusted-html.md) |
 | Another kind | "This file cannot be shown here." Download it |
 
 What the app leaves out it names, such as "Not shown here: 1 chart".

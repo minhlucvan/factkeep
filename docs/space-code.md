@@ -130,7 +130,7 @@ With `--yes`, the content from before the yes comes back as new versions, in one
 - **What is closed stays closed.** In the folder its place says "something here is closed to you", in the same words for a kind, a person, an agent or a whole sum. A hand-in that edits or takes out such a line is refused with the file and the line, or with the name of the property or rule. The closed part is neither changed nor deleted.
 - **A hand-in is not in every way of reading.** It is left out of `get`, `history`, `find`, search, `edge` and a copy. For whoever may not read it, it is as if it were not there.
 - **No Git server, branches or pull requests.** Git is a copy that you keep yourself. Commit the folder in your repository, review it there, and hand it in after the merge.
-- **Nothing in the folder runs as code in 0.4.** It says how the space is built, and does not run a script from it. It also does not change pages in bulk when a kind changes: `space check` names the pages that no longer fit, and an agent mends them as ordinary changes.
+- **The folder itself runs no code on the server in 0.4.** It says how the space is built, and does not run a script from it. A view in HTML can still run its scripts in the browser after a person trusts it ([Trusted HTML](trusted-html.md)). It also does not change pages in bulk when a kind changes: `space check` names the pages that no longer fit, and an agent mends them as ordinary changes.
 - [Limits](limits.md#spaces-as-code) has the rest, such as work that stays out and what a folder refuses.
 
 [Commands](commands.md#space) has every form of the commands.

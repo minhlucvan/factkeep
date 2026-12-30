@@ -1,6 +1,6 @@
 # Views
 
-A **view** shows numbers, rows and charts from the pages of a space, always as they are now, and always with the rights of whoever looks. It stands under **Views**, below **Company**, as soon as you may read one. A view is a page of its own, with a file that says what it reads, works out and shows. It holds no code.
+A **view** shows numbers, rows and charts from the pages of a space, always as they are now, and always with the rights of whoever looks. It stands under **Views**, below **Company**, as soon as you may read one. A view is a page of its own, with a file that says what it reads, works out and shows. It can use Factkeep's looks, or HTML whose scripts stay off until a person trusts that version: [Trusted HTML](trusted-html.md).
 
 ## Make a view
 
@@ -42,7 +42,7 @@ rows = "low"
 END
 ```
 
-**It shows with looks that Factkeep has:** a number, a table, a board, cards, a list, a calendar, bars, a line, progress or text. **Columns** and **stack** put looks beside or above each other, and a view can hold another view. It reads pages of a kind or below a place, the open page, one property of the page that a property leads to, tasks, the journal, facts, and another read of itself. It works out a count, sum, average, smallest, largest or share, by a property or by day, week, month or year. Nothing in it is code, and nothing that a page or a value says can run.
+**It shows with looks that Factkeep has:** a number, a table, a board, cards, a list, a calendar, bars, a line, progress or text, or a file in HTML. **Columns** and **stack** put looks beside or above each other, and a view can hold another view. It reads pages of a kind or below a place, the open page, one property of the page that a property leads to, tasks, the journal, facts, and another read of itself. It works out a count, sum, average, smallest, largest or share, by a property or by day, week, month or year. The looks other than HTML hold no code, and nothing that a page or a value says can run. An HTML look runs its scripts only after a person trusts that exact version.
 
 **An agent reaches a view through four doors:**
 

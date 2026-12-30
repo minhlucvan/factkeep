@@ -41,7 +41,7 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_message`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/messages/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_message`, `_folder`, `_member`, `_ruling`, `_tally`, `_hand_in`, `_view`, `_view_switch`, `_script_trust`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/messages/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/`, `sys/hand-ins/`, `sys/views/`, `sys/trusts/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
@@ -262,9 +262,23 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **Everybody in the space can open a draft of a view.** A page shows the draft only to whoever asked for it and to whoever may approve. But it is a stored page, as every draft is.
 - **A chart over time can say that its pages changed too often to somebody who may open only a few of their versions.** So it can tell them that a page they may read has versions which are hidden from them. It says nothing of pages, sources and kinds that they may not read.
 - **A view is still written by an agent or a program.** The app shows a view, lets you turn the settings it offers, approve a version and switch it off. It has no form for `view.toml`; ask an agent to make or change one.
-- **A view holds no code.** In 0.4 it reads the pages of this space and shows them with the looks that Factkeep has. It cannot run a script, make a button or an app, read another space, or show data that is not in Factkeep.
+- **A view reads only this space.** It shows pages and numbers with the looks that Factkeep has, or with HTML whose scripts a person trusts. It cannot read another space or show data that is not in Factkeep, and a script cannot act on the space yet. [Trusted HTML](trusted-html.md).
 - **A view cannot be only for you.** Every view that has a yes stands for everybody in the space who may read its pages. "Only for me" is not there yet.
 - **A view answers within two seconds.** A read gives at most 10,000 rows, and a sum over more is not shown. A view over time follows at most 500 pages, 5,000 versions (1,000 when asked public by a day) and 60 points. A view stands at most three deep, and holds at most 8 reads (24 with the views inside it) and 50 looks (with those inside it). When there are more, it says so and shows no part as the whole.
+
+## Trusted HTML
+
+- **A script is at its author's risk.** Factkeep does not check what it does, and nobody can. It can look like another page, such as a login: never type a password or a secret into it.
+- **With an address in `may_reach`, what a script reads can leave.** The question names every address and says so. `may_reach = ["anywhere"]` lets it send what it reads to anyone; the question says that too.
+- **A page in HTML cannot name addresses; only a view can.** Without an address the frame is closed as far as browsers allow, but browsers have faults, and nobody can prove that nothing gets out.
+- **No actions yet.** In 0.4 a script can only read the rows its view names through `factkeep.read` and `factkeep.on`. It cannot change a page or a fact, make a task, or ask Factkeep to act. It cannot get the login, a key, cookies, browser storage, the app, another view or another space, open new windows, submit forms, download, or use the camera.
+- **Trust is for one exact version and one person or everybody.** Every file is part of the version; a changed file makes a new version that runs for nobody until trusted. An agent cannot give trust, by any door, and a mandate cannot cover it. Whoever gave trust can take it back; a trust for everybody stops when no person who may approve still gives it, also when the giver may no longer approve there.
+- **A past view runs scripts only for a person who trusted that version themselves.** Another person's trust for everybody does not count as of a day or public by a day.
+- **Whoever runs the server can switch scripts off for all spaces or for one space.** Start it with `factkeep server run --no-scripts`, or with `--no-scripts-in SPACE`, which may be said more than once; `factkeep server new` takes the same options. Then no script runs there, also where trusted, until the server starts without the switch. The trust decisions stay. Switching a view off stops its scripts too.
+- **An open frame's address is a ticket.** While the server remembers the frame (the last 1,000 open frames), anybody who has that address can read its named rows and files as the person who opened it, without a login. Do not pass it on.
+- **Trusted HTML was not tried in Firefox, Safari, on a real phone or with a screen reader.** The app was used only in Chromium on macOS. Keyboard use, screen readers and narrow screens are up to the author. A view that reads rows can still be shown as a table.
+- **A script can be slow,** and can make the tab slow. **Stop** in its line ends it on your screen until you open it again.
+- **A finished HTML page or view is needed.** Factkeep runs no build step for React, TypeScript or another tool; build it yourself and hand in the result.
 
 ## Spaces as code
 
