@@ -1,3 +1,4 @@
+import type { WorkPage } from "./handed.ts";
 import type { PageJob } from "./jobs.ts";
 
 /** Names a page for as long as it lives. Its address can change, and this cannot. */
@@ -128,6 +129,8 @@ export type Page = {
   properties: { list: OneProperty[]; beside: string[] };
   /** The job that this page belongs to, if it is the plan or the page of one. */
   job?: PageJob | null;
+  /** The task whose own page this is. */
+  work?: WorkPage | null;
   /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
   kind?: OfKind;
   kind_unknown?: boolean;
@@ -691,8 +694,8 @@ export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "drop
 /** Where a task stands, in one word for people. */
 export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
 /** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
- * it. A server of before says none of it. */
-export type TaskForPeople = { is?: TaskIs; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
+ * it. While it is `writing`, a person has not handed it over. A server of before says none of it. */
+export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
 
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
 export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;
@@ -976,10 +979,10 @@ export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: T
 /** `/v1/do/today.take`: a task for a day, which only this person learns of. Without `day` it is taken for none. */
 export type TakeForDay = { task: string; day?: string };
 /** `/v1/do/task.move`. `undo` is the request that takes it back. */
-export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean };
+export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean; writing?: boolean };
 export type MovedTask = { line: TaskLine; undo?: MoveTask };
 /** `/v1/do/task.change`: only what is named changes, and `null` takes it away. */
-export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null };
+export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null; follows?: string | null; add_boxes?: boolean };
 export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: string };
 export type OpenedTask = { line: TaskLine; page: PageAt };
 

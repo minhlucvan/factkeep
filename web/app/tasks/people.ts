@@ -2,14 +2,18 @@ import type { Me, TaskIs, TaskLine } from "../../client/shapes.ts";
 import type { Tone } from "../../design/tile.tsx";
 import { isAgent, many, nameOf, wayName } from "../words.ts";
 
-/** Where a task stands, as people say it. The first four are the columns of the board. */
+/** While a person still writes it, nobody else hears of it. */
+export type Standing = TaskIs | "writing";
+
+/** Where a task stands, as people say it. "To do", "In work", "Waits" and "Done" are the columns of the board. */
 export const STANDS = {
+  writing: { words: "Not handed over", tone: "grey" },
   to_do: { words: "To do", tone: "grey" },
   in_work: { words: "In work", tone: "blue" },
   waits: { words: "Waits for a yes", tone: "yellow" },
   done: { words: "Done", tone: "green" },
   dropped: { words: "Dropped", tone: "grey" },
-} as const satisfies Record<TaskIs, { words: string; tone: Tone }>;
+} as const satisfies Record<Standing, { words: string; tone: Tone }>;
 export const COLUMNS = ["to_do", "in_work", "waits", "done"] as const satisfies readonly TaskIs[];
 
 /** The server says it in one word. One of before does not, and then it follows from the state. */
@@ -19,6 +23,9 @@ export function whereIs({ is, state, decide }: TaskLine): TaskIs {
   if (state === "done") return decide?.length ? "waits" : "done";
   return "claimed" in state ? "in_work" : "waiting" in state ? "waits" : "dropped";
 }
+
+/** The same for its label, which also says that nobody was asked yet. */
+export const standsOf = (line: TaskLine): Standing => (line.writing && whereIs(line) === "to_do" ? "writing" : whereIs(line));
 
 /** Who does it, or `null` as long as nobody does. */
 export const doerOf = ({ state, for: who }: TaskLine): string | null => (typeof state === "object" && "claimed" in state ? state.claimed.by : (who ?? null));
@@ -50,13 +57,15 @@ export const mayMove = (line: TaskLine, { name, role }: Pick<Me, "name" | "role"
 export const isHeld = ({ state }: TaskLine): boolean => typeof state === "object" && "claimed" in state && isAgent(state.claimed.by);
 
 /** Where a person can move it by hand. A task waits for a yes when whoever does it asks for one, and never by hand. */
-export function movesOf(line: TaskLine, me: Pick<Me, "name" | "role">): TaskIs[] {
+export function movesOf(line: TaskLine, me: Pick<Me, "name" | "role">): Standing[] {
   const now = whereIs(line);
   if (!mayMove(line, me)) return [];
   // What it gave waits for a yes, and only a yes or a no moves that.
   if (now === "waits" && line.state === "done") return [];
-  if (isHeld(line) || now === "waits") return ["dropped"];
-  return (["to_do", "in_work", "done", "dropped"] as const).filter((to) => to !== now && !(to === "in_work" && line.for && isAgent(line.for)));
+  // What stands on its page goes back to whoever writes it. Handing it over names a version, so only the page does that.
+  const back = line.own_page && !line.writing && line.for !== me.name && now !== "done" && now !== "dropped" ? (["writing"] as const) : [];
+  if (isHeld(line) || now === "waits") return [...back, "dropped"];
+  return [...back, ...(["to_do", "in_work", "done", "dropped"] as const).filter((to) => to !== now && !(to === "in_work" && line.for && isAgent(line.for)))];
 }
 
 /** What stands below its title. `here` is the page whose list this is, which needs not say its own name. */

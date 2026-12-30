@@ -1,20 +1,18 @@
-import { useState } from "react";
-
 import { type Handed, isPlanned, jobOf, type JobShown, type JobTask, type PlanShown } from "../../client/jobs.ts";
 import type { TaskLine, TaskStory } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { pageAddress, taskAddress } from "../journal/index.tsx";
+import { pageAddress } from "../journal/index.tsx";
 import { useTalk } from "../page/index.tsx";
 import { taskOf } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
 import { ago, askedIn, isAgent, nameOf, sentence, wholeTime } from "../words.ts";
-import { useTaskActs } from "./moving.ts";
+import { useTaskWay } from "./item.tsx";
+import { useTaskActs, type TaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
 import { dayName, doerName, STANDS } from "./people.ts";
 import type { Said } from "./says.ts";
-import { TaskWindow } from "./window.tsx";
 import { Written } from "./words.tsx";
 
 /** Whether somebody wants a plan for this task, also before there is one. */
@@ -101,7 +99,6 @@ function PlanRow({ plan: { page, approved, may_start: mayStart }, waits }: { pla
 function FromPlan({ name, tasks }: { name: string; tasks: readonly JobTask[] }) {
   const acts = useTaskActs([jobOf(name), taskOf(name)]);
   const called = useNames(tasks.flatMap(({ gave }) => gave.map(({ key }) => key)));
-  const [open, setOpen] = useState<string>();
   return (
     <>
       <div className="job-head">
@@ -110,32 +107,25 @@ function FromPlan({ name, tasks }: { name: string; tasks: readonly JobTask[] }) 
       </div>
       <ul className="tls" aria-label="Tasks from the plan">
         {tasks.map((one) => (
-          <OneStep key={one.key} one={one} called={called} onOpen={() => setOpen(one.key)} />
+          <OneStep key={one.key} one={one} called={called} acts={acts} />
         ))}
       </ul>
-      {open !== undefined && <TaskWindow key={open} name={open} acts={acts} called={called} onClose={() => setOpen(undefined)} />}
     </>
   );
 }
 
 /** One task from the plan: what it is, quietly who does it, why it waits, what came out of it and how far it is. */
-function OneStep({ one: { key: task, title, who: agent, for: given, is, why, gave }, called, onOpen }: { one: JobTask; called: (key: string) => string; onOpen: () => void }) {
+function OneStep({ one, called, acts }: { one: JobTask; called: (key: string) => string; acts: TaskActs }) {
+  const { title, who: agent, for: given, is, why, gave } = one;
   const { me } = useSpace();
   const { link } = useGoing();
-  const way = link(taskAddress(task));
+  const way = useTaskWay({ line: one, acts });
   const who = agent ?? given;
   const stands = STANDS[is ?? "to_do"];
   return (
     <li className="tl">
       <div className="w">
-        <a
-          href={way.href}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return way.onOpen(event);
-            event.preventDefault();
-            onOpen();
-          }}
-        >
+        <a {...way}>
           <b>
             <Written words={title} />
           </b>

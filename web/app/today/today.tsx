@@ -13,7 +13,7 @@ import { agentOf } from "../brief.ts";
 import { useNewPage } from "../new-page.tsx";
 import { useAll } from "../parts.ts";
 import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
-import { dayName, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
+import { dayName, NewWork, TaskItem, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
 import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, oldPages, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
@@ -459,13 +459,12 @@ function ForToday({ line, mine, acts }: { line: TaskLine; mine: MyTasks; acts: R
 
 function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }) {
   const acts = useTaskActs();
-  const [open, setOpen] = useState<string>();
   const called = useNames(groups.flatMap(({ lines }) => lines.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)])));
   const list = ({ name, lines, total, isMine }: Group) => (
     <>
       <ul className="tls" aria-label={name}>
         {lines.map((line) => (
-          <TaskItem key={line.key} line={line} called={called} acts={acts} onOpen={({ key }) => setOpen(key)} more={isMine && <ForToday line={line} mine={mine} acts={acts} />} />
+          <TaskItem key={line.key} line={line} called={called} acts={acts} more={isMine && <ForToday line={line} mine={mine} acts={acts} />} />
         ))}
       </ul>
       {total > lines.length && <p className="soft small">{`${lines.length} of ${total.toLocaleString("en-GB")} are shown. The others stand in Tasks.`}</p>}
@@ -485,7 +484,6 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
           </details>
         ) : null,
       )}
-      {open !== undefined && <TaskWindow key={open} name={open} acts={acts} called={called} onClose={() => setOpen(undefined)} />}
     </>
   );
 }

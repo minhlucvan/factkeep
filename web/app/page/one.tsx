@@ -47,6 +47,7 @@ import { rowsIn } from "./properties.tsx";
 import { tabIn, TabsRow, tabsOf, TextInTabs, withTab } from "./tabs.tsx";
 import { useStill } from "./still.ts";
 import { WithProperties } from "./with-properties.tsx";
+import { WorkRows } from "./work.tsx";
 import "./page.css";
 
 const useKinds = coming(() => import("../kinds/index.tsx"));
@@ -222,6 +223,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const more = [
     ...(mayWrite && !page.job && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
+    ...(page.work ? [{ id: "happened", name: "All that happened", sign: "clock" as const }] : []),
     ...judged.menu,
     ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
     ...(hides && writes ? [{ id: "text", name: "Write above the list", says: "What these pages are about", sign: "text" as const, isLeading: true as const }] : []),
@@ -261,7 +263,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       <Star key={key} place={key} />
       {comments.isKnown && <CommentsButton open={comments.open} isOn={panel.isOpen && panel.tab === "comments"} onPress={() => panel.to("comments")} />}
       <PanelButton panel={panel} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={addCover ? [{ id: "cover", name: "Add a cover", sign: "pic" as const }, ...more] : more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "cover" ? openCovers() : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={addCover ? [{ id: "cover", name: "Add a cover", sign: "pic" as const }, ...more] : more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "happened" ? go(taskAddress(page.work!.task.key)) : id === "cover" ? openCovers() : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
   const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
@@ -331,14 +333,15 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {page.writes && !trashed && <Press onClick={() => void bringBack()}>Bring this one back</Press>}
         </div>
       )}
-      {page.job?.part === "task" && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
+      {page.job?.part === "task" && (!page.work || hasPlan(page.job)) && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
       {judged.above}
       <TabsRow names={tabs} now={tab} acts={acts} isNaming={isNaming} onNaming={setNaming} onGo={(tab) => go(withTab(place, tab), "beside")} />
+      {isFirstTab && page.work && !isOld && !trashed && <WorkRows page={page} work={page.work} touched={touched} />}
       {isFirstTab && <WithProperties way={way} page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />}
       {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
+        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
           onMake={(title) => makePage(space, title, key)}
           tab={tab}
           onTabs={(now) => {
@@ -359,7 +362,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
           {hasWords(parts) && (
             <TextInTabs parts={parts} tab={tab} onTab={(tab) => go(withTab(place, tab), "beside")}>
-              {(parts) => <Text parts={parts} steps={titles} beside={judged.beside} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
+              {(parts) => <Text parts={parts} steps={titles} beside={judged.beside} seen={judged.seen} links={page.links} values={page.values} opensAll={isAsked || isOld} drawPart={(part) => drawPart(part)} />}
             </TextInTabs>
           )}
         </>
@@ -473,6 +476,9 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
+
+/** Whether agents plan this work, or work by a plan. The plan and its tasks stand with the task. */
+const hasPlan = ({ is, approved }: NonNullable<PageShown["job"]>): boolean => approved != null || is === "plans" || is === "plan_waits";
 
 /** The place that a page lies in, as the way to it names that. */
 const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | undefined => {
