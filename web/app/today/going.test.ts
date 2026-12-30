@@ -3,8 +3,9 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
-import { inSentences, yesRow } from "./rows.ts";
+import { allThatWaits, allIsNew, besideWork, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, fromElse, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
+import { askedIn, asksIn, missesIn } from "../words.ts";
+import { inSentences, saysOfAsk, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
 const few = <One>(...list: One[]) => ({ list, total: list.length, complete: true });
@@ -20,7 +21,26 @@ const day = {
 test("what is unusual and what holds up others stands first, then the rest by its age", () => {
   expect(allThatWaits(day, true).map(({ id }) => id)).toEqual(["odd", "sys/tasks/1", "new", "old"]);
   expect(allThatWaits(day, true)[0]?.tag).toBe("Look closely");
-  expect(allThatWaits(day, true)[1]?.tag).toBe("Waits for your answer");
+  // Its line says already that somebody asks.
+  expect(allThatWaits(day, true)[1]?.tag).toBeUndefined();
+});
+
+// Scenario: task-plans: Nobody takes it
+test("what nobody took is no question, and asks for no answer", () => {
+  const [asks] = day.questions!.list;
+  const left = { ...asks!, state: { waiting: "Nobody took it for an hour" }, nobody_took: true };
+  const [one] = allThatWaits({ ...day, questions: few(left) } as Today, false);
+  expect(one).toMatchObject({ id: "sys/tasks/1", is: "ask" });
+  expect(one?.tag).toBeUndefined();
+  expect(saysOfAsk(asks!)).toBe("reporter asks you something");
+  expect(saysOfAsk({ ...asks!, asks: 4 })).toBe("reporter asks you 4 questions");
+  // Scenario: work-pages: The page of the work is thrown away
+  const away = { ...asks!, state: { waiting: "its page was thrown away: bring it back from the trash, or drop the work" }, thrown_away: true };
+  expect(saysOfAsk(away)).toBe("Its page was thrown away");
+  expect(allThatWaits({ questions: { list: [away], total: 1 } } as never, true)[0]?.tag, "no answer helps").toBeUndefined();
+  expect([askedIn(away), asksIn(away), missesIn(away)]).toEqual([undefined, undefined, "Its page was thrown away: bring it back from the trash, or drop the work."]);
+  expect(saysOfAsk(left)).toBe("reporter has not taken it for an hour");
+  expect(saysOfAsk({ ...left, for: null })).toBe("Nobody took it for an hour. It can still be taken");
 });
 
 test("whoever may not say yes sees nothing that waits for one", () => {
@@ -151,10 +171,17 @@ test("a row says in short what a yes changes", () => {
 // Scenario: web-frame: A page that nobody approved was changed
 test("only what was not there before is a new page", () => {
   const key = "teas/zhu";
-  expect(allIsNew({ key, version: 1 })).toBe("All of it is new. Nothing stood there before.");
+  expect(allIsNew({ key, version: 1 })).toBe("All of it is new.");
   expect(allIsNew({ key, version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
   // A draft that went back and came again is no page yet, also if it has no place to go to.
-  for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new. Nothing stood there before.");
+  for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new.");
+});
+
+// Scenario: work-pages: An agent throws the page away
+test("a question about the trash says why the page needs a yes for that", () => {
+  expect(trashAsked({ asks: "trash", before: 2 })).toBe("A person approved this page. With a yes it goes to the trash, and with a no it stays.");
+  expect(trashAsked({ asks: "trash" })).toBe("A person handed this page over as work. With a yes it goes to the trash, and with a no it stays.");
+  expect(trashAsked({ asks: "back" })).toBe("A person put this page into the trash. With a yes it comes back, and with a no it stays there.");
 });
 
 const ONE: NeedsYes = { kind: "page", key: "teas/zhu", version: 2, title: "Zhu", by: "agents/writer", at: "2026-12-29T09:00:00Z" };
@@ -192,7 +219,7 @@ test("the row of a page whose steps and text wait has both reasons, as sentences
 });
 
 test("what allows something is decided where all of it stands", () => {
-  expect((["agent", "folder", "mandate", "steps", "check"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
+  expect((["agent", "folder", "mandate", "steps", "check", "plan"] as const).every((kind) => isElsewhere({ kind }))).toBe(true);
   expect((["page", "result", "playbook", "stopped"] as const).some((kind) => isElsewhere({ kind }))).toBe(false);
 });
 
@@ -283,4 +310,18 @@ test("a link in what changes is told by the name of its page, and says so if its
   const link = (after: string) => changeInShort({ before: 1, changes: [{ property: "Supplier", before: "[[Hillfoot]]", after }], more: 0 });
   expect(link("[[suppliers/ardent-cells]]")).toBe("Hillfoot → Ardent cells");
   expect(link("[[suppliers/ardent-cells|Hillfoot]]")).toBe("Hillfoot → Hillfoot (Ardent cells)");
+});
+
+test("a page is not named twice, once as what it came from and once as what it rests on", () => {
+  const [letters, fair] = [{ key: "handbook/letters", version: 1 }, { key: "fairs/spring", version: 2 }];
+  const review = { sources: { a: letters } } as unknown as Parameters<typeof fromElse>[1];
+  expect(fromElse([letters, fair], review)).toEqual([fair]);
+  expect(fromElse([letters], undefined)).toEqual([letters]);
+});
+
+test("the page of its own work is no news in what a yes covers, unless it changed since", () => {
+  const review = (moved: boolean) => ({ sources: { a: { key: "fairs/letter", version: 1 }, b: { key: "handbook/letters", version: 2 } }, sources_total: 5, moved: moved ? ["fairs/letter"] : [] }) as unknown as Parameters<typeof besideWork>[0];
+  expect(besideWork(review(false), "fairs/letter")).toMatchObject({ sources: { b: { key: "handbook/letters" } }, sources_total: 4 });
+  expect(Object.keys(besideWork(review(true), "fairs/letter").sources)).toEqual(["a", "b"]);
+  expect(Object.keys(besideWork(review(false), undefined).sources)).toEqual(["a", "b"]);
 });

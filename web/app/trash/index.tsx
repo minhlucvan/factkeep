@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { PageAt, Trash as Answer } from "../../client/shapes.ts";
+import type { Trash as Answer, TurnedPage } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { folderAddress, touchedBy, TRASH, trashAfter } from "../questions.ts";
@@ -26,7 +26,7 @@ export function Trash() {
     setOpen(true);
     go(place.path, "instead");
   }, [isAsked, go, place.path]);
-  const { tell } = useTelling();
+  const { say, tell } = useTelling();
   const [part, setPart] = useState(NEWEST);
   const { value: newest } = useAnswer<Answer>(TRASH);
   const { value, why } = useAnswer<Answer>(trashAfter(part.after));
@@ -35,7 +35,8 @@ export function Trash() {
     if (!page) return;
     try {
       // The server refuses if someone else changed the page meanwhile, and says so.
-      await space.act<PageAt>("/v1/do/page.restore", { key, saw: page.version }, [...touchedBy(key), trashAfter(part.after)]);
+      const { waits } = await space.act<TurnedPage>("/v1/do/page.restore", { key, saw: page.version }, [...touchedBy(key), trashAfter(part.after)]);
+      if (waits) return say({ says: "A person put it into the trash, so it comes back when one says yes in Today." });
       go(page.opens ? folderAddress(key) : `/w/${key}`);
     } catch (error) {
       tell(whyOf(error));

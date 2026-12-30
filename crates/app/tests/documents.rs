@@ -320,6 +320,13 @@ fn what_cannot_be_read_says_why() {
     assert!(card["notes"][0].as_str().unwrap().contains("download it"), "{card}");
     let refusal = shelf.part(&pdf, None, "lines 1-2").unwrap_err().to_string();
     assert!(refusal.contains("`terms.pdf`"), "{refusal}");
+    // A PDF can be good UTF-8, and its name can say nothing.
+    let nameless = shelf.file("terms", b"%PDF-1.7\n0 0 m".to_vec());
+    assert_eq!(shelf.card(&nameless, None)["what"], "a PDF");
+    let picture = shelf.file("tea.PNG", b"\x89PNG\r\n\x1a\n\0".to_vec());
+    assert_eq!(shelf.card(&picture, None)["what"], "a picture");
+    let about = shelf.file("about.txt", b"A PDF begins with %PDF-1.7".to_vec());
+    assert_eq!(shelf.card(&about, None)["what"], "a text");
 
     let name = "Workbook".encode_utf16().flat_map(u16::to_le_bytes);
     let old = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".iter().copied().chain(name).collect();

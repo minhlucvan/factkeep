@@ -10,8 +10,8 @@ pub use join::{joined_lines, other_lines};
 pub use keys::{KeyLines, added_key, looks_like_a_key, no_key_in_a_recipe};
 pub(crate) use names::fold;
 pub use names::{
-    gives_orders, goes_back, held_content, held_name, imports, is_page_of, loose, moved_path, page_key,
-    page_path, stands_with, twins,
+    gives_orders, goes_back, held_content, held_name, imports, is_key_file, is_page_of, loose, moved_path,
+    page_key, page_path, stands_with, twins,
 };
 
 use std::fmt;

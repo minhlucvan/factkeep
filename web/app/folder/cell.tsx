@@ -93,12 +93,16 @@ type Own = {
   drawn?: ReactNode;
   /** The value leads somewhere: this is its link, and a pen beside it changes it. */
   link?: ReactNode;
+  /** The page whose value this is, which is then not offered. */
+  itself?: string;
+  /** Whether there is never more than one. */
+  isOne?: boolean;
   /** While someone writes, no news may take the box away. */
   onEdit?: (isOn: boolean) => void;
 };
 
 /** The value of a property, in a table or above a text. Whoever may write presses it and changes it where it stands. */
-export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: own, link }: Own) {
+export function OneValue({ title, value, column, writes, onPut, onEdit, itself, isOne, drawn: own, link }: Own) {
   const telling = useTelling();
   const [told] = useState(() => toldBy(telling));
   const called = useContext(LinkedContext);
@@ -128,7 +132,7 @@ export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: o
   const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}${column.unit && value ? ` ${column.unit}` : ""}`;
   const isTick = column.kind === "check" && (value === null || value === "true" || value === "false");
   // The list stands below the value, which stays where it is.
-  const list = isOffered && isWriting && <Picking column={column} value={value} at={() => button.current} onSave={onPut} onClose={() => write(false)} />;
+  const list = isOffered && isWriting && <Picking column={column} value={value} itself={itself} isOne={isOne ?? false} at={() => button.current} onSave={onPut} onClose={() => write(false)} />;
   const opens = isOffered ? ({ "aria-haspopup": "dialog", "aria-expanded": isWriting } as const) : {};
   const cell = (
     <button ref={button} type="button" className="held" aria-label={name} {...opens} onClick={isTick ? () => set(value === "true" ? "false" : "true") : () => write(true)}>

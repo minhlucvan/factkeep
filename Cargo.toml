@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"
@@ -15,21 +15,21 @@ base64 = "0.23"
 # HTTP. Its own loop for connections has no time limit for slow headers, so `hyper` runs them.
 axum = { version = "0.8", default-features = false, features = ["http1", "matched-path"] }
 clap = { version = "4", features = ["derive"] }
-factkeep-app = { version = "0.2.0", path = "crates/app" }
+factkeep-app = { version = "0.3.0", path = "crates/app" }
 factkeep-conformance = { path = "crates/conformance" }
-factkeep-contract = { version = "0.2.0", path = "crates/contract" }
-factkeep-core = { version = "0.2.0", path = "crates/core" }
+factkeep-contract = { version = "0.3.0", path = "crates/contract" }
+factkeep-core = { version = "0.3.0", path = "crates/core" }
 factkeep-example = { path = "crates/example" }
-factkeep-mcp = { version = "0.2.0", path = "crates/mcp" }
-factkeep-office = { version = "0.2.0", path = "crates/office" }
-factkeep-server = { version = "0.2.0", path = "crates/server" }
-factkeep-review = { version = "0.2.0", path = "crates/review" }
-factkeep-store-memory = { version = "0.2.0", path = "crates/store-memory" }
-factkeep-store-remote = { version = "0.2.0", path = "crates/store-remote" }
-factkeep-store-sqlite = { version = "0.2.0", path = "crates/store-sqlite" }
-factkeep-store-vault = { version = "0.2.0", path = "crates/store-vault" }
-factkeep-sync = { version = "0.2.0", path = "crates/sync" }
-factkeep-team = { version = "0.2.0", path = "crates/team" }
+factkeep-mcp = { version = "0.3.0", path = "crates/mcp" }
+factkeep-office = { version = "0.3.0", path = "crates/office" }
+factkeep-server = { version = "0.3.0", path = "crates/server" }
+factkeep-review = { version = "0.3.0", path = "crates/review" }
+factkeep-store-memory = { version = "0.3.0", path = "crates/store-memory" }
+factkeep-store-remote = { version = "0.3.0", path = "crates/store-remote" }
+factkeep-store-sqlite = { version = "0.3.0", path = "crates/store-sqlite" }
+factkeep-store-vault = { version = "0.3.0", path = "crates/store-vault" }
+factkeep-sync = { version = "0.3.0", path = "crates/sync" }
+factkeep-team = { version = "0.3.0", path = "crates/team" }
 # Keys come from the random source of the system.
 getrandom = "0.4"
 hyper = { version = "1", features = ["http1", "server"] }

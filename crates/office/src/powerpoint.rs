@@ -15,6 +15,11 @@ pub struct Show {
     closed: bool,
 }
 
+/// The slides and their notes in the order of the show, each with its first place.
+pub fn stories(file: &File) -> Result<Vec<(String, Option<Place>)>, Refusal> {
+    Ok(Show::open(file)?.stories.iter().map(Story::first).collect())
+}
+
 impl Show {
     pub fn open(file: &File) -> Result<Self, Refusal> {
         let text = file.package.text(&file.main)?;
@@ -141,7 +146,7 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
                 file.package.room.take_one::<Paragraph>(0)?;
                 let paragraph = u32::try_from(paragraphs.len() + 1).unwrap_or(u32::MAX);
                 let place = Place::Slide { slide, notes, paragraph };
-                paragraphs.push(Paragraph { place, segments: Vec::new(), level: None });
+                paragraphs.push(Paragraph { place, segments: Vec::new(), level: None, table: None });
             }
             (Space::Drawing, "r") => run = Run { open: tag.at.clone(), ..Run::default() },
             (Space::Drawing, "fld") => barriers.push((depth, "a field")),

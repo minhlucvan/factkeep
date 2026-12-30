@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::derive::{Derived, Says};
 use super::file::{Index, Stands, Unfit, stand};
+use super::files::{clear_lines, put_words};
 use super::lines::{Changes, parsed};
 use crate::holds;
 
@@ -43,6 +44,10 @@ impl Index {
         }
         Ok(Taken { stands, changes: changes.into_inner() })
     }
+}
+
+pub(crate) fn run(lines: &Connection, query: &str, values: impl rusqlite::Params) -> rusqlite::Result<usize> {
+    lines.prepare_cached(query)?.execute(values)
 }
 
 /// One part, in its transaction.
@@ -79,7 +84,7 @@ impl<S: Store> Step<'_, S> {
     }
 
     fn run(&self, query: &str, values: impl rusqlite::Params) -> rusqlite::Result<usize> {
-        self.lines.prepare_cached(query)?.execute(values)
+        run(self.lines, query, values)
     }
 
     /// The same for a change of what facts rest on. It returns whose lines it changed.
@@ -115,10 +120,11 @@ impl<S: Store> Step<'_, S> {
             "DELETE FROM links WHERE thing = ?1",
             "DELETE FROM words WHERE rowid = ?1",
             "DELETE FROM says WHERE thing = ?1",
+            "DELETE FROM unread WHERE thing = ?1",
         ] {
             self.run(query, [thing])?;
         }
-        Ok(())
+        clear_lines(self.lines, thing)
     }
 
     /// Writes the lines of one fact. It is found by its id, wherever it stood before.
@@ -182,28 +188,16 @@ impl<S: Store> Step<'_, S> {
             }
         }
         if let Some(words) = &derived.words {
-            self.put_words(thing, words)?;
+            put_words(self.lines, thing, words, true)?;
+        }
+        if let Some(files) = &derived.files {
+            self.run("INSERT INTO unread (thing, files) VALUES (?1, ?2)", params![thing, files])?;
         }
         if let Some(Says { writers, says }) = &derived.says {
             self.run(
                 "INSERT INTO says VALUES (?1, ?2, ?3)",
                 params![thing, json!(writers).to_string(), says],
             )?;
-        }
-        Ok(())
-    }
-
-    fn put_words(&self, thing: i64, words: &[String; 3]) -> rusqlite::Result<()> {
-        let [title, address, text] = words;
-        let line = params![thing, title, address, text];
-        self.run("INSERT INTO words (rowid, title, address, text) VALUES (?1, ?2, ?3, ?4)", line)?;
-        let all: BTreeSet<&str> = words.iter().flat_map(|words| words.split_ascii_whitespace()).collect();
-        // Shorter ones have no group of three letters, so nobody finds them by a part.
-        for word in all.into_iter().filter(|word| word.chars().nth(2).is_some()) {
-            if self.run("INSERT OR IGNORE INTO terms (word) VALUES (?1)", [word])? > 0 {
-                let line = params![self.lines.last_insert_rowid(), word];
-                self.run("INSERT INTO inside (rowid, word) VALUES (?1, ?2)", line)?;
-            }
         }
         Ok(())
     }

@@ -1,8 +1,8 @@
-import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, nameOf, pageRead, parents, placeName } from "../words.ts";
+import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, missesIn, nameOf, pageRead, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -78,6 +78,12 @@ export const isDraft = (key: string): boolean => key.startsWith("sys/drafts/");
 /** One after the other. Some of them end with a mark of their own. */
 export const inSentences = (says: readonly string[]): string => says.map((one, at) => (at === says.length - 1 || /[.?!…]$/.test(one) ? one : `${one}.`)).join(" ");
 
+/** Where a draft goes. Its own name stands there as its title writes it, such as "Gull Point". */
+const placeOf = (place: string, title?: string | null): string[] => {
+  const last = placeName(place);
+  return [...parents(place).map((key) => placeName(key)), title && title.toLowerCase() === last.toLowerCase() ? title : last];
+};
+
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
 export function yesRow(one: Both, me: string, page?: string): DayRow {
   // The checks of a kind are kept beside its page.
@@ -88,7 +94,7 @@ export function yesRow(one: Both, me: string, page?: string): DayRow {
     name: called(key, one.title),
     // Where steps are kept is no page to read.
     to: pageOfSteps(one) === undefined ? addressOf(key) : page && pageAddress(page),
-    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
+    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${placeOf(one.place, one.title).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
     by: null,
     at: one.at,
     isTimeless: true,
@@ -116,13 +122,21 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, key, version, folder, trashed, why: reason, by, checks = [] }: NeedsYes, who: string): string {
+/** How much is in a plan, as far as the server counts it. */
+const inPlan = ({ steps, questions: asks }: NeedsYes): string => {
+  const parts = [steps ? many(steps, "step") : "", asks ? (asks === 1 ? "one question" : many(asks, "question")) : ""].filter(Boolean);
+  return parts.length ? `, ${parts.join(" and ")}` : "";
+};
+
+function why(one: NeedsYes, who: string): string {
+  const { kind, key, version, folder, trashed, asks, why: reason, by, checks = [] } = one;
   if (kind === "check") {
     const all = checks.map((words) => `“${words}”`).join(", ");
     const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
     return `${checks.length === 1 ? one : many}: ${all}`;
   }
   if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
+  if (asks) return `${who} ${who === "You" ? "want" : "wants"} ${asks === "trash" ? "to put it in the trash" : "to bring it back from the trash"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;
   switch (kind) {
@@ -136,6 +150,8 @@ function why({ kind, key, version, folder, trashed, why: reason, by, checks = []
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
     case "rule":
       return isNew ? `${who} wrote this for all agents. Is it right?` : `${who} changed this for all agents. Is it right?`;
+    case "plan":
+      return `${who} ${isNew ? "wrote" : "changed"} it${inPlan(one)}`;
     case "steps":
       return "New steps were read from the text. Are they right?";
     case "mandate":
@@ -143,6 +159,15 @@ function why({ kind, key, version, folder, trashed, why: reason, by, checks = []
     case "page":
       return folder ? `It changed in ${folderName(folder)}, after a yes` : `${who} changed it after a yes`;
   }
+}
+
+/** Why it stands among what waits. What nobody took is no question, and there is nothing to answer. */
+export function saysOfAsk({ for: whose, held_by: last, nobody_took: isLeft, asks = 0, ...line }: AgentAsks): string {
+  const misses = missesIn(line as Pick<TaskLine, "state" | "thrown_away">);
+  if (misses !== undefined) return misses.split(":")[0]!;
+  const agent = isLeft ? whose : (last ?? whose);
+  if (isLeft) return agent ? `${nameOf(agent)} has not taken it for an hour` : "Nobody took it for an hour. It can still be taken";
+  return `${agent ? nameOf(agent) : "An agent"} asks you ${asks > 1 ? many(asks, "question") : "something"}`;
 }
 
 /** What an agent asks, in its own words. */

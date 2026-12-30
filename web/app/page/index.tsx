@@ -5,7 +5,9 @@ import { useAnswer } from "../using.tsx";
 import { coming } from "../on-need.ts";
 
 export { coming };
+export { firstKeys } from "./first-keys.ts";
 export { beginPage, copyPage, KINDS, makePage, type KindOfPage, type Template, willBegin } from "./making.ts";
+export { actOn, beginHere, begunIn, letterKey } from "./begun.ts";
 
 /** What stands beside a yes, for the page of anything that is no page of text. Whoever took it from here at once would bring
  * it into the first part of the app. */

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Author, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError,
-    Value, Version, Write,
+    Act, Artifact, At, Author, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store,
+    StoreError, Value, Version, Write,
 };
 use factkeep_core::{Standing, about, find};
 use serde::Deserialize;
@@ -171,11 +171,14 @@ impl<S: Store> Desk<S> {
         if !spoken && self.stand(&record, &reviewed).standing == asked {
             return Ok(None);
         }
-        if act == Act::Refuse && !spoken && !self.has_open_comment(record.version, &reviewed).await? {
+        // Whether a page may go is no question of what is wrong with it, or below it.
+        let asks = Artifact::asks(&record.fact).is_some();
+        if act == Act::Refuse && !spoken && !asks && !self.has_open_comment(record.version, &reviewed).await?
+        {
             return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
         }
         let mut still = vec![Dependency::new(said.key.clone(), record.version)];
-        if act == Act::Approve {
+        if act == Act::Approve && !asks {
             let mut bad = Bad::new();
             let underneath = self.underneath(std::slice::from_ref(&record), &mut bad).await?;
             // What cannot be read also counts as moved, so say this first.

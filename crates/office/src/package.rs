@@ -4,6 +4,7 @@
 //! must tell the same, lie one behind the other, and use only what Office uses. Everything else is refused.
 
 use std::collections::{BTreeMap, HashMap};
+use std::hash::Hasher;
 use std::ops::Range;
 
 use miniz_oxide::deflate::compress_to_vec;
@@ -25,6 +26,8 @@ const MOST_PACKED: usize = 200;
 
 /// Enough bytes to tell a picture from a text.
 const FIRST: usize = 64;
+/// How far back packed bytes can point. It must be this number.
+const WINDOW: usize = 32 << 10;
 
 const STORED: usize = 0;
 const DEFLATED: usize = 8;
@@ -249,6 +252,36 @@ impl<'a> Package<'a> {
         let (_, _, written) = decompress(&mut DecompressorOxide::new(), packed, &mut out, 0, flags);
         out.truncate(written);
         out
+    }
+
+    /// Gives the unpacked bytes of a part to a sum, a window at a time, so that a film takes no memory. A part that
+    /// cannot be unpacked gives what it can, and then its packed bytes.
+    pub fn feed(&self, name: &str, into: &mut impl Hasher) {
+        let part = self.by_name.get(&name.to_ascii_lowercase()).and_then(|index| self.parts.get(*index));
+        let Some(part) = part else { return };
+        let packed = self.bytes.get(part.packed.clone()).unwrap_or_default();
+        if part.method == STORED {
+            packed.chunks(WINDOW).for_each(|window| into.write(window));
+            return;
+        }
+        let (mut state, mut window) = (DecompressorOxide::new(), vec![0_u8; WINDOW]);
+        let (mut read, mut all) = (0, 0);
+        loop {
+            let rest = packed.get(read..).unwrap_or_default();
+            // Each time but the last it fills the whole window, so the sum does not depend on the packing.
+            let (status, used, written) = decompress(&mut state, rest, &mut window, 0, 0);
+            read += used;
+            all += written;
+            match window.get(..written) {
+                Some(window) if !window.is_empty() => into.write(window),
+                _ => {}
+            }
+            match status {
+                TINFLStatus::HasMoreOutput if all <= part.size => {}
+                TINFLStatus::Done if all == part.size => return,
+                _ => return into.write(packed),
+            }
+        }
     }
 
     /// The unpacked bytes of a part.

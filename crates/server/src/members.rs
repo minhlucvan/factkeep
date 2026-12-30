@@ -138,7 +138,10 @@ pub(crate) fn all_heard_of(
 ) -> Result<(), Refused> {
     let heard = Heard::of(server, caller)?;
     for brief in briefs {
-        heard.say(&brief.agent, &mut brief.heard_at, &mut brief.quiet);
+        // For nobody in particular, it is not said of anyone that they were not heard from.
+        if let Some(agent) = &brief.agent {
+            heard.say(agent, &mut brief.heard_at, &mut brief.quiet);
+        }
     }
     Ok(())
 }

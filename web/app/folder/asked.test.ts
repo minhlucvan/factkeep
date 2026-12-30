@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 
-import type { Column } from "../../client/shapes.ts";
+import type { Column, RowGroup, TaskLine } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, isCollection, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, isCollection, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, withRare, type Rows } from "./asked.ts";
+import { byOwnPage } from "./work-in.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -173,4 +174,21 @@ test("the icon and the colour of a tulip are properties like any other", () => {
   const all = ["icon", "color", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
   expect(groupers("list", all)).toEqual(all);
   expect(all.map(whyQuiet)).toEqual([undefined, undefined, undefined]);
+});
+
+test("a type that a single page has is no column, and one press shows it", () => {
+  const type = { name: "type", id: "field:type", called: "type", kind: "words" } as Column;
+  const other = { name: "Stock", id: "field:Stock", called: "Stock", kind: "number" } as Column;
+  const rows = (...all: object[]) => [{ name: null, count: all.length, rows: all.map((fields, at) => ({ key: `fairs/${at}`, fields })) }] as unknown as RowGroup[];
+  const seen = (groups: RowGroup[], asked = new Set<string>()) => columnsIn(withRare([type, other], groups), { id: "", name: "", layout: "table" }, asked).map(({ name }) => name);
+  expect(seen(rows({ type: "meeting", Stock: 1 }, {}, {}))).toEqual(["Stock"]);
+  expect(seen(rows({ type: "meeting" }, { type: "talk" }, {}))).toEqual(["type", "Stock"]);
+  expect(seen(rows({ type: "meeting" }, {}), new Set(["field:type"]))).toEqual(["type", "Stock"]);
+  // Only this one. A property that somebody chose for one page is there to be filled in.
+  expect(seen(rows({ Stock: 1 }, {}))).toEqual(["Stock"]);
+});
+
+test("a row whose page is that of a piece of work knows the work", () => {
+  const line = (own_page?: string) => ({ key: "sys/tasks/1", title: "Letter", ...(own_page && { own_page }) }) as unknown as TaskLine;
+  expect(Object.keys(byOwnPage([line("fairs/letter"), line()]))).toEqual(["fairs/letter"]);
 });

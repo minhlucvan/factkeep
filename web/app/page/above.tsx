@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
-import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Asks as Wants, Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Below, Closed, FEW, showsAll, staysAsItIs, toRead, whatMoved, type Moved, type Told } from "../below.tsx";
-import { Compared, FromTo, valueWords, type Change } from "../comparing/index.tsx";
+import { Compared, forReaders, FromTo, valueWords, type Change } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { isAgent, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
@@ -59,6 +59,8 @@ type Own = {
   /** The approved version, if the page is a policy. */
   policy?: Policy | undefined;
   covers: readonly Covered[];
+  /** What an agent found not true of a result, right below the line that asks for the yes. */
+  untrue?: ReactNode;
   /** The titles of the pages that it rests on. */
   called?: Readonly<Record<string, string>> | undefined;
   /** Whether this person decides here. */
@@ -84,13 +86,14 @@ type Own = {
 
 /** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one.
  * How it stands is said in the line below the title. */
-export function Above({ page, review, me, policy, covers, called, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, told = {}, hasBelow = showsAll(page, told), onSeen, onYes, onRead, onStill, onRefuse, note }: Own) {
+export function Above({ page, review, me, policy, covers, untrue, called, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, told = {}, hasBelow = showsAll(page, told), onSeen, onYes, onRead, onStill, onRefuse, note }: Own) {
   const { approved: yes } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
   const stands = standsNow(page, known);
   const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
-  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks page={page} note={note} says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady && (!page.moved?.length || (hasBelow && isSeen))} isSeen={isSeen} told={told} called={called} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks page={page} note={note} says={says} untrue={untrue} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady && (!page.moved?.length || (hasBelow && isSeen))} isSeen={isSeen} told={told} called={called} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  if (page.asks) return known && <Leaving asks={page.asks} page={page} note={note} decides={decides} isReady={isReady} onYes={onYes} onRefuse={onRefuse} />;
   if (page.trashed && page.waits) return asks("Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back.");
   if (isWanted && stands !== "look again" && stands !== "approved" && stands !== "own") return asks("Yes means that people and agents can rely on this text as it stands now. When someone changes it, the new version needs its own yes.");
   // What is wrong with it is said also where nobody asks for a yes.
@@ -141,10 +144,33 @@ export function Above({ page, review, me, policy, covers, called, decides, isWan
   }
 }
 
+/** The same words as when this person asked for it. */
+export const STAYS = "A person approved this page, so it stays until one says yes in Today.";
+
+/** Someone wants the page in the trash, or back from there. The answer is about that alone, so nothing has to be compared. */
+function Leaving({ asks, page, note, decides, isReady, onYes, onRefuse }: { asks: Wants; onRefuse: () => void } & Pick<AsksOwn, "page" | "note" | "decides" | "isReady" | "onYes">) {
+  const who = nameOf(page.by.agent ?? page.by.person ?? "someone");
+  const isGoing = asks === "trash";
+  return (
+    <Box label="It waits for a yes" title={<><b>{who}</b> wants to {isGoing ? "put this page into the trash" : "bring this page back from the trash"}.</>} at={page.at} more={isGoing && page.approved && STAYS}>
+      {decides &&
+        (note || (
+          <Acts>
+            <Press kind="solid" disabled={!isReady} onClick={onYes}>
+              {isGoing ? "Yes, to the trash" : "Yes, bring it back"}
+            </Press>
+            <Press onClick={onRefuse}>{isGoing ? "No, it stays" : "No"}</Press>
+          </Acts>
+        ))}
+    </Box>
+  );
+}
+
 type AsksOwn = {
   page: Page;
   note: ReactNode;
   says: ReactNode;
+  untrue?: ReactNode;
   review: Reviewed;
   covers: readonly Covered[];
   decides: boolean;
@@ -165,7 +191,7 @@ type AsksOwn = {
 
 /** The yellow line of a page that waits for a yes, with the yes in it. What the yes covers and the text does not show
  * stands beside it, always open. */
-function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSeen, told, called, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
+function Asks({ page, note, says, untrue, review, covers, decides, isLed, isReady, isSeen, told, called, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
   const [isShown, setShown] = useState(false);
   const own = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -177,17 +203,18 @@ function Asks({ page, note, says, review, covers, decides, isLed, isReady, isSee
   const isOld = moved.length > 0;
   /** Whether a yes can cover what moved. */
   const stays = isOld && staysAsItIs(page);
-  if (!decides) return <Box label="It waits for a yes" title={says} at={page.at} />;
+  if (!decides) return <Box label="It waits for a yes" title={says} at={page.at}>{untrue}</Box>;
   return (
     <>
       <Box ref={own} label="Is this right?" title={says} at={page.at}>
+        {untrue}
         {!hasRead && (
           <Late>
             <p>Someone else changed this page while you had it open. Read what is new before you say yes.</p>
             {news && <Press onClick={onSeen}>I read it</Press>}
           </Late>
         )}
-        {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
+        {!hasRead && <div className="diff">{news ? <Compared told={forReaders(news)} /> : <p>The comparison is not here yet.</p>}</div>}
         {unchecked && <p>It can be approved when everything under it can be read.</p>}
         <Closed page={page} />
         {!unchecked && isOld && !stays && !page.closed && <p>It can be approved when what it rests on is up to date.</p>}

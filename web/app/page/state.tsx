@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Page } from "../../client/shapes.ts";
+import type { Author, Page } from "../../client/shapes.ts";
 import { Small } from "../../design/small.tsx";
 import { LivesIn, stepOf } from "../folder/index.tsx";
 import { folderAddress } from "../questions.ts";
@@ -31,14 +31,26 @@ type Own = {
   called?: Readonly<Record<string, string>> | undefined;
 };
 
+/** Who wrote the words that stand there. Whoever asks for the trash or for the way back adds a version with the same words,
+ * and wrote none of them. Nobody can say it of a file that a folder brought. */
+function writerOf({ by, asks, approved, version, history }: Page): Author | undefined {
+  if (!asks) return by;
+  // One such question can follow another. The approved version was none, and its words still stand there.
+  const wrote = approved && !approved.words ? approved.version : version - 1;
+  const line = history.find((one) => one.from <= wrote && wrote <= one.version);
+  return line?.folder === undefined ? line?.by : undefined;
+}
+
 /** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
  * its own below the line. */
 export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, isWork = false, signed, called = {} }: Own) {
-  const { by, from_file: file } = page;
+  const { from_file: file } = page;
+  const by = writerOf(page);
+  const agent = by?.agent && isAgent(by.agent) ? by.agent : undefined;
   const isOld = page.version !== page.newest;
-  const isUnwritten = isList && page.version === 0;
+  const isUnwritten = (isList || page.work !== undefined) && page.version === 0;
   const isQuiet = isUnwritten || (isSaid && !page.trashed) || (isWork && !signed && stands === "nothing" && !page.trashed);
-  if (isQuiet && !page.kind && !work && !file && !isAgent(by.agent ?? "")) return null;
+  if (isQuiet && !page.kind && !work && !file && !agent && !page.asks) return null;
   return (
     <div className="state">
       {page.kind && <OfKind kind={page.kind} />}
@@ -48,11 +60,13 @@ export function State({ page, stands, me, decides, onApprove, work, isList = fal
           Approve
         </button>
       )}
-      {by.agent && isAgent(by.agent) && (
+      {agent && (
         <span>
-          Written by <To to={`/${by.agent}`}>{nameOf(by.agent)}</To>
+          Written by <To to={`/${agent}`}>{nameOf(agent)}</To>
         </span>
       )}
+      {/* The line below names who asks, so nobody may take them for the writer. */}
+      {page.asks && !agent && by?.person && <span>Written by <bdi>{nameOf(by.person)}</bdi></span>}
       {work && (
         <span>
           From <To to={folderAddress(work.key)}><bdi>{work.title}</bdi></To>

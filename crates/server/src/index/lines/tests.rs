@@ -246,7 +246,14 @@ fn a_page_in_the_trash_that_moved_is_there_once() {
     let shelf = Shelf::new();
     let thrown = |title: &str| {
         let body = Body::Markdown("Text".into());
-        let page = Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: true };
+        let page = Artifact {
+            title: title.into(),
+            body,
+            cites: Vec::new(),
+            from_file: None,
+            trashed: true,
+            asks: None,
+        };
         Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
     };
     shelf.save("a", thrown("One"));

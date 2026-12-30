@@ -4,6 +4,7 @@ import type { Commit } from "../../client/shapes.ts";
 import { besidesOf, belowOf, pageOf, TODAY, TRUST, versionsOf } from "../questions.ts";
 import { useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
+import { actOn } from "./begun.ts";
 import { isPolicy } from "./holding.tsx";
 
 export type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
@@ -11,8 +12,8 @@ export type Does = <Value>(path: string, body: unknown, also?: readonly string[]
 /** What is old when this page changed. */
 export const touchedIn = (key: string): string[] => [...(isPolicy(key) ? [TRUST, TODAY] : []), pageOf(key), versionsOf(key), besidesOf(key), belowOf(key)];
 
-/** Does one thing, once, and says if it did not work. */
-export function useDoes(touched: readonly string[]): Does {
+/** Does one thing, once, and says if it did not work. `page` is the one that it is about, if that can be new. */
+export function useDoes(touched: readonly string[], page = ""): Does {
   const space = useSpace();
   const { tell } = useTelling();
   const isBusy = useRef(false);
@@ -20,7 +21,7 @@ export function useDoes(touched: readonly string[]): Does {
     if (isBusy.current) return undefined;
     isBusy.current = true;
     try {
-      return await space.act<Value>(path, body, [...touched, ...also]);
+      return await actOn<Value>(space, page, path, body, [...touched, ...also]);
     } catch (error) {
       tell(whyOf(error));
       return undefined;

@@ -12,7 +12,6 @@ import { useTaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
 import { whereIs } from "./people.ts";
 import { Board, More } from "./tasks.tsx";
-import { TaskWindow } from "./window.tsx";
 import "./tasks.css";
 
 const VIEWS = [
@@ -42,9 +41,8 @@ function List({ page, view }: { page: string; view: View }): ReactNode {
   const all = [...new Map([...(waiting.value?.lines ?? []), ...(parts?.flatMap(({ lines }) => lines) ?? [])].map((line) => [line.key, line])).values()];
   const acts = useTaskActs([tasksOf(asked), waits]);
   const called = useNames(all.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)]));
-  const [open, setOpen] = useState<string>();
   if (!parts || (!waiting.value && waiting.why === undefined)) return <Waiting why={why} />;
-  const own = { called, acts, onOpen: ({ key }: { key: string }) => setOpen(key) };
+  const own = { called, acts };
   const isOver = (is: string) => is === "done" || is === "dropped";
   const groups = [
     { name: "Open", lines: all.filter((line) => !isOver(whereIs(line))) },
@@ -68,7 +66,6 @@ function List({ page, view }: { page: string; view: View }): ReactNode {
       )}
       {!all.length && <p className="soft">No tasks here yet.</p>}
       {more && <More isAsking={isAsking} onMore={more} />}
-      {open !== undefined && <TaskWindow key={open} name={open} acts={acts} called={called} onClose={() => setOpen(undefined)} />}
     </>
   );
 }

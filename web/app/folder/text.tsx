@@ -10,13 +10,16 @@ import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
+import { isFileLine } from "../file-line.ts";
+import { noteOn, wordsOfItem, type SeenNotes } from "../handed.ts";
 import { toldOf } from "../moved.ts";
+import { isReadLine, stepItems, stepsNamed, toStep } from "../plans.ts";
 import { partIn, SHOWS, type PartOf } from "./shown.ts";
 
 /** Draws a part that shows other pages. Without it only its title stands there, such as where two versions are compared. */
 export type DrawPart = (part: PartOf) => ReactNode;
 type Link = (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; drawPart?: DrawPart | undefined; values?: readonly NewValue[] | undefined };
+type Leads = { links: Readonly<Record<string, LeadsTo>>; link: Link; opensAll?: boolean; showsNotes?: boolean; drawPart?: DrawPart | undefined; values?: readonly NewValue[] | undefined; steps?: readonly string[] | undefined; notes?: ReadonlyMap<Doc, readonly string[]> | undefined; seen?: SeenNotes | undefined };
 
 const same = (text: string): string => text.replace(/\s+/g, " ").trim();
 
@@ -33,17 +36,20 @@ export function partsOf(doc: Doc, title: string): readonly Doc[] {
 /** An empty line is a part too, and says nothing. */
 export const hasWords = (parts: readonly Doc[]): boolean => parts.some(({ type, content }) => type !== "paragraph" || !!content?.length);
 
-/** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. */
-export function Text({ parts, links, values, opensAll = false, drawPart }: { parts: readonly Doc[]; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean; drawPart?: DrawPart }) {
+/** The text of a page to read. The editor takes its place (task 2.6). With `opensAll` no part is closed at first. `steps`
+ * are the titles of the steps, if it is a plan, and `beside` what there is to know about each. */
+export function Text({ parts, links, values, steps, beside, seen, opensAll = false, drawPart }: { seen?: SeenNotes | undefined; parts: readonly Doc[]; steps?: Leads["steps"]; beside?: readonly (readonly string[])[] | undefined; links: Leads["links"]; values?: readonly NewValue[] | undefined; opensAll?: boolean; drawPart?: DrawPart }) {
   const { link } = useGoing();
   const [chosen, setChosen] = useState<boolean>();
   const count = notesIn(parts);
+  const items = beside?.length ? stepItems(parts) : [];
+  const notes = items.length && items.length === beside?.length ? new Map(items.map((one, at) => [one, beside[at] ?? []])) : undefined;
   // Whoever is asked for a yes sees them at once.
   const isShown = chosen ?? opensAll;
   return (
     <>
       {count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => setChosen(!isShown)} />}
-      <Drawn parts={parts} links={links} link={link} values={values} opensAll={opensAll} showsNotes={isShown} drawPart={drawPart} />
+      <Drawn parts={parts} links={links} link={link} values={values} steps={steps} notes={notes} seen={seen} opensAll={opensAll} showsNotes={isShown} drawPart={drawPart} />
     </>
   );
 }
@@ -51,7 +57,7 @@ export function Text({ parts, links, values, opensAll = false, drawPart }: { par
 /** Whatever someone wrote only ever becomes words. */
 export function Drawn({ parts, ...leads }: { parts: readonly Doc[] } & Leads) {
   return (
-    <div className="page-text">
+    <div className="page-text" data-text="">
       <Parts all={parts} {...leads} />
     </div>
   );
@@ -72,7 +78,8 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
   const words = <Line all={content} {...leads} />;
   switch (type) {
     case "paragraph":
-      return <p>{words}</p>;
+      if (leads.steps && isReadLine(saidIn(one))) return <p className="read-line">{content?.every(({ type, marks }) => type === "text" && !marks?.length) ? <ToSteps line={saidIn(one)} steps={leads.steps} /> : words}</p>;
+      return <p className={isFileLine(one) ? "file-line" : undefined}>{words}</p>;
     case "heading": {
       const level = Number(attrs["level"]) || 1;
       const Heading = `h${Math.min(level + 1, 6)}` as "h2";
@@ -121,11 +128,17 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
       return <ol start={Number(attrs["start"] ?? 1)}>{inside}</ol>;
     case "listItem": {
       const { done } = attrs;
-      if (typeof done !== "boolean") return <li>{inside}</li>;
+      if (typeof done !== "boolean") return <li>{inside}{!!leads.notes?.get(one)?.length && <p className="beside-step">{leads.notes.get(one)!.join(" ")}</p>}</li>;
+      const note = leads.seen && noteOn(wordsOfItem(one), leads.seen);
+      const [first, ...below] = content ?? [];
       return (
         <li className="to-do">
           <input type="checkbox" checked={done} disabled readOnly aria-label={done ? "Done" : "Not done"} />
-          <div>{inside}</div>
+          <div>
+            {first && <Part one={first} {...leads} />}
+            {note && <p className={note.isBad ? "seen bad" : "seen"}>{note.words}</p>}
+            <Parts all={below} {...leads} />
+          </div>
         </li>
       );
     }
@@ -148,6 +161,25 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
     default:
       return <div>{content ? inside : writtenIn(one)}</div>;
   }
+}
+
+const saidIn = ({ text = "", content = [] }: Doc): string => text + content.map(saidIn).join("");
+/** A line of a plan that names steps. Each name leads there. */
+function ToSteps({ line, steps }: { line: string; steps: readonly string[] }) {
+  const named = stepsNamed(line, steps);
+  return (
+    <>
+      {named.map(({ from, to, step }, at) => (
+        <Fragment key={from}>
+          {line.slice(named[at - 1]?.to ?? 0, from)}
+          <button type="button" className="to-step" onClick={({ currentTarget }) => toStep(currentTarget, steps[step]!)}>
+            {line.slice(from, to)}
+          </button>
+        </Fragment>
+      ))}
+      {line.slice(named.at(-1)?.to ?? 0)}
+    </>
+  );
 }
 
 const PartName = ({ part: { show, title } }: { part: PartOf }) => (

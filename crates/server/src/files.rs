@@ -17,6 +17,15 @@ pub(crate) struct Part {
     pub size: u64,
 }
 
+/// The name and the size of a file whose bytes stand in the value itself.
+pub(crate) fn inside(value: &Value) -> Option<(String, u64)> {
+    let fact = Fact::new(value.clone(), Kind::Asserted, Status::Proposed);
+    let Body::File(file) = Artifact::read(&fact)?.ok()?.body else { return None };
+    let Bytes::Base64(text) = &file.bytes else { return None };
+    let size = text.trim_end_matches('=').len() * 3 / 4;
+    Some((file.name, size as u64))
+}
+
 /// The files that the value of a fact names. Only an artifact names files. Any other value may hold a `sha256` of
 /// its own. An artifact that cannot be read names none, and says why.
 pub(crate) fn parts(value: &Value) -> Result<Vec<Part>, String> {

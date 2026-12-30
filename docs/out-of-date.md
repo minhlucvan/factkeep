@@ -2,19 +2,19 @@
 
 A page often rests on a number that stands somewhere else, such as the stock on an offer. When that number changes, the page says by itself that it is out of date. You do not have to remember where you used it.
 
-![The order for spring, out of date because only 140 g of Red Kuri are left and not 310](pictures/stale.png)
+![What a sensor costs us, out of date because a battery pack costs 13.20 now and not 11.40](pictures/stale.png)
 
 ## What you see
 
 - **"Out of date"** stands above the page. Something changed that it rests on, and the page itself did not. The box says what it was and what it is now. It does not wait for you, and [Today](today.md) names it in one quiet line if you approved it. The [graph](find.md#the-graph) shows all of them under **Out of date**.
-- **"Look again"** stands above the page. Others changed the page itself after its yes. The box shows each value as it was and as it is, and this one waits for you in [Today](today.md#go-through-what-waits).
+- **"… changed Stock from 310 to 140, after you approved it"** stands above the page, or another change like it. Somebody changed the page itself after its yes. **See what changed** shows all of it. Press **Yes, take it** or **No**. This one waits for you in [Today](today.md#go-through-what-waits).
 - **A mark at a number** in the text says that its source has a newer one. Press it to see what it was, who changed it and when.
 
 ## What you do
 
 1. Read what changed.
 2. If the page is still right with the new values, press **Still right**. That is a yes to the page as it stands now, and to the values that you saw beside it. If one of them changes again before you press, the yes is refused, and you read once more. A yes on the command line does not say what you saw, so the page stays out of date.
-3. If it is not, press **No, something is wrong** and say what. Or correct the page yourself.
+3. If it is not, press **Something is wrong** and say what. Or correct the page yourself.
 
 Factkeep does not correct the page for you. It tells you, and you decide.
 

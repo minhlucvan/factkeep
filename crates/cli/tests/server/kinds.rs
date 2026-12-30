@@ -644,3 +644,101 @@ fn a_space_of_before_goes_on() {
     act(&server, &ana, "collection.change", &change).is(200);
     assert_eq!(read("rows?in=notes")["collection"]["format"], 2);
 }
+
+/// Seeds and growers in one folder that says nothing about kinds, and one seed elsewhere.
+fn mixed(all: &World) {
+    let typed = |key: &str, title: &str, front: &str| page(key, title, &format!("---\n{front}\n---\n\nx\n"));
+    let pages = json!([
+        typed("plans/ash", "Ash", "type: seed\ngermination: 70"),
+        typed("plans/hill", "Hill", "type: grower\ngermination: 99"),
+        typed("plans/krim", "Krim", "type: seed\ngermination: 90"),
+        typed("plans/lake", "Lake", "type: seed\ngermination: 80"),
+        page("plans/note", "Note", "Of no kind.\n"),
+        page("seeds/far", "Far", "Elsewhere.\n"),
+        page("types/tool", "Tool", "What we dig with.\n"),
+    ]);
+    all.server.post(&all.ana, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+}
+
+fn keys_of(rows: &Value) -> Vec<&str> {
+    let groups = rows["groups"].as_array().unwrap().iter();
+    let rows = groups.flat_map(|group| group["rows"].as_array().unwrap());
+    rows.map(|row| row["key"].as_str().unwrap()).collect()
+}
+
+/// Scenario: page-parts: A table of one kind
+#[test]
+fn a_list_can_ask_for_the_pages_of_one_kind() {
+    let all = World::new();
+    mixed(&all);
+    let ask = |ask: &Value| all.server.post(&all.agent, "/v1/ask/rows", ask);
+    // The word of a page, and the address of the kind.
+    for kind in ["seed", "types/seed"] {
+        let rows = ask(&json!({"in": "plans", "kind": kind})).is(200).json();
+        assert_eq!(keys_of(&rows), ["plans/ash", "plans/krim", "plans/lake"], "{kind}");
+        assert_eq!((&rows["all"], &rows["total"]), (&json!(3), &json!(3)), "{kind}");
+    }
+    let rows = ask(&json!({"in": "plans"})).is(200).json();
+    assert_eq!(rows["all"], 5, "without a kind, all of them");
+    let rows = ask(&json!({"kind": "seed"})).is(200).json();
+    assert_eq!(keys_of(&rows), ["plans/ash", "plans/krim", "plans/lake", "seeds/far"], "in the whole space");
+    // A page has one kind, so none of one is among those of another.
+    let rows = ask(&json!({"in": "types/seed", "kind": "grower"})).is(200).json();
+    assert_eq!(rows["all"], 0);
+
+    let view = json!({"name": "V", "layout": "table", "sort": {"field": "germination", "down": true},
+        "only": [{"field": "germination", "test": "over", "value": "75"}]});
+    let rows = ask(&json!({"in": "plans", "kind": "seed", "view": view})).is(200).json();
+    assert_eq!(keys_of(&rows), ["plans/krim", "plans/lake"]);
+    assert_eq!((&rows["all"], &rows["total"]), (&json!(3), &json!(3)));
+}
+
+/// Scenario: page-parts: A table of one kind
+#[test]
+fn a_list_of_one_kind_goes_on() {
+    let all = World::new();
+    mixed(&all);
+    let ask = |kind: &str, cursor: &Value| {
+        let ask = json!({"in": "plans", "kind": kind, "limit": 1, "cursor": cursor});
+        all.server.post(&all.agent, "/v1/ask/rows", &ask)
+    };
+    let (mut cursor, mut found) = (Value::Null, Vec::new());
+    for _ in 0..3 {
+        let part = ask("seed", &cursor).is(200).json();
+        found.extend(keys_of(&part).into_iter().map(str::to_owned));
+        cursor = part["groups"][0]["next"].clone();
+        if found.len() == 1 {
+            ask("grower", &cursor).refused(400, "wrong_cursor");
+            ask("types/seed", &cursor).is(200);
+        }
+    }
+    assert_eq!(found, ["plans/ash", "plans/krim", "plans/lake"]);
+    assert_eq!(cursor, Value::Null);
+}
+
+/// Scenario: page-parts: A table of a kind that has no page here
+#[test]
+fn a_list_of_a_kind_can_be_empty_and_an_unknown_kind_is_refused() {
+    let all = World::new();
+    mixed(&all);
+    let ask = |ask: &Value| all.server.post(&all.agent, "/v1/ask/rows", ask);
+    let view = json!({"name": "V", "layout": "table", "sort": {"field": "germination"}});
+    for more in [json!({}), json!({"view": view})] {
+        let mut asked = json!({"in": "plans", "kind": "tool"});
+        asked.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let rows = ask(&asked).is(200).json();
+        assert_eq!((&rows["all"], &rows["total"], &rows["complete"]), (&json!(0), &json!(0), &json!(true)));
+        assert!(keys_of(&rows).is_empty(), "{rows}");
+    }
+    for (kind, near) in
+        [("sede", json!(["seed"])), ("types/sede", json!(["types/seed"])), ("bicycle", json!([]))]
+    {
+        let answer = ask(&json!({"in": "plans", "kind": kind}));
+        answer.refused(404, "unknown_name");
+        let said = answer.json();
+        assert_eq!((&said["kind"], &said["name"], &said["nearest"]), (&json!("kind"), &json!(kind), &near));
+    }
+    // A kind in the trash is none any more.
+    act(&all.server, &all.ana, "page.trash", &json!({"key": "types/tool", "saw": 1})).is(200);
+    ask(&json!({"in": "plans", "kind": "tool"})).refused(404, "unknown_name");
+}

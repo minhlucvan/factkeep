@@ -623,6 +623,10 @@ pub struct FileInfo {
     pub size: u64,
     /// How it can be shown.
     pub show: ShownAs,
+    /// Whether nothing but its bytes differs from the older version. Whoever can mark that in the file itself needs no
+    /// warning in `not_compared`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub only_bytes: bool,
 }
 
 /// A cited fact, and where it stands.

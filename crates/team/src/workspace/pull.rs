@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use factkeep_contract::{Artifact, Dependency, Record, State};
+use factkeep_contract::{Artifact, Dependency, Key, Record, State};
 
 use super::disk::{Disk, Watched};
 use super::list::{Entry, Is, OnDisk};
 use super::words::{
-    GIVEN, INSTRUCTIONS, OUTSIDE, PAGES, QUESTION, all_pages, all_tips, in_words, outside_in_words,
+    Brought, GIVEN, INSTRUCTIONS, OUTSIDE, PAGES, QUESTION, all_pages, all_tips, in_words, outside_in_words,
     page_in_words, question_in_words,
 };
 use super::{Desk, From, LARGEST, List, Stopped, Workspace};
@@ -60,7 +60,7 @@ impl Workspace {
         let mut left = BTreeSet::new();
         let (list, sources) = match before {
             Some(list) => {
-                let mut workspace = Self { disk, list, words: None };
+                let mut workspace = Self { disk, list, words: None, order: None };
                 workspace.recover(desk)?;
                 let Self { disk, list: before, .. } = workspace;
                 let (list, sources) = plan(desk, claimed, from)?;
@@ -95,8 +95,14 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let mut sources = Sources::new();
     let mut taken = Taken::default();
     let mut inputs = Vec::new();
+    let mut too_large = Vec::new();
     for record in records.into_iter().flatten() {
-        let (is, entry) = lay_out(record)?;
+        let (is, entry) = lay_all(record)?;
+        if let Some((path, size)) = is.too_large() {
+            // Half of a folder would look like a whole one, so all of it stays away.
+            too_large.push(TooLarge { key: entry.key, title: entry.title, path: path.to_owned(), size });
+            continue;
+        }
         let draft = task.drafts.iter().find(|draft| draft.key == entry.key);
         let name = draft.map_or(&entry.key, |draft| &draft.place);
         let path = taken.place("inputs", &names::path_of(name), &is.ending);
@@ -119,7 +125,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
         sources.insert(file.path.clone(), Source::Here(text));
         file
     };
-    let text = in_words(task, claimed, &inputs, agent.is_some());
+    let text = in_words(task, claimed, &Brought { inputs: &inputs, too_large: &too_large }, agent.is_some());
     let pages = pages.into_iter().zip(&task.applies).map(|(record, page)| page_in_words(record, page));
     let pages = pages.collect::<Result<Vec<_>, _>>()?;
     let pages = (!pages.is_empty()).then(|| file(PAGES, all_pages(&pages)));
@@ -161,8 +167,30 @@ pub(super) struct Loose {
     files: Vec<(String, Source)>,
 }
 
-/// Turns a record into files. The names of others are checked here, before anything is written.
+/// Something that stayed away because one of its files is too large.
+pub(super) struct TooLarge {
+    pub key: Key,
+    pub title: String,
+    /// Which file of a folder, or nothing.
+    pub path: String,
+    pub size: u64,
+}
+
+/// Turns a record into files, if all of them can be brought.
 pub(super) fn lay_out(record: Record) -> Result<(Loose, Entry), Stopped> {
+    let (loose, entry) = lay_all(record)?;
+    if let Some((path, size)) = loose.too_large() {
+        let of = if path.is_empty() { String::new() } else { format!("`{path}` in ") };
+        return Err(Stopped::Folder(format!(
+            "{of}version {} of `{}` has {size} bytes, and more than {LARGEST} are not brought",
+            entry.version.0, entry.key
+        )));
+    }
+    Ok((loose, entry))
+}
+
+/// Turns a record into files. The names of others are checked here, before anything is written.
+fn lay_all(record: Record) -> Result<(Loose, Entry), Stopped> {
     let Record { key, version, .. } = &record;
     let bad = |problem: String| {
         Stopped::Folder(format!("version {} of `{key}` cannot be put into a folder: {problem}", version.0))
@@ -200,17 +228,18 @@ pub(super) fn lay_out(record: Record) -> Result<(Loose, Entry), Stopped> {
             Loose { ending: names::FOLDER.into(), files }
         }
     };
-    let size = |source: &Source| if let Source::Outside(_, size) = source { *size } else { 0 };
-    if let Some((path, source)) = loose.files.iter().find(|(_, source)| size(source) > LARGEST) {
-        return Err(bad(format!(
-            "`{path}` has {} bytes, and more than {LARGEST} are not brought",
-            size(source)
-        )));
-    }
     Ok((loose, entry))
 }
 
 impl Loose {
+    /// The first file that is too large to be brought, with its size.
+    fn too_large(&self) -> Option<(&str, u64)> {
+        self.files.iter().find_map(|(path, source)| match source {
+            Source::Outside(_, size) if *size > LARGEST => Some((path.as_str(), *size)),
+            _ => None,
+        })
+    }
+
     /// The text, if it is one file with a text.
     pub fn text(self) -> Option<String> {
         let [(_, Source::Here(bytes))] = <[_; 1]>::try_from(self.files).ok()? else { return None };
@@ -406,7 +435,7 @@ fn bring(
     disk.tidy();
     pulled.left.extend(left);
     pulled.left.sort();
-    Ok((Workspace { disk, list, words: None }, pulled))
+    Ok((Workspace { disk, list, words: None, order: None }, pulled))
 }
 
 pub(super) fn is_in(path: &str, folder: &str) -> bool {

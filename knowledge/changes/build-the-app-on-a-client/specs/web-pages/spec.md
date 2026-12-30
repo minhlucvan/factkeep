@@ -33,17 +33,17 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 - **WHEN** another person puts it on trial, and then the first one presses "Undo"
 - **THEN** it stays on trial, and the app says that nothing was undone
 
-### Requirement: Work is given in one line
-A person who may approve SHALL give work in one line, without a page of fields. At the tasks they first choose who does it. On the page of an agent it SHALL be for that agent. The task that it makes SHALL need the yes of a person, and its page SHALL open.
+### Requirement: Work is given on its page
+A person SHALL give work on a page like any other, without a form of fields. A title is enough. At the tasks nobody has to choose who does it. On the page of an agent it SHALL be for that agent. What an agent makes of it SHALL need the yes of a person. A task that is asked for again SHALL need one line.
 
 #### Scenario: A person gives work from the tasks
-- **WHEN** a person presses "New" at the tasks, chooses an agent, writes a line and presses Enter
-- **THEN** the task is made for that agent, and its page is open. Before Enter, no task is made
+- **WHEN** a person presses "New task" at the tasks, types a title and some words, chooses an agent and presses "Hand over"
+- **THEN** that agent can take it, with exactly these words. Before the press, no agent gets it
 
 #### Scenario: A line is closed or refused
-- **GIVEN** a line that a person has written
-- **WHEN** they close it and open it again, or the server refuses the task
-- **THEN** every typed word is still there. After a refusal its reason stands below the line, and no task is made
+- **GIVEN** work that a person has written on its page, or a line with which they ask for a task again
+- **WHEN** they leave it and come back, or the server refuses it
+- **THEN** every typed word is still there. After a refusal its reason is said, and no agent gets the work
 
 ### Requirement: Today shows the work that waits for a person
 A step of work that waits for this person SHALL stand under "Needs your yes" on Today, also for whoever may not approve, and SHALL lead to the page of that work. Steps that were read from a page and wait for a yes SHALL lead to that page. While one of these waits, Today MUST NOT say that nothing waits.

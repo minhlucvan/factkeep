@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use factkeep_contract::InTable;
+
 use crate::done::Done;
 use crate::xml::{Splice, can_hold, escaped, keeps_white, spliced};
 use crate::{ChangedPlace, Content, Edit, Piece, Place, Refusal, Suggestion};
@@ -38,6 +40,8 @@ pub struct Paragraph {
     pub segments: Vec<Segment>,
     /// The level of a heading.
     pub level: Option<u8>,
+    /// The cell of a table that it stands in.
+    pub table: Option<InTable>,
 }
 
 impl Paragraph {
@@ -62,6 +66,13 @@ pub struct Story {
     pub prefix: String,
     /// The highest number that a tracked change or a mark has here.
     pub last_id: u32,
+}
+
+impl Story {
+    /// Its part and its first place, if it has a paragraph.
+    pub fn first(&self) -> (String, Option<Place>) {
+        (self.part.clone(), self.paragraphs.first().map(|paragraph| paragraph.place.clone()))
+    }
 }
 
 pub fn pieces(stories: &[Story]) -> Vec<Piece> {

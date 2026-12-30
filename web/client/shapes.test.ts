@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -28,7 +28,8 @@ const samples = /* samples */ {
   "head": { "changed": [], "since": 1, "total": 0, "upto": 1 },
   "me": {
     "workspace": "acme", "title": "Acme", "name": "people/ana", "role": "approve", "key": "1a2b3c4d", "ends_at": null,
-    "parent": null, "owner": null, "instance": "browser", "version": "0.0.0", "protocol": 1
+    "parent": null, "owner": null, "instance": "browser", "version": "0.0.0", "protocol": 1,
+    "largest_file": 104857600
   },
   "page": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
@@ -193,7 +194,8 @@ const samples = /* samples */ {
         "id": "F1-V3H4V3H402", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
-    "total": 1
+    "total": 1,
+    "files_wait": 0
   },
   "versions": {
     "id": "F1-V3H4V3H402", "key": "teas/zhu", "upto": 1, "complete": true,
@@ -267,6 +269,7 @@ const samples = /* samples */ {
           "asked_by": "people/ana",
           "changed_at": "2026-02-06T09:00:00Z",
           "for": "agents/writer",
+          "held_by": "agents/writer",
           "is": "waits",
           "key": "sys/tasks/2026-02-06-1a2b3c/count",
           "state": { "waiting": "Which ones?" },
@@ -426,6 +429,7 @@ const samples = /* samples */ {
         "changed_at": "2026-02-06T09:00:00Z",
         "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
         "for": "agents/writer",
+        "held_by": "agents/writer",
         "is": "waits",
         "key": "sys/tasks/week-48-1a2b3c4d5e6f",
         "made": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
@@ -466,6 +470,7 @@ const samples = /* samples */ {
       "changed_at": "2026-02-06T09:00:00Z",
       "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
       "for": "agents/writer",
+      "held_by": "agents/writer",
       "is": "waits",
       "key": "sys/tasks/week-48-1a2b3c4d5e6f",
       "made": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
@@ -547,6 +552,7 @@ const samples = /* samples */ {
     "changed_at": "2026-02-06T09:00:00Z",
     "commit": 5,
     "for": "agents/writer",
+    "held_by": "agents/writer",
     "is": "to_do",
     "key": "sys/tasks/week-48-1a2b3c4d5e6f",
     "page": "teas",
@@ -1066,6 +1072,7 @@ const samples = /* samples */ {
   "found_result": {
     "found": [],
     "total": 0,
+    "files_wait": 0,
     "drafts": [
       { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "line": "Words",
         "id": "F1-2-V3H4", "title": "News of 14", "opens": true, "version": 1, "at": "2026-02-06T09:00:00Z",
@@ -1344,6 +1351,22 @@ const samples = /* samples */ {
       { "key": "sys/messages/analyst/1", "version": 3, "by": "people/ana", "at": "2026-12-29T09:00:00Z", "says": { "words": { "text": "Hello", "now": true } }, "state": { "done": { "at": "2026-12-29T09:00:00Z", "text": "Here." } } },
       { "key": "sys/messages/analyst/2", "version": 1, "by": "agents/analyst", "at": "2026-12-29T09:00:00Z", "says": { "stop": { "why": "it used its tokens" } }, "state": { "waits": {} } }
     ]
+  },
+  "looked": { "id": "F1-V3H4V3H402", "key": "sales/may", "version": 2, "since": 1, "file": { "name": "may.xlsx", "sha256": "c659cbf8c002675ec4cfe5eabd070d8daa40bc4d3e51c0dd72e74bd66860b9d8", "size": 7080, "kind": "excel", "sheets": [ { "name": "May", "cells": 22, "formulas": 1, "changed": 1 }, { "name": "Year's sum", "cells": 1, "formulas": 1 } ], "sheet": "May", "cells": [ { "at": "A1", "row": 1, "column": 1, "shows": "Tea" }, { "at": "B2", "row": 2, "column": 2, "shows": "20", "is_value": true }, { "at": "B7", "row": 7, "column": 2, "shows": "443", "is_value": true, "change": "changed", "was": "70" }, { "at": "B9", "row": 9, "column": 2, "formula": "SUM(B2:B7)" } ], "not_shown": [ { "what": "chart", "count": 1, "parts": [ "xl/charts/chart1.xml" ] }, { "what": "drawing", "parts": [ "xl/drawings/drawing1.xml" ] }, { "what": "no_result", "count": 2 } ], "search": "all", "unseen_changes": [] } },
+  "looked_text": { "id": "F1-V3H4V3H402", "key": "shop", "version": 1, "file": { "name": "plans/week.docx", "sha256": "c659cbf8c002675ec4cfe5eabd070d8daa40bc4d3e51c0dd72e74bd66860b9d8", "size": 37347, "kind": "word", "paragraphs": [ { "at": "paragraph 1", "area": "body", "level": 1, "shows": "Weekly plan" }, { "at": "paragraph 2", "area": "body", "shows": "Order 40 boxes of milk." }, { "at": "paragraph 3", "area": "body", "table": { "number": 1, "row": 1, "column": 1 }, "shows": "Tea" } ], "not_shown": [ { "what": "other", "parts": [ "docProps/core.xml" ] } ], "search": "all" } },
+  "looked_slides": { "id": "F1-V3H4V3H402", "key": "decks/milk", "version": 1, "file": { "name": "milk.pptx", "sha256": "c659cbf8c002675ec4cfe5eabd070d8daa40bc4d3e51c0dd72e74bd66860b9d8", "size": 33728, "kind": "powerpoint", "slides": [ { "number": 1, "title": "Milk plan" } ], "paragraphs": [ { "at": "slide 1, paragraph 1", "area": "slide", "slide": 1, "shows": "Milk plan" } ], "not_shown": [ { "what": "other", "parts": [ "docProps/core.xml" ] } ], "search": "all" } },
+  "looked_broken": { "id": "F1-V3H4V3H402", "key": "sales/torn", "version": 1, "file": { "name": "broken.xlsx", "sha256": "c659cbf8c002675ec4cfe5eabd070d8daa40bc4d3e51c0dd72e74bd66860b9d8", "size": 900, "kind": "office", "unopened": { "why": "damaged", "says": "this file cannot be trusted at `package`: its end is missing. Open it in Office, save it again and send that" }, "search": "nothing" } },
+  "found_in_file": {
+    "found": [
+      { "key": "decks/milk", "line": "We need 40 boxes", "place": { "at": "slide 1, paragraph 2" },
+        "id": "F1-V3H4V3H402", "title": "A document", "opens": false, "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" } },
+      { "key": "shop", "line": "Order 40 boxes of milk.", "place": { "path": "plans/week.docx", "at": "paragraph 2" },
+        "id": "F1-V3H4V3H402", "title": "Shop", "opens": false, "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" } }
+    ],
+    "total": 2,
+    "files_wait": 0
   }
 } /* end */ satisfies {
   graph: Graph;
@@ -1419,6 +1442,11 @@ const samples = /* samples */ {
   agent_setup_before: AgentSetup;
   harness_agents: HarnessAgents;
   talk: Messages;
+  looked: FileLooked;
+  looked_text: FileLooked;
+  looked_slides: FileLooked;
+  looked_broken: FileLooked;
+  found_in_file: Found;
 };
 
 test("the samples are JSON, as the server would send them", () => {

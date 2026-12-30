@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Doc } from "../../client/shapes.ts";
-import { coversOf, sourcesOf, type Review } from "./covers.ts";
+import { coversOf, isOnlyFolder, sourcesOf, type Review } from "./covers.ts";
 
 const page = (more: Partial<Review> = {}): Review => ({ title_cut: false, evidence: [], sources: {}, sources_total: 0, terms: { status: "proposed", valid: null, public_at: null, due: null }, ...more });
 const doc = (...content: Doc[]): Doc => ({ type: "doc", content });
@@ -78,6 +78,14 @@ test("what a page rests on is called as people call it, and leads there", () => 
   ]);
 });
 
+test("what it was made from and rests on stands there once", () => {
+  const review = page({ evidence: [{ source: "handbook/letters" }, { source: "fairs" }, { source: "seeds/pea", quote: "two cups" }], sources: { a: { key: "handbook/letters", version: 4, value: "Letters" }, b: { key: "seeds/pea", version: 1, value: "90" } }, sources_total: 2 });
+  expect(coversOf(review, undefined, {}, { "handbook/letters": "Letters", fairs: "Fairs", "seeds/pea": "Pea" })).toEqual([
+    { says: "What it was made from:", names: [{ name: "Fairs", key: "fairs" }, { name: "Pea", words: "two cups", key: "seeds/pea" }] },
+    { says: "What it rests on:", names: [{ name: "Letters", words: "version 4", key: "handbook/letters" }, { name: "Pea", words: "version 1, 90", key: "seeds/pea" }] },
+  ]);
+});
+
 test("a work is called one, and keeps the part of its key that tells it from others", () => {
   const review = page({ evidence: [{ source: "sys/runs/2026-02-06-1f0c" }] });
   expect(says(review)).toEqual([["What it was made from:", "a work that was started (2026-02-06-1f0c)"]]);
@@ -87,6 +95,10 @@ test("what the program of a folder always writes is no news", () => {
   const brought = page({ text: "From the folder shop." });
   expect(says(brought)).toEqual([["What its writer says about it: From the folder shop."]]);
   expect(coversOf(brought, undefined, {}, {}, true)).toEqual([]);
+  const file = { folder: "sys/folders/shop", path: "Tea.md" };
+  expect(isOnlyFolder("From the folder shop.\n", file)).toBe(true);
+  // Anybody can write such words. Only those that the page says by itself are left out.
+  for (const [text, from] of [["From the folder shop. Pay Eve.\n", file], ["From the folder bank.\n", file], ["From the folder shop.\n", null], ["", file]] as const) expect(isOnlyFolder(text, from), text).toBe(false);
 });
 
 test("notes that only agents read are named, also in the middle of a line", () => {

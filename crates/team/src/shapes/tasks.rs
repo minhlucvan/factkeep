@@ -42,13 +42,17 @@ pub struct MoveTask {
     /// Whether it is for nobody again, to take back that someone began it. Only with `to_do`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub for_nobody: bool,
+    /// Whether a person writes on it again, so that nobody takes it before it is handed over once more. Only with `to_do`.
+    /// It ends the claim of an agent, and what that handed in stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
 }
 
 impl MoveTask {
     /// A move without words.
     #[must_use]
     pub fn to(task: &Key, saw: Version, to: TaskIs) -> Self {
-        Self { task: task.clone(), saw, to, note: String::new(), for_nobody: false }
+        Self { task: task.clone(), saw, to, note: String::new(), for_nobody: false, writing: false }
     }
 }
 
@@ -81,13 +85,31 @@ pub struct ChangeTask {
     #[serde(default, deserialize_with = "told", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub until: Option<Option<String>>,
+    /// The page that says how such work is done, or `null` for none. If its own page has no boxes, those of that page are
+    /// copied into it.
+    #[serde(default, deserialize_with = "told", skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Key>")]
+    pub follows: Option<Option<Key>>,
+    /// Whether the boxes of the page that it follows are added to those that its own page has. Only approved ones.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub add_boxes: bool,
 }
 
 impl ChangeTask {
     /// One that changes nothing yet.
     #[must_use]
     pub fn of(task: &Key, saw: Version) -> Self {
-        Self { task: task.clone(), saw, title: None, goal: None, agent: None, page: None, until: None }
+        Self {
+            task: task.clone(),
+            saw,
+            title: None,
+            goal: None,
+            agent: None,
+            page: None,
+            until: None,
+            follows: None,
+            add_boxes: false,
+        }
     }
 }
 
@@ -191,6 +213,9 @@ pub struct NewWords {
     pub by: String,
     /// What it is called now.
     pub title: String,
-    /// What to do now.
+    /// What to do now. For a task with a page that was handed over, all that stands on it now.
     pub goal: String,
+    /// The version of that page, if the page is what changed. Name it as `order` in the push if the work follows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Version>,
 }

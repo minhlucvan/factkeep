@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type Ref } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type Ref } from "react";
 
 import type { Favourites, Versions as History } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -17,6 +17,7 @@ export function Saved() {
   const space = useSpace();
   const now = useSyncExternalStore(
     useCallback((tell: () => void) => space.watchSaved(tell), [space]),
+    () => space.saved,
     () => space.saved,
   );
   return <span id="saved">{SAVED[now]}</span>;
@@ -89,17 +90,21 @@ export function Versions(own: Past) {
 
 export function VersionLines({ place, addressOf, now, none, newest }: Past) {
   const { value, why } = useAnswer<History>(versionsOf(place));
+  if (!value) return none && isMissing(why) ? <p className="soft">{none}</p> : <Waiting why={why} />;
+  return value.versions.map((one, at) => <OneVersion key={one.version} one={one} to={addressOf(one.version)} isHere={one.version === now} title={at === 0 ? newest : undefined} />);
+}
+
+/** What happened in one version, which leads to it. At its end is the name that programs have for an agent. */
+export function OneVersion({ one, to, isHere, title }: { one: History["versions"][number]; to: string; isHere: boolean; title?: string | undefined }) {
   const { link } = useGoing();
   const telling = useTelling();
-  if (!value) return none && isMissing(why) ? <p className="soft">{none}</p> : <Waiting why={why} />;
-  return value.versions.map((one, place) => {
-    const { version, at } = one;
-    const { what, folder, beside, agent } = toldOf(one);
-    const { href, onOpen } = link(addressOf(version));
-    return (
-      <Fragment key={version}>
-      <a className="v" href={href} aria-current={version === now || undefined} onClick={onOpen}>
-        {newest && place === 0 && <b>{newest}</b>}
+  const { what, folder, beside, agent } = toldOf(one);
+  const { href, onOpen } = link(to);
+  const at = Date.parse(one.at);
+  return (
+    <div className="v-line">
+      <a className="v" href={href} aria-current={isHere || undefined} onClick={onOpen}>
+        {title && <b>{title}</b>}
         {what}
         {folder !== undefined && (
           <>
@@ -109,19 +114,14 @@ export function VersionLines({ place, addressOf, now, none, newest }: Past) {
         )}
         <small>
           {beside && `${beside}, `}
-          <time dateTime={at} title={wholeTime(Date.parse(at))}>
-            {ago(Date.parse(at), Date.now())}
+          <time dateTime={one.at} title={wholeTime(at)}>
+            {ago(at, Date.now())}
           </time>
         </small>
       </a>
-      {agent && (
-        <button type="button" className="more" aria-label={`Name for programs of ${nameOf(agent)}: ${agent}`} title="Name for programs" onClick={() => void copyName(agent, telling)}>
-          {agent}
-        </button>
-      )}
-      </Fragment>
-    );
-  });
+      {agent && <SignButton sign="copy" name={`Name for programs of ${nameOf(agent)}: ${agent}`} onClick={() => void copyName(agent, telling)} />}
+    </div>
+  );
 }
 
 /** How a page looks for everybody. It is no part of its text. */

@@ -4,6 +4,7 @@
 //! understand it says, and no work follows a step before a person has approved it.
 
 mod language;
+mod plan;
 mod roles;
 mod sentences;
 mod standing;
@@ -20,6 +21,9 @@ use language::{goes_there, is_article, says_yes};
 use roles::{Named, Role, begins_with_role, named, role};
 use sentences::{Sentence, Words};
 
+pub use plan::{
+    OldStep, PlanDoubt, PlanRead, PlannedQuestion, PlannedStep, read_plan, same_plan_words, same_steps,
+};
 pub use standing::{
     Signs, WorkStage, counted_at, is_left_out, opened_again, same_words, signed_at, step_is_over, work_stage,
 };

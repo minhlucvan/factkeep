@@ -1,6 +1,6 @@
 //! What the lists of pages say, place by place, and what a search finds. The pages come from the index of the space.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::Bound;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +25,7 @@ use crate::caller::Caller;
 use crate::collection::newest;
 use crate::editor::page;
 use crate::faces::Collections;
-use crate::index::{Asked, Found, Index, Known, Line, Rank, cut_words, found, line_with};
+use crate::index::{Asked, Found, Index, Known, Line, Place, Rank, cut_words, found, line_with};
 use crate::kept;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, is_within};
@@ -479,6 +479,10 @@ pub(crate) struct PlaceLine {
     key: Key,
     /// Nothing, if there are only pages below it.
     page: Option<PageLine>,
+    /// The task that it is the own page of. People find such a page with the tasks, so the app does not list one that stands
+    /// at the top.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    task: Option<Key>,
     /// How many pages are below it.
     below: usize,
     /// What a person called the folder that it came from.
@@ -495,22 +499,43 @@ struct LastPlace {
     order: Option<Version>,
 }
 
+/// The tasks that some of these are the own page of. See [`factkeep_team::Team::tasks_of`].
+fn tasks_of(caller: &Caller, pages: &[Key]) -> Result<BTreeMap<Key, Key>, Refused> {
+    Ok(block_on(caller.workspace.team.tasks_of(&caller.who, pages))?)
+}
+
+/// Every page that is the own page of a task. See [`factkeep_team::Team::pages_of_work`].
+fn pages_of_work(caller: &Caller) -> Result<HashSet<String>, Refused> {
+    Ok(block_on(caller.workspace.team.pages_of_work(&caller.who))?)
+}
+
+/// `is_side` is for the lists of the app, such as the one at the side. They have no page of work and nothing that lies in
+/// one, and count neither. Whoever asks what lies in such a page gets that.
 fn places_after(
+    caller: &Caller,
     pages: &BTreeMap<Key, Line>,
-    place: Option<&Key>,
+    (place, is_side): (Option<&Key>, bool),
     above: &Collections,
     after: Option<&LastPlace>,
     most: usize,
-) -> (Places, bool) {
+) -> Result<(Places, bool), Refused> {
     let start = place.map_or(0, |place| place.as_str().len() + 1);
     let mut found: BTreeMap<&str, (Option<&Line>, usize, Option<&str>)> = BTreeMap::new();
     let from = place.map_or(Bound::Unbounded, Bound::Excluded);
     // Names that only begin alike, such as `teas-old`, may stand between a place and what is below it.
     let begins = |key: &Key| place.is_none_or(|place| key.as_str().starts_with(place.as_str()));
     let all = pages.range::<Key, _>((from, Bound::Unbounded)).take_while(|(key, _)| begins(key));
+    let of_work = if is_side { pages_of_work(caller)? } else { HashSet::new() };
+    let is_work = |name: &str| {
+        let ends = name[start..].match_indices('/').map(|(at, _)| start + at).chain([name.len()]);
+        !of_work.is_empty() && ends.into_iter().any(|end| of_work.contains(&name[..end]))
+    };
     for (key, line) in all {
         let name = key.as_str();
         if start > 0 && name.as_bytes()[start - 1] != b'/' {
+            continue;
+        }
+        if is_work(name) {
             continue;
         }
         let end = name[start..].find('/').map_or(name.len(), |end| start + end);
@@ -542,11 +567,17 @@ fn places_after(
         .map(|(name, (line, below, written), _)| {
             let key = Key::parse(name).expect("the beginning of a key is a key");
             let page = line.map(|line| above.line(&key, line));
-            PlaceLine { key, page, below, written: written.map(str::to_owned) }
+            PlaceLine { key, page, task: None, below, written: written.map(str::to_owned) }
         })
         .collect();
     let more = cut(&mut places, most);
-    (Places { places, total }, more)
+    let shown = places.iter().filter(|line| line.page.is_some());
+    let shown: Vec<Key> = shown.map(|line| line.key.clone()).collect();
+    let mut tasks = tasks_of(caller, &shown)?;
+    for line in &mut places {
+        line.task = tasks.remove(&line.key);
+    }
+    Ok((Places { places, total }, more))
 }
 
 pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
@@ -562,7 +593,7 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
         key,
         order: None,
     });
-    Ok(json!(places_after(&known.pages, place.as_ref(), &above, after.as_ref(), MOST).0))
+    Ok(json!(places_after(caller, &known.pages, (place.as_ref(), true), &above, after.as_ref(), MOST)?.0))
 }
 
 pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Places>, Refused> {
@@ -579,7 +610,7 @@ pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Place
         let help = "somebody put these pages in another order: read the list again from its start";
         return Err(Refused::new(StatusCode::BAD_REQUEST, "wrong_cursor", help));
     }
-    let (places, more) = places_after(&known.pages, place, &above, after.as_ref(), most);
+    let (places, more) = places_after(caller, &known.pages, (place, false), &above, after.as_ref(), most)?;
     let last = places.places.last().filter(|_| more).map(|last| LastPlace {
         key: last.key.clone(),
         id: last.page.as_ref().map(|page| page.id.clone()),
@@ -611,6 +642,9 @@ pub(crate) struct FoundPages {
     found: Vec<FoundPage>,
     /// How many there are.
     total: usize,
+    /// How many pages have files whose words nobody has read yet. While it is not 0, ask again in a second or two: more
+    /// pages can be found then.
+    files_wait: usize,
     /// Results that have the words and stand only with their work, because nobody has put them anywhere. They are no
     /// pages, so `total` does not count them. First those with all words in the title, then those of the newest work, and
     /// at most 20. Of the text, only that of the newest 100 is looked at. Only the first part has them.
@@ -626,8 +660,11 @@ pub(crate) struct FoundPage {
     key: Key,
     #[serde(flatten)]
     page: PageLine,
-    /// The line of its text that has the most of the words, cut if it is long.
+    /// The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.
     line: Option<String>,
+    /// Where the line stands, if it is in a file of the page. The files of drafts are not looked into.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place: Option<Place>,
 }
 
 /// A result of work that has the words.
@@ -686,7 +723,7 @@ fn drafts(caller: &Caller, asked: &Asked) -> Result<Vec<FoundDraft>, Refused> {
             whole: None,
             checked: None,
         };
-        Some(FoundDraft { found: FoundPage { key, page, line }, work: one.work })
+        Some(FoundDraft { found: FoundPage { key, page, line, place: None }, work: one.work })
     });
     Ok(found.take(MOST_DRAFTS).collect())
 }
@@ -698,8 +735,13 @@ fn find_after(
     most: usize,
 ) -> Result<(FoundPages, Option<Rank>, Arc<Known>), Refused> {
     let (space, asked) = (&caller.workspace, Asked::read(words));
-    let ask = |index: &Index| index.search(&asked, after, most + 1);
-    let (known, Found { mut hits, total, complete }) =
+    // All of one moment, or a line could be one of another file.
+    let ask = |index: &Index| {
+        let found = index.search(&asked, after, most + 1)?;
+        let lines = index.lines_in_files(found.hits.iter().take(most).map(|hit| &hit.key), &asked)?;
+        Ok((found, lines, index.files_wait()?))
+    };
+    let (known, (Found { mut hits, total, complete }, lines, files_wait)) =
         space.index.ask(space.store.last(), patience(caller), ask)?;
     let more = cut(&mut hits, most);
     let next = hits.last().filter(|_| more).cloned();
@@ -707,17 +749,22 @@ fn find_after(
     // The text of the same moment, or the line could be one that nobody looked for.
     let records = block_on(space.store.get_many(&keys, At::Commit(known.upto)))?;
     let above = Collections::above(caller, keys.iter().filter_map(|key| Some((key, known.pages.get(key)?))))?;
-    let found = keys.into_iter().zip(records).filter_map(|(key, record)| {
+    let found = keys.into_iter().zip(records).zip(lines).filter_map(|((key, record), in_files)| {
         let page = above.line(&key, known.pages.get(&key)?);
         let text = match Artifact::read(&record?.fact) {
             Some(Ok(Artifact { body: Body::Markdown(text), .. })) => text,
             _ => String::new(),
         };
-        Some(FoundPage { key, page, line: line_with(&text, &asked) })
+        let (place, text) = in_files.map_or((None, text), |(place, says)| (Some(place), says));
+        Some(FoundPage { key, page, line: line_with(&text, &asked), place })
     });
     let found = found.collect();
     let drafts = if after.is_none() { drafts(caller, &asked)? } else { Vec::new() };
-    Ok((FoundPages { found, total, drafts, searched: Searched::new(&asked, complete) }, next, known))
+    Ok((
+        FoundPages { found, total, files_wait, drafts, searched: Searched::new(&asked, complete) },
+        next,
+        known,
+    ))
 }
 
 /// What an agent finds over MCP. Nothing if the index cannot say it now, or if someone looks into what Factkeep keeps for

@@ -23,7 +23,6 @@ export function Journal({ by, isByKind }: { by: string | null; isByKind: boolean
   return (
     <Page look={LOOKS.journal} title="Journal" isWide>
       <div className="coll">
-        <p className="soft under">Everything that happened, the newest first</p>
         <Views
           all={[
             { name: "All", sign: "list", isShown: !isByKind, ...link(addressOf(by, false)) },

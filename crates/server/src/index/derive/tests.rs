@@ -14,7 +14,7 @@ fn at() -> Timestamp {
 
 fn page(title: &str, text: &str) -> Artifact {
     let body = Body::Markdown(text.into());
-    Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
 }
 
 fn record(name: &str, artifact: &Artifact) -> Record {
@@ -181,6 +181,24 @@ fn a_small_line_comes_back_as_it_was() {
     assert_eq!(small.fields.len(), 7);
     let kept = serde_json::to_string(&small).unwrap();
     assert_eq!(serde_json::from_str::<Small>(&kept).unwrap(), small, "{kept}");
+}
+
+/// Scenario: file-views: Words in a file
+#[test]
+fn files_for_people_are_read_later_and_programs_never() {
+    let named = |names: &[&str]| {
+        let file = factkeep_contract::FileRef { sha256: "0f".repeat(32), size: 1 };
+        let all = names.iter().map(|name| ((*name).to_owned(), file.clone())).collect();
+        Artifact { body: Body::Folder(all), ..page("Kit", "") }
+    };
+    let files = |artifact: &Artifact| Derived::of(&record("kits/one", artifact)).files;
+    let both = files(&named(&["app.js", "may.xlsx"])).unwrap();
+    assert!(both.contains("may.xlsx") && !both.contains("app.js") && !both.contains("Kit"), "{both}");
+    assert_eq!(files(&named(&["app.js", "offer.pdf"])), None);
+    assert_eq!(files(&Artifact { trashed: true, ..named(&["may.xlsx"]) }), None);
+    assert_eq!(files(&page("May", "Tea")), None);
+    let draft = record("sys/drafts/may/1", &named(&["may.xlsx"]));
+    assert_eq!(Derived::of(&draft).files, None);
 }
 
 /// The records of the held example. Take none out and change none: add one if something is missing.

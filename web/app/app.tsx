@@ -10,9 +10,10 @@ import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPageButton, NewPageWindow } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
-import { fetchPage, OnePage } from "./page/index.tsx";
+import { begunIn, fetchPage, letterKey, OnePage } from "./page/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
 import { changeHistory } from "./history.ts";
+import { catchesFiles } from "./dropped.ts";
 import { asksToLeave } from "./leaving.ts";
 import { Nothing } from "./nothing.tsx";
 import { newAddress, placeIn } from "./questions.ts";
@@ -34,8 +35,9 @@ const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
-  const folder = placeIn(path, query);
-  if (folder) return <OnePage key={folder} place={folder} query={query} />;
+  // New work has an address of the tasks until the server knows it, and the same page goes on then.
+  const folder = placeIn(path, query) ?? (path === "/tasks" ? begunIn(query) : undefined);
+  if (folder) return <OnePage key={letterKey(folder)} place={folder} query={query} />;
   if (path === "/pages") return <Later part={SPACE}>{({ SpacePage }) => <SpacePage />}</Later>;
   if (path === "/people") return <Later part={PEOPLE}>{({ People }) => <People isTable={query.get("view") === "table"} />}</Later>;
   if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;
@@ -139,6 +141,7 @@ function Inside({ space }: { space: Space }) {
 
   useEffect(() => asksToLeave(space), [space]);
   useEffect(() => hearCopies(), []);
+  useEffect(() => catchesFiles((says) => setSaid({ says })), []);
 
   const { state } = space.access;
   if (state.is === "covered") {

@@ -18,11 +18,11 @@ Read these from top to bottom, or only what you need now.
 | Page | You learn to |
 | --- | --- |
 | [Start](start.md) | Make a space, bring your notes in, start the first agents |
-| [Pages](pages.md) | Write, and keep pages in order |
+| [Pages](pages.md) | Write, put files in, and keep pages in order |
 | [Let an agent write](brief.md) | Say what you need, and read the drafts |
 | [Properties and kinds](kinds.md) | Say what a page has, and what may stand there |
 | [Comments](comments.md) | Talk about a page, and ask an agent |
-| [Tasks](tasks.md) | Give work to people and agents |
+| [Tasks](tasks.md) | Hand work over to people and agents, from two sentences to the yes |
 | [Work that comes again](repeated-work.md) | Write down once how you do something, and let it run |
 | [Today](today.md) | See what waits for you, and say yes or no |
 | [What is out of date says so](out-of-date.md) | See which page no longer holds, and why |

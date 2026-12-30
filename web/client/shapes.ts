@@ -1,3 +1,6 @@
+import type { WorkPage } from "./handed.ts";
+import type { PageJob } from "./jobs.ts";
+
 /** Names a page for as long as it lives. Its address can change, and this cannot. */
 export type Id = string;
 
@@ -65,6 +68,8 @@ export type Me = {
   instance: string | null;
   version: string;
   protocol: number;
+  /** The most bytes that one file may have. A server of before does not say it. */
+  largest_file?: number;
 };
 
 /** One part of a text, as the editor holds it, a document of ProseMirror. */
@@ -114,6 +119,8 @@ export type Page = {
   by: Author;
   at: string;
   trashed: boolean;
+  /** What someone wants for the page. It waits for a person, and has not happened. */
+  asks?: Asks;
   /** Whether this person may change it. */
   writes: boolean;
   /** What somebody chose for this page. None of it is a property. */
@@ -122,6 +129,10 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
+  /** The job that this page belongs to, if it is the plan or the page of one. */
+  job?: PageJob | null;
+  /** The task whose own page this is. */
+  work?: WorkPage | null;
   /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
   kind?: OfKind;
   kind_unknown?: boolean;
@@ -190,7 +201,8 @@ export type PlaceIn = { passage: { quote: string; before?: string; after?: strin
 
 /** `GET /api/artifact`: what a yes to one version of a page is about. `shown` names exactly this, and a yes gives it back. */
 /** `show` is `frame` for a page and `image` for a picture. Nothing else can be shown. */
-export type FileInfo = { name: string; media: string; size: number; show?: string | null };
+/** With `only_bytes`, nothing else of it differs from the older version. */
+export type FileInfo = { name: string; media: string; size: number; show?: string | null; only_bytes?: boolean };
 export type Reviewed = Comparison & {
   /** What this app does not use. */
   by: string;
@@ -371,6 +383,38 @@ export type Comparison = {
 /** `GET /v1/page/file`: one file of a page that is a folder. `left_out` is what the source says and the blocks do not. */
 export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[] } & Pick<Comparison, "change" | "source" | "not_compared">;
 
+export type LookedChange = "new" | "changed" | "follows" | "gone";
+/** A cell that holds something. Without `shows` nobody calculated its formula yet, or it is gone. */
+export type LookedCell = { at: string; row: number; column: number; shows?: string; is_value?: boolean; formula?: string; change?: LookedChange; was?: string; was_formula?: string; cut?: boolean };
+export type LookedParagraph = { at: string; area: "body" | "header" | "footer" | "footnotes" | "endnotes" | "slide" | "slide_notes"; slide?: number; level?: number; table?: { number: number; row: number; column: number }; shows?: string; change?: LookedChange; was?: string; cut?: boolean };
+export type NotShown = { what: "comment" | "tracked_change" | "chart" | "picture" | "drawing" | "pivot" | "file_inside" | "macro" | "no_result" | "link_outside" | "other"; count?: number; parts?: string[] };
+/** Something that changed without a mark on a cell or a paragraph. `count` only for charts, pictures and files inside. */
+export type UnseenChange = { what: "formatting" | "hidden" | "comment" | "tracked_change" | "chart" | "picture" | "drawing" | "pivot" | "file_inside" | "macro" | "link_outside" | "other"; change: "new" | "changed" | "gone"; count?: number };
+export type UnopenedWhy = "too_large" | "locked" | "old" | "damaged";
+/** A part of a file for Excel, Word or PowerPoint, in words. `next` is where the rest begins. */
+export type FileLook = {
+  name: string;
+  size: number;
+  sha256?: string;
+  kind: "excel" | "word" | "powerpoint" | "office" | "pdf" | "other";
+  unopened?: { why: UnopenedWhy; says: string };
+  sheets?: { name: string; hidden?: boolean; cells: number; formulas?: number; changed?: number; gone?: boolean }[];
+  slides?: { number: number; title?: string; hidden?: boolean }[];
+  sheet?: string;
+  from?: number;
+  cells?: LookedCell[];
+  paragraphs?: LookedParagraph[];
+  next?: number;
+  not_shown?: NotShown[];
+  signed?: boolean;
+  search: "all" | "beginning" | "nothing";
+  not_compared?: "new" | "other_kind" | "old_unopened";
+  /** Empty if nothing else changed, and missing if nothing was compared. */
+  unseen_changes?: UnseenChange[];
+};
+/** `GET /v1/page/look` */
+export type FileLooked = { id: Id; key: string; version: number; since?: number; file: FileLook };
+
 /** `POST /v1/do/key.add`: a key for a person. `secret` stands only here. */
 export type KeyMade = { secret: string };
 
@@ -396,7 +440,7 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
-export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
+export type Found = { found: (Listed & { key: string; line: string | null; place?: { path?: string; at: string } })[]; total: number; files_wait?: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
 export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
@@ -448,8 +492,11 @@ export type PageAt = { id?: string; key: string; version: number };
  * The others are left out if there are none: open tasks that still belong at the old address, mandates that work there now
  * or do not any more, files of a folder outside that go along, and pages that somebody wrote at the old address meanwhile. */
 export type MovedPlace = { moved: PageAt[]; needs_yes: string[]; tasks?: string[]; mandates_new?: string[]; mandates_gone?: string[]; files?: string[]; stayed?: string[] };
-/** What went to the trash with `place.trash`, or came out of it with `place.restore`. */
-export type TurnedPlace = { pages: PageAt[] };
+/** Somebody wants an approved page in the `trash`, or one that a person threw away `back`. */
+export type Asks = "trash" | "back";
+/** What went to the trash with `place.trash`, or came out of it with `place.restore`. `waits` stays where it is until a person says yes. */
+export type TurnedPlace = { pages: PageAt[]; waits?: PageAt[] };
+export type TurnedPage = PageAt & { waits?: boolean };
 /** What a page says of its own sign. Only a page that says something is named. */
 export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
@@ -459,10 +506,10 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
 /** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check"; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean; asks?: Asks };
 
 /** A task in which an agent asks a person. */
-export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
+export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string; nobody_took?: boolean; own_page?: string | null; asks?: number; held_by?: string; thrown_away?: boolean };
 
 /** What the page calls a property, and the kind and the unit of its values, if somebody said them. */
 export type NamedByPage = { called?: string; type?: string; unit?: string };
@@ -669,7 +716,7 @@ export type Mentioned = { thread: string; page: PageAt; by: string; at: string; 
 export type Today = { aside?: Aside[]; aside_total?: number; mentions?: Mentioned[]; mentions_total?: number; briefs?: BriefShown[]; stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
-export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; asks?: Asks; changed?: ChangedPage };
 
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
@@ -682,8 +729,8 @@ export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "drop
 /** Where a task stands, in one word for people. */
 export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
 /** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
- * it. A server of before says none of it. */
-export type TaskForPeople = { is?: TaskIs; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
+ * it. While it is `writing`, a person has not handed it over. A server of before says none of it. */
+export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[]; asks?: number; held_by?: string; thrown_away?: boolean };
 
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
 export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;
@@ -714,9 +761,14 @@ export type Task = {
   asked: number;
   depth: number;
   after?: string[];
+  /** The plan that somebody wants for it. `/v1/job` has it as a whole. */
+  plan?: { page?: string } | null;
   given?: unknown;
   gives?: unknown;
-  held_by?: unknown;
+  held_by?: { by: string; instance: string; at: string }[];
+  /** The page that it follows, and the plan that it comes from. */
+  follows?: { page: string } | null;
+  planned?: { plan: PageAt } | null;
   number?: unknown;
   tips?: unknown;
   earlier?: unknown;
@@ -965,10 +1017,10 @@ export type MyTasks = { this_week: TaskLine[]; this_week_total: number; later: T
 /** `/v1/do/today.take`: a task for a day, which only this person learns of. Without `day` it is taken for none. */
 export type TakeForDay = { task: string; day?: string };
 /** `/v1/do/task.move`. `undo` is the request that takes it back. */
-export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean };
+export type MoveTask = { task: string; saw: number; to: TaskIs; note?: string; for_nobody?: boolean; writing?: boolean };
 export type MovedTask = { line: TaskLine; undo?: MoveTask };
 /** `/v1/do/task.change`: only what is named changes, and `null` takes it away. */
-export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null };
+export type ChangeTask = { task: string; saw: number; title?: string; goal?: string; for?: string | null; page?: string | null; until?: string | null; follows?: string | null; add_boxes?: boolean };
 export type ChangedTask = { line: TaskLine; undo: ChangeTask; works_by_older?: string };
 export type OpenedTask = { line: TaskLine; page: PageAt };
 
@@ -990,7 +1042,8 @@ export type BriefShown = {
   is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
   text: string;
   place: string;
-  for: string;
+  /** Nobody as long as the team has not decided who does it. */
+  for?: string | null;
   heard_at?: string;
   quiet: boolean;
   pages: BriefPage[];

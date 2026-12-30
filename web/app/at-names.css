@@ -1,0 +1,21 @@
+.ats {
+  position: absolute;
+  z-index: 90;
+  inset: calc(100% - 2px) auto auto 34px;
+  width: 190px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: var(--sh);
+}
+.ats button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+}
+.ats button:is(:hover, [aria-selected="true"]) {
+  background: var(--hover);
+}

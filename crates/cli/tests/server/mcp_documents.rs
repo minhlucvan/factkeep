@@ -372,6 +372,70 @@ fn a_workbook_is_read_and_changed_in_parts() {
     assert!(office.push(&office.writer, &odd).unwrap_err()["message"].as_str().unwrap().contains("value"));
 }
 
+/// Scenario: agent-documents: A PDF or a picture over MCP
+#[test]
+fn a_file_that_is_no_text_says_how_to_get_it() {
+    let office = Office::new();
+    let push = |key: &str, body: Value| {
+        let page = json!({"_artifact": {"title": "It", "body": body}});
+        let push = json!({"artifacts": [{"key": key, "artifact": page}]});
+        office.server.post(&office.writer, "/v1/team/push", &push).is(200);
+    };
+    let keep = |bytes: &[u8]| {
+        let sha = factkeep_team::files::Hash::of(bytes).to_string();
+        office.server.with(&office.writer, "PUT", &format!("/v1/files/{sha}"), bytes);
+        json!({"sha256": sha, "size": bytes.len()})
+    };
+    let tool = |given: Value| office.server.tool(&office.writer, "read", &given);
+    // A whole PDF can be good UTF-8. It is still no text for a reader.
+    let pdf = [&b"%PDF-1.7\n"[..], &b"0 0 m 9 9 l S\n".repeat(9_000)[..]].concat();
+    let picture = b"\x89PNG\r\n\x1a\n\0";
+    let outside = |name: &str, bytes: &[u8]| json!({"file": {"name": name, "media": "application/octet-stream", "bytes": {"outside": keep(bytes)}}});
+    push("offers/may", outside("offer.pdf", &pdf));
+    push("offers/june", outside("offer", &pdf));
+    push("pins/tea", outside("tea.png", picture));
+    push(
+        "pins/small",
+        json!({"file": {"name": "tea.png", "media": "image/png", "bytes": {"base64": "iVBORw0KGgoA"}}}),
+    );
+    for (key, file, what) in [
+        ("offers/may", "offer.pdf", "a PDF"),
+        ("offers/june", "offer", "a PDF"),
+        ("pins/tea", "tea.png", "a picture"),
+        ("pins/small", "tea.png", "a picture"),
+    ] {
+        let whole = tool(json!({"key": key})).unwrap();
+        let shown = &whole["files"][0];
+        assert_eq!((&shown["file"], shown.get("text")), (&json!(file), None), "{whole}");
+        assert!(shown["problem"].as_str().unwrap().contains(what) && shown["size"].is_u64(), "{whole}");
+        let command = format!("`factkeep artifact get {key}@1`");
+        let hint = whole["hint"].as_str().unwrap();
+        assert!(hint.contains(&command) && hint.contains("ask a person"), "{whole}");
+        assert!(whole.to_string().len() < 800, "{whole}");
+        if key == "offers/june" {
+            continue;
+        }
+        for more in [json!({"key": key, "file": file}), json!({"key": key, "part": "lines 1-2"})] {
+            let said = tool(more).unwrap_err()["message"].as_str().unwrap().to_owned();
+            assert!(said.contains(what) && said.contains(" bytes") && said.contains(&command), "{said}");
+            assert!(said.contains("ask a person") && said.len() < 400, "{said}");
+        }
+    }
+    // In a folder it is said once how to get them, and the text beside them is shown.
+    push("shop", json!({"folder": {"a.pdf": keep(&pdf), "b.png": keep(picture), "c.txt": keep(b"tea")}}));
+    let whole = tool(json!({"key": "shop"})).unwrap();
+    assert_eq!(whole["files"][2]["text"], "tea", "{whole}");
+    assert_eq!(whole.to_string().matches("artifact get").count(), 1, "{whole}");
+    let said = tool(json!({"key": "shop", "file": "a.pdf"})).unwrap_err();
+    assert!(said["message"].as_str().unwrap().contains("a PDF"), "{said}");
+    // The same rule over HTTP, for the command line and every other program.
+    let ask = json!({"key": "offers/june"});
+    let card = office.server.post(&office.writer, "/v1/ask/document", &ask).is(200).json();
+    // An empty list is left out. No part, and no byte of it in any other place.
+    assert_eq!((&card["what"], card.get("parts")), (&json!("a PDF"), None), "{card}");
+    assert!(card.to_string().len() < 400, "{card}");
+}
+
 /// Scenario: agent-documents: A person decides about a file that nobody can look into
 #[test]
 fn whoever_says_yes_sees_what_nobody_can_look_into() {

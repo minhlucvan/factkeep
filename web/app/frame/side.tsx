@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import type { Favourites, Today } from "../../client/shapes.ts";
+import type { Favourites, Page, Today } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
+import { isMarkedAtTasks, taskOfDraft } from "../handed.ts";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
-import { FAVOURITES, TODAY } from "../questions.ts";
+import { FAVOURITES, pageOf, TODAY } from "../questions.ts";
 import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
@@ -15,7 +16,7 @@ import { SideAgents } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
-import { addressOf, Company, hereOf, Places, useRowMenu } from "./places.tsx";
+import { addressOf, Company, hereOf, isApart, Places, useRowMenu } from "./places.tsx";
 import { canPass, WaitsAtSide } from "./waiting.tsx";
 
 type Side = {
@@ -40,6 +41,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   const here = hereOf(place) ?? place.path;
+  const isAtTasks = useIsAtTasks(hereOf(place));
   // Whoever moved the list finds it where it was. Only a page that is out of sight comes into it.
   useEffect(() => {
     const show = () => list.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
@@ -69,13 +71,13 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
               <h2>Spaces</h2>
               {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
             </div>
-            <Places place="" depth={0} />
+            <Places place="" depth={0} isElsewhere={isAtTasks} />
             <Company />
           </PlaceMenu>
           <h2>Team</h2>
           <Team to="/people" name="Members" look={LOOKS.people} />
           <SideAgents />
-          <Team to="/tasks" name="Tasks" look={LOOKS.tasks} />
+          <Team to="/tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
           <Team to="/journal" name="Journal" look={LOOKS.journal} />
         </div>
       </div>
@@ -85,6 +87,14 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
     </nav>
   );
+}
+
+/** Whether the page that is open is work or its plan, which the list below does not have, or what came out of one and has no place
+ * yet. The page itself asks the same, so this costs nothing. */
+function useIsAtTasks(here: string | null): boolean {
+  const isPlace = here !== null && !isApart(here);
+  const { value } = useAnswer<Page>(isPlace ? pageOf(here) : null);
+  return (here !== null && taskOfDraft(here) !== undefined) || (value !== undefined && isMarkedAtTasks(value));
 }
 
 /** A place that is no page. It has a sign and no tile. */
@@ -101,9 +111,9 @@ function Line({ to, name, sign, children }: { to: string; name: string; sign: Si
 }
 const onOpenOf = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
 
-function Team({ to, name, look }: { to: string; name: string; look: (typeof LOOKS)[keyof typeof LOOKS] }) {
+function Team({ to, name, look, isHere = false }: { to: string; name: string; look: (typeof LOOKS)[keyof typeof LOOKS]; isHere?: boolean }) {
   const { place, link } = useGoing();
-  return <Row look={look} name={name} {...link(to)} isHere={place.path === to} />;
+  return <Row look={look} name={name} {...link(to)} isHere={isHere || place.path === to} />;
 }
 
 /** How much waits for this person. It is the number that Today says too. */

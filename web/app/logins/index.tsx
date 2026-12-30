@@ -248,11 +248,12 @@ function Way({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-function OneAgent({ agent }: { agent: AgentAtWork }) {
+/** `hasKeys` says that its keys stand below, and each of them tells how it was made. */
+export function OneAgent({ agent, hasKeys = false }: { agent: AgentAtWork; hasKeys?: boolean }) {
   const { me } = useSpace();
   const { key, version, owner, by_hand, works, works_total } = agent;
   const { says, compare } = standsOf(agent);
-  const cared = owner ? ` ${owner === me.name ? "You look" : `${nameOf(owner)} looks`} after it.` : by_hand ? " Its key was made by hand." : "";
+  const cared = owner ? ` ${owner === me.name ? "You look" : `${nameOf(owner)} looks`} after it.` : by_hand && !hasKeys ? " Its key was made by hand." : "";
   return (
     <>
       <p className="soft">
@@ -303,7 +304,7 @@ function OneHolder({ one: { name, good, ended, owner, before }, agent, yours, as
           </Way>
         </b>
       </p>
-      {agent && isAgent(name) && <OneAgent agent={agent} />}
+      {agent && isAgent(name) && <OneAgent agent={agent} hasKeys={good.length > 0} />}
       {before > 0 && owner && (
         <div className="yellow" role="note">
           <p>

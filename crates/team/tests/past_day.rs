@@ -193,7 +193,8 @@ fn a_day<S: Store>(world: &World<S>) -> u64 {
     decide(world, &ana(), "shop/plan", 2, Act::Refuse);
     decide(world, &tom(), "shop/other", 2, Act::Approve);
     let saw = world.get(task.as_str()).unwrap().version;
-    let ask = MoveTask { task, saw, to: TaskIs::Done, note: String::new(), for_nobody: false };
+    let ask =
+        MoveTask { task, saw, to: TaskIs::Done, note: String::new(), for_nobody: false, writing: false };
     block_on(world.team.move_task(&ana(), &ask)).unwrap();
     for name in ["shop/market/green", "shop/market/black"] {
         price(world, name, 4);

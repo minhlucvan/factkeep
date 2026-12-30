@@ -1,0 +1,58 @@
+/* Only inside of the closed frame. A page of a PDF is white on every background. */
+html {
+  /* The app makes the frame as high as this. A bar in here would only take from the width. */
+  overflow: hidden;
+}
+body {
+  margin: 0;
+}
+section {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto 12px;
+  overflow: hidden;
+  background: #fff;
+  outline: 1px solid #8884;
+  outline-offset: -1px;
+}
+section:last-child {
+  margin-bottom: 0;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The words lie unseen on the drawing, so that a person can mark them and a screen reader can read them. */
+section > div {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+section > div :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+section > div > :not(.markedContent),
+section > div .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+section > div .markedContent {
+  display: contents;
+}
+section > div ::selection {
+  background: #3b82f655;
+}

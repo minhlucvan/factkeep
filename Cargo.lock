@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "factkeep-app",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-contract",
  "factkeep-core",
@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-conformance"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-contract",
  "pollster",
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-contract"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-conformance",
  "jiff 0.2.46",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-contract",
  "pulldown-cmark",
@@ -452,14 +452,14 @@ dependencies = [
 
 [[package]]
 name = "factkeep-example"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "factkeep-mcp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-app",
  "factkeep-contract",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-office"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-contract",
  "factkeep-core",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-review"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "factkeep-contract",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "factkeep-app",
@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-store-memory"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-conformance",
  "factkeep-contract",
@@ -539,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-store-remote"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-conformance",
  "factkeep-contract",
@@ -554,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-store-sqlite"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-conformance",
  "factkeep-contract",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-store-vault"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "factkeep-conformance",
  "factkeep-contract",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-sync"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "factkeep-app",
@@ -597,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "factkeep-team"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "factkeep-app",
@@ -2153,7 +2153,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]

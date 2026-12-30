@@ -24,6 +24,7 @@ import { useOfWork } from "./of-work.tsx";
 import { storedAddress } from "./parts.tsx";
 import { ToWhatIsThere } from "./empty.tsx";
 import { makePage, wasBegun } from "./making.ts";
+import { putAt, putsBelow } from "./put-in.ts";
 import { NewTitle } from "./new-title.tsx";
 import { noPage, useEditor, useWriting, type Editor } from "./own-text.ts";
 import { PartOfPage } from "./part.tsx";
@@ -158,7 +159,8 @@ function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { edit
   const known = useMemo(() => ({ links, values: values ?? [] }), [links, values]);
   const open = (link: string) => {
     const to = Object.hasOwn(links, link) ? links[link] : undefined;
-    const way = to && whereTo(to);
+    const put = to ? undefined : putAt(link);
+    const way = put === undefined ? to && whereTo(to) : addressOf(put, { opens: false });
     if (way) go(way);
     else if (OUTSIDE.test(link)) window.open(link, "_blank", "noopener,noreferrer");
     else tell("There is no page with this name yet.");
@@ -175,6 +177,7 @@ function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { edit
         say={(says) => say({ says })}
         onOpen={open}
         onMake={(title) => makePage(space, title, key)}
+        onFile={putsBelow(space, key)}
         tab={tab}
         onTabs={(now) => {
           setTabs(now);

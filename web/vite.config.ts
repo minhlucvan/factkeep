@@ -19,7 +19,8 @@ const app: BuildEnvironmentOptions = {
     input: "app/main.tsx",
     // What the editor shares with the page around it. Else Vite puts these into the files of the page and of the folder, and
     // then the editor needs all of both.
-    output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "beside-editor", test: BESIDE_EDITOR }] } },
+    // A server gives a script only if its name ends as that of a script.
+    output: { assetFileNames: ({ names }) => (names[0]?.endsWith(".mjs") ? "[name]-[hash].js" : "[name]-[hash][extname]"), codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "beside-editor", test: BESIDE_EDITOR }] } },
   },
 };
 
@@ -52,8 +53,18 @@ const letters: Plugin = {
   transform: (code, id) => (id.endsWith("/design/app.css") ? { code: inRem(code), map: null } : undefined),
 };
 
+/** No built file may hold an address of a file, since that could tell on which computer it was built. The reader of PDFs has
+ * one in the words of an error that no browser ever meets. */
+const noFileAddress: Plugin = {
+  name: "no-file-address",
+  enforce: "pre",
+  transform: (code, id) => (id.endsWith("/pdfjs-dist/build/pdf.min.mjs") ? { code: code.replace("only supports file:// URLs", "only supports URLs of files"), map: null } : undefined),
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), letters],
+  // What draws a PDF is built as a program of its own.
+  worker: { plugins: () => [noFileAddress] },
   // The server gives the files from a folder of its own, so a part that comes later finds its styles from its script.
   base: "./",
   build: { app, trial, sample }[mode] ?? app,

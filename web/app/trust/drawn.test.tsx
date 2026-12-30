@@ -12,7 +12,7 @@ const drawn = (own: Partial<ComponentProps<typeof Terms>>) =>
   renderToStaticMarkup(
     <SpaceContext value={{ me: { name: "people/ana", role: "work" } } as unknown as Space}>
       <TellingContext value={{} as Telling}>
-        <GoingContext value={{} as Going}>
+        <GoingContext value={{ link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going}>
           <Terms one={{ mandate: "mandates/tea-prices", title: "Tea prices", called: {} }} version={version(3, 60, "Newer.")} blocks={undefined} writes {...own} />
         </GoingContext>
       </TellingContext>
@@ -48,4 +48,14 @@ test("nobody writes words over words that they may not read", () => {
   const moved = drawn({ version: version(3, 60), hidesWords: true, draft: { from: version(2, 60, "Why."), typed: {}, words: "Mine." } });
   expect(moved).toContain(">Mine.</textarea>");
   expect(hasButton(moved, "Go on with my changes")).toBe(false);
+});
+
+test("where a mandate works is the name of the place, and one press leads there", () => {
+  const says = (scope: string) => ({ until: "2026-06-30", covers: { scope, from: ["agents"] } });
+  for (const writes of [true, false]) {
+    const html = drawn({ writes, version: { ...version(3, 60), says: says("notes/suppliers") } });
+    expect(html).toMatch(/<a [^>]*href="[^"]*notes\/suppliers"[^>]*><bdi>Suppliers<\/bdi><\/a>/);
+    expect(textOf(html)).not.toContain("notes/suppliers");
+  }
+  expect(textOf(drawn({ version: { ...version(3, 60), says: says("notes/suppliers") }, was: says("old/suppliers") }))).toContain("Suppliers, was Suppliers (old/suppliers)");
 });

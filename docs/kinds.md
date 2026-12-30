@@ -2,7 +2,7 @@
 
 A **property** is one thing that you know about a page: a price, a date, a supplier. A **kind** says which properties all pages of one sort have. Varieties have a germination, suppliers have an address. You need no kind to begin.
 
-![A germination of 960 that was not taken, with the reason above the page](pictures/kind.png)
+![140 days at a supplier were not taken, with the reason above the page](pictures/kind.png)
 
 ## Give a page a property
 
@@ -27,7 +27,7 @@ A property of a kind belongs to all pages of that kind. "Take it off" removes it
    - **needed**
 4. Open **How a new one begins**, and write the text that each new page of the kind starts with.
 
-**Ready-made** has sets of kinds for an agency, a software team and a shop. They are only a start. "Undo" puts back what nobody used or changed yet.
+**More** at the top right has sets of kinds for an agency, a software team and a shop. They are only a start. "Undo" puts back what nobody used or changed yet.
 
 Six kinds come with Factkeep: Task, Project, Decision, Policy, Mandate and Meeting. You can add to them, but not rename them or throw them away.
 
@@ -49,6 +49,16 @@ Press the name of a page, and it opens beside the list, where you can read it an
 ## What a kind does by itself
 
 Below **What it does** you can write a sentence, such as "When Stock falls below 100, make a task: order again". It is a note at first, and the page says so. Press **Ask an agent** beside it, and choose one: it makes a rule of your sentence, and the page then shows this rule in plain words. **Nothing happens before a person said yes to exactly this rule,** with **Yes, do this**. A switch beside it turns it off again. A rule makes a task or tells somebody. It never changes a page.
+
+## Values that are worked out, and checks
+
+**A value can come from others.** "Good" is then Stock times Germination, or a supplier has the sum of all its orders. Nobody can write such a value by hand. When a number changes, it is right at the next look. If one is missing, it stays empty and says what is missing.
+
+**A check looks at several values together,** such as "It ends later" for a beginning and an end. Who writes something else reads this sentence, and the value from before stays.
+
+The app shows both and has no button that makes one. A program, or an agent that can send requests to the server, does it with [`/v1/do/kind.change`](server.md#the-routes). A check waits in [Today](today.md) and on the page of its kind, until somebody presses **Yes, check this**. Before that it keeps nobody from writing. Pages that do not hold it stay as they are until somebody changes one of these values.
+
+![The kind Supplier. A check of two dates waits for a yes, with Yes, check this beside it](pictures/check.png)
 
 ## What can go wrong
 

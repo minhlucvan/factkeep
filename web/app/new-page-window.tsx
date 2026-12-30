@@ -35,8 +35,8 @@ const nameIn = (places: readonly Listed[], key: string): string | undefined => {
   return top ? nameOf(top) : key.includes("/") ? placeName(key) : undefined;
 };
 
-export type Start = { id: KindOfPage; name: string; says: string; look: Look };
-const templates = Object.entries(TEMPLATES).map(([id, { name, says, sign, tone }]): Start => ({ id: id as Template, name, says, look: { sign, tone } }));
+export type Start = { id: KindOfPage; name: string; look: Look };
+const templates = Object.entries(TEMPLATES).map(([id, { name, sign, tone }]): Start => ({ id: id as Template, name, look: { sign, tone } }));
 const EMPTY = templates[0]!;
 /** Those that come first, and those that have a place of their own where one makes them. */
 const FIRST = ["types/meeting", "types/project", "types/decision"];
@@ -49,15 +49,14 @@ export function startsOf(kinds: readonly KindShown[] | null | undefined, below: 
   const isHere = ({ places }: KindShown) => below !== "" && places.includes(below);
   const rank = (one: KindShown) => (isHere(one) ? -1 : FIRST.includes(one.key) ? FIRST.indexOf(one.key) : FIRST.length);
   const shown = kinds.filter((one) => isHere(one) || !APART.includes(one.key)).toSorted((a, b) => rank(a) - rank(b));
-  const cards = shown.map(({ key, name, icon, color, has }): Start => ({
+  const cards = shown.map(({ key, name, icon, color }): Start => ({
     id: key as KindOfPage,
     name,
-    says: has.slice(0, 3).map(({ name }) => name).join(", ") || "A title and a text",
     look: lookOf(key, { ...(icon != null && { icon }), ...(color != null && { color }) }),
   }));
   // How something is done belongs in the handbook, and it has no properties, so it is no kind.
   const how = below === HANDBOOK || below.startsWith(`${HANDBOOK}/`) ? templates.filter(({ id }) => id === "how") : [];
-  return [EMPTY, ...how, ...cards, { id: "tasks", name: "Tasks", says: "A list or a board", look: { sign: "list", tone: "pink" } }];
+  return [EMPTY, ...how, ...cards, { id: "tasks", name: "Tasks", look: { sign: "list", tone: "pink" } }];
 }
 
 /** The window that begins a page. `first` is a brief to open it with. `onBegin` makes it and goes there, and what it throws is said here. */
@@ -119,7 +118,6 @@ export function Window({ below, first, onPlace, onBegin, onClose }: { below: str
         </>
       )}
       <Begin starts={startsOf(kinds.value?.kinds ?? (kinds.why === undefined ? undefined : null), below)} why={why} onBegin={begin} isSecond={isKnown} />
-      <p className="soft fast">Hold ⌥ while you press + and an empty page opens at once.</p>
     </Dialog>
   );
 }
@@ -130,13 +128,10 @@ export function Begin({ starts, why, onBegin, isSecond = false }: { starts: read
     <>
       <h3>{isSecond ? "Or begin with" : "Begin with"}</h3>
       <div className="starts">
-        {starts.map(({ id, name, says, look }) => (
+        {starts.map(({ id, name, look }) => (
           <button key={id} type="button" onClick={() => onBegin(id)}>
             <Tile look={look} />
-            <span>
-              <b>{name}</b>
-              <small>{says}</small>
-            </span>
+            <b>{name}</b>
           </button>
         ))}
       </div>

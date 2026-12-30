@@ -11,7 +11,7 @@ use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
     Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
-    ShowPage, StillRight, TakeBack, TakeValue, TookBack, TurnPage,
+    ShowPage, StillRight, TakeBack, TakeValue, TookBack, TurnPage, TurnedPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -20,7 +20,7 @@ use crate::api::actions::{Did, It, act_as};
 use crate::api::reads::named::{named_or_today, there, there_or_today, to_change, told, unmoved};
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
-use crate::editor::{self, Now, Saved, is_page};
+use crate::editor::{self, Now, Saved, Turned, is_page};
 use crate::refused::Refused;
 use crate::routes::Answered;
 use crate::{Server, app, day, faces, holds, trash, values};
@@ -217,11 +217,11 @@ pub(crate) async fn trash(
     State(server): Here,
     Extension(caller): Asker,
     request: Request,
-) -> Answered<Did<PageAt>> {
+) -> Answered<Did<TurnedPage>> {
     act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
-        let version = editor::turned(caller, &key, saw, true)?;
-        Ok(told(caller, key, version))
+        let Turned { version, waits } = editor::turned(caller, &key, saw, true)?;
+        Ok(TurnedPage { page: told(caller, key, version), waits })
     })
     .await
 }
@@ -230,11 +230,11 @@ pub(crate) async fn restore(
     State(server): Here,
     Extension(caller): Asker,
     request: Request,
-) -> Answered<Did<PageAt>> {
+) -> Answered<Did<TurnedPage>> {
     act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
         let key = to_change(caller, id.as_ref(), key.as_ref())?;
-        let version = trash::restored(caller, &key, saw)?;
-        Ok(told(caller, key, version))
+        let Turned { version, waits } = trash::restored(caller, &key, saw)?;
+        Ok(TurnedPage { page: told(caller, key, version), waits })
     })
     .await
 }

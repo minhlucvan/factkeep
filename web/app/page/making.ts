@@ -7,7 +7,7 @@ import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
 import { firstKeys } from "./first-keys.ts";
 import { belowOf, KINDS as KINDS_ASKED, placesIn, touchedBy } from "../questions.ts";
-import { nameFrom } from "../words.ts";
+import { letters, nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
 /** So many pages of one name in one place are enough. */
@@ -23,21 +23,21 @@ const list = (type: "bulletList" | "orderedList"): Doc => ({ type, content: [{ t
 /** What stands above the text and is no part of it: the sign, its colour and the first properties. */
 const front = (all: Record<string, string>): Doc => ({ type: "front", attrs: { text: ["---", ...Object.entries(all).map(([name, value]) => `${name}: ${value}`), "---"].join("\n") } });
 
-type Kind = { name: string; says: string; sign: SignName; tone: Tone; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" }[] };
+type Kind = { name: string; sign: SignName; tone: Tone; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" }[] };
 
 /** What a new page can begin as, in the order of the window. A file waits until the app can take one. */
 export const KINDS = {
-  page: { name: "Empty page", says: "Just write", sign: "doc", tone: "grey", parts: () => [] },
-  meeting: { name: "Meeting notes", says: "The day, what we talked about, what we decided", sign: "people", tone: "teal", parts: (day) => [front({ icon: "people", color: "teal", Date: day }), heading("What we talked about"), list("bulletList"), heading("What we decided")] },
-  decision: { name: "Decision", says: "What we decided, why, what would change our mind", sign: "bulb", tone: "yellow", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
+  page: { name: "Empty page", sign: "doc", tone: "grey", parts: () => [] },
+  meeting: { name: "Meeting notes", sign: "people", tone: "teal", parts: (day) => [front({ icon: "people", color: "teal", Date: day }), heading("What we talked about"), list("bulletList"), heading("What we decided")] },
+  decision: { name: "Decision", sign: "bulb", tone: "yellow", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
   how: {
     name: "How we do it",
-    says: "When you need this, the steps, what often goes wrong",
+   
     sign: "book",
     tone: "blue",
     parts: () => [front({ icon: "book", color: "blue" }), { type: "callout", attrs: { word: "note|blue", tone: "blue", fold: null, next: "wrap" }, content: [paragraph("When you need this")] }, heading("Steps"), list("orderedList"), heading("What often goes wrong")],
   },
-  collection: { name: "Collection", says: "Pages with properties, as a table or a board", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
+  collection: { name: "Collection", sign: "sheet", tone: "teal", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
 } as const satisfies Record<string, Kind>;
 export type Template = keyof typeof KINDS;
 /** What a new page begins as: a template of the app, a page for tasks, or one of a kind that the server knows. */
@@ -104,8 +104,6 @@ export async function keepTyped(space: Space, key: string, title: string, lines:
   const left = [...(doc?.content ?? []).map((_, same) => ({ same })), ...added];
   await space.act<PageSaved>("/api/page/save", { key, saw: version, title: called || before, left }, touchedBy(key));
 }
-
-const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");
 
 /** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
 const seen = (part: Doc): Doc => ({

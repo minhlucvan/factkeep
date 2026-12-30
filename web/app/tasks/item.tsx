@@ -6,10 +6,10 @@ import { Avatar } from "../../design/controls.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { useGoing, useSpace } from "../using.tsx";
-import { askedIn, isAgent, nameOf, plainTitle } from "../words.ts";
+import { asksIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
-import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, underOf, whereIs } from "./people.ts";
+import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, waitsFor, waitsWords, whereIs } from "./people.ts";
 import { Written } from "./words.tsx";
 
 type Own = {
@@ -17,8 +17,6 @@ type Own = {
   /** What people call a page. */
   called: (key: string) => string;
   acts: TaskActs;
-  /** Opens it in the small window. */
-  onOpen: (line: TaskLine) => void;
   /** The page whose list this is. */
   here?: string;
   /** What else can be done with it in this list. */
@@ -57,26 +55,29 @@ export function Results({ line, called }: Pick<Own, "line" | "called">) {
   );
 }
 
-/** Opens the small window. In a tab of its own it has its page. */
-export function useTaskWay({ line, onOpen }: Pick<Own, "line" | "onOpen">) {
-  const way = useGoing().link(taskAddress(line.key));
+/** Opens the page of the task. One of before has none, and gets it when somebody opens it who may change the task. For all
+ * others, and once it is over, there is what happened. */
+export function useTaskWay({ line, acts }: Pick<Own, "line" | "acts">) {
+  const { me } = useSpace();
+  const way = useGoing().link(line.own_page ? pageAddress(line.own_page) : taskAddress(line.key));
+  const makes = !line.own_page && mayMove(line, me) && !["done", "dropped"].includes(whereIs(line));
   return {
     href: way.href,
     onClick: (event: React.MouseEvent) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return way.onOpen(event);
+      if (!makes || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return way.onOpen(event);
       event.preventDefault();
-      onOpen(line);
+      void acts.open(line);
     },
   };
 }
 
 /** One task in a list: done or not, what it is, what came out of it, until when, who does it and how far it is. */
-export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
+export function TaskItem({ line, called, acts, here, more }: Own) {
   const { me } = useSpace();
-  const way = useTaskWay({ line, onOpen });
-  const stands = STANDS[whereIs(line)];
+  const way = useTaskWay({ line, acts });
+  const stands = STANDS[standsOf(line)];
   const who = doerOf(line);
-  const asks = askedIn(line);
+  const asks = asksIn(line);
   const under = underOf(line, me.name, called, here);
   return (
     <li className="tl">
@@ -102,16 +103,18 @@ export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
         {more}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
-        <span title={doerName(who, me.name)}>
-          <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
-          <span className="unseen">{doerName(who, me.name)}</span>
-        </span>
+        {!isUnnamed(line) && (
+          <span title={doerName(who, me.name)}>
+            <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+            <span className="unseen">{doerName(who, me.name)}</span>
+          </span>
+        )}
         <StateMenu
           line={line}
           onChoose={(to) => void acts.move(line, to)}
           trigger={
             <button type="button" className={`tag tone-${stands.tone}`}>
-              {asks === undefined ? stands.words : "Waits for an answer"}
+              {waitsWords(line, asks !== undefined) ?? stands.words}
             </button>
           }
         />
@@ -121,11 +124,12 @@ export function TaskItem({ line, called, acts, onOpen, here, more }: Own) {
 }
 
 /** The same task on the board. */
-export function TaskCard({ line, called, acts, onOpen, onHold }: Own & { onHold: () => void }) {
+export function TaskCard({ line, called, acts, onHold }: Own & { onHold: () => void }) {
   const { me } = useSpace();
-  const way = useTaskWay({ line, onOpen });
+  const way = useTaskWay({ line, acts });
   const who = doerOf(line);
   const moves = movesOf(line, me);
+  const waits = waitsFor(line);
   return (
     <li className="card tk" draggable={moves.length > 0} onDragStart={onHold}>
       <b>
@@ -134,8 +138,13 @@ export function TaskCard({ line, called, acts, onOpen, onHold }: Own & { onHold:
         </a>
       </b>
       <div className="ln">
-        <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
-        <bdi className="soft">{doerName(who, me.name)}</bdi>
+        {!isUnnamed(line) && (
+          <>
+            <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+            <bdi className="soft">{doerName(who, me.name)}</bdi>
+          </>
+        )}
+        {waits && <span>{waits}</span>}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
       </div>

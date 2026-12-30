@@ -32,6 +32,20 @@ fn a_file_is_kept_once() {
     assert_eq!(kept, 1);
 }
 
+/// Scenario: agent-documents: Larger than the server takes
+#[test]
+fn the_server_names_the_largest_file_that_it_takes() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "work").1;
+    let server = Server::start(&folder.path, &["--max-file", "1"]);
+    let most = server.with(&ana, "GET", "/v1/me", b"").is(200).json()["largest_file"].as_u64().unwrap();
+    // One byte more is refused for its size, and exactly as many only for the hash that is not theirs.
+    let bytes = vec![b'x'; usize::try_from(most).unwrap() + 1];
+    let put = |bytes: &[u8]| server.with(&ana, "PUT", &address(HELLO.1), bytes);
+    put(&bytes).refused(413, "too_large");
+    put(&bytes[1..]).refused(400, "invalid");
+}
+
 /// Scenario: server: The bytes are wrong
 #[test]
 fn wrong_bytes_leave_nothing() {

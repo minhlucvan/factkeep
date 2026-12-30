@@ -6,7 +6,7 @@ import { dayWords, large, lastPart, nameOf, placeName } from "../words.ts";
 type Covers = { scope?: string; from: string[] };
 type Moves = { rule: "moves-at-most"; percent: number };
 /** One property in one line. `held` is what one writes into the box, and `words` what stands there. */
-export type Term = { id: string; name: string; sign: SignName; kind: Kind; held: string; words: string };
+export type Term = { id: string; name: string; sign: SignName; kind: Kind; held: string; words: string; /** Where one press leads. */ place?: string };
 /** A part of what goes to `/v1/do/mandate.change`. */
 export type TermChange = Partial<Pick<MandateSays, "until" | "per_day" | "sample" | "over_people" | "corrections">> & { covers?: Covers; check?: unknown[] };
 
@@ -27,7 +27,7 @@ export function termsOf(says: MandateSays, called: Readonly<Record<string, strin
     isMoves(check) ? [{ id: `check-${at}`, name: "Changes only a little", sign: "number", kind: "number", held: String(check.percent), words: `by at most ${check.percent} percent, up or down` }] : [],
   );
   return [
-    { id: "where", name: "Where", sign: "folder", kind: "words", held: scope ?? "", words: scope ? (called[scope] ?? scope) : "everything here" },
+    { id: "where", name: "Where", sign: "folder", kind: "words", held: scope ?? "", words: scope ? (called[scope] ?? placeName(scope)) : "everything here", ...(scope && { place: scope }) },
     { id: "who", name: "Who", sign: "agent", kind: "words", held: from.map((one) => (one.startsWith("agents/") ? nameOf(one) : one)).join(", "), words: from.map(whoWords).join(", ") },
     { id: "until", name: "Until", sign: "calendar", kind: "date", held: says.until, words: dayWords(says.until) },
     { id: "per_day", name: "Changes a day", sign: "clock", kind: "number", held: String(perDay), words: `at most ${perDay.toLocaleString("en-GB")}` },
@@ -36,6 +36,14 @@ export function termsOf(says: MandateSays, called: Readonly<Record<string, strin
     { id: "sample", name: "For you to check", sign: "find", kind: "number", held: String(sample), words: `${sample} of 100, if you like` },
     { id: "pauses", name: "Pauses by itself", sign: "lock", kind: "number", held: String(allowed + 1), words: `after ${allowed + 1} ${allowed ? "corrections" : "correction"} among the last ${ofLast}` },
   ];
+}
+
+/** What stood there before, if that was something else. Two places can have the same name, and then their addresses tell
+ * them apart. */
+export function wasIn(now: Term, was: Term | undefined): string | undefined {
+  if (!was) return undefined;
+  if (was.words !== now.words) return was.words;
+  return was.place !== now.place ? `${was.words} (${was.place})` : undefined;
 }
 
 export const columnOf = ({ id, name, kind }: Term): Column => ({ id, name: id, called: name, kind });

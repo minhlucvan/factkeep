@@ -294,7 +294,7 @@ pub(crate) fn as_page(place: Option<&Key>, mut now: Collection) -> Result<(Artif
     }
     let title = format!("The views of {}", place.map_or("the space", Key::as_str));
     let body = Body::Json(json!(now));
-    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
+    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false, asks: None };
     Ok((artifact, now))
 }
 

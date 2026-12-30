@@ -219,13 +219,17 @@ impl<S: Store> Team<S> {
             if !is_in(key) || index.newest(key).is_some_and(|newest| newest > *version) {
                 return None;
             }
+            // Half a page is nothing to work on. The next change after it was handed over counts.
+            if index.is_still_written(key) {
+                return None;
+            }
             let makers = index.makers(record);
             if makers.iter().any(|task| is_own(task)) {
                 return None;
             }
             let depth = makers.iter().filter_map(|task| index.depth(task)).max();
             let known = index.maker(key, *version).cloned();
-            let origin = depth.map(|depth| Origin { key: known, depth, asked: 0, step: None });
+            let origin = depth.map(|depth| Origin { key: known, depth, asked: 0, step: None, planned: None });
             let event = Event::Changed { trigger: trigger_name(), key: key.clone(), version: *version };
             Some(Happened { event, origin })
         };

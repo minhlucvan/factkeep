@@ -61,7 +61,7 @@ FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month.
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** press "New task" under "Tasks", write this, and choose `researcher`. These words are all that the agent hears, and its result waits for your yes:
+Then ask for the task. **In the browser,** press "New task" under "Tasks". On the page that opens, write this, choose `researcher` beside "Who", and press "Hand over". This page is the order of the agent, and its result waits for your yes:
 
 > Write what hosting costs in a year from price/hosting, as the document reports/hosting
 
@@ -86,7 +86,7 @@ sys/tasks/hosting-2027-dc5c23abe1fa  asked for
 - **Write the goal for someone who knows nothing about it.** The agent sees the goal and the inputs, not your thoughts.
 - **Without an agent's name,** any agent may take it.
 - **`reason` makes it safe to ask twice.** The same reason never makes a second task, and the key of the task comes from it.
-- **With `"needs_yes": true`** the task does not end before your yes, like each one from the browser. A new page is then a draft until you approve it, and a no opens the task again with your words.
+- **With `"needs_yes": true`** the task does not end before your yes, like each one from the browser. A new page is then a draft until you approve it, and a no opens the task again with your words. If you open a task as a page and write there, or hand the page over, its result waits for your yes in any case. Only opening it changes nothing.
 
 ### Let an agent do it
 
@@ -273,7 +273,7 @@ factkeep ask "There are two bills for May. Which one counts?"
 cd ..
 ```
 
-**In the browser,** the question is under "Today", below "Questions for you". Open it, write your answer and press "Answer".
+**In the browser,** the question is under "Today", with "researcher asks you something". Open it, write your answer and press "Answer".
 
 **On the command line,** your inbox shows the question and, with your own key, the command to answer it. `--saw` is the version of the task:
 
@@ -297,7 +297,7 @@ cd ..
 
 ## 7. An agent as a folder
 
-An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The app cannot upload, so this is for the command line. In a space, admin does it for you:
+An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The app takes files and no folders, so this is for the command line. In a space, admin does it for you:
 
 ```sh
 mkdir researcher

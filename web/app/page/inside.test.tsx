@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
+import type { WorkPage } from "../../client/handed.ts";
 import type { Space } from "../../client/space.ts";
 import type { Rows } from "../folder/index.tsx";
 import { FOLLOWABLE, journalOf, placesIn } from "../questions.ts";
@@ -16,6 +17,9 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(isSpace("website", rows())).toBe(true);
   expect(isSpace("website/releases", rows())).toBe(false);
   expect(isSpace("website", rows({ all: 0 }))).toBe(false);
+  // The page of a piece of work stands on the first level too, and people put files in it.
+  expect(isSpace("website", rows(), {} as WorkPage)).toBe(false);
+  expect(isSpace("website", rows(), null)).toBe(true);
   expect(["handbook", "skills", "policies", "mandates"].map((key) => isSpace(key, rows()))).toEqual([false, false, false, false]);
   expect(isSpace("website", rows({ collection: { format: 1, views: [{ id: "a", name: "All", layout: "list" }] } }))).toBe(false);
   expect(isSpace("website", rows({ columns: [price] })), "nobody would see the prices").toBe(false);
@@ -51,7 +55,7 @@ test("an act belongs to a space if one of its pages lies there", () => {
   expect([at("website"), at("shop/tea", "website/news/a"), at("websites/a"), at(), { under: "website/news" }].map((one) => isIn("website", one))).toEqual([true, true, false, false, true]);
 });
 
-const drawn = (answers: Record<string, unknown>, role = "approve") => {
+const drawn = (answers: Record<string, unknown>, role = "approve", isNamed = false) => {
   const read = (question: string) => (question in answers ? { answer: { at: 1, value: answers[question] }, state: "fresh" } : {});
   const space = { me: { name: "people/ana", role }, answers: { read, watch: () => () => undefined } } as unknown as Space;
   const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
@@ -59,7 +63,7 @@ const drawn = (answers: Record<string, unknown>, role = "approve") => {
     <SpaceContext value={space}>
       <TellingContext value={{} as Telling}>
         <GoingContext value={going}>
-          <InsideSpace place="website" />
+          <InsideSpace place="website" isNamed={isNamed} />
         </GoingContext>
       </TellingContext>
     </SpaceContext>,
@@ -95,4 +99,8 @@ test("a space shows its own pages, what each is about, and only what was done he
   expect(html).not.toContain("Tea");
   expect(html).toContain("+ New page");
   expect(drawn(answers, "read")).not.toContain("+ New page");
+  // The text has a line for each of them, and only what was done is not said yet.
+  const short = drawn(answers, "approve", true);
+  expect(short).not.toContain("How we release");
+  expect(short).toContain("wrote");
 });

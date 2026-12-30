@@ -2,7 +2,7 @@
 
 Begin the day here. **Today** shows what waits for you, your tasks, and what went on without you. A number beside it in the side list says how much waits.
 
-![The price of a kilo of Chioggia would go from 50 to 70. Below it stand Yes, No and Later, and beside it the list of what else waits](pictures/today.png)
+![The price of a battery pack would go from 11.40 to 13.20. Below it stand Yes, No and Later, and beside it the list of what else waits](pictures/today.png)
 
 ## Go through what waits
 
@@ -18,10 +18,12 @@ Press **Go through them**, or **Look at it** if only one thing waits. One thing 
 The next thing comes by itself. The list at the side shows what you said to each, and you can go back to any of them.
 
 - **"Look closely"** stands on what is unusual, with the reason. These come first.
-- **"Waits for your answer"** is a question of an agent. Write the answer right there.
+- **"writer asks you something"** is a question of an agent. Write the answer right there. Several questions about one [piece of work](tasks.md#give-a-task) are one line.
+- **"Nobody took it for an hour"** is no question. An agent can still take the task. Look under [Members](people.md) whether your agents run.
 - **A comment that names you** comes with all that was said there. Write in the line **Reply** and press Enter, or press the tick to resolve it. **Open its page** goes to the words that it is about.
 - **Pages that an agent would make** open with **Look at them**, and you say which of them you want.
-- **"Open"** in the place of Yes and No means that you decide on the page itself, because there is more to read: the handbook of an agent, a [mandate](mandates.md), a folder that wants to come in, or the steps of a work.
+- **A page that an agent wants to throw away** waits here if a person had approved it. Until your yes [it stays](history.md#when-an-agent-throws-a-page-away).
+- **"Open"** in the place of Yes and No means that you decide on the page itself, because there is more to read: the handbook of an agent, a [mandate](mandates.md), a folder that wants to come in, a [plan](tasks.md#give-a-task), or the steps of a work.
 
 ## What a yes means
 

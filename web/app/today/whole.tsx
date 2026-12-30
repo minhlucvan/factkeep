@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { Called, Page, Reviewed, WaitingOne } from "../../client/shapes.ts";
+import type { Called, Page, Reviewed, TaskStory, WaitingOne } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Below, Closed, isAllThere, staysAsItIs, useBelow } from "../below.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { Waiting } from "../frame/index.tsx";
 import { useBesideYes } from "../page/index.tsx";
-import { calledOf, pageOf, reviewOf } from "../questions.ts";
+import { calledOf, pageOf, reviewOf, taskOf } from "../questions.ts";
 import { Files, filesOf, MadeFile, MadePage, OPEN, Value, withoutTitle } from "../thing/index.tsx";
 import { useAnswer } from "../using.tsx";
 import { sentence } from "../words.ts";
-import { hidesMore, withoutSaid } from "./going.ts";
+import { besideWork, hidesMore, withoutSaid } from "./going.ts";
 
 export type Moved = NonNullable<Page["moved"]>;
 
@@ -19,9 +19,10 @@ export type Moved = NonNullable<Page["moved"]>;
  * If something moved below the page, it hears too what that is: the yes then also says that the page is still right with
  * exactly that.
  * With `children`, those say what changes. */
-export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may: boolean, moved?: Moved) => void; children?: ReactNode }) {
+export function Whole({ one, onRead, onHidden, children }: { one: WaitingOne; /** Hears of each file of which nothing can be shown. */ onHidden?: ((path: string) => void) | undefined; onRead: (may: boolean, moved?: Moved) => void; children?: ReactNode }) {
   const { key, version, before, trashed } = one;
   const { value: review, why } = useAnswer<Reviewed>(reviewOf(key, version, before));
+  const { value: story } = useAnswer<TaskStory>(one.task ? taskOf(one.task) : null);
   const { part, why: whyNoPart } = useBesideYes(true);
   const { value: called } = useAnswer<Called>(part && review ? calledOf(part.sourcesOf(review)) : null);
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
@@ -30,7 +31,11 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
   const files = review?.kind === "folder" && !trashed ? filesOf(review) : undefined;
   const isRead = isMade ? read.has("") : !files || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
   const isOld = review !== undefined && review.moved.length > 0;
-  const { value: page, why: whyNoPage } = useAnswer<Page>(isOld && !review.unreadable ? pageOf(key) : null);
+  const isLike = review !== undefined && !trashed && part?.isLikeFolder(review.text) === true;
+  const { value: here, why: whyNoPage } = useAnswer<Page>((isOld || isLike) && !review.unreadable ? pageOf(key) : null);
+  const page = isOld ? here : undefined;
+  /** Whether it is still open if the words beside it are only those of the program of a folder. */
+  const isAsking = isLike && !here && !whyNoPage;
   // The page can have gone on while this stood here. Its version says so.
   const old = isOld && page?.version === version && staysAsItIs(page) ? page : undefined;
   const below = old?.below ?? [];
@@ -40,7 +45,7 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
   const [first, setFirst] = useState<string>();
   if (old && first === undefined) setFirst(now);
   const isSame = first === now;
-  const isAll = review !== undefined && part !== undefined && review.unreadable === undefined && isRead;
+  const isAll = review !== undefined && part !== undefined && review.unreadable === undefined && isRead && !isAsking;
   const may = isAll && !review.unchecked && (!isOld || (old !== undefined && isSame && isAllThere(below, compared)));
   useEffect(() => {
     onRead(may, old?.moved);
@@ -57,7 +62,7 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
   const { CoversBox, coversOf, Marked, Warnings } = part;
   // That it came out of its own task is no news.
   const evidence = review.evidence.filter(({ source, quote }) => source !== one.task || quote);
-  const covers = coversOf({ ...review, evidence }, undefined, {}, called?.names);
+  const covers = coversOf({ ...besideWork(review, story?.line.own_page), evidence }, undefined, {}, called?.names, isAsking || (isLike && here?.version === version && part.isOnlyFolder(review.text, here.from_file)));
   const isNew = before === undefined;
   const told = withoutSaid(withoutTitle(review));
   const at = { name: key, version };
@@ -67,8 +72,8 @@ export function Whole({ one, onRead, children }: { one: WaitingOne; onRead: (may
       <Warnings review={old ? { ...review, moved: [] } : review} />
       {children}
       {review.unreadable !== undefined && <p role="alert">{sentence(review.unreadable)}</p>}
-      {!trashed && isMade && <div className="review-whole">{review.file ? <MadeFile at={at} file={review.file} title={one.title} onRead={() => seen("")} /> : <MadePage at={at} onRead={() => seen("")} />}</div>}
-      {files && <div className="review-whole thing"><Files review={review} since={before ?? null} all={files} onRead={seen} /></div>}
+      {!trashed && isMade && <div className="review-whole">{review.file ? <MadeFile at={at} file={review.file} since={before} title={one.title} who={review.by} onRead={() => seen("")} onHidden={() => onHidden?.("")} /> : <MadePage at={at} onRead={() => seen("")} />}</div>}
+      {files && <div className="review-whole thing"><Files review={review} since={before ?? null} all={files} onRead={seen} onHidden={onHidden} /></div>}
       {!trashed && !isMade && !files && (isNew || hidesMore(one, told)) && (
         <section className="review-whole" aria-label={isNew ? "The whole text" : "All that changed"}>
           {isNew && <Value review={review} />}

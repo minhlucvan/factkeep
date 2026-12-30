@@ -20,7 +20,7 @@ use factkeep_team::shapes::{
     Became, Claimed, GiveUp, HearMessage, Held, MessageLine, Messages, SaidNo, StepGoes, TellWork, WorkStep,
 };
 use factkeep_team::workspace::{self, From, Workspace};
-use factkeep_team::{approved_version, folder_of};
+use factkeep_team::{JobWants, approved_version, folder_of};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -826,6 +826,19 @@ fn how_to_end(task: &Task) -> &'static str {
     } else if task.brief.as_ref().is_some_and(|brief| brief.from.is_none()) {
         "Write no page yet. Call `hold` with `held` as below, `do`: \"suggest\", what to know as `text`, and in `pages` \
          each page that you would write, with a `key`, a `title` and `about` in one line."
+    } else if let Some(JobWants::Plan) = JobWants::of(task) {
+        "Write no page yet, and only the plan, as TASK.md says. Call `hold` with `held` as below, `do`: \"plan\" and the \
+         plan in Markdown as `text`."
+    } else if let Some(JobWants::OtherPlan) = JobWants::of(task) {
+        "Write no page, and only the plan again. Call `hold` with `held` as below, `do`: \"plan\", the whole new plan in \
+         Markdown as `text`, the plan that you read with its version as `on`, such as `reports/plan@2`, and what you say to \
+         the comments in TASK.md as `answers`, each with a `thread` and a `text`."
+    } else if let Some(JobWants::WorkOrPlan) = JobWants::of(task) {
+        "There are two ways to end it, and you take one. If the handbook wants a plan for such work, or if it says nothing and \
+         the job is bigger than one task, write no page: call `hold` with `held` as below, `do`: \"plan\" and the plan in \
+         Markdown as `text`. If not, do the work and call `push` with `held` as below, `done`: true, a `note` of one line, \
+         and what you made: each page in `documents` with a `key`, a `title` and `markdown`, and each fact in `facts`. A file \
+         that TASK.md wants at `outputs/reports/may.md` is a page with the key `reports/may`."
     } else {
         "To hand in, call `push` with `held` as below, `done`: true, a `note` of one line, and what you made: each page in \
          `documents` with a `key`, a `title` and `markdown`, and each fact in `facts`. A file that TASK.md wants at \
@@ -954,6 +967,29 @@ mod tests {
         for (seconds, minutes) in [(1, 1), (60, 1), (61, 2), (3_600, 60), (14_400, 60)] {
             assert_eq!(claim_minutes(Duration::from_secs(seconds)), minutes);
         }
+    }
+
+    /// Scenario: task-plans: A plan that nobody asked for
+    #[test]
+    fn a_job_says_when_to_give_a_plan_and_when_the_work() {
+        let task = |plan: serde_json::Value, after: &[&str]| {
+            let task = json!({"title": "Rules", "goal": "One page", "asked_by": "people/ana",
+                "asked_at": "2026-02-06T10:00:00Z", "state": "open", "plan": plan, "after": after});
+            serde_json::from_value::<Task>(task).unwrap()
+        };
+        let ends = |plan: serde_json::Value, after: &[&str]| {
+            let says = how_to_end(&task(plan, after));
+            (says.contains("`do`: \"plan\""), says.contains("call `push`"))
+        };
+        let page = "people/rules/plan";
+        let yes = json!({"page": {"key": page, "version": 1}, "by": "people/ana", "at": "2026-02-06T10:00:00Z",
+            "tasks": {"write": "sys/tasks/a/write"}});
+        assert_eq!(ends(json!({"first": true}), &[]), (true, false), "a person wants to see a plan first");
+        assert_eq!(ends(json!({}), &[]), (true, true), "the handbook says which");
+        assert_eq!(ends(json!({"page": page}), &[]), (true, false), "the plan was given back");
+        assert_eq!(ends(json!({"page": page, "approved": yes}), &[]), (true, false), "also after a yes");
+        let over = json!({"page": page, "approved": yes});
+        assert_eq!(ends(over, &["sys/tasks/a/write"]), (false, true), "its tasks are over");
     }
 
     #[test]

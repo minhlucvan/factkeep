@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Block, Mark, Reviewed } from "../../client/shapes.ts";
 import { placeName } from "../words.ts";
-import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, officeSays, strangeIn, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
+import { askedOf, besideFile, changesOf, fileNamed, filesOf, mayDecide, meansOf, nameOfThing, officeSays, ownLine, strangeIn, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
 
 const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
 
@@ -43,6 +43,15 @@ test("the handbook comes first, then its rights, and each file says whether it c
     gone: ["old.md"],
   });
   expect(filesOf(review({ kind: "folder" }))).toEqual({ all: [], gone: [] });
+});
+
+test("nobody hears that a change cannot be marked while its mark stands there", () => {
+  const cannot = "the two versions differ in a way that this page cannot mark";
+  const file = (only_bytes?: boolean) => review({ not_compared: cannot, file: { name: "may.xlsx", media: "", size: 1, ...(only_bytes && { only_bytes }) } });
+  expect(besideFile(file(true), true).not_compared).toBeNull();
+  expect(besideFile(file(true), false).not_compared).toBe(cannot);
+  // Its name changed too, and no mark in the file says that.
+  expect(besideFile(file(), true).not_compared).toBe(cannot);
 });
 
 test("an address says which version, since which one, and how", () => {
@@ -99,4 +108,26 @@ test("a heading that only says the title again is left out", () => {
   const told = (marks: Mark[]) => ({ title: "Bean", blocks: [heading(marks), { shape: "paragraph", text: "Sow it.", marks: [] }] }) as unknown as Reviewed;
   expect(withoutTitle(told([])).blocks).toHaveLength(1);
   expect(withoutTitle(told([[0, 4, "link", "https://bean.example/"]])).blocks).toHaveLength(2);
+});
+
+test("a file that only this person put in waits for nobody, and its line says so as on a page", () => {
+  const wrote = (...who: [string, string][][]) => who.map((wrote, at) => ({ version: who.length - at, wrote }));
+  const [ana, ben, penna] = [[["session", "default"], ["person", "people/ana"]], [["person", "people/ben"]], [["person", "people/ana"], ["agent", "agents/penna"]]] as [string, string][][];
+  const said = (more: object) => ownLine({ standing: "waiting", before: null, decision: null, ...more } as unknown as Parameters<typeof ownLine>[0], "people/ana");
+  expect(said({ versions: wrote(ana!) })).toBe("Draft, only you wrote here");
+  expect(said({ versions: wrote(ana!, ana!) })).toBe("Draft, only you wrote here");
+  expect(said({ versions: wrote(ana!, ben!) }), "somebody else wrote before").toBe("Nobody has approved it yet");
+  expect(said({ versions: wrote(ana!), before: 1, decision: { act: "approve", by: "people/ana", version: 1 } })).toBe("Changed after your yes");
+  // What somebody else or an agent made asks for a yes.
+  expect([said({ versions: wrote(ben!) }), said({ versions: wrote(penna!) }), said({ versions: wrote(ana!, ana!), before: 1, decision: { act: "approve", by: "people/ben", version: 1 } }), said({ versions: undefined })]).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+test("a file keeps what it is when it gets another name", () => {
+  expect(fileNamed("Prices spring.pdf", "Prices.pdf")).toBe("Prices spring.pdf");
+  expect(fileNamed(" Prices spring ", "Prices.pdf")).toBe("Prices spring.pdf");
+  expect(fileNamed("Prices v1.2", "Prices.pdf")).toBe("Prices v1.2.pdf");
+  expect(fileNamed("Prices.PDF", "Prices.pdf")).toBe("Prices.PDF");
+  expect(fileNamed("Notes", "README")).toBe("Notes");
+  expect(fileNamed("  ", "Prices.pdf")).toBeUndefined();
+  expect(fileNamed("Prices", "Prices.pdf")).toBeUndefined();
 });

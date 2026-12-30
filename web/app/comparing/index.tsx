@@ -13,6 +13,17 @@ import "./comparing.css";
 export { Gone, New } from "./marks.tsx";
 export { changesOf, FromTo, isToldByProperties, valueWords, type Change } from "./properties.tsx";
 
+/** The two ordinary words of the server for a page. Any other one is a mark against it. */
+const ORDINARY = ["proposed", "supported"];
+/** The same without what tells a reader nothing: how a program came to know it, and which ordinary mark it has. */
+export const forReaders = <One extends Pick<Comparison, "also">>(told: One): One =>
+  told.also ? { ...told, also: told.also.filter(({ name, was, now }) => name !== "known by" && !(name === "status" && ORDINARY.includes(was) && ORDINARY.includes(now))) } : told;
+/** Whether nothing that a person reads is another. Where anything could not be compared, nobody knows that. */
+export const sameWords = (told: Comparison): boolean => {
+  const { blocks, not_compared, left_out, also, source, too_large, change, since } = forReaders(told);
+  return since != null && !!blocks && !change && !blocks.some((block) => block.change) && !not_compared && !left_out?.length && !also?.length && !source && !too_large && !changesOf(told).length;
+};
+
 /** What the pages are called that a text leads to. */
 const TitlesContext = createContext<Readonly<Record<string, string>>>({});
 

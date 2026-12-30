@@ -16,6 +16,10 @@ export function useEmpty(place: string | null): { empty: Empty; why: unknown } {
   return { empty: emptyBy(value), why };
 }
 
+/** Whether a page has nothing but the way to what stands there, such as a file. Pages that lie in it are seen only here. */
+export const isWayOnly = (one: { page: { opens: boolean } | null; below: number } | undefined, version: number | undefined): boolean =>
+  version === undefined && one?.page?.opens === false && one.below === 0;
+
 /** What stands at an address without a page, for whoever cannot begin one there. */
 export function NoPage({ place, empty, why }: { place: string; empty: Empty; why: unknown }) {
   if (empty === "unknown") return <Waiting why={why} />;

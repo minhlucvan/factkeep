@@ -2,6 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use factkeep_contract::InTable;
+
 use crate::done::Done;
 use crate::relations::{File, Link, links};
 use crate::room::Room;
@@ -14,7 +16,14 @@ type Levels = HashMap<String, u8>;
 
 pub struct Document {
     stories: Vec<Story>,
+    /// Whether a tracked change is in one of them.
+    tracked: bool,
     links: Vec<Link>,
+}
+
+/// The parts of a document that hold its paragraphs, each with its first place.
+pub fn stories(file: &File) -> Result<Vec<(String, Option<Place>)>, Refusal> {
+    Ok(Document::open(file)?.stories.iter().map(Story::first).collect())
 }
 
 impl Document {
@@ -27,7 +36,8 @@ impl Document {
             }
             None => Levels::new(),
         };
-        let mut stories = vec![story(file, file.main.clone(), Area::Body, &levels)?];
+        let mut tracked = false;
+        let mut stories = vec![story(file, file.main.clone(), Area::Body, &levels, &mut tracked)?];
         let mut parts = HashSet::from([file.main.to_ascii_lowercase()]);
         for (kind, area) in [
             ("header", (|nth| Area::Header(nth)) as fn(u32) -> Area),
@@ -39,11 +49,11 @@ impl Document {
                 let part = link.part()?;
                 // Two links to one part would show, and count, its words twice.
                 if parts.insert(part.to_ascii_lowercase()) {
-                    stories.push(story(file, part, area(nth), &levels)?);
+                    stories.push(story(file, part, area(nth), &levels, &mut tracked)?);
                 }
             }
         }
-        Ok(Self { stories, links })
+        Ok(Self { stories, tracked, links })
     }
 
     pub fn read(&self, file: &File) -> Reading {
@@ -54,7 +64,15 @@ impl Document {
             Some(Heading { level, words, place: paragraph.place.clone() })
         });
         let read: Vec<String> = self.stories.iter().map(|story| story.part.clone()).collect();
-        let card = Card { headings: headings.collect(), not_read: file.not_read(&read), ..Card::default() };
+        let in_tables = self.stories.iter().flat_map(|story| &story.paragraphs);
+        let in_tables = in_tables.filter_map(|paragraph| Some((paragraph.place.clone(), paragraph.table?)));
+        let card = Card {
+            headings: headings.collect(),
+            tables: in_tables.collect(),
+            tracked: self.tracked,
+            not_read: file.not_read(&read),
+            ..Card::default()
+        };
         Reading { card, text: pieces(&self.stories) }
     }
 
@@ -153,8 +171,18 @@ enum Open {
     Run,
     Barrier,
     Home,
+    Table,
     /// Two forms of the same thing. `true` once one was read.
     Mixed(bool),
+}
+
+/// The table that is open. One inside a cell is only counted, and belongs to it.
+struct Table {
+    /// Where the last paragraph stands.
+    at: InTable,
+    /// The column of the next cell.
+    next: u32,
+    depth: usize,
 }
 
 struct Walk<'a> {
@@ -171,6 +199,9 @@ struct Walk<'a> {
     fields: Vec<bool>,
     /// How many of them have no result yet.
     unfinished: usize,
+    table: Option<Table>,
+    tables: u32,
+    tracked: bool,
 }
 
 impl<'a> Walk<'a> {
@@ -186,6 +217,9 @@ impl<'a> Walk<'a> {
             last_home: 0,
             fields: Vec::new(),
             unfinished: 0,
+            table: None,
+            tables: 0,
+            tracked: false,
         }
     }
 
@@ -210,6 +244,32 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
+    /// Counts what a tag says about tables. Says whether a table begins.
+    fn in_table(&mut self, tag: &Tag) -> bool {
+        match (tag.name, &mut self.table) {
+            ("tbl", None) => {
+                self.tables = self.tables.saturating_add(1);
+                let at = InTable { number: self.tables, row: 0, column: 0 };
+                self.table = Some(Table { at, next: 1, depth: 1 });
+            }
+            ("tbl", Some(table)) => table.depth += 1,
+            ("tr", Some(table)) if table.depth == 1 => {
+                table.at.row = table.at.row.saturating_add(1);
+                table.next = 1;
+            }
+            ("tc", Some(table)) if table.depth == 1 => {
+                table.at.column = table.next;
+                table.next = table.next.saturating_add(1);
+            }
+            ("gridSpan", Some(table)) if table.depth == 1 => {
+                let wide: u32 = tag.get("val").and_then(|wide| wide.parse().ok()).unwrap_or(1);
+                table.next = table.at.column.saturating_add(wide.max(1));
+            }
+            _ => {}
+        }
+        tag.name == "tbl"
+    }
+
     fn new_home(&mut self) {
         self.last_home += 1;
         self.homes.push(self.last_home);
@@ -224,12 +284,24 @@ impl<'a> Walk<'a> {
             Some(Open::Run) => drop(self.runs.pop()),
             Some(Open::Barrier | Open::Mixed(_)) => drop(self.barriers.pop()),
             Some(Open::Home) => drop(self.homes.pop()),
+            Some(Open::Table) => {
+                if let Some(table) = &mut self.table {
+                    table.depth -= 1;
+                }
+                self.table = self.table.take().filter(|table| table.depth > 0);
+            }
             Some(Open::Plain) | None => {}
         }
     }
 }
 
-fn story(file: &File, part: String, area: Area, levels: &Levels) -> Result<Story, Refusal> {
+fn story(
+    file: &File,
+    part: String,
+    area: Area,
+    levels: &Levels,
+    tracked: &mut bool,
+) -> Result<Story, Refusal> {
     let text = file.package.text(&part)?;
     let mut reader = Reader::new(&part, &text)?;
     let mut walk = Walk::new(file.package.room);
@@ -280,6 +352,7 @@ fn story(file: &File, part: String, area: Area, levels: &Levels) -> Result<Story
         return Err(reader.broken("a field has no end"));
     }
     drop(reader);
+    *tracked |= walk.tracked;
     Ok(Story { part, text, paragraphs: walk.paragraphs, prefix, last_id })
 }
 
@@ -294,6 +367,10 @@ fn word_tag(
 ) -> Result<Option<Open>, Refusal> {
     let in_run = matches!(walk.open.last(), Some(Open::Run));
     let at = tag.at.clone();
+    if walk.in_table(tag) {
+        return Ok(Some(Open::Table));
+    }
+    walk.tracked |= matches!(tag.name, "ins" | "del" | "moveFrom" | "moveTo");
     let barrier = match tag.name {
         "p" => {
             let number = u32::try_from(walk.paragraphs.len() + 1).unwrap_or(u32::MAX);
@@ -303,6 +380,7 @@ fn word_tag(
                 place: Place::Paragraph { area, number },
                 segments: Vec::new(),
                 level: None,
+                table: walk.table.as_ref().map(|table| table.at),
             });
             walk.new_home();
             return Ok(Some(Open::Paragraph));

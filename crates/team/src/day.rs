@@ -150,6 +150,7 @@ impl<S: Store> Team<S> {
         let may_ask = |key: &&Key| index.entry(key).is_none_or(|entry| self.sees(who, &index, entry));
         let questions = questions.filter(may_ask).filter_map(|key| index.asks_people(key, now));
         let mut questions: Vec<_> = questions.collect();
+        questions.extend(index.nobody_took(now).into_iter().filter(|line| may_ask(&&line.key)));
         let mut aside = Vec::new();
         let mut put = |key: &Key, version: Version, title: &str| {
             let kept = seen.aside.get(&kept_as(&index, key));

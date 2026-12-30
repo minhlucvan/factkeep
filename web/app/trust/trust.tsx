@@ -46,7 +46,6 @@ function Mandates() {
   return (
     <Page look={LOOKS.mandates} title="Mandates" tools={<><Star key="mandates" place="mandates" none="There is no mandate yet. This page can be kept at hand as soon as there is one." /><MandatesMenu all={mandates} /></>}>
       <div className="tiptap">
-        <p className="soft">What agents may do without asking. Each one is a page, and can hold smaller ones.</p>
         <div className="news trust">
           {suggested.length > 0 && (
             <Part name="Waits for you">

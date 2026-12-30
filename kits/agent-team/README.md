@@ -88,7 +88,7 @@ What an agent makes is a proposal until a person approves it, with `factkeep app
 ./loop.sh claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 ```
 
-The program must end its task with `factkeep push --done`, as `TASK.md` says. If it ends without that, the loop gives the task back with the reason. A task that was claimed three times without a result waits for a person.
+The program must end its task with `factkeep push --done`, as `TASK.md` says. If a person handed over a page, it may ask up to five questions first and end with `factkeep ask`. The task comes back to the loop with the answers. If it ends without any of that, the loop gives the task back with the reason. A task that was claimed three times without a result waits for a person.
 
 **Your server.** For more than one computer you need a [server](../../docs/server.md). On each of them, log in once with the key of an agent and start the loop. Leave `FACTKEEP_AGENT` out: the key says who works.
 

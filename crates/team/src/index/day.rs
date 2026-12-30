@@ -3,13 +3,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    CommitId, Dependency, FactId, Folder, Key, State, Steps, Version, is_type, place_of_views,
+    Asks, CommitId, Dependency, FactId, Folder, Key, State, Steps, Version, is_type, place_of_views,
 };
 use factkeep_core::{is_asked_for, is_stuck};
 
 use super::{Draft, Entry, Index, Page};
 use crate::members::is_an_agent;
 use crate::shapes::{NeedsYes, News, SeenBy, Wants};
+
+impl Page {
+    /// Whether it went to the trash, or should go there. One that should come back does not go again.
+    fn leaves(&self) -> bool {
+        match self.asks {
+            Some(asks) => asks == Asks::Trash,
+            None => self.trashed,
+        }
+    }
+}
 
 impl Index {
     /// The kinds that say something beside their pages.
@@ -34,6 +44,7 @@ impl Index {
                 }
             }
         }
+        all.extend(self.plans_that_wait().map(|one| (one.what.key.clone(), one)));
         for (_, key) in &self.drafts_by_age {
             if all.contains_key(key) {
                 continue;
@@ -58,11 +69,16 @@ impl Index {
             gave.filter_map(|gave| self.result(task, entry, &gave)).next()
         };
         let tasks = self.promised.get(key).into_iter().flatten();
-        tasks.filter_map(result).next().or_else(|| self.undecided_of(key))
+        let plan = || self.plans.get(key).and_then(|job| self.plan_that_waits(job));
+        tasks.filter_map(result).next().or_else(plan).or_else(|| self.undecided_of(key))
     }
 
     /// A proposal that something waits for, and that nobody decided on.
     fn undecided_of(&self, key: &Key) -> Option<NeedsYes> {
+        // Its job asks for the yes, or it is over. Whether a plan may go to the trash is asked here.
+        if self.plans.contains_key(key) && self.asks(key).is_none() {
+            return None;
+        }
         let draft = self.drafts.get(key)?;
         let kind = self.wants(key, draft)?;
         if self.is_decided(key, draft).unwrap_or(false) {
@@ -79,9 +95,12 @@ impl Index {
             task: self.maker(key, draft.version).cloned(),
             place: None,
             folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
-            trashed: self.is_trashed(key),
+            trashed: self.pages.get(key).is_some_and(Page::leaves),
+            asks: self.asks(key),
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         })
     }
 
@@ -110,6 +129,7 @@ impl Index {
         let at = (one.what.version, self.decided.get(key).map(|decision| decision.version));
         one.kind == Wants::Page
             && !one.trashed
+            && one.asks.is_none()
             && one.by.as_deref() == Some(name)
             && self.own.get(key).is_some_and(|(of, by, own)| *own && (*of, Some(*by)) == at)
     }
@@ -139,9 +159,12 @@ impl Index {
                 .find(|draft| draft.key == gave.key && !draft.stays)
                 .map(|draft| draft.place.clone()),
             folder: None,
-            trashed: page.is_some_and(|page| page.trashed),
+            trashed: page.is_some_and(Page::leaves),
+            asks: page.and_then(|page| page.asks),
             why: None,
             checks: Vec::new(),
+            steps: None,
+            questions: None,
         })
     }
 
@@ -160,6 +183,11 @@ impl Index {
         self.pages.get(key).is_some_and(|page| page.trashed)
     }
 
+    /// What someone wants for a page and only a person decides.
+    pub fn asks(&self, key: &Key) -> Option<Asks> {
+        self.pages.get(key)?.asks
+    }
+
     /// The page whose steps lie at this key.
     fn page_of_steps(&self, key: &Key) -> Option<&Page> {
         let id = Steps::page(key)?;
@@ -169,7 +197,8 @@ impl Index {
     fn wants(&self, key: &Key, draft: &Draft) -> Option<Wants> {
         // Also if the folder brought it: its keeper can be an agent, which says itself what the file holds.
         let was_approved = || self.decided.get(key).is_some_and(|decision| decision.approves);
-        if self.is_trashed(key) && !was_approved() {
+        let asks = self.asks(key).is_some();
+        if self.is_trashed(key) && !was_approved() && !asks {
             // It can go without a yes, because nobody gave it one.
             None
         } else if Folder::is_place(key) {
@@ -184,7 +213,7 @@ impl Index {
             Some(Wants::Agent)
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
-        } else if was_approved() {
+        } else if was_approved() || asks {
             Some(Wants::Page)
         } else {
             let page = self.pages.get(key).filter(|_| is_asked_for(key))?;
@@ -298,6 +327,7 @@ impl Index {
                     by: page.by.clone(),
                     at: page.at,
                     trashed: page.trashed,
+                    asks: page.asks,
                 }),
             }
         }

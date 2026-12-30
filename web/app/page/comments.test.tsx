@@ -36,7 +36,7 @@ test("a thread has who said what, the oldest first, and a place to reply", () =>
   expect(wordsOf(html)).toMatch(/Ana .*how many grams\?.* stock .*310 grams\..*From The count/);
   expect(html).toContain('<b class="men">@stock</b>');
   expect(html).toContain('aria-label="Reply"');
-  expect(html).toContain('placeholder="Add a comment. @ asks a person or an agent"');
+  expect(html).toContain('placeholder="Add a comment"');
   expect(html).toContain('id="sys/tasks/1"');
 });
 

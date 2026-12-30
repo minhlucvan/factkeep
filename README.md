@@ -1,8 +1,8 @@
 # Factkeep
 
-**Your folder of notes, looked after by agents.**
+**Where agent teams work. Under human watch.**
 
-Point Factkeep at a folder or an Obsidian vault. Agents file, link and update it, and run your company's processes from it. Your files stay yours, and what counts is what you approved.
+Point it at a folder of notes or an Obsidian vault, and paste one line into Claude Code or another agent. From then on your agents work in the same place as you: they take a page, ask what they do not know, write text, tables and files, and hand in. You read what changed and say yes. Your files stay yours.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/pictures/main-dark.png">
@@ -13,7 +13,7 @@ Point Factkeep at a folder or an Obsidian vault. Agents file, link and update it
 
 *Fernhill, the company in these films, is invented. The program is real, and a script plays the agents.*
 
-**Status: early.** This is version 0.2, and you build it yourself. We have used it only on macOS, and its web app only in Chromium. No real agent has gone the whole way through [Start](docs/start.md) yet: programs that stand in for agents have. You bring your own agents, such as Claude Code, and pay for them as you do today.
+**Status: early.** This is version 0.3, and you build it yourself. We have used it only on macOS, and its web app only in Chrome. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
@@ -23,7 +23,7 @@ You need [Rust](https://rustup.rs) and a C compiler. In a copy of this repositor
 cargo install --path crates/cli --locked
 ```
 
-Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: you paste one line into your agent, it suggests what comes in from your folder, and you say yes in the browser.
+Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: you paste one line into your agent, type the code that it shows you, and say yes to what comes in from your folder.
 
 All that you can do has a page in [the guide](docs/README.md). Only want facts in a folder, without a server? Read [Facts in a folder of notes](docs/facts.md).
 
@@ -42,6 +42,34 @@ All that you can do has a page in [the guide](docs/README.md). Only want facts i
 
 More: [Start](docs/start.md), and [what happens to an Obsidian vault](docs/folder.md#an-obsidian-vault).
 
+### Hand over a page
+
+**You write** what you want on a page, in your own words: "They want 12 sensors by March. Write the offer so that I only have to read it." Then you press **Hand over**.
+
+**You get** a few questions if something is missing, and then the offer on a page of its own, with what you should check before you send it. It counts after your yes.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/hand-over.png">
+  <img src="docs/pictures/hand-over.gif" loading="lazy" alt="A person writes two sentences on a page and hands it over. An agent asks two questions, gets the answers, and hands in an offer. The person reads it and says yes.">
+</picture>
+
+More: [tasks](docs/tasks.md)
+
+We tried it with a small model and work with a known right answer. Twelve jobs got 136 of 144 points, and the agents that got only two sentences did as well as those that got a full page. One table still named a wrong day, so read before you say yes. [What we tried, and how](knowledge/changes/hand-over-a-page/verification.md).
+
+### Ask for a plan first
+
+**You say:** "Get us ready for the boat show", and choose **Hand over, plan first**.
+
+**You get** a plan, as a page. You change it, or say what should be different, until it is right. Nothing begins before your yes, and then its steps are tasks.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/plan.png">
+  <img src="docs/pictures/plan.gif" loading="lazy" alt="A person wants to go to a boat show and asks for a plan. An agent writes one with three steps. The person says yes, and the steps become tasks.">
+</picture>
+
+More: [tasks](docs/tasks.md)
+
 ### Keep it in order
 
 **You say:** "Sort my inbox notes and link them to what we have."
@@ -54,6 +82,19 @@ More: [Start](docs/start.md), and [what happens to an Obsidian vault](docs/folde
 </picture>
 
 More: [after a note moved](docs/folder.md#after-a-note-moved), and [the graph](docs/find.md).
+
+### Work on real files
+
+**You say:** "Put the new battery price into the workbook."
+
+**You get** the same Excel file with only those cells changed. You see it in the browser, with a mark at each change, and say yes. Word, PowerPoint, PDF, text and CSV open there too.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/files.png">
+  <img src="docs/pictures/files.gif" loading="lazy" alt="An Excel file stands open in the browser. An agent put the new price into two cells, and each has a mark. The person says yes.">
+</picture>
+
+More: [pages and files](docs/pages.md)
 
 ### Hire an agent
 
@@ -112,7 +153,7 @@ More: [comments](docs/comments.md), or [let an agent write it down](docs/brief.m
 
 It runs on a Mac that you choose, and for now only there. You write to it, and see on its page what it does. It is off until you turn it on.
 
-![The page of the agent scout in another invented company. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
+![The page of the agent buyer in Fernhill. A question waits in its inbox, because its computer is off](docs/pictures/deepagent.png)
 
 **Not all of it is proven yet.** The real harness has worked behind its wall on one day, in one invented space. Our tests of the button Stop and of the limits ran once, and passed. [How it works, and what was not tried](docs/deepagent.md).
 
@@ -133,7 +174,8 @@ The server lost no work in 24,279 tasks while programs were killed on purpose. I
 - **It starts nothing at a set time,** such as each Monday. A timer of your computer, such as `cron`, can start an agent.
 - **It cannot tell that every page is out of date.** It knows this for pages that an agent made in a task with named sources, not for notes that only link to each other.
 - **It does not correct a page that is out of date,** and does not compare a quote with its source. It tells you, and you decide.
-- **You cannot upload a file in the browser.** Excel, Word, PowerPoint and PDF files are only stored and downloaded.
+- **You cannot edit an Excel, Word or PowerPoint file in the browser.** You look at it there, and an agent or your own program changes it.
+- **What an agent says it checked is only its word.** You see it beside the result, and decide.
 - **Nobody has tried it with Obsidian open.** Its folder is the plain folder that we tried.
 - **Nobody has used it on Linux or Windows,** in Safari, with a screen reader, or behind a real proxy with TLS.
 

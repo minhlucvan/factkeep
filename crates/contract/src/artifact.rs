@@ -27,6 +27,20 @@ pub struct Artifact {
     /// brings all back.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// What someone who may not decide it wants for the page, until a person answers. Only a server writes this, and the
+    /// page stays as it is meanwhile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<Asks>,
+}
+
+/// What someone wants for a page and only a person decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Asks {
+    /// The page has the yes of a person and should go to the trash. It is not there yet.
+    Trash,
+    /// A person put the page into the trash, and it should come back. It is still there.
+    Back,
 }
 
 /// What an artifact holds.
@@ -229,6 +243,13 @@ impl Artifact {
             && matches!(Self::read(fact), Some(Ok(Self { trashed: true, .. })))
     }
 
+    /// What someone wants for the page that this fact holds, if a person has yet to answer.
+    pub fn asks(fact: &Fact) -> Option<Asks> {
+        // Most ask nothing, and reading each of them as a whole would take long.
+        fact.value[ARTIFACT]["asks"].as_str()?;
+        Self::read(fact)?.ok()?.asks
+    }
+
     /// The value to store.
     pub fn to_value(&self) -> Value {
         wrap(self, ARTIFACT)
@@ -425,6 +446,7 @@ mod tests {
                 cites: cites.clone(),
                 from_file: from.clone(),
                 trashed: from.is_some(),
+                asks: from.as_ref().map(|_| Asks::Back),
             };
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();

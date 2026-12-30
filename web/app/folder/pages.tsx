@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 
 import type { Column, Held, RowGroup, RowOf } from "../../client/shapes.ts";
 import { idOf } from "../../client/which.ts";
@@ -10,12 +10,14 @@ import { Sign } from "../../design/signs.tsx";
 import { Table, type TableColumn } from "../../design/table.tsx";
 import { Cover, Tile } from "../../design/tile.tsx";
 import { lookOf, toneOf } from "../looks.ts";
+import { STANDS, standsOf, waitsWords } from "../tasks/index.tsx";
 import { useTelling } from "../using.tsx";
-import { ago, many, nameOf, placeName, whyOf } from "../words.ts";
+import { ago, askedIn, many, nameOf, placeName, whyOf } from "../words.ts";
 import { calledIn, columnOf, held, isChoice, KIND, monthOf, partOf, said, tickWords, isTicked, type Rows } from "./asked.ts";
 import { useWayToRow } from "./beside.ts";
 import { Cell, Value, Values, type Put } from "./cell.tsx";
 import type { Shown } from "./rows.ts";
+import { WorkContext, type WorkIn } from "./work-in.ts";
 
 type Own = {
   /** What people call the folder, and where it is. */
@@ -112,11 +114,20 @@ const deeper = (place: string, key: string): string =>
     .map((one) => placeName(one))
     .join(" / ");
 
+/** How far the work is whose page this is. */
+function StateOfWork({ page }: { page: string }) {
+  const line = useContext(WorkContext)[page];
+  if (!line) return null;
+  const { words, tone } = STANDS[standsOf(line)];
+  return <Label tone={tone}>{waitsWords(line, askedIn(line) !== undefined) ?? words}</Label>;
+}
+
 /** Where a page lies, if it is deeper down, and who approved it. */
 function Beside({ place, row: { key, checked } }: { place: string; row: RowOf }) {
   const path = deeper(place, key);
   return (
     <>
+      <StateOfWork page={key} />
       {path && (
         <span className="soft">
           in <bdi>{path}</bdi>
@@ -146,6 +157,7 @@ export function InShort({ place, row: { key, checked } }: { place: string; row: 
   const says = checked && (checked.look ? `Changed since ${who} said yes${checked.no_yes ? ", and the newest version has no yes" : ""}` : `Yes from ${who}, ${ago(Date.parse(checked.at), Date.now())}`);
   return (
     <>
+      <StateOfWork page={key} />
       {path && <span className="soft deeper" title={`in ${path}`}>{`in ${path}`}</span>}
       {says && (
         <span className={checked.look ? "yes-of moved" : "yes-of"} role="img" aria-label={says} title={says}>
@@ -156,10 +168,11 @@ export function InShort({ place, row: { key, checked } }: { place: string; row: 
   );
 }
 
-const hasBeside = (place: string, { key, checked }: RowOf): boolean => !!checked || deeper(place, key) !== "";
+const hasBeside = (place: string, { key, checked }: RowOf, work: WorkIn): boolean => !!checked || work[key] !== undefined || deeper(place, key) !== "";
 
 function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }: Own & { group: RowGroup }) {
   const wayTo = useWayToRow();
+  const work = useContext(WorkContext);
   const columnAt = (id: string) => columns.find((one) => one.id === id);
   return (
     <Table
@@ -174,7 +187,7 @@ function AsTable({ title, place, rows, group, columns, onPut, onEdit, heading }:
         id: idOf(row),
         look: lookAt(row),
         name: <bdi>{row.title}</bdi>,
-        ...(hasBeside(place, row) && { says: <InShort place={place} row={row} /> }),
+        ...(hasBeside(place, row, work) && { says: <InShort place={place} row={row} /> }),
         href: wayTo(row).href,
         cells: Object.fromEntries(columns.map((column) => [column.id, <Cell key={column.id} row={row} column={column} writes={rows.writes} onPut={onPut} onEdit={onEdit} />])),
       }))}
@@ -258,6 +271,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
 type CardOwn = Own & { row: RowOf; isPicture?: boolean; takesKeyboard?: boolean; onTaken?: () => void; onDrag?: (event: DragEvent) => void; onDragEnd?: () => void; children?: ReactNode };
 
 function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, onDragEnd, children, ...own }: CardOwn) {
+  const work = useContext(WorkContext);
   const wayTo = useWayToRow();
   const go = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -280,7 +294,7 @@ function Card({ row, isPicture = false, takesKeyboard = false, onTaken, onDrag, 
           <Values all={values.map(({ column, held: value }) => ({ value, kind: column.kind, name: nameBefore(column) }))} />
         </div>
       )}
-      {hasBeside(own.place, row) && (
+      {hasBeside(own.place, row, work) && (
         <div className="folder-beside">
           <Beside place={own.place} row={row} />
         </div>

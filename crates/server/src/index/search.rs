@@ -84,6 +84,12 @@ impl Index {
 
     /// The question to the word search of SQLite, and whether it has every word with a part of what is asked.
     fn question(&self, asked: &Asked) -> rusqlite::Result<(String, bool)> {
+        let (questions, complete) = self.questions(asked)?;
+        Ok((questions.join(" AND "), complete))
+    }
+
+    /// The same for each word alone.
+    pub(crate) fn questions(&self, asked: &Asked) -> rusqlite::Result<(Vec<String>, bool)> {
         let (mut questions, mut complete) = (Vec::with_capacity(asked.words.len()), true);
         for word in &asked.words {
             let (parts, is_all) = parts(&self.connection, word)?;
@@ -91,7 +97,7 @@ impl Index {
             let parts = parts.iter().map(|part| format!(" OR \"{part}\""));
             questions.push(format!("({}{})", word.question(), parts.collect::<String>()));
         }
-        Ok((questions.join(" AND "), complete))
+        Ok((questions, complete))
     }
 }
 

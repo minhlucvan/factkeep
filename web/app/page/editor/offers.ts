@@ -15,6 +15,8 @@ export type Beyond = {
   onPage?: (() => void) | undefined;
   /** Opens a line for a new property. */
   onProperty?: (() => void) | undefined;
+  /** Lets the person choose files: for the end of the page, or for where they write. */
+  onFile?: ((isAtEnd: boolean) => void) | undefined;
   onTab: () => void;
   /** Says what was done, with the way back. */
   onAdded: (undo: () => void) => void;
@@ -28,9 +30,10 @@ const HERE: readonly Offer[] = [
 ];
 
 /** All that "/" and "Add to this page" offer: what stands by itself first, and then the blocks. */
-export const offersFor = ({ onPage, onProperty }: Pick<Beyond, "onPage" | "onProperty">): readonly Offer[] => [
+export const offersFor = ({ onPage, onProperty, onFile }: Pick<Beyond, "onPage" | "onProperty" | "onFile">): readonly Offer[] => [
   ...HERE,
   { id: "link", sign: "link", name: "A link to a page", says: "Or type @ or [[ and its name", also: "mention page" },
+  ...(onFile ? [{ id: "file", sign: "out" as const, name: "File", says: "From your computer", also: "upload pdf excel word picture image attachment" }] : []),
   ...(onPage ? [{ id: "page", sign: "plus" as const, name: "A new page inside" }] : []),
   ...(onProperty ? [{ id: "property", sign: "number" as const, name: "A property", also: "field value" }] : []),
   { id: "tab", sign: "window", name: "A tab", says: "A text of its own on this page" },
@@ -46,7 +49,7 @@ export const listsOf = (kinds: KindList["kinds"] = []): readonly Offer[] => [
 const NAMES: Record<Shows, string> = { table: "All pages", tasks: "Tasks", pages: "Pages" };
 
 /** Does what a person chose from these. `asked` are the words that stood there for it, such as `/tasks`. */
-export function add(editor: Editor, one: Offer, asked: { from: number; to: number }, { onPage, onProperty, onTab, onAdded }: Beyond): void {
+export function add(editor: Editor, one: Offer, asked: { from: number; to: number }, { onPage, onProperty, onFile, onTab, onAdded }: Beyond): void {
   const { state, view } = editor;
   const [act, show, kind = null] = one.id.split(" ");
   if (act === "put") {
@@ -68,7 +71,7 @@ export function add(editor: Editor, one: Offer, asked: { from: number; to: numbe
     const tr = state.tr.replaceWith(asked.from, asked.to, $from.depth ? sign : state.schema.nodes["paragraph"]!.create(null, sign));
     return void view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(asked.to)), -1)).scrollIntoView());
   }
-  const other = { page: onPage, property: onProperty, tab: onTab }[act ?? ""];
+  const other = { file: onFile && (() => onFile(asked.from === asked.to)), page: onPage, property: onProperty, tab: onTab }[act ?? ""];
   if (!other) return void insert(one.id as BlockName, asked)(state, view.dispatch);
   if (asked.to > asked.from) view.dispatch(state.tr.delete(asked.from, asked.to));
   other();

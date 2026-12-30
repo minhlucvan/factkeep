@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Accepted, AcceptedWay, Called, LeftOver, MandateChange, MandateCheck, MandateInWords, MandateList, MandateStory, MandateWord, PageAt, Tried, Undone } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -14,7 +14,7 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { acceptedBy, calledOf, leftBy, MANDATES, mandateOf, TODAY, triedOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayWords, daysAgo, isMandate, large, lastPart, mandateAddress, mandateAt, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
-import { Part } from "./part.tsx";
+import { Part, Way } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
 import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
 import { limitsOf, originOf, pluginName } from "./terms.ts";
@@ -69,15 +69,6 @@ const useDecides = (): boolean => {
   const { role } = useSpace().me;
   return role === "approve" || role === "manage";
 };
-
-function Way({ to, isQuiet = false, children }: { to: string; isQuiet?: boolean; children: ReactNode }) {
-  const { href, onOpen } = useGoing().link(to);
-  return (
-    <a href={href} className={isQuiet ? "men" : undefined} onClick={onOpen}>
-      {children}
-    </a>
-  );
-}
 
 /** The exact version. What stands there today can be another one. */
 const exactly = ({ key, version }: PageAt): string => `/w/${key}?v=${version}`;

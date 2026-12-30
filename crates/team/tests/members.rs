@@ -220,7 +220,8 @@ fn a_task_from_before_waits_for_a_person<S: Store>(world: World<S>) {
     assert_eq!(today.questions.iter().map(|line| &line.key).collect::<Vec<_>>(), [&task]);
     // Words give it no other place, and the refusal says what does.
     let version = world.get(task.as_str()).unwrap().version;
-    let answer = |drop| Answer { task: task.clone(), saw: version, text: "Go on".into(), drop };
+    let answer =
+        |drop| Answer { task: task.clone(), saw: version, text: "Go on".into(), drop, answers: Vec::new() };
     let refused = block_on(world.team.answer(&ana(), &answer(false))).unwrap_err().to_string();
     assert!(refused.contains("may only read"), "{refused}");
     assert_eq!(code(world.claim_named(&reader, &task)), "only_sees");

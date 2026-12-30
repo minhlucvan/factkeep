@@ -8,6 +8,7 @@
   { "id": "settings", "name": "Settings", "keys": ["mod+,"], "sign": "settings", "also": "look colours dark light account computers sign out", "where": "everywhere" },
   { "id": "plugins", "name": "Connect a plugin", "sign": "plug", "also": "tools", "where": "everywhere", "from": "work", "careful": true },
   { "id": "graph", "name": "Open the graph", "sign": "graph", "also": "map", "where": "everywhere" },
+  { "id": "give", "name": "Hand over", "keys": ["mod+Enter"], "where": "everywhere", "from": "work", "careful": true, "call": "task_give" },
   { "id": "yes", "name": "Yes", "keys": ["y"], "where": "today", "from": "approve", "careful": true, "call": "page_decide" },
   { "id": "different", "name": "No, and say what should be different", "keys": ["n", "b"], "where": "today", "from": "approve", "careful": true, "call": "page_decide" },
   { "id": "later", "name": "Later", "keys": ["l"], "where": "today", "call": "today_later" },

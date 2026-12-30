@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { ChangedKind, KindList, KindShown, PutSetBack, TookSet } from "../../client/shapes.ts";
-import { Button } from "../../design/button.tsx";
+import { Button, SignButton } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tabs } from "../../design/tabs.tsx";
@@ -25,12 +25,25 @@ export function KindsPage() {
   const { value, why } = useAnswer<KindList>(KINDS);
   const [at, setAt] = useState<"map" | "list">("map");
   const act = useAct();
+  const heading = (
+    <div className="kind-top">
+      <h1>Kinds</h1>
+      {value?.writes && <Making />}
+    </div>
+  );
   return (
-    <Page look={lookOf("types", null)} title="Kinds" isWide tools={<Star key="types" place="types" none="There is no kind of your own yet. This page can be kept at hand as soon as there is one." />}>
-      <div className="kind-top">
-        <p className="soft">What your business is made of, and how it hangs together.</p>
-        {value?.writes && <Making sets={value.sets} />}
-      </div>
+    <Page
+      look={lookOf("types", null)}
+      title="Kinds"
+      heading={heading}
+      isWide
+      tools={
+        <>
+          <Star key="types" place="types" none="There is no kind of your own yet. This page can be kept at hand as soon as there is one." />
+          {value?.writes && value.sets.length > 0 && <Sets sets={value.sets} />}
+        </>
+      }
+    >
       {value ? (
         <>
           <Tabs
@@ -49,7 +62,6 @@ export function KindsPage() {
               </div>
               <p className="soft kl">
                 <i /> leads to <i className="da" /> makes a task
-                <span>{value.writes ? "Drag a card to move it. A click opens its page." : "A click opens its page."}</span>
               </p>
             </>
           ) : (
@@ -89,10 +101,28 @@ function List({ kinds }: { kinds: readonly KindShown[] }) {
   );
 }
 
-/** Two ways to begin: a set that others use too, or an empty kind. */
-function Making({ sets }: { sets: KindList["sets"] }) {
+/** Begins an empty kind. */
+function Making() {
   const act = useAct();
   const { go } = useGoing();
+  const make = async () => {
+    const done = await act<ChangedKind>("/v1/do/kind.make", {}, [placesIn("types")]);
+    if (!done?.kind) return;
+    // Its name is the first thing that it needs.
+    willBegin(done.kind.key);
+    go(folderAddress(done.kind.key));
+  };
+  return (
+    <Button kind="main" onClick={() => void make()}>
+      <Sign name="plus" />
+      New kind
+    </Button>
+  );
+}
+
+/** The sets that others use too. A space takes one at its beginning, and seldom later, so they lie in the menu of the page. */
+function Sets({ sets }: { sets: KindList["sets"] }) {
+  const act = useAct();
   const { say, tell } = useTelling();
   const touches = [placesIn("types")];
   const back = async (made: string[]) => {
@@ -105,32 +135,11 @@ function Making({ sets }: { sets: KindList["sets"] }) {
     if (!done.made.length) return tell("All kinds of this set are here already.");
     say({ says: `${name}: ${many(done.made.length, "kind")}. Change them as you like.`, undo: () => void back(done.made) });
   };
-  const make = async () => {
-    const done = await act<ChangedKind>("/v1/do/kind.make", {}, touches);
-    if (!done) return;
-    // Its name is the first thing that it needs.
-    if (!done.kind) return;
-    willBegin(done.kind.key);
-    go(folderAddress(done.kind.key));
-  };
   return (
-    <>
-      {sets.length > 0 && (
-        <Menu
-          trigger={
-            <Button>
-              <Sign name="gallery" />
-              Ready-made
-            </Button>
-          }
-          groups={[{ name: "Kinds for", items: sets.map(({ name, icon, kinds }) => ({ id: name, name, says: kinds.join(", "), ...(isSign(icon) && { sign: icon }) })) }]}
-          onChoose={(name) => void take(name)}
-        />
-      )}
-      <Button kind="main" onClick={() => void make()}>
-        <Sign name="plus" />
-        New kind
-      </Button>
-    </>
+    <Menu
+      trigger={<SignButton sign="more" name="More" />}
+      groups={[{ name: "Take a set of kinds", items: sets.map(({ name, icon, kinds }) => ({ id: name, name, says: kinds.join(", "), ...(isSign(icon) && { sign: icon }) })) }]}
+      onChoose={(name) => void take(name)}
+    />
   );
 }

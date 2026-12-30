@@ -239,7 +239,7 @@ What whoever runs the server has to know about it:
 - **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened. The addresses of 0.1 lead to the same pages.
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
 - **Links between pages.** `[[Black tea]]`, `[[Black tea|words]]`, `[[Black tea#Brew]]` and a Markdown link such as `[x](../teas/black.md)` open that page of the same space. The name is that of the file or the page, else its title. Of several pages with one name, the nearest is meant.
-- **Everything that an agent wrote is shown as text,** and the pages load nothing from elsewhere. Times are those of the computer that looks.
+- **Nothing that somebody wrote or put in can run in the app.** A page in HTML and a PDF stand in a closed frame. No script in them runs, and they load nothing from elsewhere. Times are those of the computer that looks.
 - **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
 - **If someone refuses a tip,** the results of the tasks that used it are in doubt. `factkeep inbox` lists them to a person. Say that a version still holds, or refuse it.
 
@@ -247,7 +247,7 @@ What whoever runs the server has to know about it:
 
 A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
-- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add one with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
+- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add one with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/today`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
@@ -306,6 +306,8 @@ If a newer version changes how the folder is kept, the older program refuses it.
 
 **From 0.1 to 0.2 there is no way back without that copy.** The file `keys.db` has format 10 in 0.1 and format 11 in 0.2, and 0.2 changes it as soon as it opens the folder. After that, 0.1 stops with "the file with the keys is from another program or a newer Factkeep: update Factkeep, or restore a backup".
 
+**After the update to 0.3 the server builds its index anew, once.** It does so by itself, from what is stored. A large space takes longer to open that first time.
+
 **Update every program before a folder lets Office files in.** A rule that was handed in with [`--office`](folder.md#excel-word-and-powerpoint-files) is refused by a server or a program from before 0.3. Such a program then does nothing in that folder, and says that it must be updated.
 
 ## The log
@@ -336,7 +338,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `GET /healthz` | Says that the server runs. It needs no key |
 | `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it. A later version can replace them, so do not build on them |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
-| `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
+| `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, when your key ends, and the most bytes that one file may have (`largest_file`) |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
 | `POST /v1/members` | Everyone with a good key here: `name`, `role`, and for an agent how it `stands` |
 | `POST /v1/members/role` | Says what a person may do from now on: `name` and `role`. It needs `manage` and your own key. All their computers and agents follow at once. The place of an agent stands in its handbook instead |
@@ -477,7 +479,7 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 
 - **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. So do proposed pages that all agents work by, with the kind `rule`: in the handbook, in the policies, and each one named `how-we-work`, unless a folder outside brought them. **Any other proposal waits for nobody** and stands under `news`.
 - **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line. `pages` says how many it brought or changed since this person looked, also those that they opened or approved meanwhile, and `changed` how many of them were here before. In the journal, `folder` names the folder if all pages of an entry came from it. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
-- **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, it waits for a yes. Pages in the trash are in no list and no search, and whoever names one can still read it.
+- **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, only a person who may approve moves it there at once. For an agent, and for a person who may not approve, it stays where it is, and one line under `yes` has `asks: "trash"`. `page.decide` with `approve` moves it, and with `refuse` it stays; a no needs no words. It is the same for `asks: "back"`, when an agent wants back what a person put there. `page.trash` and `page.restore` then say `waits: true`, and `place.trash` and `place.restore` name such pages under `waits`. Pages in the trash are in no list and no search, and whoever names one can still read it.
 - **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. How a collection is shown is an entry without pages, with words such as `changed how teas is shown`, and never stands under `news`. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
 ### The rule of a folder
@@ -500,6 +502,7 @@ The newest version of a page of text then has `round`, with `at`, when that was 
 
 What the server protects, and what it leaves to you, is in [Security](../SECURITY.md#what-the-server-protects).
 
+- **About 1 GB of memory** if people or agents put in many large files one after the other. We measured 1,083 MB after 16 files of 64 MB, once, on a Mac.
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
 - **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
 - **People do not wait for agents.** In each space 32 requests work at once. 8 of these places are only for people, 8 only for programs, and 16 for whoever comes. A person has 16 places with all agents and computers together, and 4 more alone. A person is whoever comes with their own key or a signed-in browser. A computer that logged in counts as a program.
