@@ -412,6 +412,16 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
     left: calc(50% - 60px);
   }
 }
+/* All views have to be in sight, so they get a line of their own before one of them is cut. */
+@container (max-width: 1100px) {
+  .graph-views {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .graph-find {
+    margin-inline-start: auto;
+  }
+}
 @container (max-width: 720px) {
   .graph-bar {
     padding: 8px 12px;
@@ -419,10 +429,6 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
   .graph-find {
     /* 130 in the design, which has no button for the list at the side. */
     flex: 1 1 90px;
-  }
-  .graph-views {
-    flex: 1 0 100%;
-    order: 3;
   }
   .graph-show {
     top: 8px;

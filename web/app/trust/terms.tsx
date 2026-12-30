@@ -5,13 +5,14 @@ import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Properties } from "../../design/properties.tsx";
 import { OneValue } from "../folder/index.tsx";
+import { pageAddress } from "../journal/index.tsx";
 import { MANDATES, mandateOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { useSpace, useTelling } from "../using.tsx";
 import { mandateName, many, nameOf, whyOf } from "../words.ts";
-import { Part } from "./part.tsx";
+import { Part, Way } from "./part.tsx";
 import { type Draft, draftOn, goOn } from "./draft.ts";
-import { changed, changeOf, columnOf, readTerm, termsOf } from "./terms.ts";
+import { changed, changeOf, columnOf, readTerm, termsOf, wasIn } from "./terms.ts";
 
 type Own = {
   one: Pick<MandateStory, "mandate" | "title" | "called">;
@@ -45,7 +46,7 @@ export function Terms({ one, version, blocks, was, writes: may, hidesWords = fal
   const isMoved = told !== undefined && told.isMoved && open > 0;
   // First they look at what is new. Nothing is written over a version that they did not see.
   const writes = may && !isMoved;
-  const before = new Map((was ? termsOf(was, one.called) : []).map((term) => [term.id, term.words]));
+  const before = new Map((was ? termsOf(was, one.called) : []).map((term) => [term.id, term]));
   const mine = new Map((says ? termsOf(changed(says, changes), one.called) : []).map((term) => [term.id, term]));
   const base = draft ?? { from: version, typed: {} };
   const box = draft?.words !== undefined && (!told?.isMoved || words !== undefined) ? draft.words : undefined;
@@ -69,9 +70,27 @@ export function Terms({ one, version, blocks, was, writes: may, hidesWords = fal
       {says && (
         <Properties
           all={termsOf(says, one.called).map((term) => {
-            const old = before.get(term.id);
+            const old = wasIn(term, before.get(term.id));
             const typed = changes[term.id] && mine.get(term.id);
             const now = typed && !isMoved ? typed : term;
+            const words = now.place ? <Way isQuiet to={pageAddress(now.place)}><bdi>{now.words}</bdi></Way> : <bdi>{now.words}</bdi>;
+            const drawn = (
+              <span>
+                {words}
+                {typed ? (
+                  <span className="soft">
+                    {isMoved && (
+                      <>
+                        . You typed <bdi>{typed.words}</bdi>
+                      </>
+                    )}
+                    , not saved
+                  </span>
+                ) : (
+                  old !== undefined && <span className="soft">{`, was ${old}`}</span>
+                )}
+              </span>
+            );
             return {
               id: term.id,
               name: term.name,
@@ -83,23 +102,8 @@ export function Terms({ one, version, blocks, was, writes: may, hidesWords = fal
                   column={columnOf(term)}
                   writes={writes}
                   {...(onBox && { onEdit: onBox })}
-                  drawn={
-                    <>
-                      <bdi>{now.words}</bdi>
-                      {typed ? (
-                        <span className="soft">
-                          {isMoved && (
-                            <>
-                              . You typed <bdi>{typed.words}</bdi>
-                            </>
-                          )}
-                          , not saved
-                        </span>
-                      ) : (
-                        old !== undefined && old !== term.words && <span className="soft">{`, was ${old}`}</span>
-                      )}
-                    </>
-                  }
+                  drawn={drawn}
+                  {...(now.place && { link: drawn })}
                   onPut={async (_, held) => {
                     const text = typeof held === "string" ? held : "";
                     // It throws what is wrong with it.

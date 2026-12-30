@@ -144,12 +144,15 @@ export function Above({ page, review, me, policy, covers, untrue, called, decide
   }
 }
 
+/** The same words as when this person asked for it. */
+export const STAYS = "A person approved this page, so it stays until one says yes in Today.";
+
 /** Someone wants the page in the trash, or back from there. The answer is about that alone, so nothing has to be compared. */
 function Leaving({ asks, page, note, decides, isReady, onYes, onRefuse }: { asks: Wants; onRefuse: () => void } & Pick<AsksOwn, "page" | "note" | "decides" | "isReady" | "onYes">) {
   const who = nameOf(page.by.agent ?? page.by.person ?? "someone");
   const isGoing = asks === "trash";
   return (
-    <Box label="It waits for a yes" title={<><b>{who}</b> wants to {isGoing ? "put this page into the trash" : "bring this page back from the trash"}.</>} at={page.at}>
+    <Box label="It waits for a yes" title={<><b>{who}</b> wants to {isGoing ? "put this page into the trash" : "bring this page back from the trash"}.</>} at={page.at} more={isGoing && page.approved && STAYS}>
       {decides &&
         (note || (
           <Acts>

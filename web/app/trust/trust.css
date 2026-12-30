@@ -136,3 +136,17 @@
   display: flex;
   justify-content: flex-end;
 }
+/* A place leads somewhere, so what changes it is a sign beside it, for whoever is at it. */
+.one-mandate .properties dd:has(> .change-it) {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+}
+.one-mandate .properties .change-it {
+  flex: none;
+}
+@media (hover: hover) {
+  .one-mandate .properties div:not(:hover, :focus-within) > dd > .change-it {
+    opacity: 0;
+  }
+}
