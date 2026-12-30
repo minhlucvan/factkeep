@@ -471,7 +471,7 @@ fn doing_tasks_by_hand() {
 /// What a page says about the work that it is, and what a claim says about the page.
 #[test]
 fn a_page_that_is_work() {
-    let page = json!({"id": "f1042-3-k9f2", "key": "handbook/letters", "version": 3});
+    let page = json!({"id": "F1042-K9F2A7QX3M", "key": "handbook/letters", "version": 3});
     let inside = json!([{"key": "handbook/letters/examples", "title": "Examples"}]);
     let follows =
         json!({"page": page, "title": "Letters", "approved": true, "works_by": 2, "inside": inside});

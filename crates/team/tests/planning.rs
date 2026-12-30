@@ -862,8 +862,7 @@ fn no_new_plan_takes_the_question_off<S: Store>(world: World<S>) {
     let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
     let page = shown.plan.as_ref().unwrap().page.key.clone();
     change(&world, &shown, "Please leave out the last step.");
-    let held = world.claim(&admin()).unwrap().held;
-    assert_eq!(held.task, shown.task);
+    let held = world.claim_named(&admin(), &shown.task).unwrap().held;
     throws(&world, &agent("checker"), &page, true);
     let hands_in = || {
         let ask = GivePlan {
