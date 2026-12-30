@@ -1,0 +1,635 @@
+{
+  "answer of view.guide": [
+    {
+      "how": "Write `view.toml` and try it.",
+      "looks": {
+        "number": "value, label",
+        "table": "rows, fields, most"
+      },
+      "kinds": {
+        "variety": [
+          "Stock (number, g)",
+          "Supplier (page, supplier)"
+        ]
+      },
+      "more": [
+        "zone"
+      ],
+      "examples": [
+        "view = 1\ntitle = \"What to order\"\n\n[read.low]\nkind = \"variety\"\nfields = [\"title\", \"Stock\"]\n\n[[show]]\nlook = \"table\"\nrows = \"low\"\n"
+      ]
+    }
+  ],
+  "POST /v1/ask/view_try": [
+    {
+      "file": "view = 1\ntitle = \"What to order\"\n\n[read.low]\nkind = \"variety\"\nfields = [\"title\", \"Stock\"]\n\n[[show]]\nlook = \"table\"\nrows = \"low\"\n"
+    },
+    {
+      "file": "view = 1\ntitle = \"What to order\"\n\n[read.low]\nkind = \"variety\"\nfields = [\"title\", \"Stock\"]\n\n[[show]]\nlook = \"table\"\nrows = \"low\"\n",
+      "view": "views/what-to-order",
+      "on": "notes/may",
+      "set": {
+        "below": 600
+      }
+    }
+  ],
+  "answer of view.try": [
+    {
+      "faults": [
+        "line 6: `Stok` is no property of Variety. Did you mean `Stock`?"
+      ]
+    },
+    {
+      "in_words": [
+        "One number, 14, to order.",
+        "A table of 14 rows."
+      ],
+      "shown": {
+        "title": "What to order",
+        "at": "2026-12-30T09:00:00Z",
+        "can_set": [
+          {
+            "name": "below",
+            "label": "Below",
+            "type": "number",
+            "unit": "g",
+            "now": 100
+          }
+        ],
+        "show": [
+          {
+            "look": "columns",
+            "in": [
+              {
+                "look": "number",
+                "label": "to order",
+                "value": {
+                  "words": [
+                    "14"
+                  ]
+                }
+              },
+              {
+                "look": "number",
+                "label": "in all",
+                "value": {
+                  "words": [
+                    "312.5"
+                  ],
+                  "unit": "EUR"
+                }
+              }
+            ]
+          },
+          {
+            "look": "bars",
+            "label": "For each supplier",
+            "columns": [
+              {
+                "name": "Supplier",
+                "type": "page"
+              },
+              {
+                "name": "Costs",
+                "type": "number",
+                "unit": "EUR"
+              }
+            ],
+            "rows": [
+              {
+                "cells": [
+                  {
+                    "words": [
+                      "Fernhill Seeds"
+                    ],
+                    "leads": [
+                      "suppliers/fernhill"
+                    ]
+                  },
+                  {
+                    "words": [
+                      "210"
+                    ]
+                  }
+                ]
+              },
+              {
+                "cells": [
+                  {
+                    "words": [
+                      "Oakrow"
+                    ],
+                    "leads": [
+                      null
+                    ]
+                  },
+                  {
+                    "words": [
+                      "102.5"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "mark": {
+              "words": [
+                "250"
+              ],
+              "unit": "EUR"
+            }
+          },
+          {
+            "look": "table",
+            "columns": [
+              {
+                "name": "Variety",
+                "type": "words"
+              },
+              {
+                "name": "Stock",
+                "type": "number",
+                "unit": "g"
+              },
+              {
+                "name": "To order",
+                "type": "number",
+                "unit": "g"
+              },
+              {
+                "name": "Supplier",
+                "type": "page"
+              }
+            ],
+            "rows": [
+              {
+                "page": "varieties/kale",
+                "cells": [
+                  {
+                    "words": [
+                      "Kale"
+                    ]
+                  },
+                  {
+                    "words": [
+                      "40"
+                    ]
+                  },
+                  {
+                    "words": [
+                      "160"
+                    ]
+                  },
+                  {
+                    "words": [
+                      "Fernhill Seeds"
+                    ],
+                    "leads": [
+                      "suppliers/fernhill"
+                    ]
+                  }
+                ]
+              },
+              {
+                "page": "varieties/leek",
+                "cells": [
+                  {
+                    "words": [
+                      "Leek"
+                    ]
+                  },
+                  {
+                    "why": "Stock is missing"
+                  },
+                  {
+                    "why": "Stock is missing"
+                  },
+                  {
+                    "words": [
+                      "Oakrow"
+                    ],
+                    "leads": [
+                      null
+                    ]
+                  }
+                ]
+              }
+            ],
+            "more": 12,
+            "notes": [
+              "1 page has no Stock."
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "POST /v1/do/view.save": [
+    {
+      "view": "views/what-to-order",
+      "file": "view = 1\ntitle = \"What to order\"\n\n[read.low]\nkind = \"variety\"\nfields = [\"title\", \"Stock\"]\n\n[[show]]\nlook = \"table\"\nrows = \"low\"\n",
+      "words": "# What to order\n\nAll that is low.\n"
+    },
+    {
+      "view": "views/what-to-order",
+      "saw": 3,
+      "file": "view = 1\ntitle = \"What to order\"\n\n[read.low]\nkind = \"variety\"\nfields = [\"title\", \"Stock\"]\n\n[[show]]\nlook = \"table\"\nrows = \"low\"\n"
+    }
+  ],
+  "answer of view.save": [
+    {
+      "view": "views/what-to-order",
+      "version": 4
+    }
+  ],
+  "POST /v1/do/view.approve": [
+    {
+      "view": "views/what-to-order",
+      "version": 4
+    }
+  ],
+  "POST /v1/do/view.switch": [
+    {
+      "view": "views/what-to-order",
+      "on": false,
+      "why": "The numbers are old."
+    },
+    {
+      "view": "views/what-to-order",
+      "on": true
+    }
+  ],
+  "POST /v1/ask/view": [
+    {
+      "view": "views/what-to-order"
+    },
+    {
+      "view": "views/what-to-order",
+      "on": "notes/may",
+      "set": {
+        "below": 600
+      },
+      "draft": true
+    }
+  ],
+  "answer of view.answer": [
+    {
+      "view": {
+        "key": "views/what-to-order",
+        "version": 3
+      },
+      "title": "What to order",
+      "at": "2026-12-30T09:00:00Z",
+      "can_set": [
+        {
+          "name": "below",
+          "label": "Below",
+          "type": "number",
+          "unit": "g",
+          "now": 100
+        }
+      ],
+      "show": [
+        {
+          "look": "columns",
+          "in": [
+            {
+              "look": "number",
+              "label": "to order",
+              "value": {
+                "words": [
+                  "14"
+                ]
+              }
+            },
+            {
+              "look": "number",
+              "label": "in all",
+              "value": {
+                "words": [
+                  "312.5"
+                ],
+                "unit": "EUR"
+              }
+            }
+          ]
+        },
+        {
+          "look": "bars",
+          "label": "For each supplier",
+          "columns": [
+            {
+              "name": "Supplier",
+              "type": "page"
+            },
+            {
+              "name": "Costs",
+              "type": "number",
+              "unit": "EUR"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                {
+                  "words": [
+                    "Fernhill Seeds"
+                  ],
+                  "leads": [
+                    "suppliers/fernhill"
+                  ]
+                },
+                {
+                  "words": [
+                    "210"
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "words": [
+                    "Oakrow"
+                  ],
+                  "leads": [
+                    null
+                  ]
+                },
+                {
+                  "words": [
+                    "102.5"
+                  ]
+                }
+              ]
+            }
+          ],
+          "mark": {
+            "words": [
+              "250"
+            ],
+            "unit": "EUR"
+          }
+        },
+        {
+          "look": "table",
+          "columns": [
+            {
+              "name": "Variety",
+              "type": "words"
+            },
+            {
+              "name": "Stock",
+              "type": "number",
+              "unit": "g"
+            },
+            {
+              "name": "To order",
+              "type": "number",
+              "unit": "g"
+            },
+            {
+              "name": "Supplier",
+              "type": "page"
+            }
+          ],
+          "rows": [
+            {
+              "page": "varieties/kale",
+              "cells": [
+                {
+                  "words": [
+                    "Kale"
+                  ]
+                },
+                {
+                  "words": [
+                    "40"
+                  ]
+                },
+                {
+                  "words": [
+                    "160"
+                  ]
+                },
+                {
+                  "words": [
+                    "Fernhill Seeds"
+                  ],
+                  "leads": [
+                    "suppliers/fernhill"
+                  ]
+                }
+              ]
+            },
+            {
+              "page": "varieties/leek",
+              "cells": [
+                {
+                  "words": [
+                    "Leek"
+                  ]
+                },
+                {
+                  "why": "Stock is missing"
+                },
+                {
+                  "why": "Stock is missing"
+                },
+                {
+                  "words": [
+                    "Oakrow"
+                  ],
+                  "leads": [
+                    null
+                  ]
+                }
+              ]
+            }
+          ],
+          "more": 12,
+          "notes": [
+            "1 page has no Stock."
+          ]
+        }
+      ]
+    },
+    {
+      "view": {
+        "key": "views/stock-over-time",
+        "version": 1
+      },
+      "title": "Stock over time",
+      "at": "2026-12-30T09:00:00Z",
+      "show": [
+        {
+          "look": "line",
+          "columns": [
+            {
+              "name": "Day",
+              "type": "date"
+            },
+            {
+              "name": "Stock",
+              "type": "number",
+              "unit": "g"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                {
+                  "words": [
+                    "2026-10-31"
+                  ]
+                },
+                {
+                  "words": [
+                    "900"
+                  ]
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "words": [
+                    "2026-11-30"
+                  ]
+                },
+                {}
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "words": [
+                    "2026-12-30"
+                  ]
+                },
+                {
+                  "words": [
+                    "640"
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            "2 pages have a newer value that waits."
+          ]
+        }
+      ]
+    },
+    {
+      "view": {
+        "key": "views/deals",
+        "version": 2
+      },
+      "title": "Deals",
+      "at": "2026-12-30T09:00:00Z",
+      "is_off": true
+    },
+    {
+      "view": {
+        "key": "views/what-to-order",
+        "version": 3
+      },
+      "title": "What to order",
+      "at": "2026-12-30T09:00:00Z",
+      "problems": [
+        "This needs Stock, which was taken off Variety."
+      ]
+    },
+    {
+      "view": {
+        "key": "views/what-to-order",
+        "version": 3
+      },
+      "title": "What to order",
+      "at": "2026-12-30T09:00:00Z",
+      "waits": {
+        "version": 4,
+        "by": "agents/buyer",
+        "at": "2026-12-30T09:00:00Z",
+        "reads": "It reads Stock and Supplier of all Varieties. It changes nothing.",
+        "reads_more": [
+          "Supplier of Variety"
+        ]
+      },
+      "show": [
+        {
+          "look": "board",
+          "label": "Deals",
+          "columns": [
+            {
+              "name": "Deal",
+              "type": "words"
+            },
+            {
+              "name": "Value",
+              "type": "number",
+              "unit": "EUR"
+            }
+          ],
+          "groups": [
+            "New",
+            "Talking",
+            "Offer sent"
+          ],
+          "rows": [
+            {
+              "page": "deals/hazel-school",
+              "cells": [
+                {
+                  "words": [
+                    "Hazel School"
+                  ]
+                },
+                {
+                  "words": [
+                    "1200"
+                  ]
+                }
+              ],
+              "group": 0
+            },
+            {
+              "page": "deals/north-market",
+              "cells": [
+                {
+                  "words": [
+                    "North Market"
+                  ]
+                },
+                {
+                  "words": [
+                    "5400"
+                  ]
+                }
+              ],
+              "group": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "GET /v1/views": [
+    {
+      "views": [
+        {
+          "view": "views/deals",
+          "title": "Deals",
+          "approved": 2,
+          "is_off": true
+        },
+        {
+          "view": "views/variety-top",
+          "title": "Variety",
+          "waits": 1,
+          "top_of": "types/variety"
+        }
+      ]
+    }
+  ]
+}

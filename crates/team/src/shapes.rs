@@ -32,6 +32,7 @@ mod standing;
 mod suggestions;
 mod tasks;
 mod threads;
+mod views;
 
 pub use briefs::{
     AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, SuggestPages, WriteBrief,
@@ -101,6 +102,10 @@ pub use tasks::{
 pub use threads::{
     AskedAgent, BeginThread, Mentioned, ReplyInThread, Said, SaidInThread, Thread, Threads, ThreadsAsk,
     TurnThread,
+};
+pub use views::{
+    ApproveView, AskView, AskViewGuide, SaveView, SavedView, Shown, ShownColumn, ShownRow, ShownSetting,
+    ShownValue, ShownView, SwitchView, TriedView, TryView, ViewGuide, ViewLine, ViewList, ViewWaits,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
