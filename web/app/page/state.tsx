@@ -36,7 +36,7 @@ type Own = {
 export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, isWork = false, signed, called = {} }: Own) {
   const { by, from_file: file } = page;
   const isOld = page.version !== page.newest;
-  const isUnwritten = isList && page.version === 0;
+  const isUnwritten = (isList || page.work !== undefined) && page.version === 0;
   const isQuiet = isUnwritten || (isSaid && !page.trashed) || (isWork && !signed && stands === "nothing" && !page.trashed);
   if (isQuiet && !page.kind && !work && !file && !isAgent(by.agent ?? "")) return null;
   return (

@@ -13,7 +13,7 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
+import { ago, askedIn, many, missesIn, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
 import { isJob, Job } from "./job.tsx";
@@ -161,6 +161,8 @@ export function Stands({ story: { line, task, steps, above, below, beside } }: {
       </p>
     );
   }
+  const misses = missesIn(line);
+  if (misses !== undefined) return <p>{misses}</p>;
   if (asks !== undefined) {
     const last = steps.at(-1);
     const by = last && askedIn(last) !== undefined ? last.by.agent : undefined;

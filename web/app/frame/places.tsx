@@ -37,6 +37,7 @@ export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
 export function hereOf({ path, query }: Pick<Place, "path" | "query">): string | null {
   if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
   if (path === OWN[KIND]) return KIND;
+  if (path === "/tasks" && query.has("new")) return query.get("in");
   return path.startsWith("/trust/") ? mandateAt(path.slice("/trust/".length)) : placeIn(path, query);
 }
 

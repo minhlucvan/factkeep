@@ -9,7 +9,7 @@ import { useGoing, useSpace } from "../using.tsx";
 import { asksIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
-import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, whereIs } from "./people.ts";
+import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, waitsWords, whereIs } from "./people.ts";
 import { Written } from "./words.tsx";
 
 type Own = {
@@ -114,7 +114,7 @@ export function TaskItem({ line, called, acts, here, more }: Own) {
           onChoose={(to) => void acts.move(line, to)}
           trigger={
             <button type="button" className={`tag tone-${stands.tone}`}>
-              {asks === undefined ? stands.words : "Waits for an answer"}
+              {waitsWords(line, asks !== undefined) ?? stands.words}
             </button>
           }
         />

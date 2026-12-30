@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine } from "../../client/shapes.ts";
-import { byPage, byPerson, dayName, isUnnamed, mayMove, movesOf, standsOf, underOf, whereIs } from "./people.ts";
+import { byPage, byPerson, dayName, doerOf, isUnnamed, mayMove, movesOf, standsOf, underOf, whereIs } from "./people.ts";
 
 const line = (more: Partial<TaskLine> = {}): TaskLine => ({ key: "sys/tasks/1", version: 1, title: "Weigh the peas", state: "open", asked_by: "people/ana", changed_at: "2026-12-29T09:00:00Z", ...more });
 const ana = { name: "people/ana", role: "work" } as const;
@@ -25,6 +25,11 @@ test("this person stands first, and what is for nobody yet last", () => {
 test("nobody has it only as long as nobody took it", () => {
   expect(isUnnamed(line())).toBe(false);
   expect(isUnnamed(line({ is: "in_work", state: { claimed: { by: "agents/stock", instance: "a", until: "2026-12-29T10:00:00Z" } } }))).toBe(false);
+  // Whoever had it last did it, as soon as it waits or is over.
+  expect(doerOf(line({ is: "done", state: "done", held_by: "agents/penna" }))).toBe("agents/penna");
+  expect(doerOf(line({ is: "waits", state: "done", for: "agents/stock", held_by: "agents/penna" }))).toBe("agents/penna");
+  expect(doerOf(line({ held_by: "agents/penna" })), "it was given back, and anybody can take it").toBeNull();
+  expect(byPerson([line({ is: "done", state: "done", held_by: "agents/penna" })], "people/ana").map(({ name }) => name)).toEqual(["penna"]);
   expect(isUnnamed(line({ is: "waits", state: { waiting: "Which peas?" } }))).toBe(true);
   expect(isUnnamed(line({ is: "done", state: "done" }))).toBe(true);
   expect(isUnnamed(line({ is: "done", state: "done", for: "people/ana" }))).toBe(false);

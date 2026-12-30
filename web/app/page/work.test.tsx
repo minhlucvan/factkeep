@@ -5,7 +5,6 @@ import type { WorkPage } from "../../client/handed.ts";
 import type { Page, TaskLine } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { jobOf } from "../../client/jobs.ts";
-import { taskOf } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { WorkLine, WorkQuestions, WorkRows } from "./work.tsx";
 
@@ -56,12 +55,14 @@ test("work whose plan waits leads to the plan", () => {
   expect(plain(html)).toContain("|Its plan| waits for your yes.|");
 });
 
+// Scenario: work-pages: Who had it last
 test("who took it stays there while it asks and after it finished, and goes when nobody has it", () => {
-  const who = (one: WorkPage) => /Who\|([^|]*)\|/.exec(plain(drawn(<WorkRows page={page} work={one} touched={[]} />, "approve", { [taskOf("sys/tasks/letter")]: { task: { held_by: [{ by: "agents/ruta", instance: "a", at }, { by: "agents/penna", instance: "b", at }] } } })))?.[1];
-  expect(who(work({ order }, { is: "waits", state: { waiting: "Which peas?" } }))).toBe("penna");
-  expect(who(work({ order }, { is: "done", state: "done" }))).toBe("penna");
-  expect(who(work({ order }, { is: "in_work", state: { claimed: { by: "agents/checker", instance: "c", until: at } } }))).toBe("checker");
-  expect(who(work({ order }))).toBe("Until");
+  const who = (one: WorkPage) => /Who\|([^|]*)\|/.exec(plain(drawn(<WorkRows page={page} work={one} touched={[]} />, "approve")))?.[1];
+  const held_by = "agents/penna";
+  expect(who(work({ order }, { is: "waits", held_by, state: { waiting: "Which peas?" } }))).toBe("penna");
+  expect(who(work({ order }, { is: "done", held_by, state: "done" }))).toBe("penna");
+  expect(who(work({ order }, { is: "in_work", held_by, state: { claimed: { by: "agents/checker", instance: "c", until: at } } }))).toBe("checker");
+  expect(who(work({ order }, { held_by }))).toBe("Until");
 });
 
 // Scenario: work-pages: The page changed meanwhile

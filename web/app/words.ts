@@ -166,11 +166,13 @@ export const pageRead = (steps: string): string | undefined => (steps.startsWith
  * words are those of `PLAN_WAITS` in `crates/team/src/planning.rs`. */
 const PLAN_WAITS = "its plan waits for a yes";
 /** What an agent asks a person, as long as its task waits for that. */
-export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state && state.waiting !== PLAN_WAITS ? state.waiting : undefined);
+export const askedIn = ({ state, thrown_away: isAway }: Pick<TaskLine, "state" | "thrown_away">): string | undefined => (typeof state === "object" && "waiting" in state && state.waiting !== PLAN_WAITS && !isAway ? state.waiting : undefined);
+/** What was thrown away that work needs. No answer helps there: it goes on once that is back. */
+export const missesIn = ({ state, thrown_away: isAway }: Pick<TaskLine, "state" | "thrown_away">): string | undefined => (isAway && typeof state === "object" && "waiting" in state ? sentence(state.waiting) : undefined);
 /** Whether it waits only because its plan has no yes yet. */
 export const waitsWithPlan = ({ state }: Pick<TaskLine, "state">): boolean => typeof state === "object" && "waiting" in state && state.waiting === PLAN_WAITS;
 /** The same for one line of a list, where several questions are only a number. */
-export const asksIn = (line: Pick<TaskLine, "state" | "asks">): string | undefined => {
+export const asksIn = (line: Pick<TaskLine, "state" | "asks" | "thrown_away">): string | undefined => {
   const words = askedIn(line);
   return words !== undefined && line.asks !== undefined && line.asks > 1 ? many(line.asks, "question") : words;
 };

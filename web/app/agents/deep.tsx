@@ -160,7 +160,7 @@ function Halting({ stand, needsWord, isSending, onSay }: { stand: Stand; needsWo
 function Give({ agent, isMain }: { agent: string; isMain: boolean }) {
   const begin = useNewWork();
   return (
-    <Button kind={isMain ? "main" : "line"} onClick={() => void begin({ who: agent })}>
+    <Button kind={isMain ? "main" : "line"} onClick={() => begin({ who: agent })}>
       Give work
     </Button>
   );

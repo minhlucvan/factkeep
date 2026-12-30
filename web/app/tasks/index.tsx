@@ -3,7 +3,7 @@ export { NewWork } from "./giving.tsx";
 export { TaskCard, TaskItem } from "./item.tsx";
 export { useTaskActs } from "./moving.ts";
 export { useNames } from "./names.ts";
-export { dayName, doerName, doerOf, isHeld, mayMove, STANDS, standsOf, whereIs } from "./people.ts";
+export { dayName, doerName, doerOf, isHeld, mayMove, STANDS, standsOf, waitsWords, whereIs } from "./people.ts";
 export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
 export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "./says.ts";

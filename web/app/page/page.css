@@ -43,7 +43,7 @@
 .prop > .value:has(.was) {
   flex-wrap: wrap;
 }
-.prop > .value:has(button) {
+.prop > .value:has(button, > .tag) {
   padding: 0;
 }
 .prop > .value > .held {

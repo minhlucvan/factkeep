@@ -97,7 +97,7 @@ function Tools({ line, title }: { line: Line; title: string }) {
   const begin = useNewWork();
   const decides = me.role === "approve" || me.role === "manage";
   const placing = usePlacingItems(line, title, decides);
-  const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => void begin({ who: line.agent }) };
+  const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => begin({ who: line.agent }) };
   const more = decides && takesWork(line) ? [work, ...placing] : placing;
   return (
     <>
@@ -215,7 +215,7 @@ function Give({ agent }: { agent: string }) {
   const begin = useNewWork();
   return (
     <div className="acts">
-      <button type="button" className="line" onClick={() => void begin({ who: agent })}>
+      <button type="button" className="line" onClick={() => begin({ who: agent })}>
         Give it work
       </button>
     </div>

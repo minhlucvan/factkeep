@@ -24,6 +24,7 @@ const doneOf = (all: readonly JobTask[]): number => all.filter(({ is }) => is ==
 export function jobSays({ is, who, plan, tasks }: JobShown, line: TaskLine): Said {
   if (is === "done") return { words: "Done", tone: "green" };
   if (is === "dropped") return { words: "Dropped", tone: "grey" };
+  if (line.thrown_away) return { words: "Its plan or its page is in the trash", tone: "yellow" };
   if (askedIn(line) !== undefined) return { words: `${who ? nameOf(who) : "An agent"} asks something`, tone: "yellow" };
   if (is === "plan_waits") return { words: `${plan?.approved ? "A new version of the plan" : "The plan"} waits for ${plan?.may_start ? "you" : "a yes"}`, tone: "yellow" };
   const waits = tasks.filter((one) => one.is === "waits").length;

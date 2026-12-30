@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react";
 import type { Page, PageSaved } from "../../../client/shapes.ts";
 import type { Space } from "../../../client/space.ts";
 import { idOf, type Which } from "../../../client/which.ts";
+import { Refusal } from "../../../client/wire.ts";
+import { begunAt, makeWork, tellMade } from "../begun.ts";
 import { Writing, type Stored, type Told } from "./writing.ts";
 
 type Text = Pick<Page, "version" | "title" | "doc" | "links" | "links_unknown">;
@@ -16,7 +18,8 @@ export const storedAs = ({ version, title, doc, links, links_unknown }: Text): S
 /** The text of a page. If something of it was not saved when it was last here, that stands in it. `page` comes from
  * `space.asStored`, and has a `doc`. */
 export function writingOf(space: Space, which: Which, page: Text): Writing {
-  const id = idOf(which);
+  const begun = begunAt(which.key);
+  const id = begun?.key ?? idOf(which);
   const before = space.keptAt(id);
   if (before instanceof Writing && !before.isSaved) {
     before.heard(storedAs(page));
@@ -26,9 +29,18 @@ export function writingOf(space: Space, which: Which, page: Text): Writing {
     save: async (saw, left, title) => {
       // The first save makes the page, and without a title its address would be one.
       const called = saw > 0 ? title : (title ?? page.title);
-      return storedAs(await space.act<PageSaved>("/api/page/save", { key: which.key, ...(saw > 0 && { saw }), ...(called !== undefined && { title: called }), left }, []));
+      if (!begun) return storedAs(await space.act<PageSaved>("/api/page/save", { key: which.key, ...(saw > 0 && { saw }), ...(called !== undefined && { title: called }), left }, []));
+      const { page: made } = await makeWork(space, begun);
+      try {
+        return storedAs(await space.act<PageSaved>("/api/page/save", { key: made.key, saw: saw || made.version, ...(called !== undefined && { title: called }), left }, []));
+      } finally {
+        tellMade(begun);
+      }
     },
-    read: async () => storedAs(await space.asStored(which.key)),
+    read: async () => {
+      if (begun && !begun.made) throw new Refusal(404, { code: "missing", message: "this work is not made yet" });
+      return storedAs(await space.asStored(begun?.made?.page.key ?? which.key));
+    },
   });
   space.keep(id, writing);
   return writing;
