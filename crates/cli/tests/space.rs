@@ -47,6 +47,8 @@ fn beside(limit: u64) -> Value {
 fn nursery() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
     let here = folder.path();
+    let (code, said) = run(here, &["init", "--store", "sqlite://facts.db"]);
+    assert_eq!(code, 0, "{said}");
     apply(
         here,
         &json!([

@@ -508,14 +508,14 @@ mod tests {
             let page = |name: &str| {
                 Write::new(Key::parse(name).unwrap(), Fact::new("tea", Kind::Asserted, Status::Proposed))
             };
-            let put = |writes, saw| {
-                let expected = vec![Expected { key: at.clone(), version: saw }];
-                block_on(store.commit(writes, expected, Author::default())).unwrap()
+            let put = |write: Write, version: Option<Version>| {
+                let expected = vec![Expected { key: write.key.clone(), version }];
+                block_on(store.commit(vec![write], expected, Author::default())).unwrap()
             };
-            put(vec![page("notes/tea")], None);
-            let made = put(vec![Write::new(at.clone(), one("First"))], None);
-            put(vec![Write::new(at.clone(), one("Second"))], Some(made.versions[0]));
-            put(vec![page("types/tea")], Some(Version(2)));
+            put(page("notes/tea"), None);
+            let made = put(Write::new(at.clone(), one("First")), None);
+            put(Write::new(at.clone(), one("Second")), Some(made.versions[0]));
+            put(page("types/tea"), None);
             let id = block_on(store.get_many(&[at], At::Latest)).unwrap().remove(0).unwrap().id.unwrap();
             drop(store);
             let keys = Arc::new(Keys::open(&folder.join("keys.db"), clock.clone()).unwrap());
