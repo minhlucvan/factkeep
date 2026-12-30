@@ -109,8 +109,6 @@ impl<S: Store> Team<S> {
                 undo = None;
                 (task.writing, task.order) = (true, None);
                 task.questions.clear();
-            } else if ask.for_nobody || ask.to == TaskIs::InWork {
-                self.fix_order(task).await?;
             }
             match ask.to {
                 TaskIs::ToDo | TaskIs::Waits => {
@@ -217,8 +215,6 @@ impl<S: Store> Team<S> {
                         ask.task
                     )));
                 }
-                // What others wrote so far stays the order if it was one, and nothing that they write from now on.
-                self.fix_order(task).await?;
                 undo.agent = Some(std::mem::replace(&mut task.agent, to.clone()));
                 task.begun = None;
             }
@@ -275,7 +271,6 @@ impl<S: Store> Team<S> {
                 None => None,
             };
             let new_text = self.with_boxes(who, ask, task, there.as_ref()).await?;
-            let mut rewritten = None;
             if let Some(own) = own {
                 let above = own.as_str().rsplit_once('/').map(|(above, _)| above);
                 let place = stands_on(task).cloned();
@@ -292,7 +287,6 @@ impl<S: Store> Team<S> {
                 if title.is_some() || new_text.is_some() {
                     let Some(now) = there else { continue };
                     if let Some(fact) = with_words(&now, title, new_text) {
-                        rewritten = task.own_page.clone().map(|page| (page, now.version));
                         // It can move in the same commit.
                         match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
                             Some(write) => write.fact = fact,
@@ -303,9 +297,6 @@ impl<S: Store> Team<S> {
                         }
                     }
                 }
-            }
-            if let Some((page, was)) = rewritten {
-                self.stands_for_own(who, &mut holding, &page, was).await?;
             }
             let place = writes.len();
             if let Some(done) = self.write_beside(who, writes, expected, written(&holding)).await? {

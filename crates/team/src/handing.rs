@@ -1,8 +1,8 @@
 //! Work that begins as a page. A person writes it, hands over what is on the screen, and exactly that is the order.
 //!
-//! The order is one version of the page. A later one counts too, as long as each change since came from a person who could
-//! hand it over. Once somebody else wrote there, nothing after that is an order before such a person hands it over again.
-//! So whoever may write a page still cannot give an agent orders in the name of another one.
+//! The order is one version of the page. A later one counts too, as long as each change since came from the person who handed
+//! it over. Once anybody else wrote there, also one who may hand it over, nothing after that is an order before somebody
+//! hands the page over again. So nobody gives an agent orders in the name of another one.
 
 use factkeep_contract::{
     Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, Order, Plan, Record,
@@ -56,7 +56,7 @@ impl OrderNow {
                 other = None;
                 continue;
             }
-            let by = record.by.person.as_deref().filter(|name| by_a_person(record) && may_stand(task, name));
+            let by = record.by.person.as_deref().filter(|name| by_a_person(record) && *name == handed.by);
             match (new, by) {
                 (Some(new), Some(by)) if other.is_none() => {
                     let next = Order {
@@ -86,12 +86,6 @@ impl OrderNow {
     pub(crate) fn in_words(&self) -> OrderText {
         shown(&self.order, self.title.clone(), self.text.clone(), self.other.is_some())
     }
-}
-
-/// Whether what this person writes on the page of a task is its order without another press: they asked for it, it is for
-/// them, or it is for nobody.
-fn may_stand(task: &Task, person: &str) -> bool {
-    task.asked_by == person || task.agent.as_ref().is_none_or(|agent| agent.as_str() == person)
 }
 
 /// The title and the words of a page. None for one that is no Markdown.
@@ -600,45 +594,14 @@ impl<S: Store> Team<S> {
         let new: Vec<Key> = new.take(MOST_INSIDE).collect();
         task.inputs.extend(new.into_iter().map(|key| Input { key, version: None, newest: false }));
     }
-
-    /// Keeps the order where it is before it changes who may stand for what is written on the page.
-    pub(crate) async fn fix_order(&self, task: &mut Task) -> Result<(), Error> {
-        if let Some(now) = self.order_now(task).await? {
-            task.order = Some(now.order);
-        }
-        Ok(())
-    }
-
-    /// Lets the version that this person writes now be the order, if the one before was. Without this, somebody who may
-    /// only approve would have to press once more after they changed a title here.
-    pub(crate) async fn stands_for_own(
-        &self,
-        who: &Who,
-        holding: &mut Holding,
-        page: &Key,
-        was: Version,
-    ) -> Result<(), Error> {
-        if may_stand(&holding.task, who.name.as_str()) {
-            return Ok(());
-        }
-        let Some(now) = self.order_now(&holding.task).await?.filter(|now| now.other.is_none()) else {
-            return Ok(());
-        };
-        holding.task.order = Some(Order {
-            page: Dependency::new(page.clone(), Version(was.0 + 1)),
-            by: who.name.to_string(),
-            at: self.now(),
-            answers: now.order.answers,
-        });
-        told_of_new_words(&mut holding.task, holding.version);
-        Ok(())
-    }
 }
 
 /// Whether this person may move, change and hand over a task: it is for them or for nobody, they asked for it, or they may
 /// approve.
 pub(crate) fn is_theirs(who: &Who, task: &Task) -> bool {
-    may_stand(task, who.name.as_str()) || role(who) >= Role::Approve
+    task.asked_by == who.name.as_str()
+        || task.agent.as_ref().is_none_or(|agent| *agent == who.name)
+        || role(who) >= Role::Approve
 }
 
 /// Whoever holds the task goes on by the words that it had in this version, and hears that there are others.

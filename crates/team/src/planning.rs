@@ -605,10 +605,7 @@ impl<S: Store> Team<S> {
                 let text = put_below(&text, &boxes(lines.iter().map(String::as_str)));
                 if let Some(fact) = with_words(&there, None, Some(text)) {
                     writes.push(Write::new(own.clone(), fact));
-                    expected.push(Expected { key: own.clone(), version: Some(there.version) });
-                    let mut holding = Holding { key: key.clone(), version, task, locks: Vec::new() };
-                    self.stands_for_own(who, &mut holding, &own, there.version).await?;
-                    task = holding.task;
+                    expected.push(Expected { key: own, version: Some(there.version) });
                 }
             }
         }

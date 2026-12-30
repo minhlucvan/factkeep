@@ -9,8 +9,8 @@ use common::{World, agent, ana, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Act, Artifact, FactId, Key, State, Store, Version, WorkQuestion};
 use factkeep_core::ticks;
 use factkeep_team::shapes::{
-    Answer, AnswerTo, Around, Ask, BeginJob, BoardAsk, ChangeTask, Claimed, GiveTask, Held, JobAsk, Line,
-    Made, Missing, MoveTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs, Who, WorkPage,
+    Answer, AnswerTo, Around, Ask, BeginJob, BoardAsk, ChangeTask, Claimed, GiveTask, GiveUp, Held, JobAsk,
+    Line, Made, Missing, MoveTask, OpenTask, OrderText, Push, Role, SawBox, SeenBy, TaskIs, Who, WorkPage,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -33,7 +33,9 @@ over_both! {
     what_the_agent_reads
     pages_inside_and_links
     ana_changes_it_while_an_agent_works
-    a_person_corrects_a_page_that_is_for_nobody
+    another_person_changes_a_sentence
+    whom_it_is_for_changes_a_sentence
+    another_person_answers
     somebody_else_writes_an_order_into_it
     an_order_in_the_title
     an_order_in_a_page_inside
@@ -475,27 +477,62 @@ fn ana_changes_it_while_an_agent_works<S: Store>(world: World<S>) {
     assert_eq!(shown(&world, &page).works_by, Some(now), "it followed the new ones");
 }
 
-/// Scenario: work-pages: Ana changes it while an agent works
-fn a_person_corrects_a_page_that_is_for_nobody<S: Store>(world: World<S>) {
+/// Scenario: work-pages: Somebody else writes an order into it
+fn another_person_changes_a_sentence<S: Store>(world: World<S>) {
     let (task, page) = handed(&world, LETTER);
-    // Tom could hand it over, so what he corrects needs no press either.
+    let handed = version(&world, &page);
+    let first = claimed(&world, &task).held;
+    // The task is for nobody, so Tom may hand it over. Until he does, his sentence is information.
     types(&world, &tom(), &page, "A letter", "On Tuesday.");
-    let order = shown(&world, &page).order.unwrap();
-    assert_eq!((order.version, order.by.as_str()), (version(&world, &page), "people/tom"));
-    // Once it is for somebody, he could not.
-    page_of_writer(&world);
-    change(&world, &task, |ask| ask.agent = Some(Some(key("agents/writer")))).unwrap();
-    let before = version(&world, &page);
-    types(&world, &tom(), &page, "A letter", "On Sunday.");
+    let changed = version(&world, &page);
     let work = shown(&world, &page);
-    assert_eq!(work.order.unwrap().version, before);
-    assert_eq!(work.changed.unwrap().by, "people/tom");
+    let by = work.changed.unwrap();
+    assert_eq!((by.by.as_str(), by.version), ("people/tom", changed));
+    assert!(work.may_give && work.order.unwrap().version == handed);
+    let renewed = block_on(world.team.renew(&writer(), &first, None)).unwrap();
+    assert_eq!(renewed.new_words, None, "whoever works on it hears no new order");
+    let back = GiveUp { held: renewed.held, note: "n".into(), drop: false };
+    block_on(world.team.give_up(&writer(), &back)).unwrap();
+    let again = claimed(&world, &task);
+    let order = again.order.unwrap();
+    assert_eq!((order.text.as_str(), order.by.as_str(), order.other_words), (LETTER, "people/ana", true));
+    assert!(!again.task.goal.contains("Tuesday"));
+
+    give(&world, &tom(), &task, &page).unwrap();
+    let work = shown(&world, &page);
+    let order = work.order.unwrap();
+    assert_eq!((order.version, order.by.as_str(), work.changed), (changed, "people/tom", None));
+    let words = block_on(world.team.renew(&writer(), &again.held, None)).unwrap().new_words.unwrap();
+    assert_eq!(
+        (words.goal.as_str(), words.order, words.by.as_str()),
+        ("On Tuesday.", Some(changed), "people/tom")
+    );
+    // From now on the same holds for Ana, although she asked for it.
+    types(&world, &ana(), &page, "A letter", "On Sunday.");
+    let work = shown(&world, &page);
+    assert_eq!((work.order.unwrap().version, work.changed.unwrap().by.as_str()), (changed, "people/ana"));
 }
 
-/// An agent can be named only once it is known in the space.
-fn page_of_writer<S: Store>(world: &World<S>) {
-    page(world, &ana(), "agents/writer", "A handbook");
-    world.judge("agents/writer", 1, Act::Approve);
+/// Scenario: work-pages: Somebody else writes an order into it
+fn whom_it_is_for_changes_a_sentence<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let handed = version(&world, &page);
+    change(&world, &task, |ask| ask.agent = Some(Some(key("people/tom")))).unwrap();
+    types(&world, &tom(), &page, "A letter", "On Tuesday.");
+    let work = shown(&world, &page);
+    assert_eq!((work.order.unwrap().version, work.changed.unwrap().by.as_str()), (handed, "people/tom"));
+}
+
+/// Scenario: work-pages: Ana answers
+fn another_person_answers<S: Store>(world: World<S>) {
+    let (task, page) = asked(&world);
+    answers(&world, &who("people/bea", Role::Approve, "page"), &task, &[(WHEN, "Friday")]).unwrap();
+    let work = shown(&world, &page);
+    assert_eq!((work.order.unwrap().version, work.changed.unwrap().by.as_str()), (Version(1), "people/bea"));
+    let order = order(&world, &task);
+    assert_eq!((order.by.as_str(), order.text.as_str()), ("people/ana", "A letter about the lamp."));
+    let said: Vec<_> = order.answers.iter().map(|one| (&*one.answer, &*one.by)).collect();
+    assert_eq!(said, [("Friday", "people/bea")], "her answer counts, in her own name");
 }
 
 /// Scenario: work-pages: Somebody else writes an order into it
@@ -666,10 +703,7 @@ fn the_page_is_gone<S: Store>(world: World<S>) {
     change(&world, &task, |ask| ask.follows = Some(None)).unwrap();
     let held = claimed(&world, &task).held;
     // An agent that had begun goes on.
-    block_on(
-        world.team.give_up(&writer(), &factkeep_team::shapes::GiveUp { held, note: "n".into(), drop: false }),
-    )
-    .unwrap();
+    block_on(world.team.give_up(&writer(), &GiveUp { held, note: "n".into(), drop: false })).unwrap();
     throws_away(false);
     follow(&world, &task, RULE);
     let held = claimed(&world, &task).held;

@@ -694,12 +694,13 @@ impl<S: Store> Team<S> {
             });
             let mut order = before.order;
             match &fact {
-                // All that stands there was the order already, so the page with the answers is the order now.
-                Some((_, was)) if before.other.is_none() => {
+                // All that stands there is the order of this same person, so the page with the answers is the order now.
+                Some((_, was)) if before.other.is_none() && order.by == who.name.as_str() => {
                     order.page.version = Version(was.0 + 1);
-                    (order.by, order.at) = (who.name.to_string(), now);
+                    order.at = now;
                 }
-                // Their words must not carry what somebody else wrote there, so they count by themselves.
+                // An answer counts by itself. It neither carries what somebody else wrote there, nor takes the order of
+                // another person into this name.
                 _ => order.answers.extend(said),
             }
             task.order = Some(order);
