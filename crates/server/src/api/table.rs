@@ -1975,6 +1975,19 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<factkeep_team::shapes::BackHandIn>(),
+        gives: json::<Did<factkeep_team::shapes::HandedBack>>(),
+        refuses: HAND_IN,
+        ..Route::action(
+            "/v1/do/hand_in.back",
+            "hand_in_back",
+            "As a person: take back an approved hand-in as one new version. Pages keep their values.",
+            || post(actions::hand_ins::back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::DecideTry),
         takes: json::<TakeValue>(),
         gives: json::<Did<PageAt>>(),

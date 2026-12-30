@@ -62,7 +62,8 @@ pub use space::{
 };
 pub use surfaces::Surfaces;
 pub use views::{
-    ViewAnswer, ViewFace, ViewGround, ViewOpened, ViewSight, ViewText, view_from_text, view_text_now,
+    ViewAnswer, ViewFace, ViewGround, ViewOpened, ViewProblem, ViewSight, ViewText, view_from_text,
+    view_text_now,
 };
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};

@@ -49,6 +49,8 @@ pub enum HandInEnd {
     No,
     /// Whoever handed it in took it back.
     Withdrawn,
+    /// A person took back what they had approved, as one new version.
+    Back,
 }
 
 /// One thing that a hand-in writes.
@@ -78,6 +80,13 @@ pub enum HandedNow {
     },
     /// What a kind has and does.
     Kind(HandedKind),
+    /// A folder of files, such as a view or a mandate, byte for byte.
+    Files {
+        /// What people call it.
+        title: String,
+        /// Each file of the folder, by its name within it, such as `view.toml`.
+        files: std::collections::BTreeMap<String, String>,
+    },
 }
 
 /// What a kind has and does, as whoever handed it in sees it.

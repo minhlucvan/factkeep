@@ -8,10 +8,12 @@ use std::sync::Arc;
 use common::{World, agent, ana, block_on, key, who};
 use factkeep_app::{SpaceNow, SpaceText};
 use factkeep_contract::{
-    Act, Collection, CommitId, Dependency, Expected, Fact, FactId, HandInEnd, Key, Kind, Marks, Record,
-    Review, Status, Store, Version, Write,
+    Act, Collection, CommitId, Dependency, Expected, Fact, FactId, HandInEnd, KeptView, Key, Kind, Marks,
+    Record, Review, Status, Store, Version, ViewNames, Write,
 };
-use factkeep_team::shapes::{DecideHandIn, HandInShown, HandInSpace, HandedIn, Role, Who, WithdrawHandIn};
+use factkeep_team::shapes::{
+    BackHandIn, DecideHandIn, HandInShown, HandInSpace, HandedIn, Role, Who, WithdrawHandIn,
+};
 use factkeep_team::{Error, Team};
 use serde_json::{Value, json};
 
@@ -35,6 +37,9 @@ over_both! {
     a_taken_address_tells_nothing_more
     a_text_that_was_approved_stays_approved
     one_that_nobody_can_read
+    a_view_and_a_mandate_are_handed_in_as_files
+    a_mandate_asks_for_its_own_yes
+    an_approved_change_is_taken_back_as_a_whole
 }
 
 const KIND: &str = "types/variety/kind.toml";
@@ -80,7 +85,7 @@ fn nursery<S: Store>(world: &World<S>) {
 }
 
 fn got<S: Store>(world: &World<S>, closed: impl Fn(&Key) -> bool) -> SpaceText {
-    block_on(SpaceNow::read(&*world.store, closed)).unwrap().files(&SpaceText::new())
+    block_on(SpaceNow::read_with_files(&*world.store, common::kept, closed)).unwrap().files(&SpaceText::new())
 }
 
 fn edit(files: &mut SpaceText, path: &str, from: &str, to: &str) {
@@ -483,4 +488,129 @@ fn one_that_nobody_can_read<S: Store>(world: World<S>) {
     assert!(!json!(all.unreadable).to_string().contains("ecret"), "{:?}", all.unreadable);
     let error = block_on(world.team.one_hand_in(&guest(), &bad, sees_all)).unwrap_err();
     assert!(!error.to_string().contains("ecret"), "{error}");
+}
+
+const VIEW: &str = r#"# What Ana looks at each morning.
+view = 1
+title = 'What to order'
+
+[read.low]
+kind = "variety"
+only = [ { property = 'Stock', test = "under", value = 100 } ]
+fields = ["title", "Stock"]   # the number that counts
+
+[[show]]
+look = "table"
+rows = "low"
+"#;
+
+const MANDATE: &str = "covers = { from = [\"agents\"] }\nuntil = \"2026-06-30\"\n";
+
+fn with_a_view<S: Store>(world: &World<S>) {
+    let page = common::folder("What to order", &[("README.md", "# What to order\n"), ("view.toml", VIEW)]);
+    world.put("views/to-order", Fact::new(page, Kind::Derived, Status::Proposed));
+    let names: ViewNames =
+        serde_json::from_value(json!({"kinds": {"variety": {"Stock": {"id": "p-1"}}}})).unwrap();
+    let sha = factkeep_team::files::Hash::of(VIEW.as_bytes()).to_string();
+    let at = KeptView::key(&key("views/to-order"), &sha);
+    world.put(at.as_str(), KeptView { names, asked_by: Default::default() }.fact());
+}
+
+/// Scenario: space-code: There and back
+fn a_view_and_a_mandate_are_handed_in_as_files<S: Store>(world: World<S>) {
+    nursery(&world);
+    with_a_view(&world);
+    let files = got(&world, |_| false);
+    assert_eq!(files["views/to-order/view.toml"], VIEW);
+    let mut here = files.clone();
+    edit(&mut here, "views/to-order/view.toml", "# What Ana", "# What Bo");
+    let on = hand(&world, &agent("writer"), files.clone(), here).unwrap().hand_in.unwrap().key;
+    let shown = read(&world, &ana(), &on);
+    assert!(shown.stuck.is_none(), "{shown:?}");
+    assert!(shown.differs.iter().any(|one| one.says.contains("The view What to order changes")), "{shown:?}");
+    decide(&world, &ana(), &says(&world, &ana(), &on, true)).unwrap();
+    // The one yes gives the view too.
+    let decision = Review::decision_key(&key("views/to-order"));
+    assert!(world.get(decision.as_str()).is_some());
+    let files = got(&world, |_| false);
+    assert!(files["views/to-order/view.toml"].contains("# What Bo"), "{}", files["views/to-order/view.toml"]);
+    assert_eq!(files["views/to-order/README.md"], "# What to order\n");
+}
+
+/// Scenario: space-code: A mandate among it
+fn a_mandate_asks_for_its_own_yes<S: Store>(world: World<S>) {
+    nursery(&world);
+    let files = got(&world, |_| false);
+    let mut here = files.clone();
+    here.insert("mandates/small-orders/mandate.toml".into(), MANDATE.into());
+    here.insert("mandates/small-orders/README.md".into(), "# Small orders\n".into());
+    let on = hand(&world, &agent("writer"), files, here).unwrap().hand_in.unwrap().key;
+    let shown = read(&world, &ana(), &on);
+    assert!(shown.differs.iter().any(|one| one.says.contains("asks for its own yes")), "{shown:?}");
+    decide(&world, &ana(), &says(&world, &ana(), &on, true)).unwrap();
+    let mandate = world.get("mandates/small-orders").unwrap();
+    assert_eq!(mandate.version, Version(1));
+    assert_eq!(mandate.fact.status, Status::Proposed);
+    let decision = Review::decision_key(&key("mandates/small-orders"));
+    assert!(world.get(decision.as_str()).is_none(), "the one yes does not give a mandate");
+    world.judge("mandates/small-orders", 1, Act::Approve);
+    assert_eq!(
+        world.get(decision.as_str()).unwrap().fact.rests_on[0].version,
+        Version(1),
+        "a mandate has a yes of its own"
+    );
+}
+
+/// Scenario: space-code: Back
+fn an_approved_change_is_taken_back_as_a_whole<S: Store>(world: World<S>) {
+    nursery(&world);
+    let files = got(&world, |_| false);
+    let mut here = files.clone();
+    let kind = files[KIND].clone();
+    here.insert(
+        KIND.into(),
+        format!("{kind}\n[[property]]\nname = \"Size\"\nfield = \"size\"\ntype = \"number\"\n"),
+    );
+    let page = |title: &str, size: u64| {
+        fact(title, &json!({"markdown": format!("---\ntype: variety\nsize: {size}\n---\n")}))
+    };
+    world.put("varieties/a", page("A", 4));
+    world.put("varieties/b", page("B", 7));
+    let on = hand(&world, &agent("writer"), files, here).unwrap().hand_in.unwrap().key;
+    decide(&world, &ana(), &says(&world, &ana(), &on, true)).unwrap();
+    let has_size = || {
+        let now = Collection::read(&world.get(VIEWS).unwrap().fact).unwrap().unwrap();
+        now.properties.iter().any(|one| one.field == "size")
+    };
+    assert!(has_size());
+    // First it says which pages use what would go, and writes nothing.
+    let pages = |back: &factkeep_team::shapes::HandedBack| {
+        let mut keys: Vec<String> = back.pages.iter().map(|one| one.page.to_string()).collect();
+        keys.sort();
+        keys
+    };
+    let before = last(&world);
+    let look =
+        block_on(world.team.take_back_hand_in(&ana(), &BackHandIn { hand_in: on.clone(), yes: false }))
+            .unwrap();
+    assert!(!look.done);
+    assert_eq!(pages(&look), ["varieties/a", "varieties/b"]);
+    assert_eq!((has_size(), last(&world)), (true, before), "nothing was written yet");
+    // Then it goes back as one new version, and the pages keep what people wrote.
+    let done = block_on(world.team.take_back_hand_in(&ana(), &BackHandIn { hand_in: on.clone(), yes: true }))
+        .unwrap();
+    assert!(done.done);
+    assert_eq!(pages(&done), ["varieties/a", "varieties/b"]);
+    assert!(!has_size());
+    for (name, size) in [("varieties/a", 4), ("varieties/b", 7)] {
+        let record = world.get(name).unwrap();
+        assert_eq!(record.version, Version(1), "a page keeps its version");
+        assert!(
+            json!(record.fact.value).to_string().contains(&format!("size: {size}")),
+            "{name} keeps its value"
+        );
+    }
+    let again =
+        block_on(world.team.take_back_hand_in(&ana(), &BackHandIn { hand_in: on, yes: true })).unwrap_err();
+    assert!(again.to_string().contains("already"), "{again}");
 }

@@ -9,7 +9,9 @@ use factkeep_app::{
     visible,
 };
 use factkeep_contract::{Clock, Dependency, HandInEnd, Key};
-use factkeep_team::shapes::{DecideHandIn, HandInShown, HandInSpace, WillBe, WillSay, WithdrawHandIn};
+use factkeep_team::shapes::{
+    BackHandIn, DecideHandIn, HandInShown, HandInSpace, WillBe, WillSay, WithdrawHandIn,
+};
 use factkeep_team::{SpaceTried, TryAs, TrySpace, try_space};
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
@@ -31,7 +33,7 @@ const MOST: usize = 5_000;
 
 #[derive(Debug, Subcommand)]
 pub enum SpaceCommand {
-    /// Write the kinds of a space with their rules into a folder, or bring that folder up to date
+    /// Write the kinds, views and mandates of a space into a folder, or bring that folder up to date
     #[command(after_help = "\
 Example: factkeep space get nursery
 What you changed there stays. If the space changed the same lines, both stand in the file between marks.")]
@@ -124,6 +126,16 @@ Nothing of it counts before a person says yes. Then all of it does.")]
         /// Its key
         #[arg(value_parser = Key::parse)]
         hand_in: Key,
+    },
+    /// As a person: take back an approved change as a whole. Without --yes it only says what would go and which pages use it
+    #[command(after_help = "Example: factkeep space back sys/hand-ins/5f0c2a917be34d18")]
+    Back {
+        /// Its key
+        #[arg(value_parser = Key::parse)]
+        hand_in: Key,
+        /// Take it back now. Without it nothing is written
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -248,7 +260,19 @@ pub fn space(
 ) -> Result<Said, Problem> {
     let name = address.to_string();
     // Everybody in a space reads every kind. A server that closes some leaves them out itself.
-    let read = || block_on(SpaceNow::read(store, |_| false)).map_err(Problem::from);
+    let folder = crate::team::files_of(address);
+    let read = || {
+        let folder = folder.clone();
+        block_on(SpaceNow::read_with_files(
+            store,
+            move |sha256| match &folder {
+                Some(folder) => factkeep_team::files::Files::seen(folder).small(sha256),
+                None => Err("the files of this space are not here".into()),
+            },
+            |_| false,
+        ))
+        .map_err(Problem::from)
+    };
     match command {
         SpaceCommand::Get { folder } => {
             let root = here.join(folder);
@@ -333,6 +357,31 @@ pub fn hand(command: HandCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let done = office.withdraw_hand_in(&WithdrawHandIn { hand_in })?;
             Said::new(format!("{}  taken back\n", done.key), json!(done))
         }
+        HandCommand::Back { hand_in, yes } => {
+            let done = office.take_back_hand_in(&BackHandIn { hand_in, yes })?;
+            let mut text = if done.done {
+                format!("{}  taken back as a whole\n", done.hand_in)
+            } else {
+                format!("{}  would be taken back as a whole\n", done.hand_in)
+            };
+            for one in &done.gone {
+                text += &format!("It would go: {}\n", visible(one));
+            }
+            for one in &done.pages {
+                text += &format!(
+                    "{} ({}) has {} = {}\n",
+                    one.page,
+                    visible(&one.title),
+                    visible(&one.property),
+                    visible(&one.value)
+                );
+            }
+            if !done.done {
+                text +=
+                    "Its pages keep their values. To take it back, run the same command again with --yes\n";
+            }
+            Said::new(text, json!(done))
+        }
     })
 }
 
@@ -372,6 +421,7 @@ fn whole(one: &HandInShown) -> String {
             HandInEnd::Yes => "said yes",
             HandInEnd::No => "said no",
             HandInEnd::Withdrawn => "took it back",
+            HandInEnd::Back => "took it back after the yes",
         };
         return text + &format!("{} {how}. {}\n", ended.by, visible(&ended.text));
     }
@@ -432,13 +482,25 @@ fn get(root: &Path, name: &str, now: &SpaceNow) -> Result<Said, Problem> {
     write_private(&at, &state).map_err(|error| disk(&at, &error))?;
 
     let both: Vec<&String> = joined.both.keys().collect();
+    let faults = now.problems();
     let mut text = format!("{} of the space, {} written\n", files(many), files(written.len()));
     text += &lines("Gone in the space, and here too", &gone);
     text += &lines(
         "Changed on both sides in the same place. Look at them, then run `factkeep space check`",
         &both,
     );
+    for one in &faults {
+        let at = one.line.map(|line| format!(", line {line}")).unwrap_or_default();
+        text += &format!("{}{at}: {}\n", visible(&one.file), visible(&one.why));
+    }
     let json = json!({"written": written, "gone": gone, "both": both});
+    let mut json = json;
+    json["faults"] = json!(
+        faults
+            .iter()
+            .map(|one| json!({"file": one.file, "line": one.line, "why": one.why}))
+            .collect::<Vec<_>>()
+    );
     Ok(Said { found_problems: !both.is_empty(), ..Said::new(text, json) })
 }
 

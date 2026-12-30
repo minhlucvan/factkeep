@@ -36,6 +36,49 @@ pub struct WithdrawHandIn {
     pub hand_in: Key,
 }
 
+/// Takes back an approved hand-in as one whole change. A person who may approve does this.
+///
+/// Without `yes` it only says what would go and which pages use it. With `yes` it writes all of it as new versions.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackHandIn {
+    /// The hand-in that was approved.
+    pub hand_in: Key,
+    /// Whether to take it back now, after the pages were read.
+    #[serde(default)]
+    pub yes: bool,
+}
+
+/// A page that uses something that taking back would remove.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PageUsing {
+    /// The page.
+    pub page: Key,
+    /// What people call it.
+    pub title: String,
+    /// The property that it has filled.
+    pub property: String,
+    /// What stands there. It stays.
+    pub value: String,
+}
+
+/// What taking back an approved hand-in would remove, and what it did.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct HandedBack {
+    /// The hand-in.
+    pub hand_in: Key,
+    /// What it was for.
+    pub title: String,
+    /// What would go, in words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gone: Vec<String>,
+    /// The pages that use what would go. Their values stay.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<PageUsing>,
+    /// Whether it was taken back now.
+    pub done: bool,
+}
+
 /// What a person says about a hand-in.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

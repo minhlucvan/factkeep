@@ -3,13 +3,16 @@
 
 mod common;
 
+use std::collections::BTreeMap;
+
 use common::{World, block_on, key};
 use factkeep_app::{HandedProblem, SpaceCheck, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
 use factkeep_contract::{
-    Body, Collection, Expected, Fact, HandIn, HandedKind, HandedNow, HandedPart, Key, Kind, Status, Version,
-    Write,
+    Body, Collection, Expected, Fact, HandIn, HandedKind, HandedNow, HandedPart, KeptView, Key, Kind, Status,
+    Version, ViewNames, Write,
 };
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 fn page(title: &str, text: &str) -> Value {
     json!({"value": {"_artifact": {"title": title, "body": {"markdown": text}}}, "kind": "derived"})
@@ -578,4 +581,151 @@ fn a_kind_of_factkeep_keeps_its_name() {
     assert_eq!(wants(&parts), [("types/task", None), ("types/task/collection.views", None)]);
     let (title, text) = text(&parts[0]);
     assert!(title == "Task" && text.is_some_and(|text| text.contains("icon:")), "{text:?}");
+}
+
+const VIEW_FILE: &str = r#"# What Ana looks at each morning.
+view = 1
+title = 'What to order'
+
+[read.low]
+kind = "variety"
+only = [ { property = 'Stock', test = "under", value = 100 } ]
+fields = ["title", "Stock"]   # the number that counts
+
+[[show]]
+look = "table"
+rows = "low"
+"#;
+
+const MANDATE_FILE: &str = "covers = { from = [\"agents\"] }\nuntil = \"2026-06-30\"\n";
+
+fn sha(text: &str) -> String {
+    Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn folder_fields(title: &str, files: &[(&str, &str)], kept: &mut BTreeMap<String, Vec<u8>>) -> Value {
+    let mut all = serde_json::Map::new();
+    for (name, text) in files {
+        let hash = sha(text);
+        kept.insert(hash.clone(), text.as_bytes().to_vec());
+        all.insert((*name).to_owned(), json!({"sha256": hash, "size": text.len()}));
+    }
+    json!({"value": {"_artifact": {"title": title, "body": {"folder": all}}}, "kind": "derived"})
+}
+
+/// Varieties with a view over them and a mandate. The bytes of each kept file are here.
+fn with_a_view_and_a_mandate() -> (World, BTreeMap<String, Vec<u8>>) {
+    let world = nursery();
+    let mut kept = BTreeMap::new();
+    world.add(
+        "views/to-order",
+        folder_fields(
+            "What to order",
+            &[("README.md", "# What to order\n"), ("view.toml", VIEW_FILE)],
+            &mut kept,
+        ),
+    );
+    let names: ViewNames =
+        serde_json::from_value(json!({"kinds": {"variety": {"Stock": {"id": "p-1"}}}})).unwrap();
+    let at = KeptView::key(&key("views/to-order"), &sha(VIEW_FILE)).to_string();
+    world.put(&at, KeptView { names, asked_by: Default::default() }.fact());
+    world.add(
+        "mandates/small-orders",
+        folder_fields(
+            "Small orders",
+            &[("README.md", "# Small orders\n"), ("mandate.toml", MANDATE_FILE)],
+            &mut kept,
+        ),
+    );
+    (world, kept)
+}
+
+fn space_with_files(
+    world: &World,
+    kept: &BTreeMap<String, Vec<u8>>,
+    closed: impl Fn(&Key) -> bool,
+) -> SpaceNow {
+    block_on(SpaceNow::read_with_files(
+        world.store(),
+        |one| kept.get(one).cloned().ok_or_else(|| "the file is not here".into()),
+        closed,
+    ))
+    .unwrap()
+}
+
+/// Scenario: space-code: There and back
+#[test]
+fn views_and_mandates_are_written_and_handed_in_as_files() {
+    let (world, kept) = with_a_view_and_a_mandate();
+    let space = space_with_files(&world, &kept, |_| false);
+    let files = space.files(&SpaceText::new());
+    assert_eq!(files["views/to-order/view.toml"], VIEW_FILE);
+    assert_eq!(files["views/to-order/README.md"], "# What to order\n");
+    assert_eq!(files["mandates/small-orders/mandate.toml"], MANDATE_FILE);
+    assert_eq!(files["mandates/small-orders/README.md"], "# Small orders\n");
+    let check = space.check(&files, &files);
+    assert_eq!((&check.wrong, &check.differs), (&Vec::new(), &Vec::new()));
+    // A comment in a view and a word in a mandate are handed in as they stand.
+    let mut here = files.clone();
+    edit(&mut here, "views/to-order/view.toml", "# What Ana", "# What Bo");
+    edit(&mut here, "mandates/small-orders/README.md", "# Small", "# Tiny");
+    let parts = handed(&space, &files, &here).unwrap();
+    assert_eq!(
+        parts.iter().map(|one| (one.key.as_str(), one.saw)).collect::<Vec<_>>(),
+        [("views/to-order", Some(Version(1))), ("mandates/small-orders", Some(Version(1)))]
+    );
+    for part in &parts {
+        let HandedNow::Files { files, .. } = &part.now else { panic!("{part:?}") };
+        assert!(files.contains_key("view.toml") || files.contains_key("mandate.toml"), "{files:?}");
+    }
+    let writes = space.to_write(&parts, |_| true).unwrap();
+    assert!(writes.iter().all(|one| matches!(one.page.body, Body::Folder(_))), "{writes:?}");
+}
+
+/// Scenario: space-code: A view after a rename
+#[test]
+fn a_renamed_property_stands_in_a_view_file_and_the_comments_stay() {
+    let (world, kept) = with_a_view_and_a_mandate();
+    let before = space_with_files(&world, &kept, |_| false);
+    let files = before.files(&SpaceText::new());
+    let mut renamed = stock(100);
+    renamed[0]["name"] = json!("Seeds");
+    world.set("types/variety/collection.views", 1, beside(&renamed));
+    let after = space_with_files(&world, &kept, |_| false);
+    let now = after.files(&files);
+    let wanted = VIEW_FILE.replace("'Stock'", "\"Seeds\"").replace("\"Stock\"", "\"Seeds\"");
+    assert_eq!(now["views/to-order/view.toml"], wanted);
+    assert!(now["views/to-order/view.toml"].contains("# What Ana looks at each morning."));
+    for (after, before) in now["views/to-order/view.toml"].lines().zip(VIEW_FILE.lines()) {
+        assert!(after == before || after.contains("Seeds"), "{after} is not {before}");
+    }
+    assert_eq!((&after.problems(), &after.check(&now, &now).wrong), (&Vec::new(), &Vec::new()));
+}
+
+/// Scenario: space-code: A view that needs something that is gone
+#[test]
+fn a_view_whose_property_is_gone_keeps_its_word_and_names_the_line() {
+    let (world, kept) = with_a_view_and_a_mandate();
+    let before = space_with_files(&world, &kept, |_| false);
+    let files = before.files(&SpaceText::new());
+    let mut gone = stock(100);
+    gone[0]["removed"] = json!(true);
+    gone.as_array_mut()
+        .unwrap()
+        .push(json!({"id": "o", "name": "Stock", "field": "other", "type": "number"}));
+    world.set("types/variety/collection.views", 1, beside(&gone));
+    let after = space_with_files(&world, &kept, |_| false);
+    let now = after.files(&files);
+    assert_eq!(now["views/to-order/view.toml"], VIEW_FILE, "the old word stays");
+    let problems = after.problems();
+    assert!(!problems.is_empty(), "{problems:?}");
+    assert_eq!((problems[0].file.as_str(), problems[0].line), ("views/to-order/view.toml", Some(7)));
+    assert!(problems[0].why.contains("Stock") && problems[0].why.contains("taken off"), "{problems:?}");
+    let check = after.check(&files, &files);
+    assert_eq!(check.differs, Vec::new());
+    assert!(
+        check.wrong.iter().any(|one| one.file == "views/to-order/view.toml" && one.line == Some(7)),
+        "{:?}",
+        check.wrong
+    );
 }

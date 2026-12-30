@@ -457,6 +457,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | `factkeep space yes KEY --shown WORD` | A person says yes to exactly what they read. The rules and checks in it count from the same moment. If something changed since, nothing is written |
 | `factkeep space no KEY WHY` | A person says no, and what should be different |
 | `factkeep space withdraw KEY` | Whoever handed it in takes it back |
+| `factkeep space back KEY` | As a person: takes back an approved change as a whole, as new versions. Without `--yes` it only says what would go and which pages use it; their values stay |
 
 Without a folder, it is the one where you are. The first time it must be new or empty, and it cannot lie inside a vault. A file that you delete changes nothing in the space.
 
