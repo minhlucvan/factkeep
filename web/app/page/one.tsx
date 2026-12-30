@@ -40,7 +40,7 @@ import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
-import { putsBelow } from "./put-in.ts";
+import { putAt, putsBelow } from "./put-in.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
 import { storedAddress, To, When } from "./parts.tsx";
@@ -160,6 +160,8 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     const to = Object.hasOwn(page.links, link) ? page.links[link] : undefined;
     const way = to && whereTo(to);
     if (way) return go(way);
+    const put = to ? undefined : putAt(link);
+    if (put !== undefined) return go(addressOf(put, { opens: false }));
     if (OUTSIDE.test(link)) return void window.open(link, "_blank", "noopener,noreferrer");
     tell(page.links_unknown || !to ? "Nobody can say yet where this leads. Try it again in a moment." : "There is no page with this name yet.");
   };

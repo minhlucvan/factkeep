@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
 import { Away, Refusal } from "../../client/wire.ts";
-import { putFile, putsBelow, whyNotPut } from "./put-in.ts";
+import { putAt, putFile, putsBelow, whyNotPut } from "./put-in.ts";
 
 const NONE = new AbortController().signal;
 const tea = (name = "May sales.xlsx") => new File(["tea"], name, { type: "application/x-tea" });
@@ -81,4 +81,12 @@ test("a draft holds no files, because no page can stand below it", () => {
   const { space } = server();
   expect(putsBelow(space, "sys/drafts/1/report")).toBeUndefined();
   expect(putsBelow(space, "reports/may")).toBeDefined();
+});
+
+test("a file opens from the moment it stands there, before the server says where links lead", async () => {
+  const link = "[[b/may-sales-xlsx|May sales.xlsx]]";
+  expect(putAt(link)).toBeUndefined();
+  await putsBelow(server().space, "b")!(tea(), NONE);
+  expect(putAt(link)).toBe("b/may-sales-xlsx");
+  expect(["[[b/other|May sales.xlsx]]", "https://x.test/b/may-sales-xlsx", "[[constructor]]"].map(putAt)).toEqual([undefined, undefined, undefined]);
 });

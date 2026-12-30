@@ -379,10 +379,12 @@ One more break was left out: looking for the parts that were not read one by one
 
 On 30 December 2026, on 19a8bb7f. Web tests, types and the built app only, and nothing in Rust was changed or built. The bytes go to `PUT /v1/files/{sha}`, and the page below comes with `/v1/team/push`, which looks for keys. No door is new.
 
-**Red** before the code, `vitest run app/page/put-in app/page/editor/putting app/dropped client/wire`: 4 files failed. **Green** after it: 1,029 web tests, and `tsc` found nothing.
+**Red** before the code, `vitest run app/page/put-in app/page/editor/putting app/dropped client/wire`: 4 files failed. **Green** after it: 1,030 web tests, and `tsc` found nothing.
 
 **Tried in Chrome** with a server that was built on the morning of the same day: dropped on the text, beside it and at the side of the app; chosen from the menu with keys; a pasted picture; two files at once; the same name twice; a folder; `.env`; 110 MB; the line lost while 90 MB went up; another page opened meanwhile. The page never had a word of a file that was not there. The browser asks before it closes while a file is on its way.
 
 **Found by that:** if a file is larger than the server takes, a browser hears the refusal only sometimes: one of three times straight at the server. The page then asks whether the server is there, and says that the file may be too large.
+
+A press on a file in the first second did not open it, because the page did not know yet where its links lead. It opens at once now.
 
 **Not tried:** the page of a piece of work with a server that knows it. It is drawn by the same code. No walk was written, because that needs the slot.

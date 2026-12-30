@@ -11,6 +11,14 @@ const TAKEN = ["conflict", "exists", "place_taken"];
 /** A draft and what the server keeps for itself have no pages below them. */
 const mayHoldFiles = (key: string): boolean => !key.startsWith("sys/");
 
+/** The files that were put in here. The server says a moment later where the links of the page lead. */
+const made = new Set<string>();
+/** Where a link leads that this tab just made for a file. */
+export function putAt(link: string): string | undefined {
+  const key = /^\[\[([^[\]|]+)/.exec(link)?.[1];
+  return key !== undefined && made.has(key) ? key : undefined;
+}
+
 /** What a person can do something about, in our words. */
 class NotPut extends Error {}
 
@@ -38,6 +46,7 @@ export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere">
     try {
       // Without `saw` the server writes over nothing.
       await space.act("/v1/team/push", { artifacts: [{ key, artifact: { _artifact: { title, body } } }] }, [placesIn(below), belowOf(below)]);
+      made.add(key);
       return { key, title };
     } catch (why) {
       if (why instanceof Away) throw new NotPut("The server did not answer at the end, so it may be there. Look at the pages in here before you put it in again.");
