@@ -547,17 +547,37 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         )));
     }
     let ending = name.rsplit_once('.').map(|(_, ending)| ending.to_ascii_lowercase()).unwrap_or_default();
-    match ending.as_str() {
-        _ if is_office(name) => return Ok(Held::Office(brought)),
-        "pdf" => return other("a PDF", quoted(name)),
-        _ => {}
+    if is_office(name) {
+        return Ok(Held::Office(brought));
     }
-    match String::from_utf8(brought) {
-        Ok(words) if !words.contains(|sign: char| sign < ' ' && !"\t\n\r\u{c}".contains(sign)) => {
-            text("a text", words, matches!(ending.as_str(), "md" | "markdown"))
-        }
-        _ => other("a file", quoted(name)),
+    match text_of_file(name, brought) {
+        Ok(words) => text("a text", words, matches!(ending.as_str(), "md" | "markdown")),
+        Err(what) => other(what, quoted(name)),
     }
+}
+
+/// What a file is that has no words to read, as far as its name says it. An Office file is another matter.
+pub fn no_text_by_name(name: &str) -> Option<&'static str> {
+    let (_, ending) = name.rsplit_once('.')?;
+    match ending.to_ascii_lowercase().as_str() {
+        "pdf" => Some("a PDF"),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "heic" | "bmp" | "tif" | "tiff" | "ico"
+        | "emf" | "wmf" => Some("a picture"),
+        _ => None,
+    }
+}
+
+/// The words of a file that is no Office file, or what it is instead. A whole PDF can be good UTF-8, so this alone says
+/// nothing.
+pub fn text_of_file(name: &str, bytes: Vec<u8>) -> Result<String, &'static str> {
+    if let Some(what) = no_text_by_name(name) {
+        return Err(what);
+    }
+    if bytes.starts_with(b"%PDF-") {
+        return Err("a PDF");
+    }
+    let no_sign = |sign: char| sign < ' ' && !"\t\n\r\u{c}".contains(sign);
+    String::from_utf8(bytes).ok().filter(|words| !words.contains(no_sign)).ok_or("a file")
 }
 
 /// The name and the bytes of the file that is asked for. `None` if the document has no files.

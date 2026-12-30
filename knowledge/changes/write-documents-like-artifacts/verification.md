@@ -392,3 +392,16 @@ A press on a file in the first second did not open it, because the page did not 
 ## 2.5: the largest file
 
 On 30 December 2026, on 7e8a1722. `/v1/me` gives `largest_file`, the same number that `PUT /v1/files/{sha}` and the address for one file refuse by. **Written, never compiled, and no test ran, red or green.** `docs/openapi.json` does not have the field yet: it is written where the branches are joined, and until then `it_is_the_stored_one` and `described::` fail. The app does not read the number yet.
+
+## 2.6: a PDF or a picture over MCP
+
+On 30 December 2026, on 0efebf07. **Written, never compiled, and no test ran, red or green.** The test was written before the code.
+
+**Read in the code before the change:**
+
+- The tool `read` asked only whether the bytes are good UTF-8. A PDF of plain ASCII came as text, up to 10,000 characters in each answer. One with other bytes, as most have, was refused with "it is not text", and without a way to get it. So was each PNG, JPEG and WebP.
+- A small file that is kept in the fact itself came as its base64, cut at the same length.
+- `POST /v1/ask/document` went by the ending `.pdf`, and refused text with control signs. Only a PDF without that ending came as text.
+- `claim` shows its inputs by the same code as `read`.
+
+Now both go by one rule, `text_of_file`. A drawing in SVG is text and comes as before. So does the source of an RTF file. `get`, the tool for facts, and `POST /v1/store/get` still give a fact as it is stored, also with base64 in it.

@@ -57,7 +57,7 @@ impl Own {
         let record = record(space, &self.key, Some(self.version)).map_err(|refused| refused.json())?;
         self.files = parts(&record.fact.value)?;
         if let Some(orders) = self.files.iter().find(|part| part.name == ORDERS) {
-            return file_text(space, orders);
+            return file_text(space, orders).map_err(|why| why.in_words());
         }
         match content(&record.fact.value).1 {
             Content::Text(_, text) => Ok(text.to_owned()),

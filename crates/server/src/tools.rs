@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
-use factkeep_app::{Decision, Place, Source, UnderMandate, is_office};
+use factkeep_app::{Decision, Place, Source, UnderMandate, is_office, no_text_by_name, text_of_file};
 use factkeep_contract::{
     Act, Applied, Artifact, At, Body, BriefPage, Dependency, DocumentPart, File, Input, Key, Kind, Record,
     Ruling, Run, State, Store, Task, Timestamp, Version, Wanted, WorkQuestion,
@@ -30,7 +30,7 @@ use crate::Server;
 use crate::api::actions::jobs;
 use crate::bytes::{self, Addresses, Asked, Moment};
 use crate::caller::Caller;
-use crate::files::{Part, parts};
+use crate::files::{Part, inside, parts};
 use crate::keys::random;
 use crate::map::{self, MapAsk};
 use crate::own::Own;
@@ -1358,11 +1358,17 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
         shown["text"] = json!(record.fact.text.chars().take(most).collect::<String>());
     }
     let (mut left, mut looks) = (most, LOOKS);
-    let files: Vec<Value> = parts(&record.fact.value)
+    let mut has_no_text = false;
+    let mut files: Vec<Value> = parts(&record.fact.value)
         .unwrap_or_default()
         .iter()
         .map(|part| {
             let mut shown = json!({"file": part.name, "size": part.size});
+            if let Some(what) = no_text_by_name(&part.name) {
+                has_no_text = true;
+                shown["problem"] = json!(NotShown::NoText(what).in_words());
+                return shown;
+            }
             if left == 0 || looks == 0 {
                 shown["hint"] = json!("read it with `read` and `file`");
                 return shown;
@@ -1382,11 +1388,27 @@ fn shown(space: &Workspace, record: &Record, most: usize) -> Value {
                         shown["hint"] = json!("read it with `read` and `file`");
                     }
                 }
-                Err(problem) => shown["problem"] = json!(problem),
+                Err(why) => {
+                    has_no_text |= matches!(why, NotShown::NoText(_));
+                    shown["problem"] = json!(why.in_words());
+                }
             }
             shown
         })
         .collect();
+    if let Some((name, size)) = inside(&record.fact.value) {
+        let mut shown = json!({"file": name, "size": size});
+        if let Some(what) = no_text_by_name(&name) {
+            has_no_text = true;
+            shown["problem"] = json!(NotShown::NoText(what).in_words());
+        } else {
+            shown["hint"] = json!("read its parts with `read` and `file`");
+        }
+        files.push(shown);
+    }
+    if has_no_text {
+        shown["hint"] = json!(format!("what is no text: {}", how_to_get(record)));
+    }
     if !files.is_empty() {
         shown["files"] = json!(files);
     }
@@ -1412,7 +1434,7 @@ pub(crate) fn content(value: &Value) -> (Option<&str>, Content<'_>) {
         Content::Text("html", text)
     } else if let Some(data) = body.get("json").or_else(|| body.get("table")) {
         Content::Data(data)
-    } else if parts(value).unwrap_or_default().is_empty() {
+    } else if parts(value).unwrap_or_default().is_empty() && inside(value).is_none() {
         Content::Data(body)
     } else {
         Content::Files
@@ -1430,19 +1452,66 @@ fn cut(shown: &mut Value, name: &str, text: &str, from: usize, most: usize) {
     }
 }
 
-pub(crate) fn file_text(space: &Workspace, part: &Part) -> Result<String, String> {
-    let hash = part.sha256.parse().map_err(|_| "its SHA-256 is wrong")?;
+/// Why the words of a file are not shown.
+pub(crate) enum NotShown {
+    /// It has none, because it is this instead, such as a PDF.
+    NoText(&'static str),
+    Problem(String),
+}
+
+impl NotShown {
+    pub(crate) fn in_words(&self) -> String {
+        match self {
+            Self::NoText(what) => format!("it is {what} and no text"),
+            Self::Problem(why) => why.clone(),
+        }
+    }
+}
+
+/// What an agent does with a file that is no text.
+fn how_to_get(record: &Record) -> String {
+    format!(
+        "get it with `factkeep artifact get {}@{}`, or if you have no command line, ask a person to put the words that \
+         you need onto a page",
+        record.key, record.version.0
+    )
+}
+
+fn no_text(what: &'static str, size: u64, record: &Record) -> Refused {
+    Refused::invalid(format!("this is {what} of {size} bytes and no text: {}", how_to_get(record)))
+}
+
+pub(crate) fn file_text(space: &Workspace, part: &Part) -> Result<String, NotShown> {
+    if let Some(what) = no_text_by_name(&part.name) {
+        return Err(NotShown::NoText(what));
+    }
+    let problem = |why: &str| NotShown::Problem(why.to_owned());
+    let hash = part.sha256.parse().map_err(|_| problem("its SHA-256 is wrong"))?;
     let failed = "it cannot be read now: try again";
-    let (mut file, size) = space.files.get(&hash).map_err(|_| failed)?.ok_or("it is not here")?;
+    let found = space.files.get(&hash).map_err(|_| problem(failed))?;
+    let (mut file, size) = found.ok_or_else(|| problem("it is not here"))?;
     if size != part.size {
-        return Err(format!("it has {size} bytes here, and not the {} that its document says", part.size));
+        let why = format!("it has {size} bytes here, and not the {} that its document says", part.size);
+        return Err(NotShown::Problem(why));
     }
     if size > FILE {
-        return Err("it is too large to show here".into());
+        return Err(problem("it is too large to show here"));
     }
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes).map_err(|_| failed)?;
-    String::from_utf8(bytes).map_err(|_| "it is not text, so it cannot be shown here".into())
+    file.read_to_end(&mut bytes).map_err(|_| problem(failed))?;
+    text_of_file(&part.name, bytes).map_err(NotShown::NoText)
+}
+
+/// The file that is asked for, if its name says already that it has no words: what it is, and its size.
+fn without_words(value: &Value, file: Option<&str>) -> Option<(&'static str, u64)> {
+    let outside = parts(value).unwrap_or_default().into_iter().map(|part| (part.name, part.size));
+    let mut all: Vec<(String, u64)> = outside.chain(inside(value)).collect();
+    let (name, size) = match file {
+        Some(file) => all.into_iter().find(|(name, _)| name == file)?,
+        None if all.len() == 1 => all.pop()?,
+        None => return None,
+    };
+    Some((no_text_by_name(&name)?, size))
 }
 
 fn read(
@@ -1450,10 +1519,16 @@ fn read(
     who: &Who,
     ReadInput { key, version, file, part, from }: ReadInput,
 ) -> Result<Value, Refused> {
-    if part.is_some() || file.as_deref().is_some_and(is_office) {
-        return in_parts(space, who, key, version, file, part);
-    }
     let record = record(space, &key, version)?;
+    if (part.is_some() || file.is_some())
+        && let Some((what, size)) = without_words(&record.fact.value, file.as_deref())
+    {
+        return Err(no_text(what, size, &record));
+    }
+    let is_inside = || file.is_some() && inside(&record.fact.value).is_some();
+    if part.is_some() || file.as_deref().is_some_and(is_office) || is_inside() {
+        return in_parts(space, who, key, Some(record.version), file, part);
+    }
     let Some(name) = file else {
         let (_, content) = content(&record.fact.value);
         if from == 0 {
@@ -1484,7 +1559,10 @@ fn read(
         let names: Vec<&str> = files.iter().map(|part| part.name.as_str()).collect();
         Refused::not_found(format!("`{key}` has no file `{name}`. It has: {}", names.join(", ")))
     })?;
-    let text = file_text(space, part).map_err(Refused::invalid)?;
+    let text = file_text(space, part).map_err(|why| match why {
+        NotShown::NoText(what) => no_text(what, part.size, &record),
+        NotShown::Problem(why) => Refused::invalid(why),
+    })?;
     let mut shown = json!({"key": record.key, "version": record.version, "file": part.name});
     cut(&mut shown, "text", &text, from, TEXT);
     Ok(shown)
