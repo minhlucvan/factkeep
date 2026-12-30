@@ -59,11 +59,11 @@ assertion. None of these removed a refusal or a leak check.
 ## Chrome, 31 December 2026
 
 `cargo test -p factkeep --test server --locked -- trusted_attacks:: --ignored --test-threads=1`:
-**8 passed; 2 failed.** Passing: app/stores isolation, top/parent navigation and popups, forms/downloads/camera and
+**9 passed; 1 failed.** Passing: app/stores isolation, top/parent navigation and popups, forms/downloads/camera and
 false login, named versus unnamed reach, the endless loop with revocation and frame removal, a new version staying
 closed while the old one runs, as-of staying off unless personally trusted, the relative asset, other reads, direct
-URLs, embeds, and self-navigation into another workspace's app page. Failed: F2 above, and the not-written Stop
-placeholder below.
+URLs, embeds, self-navigation into another workspace's app page, and the in-app Stop of an endless view. The one
+failure is F2 above.
 
 The ignored walks also ran in Chrome:
 
@@ -99,10 +99,9 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   Its HTML look opens the view for all at the personal copy's version number, which may be missing or a different
   for-all version; personal read and `may_reach` changes do not reach the HTML frame. Documented in
   `docs/views.md`, `docs/limits.md` and `docs/trusted-html.md`; not fixed in 0.4 and flagged to the owner.
-- **The Stop control in the app** is covered by `web/app/trusted/trusted.test.tsx` (component) and the frame removal
-  path by `browser_endless_loop_is_bounded_and_revocation_ends_it` (Chrome). The end-to-end Chrome test that opens an
-  endless view in the app and presses Stop is still a placeholder and fails when the ignored suite is run.
-  Not run: that end-to-end Stop test.
+- **The in-app Stop test** now passes in Chrome (`browser_stop_in_the_app_ends_an_endless_page`): a trusted endless
+  view opens, the app stays usable, Stop is pressed, and the frame and loop end. Pressing **Run it** to resume after
+  Stop is covered only by the web component test (`web/app/trusted/trusted.test.tsx`), not end to end in Chrome.
 - **No past-view UI in the web app.** `past` is wired through `View`, `OneLook` and `HtmlFrame` and the component
   tests cover it; the backend tests cover `as_of`; no production `web/app` caller passes `past` to a view and the
   client view query has no `as_of`/`public_by`. The as-of statement in `docs/trusted-html.md` describes the wired

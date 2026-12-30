@@ -1806,8 +1806,8 @@ fn browser_as_of_scripts_stay_off_unless_personal() {
 }
 
 /// An endless-loop page does not hang the suite. Its frame runs in a process of its own, so the app stays usable;
-/// trust taken back closes every way in, and removing the frame ends the loop. The app's own Stop control is not on
-/// this branch; see `browser_stop_in_the_app_ends_an_endless_page`.
+/// trust taken back closes every way in, and removing the frame ends the loop. The app's own Stop control is in
+/// `browser_stop_in_the_app_ends_an_endless_page`.
 #[test]
 #[ignore = "it needs a browser"]
 fn browser_endless_loop_is_bounded_and_revocation_ends_it() {
@@ -1852,14 +1852,52 @@ fn browser_endless_loop_is_bounded_and_revocation_ends_it() {
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"), "the app is still usable");
 }
 
-/// Not written yet. The web app now has the trust line and the Stop control, which the web component tests cover
-/// (`web/app/trusted/trusted.test.tsx`), and the server revocation and frame-removal path is in
-/// `browser_endless_loop_is_bounded_and_revocation_ends_it`. An end-to-end Chrome test that opens an endless view in
-/// the app and presses Stop is still to be written.
+/// The Stop control in the real app removes the frame of an endless loop, and the app stays usable.
 #[test]
-#[ignore = "not written: Stop is covered by the web component test and the frame-removal test"]
+#[ignore = "it needs a browser"]
 fn browser_stop_in_the_app_ends_an_endless_page() {
-    panic!(
-        "not written: no end-to-end browser test presses Stop in the app yet; see the comment on this test"
+    let all = Attacks::new();
+    let looping = "<!doctype html><html><head><title>Loop</title></head><body><script>window.attack = {done: false}; while (true) {}</script></body></html>";
+    all.prepare_view("views/stop-loop", &[], looping);
+    let mut browser = all.app_tab(&all.ben);
+    browser.call("Page.navigate", &json!({"url": format!("{}/pages/views/stop-loop", all.origin())}));
+    until(&mut browser, "document.querySelector('#main') !== null", Duration::from_secs(20));
+    // The view is trusted for everybody: its frame runs, and Stop stands in the line above it.
+    let stop =
+        "[...document.querySelectorAll('.trusted-line button')].find((it) => it.innerText.trim() === 'Stop')";
+    until(&mut browser, &format!("!!{stop}"), Duration::from_secs(20));
+    let began = Instant::now();
+    while !browser.tabs().iter().any(|tab| tab["type"] == "iframe")
+        && began.elapsed() < Duration::from_secs(15)
+    {
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        browser.tabs().iter().any(|tab| tab["type"] == "iframe"),
+        "the trusted view did not open: {:?}",
+        browser.tabs()
+    );
+    // The parent app is in another process: it still answers while the page loops.
+    let quick = Instant::now();
+    assert_eq!(browser.run("1 + 1"), json!(2));
+    assert!(quick.elapsed() < Duration::from_secs(2), "the app froze for {:?}", quick.elapsed());
+    // Stop takes the frame away, and the loop ends with it.
+    browser.run(&format!("{stop}.click(); 0"));
+    let began = Instant::now();
+    while browser.tabs().iter().any(|tab| tab["type"] == "iframe") && began.elapsed() < Duration::from_secs(8)
+    {
+        thread::sleep(Duration::from_millis(40));
+    }
+    let left: Vec<_> = browser.tabs().into_iter().filter(|tab| tab["type"] == "iframe").collect();
+    assert!(left.is_empty(), "the endless loop did not end when Stop was pressed: {left:?}");
+    assert_eq!(browser.run("1 + 1"), json!(2));
+    assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages/views/stop-loop"));
+    // Stop turned into Run it, and the app drew no frame. (Run it's resume is covered by the web test.)
+    let run = "[...document.querySelectorAll('.trusted-line button')].find((it) => it.innerText.trim() === 'Run it')";
+    until(&mut browser, &format!("!!{run}"), Duration::from_secs(5));
+    assert_eq!(
+        browser.run("document.querySelectorAll('iframe').length"),
+        json!(0),
+        "Stop left an iframe in the app"
     );
 }
