@@ -30,6 +30,10 @@ pub fn run(command: ServerCommand, clock: Clock) -> Result<Said, Error> {
             Folder::open(&folder, clock)?.backup(&to)?;
             Said::new(format!("Copied to {}\n", to.display()), json!({"made": to}))
         }
+        ServerCommand::Window { folder } => {
+            let code = Folder::open(&folder, clock)?.window()?;
+            Said::new(format!("{code}\n"), json!({"code": code}))
+        }
         ServerCommand::Workspace { command: WorkspaceCommand::Add { name, dir } } => {
             Folder::open(&dir.dir, clock)?.add_workspace(&name)?;
             let place = dir.dir.display();

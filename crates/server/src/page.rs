@@ -317,6 +317,9 @@ pub(crate) async fn sign_in(
     let headers = request.headers().clone();
     check_origin(&headers, server.secure)?;
     let form = read_form(&server, request).await?;
+    if let Some(code) = field(&form, "window") {
+        return sign_window_in(&server, &headers, code).await;
+    }
     // A key has only letters, digits and `_`, so nothing in it is encoded. Someone may paste spaces around it.
     let given = form.split('&').find_map(|pair| pair.strip_prefix("key="));
     let to = field(&form, "to");
@@ -340,6 +343,31 @@ pub(crate) async fn sign_in(
         _ => format!("{place}{rest}"),
     };
     lead(&to, Some(cookie))
+}
+
+/// Signs the window of the desktop app in to all spaces of its person, and leads to the first one. Behind a proxy,
+/// whoever sends this may be on another computer.
+async fn sign_window_in(
+    server: &Arc<Server>,
+    headers: &HeaderMap,
+    code: String,
+) -> Result<Response, Refused> {
+    let lines = if server.secure {
+        Vec::new()
+    } else {
+        server.blocking(move |server| Ok(server.folder.window_opens(&code)?)).await?
+    };
+    let Some(first) = lines.first() else { return Ok(ask_for_key(Asking::First, None)) };
+    let to =
+        if lines.len() == 1 { "/today".to_owned() } else { format!("{}/today", place(&first.workspace)) };
+    let (mut headers, mut cookie) = (headers.clone(), None);
+    // The first one comes last, because `/` leads to the space of the last one.
+    for line in lines.iter().rev() {
+        let given = server.sessions.sign_in(&headers, line, server.clock())?.0;
+        headers.insert(COOKIE, given.clone());
+        cookie = Some(given);
+    }
+    lead(&to, cookie)
 }
 
 /// Reads the form of someone who may have no key, so all of them together get few places and little time.

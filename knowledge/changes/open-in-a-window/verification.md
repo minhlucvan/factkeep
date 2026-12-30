@@ -90,3 +90,18 @@ These five fail each time. `people_and_agents_work_together`, `folder::a_page_ha
 - `walk::demo`, and `folder::five_thousand_pages_are_there_within_a_second`: a debug build says nothing about a second.
 - Tab with the setting of a new Mac, where it skips buttons. The app can set that for itself. Not tried.
 - Electron itself, an older macOS, a screen with 120 Hz, an app signed by Apple.
+
+## Beside the limits, for the owner
+
+1.4 stays open until the owner has read this, and until somebody used the app for two hours.
+
+| | Limit | Packed app | |
+| --- | --- | --- | --- |
+| From the start to a usable list | 1,000 ms | 533 ms | kept. One start of five took 2,090 ms |
+| Open a page for the first time | 100 ms | 32 ms | kept |
+| Open it again | 32 ms | 9 ms | kept |
+| A page with 1,000 paragraphs | 150 ms | 73 ms | kept |
+| One letter in that page | 16 ms | 9 ms | kept |
+| Memory after a rest | 400 MB | 369 MB | kept, and near |
+| Memory during work, three minutes | none was set | up to 527 MB | not a limit yet |
+| Two hours of use | the same limits | not run | missing |

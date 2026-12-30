@@ -13,8 +13,8 @@
 
 ## 2. The app for macOS
 
-- [ ] 2.0 First: more than 100 changes of the history in 10 seconds leave the page as it is, and opening a page writes only what is new. `pnpm --dir web test`, and the walks in Safari's engine
-- [ ] 2.1 Signing in the window: a link that works once, for a short time, from this computer. `cargo test -p factkeep-server page::`
+- [x] 2.0 First: more than 100 changes of the history in 10 seconds leave the page as it is, and opening a page writes only what is new. `pnpm --dir web test`, and the walks in Safari's engine
+- [ ] 2.1 Signing in the window: a link that works once, for a short time, from this computer. `cargo test -p factkeep-server window::` and `cargo test -p factkeep --test server window::`. Written with its tests on 30 December 2026, and not compiled yet
 - [ ] 2.2 Starting, watching and stopping the server: the port, one app at a time, a server that already runs, a shell that was killed. `cargo test --manifest-path desktop/Cargo.toml server`
 - [ ] 2.3 The window: other addresses, no rights for pages, its place and size after a new start. `cargo test --manifest-path desktop/Cargo.toml window`
 - [ ] 2.4 Menu bar, the question before quitting, the key that brings the window, and notices. `cargo test --manifest-path desktop/Cargo.toml notices`

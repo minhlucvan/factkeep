@@ -12,6 +12,7 @@ use factkeep_team::shapes::Role;
 
 use crate::keys::{KeyLine, Keys, random};
 use crate::seed;
+use crate::window;
 use crate::workspace::Workspace;
 
 const KEYS: &str = "keys.db";
@@ -157,6 +158,28 @@ impl Folder {
             )));
         }
         self.keys.add(workspace, name, role, days)
+    }
+
+    /// A code that signs a window on this computer in once, as the person who made the first space here. It works for
+    /// [`window::LASTS_SECONDS`].
+    pub fn window(&self) -> Result<String, Error> {
+        if self.keys.first_person()?.is_empty() {
+            return Err(Error::Invalid(
+                "nobody made a space here in a browser, or their key ended: make the first one with \
+                 `factkeep server new`"
+                    .into(),
+            ));
+        }
+        window::make(&self.path, (self.clock)())
+    }
+
+    /// The own keys for a window that brings this code. The code is good once.
+    pub(crate) fn window_opens(&self, code: &str) -> Result<Vec<KeyLine>, Error> {
+        if window::spend(&self.path, code, (self.clock)())? {
+            self.keys.first_person()
+        } else {
+            Ok(Vec::new())
+        }
     }
 
     /// Where a workspace is. The name must come from a key or from [`Self::workspaces`], never from a request.

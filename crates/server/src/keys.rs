@@ -312,6 +312,30 @@ impl Keys {
         Ok(Naming::Given { line: Box::new(line), secret, earlier })
     }
 
+    /// The good own keys of whoever made the first space on this server, one for each space that they made, the first
+    /// one first. Somebody else can have the same name in a space that a third one made, so those are left out.
+    pub(crate) fn first_person(&self) -> Result<Vec<KeyLine>, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached(
+                "SELECT s.address, (SELECT k.name FROM keys k WHERE k.workspace = s.address AND k.parent IS NULL
+                    ORDER BY k.rowid LIMIT 1)
+                FROM spaces s WHERE s.root = (SELECT address FROM spaces ORDER BY rowid LIMIT 1) ORDER BY s.rowid",
+            )
+            .map_err(failed)?;
+        let made = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).map_err(failed)?;
+        let made = made.collect::<Result<Vec<(String, Option<String>)>, _>>().map_err(failed)?;
+        let Some(first) = made.first().and_then(|(_, name)| name.clone()) else { return Ok(Vec::new()) };
+        let mut found = Vec::new();
+        for (address, _) in made.iter().filter(|(_, name)| name.as_ref() == Some(&first)) {
+            let own = self.good_in(&connection, address)?.into_iter();
+            found.extend(
+                own.filter(|line| line.is_own() && line.name.as_str() == first).max_by_key(|line| line.role),
+            );
+        }
+        Ok(found)
+    }
+
     /// Gives an empty workspace its name for people and the key of the one who looks after it. `from` is the key with
     /// which they asked for one more. Nothing is made if that one has ended meanwhile.
     pub(crate) fn add_space(
