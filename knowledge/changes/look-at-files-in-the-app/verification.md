@@ -42,8 +42,9 @@ Of the other 22, 18 were noticed at once. The other four:
 - A file whose bytes are missing is looked for three times. Then the log says so, and a search does not.
 - A folder with more than 64 MB of files that a search reads: the files after that have no words in a search, although the look at one of them says that all of its words are found.
 - What a tracked change took out is told, and not how much.
-- What changed without a mark does not name: another order of the slides, a comment that moved while words came or went, the settings of a printer, names of bookmarks, and a chart or a rule that covers more rows while cells came or went.
-- If a row was put in the middle of a sheet, the looks of the cells below stand at other addresses, and "colours and formats" is named.
+- What changed without a mark does not name: the settings of a printer, names of bookmarks, and a height that Excel gave a row itself.
+- If one of several equal paragraphs moved, `other` can be named although the marks tell it already.
+- If a row was put in the middle of a sheet, the looks of the cells below stand at other addresses, and `formatting` is named, and `other` if a chart or a picture stands below.
 
 ## What changed without a mark
 

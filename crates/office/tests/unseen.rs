@@ -2,6 +2,7 @@
 
 mod files;
 
+use factkeep_contract::LookedChange;
 use factkeep_office::{Value, change, compare, read_with_print, unseen};
 use files::{PLAN, Parts, document, links, presentation, sales, set, shape, words};
 use miniz_oxide::deflate::compress_to_vec;
@@ -11,11 +12,14 @@ const STYLES: &str = "xl/styles.xml";
 const CHART: &str = "xl/charts/chart1.xml";
 const NOTHING: [&str; 0] = [];
 
-/// What is named, such as `1 chart is different`.
+/// What is named, such as `1 Chart Changed`.
 fn told_of(old: &[u8], new: &[u8]) -> Vec<String> {
     let read = |bytes| read_with_print(bytes).unwrap_or_else(|refusal| panic!("{refusal}"));
     let ((old, was), (new, is)) = (read(old), read(new));
-    unseen(&compare(&old.text, &new.text), &was.expect("small"), &is.expect("small"))
+    let all = unseen(&old.text, &compare(&old.text, &new.text), &was.expect("small"), &is.expect("small"));
+    assert!(all.iter().all(|one| one.change != LookedChange::Follows));
+    let count = |count: Option<usize>| count.map_or(String::new(), |count| format!("{count} "));
+    all.iter().map(|one| format!("{}{:?} {:?}", count(one.count), one.what, one.change)).collect()
 }
 
 fn told(old: &Parts, new: &Parts) -> Vec<String> {
@@ -73,18 +77,18 @@ fn two_charts() -> Parts {
 fn a_chart_changed_moved_or_was_taken_out() {
     let old = two_charts();
     let line = old.clone().with(CHART, chart("lineChart", "May!$B$2:$B$11", "760"));
-    assert_eq!(told(&old, &line), ["1 chart is different"]);
+    assert_eq!(told(&old, &line), ["1 Chart Changed"]);
     let other_cells = old.clone().with(CHART, chart("barChart", "May!$C$2:$C$11", "9"));
-    assert_eq!(told(&old, &other_cells), ["1 chart is different"]);
+    assert_eq!(told(&old, &other_cells), ["1 Chart Changed"]);
     let moved = old.clone().replaced("xl/drawings/drawing1.xml", "<x:row>30</x:row>", "<x:row>40</x:row>");
-    assert_eq!(told(&old, &moved), ["1 chart is different"]);
+    assert_eq!(told(&old, &moved), ["1 Chart Changed"]);
     // Excel gives the chart that stays the number of the one that went.
     let one = without(old.clone(), &["xl/charts/chart2.xml"])
         .with("xl/drawings/drawing1.xml", drawing(&anchor(30, "Shares", "r1")))
         .with("xl/drawings/_rels/drawing1.xml.rels", links(&[("r1", "chart", "../charts/chart1.xml")]))
         .with(CHART, chart("pieChart", "May!$B$2:$B$11", "760"));
-    assert_eq!(told(&old, &one), ["1 chart is gone"]);
-    assert_eq!(told(&one, &old), ["1 chart is new"]);
+    assert_eq!(told(&old, &one), ["1 Chart Gone"]);
+    assert_eq!(told(&one, &old), ["1 Chart New"]);
     let none = without(
         old.clone(),
         &[
@@ -96,7 +100,7 @@ fn a_chart_changed_moved_or_was_taken_out() {
         ],
     )
     .replaced(SHEET, "<drawing r:id=\"r1\"/>", "");
-    assert_eq!(told(&old, &none), ["2 charts are gone"]);
+    assert_eq!(told(&old, &none), ["2 Chart Gone"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -113,14 +117,16 @@ fn a_chart_that_only_follows_its_cells_is_not_named() {
     assert_eq!(told(&old, &new("May!$B$2:$B$11")), NOTHING);
     let row = "<row r=\"13\"><c r=\"A13\"><v>5</v></c></row></sheetData>";
     let longer = new("May!$B$2:$B$12").replaced(SHEET, "</sheetData>", row);
-    assert_eq!(told(&old, &longer), NOTHING);
+    assert_eq!(told(&old, &old.clone().replaced(SHEET, "</sheetData>", row)), NOTHING);
+    // It shows other rows now, and the new cell does not tell that.
+    assert_eq!(told(&old, &longer), ["Other Changed"]);
 }
 
 /// Scenario: file-views: Something without a mark
 #[test]
 fn a_look_that_changed_is_named_and_nothing_else() {
     let old = sales();
-    let formatted = ["colours and formats"];
+    let formatted = ["Formatting Changed"];
     let bold = old.clone().replaced(SHEET, "<c r=\"A1\" t=\"s\">", "<c r=\"A1\" s=\"1\" t=\"s\">");
     assert_eq!(told(&old, &bold), formatted);
     let empty = "<row r=\"9\" s=\"1\" customFormat=\"1\"><c r=\"A9\" s=\"6\"/></row>";
@@ -172,9 +178,9 @@ fn the_packing_is_not_named() {
     other[99_999] ^= 1;
     let other = old.clone().with("xl/media/image2.png", other);
     let packed = other.pack_by(8, &|content| compress_to_vec(content, 6));
-    assert_eq!(told_of(&old.pack(), &packed), ["1 picture is different"]);
+    assert_eq!(told_of(&old.pack(), &packed), ["1 Picture Changed"]);
     let inside = old.clone().with("xl/embeddings/plan.docx", document("<w:p/>").pack());
-    assert_eq!(told(&old, &inside), ["1 file inside it is different"]);
+    assert_eq!(told(&old, &inside), ["1 FileInside Changed"]);
 }
 
 /// Scenario: file-views: Something that nobody knows
@@ -182,15 +188,12 @@ fn the_packing_is_not_named() {
 fn a_part_that_nobody_knows_is_something_else() {
     let old = sales();
     let changed = old.clone().replaced("customXml/item1.xml", "nobody", "no one");
-    assert_eq!(told(&old, &changed), ["something else in the file"]);
-    assert_eq!(
-        told(&old, &old.clone().with("xl/new/thing.bin", *b"\0invented")),
-        ["something else in the file"]
-    );
+    assert_eq!(told(&old, &changed), ["Other Changed"]);
+    assert_eq!(told(&old, &old.clone().with("xl/new/thing.bin", *b"\0invented")), ["Other New"]);
     // It is no good XML, so its bytes count.
     let (torn, other) = (old.clone().with("xl/a.xml", "<a>1"), old.clone().with("xl/a.xml", "<a>2"));
     assert_eq!(told(&torn, &torn), NOTHING);
-    assert_eq!(told(&torn, &other), ["something else in the file"]);
+    assert_eq!(told(&torn, &other), ["Other Changed"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -198,7 +201,7 @@ fn a_part_that_nobody_knows_is_something_else() {
 fn a_hidden_sheet_and_the_target_of_a_link_are_named() {
     let old = sales();
     let shown = old.clone().replaced("xl/workbook.xml", " state=\"hidden\"", "");
-    assert_eq!(told(&old, &shown), ["what is hidden"]);
+    assert_eq!(told(&old, &shown), ["Hidden Gone"]);
     let linked = |target: &str| {
         old.clone()
             .replaced(
@@ -212,7 +215,7 @@ fn a_hidden_sheet_and_the_target_of_a_link_are_named() {
             )
     };
     let (one, two) = (linked("!https://example.com/a"), linked("!https://example.com/b"));
-    assert_eq!(told(&one, &two), ["links out of the file"]);
+    assert_eq!(told(&one, &two), ["LinkOutside Changed"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -228,15 +231,15 @@ fn a_document_tells_its_looks_from_its_notes() {
         .replaced(part, "<w:t>0 bo</w:t>", "<w:t>0 b</w:t></w:r><w:r w:rsidR=\"00E5\"><w:t>o</w:t>");
     assert_eq!(told(&old, &saved), NOTHING);
     let plain = old.clone().replaced(part, "<w:rPr><w:b/></w:rPr>", "");
-    assert_eq!(told(&old, &plain), ["colours and formats"]);
+    assert_eq!(told(&old, &plain), ["Formatting Changed"]);
     let left = old.clone().replaced(part, "w:val=\"both\"", "w:val=\"left\"");
-    assert_eq!(told(&old, &left), ["colours and formats"]);
+    assert_eq!(told(&old, &left), ["Formatting Changed"]);
     let style = old.clone().replaced(
         "word/styles.xml",
         "<w:name w:val=\"Own\"/>",
         "<w:name w:val=\"Own\"/><w:rPr><w:b/></w:rPr>",
     );
-    assert_eq!(told(&old, &style), ["colours and formats"]);
+    assert_eq!(told(&old, &style), ["Formatting Changed"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -247,11 +250,11 @@ fn an_accepted_change_and_a_comment_are_named() {
     };
     let plain = body("", "");
     let tracked = body("<w:ins w:id=\"1\" w:author=\"Bo\" w:date=\"2026-12-27T09:30:00Z\">", "</w:ins>");
-    assert_eq!(told(&tracked, &plain), ["tracked changes no longer marked"]);
+    assert_eq!(told(&tracked, &plain), ["TrackedChange Gone"]);
     assert_eq!(told(&tracked, &tracked), NOTHING);
     let comment = body("", "<w:r><w:commentReference w:id=\"0\"/></w:r>")
         .with("word/comments.xml", "<comments>Ask Bo</comments>");
-    assert_eq!(told(&plain, &comment), ["comments added"]);
+    assert_eq!(told(&plain, &comment), ["Comment New"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -263,21 +266,21 @@ fn a_slide_names_its_looks_and_its_pictures() {
     let slide = |look: &str, more: &str| presentation(&[&(run(look) + more)]);
     let old = slide("", "");
     assert_eq!(told(&old, &slide("<a:rPr lang=\"en-GB\" dirty=\"0\"/>", "")), NOTHING);
-    assert_eq!(told(&old, &slide("<a:rPr b=\"1\"/>", "")), ["colours and formats"]);
+    assert_eq!(told(&old, &slide("<a:rPr b=\"1\"/>", "")), ["Formatting Changed"]);
     let with_picture = |bytes: &[u8]| {
         slide("", picture)
             .with("ppt/slides/_rels/slide1.xml.rels", links(&[("r1", "image", "../media/image1.png")]))
             .with("ppt/media/image1.png", bytes)
     };
-    assert_eq!(told(&old, &with_picture(b"\x89PNG 1")), ["1 picture is new"]);
-    assert_eq!(told(&with_picture(b"\x89PNG 1"), &with_picture(b"\x89PNG 2")), ["1 picture is different"]);
+    assert_eq!(told(&old, &with_picture(b"\x89PNG 1")), ["1 Picture New"]);
+    assert_eq!(told(&with_picture(b"\x89PNG 1"), &with_picture(b"\x89PNG 2")), ["1 Picture Changed"]);
     // The look of a cell stands behind its words, and an empty cell has none.
     let table = |look: &str| {
         let cell = format!("<a:tc><a:txBody><a:p/></a:txBody><a:tcPr>{look}</a:tcPr></a:tc>");
         let frame = "<p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>";
         slide("", &format!("{frame}{cell}</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"))
     };
-    assert_eq!(told(&table(""), &table("<a:solidFill/>")), ["colours and formats"]);
+    assert_eq!(told(&table(""), &table("<a:solidFill/>")), ["Formatting Changed"]);
 }
 
 /// Scenario: file-views: Something without a mark
@@ -296,7 +299,118 @@ fn a_small_edit_of_ours_changes_nothing_unseen() {
 fn a_file_of_openpyxl_without_its_chart_and_in_bold() {
     // Made by hand from the first one: the parts of the chart taken out, one font made bold, the time of saving changed.
     let old = include_bytes!("files/by-openpyxl.xlsx");
-    assert_eq!(told_of(old, include_bytes!("files/by-openpyxl-no-chart.xlsx")), ["1 chart is gone"]);
-    assert_eq!(told_of(old, include_bytes!("files/by-openpyxl-bold.xlsx")), ["colours and formats"]);
+    assert_eq!(told_of(old, include_bytes!("files/by-openpyxl-no-chart.xlsx")), ["1 Chart Gone"]);
+    assert_eq!(told_of(old, include_bytes!("files/by-openpyxl-bold.xlsx")), ["Formatting Changed"]);
     assert_eq!(told_of(old, include_bytes!("files/by-openpyxl-saved-again.xlsx")), NOTHING);
+}
+
+/// Scenario: file-views: Something that only moved
+#[test]
+fn a_rule_for_other_rows_and_another_order_of_sheets_are_named() {
+    let old = sales();
+    let rule = |parts: Parts| parts.replaced(SHEET, "sqref=\"B2:B9\"", "sqref=\"B2:B5\"");
+    assert_eq!(told(&old, &rule(old.clone())), ["Formatting Changed"]);
+    let row = "<row r=\"13\"><c r=\"A13\"><v>5</v></c></row></sheetData>";
+    let longer = old.clone().replaced(SHEET, "</sheetData>", row);
+    assert_eq!(told(&old, &longer), NOTHING);
+    assert_eq!(told(&old, &rule(longer)), ["Other Changed"]);
+
+    let book = "xl/workbook.xml";
+    let may = "<sheet name=\"May\" sheetId=\"1\" r:id=\"r1\"/>";
+    let year = "<sheet name=\"Year\" sheetId=\"2\" state=\"hidden\" r:id=\"r2\"/>";
+    let turned = old.clone().replaced(book, &format!("{may}{year}"), &format!("{year}{may}"));
+    assert_eq!(told(&old, &turned), ["Other Changed"]);
+}
+
+/// Scenario: file-views: Something that only moved
+#[test]
+fn words_a_comment_and_a_link_that_only_moved_are_named() {
+    let line = |words: &str| format!("<w:p><w:r><w:t>{words}</w:t></w:r></w:p>");
+    let [tea, milk, new] = ["Tea", "Milk", "Mint"].map(line);
+    let plan = |lines: &[&str]| document(&lines.concat());
+    assert_eq!(told(&plan(&[&tea, &milk]), &plan(&[&milk, &tea])), ["Other Changed"]);
+    // One that stands there twice did not move only because the first one is gone.
+    assert_eq!(told(&plan(&[&tea, &milk, &tea, &new]), &plan(&[&milk, &tea])), NOTHING);
+
+    // Each word can have the comment, and a new line comes before both.
+    let comment = "<w:r><w:commentReference w:id=\"0\"/></w:r></w:p>";
+    let with = |line: &str| line.replace("</w:p>", comment);
+    let commented = |lines: &[&str]| {
+        plan(lines)
+            .with(
+                "word/_rels/document.xml.rels",
+                links(&[("r1", "styles", "styles.xml"), ("r2", "comments", "comments.xml")]),
+            )
+            .with("word/comments.xml", files::story("comments", "<w:comment w:id=\"0\"/>"))
+    };
+    let old = commented(&[&with(&tea), &milk]);
+    assert_eq!(told(&old, &commented(&[&new, &with(&tea), &milk])), NOTHING);
+    assert_eq!(told(&old, &commented(&[&new, &tea, &with(&milk)])), ["Other Changed"]);
+
+    // Two links change their targets. The file has the same two as before.
+    let linked = |first: &str, second: &str| {
+        let link = |id: &str, words: &str| {
+            format!("<w:p><w:hyperlink r:id=\"{id}\"><w:r><w:t>{words}</w:t></w:r></w:hyperlink></w:p>")
+        };
+        plan(&[&link("r2", "Pay here"), &link("r3", "Read more")]).with(
+            "word/_rels/document.xml.rels",
+            links(&[("r1", "styles", "styles.xml"), ("r2", "hyperlink", first), ("r3", "hyperlink", second)]),
+        )
+    };
+    let (a, b) = ("!https://example.com/a", "!https://example.com/b");
+    assert!(!told(&linked(a, b), &linked(b, a)).is_empty());
+    assert_eq!(told(&linked(a, b), &linked(a, b)), NOTHING);
+}
+
+/// Scenario: file-views: Something that only moved
+#[test]
+fn a_comment_at_other_words_of_the_same_line_is_named() {
+    let mark = |place: &str| format!("<w:commentRange{place} w:id=\"0\"/>");
+    let run = |words: &str| format!("<w:r><w:t xml:space=\"preserve\">{words}</w:t></w:r>");
+    let (start, end) = (mark("Start"), mark("End"));
+    let (one, two) = (run("Four "), run("boxes"));
+    let first = document(&format!("<w:p>{start}{one}{end}{two}</w:p>"));
+    let second = document(&format!("<w:p>{one}{start}{two}{end}</w:p>"));
+    assert_eq!(told(&first, &second), ["Other Changed"]);
+}
+
+/// Scenario: file-views: Something that only moved
+#[test]
+fn headers_that_changed_places_are_named() {
+    let of = |first: &str, others: &str| {
+        let head = |words: &str| files::story("hdr", &format!("<w:p><w:r><w:t>{words}</w:t></w:r></w:p>"));
+        let uses = format!(
+            "<w:sectPr><w:headerReference w:type=\"first\" r:id=\"{first}\"/>\
+             <w:headerReference w:type=\"default\" r:id=\"{others}\"/></w:sectPr>"
+        );
+        document(PLAN)
+            .replaced("word/document.xml", "<w:sectPr/>", &uses)
+            .with("word/header1.xml", head("Draft"))
+            .with("word/header2.xml", head("Fernhill"))
+            .with(
+                "word/_rels/document.xml.rels",
+                links(&[
+                    ("r1", "styles", "styles.xml"),
+                    ("r2", "header", "header1.xml"),
+                    ("r3", "header", "header2.xml"),
+                ]),
+            )
+    };
+    assert_eq!(told(&of("r2", "r3"), &of("r3", "r2")), ["Other Changed"]);
+    assert_eq!(told(&of("r2", "r3"), &of("r2", "r3")), NOTHING);
+}
+
+/// Scenario: file-views: Something that only moved
+#[test]
+fn another_order_of_slides_is_named() {
+    let slide = |words: &str| shape("", &[&format!("<a:r><a:t>{words}</a:t></a:r>")]);
+    let old = presentation(&[&slide("Tea"), &slide("Milk"), ""]);
+    let part = "ppt/presentation.xml";
+    let text = old.text(part);
+    let begin = text.find("<p:sldId ").expect("a slide");
+    let end = text.find("</p:sldIdLst>").expect("the end of the list");
+    let turned: String =
+        text[begin..end].split_inclusive("/>").collect::<Vec<_>>().into_iter().rev().collect();
+    let new = old.clone().with(part, format!("{}{turned}{}", &text[..begin], &text[end..]));
+    assert_eq!(told(&old, &new), ["Other Changed"]);
 }

@@ -130,7 +130,7 @@ pub fn look_at_file(
         Some(old) => {
             let differences = office::compare(&old.text, &reading.text);
             look.unseen_changes = Some(match (&was, &print) {
-                (Some(was), Some(is)) => office::unseen(&differences, was, is),
+                (Some(was), Some(is)) => office::unseen(&old.text, &differences, was, is),
                 _ => office::unsure(),
             });
             differences

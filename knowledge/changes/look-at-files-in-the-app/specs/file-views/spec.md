@@ -66,6 +66,10 @@ For a new version the app SHALL mark what is different from the approved one.
 - **WHEN** a new version has another chart, lost its chart, or only made a word bold
 - **THEN** the app names that this changed, and names nothing that is the same
 
+#### Scenario: Something that only moved
+- **WHEN** paragraphs, slides, comments or links changed places, or a chart shows other rows, and no mark shows it
+- **THEN** the app says that something else in the file changed
+
 #### Scenario: Only saved anew
 - **WHEN** Office saved a file again and only its own notes changed, such as the time, the packing or the numbers of parts
 - **THEN** the app says that it was saved again without a change that a person can see

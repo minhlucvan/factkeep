@@ -171,10 +171,13 @@ fn what_changed_without_a_mark_is_named() {
         seen(&shelf, &new, Some(&old)).get("unseen_changes").cloned()
     };
     let chart = "xl/charts/chart1.xml";
-    assert_eq!(named(sales().replaced(chart, "440", "a pie")), Some(json!(["1 chart is different"])));
+    assert_eq!(
+        named(sales().replaced(chart, "440", "a pie")),
+        Some(json!([{"what": "chart", "change": "changed", "count": 1}]))
+    );
     assert_eq!(
         named(sales().replaced("customXml/item1.xml", "nobody", "no one")),
-        Some(json!(["something else in the file"]))
+        Some(json!([{"what": "other", "change": "changed"}]))
     );
     assert_eq!(named(sales().with("docProps/app.xml", "<p>saved again</p>")), Some(json!([])));
     assert_eq!(named(sales()), Some(json!([])));
