@@ -26,8 +26,39 @@ pub fn checked_kinds(
     stands: &BTreeMap<Key, Collection>,
     called: impl Fn(&Key) -> String,
 ) -> Result<BTreeMap<Key, Collection>, FileProblem> {
-    let _ = (files, stands, called);
-    Ok(read)
+    let changed: Vec<Key> =
+        read.iter().filter(|(key, one)| stands.get(*key) != Some(one)).map(|(key, _)| key.clone()).collect();
+    let keys: Vec<Key> = read.keys().cloned().collect();
+    let mut now = stands.clone();
+    now.extend(read);
+    let names: BTreeMap<Key, String> = now.keys().map(|key| (key.clone(), called(key))).collect();
+    let settle = |key: &Key, now: &BTreeMap<Key, Collection>| settled_one(key, files, stands, now, &names);
+    // One can wait for another one: a sum of a formula has a type only when the formula has one.
+    let mut open = changed.clone();
+    while !open.is_empty() {
+        let before = open.len();
+        let mut wrong = None;
+        let mut waits = Vec::new();
+        for key in open {
+            match settle(&key, &now) {
+                Ok(one) => drop(now.insert(key, one)),
+                Err(problem) => {
+                    wrong.get_or_insert(problem);
+                    waits.push(key);
+                }
+            }
+        }
+        if let Some(wrong) = wrong.filter(|_| waits.len() == before) {
+            return Err(wrong);
+        }
+        open = waits;
+    }
+    // Now that all of them stand, a circle through two of them is seen too.
+    for key in &changed {
+        let one = settle(key, &now)?;
+        now.insert(key.clone(), one);
+    }
+    Ok(keys.into_iter().filter_map(|key| now.remove_entry(&key)).collect())
 }
 
 fn settled_one(

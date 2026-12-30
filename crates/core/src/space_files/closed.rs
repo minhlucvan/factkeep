@@ -69,8 +69,8 @@ pub fn kinds_as_seen(
     kinds: &BTreeMap<Key, Collection>,
     may_read: impl Fn(&Key) -> bool,
 ) -> BTreeMap<Key, Collection> {
-    let _ = may_read;
-    kinds.clone()
+    let open = kinds.iter().filter(|(key, _)| may_read(key));
+    open.map(|(key, one)| (key.clone(), as_seen(one, &may_read))).collect()
 }
 
 fn as_seen(one: &Collection, may_read: &dyn Fn(&Key) -> bool) -> Collection {
@@ -108,8 +108,22 @@ pub fn with_closed(
     stands: &BTreeMap<Key, Collection>,
     may_read: impl Fn(&Key) -> bool,
 ) -> Result<BTreeMap<Key, Collection>, FileProblem> {
-    let _ = (files, stands, may_read);
-    Ok(read)
+    let (nothing, no_files) = (Collection::default(), KindFiles::default());
+    let one = |(key, mut now): (Key, Collection)| {
+        let old = stands.get(&key);
+        if old.is_some() && !may_read(&key) {
+            let why = "no new kind can stand at this address: give the folder another name".into();
+            return Err(FileProblem { key, file: KindFiles::KIND, line: None, why });
+        }
+        let old = old.unwrap_or(&nothing);
+        let around = Around { key: &key, files: files.get(&key).unwrap_or(&no_files) };
+        let seen = as_seen(old, &may_read);
+        around.works(&mut now, old, &seen)?;
+        around.properties(&mut now, old, &seen)?;
+        around.rules(&mut now, old, &seen)?;
+        Ok((key, now))
+    };
+    read.into_iter().map(one).collect()
 }
 
 /// The files of one kind, to say where something is wrong.
