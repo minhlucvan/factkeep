@@ -131,8 +131,8 @@ pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use space_files::{
     CLOSED, Difference, Differs as KindDiffers, FileProblem, KindFiles, NamedKind, changes_closed,
-    checked_kinds, filled as filled_kind, kept_of_kind, kind_differences, kinds_as_seen, read_kinds,
-    with_closed, write_kind,
+    checked_kinds, filled as filled_kind, is_closed_mark, kept_of_kind, kind_differences, kinds_as_seen,
+    read_kinds, with_closed, write_kind,
 };
 pub use staleness::{stale, stale_through};
 pub use steps::{

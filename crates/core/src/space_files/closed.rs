@@ -23,7 +23,9 @@ pub(super) fn mark() -> Key {
     Key::parse(MARK).expect("the mark is an address")
 }
 
-pub(super) fn is_mark(key: &Key) -> bool {
+/// Whether this stands in the place of something that is closed to the reader.
+#[must_use]
+pub fn is_mark(key: &Key) -> bool {
     key.as_str() == MARK
 }
 

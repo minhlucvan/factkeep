@@ -4,13 +4,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Body, Collection, Face, HandedNow, HandedPart, Key, Page, Property, Record, Store, Then,
-    Version, Whom, beginning_of, is_type, kind_of_beginning, place_of_views, type_at, type_name, views_of,
+    Artifact, At, Body, Collection, Face, HandedKind, HandedNow, HandedPart, Key, Page, PageKind, Property,
+    Record, Store, Then, Version, Whom, beginning_of, is_type, kind_of_beginning, place_of_views, type_at,
+    type_name, views_of,
 };
 use factkeep_core::{
     Difference, KindDiffers, KindFiles, NamedKind, added_key, changes_closed as changes_closed_in,
-    checked_kinds, filled_kind, joined_lines, kept_of_kind, kind_differences, kinds_as_seen, read_kinds,
-    standard, standard_page_problem, visible, with_closed, with_face, write_kind,
+    checked_kinds, filled_kind, is_closed_mark, joined_lines, kept_of_kind, kind_differences, kinds_as_seen,
+    read_kinds, standard, standard_page_problem, visible, with_closed, with_face, write_kind,
 };
 use serde::Deserialize;
 
@@ -664,7 +665,30 @@ impl SpaceNow {
         let before = kinds_as_seen(&self.stored, &may_read);
         let kinds = kinds_as_seen(&after.kinds, &may_read);
         let differs = self.told_apart(&before, kinds, &called, &text);
-        Ok(HandedShown { differs, closed: after.changes_closed })
+        let mut texts = Vec::new();
+        for HandedPart { key, now, .. } in parts {
+            let (Some(place), HandedNow::Page { text: Some(now), .. }) = (Place::of(key), now) else {
+                continue;
+            };
+            if !may_read(&place.kind) {
+                continue;
+            }
+            let title = called(&place.kind);
+            let what = if place.file == ABOUT {
+                format!("The text of {title}")
+            } else {
+                format!("The text that a new {title} begins with")
+            };
+            let stood = self.kinds.get(&place.kind);
+            let stood = stood
+                .and_then(|one| if place.file == ABOUT { one.about.clone() } else { one.begins.clone() });
+            if stood.as_ref() != Some(now) {
+                texts.push(HandedText { what, before: stood, now: now.clone() });
+            }
+        }
+        // Whoever handed it in could see all that it names, and its title can say so.
+        let is_open = names_in(parts).iter().all(|key| may_read(key));
+        Ok(HandedShown { differs, texts, closed: after.changes_closed, is_open })
     }
 
     /// The kinds after these parts, with all that is closed to anybody in its place.
@@ -737,6 +761,36 @@ pub struct HandedShown {
     /// Whether it changes something that is closed to them. Say so in the words of [`CLOSED`](factkeep_core::CLOSED), and
     /// nothing else.
     pub closed: bool,
+    /// The texts that it writes. Agents go by them, so nobody says yes without having them.
+    pub texts: Vec<HandedText>,
+    /// Whether this reader may read all that the hand-in names. If not, its title is not for them either.
+    pub is_open: bool,
+}
+
+/// A text that a hand-in writes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HandedText {
+    /// Which text it is, in words.
+    pub what: String,
+    /// As it stands now. Nothing if there is none.
+    pub before: Option<String>,
+    /// As it is after the yes.
+    pub now: String,
+}
+
+/// Every address that these parts name: where they stand, and other kinds, people, agents and mandates.
+#[must_use]
+pub fn names_in(parts: &[HandedPart]) -> BTreeSet<Key> {
+    let mut all = BTreeSet::new();
+    for HandedPart { key, now, .. } in parts {
+        all.insert(Place::of(key).map_or_else(|| key.clone(), |place| place.kind));
+        if let HandedNow::Kind(HandedKind { properties, does, works, .. }) = now {
+            let kind = PageKind { does: does.clone(), works: works.clone(), ..PageKind::default() };
+            let one = Collection { properties: properties.clone(), kind, ..Collection::default() };
+            all.extend(led_to(&one).into_iter().filter(|key| !is_closed_mark(key)).cloned());
+        }
+    }
+    all
 }
 
 /// Why a hand-in cannot be approved.

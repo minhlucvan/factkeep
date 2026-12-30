@@ -20,6 +20,7 @@ mod briefs;
 mod collections;
 mod deciding;
 mod following;
+mod hand_ins;
 mod handing;
 mod kinds;
 mod mandates;
@@ -47,6 +48,9 @@ pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
+pub use hand_ins::{
+    DecideHandIn, HandInShown, HandInSpace, HandIns, HandedIn, WillBe, WillDiffer, WillSay, WithdrawHandIn,
 };
 pub use handing::{
     AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, NotHere, OrderShown, OrderText,

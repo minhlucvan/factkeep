@@ -105,6 +105,9 @@ pub enum Error {
     /// The words that a suggestion changes do not stand on the page any more. Nothing was written.
     #[error("{0}")]
     WordsGone(String),
+    /// Something is not as it was when it was handed in, or when it was read. Nothing was written.
+    #[error("{0}")]
+    OutOfDate(String),
     /// Something moved since it was read. Nothing was written.
     #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
     Conflict(Vec<Moved>),
@@ -196,6 +199,7 @@ impl Error {
             Self::PlaceTaken(_) => "place_taken",
             Self::NameTaken(_) => "name_taken",
             Self::WordsGone(_) => "words_gone",
+            Self::OutOfDate(_) => "out_of_date",
             Self::Conflict(_) | Self::ConflictWith { .. } => "conflict",
             Self::Invalid(_) => "invalid",
             Self::Busy | Self::Later(_) => "busy",

@@ -395,7 +395,10 @@ fn waits_with_closed_parts() -> (World, Vec<HandedPart>) {
     edit(&mut here, KIND, "max = 100", "max = 80");
     let parts = handed(&space, &files, &here).unwrap();
     assert_eq!(wants(&parts), [("types/variety/collection.views", Some(Version(1)))]);
-    world.put("sys/hand-ins/one", HandIn { title: "Less stock".into(), parts: parts.clone() }.fact());
+    world.put(
+        "sys/hand-ins/one",
+        HandIn { title: "Less stock".into(), parts: parts.clone(), ended: None }.fact(),
+    );
     (world, parts)
 }
 
@@ -420,7 +423,7 @@ fn who_reads_a_hand_in_finds_nothing_closed() {
 #[test]
 fn the_history_of_a_hand_in_has_nothing_closed() {
     let (world, parts) = waits_with_closed_parts();
-    let again = HandIn { title: "Less stock, again".into(), parts }.fact();
+    let again = HandIn { title: "Less stock, again".into(), parts, ended: None }.fact();
     world.put_by("Mai", vec![("sys/hand-ins/one", Some(1), again)]);
     let all = block_on(world.facts.history(&key("sys/hand-ins/one"))).unwrap();
     assert_eq!(all.len(), 2);

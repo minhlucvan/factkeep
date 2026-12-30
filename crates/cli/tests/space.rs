@@ -10,6 +10,11 @@ use tempfile::TempDir;
 
 /// Runs it, and gives its code with its JSON, or with the JSON of its error.
 fn run(folder: &Path, args: &[&str]) -> (i32, Value) {
+    run_as(folder, None, args)
+}
+
+/// The same as a person, or as an agent if the name says so.
+fn run_as(folder: &Path, name: Option<(&str, &str)>, args: &[&str]) -> (i32, Value) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).arg("--json").current_dir(folder).stdin(Stdio::null());
     for name in ["XDG_CONFIG_HOME", "APPDATA"] {
@@ -19,6 +24,7 @@ fn run(folder: &Path, args: &[&str]) -> (i32, Value) {
         command.env_remove(format!("FACTKEEP_{name}"));
     }
     command.env_remove("AI_AGENT").env_remove("CLAUDE_CODE_SESSION_ID");
+    command.envs(name);
     let done = command.output().unwrap();
     let text = if done.stdout.is_empty() { &done.stderr } else { &done.stdout };
     (done.status.code().unwrap(), serde_json::from_slice(text).unwrap())
@@ -133,6 +139,37 @@ fn a_mistake_is_named_with_its_line() {
     let line = text.lines().position(|line| line == "type = \"word\"").unwrap() + 1;
     let (code, said) = space(here, "check");
     assert_eq!((code, &said["wrong"][0]["line"]), (1, &json!(line)), "{said}");
+}
+
+/// Scenario: space-code: The yes
+/// Scenario: space-code: Not what was read
+#[test]
+fn a_folder_is_handed_in_and_gets_a_yes() {
+    let folder = nursery();
+    let here = folder.path();
+    let as_one = |name, args: &[&str]| {
+        let all = [&["space"], args, &["--store", "sqlite://facts.db"]].concat();
+        run_as(here, Some(name), &all)
+    };
+    let (agent, person) = (("FACTKEEP_AGENT", "writer"), ("FACTKEEP_PERSON", "ana"));
+    let (code, said) = as_one(agent, &["hand-in", "Nothing", "nursery"]);
+    assert_eq!((code, &said["hand_in"]), (0, &Value::Null), "{said}");
+    edit(&here.join("nursery/types/variety/kind.toml"), "max = 100", "max = 80");
+    let (code, said) = as_one(agent, &["hand-in", "Less stock", "nursery"]);
+    let on = said["hand_in"]["key"].as_str().unwrap();
+    assert_eq!(code, 0, "{said}");
+    assert_eq!(as_one(person, &["list"]).1["hand_ins"][0]["title"], "Less stock");
+    let shown = as_one(person, &["show", on]).1;
+    assert_eq!(shown["differs"].as_array().unwrap().len(), 1, "{shown}");
+    let word = shown["shown"].as_str().unwrap();
+    assert_eq!(as_one(person, &["yes", on]).1["code"], "invalid");
+    assert_eq!(as_one(person, &["yes", on, "--shown", "0123456789abcdef"]).1["code"], "out_of_date");
+    assert_eq!(as_one(agent, &["yes", on, "--shown", word]).1["code"], "forbidden");
+    let (code, said) = as_one(person, &["yes", on, "--shown", word]);
+    assert_eq!(code, 0, "{said}");
+    assert_eq!(space(here, "get").0, 0);
+    let (code, said) = space(here, "check");
+    assert_eq!((code, &said["differs"]), (0, &json!([])), "{said}");
 }
 
 /// Nothing of somebody else is written over.

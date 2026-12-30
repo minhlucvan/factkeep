@@ -22,7 +22,7 @@ use crate::runner::guard::guard;
 use crate::runner::{proxy, wall, walls};
 use crate::settings::Agents;
 use crate::setup::setup;
-use crate::space::space;
+use crate::space::{SpaceCommand, hand, space};
 use crate::start::{learn_tools, start};
 use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of, text_page};
 use crate::{Said, server, show};
@@ -122,6 +122,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
     if let Command::Folder { command } = &cli.command {
         return Ok((folder(command, &Desktop { here, typed, author, clock }, cli.json)?, None));
+    }
+    if let Command::Space { command: SpaceCommand::Hand(command) } = cli.command {
+        return Ok((hand(command, &Desktop { here, typed, author, clock })?, None));
     }
     if let Command::Team(command) = cli.command {
         return Ok((team::run(command, &Desktop { here, typed, author, clock })?, None));

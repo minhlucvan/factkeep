@@ -75,6 +75,35 @@ A hand-in SHALL be stored as one commit, and nothing of it MUST count before a p
 - **WHEN** a person says yes
 - **THEN** the kind, the view and the rule count from the same moment
 
+#### Scenario: A rule that already waits
+- **GIVEN** a kind with a rule that nobody said yes to
+- **WHEN** a person says yes to a hand-in that leaves this rule as it is
+- **THEN** the rule goes on waiting for its own yes, and only the rules and checks that the hand-in makes or changes count
+
+#### Scenario: A text with a yes of its own
+- **WHEN** a yes counts for new texts of two kinds, and a person had approved only the text of the first
+- **THEN** the new text of the first is approved, and the one of the second waits as it did before
+
+#### Scenario: Not what was read
+- **WHEN** a yes comes without the word for what was read, or with another one
+- **THEN** nothing is stored, and the answer says to look at it again
+
+#### Scenario: A second answer
+- **WHEN** somebody answers a hand-in that has a yes, a no or was taken back
+- **THEN** nothing is stored, and they hear what happened to it
+
+#### Scenario: A no
+- **WHEN** a person says no, or whoever handed it in takes it back
+- **THEN** nothing of the space changes, and a no has some words for whoever handed it in
+
+#### Scenario: An agent says yes
+- **WHEN** an agent says yes to a hand-in, whatever its key allows
+- **THEN** it is refused
+
+#### Scenario: An address that is taken
+- **WHEN** something stands or stood where a hand-in makes a new kind
+- **THEN** it is refused, and what stands there stays
+
 #### Scenario: Only a part is theirs
 - **WHEN** the person may approve views and not kinds
 - **THEN** they cannot say yes to it, and it says who can
@@ -90,6 +119,16 @@ A hand-in SHALL keep only what whoever handed it in sees. Where something is clo
 - **GIVEN** a hand-in from an agent to which a sum, a person and another agent are closed
 - **WHEN** somebody reads the stored hand-in, its history, a search, or gets the space
 - **THEN** none of them has the closed content or its name
+
+#### Scenario: No way around the doors
+- **GIVEN** a hand-in that waits, on a server
+- **WHEN** anybody, whatever their role, reads its address or its id, its history, a search, a copy of the space, or what changed since a commit
+- **THEN** there is nothing of it: only the list of hand-ins and the page of one give it, and they give each reader what they may read
+
+#### Scenario: Whoever handed it in sees more
+- **GIVEN** a hand-in that names a kind, a person or an agent that a reader may not read
+- **WHEN** this reader opens it
+- **THEN** its title, and what people said about it, are not there, and the answer says "something here is closed to you" if it changes something closed
 
 #### Scenario: Something changed before the yes
 - **WHEN** a kind got another version after it was handed in, also if only a closed part changed

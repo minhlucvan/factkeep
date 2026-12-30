@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
-    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Input, Key, Kind, Mandate, Recipe,
-    Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, HandIn, Input, Key, Kind, Mandate,
+    Recipe, Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -217,7 +217,7 @@ impl<S: Store> Team<S> {
                 return wrong(problem);
             }
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
-                if is_below(key, Suggestion::SCOPE) {
+                if is_below(key, Suggestion::SCOPE) || is_below(key, HandIn::SCOPE) {
                     return wrong(only_through(key));
                 }
                 return wrong(format!(

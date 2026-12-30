@@ -9,9 +9,9 @@ use std::sync::Arc;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Address, Artifact, Asks, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted,
-    FactId, Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question, Record,
-    Review, Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version,
-    is_today, is_views,
+    FactId, HandIn, Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question,
+    Record, Review, Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable,
+    Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -550,7 +550,10 @@ impl Index {
             self.take_message(&record);
         } else if is_below(&record.key, Suggestion::SCOPE) {
             self.take_try(record);
-        } else if ![Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place)) {
+        } else if ![Marks::SCOPE, Tally::SCOPE, HandIn::SCOPE]
+            .iter()
+            .any(|place| is_below(&record.key, place))
+        {
             self.take_fact(record);
         }
     }
@@ -844,7 +847,9 @@ impl Index {
 
     /// Remembers what a reading found out, until it can be read.
     pub fn damaged(&mut self, bad: &[Unreadable]) {
-        self.unreadable.extend(bad.iter().map(|one| (one.key.clone(), one.problem.clone())));
+        // What was handed in is named only to those who may read it, and never with its words.
+        let bad = bad.iter().filter(|one| !is_below(&one.key, HandIn::SCOPE));
+        self.unreadable.extend(bad.map(|one| (one.key.clone(), one.problem.clone())));
     }
 
     /// What of an unfinished task nobody can read.

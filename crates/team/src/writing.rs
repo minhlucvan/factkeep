@@ -72,16 +72,29 @@ impl<S: Store> Team<S> {
     pub(crate) async fn write_beside(
         &self,
         who: &Who,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        task: (Write, Expected),
+    ) -> Result<Option<Committed>, Error> {
+        self.write_with(who, writes, expected, vec![task]).await
+    }
+
+    /// The same with all that belongs to Factkeep and goes into this commit. Its caller has checked that part.
+    pub(crate) async fn write_with(
+        &self,
+        who: &Who,
         mut writes: Vec<Write>,
         mut expected: Vec<Expected>,
-        task: (Write, Expected),
+        beside: Vec<(Write, Expected)>,
     ) -> Result<Option<Committed>, Error> {
         self.may_work(who, "writing a fact").await?;
         let all = self.checked(who, &writes, &expected).await?;
         // What the caller expects comes first, and then what the checks add.
         let more = all.into_iter().skip(expected.len());
-        writes.push(task.0);
-        expected.push(task.1);
+        for (write, unmoved) in beside {
+            writes.push(write);
+            expected.push(unmoved);
+        }
         let all: Vec<Expected> = expected.iter().cloned().chain(more).collect();
         match self.with_noes(who, &writes, &expected, all, &author(who)).await {
             Err(Error::Store(StoreError::Conflict { .. })) => Ok(None),

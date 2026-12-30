@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::artifact::{unwrap, wrap};
 use crate::reserved::HAND_IN;
-use crate::{Fact, InvalidShape, Key, Kind, KindCheck, Property, Sentence, Status, Version};
+use crate::{Fact, InvalidShape, Key, Kind, KindCheck, Property, Sentence, Status, Timestamp, Version};
 
 /// What somebody hands in to be read, and approved or refused, as one change. It is the value of a fact under the single
 /// name `_hand_in`, below `sys/hand-ins/`.
@@ -19,6 +19,36 @@ pub struct HandIn {
     pub title: String,
     /// What it writes, each address once.
     pub parts: Vec<HandedPart>,
+    /// How it ended. Without it, it waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<HandInEnded>,
+}
+
+/// How a hand-in ended. This is written in the same commit as all that a yes writes, so it can never be approved twice.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandInEnded {
+    /// What happened.
+    pub how: HandInEnd,
+    /// Who did it.
+    pub by: Key,
+    /// When.
+    pub at: Timestamp,
+    /// What they said. A no has some words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+}
+
+/// The ways in which a hand-in ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandInEnd {
+    /// A person said yes, and all of it counts.
+    Yes,
+    /// A person said no, or wants something else.
+    No,
+    /// Whoever handed it in took it back.
+    Withdrawn,
 }
 
 /// One thing that a hand-in writes.
@@ -131,7 +161,7 @@ mod tests {
             saw: None,
             now: HandedNow::Page { title: "Order".into(), text: None },
         };
-        HandIn { title: title.into(), parts: keys.iter().map(part).collect() }
+        HandIn { title: title.into(), parts: keys.iter().map(part).collect(), ended: None }
     }
 
     /// Scenario: space-code: The yes

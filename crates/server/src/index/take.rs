@@ -14,6 +14,7 @@ use super::file::{Index, Stands, Unfit, stand};
 use super::files::{clear_lines, put_words};
 use super::lines::{Changes, parsed};
 use crate::holds;
+use crate::workspace::is_handed_in;
 
 /// Of how many facts all versions are in memory at once, or the newest version of a source. Nobody knows before how
 /// large they are.
@@ -60,7 +61,8 @@ struct Step<'a, S> {
 
 impl<S: Store> Step<'_, S> {
     fn write(&self, after: CommitId) -> Result<(), Unfit> {
-        for bad in &self.news.unreadable {
+        // What was handed in stands in no list, not even as something that nobody can read.
+        for bad in self.news.unreadable.iter().filter(|bad| !is_handed_in(&bad.key)) {
             self.lose(&bad.key)?;
             self.run(
                 "INSERT OR REPLACE INTO unreadable VALUES (?1, ?2, ?3)",
@@ -68,7 +70,7 @@ impl<S: Store> Step<'_, S> {
             )?;
         }
         let (mut sources, mut pages) = (BTreeSet::new(), BTreeSet::new());
-        for record in &self.news.records {
+        for record in self.news.records.iter().filter(|record| !is_handed_in(&record.key)) {
             let derived = Derived::of(record);
             self.put(record, &derived, after)?;
             sources.extend(derived.rests_on.into_iter().map(|source| source.key));

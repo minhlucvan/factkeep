@@ -56,8 +56,8 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use space::{
-    HandedProblem, HandedShown, SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText, ToWrite,
-    both_sides, space_file,
+    HandedProblem, HandedShown, HandedText, SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText,
+    ToWrite, both_sides, names_in, space_file,
 };
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};

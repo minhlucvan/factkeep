@@ -1,4 +1,4 @@
-//! `factkeep space`: how a space is built, as files in a folder. Nothing here writes to the store.
+//! `factkeep space`: how a space is built, as files in a folder. What a folder says is handed in, and a person decides.
 
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -8,13 +8,17 @@ use factkeep_app::{
     Address, AnyStore, Difference, KindDiffers, SpaceCheck, SpaceNow, SpaceText, both_sides, space_file,
     visible,
 };
+use factkeep_contract::{Dependency, HandInEnd, Key};
+use factkeep_team::shapes::{DecideHandIn, HandInShown, HandInSpace, WillBe, WillSay, WithdrawHandIn};
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Said;
+use crate::locate::locate;
 use crate::problem::Problem;
 use crate::settings::write_private;
+use crate::team::Desktop;
 
 /// How the folder was got. The dot keeps it out of what is handed in.
 const STATE: &str = ".factkeep/space.json";
@@ -41,6 +45,59 @@ What you changed there stays. If the space changed the same lines, both stand in
         /// The folder that `space get` wrote
         #[arg(default_value = ".")]
         folder: PathBuf,
+    },
+    #[command(flatten)]
+    Hand(HandCommand),
+}
+
+/// What needs to know who does it.
+#[derive(Debug, Subcommand)]
+pub enum HandCommand {
+    /// Hand in what a folder would change, as one change that waits for a person
+    #[command(after_help = "\
+Example: factkeep space hand-in 'Orders, with a rule' nursery
+Nothing of it counts before a person says yes. Then all of it does.")]
+    HandIn {
+        /// What it is for, in one line
+        title: String,
+        /// The folder that `space get` wrote
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
+    /// What was handed in and waits for a person
+    List,
+    /// One of them: all that a yes would change
+    #[command(after_help = "Example: factkeep space show sys/hand-ins/5f0c2a917be34d18")]
+    Show {
+        /// Its key, as `space list` says it
+        #[arg(value_parser = Key::parse)]
+        hand_in: Key,
+    },
+    /// As a person: say yes to all of it
+    #[command(
+        after_help = "Example: factkeep space yes sys/hand-ins/5f0c2a917be34d18 --shown 1f3a5b7c9d0e2f4a"
+    )]
+    Yes {
+        /// Its key
+        #[arg(value_parser = Key::parse)]
+        hand_in: Key,
+        /// The word that `space show` gave, which says what you read
+        #[arg(long)]
+        shown: Option<String>,
+    },
+    /// As a person: say no, and what should be different
+    No {
+        /// Its key
+        #[arg(value_parser = Key::parse)]
+        hand_in: Key,
+        /// What should be different, in a sentence
+        why: String,
+    },
+    /// Take back what you handed in
+    Withdraw {
+        /// Its key
+        #[arg(value_parser = Key::parse)]
+        hand_in: Key,
     },
 }
 
@@ -173,14 +230,125 @@ pub fn space(
         }
         SpaceCommand::Check { folder } => {
             let root = here.join(folder);
-            let Some(got) = Got::read(&root, &name)? else {
-                let why = "nobody got a space into this folder: run `factkeep space get FOLDER` first";
-                return Err(wrong(why));
-            };
-            let files = read_all(&root)?;
-            Ok(checked(&read()?.check(&got.files, &files)))
+            let (got, files) = both(&root, &name)?;
+            Ok(checked(&read()?.check(&got, &files)))
         }
+        SpaceCommand::Hand(_) => Err(wrong("this needs to know who you are: run it as `factkeep space`")),
     }
+}
+
+/// The files as they were got, and as they are now.
+fn both(root: &Path, name: &str) -> Result<(SpaceText, SpaceText), Problem> {
+    let Some(got) = Got::read(root, name)? else {
+        return Err(wrong("nobody got a space into this folder: run `factkeep space get FOLDER` first"));
+    };
+    Ok((got.files, read_all(root)?))
+}
+
+/// Hands in a folder, and reads and decides what was handed in.
+pub fn hand(command: HandCommand, desktop: &Desktop) -> Result<Said, Problem> {
+    let office = desktop.office_here()?;
+    Ok(match command {
+        HandCommand::HandIn { title, folder } => {
+            let address = locate(desktop.typed.as_deref(), &desktop.here)?.address;
+            let (got, here) = both(&desktop.here.join(folder), &address.to_string())?;
+            let done = office.hand_in(&HandInSpace { title, got, here })?;
+            let text = done.hand_in.as_ref().map_or_else(
+                || "Nothing is different, so nothing was handed in\n".to_owned(),
+                |Dependency { key, .. }| {
+                    format!("{key}  handed in\nNothing counts yet. A person reads it with\n  factkeep space show {key}\n")
+                },
+            );
+            Said::new(text, json!(done))
+        }
+        HandCommand::List => {
+            let all = office.hand_ins()?;
+            let mut text: String = all.hand_ins.iter().map(line).collect();
+            text.extend(all.unreadable.iter().map(|bad| format!("{}  {}\n", bad.key, visible(&bad.problem))));
+            if text.is_empty() {
+                text = "Nothing waits\n".into();
+            }
+            Said { found_problems: !all.unreadable.is_empty(), ..Said::new(text, json!(all)) }
+        }
+        HandCommand::Show { hand_in } => {
+            let one = office.one_hand_in(&hand_in)?;
+            let mut json = json!(one);
+            json["shown"] = json!(one.shown());
+            Said::new(whole(&one), json)
+        }
+        HandCommand::Yes { hand_in, shown: None } => {
+            let help = format!(
+                "say what you read: run `factkeep space show {hand_in}`, which gives the word for `--shown`"
+            );
+            return Err(Problem::new("invalid", help));
+        }
+        HandCommand::Yes { hand_in, shown } => {
+            let saw = office.one_hand_in(&hand_in)?.what.version;
+            let ask = DecideHandIn { hand_in, saw, yes: true, shown, text: String::new() };
+            Said::new("All of it counts now\n".into(), json!(office.decide_hand_in(&ask)?))
+        }
+        HandCommand::No { hand_in, why } => {
+            let saw = office.one_hand_in(&hand_in)?.what.version;
+            let ask = DecideHandIn { hand_in, saw, yes: false, shown: None, text: why };
+            Said::new("Nothing changed in the space\n".into(), json!(office.decide_hand_in(&ask)?))
+        }
+        HandCommand::Withdraw { hand_in } => {
+            let done = office.withdraw_hand_in(&WithdrawHandIn { hand_in })?;
+            Said::new(format!("{}  taken back\n", done.key), json!(done))
+        }
+    })
+}
+
+fn line(one: &HandInShown) -> String {
+    let title = one.title.as_deref().or(one.closed.as_deref()).unwrap_or("a change of the space");
+    let by = one.by.as_ref().map(|by| format!("  by {by}")).unwrap_or_default();
+    format!("{}  {}{by}\n", one.what.key, visible(title))
+}
+
+/// All that a person needs to decide, in the words of a page.
+fn whole(one: &HandInShown) -> String {
+    let mut text = line(one);
+    for one in &one.differs {
+        let how = match one.how {
+            WillBe::New => "+",
+            WillBe::Changed => "~",
+            WillBe::Gone => "-",
+        };
+        text += &format!("{how} {}{}\n", if one.look { "! " } else { "" }, visible(&one.says));
+        text.extend(one.more.iter().map(|more| format!("    {}\n", visible(more))));
+    }
+    for WillSay { what, before, now } in &one.texts {
+        let part = |name: &str, all: &str| {
+            let lines: String = all.lines().map(|line| format!("    {}\n", visible(line))).collect();
+            format!("  {name}\n{lines}")
+        };
+        text += &format!("{}\n", visible(what));
+        text += &before.as_deref().map(|before| part("now", before)).unwrap_or_default();
+        text += &part("after a yes", now);
+    }
+    // The title already says it if this reader may not read that.
+    if let Some(closed) = one.closed.as_ref().filter(|_| one.title.is_some()) {
+        text += &format!("{}\n", visible(closed));
+    }
+    if let Some(ended) = &one.ended {
+        let how = match ended.how {
+            HandInEnd::Yes => "said yes",
+            HandInEnd::No => "said no",
+            HandInEnd::Withdrawn => "took it back",
+        };
+        return text + &format!("{} {how}. {}\n", ended.by, visible(&ended.text));
+    }
+    if let Some(stuck) = &one.stuck {
+        return text + &format!("Nobody can say yes to it now: {}\n", visible(stuck));
+    }
+    if one.closed.is_none() {
+        text += &format!(
+            "To say yes to exactly this\n  factkeep space yes {} --shown {}\n",
+            one.what.key,
+            one.shown()
+        );
+    }
+    text
 }
 
 fn get(root: &Path, name: &str, now: &SpaceNow) -> Result<Said, Problem> {
