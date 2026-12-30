@@ -79,6 +79,10 @@ A task from a plan MUST write only where the plan says. Whatever else is needed 
 - **WHEN** an agent throws the plan away, and Ana says no
 - **THEN** the plan stands there all the time, and it and its tasks go on without another yes
 
+#### Scenario: An agent hands in a plan while the question is open
+- **WHEN** an agent hands in a new version of a plan about which somebody asks whether it may go to the trash
+- **THEN** nothing is written, the question still stands, and the answer says that it comes first
+
 #### Scenario: The plan is thrown away
 - **WHEN** the plan of open tasks is in the trash
 - **THEN** those that nobody has begun wait for a person and say what was thrown away, and whoever has begun can finish

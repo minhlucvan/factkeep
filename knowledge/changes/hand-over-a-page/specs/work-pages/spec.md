@@ -90,6 +90,11 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 - **WHEN** an agent throws away the page of open work that Ana handed over, and Ana says no
 - **THEN** the page stands there all the time, and it is the order as before, without another press
 
+#### Scenario: Somebody writes while the question is open
+- **GIVEN** an agent asks whether the page may go to the trash
+- **WHEN** somebody answers a question of an agent, adds boxes, or gives the work a new title
+- **THEN** nothing is written, the question still stands, and the answer says that it comes first
+
 #### Scenario: The page of the work is thrown away
 - **WHEN** the page of open work is in the trash
 - **THEN** the work waits for a person if nobody has begun it and says what was thrown away, and whoever has begun can finish

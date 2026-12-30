@@ -21,7 +21,7 @@ use crate::briefing::named;
 use crate::by_hand::{keep_the_claim, name_for};
 use crate::claiming::{Holding, needed, the_end};
 use crate::following::words;
-use crate::handing::{with_words, words_of};
+use crate::handing::{no_question_open, with_words, words_of};
 use crate::index::Index;
 use crate::members::is_an_agent;
 use crate::placing::is_draft;
@@ -299,11 +299,14 @@ impl<S: Store> Team<S> {
             if now != ask.saw {
                 return Err(Error::Conflict(vec![Moved { key: page, saw: ask.saw, now }]));
             }
+            if let Some(there) = &there {
+                no_question_open(there)?;
+            }
             let known = there.as_ref().and_then(|record| Artifact::read(&record.fact)?.ok());
             let fact = match known {
                 Some(known) => {
                     let body = Body::Markdown(ask.text.clone());
-                    let new = Artifact { body, trashed: false, asks: None, ..known };
+                    let new = Artifact { body, trashed: false, ..known };
                     Fact::new(new.to_value(), Kind::Asserted, Status::Proposed)
                 }
                 None => a_page(&in_a_line(&format!("Plan: {}", task.title)), &ask.text),
@@ -613,7 +616,7 @@ impl<S: Store> Team<S> {
             {
                 let lines: Vec<String> = now.read.done_when.iter().map(|line| as_words(line)).collect();
                 let text = put_below(&text, &boxes(lines.iter().map(String::as_str)));
-                if let Some(fact) = with_words(&there, None, Some(text)) {
+                if let Some(fact) = with_words(&there, None, Some(text))? {
                     writes.push(Write::new(own.clone(), fact));
                     expected.push(Expected { key: own, version: Some(there.version) });
                 }

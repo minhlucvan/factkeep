@@ -49,6 +49,7 @@ over_both! {
     the_job_is_dropped
     an_agent_throws_the_plan_away
     a_yes_to_the_plan_is_none_to_the_trash
+    no_new_plan_takes_the_question_off
     the_plan_is_thrown_away
     a_plan_without_a_yes_is_thrown_away
 }
@@ -854,6 +855,31 @@ fn a_yes_to_the_plan_is_none_to_the_trash<S: Store>(world: World<S>) {
     let error = same.unwrap_err().to_string();
     assert!(error.contains("trash") && error.contains("answer that first"), "{error}");
     assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// Scenario: task-plans: An agent hands in a plan while the question is open
+fn no_new_plan_takes_the_question_off<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    change(&world, &shown, "Please leave out the last step.");
+    let held = world.claim(&admin()).unwrap().held;
+    assert_eq!(held.task, shown.task);
+    throws(&world, &agent("checker"), &page, true);
+    let hands_in = || {
+        let ask = GivePlan {
+            held: held.clone(),
+            text: PLAN.replace("one page", "two pages"),
+            saw: world.get(page.as_str()).map(|record| record.version),
+            answers: Vec::new(),
+            note: String::new(),
+        };
+        block_on(world.team.give_plan(&admin(), &ask, &around()))
+    };
+    let error = refused(&world, hands_in).to_string();
+    assert!(error.contains("trash") && error.contains("first"), "{error}");
+    assert_eq!(plan_page(&world, &page).asks, Some(Asks::Trash), "the question still stands");
+    answers(&world, &page, Act::Refuse);
+    hands_in().unwrap();
 }
 
 /// Scenario: task-plans: The plan is thrown away

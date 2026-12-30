@@ -96,21 +96,36 @@ pub(crate) fn words_of(page: &Record) -> Option<(String, String)> {
     Some((title, text))
 }
 
-/// The same page with other words. Nobody has approved these.
-pub(crate) fn with_words(page: &Record, title: Option<&str>, text: Option<String>) -> Option<Fact> {
-    let mut artifact = Artifact::read(&page.fact)?.ok()?;
+/// Refuses to write on a page while someone asks whether it may go to the trash or come back: with other words, that
+/// question would be gone, and nobody had answered it.
+pub(crate) fn no_question_open(page: &Record) -> Result<(), Error> {
+    if Artifact::asks(&page.fact).is_none() {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "someone asks about `{}` and the trash: say yes or no to that first, in Today or on the page. Nothing was written",
+        page.key
+    )))
+}
+
+/// The same page with other words. Nobody has approved these. None if it is no page.
+pub(crate) fn with_words(
+    page: &Record,
+    title: Option<&str>,
+    text: Option<String>,
+) -> Result<Option<Fact>, Error> {
+    no_question_open(page)?;
+    let Some(Ok(mut artifact)) = Artifact::read(&page.fact) else { return Ok(None) };
     if let Some(title) = title {
         title.clone_into(&mut artifact.title);
     }
     if let Some(text) = text {
         artifact.body = Body::Markdown(text);
     }
-    // Whoever writes other words wants the page to stay.
-    artifact.asks = None;
     let mut fact = page.fact.clone();
     fact.value = artifact.to_value();
     fact.status = Status::Proposed;
-    Some(fact)
+    Ok(Some(fact))
 }
 
 fn shown(order: &Order, title: String, text: String, other_words: bool) -> OrderText {

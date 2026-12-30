@@ -286,7 +286,7 @@ impl<S: Store> Team<S> {
                 let title = title.as_deref().filter(|_| undo.title.is_some());
                 if title.is_some() || new_text.is_some() {
                     let Some(now) = there else { continue };
-                    if let Some(fact) = with_words(&now, title, new_text) {
+                    if let Some(fact) = with_words(&now, title, new_text)? {
                         // It can move in the same commit.
                         match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
                             Some(write) => write.fact = fact,

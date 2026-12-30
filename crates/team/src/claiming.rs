@@ -697,10 +697,13 @@ impl<S: Store> Team<S> {
             let own = before.order.page.key.clone();
             let page = self.newest([own.clone()].into()).await?.remove(&own);
             let page = page.filter(|page| !Artifact::is_trashed(&page.fact));
-            let fact = page.as_ref().and_then(|page| {
-                let text = put_below(&words_of(page)?.1, &lines.join("\n\n"));
-                Some((with_words(page, None, Some(text))?, page.version))
-            });
+            let mut fact = None;
+            if let Some(page) = &page
+                && let Some((_, text)) = words_of(page)
+            {
+                let text = put_below(&text, &lines.join("\n\n"));
+                fact = with_words(page, None, Some(text))?.map(|fact| (fact, page.version));
+            }
             let mut order = before.order;
             match &fact {
                 // All that stands there is the order of this same person, so the page with the answers is the order now.

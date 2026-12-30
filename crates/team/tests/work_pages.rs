@@ -45,6 +45,9 @@ over_both! {
     an_agent_throws_the_page_away
     the_page_of_the_work_is_thrown_away
     a_page_that_is_no_order_goes_at_once
+    no_answer_takes_the_question_off
+    no_box_takes_the_question_off
+    no_title_takes_the_question_off
     the_words_of_a_page_are_changed_there
     ana_chooses_what_it_follows
     nothing_is_chosen
@@ -689,6 +692,44 @@ fn a_page_that_is_no_order_goes_at_once<S: Store>(world: World<S>) {
     hands_in(&world, &held, Vec::new()).unwrap();
     throws(&world, &agent("checker"), &page, true);
     assert!(there(&world, &page).trashed, "the work is over, and nobody approved its page");
+}
+
+/// An agent wants this page in the trash. Until a person says yes or no, this changes nothing and says what to do first.
+fn waits_for_the_trash<S: Store, T: std::fmt::Debug>(
+    world: &World<S>,
+    page: &Key,
+    run: impl Fn() -> Result<T, Error>,
+) {
+    throws(world, &agent("checker"), page, true);
+    let error = refused(world, &run).to_string();
+    assert!(error.contains("trash") && error.contains("first"), "{error}");
+    assert_eq!(there(world, page).asks, Some(Asks::Trash), "the question still stands");
+    answers_the_trash(world, page, Act::Refuse);
+    run().unwrap();
+}
+
+/// Scenario: work-pages: Somebody writes while the question is open
+fn no_answer_takes_the_question_off<S: Store>(world: World<S>) {
+    let (task, page) = asked(&world);
+    waits_for_the_trash(&world, &page, || answers(&world, &ana(), &task, &[(WHEN, "Friday")]));
+    assert!(text(&world, &page).contains("Friday"));
+}
+
+/// Scenario: work-pages: Somebody writes while the question is open
+fn no_box_takes_the_question_off<S: Store>(world: World<S>) {
+    handbook(&world);
+    let (task, page) = begun(&world, "Write it.\n\n- [ ] Tom likes it\n");
+    follow(&world, &task, RULE);
+    give(&world, &ana(), &task, &page).unwrap();
+    waits_for_the_trash(&world, &page, || change(&world, &task, |ask| ask.add_boxes = true));
+    assert_eq!(ticks(&text(&world, &page)).len(), 3);
+}
+
+/// Scenario: work-pages: Somebody writes while the question is open
+fn no_title_takes_the_question_off<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    waits_for_the_trash(&world, &page, || change(&world, &task, |ask| ask.title = Some("The lamp".into())));
+    assert_eq!(there(&world, &page).title, "The lamp");
 }
 
 /// Scenario: work-pages: What the agent reads
