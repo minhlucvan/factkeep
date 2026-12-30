@@ -270,7 +270,7 @@ fn asking(
     if !page.trashed {
         let has_a_yes =
             matches!(approval(&artifacts(versions), decisions, by_a_person), Approval::Version(_));
-        return Ok(has_a_yes.then(|| Artifact { asks: Some(Asks::Trash), ..page }));
+        return Ok(has_a_yes.then_some(Artifact { asks: Some(Asks::Trash), ..page }));
     }
     // Whoever wrote the first version of those in the trash put it there.
     let put = versions.iter().rev().take_while(|one| Artifact::is_trashed(&one.fact)).last();
