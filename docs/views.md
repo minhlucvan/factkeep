@@ -61,7 +61,7 @@ Every new version of a view waits for a yes. On the page of the view, **This vie
 
 **Approve** stands there for a person who may approve. The question says what the view reads, and names a property when the new version reads one that the approved version did not. An agent cannot say yes. The approved version keeps showing everywhere until the yes, and then all pages show the new one at once.
 
-**To change a view,** ask an agent, or give an agent the file that `view.answer` gives with `file: true` and save it again with `saw`. The new version waits for its own yes, and the approved one goes on until then.
+**To change a view,** ask an agent, or give an agent the file that `view.answer` gives with `file: true` and save it again with `saw`. The new version waits for its own yes, and the approved one goes on until then. A person who may write can also keep a change only for themselves: see [A view only for you](#a-view-only-for-you).
 
 **If what a view needs is gone,** such as a property that was taken off a kind, the view says which one is missing and the rest of the page still opens. It also stands in [Today](today.md) under **Views that no longer work** for whoever may approve, with the reason and a link.
 
@@ -80,6 +80,20 @@ In `view.toml`, write `top_of` with the word of the kind, such as `top_of = "var
 ## Switch it off
 
 On the page of a view, **More** has **Switch it off** for a person who may approve. It is off everywhere at once: each page shows its name as a plain link, and nothing is read for it. No version is lost. **Switch it on** in the same menu puts it back. **See the file** in that menu opens the stored text of the view.
+
+## A view only for you
+
+A person who may write in the space can keep a change of a view only for themselves, on their own desk. It is called **Only for me**. It needs no yes and is not a draft for everybody: only you see it. An agent cannot keep one; it makes a draft for all as before.
+
+**Yours.** While you have one, you see your own version wherever the view stands: in the list, on its own page, on a page where it is placed, and on top of a kind. **Yours** stands beside its title. **Look at the one for all** shows the view for all; **Look at mine** returns to yours. Other people see the view for all, or nothing, and cannot tell that yours exists.
+
+**The view for all changed.** Your copy never follows the one for all by itself. When the view for all gets a new approved version after yours was made, yours says **The view for all changed on 3 December 2026.** with two buttons. **Take it** replaces yours with the new one for all and stops the notice. **Keep mine** keeps yours and stops the notice. If you made yours before there was a view for all, a later one for all does not show this notice.
+
+**One switch for both.** A view only for you has no switch of its own. When somebody switches the view for all off, yours is off too and reads nothing; when it is on again, yours shows again. A view that only you ever made cannot be put on top of a kind or offered in **Add to this page**, because that would name it to others; it stands on its own page and in your list with **Yours**.
+
+**The one for all is used everywhere else.** A past view, asked as of a day or public by a day, uses the view for all. So do a view inside another view, a rule, a mandate, a guide, a try, and files that go out. Yours stays on your desk. If you save your own version as a normal change for all, it becomes a draft that waits for a yes; others see it only after the yes, and you still have yours with **Yours**.
+
+[Limits](limits.md#views) has the rest.
 
 ## What it shows, and what it leaves out
 
