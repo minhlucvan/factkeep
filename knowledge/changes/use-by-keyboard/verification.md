@@ -116,3 +116,5 @@ A page is read before its value is changed, so what somebody else wrote meanwhil
 In a real Chrome, as above: `X` for a part, for all below its heading and for the whole text, arrows with and without Shift, `Esc`, a part carried and put back, one carried and taken back with a single `Z`, two deletions taken back one by one, `Z` for the text from outside of it, also after the line at the top is gone, `H` with the words of the part, the handle, and the handle with Shift. Looked at in light at 1280 and at 375 pixels.
 
 Not tried: copying and cutting selected parts in a browser, dragging several with the mouse, the same in a page that is open beside a table, dark, and Safari's engine. Changing with AI (6.4, 6.5) is not built.
+
+Carrying saved the page on the way, against "no version of the page was written". Red in Chrome: after two steps and three seconds the page had version 2, and after `Esc` version 3. Green after the change: version 1 both times, and one version once it is put down.

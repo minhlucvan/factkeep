@@ -112,6 +112,9 @@ export const go =
     return choose(state, isUpwards ? { from: now.from + by, to: now.to } : { from: now.from, to: now.to + by }, dispatch, isUpwards);
   };
 
+/** The texts in which parts are carried now. Nothing of them is saved until they are put down. */
+export const carrying = new WeakSet<object>();
+
 /** Carries what is selected, step by step. All steps of one carrying are one for whoever takes them back. */
 export function pickUp(): (by: -1 | 1) => Command {
   let first: Transaction | undefined;

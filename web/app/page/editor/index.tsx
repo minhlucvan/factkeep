@@ -26,7 +26,7 @@ import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { Adding } from "./adding-here.tsx";
 import { endOf, type Beyond } from "./offers.ts";
-import { showsParts } from "./parts.ts";
+import { carrying, showsParts } from "./parts.ts";
 import { Parts } from "./parts.tsx";
 import { partsHere, partView, type Here as PartHere } from "./part-view.ts";
 import { addTab, chooseTab, moveTab, nameTab, nowIn, only, tabsIn, takeTabAway, turnTo } from "./tabs.ts";
@@ -187,7 +187,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
         return made.state;
       },
       get composing() {
-        return made.view.composing;
+        return made.view.composing || carrying.has(made.view);
       },
       dispatch: (tr) => made.view.dispatch(tr),
     });
@@ -287,7 +287,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
             <Asking editor={editor} first={first} beyond={all} onMake={onMake} say={say} />
             <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
-            <Parts editor={editor} />
+            <Parts editor={editor} onSettled={() => writing.settled()} />
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,
           document.body,

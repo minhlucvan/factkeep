@@ -10,14 +10,14 @@ import { type By, keys, useCommands } from "../../keys.ts";
 import { useTelling } from "../../using.tsx";
 import { many } from "../../words.ts";
 import { remove } from "./acts.ts";
-import { chosenParts, go, letGo, nextWider, pickUp, take, wordsIn, writeIn } from "./parts.ts";
+import { carrying, chosenParts, go, letGo, nextWider, pickUp, take, wordsIn, writeIn } from "./parts.ts";
 import { shownIn } from "./tabs.ts";
 
 /** So far the bar stays from the edges of what one sees. */
 const EDGE = 10;
 
 /** What can be done with whole parts of the text, by keys or with the bar below them. */
-export function Parts({ editor }: { editor: Editor }) {
+export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => void }) {
   const { view } = editor;
   const { say } = useTelling();
   const bar = useRef<HTMLDivElement>(null);
@@ -25,6 +25,18 @@ export function Parts({ editor }: { editor: Editor }) {
   /** What carries them, as long as they are carried, and how far they are from where they were. */
   const [carried, setCarried] = useState<{ act: ReturnType<typeof pickUp>; isMoved: boolean }>();
   const now = chosenParts(editor.state);
+  const isCarried = carried !== undefined;
+  const settles = useRef(onSettled);
+  useEffect(() => void (settles.current = onSettled));
+  // Putting back leaves no version behind, so nothing is saved on the way.
+  useLayoutEffect(() => {
+    if (!isCarried) return;
+    carrying.add(view);
+    return () => {
+      carrying.delete(view);
+      settles.current();
+    };
+  }, [isCarried, view]);
   const isOn = now !== undefined;
   const host = view.dom.closest<HTMLElement>("#beside, #scroll") ?? document.body;
   const run = (act: Command) => act(editor.state, view.dispatch);
