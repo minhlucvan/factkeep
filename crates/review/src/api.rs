@@ -286,7 +286,7 @@ async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Resul
         None => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
     };
     match body {
-        Body::File(file) if path.is_some() && file.media == "text/html" => {
+        Body::File(file) if file.media == "text/html" => {
             let bytes = desk.room.files.read(&file)?;
             let html = String::from_utf8(bytes).map_err(|_| Refusal::new(400, "this page is not text"))?;
             Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER))

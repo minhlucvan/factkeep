@@ -180,6 +180,32 @@ fn stored_scripts_stay_data() {
     }
 }
 
+/// Scenario: file-views: A web page that somebody put in
+#[test]
+fn a_web_page_in_a_file_is_closed_in_too() {
+    let html = |media: &str| File {
+        name: "notes.html".into(),
+        media: media.into(),
+        bytes: Bytes::Base64("PHNjcmlwdD54PC9zY3JpcHQ+PHA+SGk=".into()),
+    };
+    let store = MemoryStore::new(clock());
+    put(&store, "pages/a", artifact("A", Body::File(html("text/html")), vec![], &[]));
+    // Its name alone opens nothing: only what it was stored as counts.
+    put(&store, "pages/b", artifact("B", Body::File(html("text/plain")), vec![], &[]));
+    let desk = open(store);
+    let ticket = desk.post("/api/frame", json!({"key": "pages/a", "version": 1})).json();
+    let path = ticket["frame"].as_str().unwrap().to_owned();
+    let page = desk.raw(&format!("GET {path}"), &[("Host", &host(&desk))], "");
+    assert!(page.text().starts_with("<script>x</script><p>Hi"), "{}", page.text());
+    let policy = page.header("Content-Security-Policy");
+    assert!(policy.starts_with("sandbox; default-src 'none'"), "{policy}");
+    assert!(!policy.contains("allow-") && !policy.contains("http"), "{policy}");
+    // As a file it is still only saved, and never opens at the address of the app.
+    let saved = desk.get("/api/content?key=pages/a&version=1");
+    assert_eq!(saved.header("Content-Type"), "application/octet-stream");
+    assert_eq!(desk.post("/api/frame", json!({"key": "pages/b", "version": 1})).status, 400);
+}
+
 /// Scenario: review-app: A page holds a script
 #[test]
 fn a_page_is_sent_without_any_rights() {
