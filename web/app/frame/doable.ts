@@ -11,7 +11,7 @@ export const isMeant = (words: string, name: string): boolean => words.trim().le
 export function doable(words: string, now: readonly Command[]): { here: readonly Doable[]; anywhere: readonly Doable[] } {
   const typed = words.toLowerCase().split(/\s+/).filter(Boolean);
   const all = now.filter((one): one is Doable => {
-    if (one.sign === undefined) return false;
+    if (one.sign === undefined || (one.asked && !typed.length)) return false;
     const own = `${one.name} ${one.also ?? ""}`.toLowerCase().split(/[ ,]+/);
     return typed.every((word) => own.some((one) => one.startsWith(word)));
   });

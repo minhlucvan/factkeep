@@ -19,7 +19,7 @@ export function Look({ entry: { key, name, element } }: { entry: Entry; onClose:
         <bdi>{page?.title ?? name}</bdi>
       </h2>
       {says.length > 0 && <p className="soft">{says.join(" · ")}</p>}
-      {page && hasWords(parts) ? <Text parts={parts} links={page.links} values={page.values} opensAll /> : (page || !key || why !== undefined) && <p className="soft">There is no text in it.</p>}
+      {page && hasWords(parts) ? <Text parts={parts} links={page.links} values={page.values} opensAll /> : (page || why !== undefined || (!key && !says.length)) && <p className="soft">There is no text in it.</p>}
     </section>
   );
 }

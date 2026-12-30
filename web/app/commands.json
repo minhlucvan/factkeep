@@ -2,6 +2,7 @@
   { "id": "find", "name": "Find, or do something", "keys": ["mod+k"], "where": "everywhere" },
   { "id": "side", "name": "Side list", "short": "Side list", "keys": ["mod+\\", "s l"], "sign": "side", "also": "show hide", "where": "everywhere" },
   { "id": "keys", "name": "Show or hide the keys", "keys": ["?"], "sign": "keys", "also": "help shortcuts keyboard", "where": "everywhere" },
+  { "id": "learn", "name": "Learn the keys", "sign": "keys", "also": "help lesson how start keyboard shortcuts", "where": "everywhere", "asked": true },
   { "id": "down", "name": "Down", "keys": ["ArrowDown", "j"], "held": true, "where": "everywhere" },
   { "id": "up", "name": "Up", "keys": ["ArrowUp", "k"], "held": true, "where": "everywhere" },
   { "id": "right", "name": "Area to the right", "keys": ["ArrowRight"], "where": "everywhere" },

@@ -80,3 +80,23 @@ Green, on 30 December 2026: `tsc --noEmit` nothing, `vitest run` 1,115 passed. T
 In a real Chrome, with real keys, and the screens laid over an older program (0.2.0) as above: arrows, `J` and `K`, left and right to the side list and back to the same entry, a look that is pressed, held, and goes along, the panel with one height that covers neither the last entry nor the buttons at 1280 and at 375 pixels, `G` with its hint, a wrong key, and an end by click, `Tab` and `Esc`, `Esc` back to the entry that one came from, a key without a use, `E`, `R`, `C` and `S` `H`, half a comment and half a reason that stay, the box that renames, two pages chosen with `X`, moved with `M` and brought back with `Z`, `Y` that is sent once, and letters turned off. The scripts are outside of the repository, and the walk of 4.2 has to hold what they saw.
 
 Not run yet: the tasks in the search of the server (2.1). The code and its two tests are written, `a_task_is_found_by_its_title` and `a_task_on_a_closed_page`, but nothing of Rust was built. The walks that name "Undo" and "Keys to know" are changed and have not run either.
+
+## Handing over, that an agent works or is done, and the lesson (2.9, 2.10, 2.12)
+
+Red, `vitest run app/by-keys/handed-over.test.ts`, with functions that gave nothing:
+
+```text
+   × the page goes along in the version that was seen, and the result waits for a yes 3ms
+   × only who wants it narrows the work to the page in front 1ms
+   × a name behind an at sign says for whom it is, and is no part of the title at its beginning or end 0ms
+   × it is said that nobody is there only if that is known 1ms
+   × a result is told once, and only of work that was handed over here 0ms
+AssertionError: expected undefined to deeply equal { name: 'work', …(6) }
+      Tests  5 failed (5)
+```
+
+`app/by-keys/course.test.ts` was written together with its code. The first run of the lesson in Chrome failed at `Space`, because an example was a button, which `Space` presses.
+
+Green: `vitest run` as a whole. In a real Chrome, as above: `H` with a page, with two chosen pages and with `@`, the words that stay after `Esc`, "Handed to the team" and `Z` that drops the task, nobody moved, and the line on the screen at 375 pixels. An agent then took the work and handed in a result while the person wrote. Nothing was said until they stopped, and "Show it" led to it. The lesson sent nothing.
+
+What is told is only work that was handed over in this window since it was loaded. After that, the number at Today tells of it, as before. The mark of an agent stands only at the agents that the side list has, and was not seen in Chrome, because the space of the try has none there.

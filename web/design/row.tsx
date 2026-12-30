@@ -12,6 +12,8 @@ type Own = {
   isHere?: boolean;
   /** Only some people see it. */
   isClosed?: boolean;
+  /** What it works on now. */
+  works?: string | undefined;
   /** How far below the first ones it stands. */
   depth?: number;
   /** Whether the pages inside are shown. Left out if there are none. */
@@ -31,7 +33,7 @@ export const Deep = ({ depth }: { depth: number }) => Array.from({ length: depth
 export const DropLine = ({ isAfter }: { isAfter: boolean }) => <span className={isAfter ? "drop-line after" : "drop-line"} aria-hidden="true" />;
 
 /** One page in the list at the side. */
-export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isMovable = false, more, onMenu }: Own) {
+export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, works, depth = 0, inside, isMovable = false, more, onMenu }: Own) {
   return (
     <div className={isHere ? "row on" : "row"} onContextMenu={onMenu}>
       <Deep depth={depth} />
@@ -49,6 +51,11 @@ export function Row({ look, name, href, onOpen, isHere = false, isClosed = false
           <span className="lk">
             <Sign name="lock" />
             <i className="unseen">, only for some people</i>
+          </span>
+        )}
+        {works && (
+          <span className="works" title={works}>
+            <i className="unseen">, {works}</i>
           </span>
         )}
       </a>

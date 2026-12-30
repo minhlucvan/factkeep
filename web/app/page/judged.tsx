@@ -248,7 +248,8 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const gives = toDo && wants(toDo, space.me, isCurrent && isBlank(page));
   // A window that is open above the page is asked something else.
   const onGive = gives === "give" || gives === "again" ? () => (document.querySelector("[role=dialog]") ? undefined : giveNow()) : undefined;
-  useCommands({ give: onGive });
+  // There are not two ways to begin the same work.
+  useCommands({ give: onGive, ...(gives === "give" && { hand: onGive }) });
   const menu = toDo?.may_give && gives === "give" ? [{ id: "plan", name: "Hand over, plan first", sign: "list" as const }, ...ofYes] : ofYes;
   const onMenu = (id: string): boolean => {
     if (id === "plan") giveNow("plan");

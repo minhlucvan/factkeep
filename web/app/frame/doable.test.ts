@@ -34,3 +34,11 @@ test("a command whose name begins with the words is meant, and one that only fit
   expect(["set", "Settings", "new t"].map((words) => isMeant(words, words === "new t" ? "New task" : "Settings"))).toEqual([true, true, true]);
   expect([isMeant("look", "Settings"), isMeant("s", "Settings"), isMeant("", "Settings")]).toEqual([false, false, false]);
 });
+
+test("a lesson is offered only to who asks for one", () => {
+  const all = COMMANDS.filter(({ id }) => id === "learn" || id === "today");
+  const ids = (words: string) => doable(words, all).anywhere.map(({ id }) => id);
+  expect(ids("")).not.toContain("learn");
+  expect(ids("help")).toEqual(["learn"]);
+  expect(ids("learn")).toEqual(["learn"]);
+});

@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { isTold, setTold } from "../../client/kept.ts";
+import type { Today } from "../../client/shapes.ts";
 import { COMMANDS, type Command } from "../commands.ts";
 import { capsOf } from "../key-names.ts";
 import { hears, isWriting, keys, useCommands, useIsWriting } from "../keys.ts";
 import { useNewWork } from "../new-work.ts";
-import { isKey, placeIn } from "../questions.ts";
-import { useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
+import { isKey, placeIn, TODAY } from "../questions.ts";
+import { taskAddress } from "../journal/index.tsx";
+import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { across, areaNow, entries, step, toArea, toEntry } from "./areas.ts";
+import { Hand, useTakingBack, type Handed } from "./hand.tsx";
+import { newlyDone } from "./handed-over.ts";
 import { Look } from "./look.tsx";
 import { MoveTo } from "./move-to.tsx";
 import { ChainHint, isPlain, KeysPanel } from "./panel.tsx";
@@ -56,6 +60,9 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
   const [look, setLook] = useState<{ since: number }>();
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
   const [moving, setMoving] = useState<ReadonlyMap<string, string>>();
+  const [giving, setGiving] = useState<ReadonlyMap<string, string>>();
+  const [handed, setHanded] = useState<Handed>();
+  useTakingBack(handed);
   const last = useRef<Entry>(undefined);
   const trail = useMemo(() => new Trail(), []);
 
@@ -106,6 +113,18 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
       clearTimeout(hint);
     };
   }, [onShow]);
+
+  // What came out of work that was handed over here is told once, and never to somebody who is writing.
+  const [waits, setWaits] = useState<ReadonlySet<string>>(new Set());
+  const { value: today } = useAnswer<Today>(waits.size ? TODAY : null);
+  useEffect(() => {
+    const [first, ...more] = writes || giving ? [] : newlyDone(today, waits);
+    if (!first) return;
+    const done = [first, ...more];
+    setWaits((all) => new Set([...all].filter((task) => !done.some((one) => one.task === task))));
+    const to = me.role === "approve" || me.role === "manage" ? `/today${more.length ? "" : `?${new URLSearchParams({ go: first.key })}`}` : more.length ? "/tasks" : taskAddress(first.task!);
+    say({ says: more.length ? `${done.length} results are ready` : `“${first.title}” is ready`, more: { name: more.length ? "Show them" : "Show it", does: () => go(to) }, stays: 9_000 });
+  }, [today, waits, writes, giving, me.role, say, go]);
 
   // Where the keyboard is.
   useEffect(() => {
@@ -225,6 +244,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     right: () => across(1, last.current?.element),
     left: () => across(-1, last.current?.element),
     back,
+    learn: () => go("/today?learn=keys"),
     today: () => go("/today"),
     pages: () => go("/pages"),
     tasks: () => go("/tasks"),
@@ -232,7 +252,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     graph: () => go("/graph"),
     members: () => go("/people"),
     journal: () => go("/journal"),
-    ...(works && { page: () => opening.newPage(), task: () => newWork(), invite: opening.invite, plugins: () => opening.settings("plugins") }),
+    ...(works && { hand: () => setGiving(chosen()), page: () => opening.newPage(), task: () => newWork(), invite: opening.invite, plugins: () => opening.settings("plugins") }),
     ...(isAtEntry && { look: () => setLook((now) => (now ? undefined : { since: performance.now() })) }),
     ...(isAtEntry && entry.key && beside && { beside: () => beside(entry.key!) }),
     ...(works && canPick && { pick: () => setPicked((all) => (all.has(entry.key!) ? new Map([...all].filter(([key]) => key !== entry.key)) : new Map([...all, [entry.key!, entry.name]]))) }),
@@ -265,7 +285,19 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
       </div>
       {look && entry && <Look entry={entry} onClose={() => setLook(undefined)} />}
       {moving && <MoveTo all={moving} onClose={() => setMoving(undefined)} onDone={() => setPicked(new Map())} />}
-      {isShown && <KeysPanel now={now} lit={lit} used={used} isWriting={writes} onClose={() => onShow(false)} />}
+      {giving && (
+        <Hand
+          all={giving}
+          version={!picked.size && !entry && place.query.has("v") ? Number(place.query.get("v")) : undefined}
+          onClose={() => setGiving(undefined)}
+          onMade={(made) => {
+            setHanded(made);
+            setPicked(new Map());
+            setWaits((all) => new Set([...all, made.task]));
+          }}
+        />
+      )}
+      {isShown && <KeysPanel now={now} lit={lit} used={used} isWriting={writes || giving !== undefined} onClose={() => onShow(false)} />}
     </>
   );
 }

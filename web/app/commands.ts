@@ -24,6 +24,8 @@ export type Command = {
   short?: string;
   /** Goes on as long as the key is held. */
   held?: boolean;
+  /** The box shows it only to who types a word for it. */
+  asked?: boolean;
   /** With a sign it stands in the box to find. */
   sign?: SignName;
 };

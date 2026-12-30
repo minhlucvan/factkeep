@@ -4,7 +4,7 @@
   flex: none;
   gap: 3px;
 }
-:is(#keys, #chain, .finder, .toast) kbd {
+:is(#keys, #chain, .finder, .toast, .lesson) kbd {
   display: inline-grid;
   place-items: center;
   min-width: 24px;
@@ -126,6 +126,78 @@ body:has(#keys) #chain {
   color: inherit;
 }
 
+/* Work for the team, in one's own words. */
+#hand {
+  position: fixed;
+  z-index: 35;
+  bottom: 18px;
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(640px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 20px 50px -12px #0006;
+  translate: -50% 0;
+}
+body:has(#keys) #hand {
+  bottom: 142px;
+}
+#hand textarea {
+  width: 100%;
+  max-height: 40dvh;
+  padding: 2px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+#hand p {
+  margin: 0;
+}
+#hand > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.875rem;
+}
+#hand label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--soft);
+}
+#hand .along {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-inline-start: 9px;
+  border-radius: 7px;
+  background: var(--hover);
+}
+#hand .along bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#hand .along button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+#hand .button {
+  margin-inline-start: auto;
+}
+#hand .ats {
+  inset: auto auto calc(100% - 8px) 12px;
+}
+
 /* What is in an entry, beside the list. */
 #look {
   position: fixed;
@@ -200,7 +272,7 @@ body:has(#keys) #look {
   #keys section > div {
     grid-template-rows: 44px;
   }
-  body:has(#keys) #chain {
+  body:has(#keys) :is(#chain, #hand) {
     bottom: 100px;
   }
   #look {
@@ -209,7 +281,7 @@ body:has(#keys) #look {
   }
 }
 @media (forced-colors: active) {
-  :is(#keys, #chain, #look) {
+  :is(#keys, #chain, #look, #hand) {
     border: 1px solid;
   }
   [data-list] > :has(:focus-visible) {
