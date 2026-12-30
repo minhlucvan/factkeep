@@ -79,7 +79,6 @@ fn settled_one(
         return Err(wrong(&one, why));
     }
     let old = stands.get(key).unwrap_or(&nothing);
-    let name = |key: &Key| names.get(key).map_or(key.as_str(), String::as_str);
     let others: Vec<(&Key, &Collection, Vec<Property>)> = now
         .iter()
         .filter(|(other, _)| *other != key)
@@ -87,12 +86,17 @@ fn settled_one(
         .collect();
     let others: Vec<KindOf<'_>> = others
         .iter()
-        .map(|(key, one, properties)| KindOf { key, called: name(key), properties, checks: &one.kind.checks })
+        .map(|(key, one, properties)| KindOf {
+            key,
+            called: called(names, key),
+            properties,
+            checks: &one.kind.checks,
+        })
         .collect();
     let (before, has) = (open_part(key, old), open_part(key, &one));
     let of = |properties, all| {
         let all: &Collection = all;
-        KindOf { key, called: name(key), properties, checks: &all.kind.checks }
+        KindOf { key, called: called(names, key), properties, checks: &all.kind.checks }
     };
     let settled = settled_anew(of(&before, old), of(&has, &one), &others).map_err(|why| wrong(&one, why))?;
     if let Some(settled) = settled {
@@ -149,4 +153,8 @@ fn about<'a>(one: &'a Collection, why: &str) -> (&'static str, Place<'a>) {
         Some(property) => (KindFiles::KIND, Place::Property(&property.field, "field")),
         None => (KindFiles::KIND, Place::Nowhere),
     }
+}
+
+fn called<'a>(names: &'a BTreeMap<Key, String>, key: &'a Key) -> &'a str {
+    names.get(key).map_or(key.as_str(), String::as_str)
 }
