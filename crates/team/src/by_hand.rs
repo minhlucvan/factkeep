@@ -5,8 +5,8 @@
 use std::cmp::Reverse;
 
 use factkeep_contract::{
-    Artifact, At, Body, Closed, Dependency, Expected, Fact, Follows, Input, Key, Kind, Lock, Order, Record,
-    Review, State, Status, Store, Task, Timestamp, Version, Write, is_today, views_of,
+    Artifact, At, Body, Closed, Dependency, Expected, Fact, Follows, Input, Key, Kind, Lock, PageOrder,
+    Record, Review, State, Status, Store, Task, Timestamp, Version, Write, is_today, views_of,
 };
 use factkeep_core::{OnlyPeople, day_of, holds, ticks};
 
@@ -378,7 +378,7 @@ impl<S: Store> Team<S> {
             task.inputs.push(Input { key: own.clone(), version: None, newest: true });
             // Whoever opens it reads these words, and stands for them. Those of a step stand in its plan.
             if task.planned.is_none() && !task.writing {
-                task.order = Some(Order {
+                task.order = Some(PageOrder {
                     page: Dependency::new(own.clone(), Version(1)),
                     by: who.name.to_string(),
                     at: self.now(),

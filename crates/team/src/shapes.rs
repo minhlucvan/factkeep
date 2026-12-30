@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use factkeep_contract::{
     Act, Author, Bundle, Closed, CommitId, Dependency, DocumentEdit, DocumentPart, Drafted, Event, FactId,
     FileLook, Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    WorkQuestion,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;

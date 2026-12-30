@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, Body, Closed, Dependency, Expected, Fact, Handed, Input, Key, Kind, Order, Plan, PlanAnswer,
-    PlanYes, Planned, Record, State, Status, Store, Task, Timestamp, Version, Write,
+    Artifact, Body, Closed, Dependency, Expected, Fact, Handed, Input, Key, Kind, PageOrder, Plan,
+    PlanAnswer, PlanYes, Planned, Record, State, Status, Store, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     MOST_TRIES, OldStep, OnlyPeople, PlanDoubt, PlanRead, as_words, has_power, holds, put_below, read_plan,
@@ -245,7 +245,7 @@ impl<S: Store> Team<S> {
             task.goal.clone_from(&ask.text);
             task.writing = ask.writing;
             // Sending a message hands it over, with the page that comes from it.
-            task.order = (!ask.writing).then(|| Order {
+            task.order = (!ask.writing).then(|| PageOrder {
                 page: Dependency::new(own.clone(), Version(1)),
                 by: who.name.to_string(),
                 at: self.now(),

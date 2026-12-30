@@ -86,7 +86,7 @@ pub struct Task {
     pub writing: bool,
     /// The page that is its order, once a person handed it over. Without one its goal is the order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub order: Option<Order>,
+    pub order: Option<PageOrder>,
     /// The page that says how such work is done, if a person chose one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<Follows>,
@@ -294,7 +294,7 @@ pub struct PlanAnswer {
 /// The page that is the order of a task.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Order {
+pub struct PageOrder {
     /// The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever
     /// claimed the task works by that one.
     pub page: Dependency,

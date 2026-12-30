@@ -5,8 +5,8 @@
 //! hands the page over again. So nobody gives an agent orders in the name of another one.
 
 use factkeep_contract::{
-    Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, Order, Plan, Record,
-    Review, State, Status, Store, Task, Version,
+    Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, PageOrder, Plan,
+    Record, Review, State, Status, Store, Task, Version,
 };
 use factkeep_core::{OnlyPeople, applied, ticks, with_ticks};
 
@@ -33,9 +33,9 @@ const LONGEST_SAW: usize = 500;
 
 /// What counts as the order of a task now.
 pub(crate) struct OrderNow {
-    pub order: Order,
+    pub order: PageOrder,
     /// Each version that was the order before that, since a person handed one over.
-    before: Vec<Order>,
+    before: Vec<PageOrder>,
     title: String,
     text: String,
     /// The first change since then that nobody stands for.
@@ -59,7 +59,7 @@ impl OrderNow {
             let by = record.by.person.as_deref().filter(|name| by_a_person(record) && *name == handed.by);
             match (new, by) {
                 (Some(new), Some(by)) if other.is_none() => {
-                    let next = Order {
+                    let next = PageOrder {
                         page: Dependency::new(handed.page.key.clone(), record.version),
                         by: by.to_owned(),
                         at: record.recorded_at,
@@ -128,7 +128,7 @@ pub(crate) fn with_words(
     Ok(Some(fact))
 }
 
-fn shown(order: &Order, title: String, text: String, other_words: bool) -> OrderText {
+fn shown(order: &PageOrder, title: String, text: String, other_words: bool) -> OrderText {
     OrderText {
         page: order.page.clone(),
         by: order.by.clone(),
@@ -224,7 +224,7 @@ impl<S: Store> Team<S> {
                 task.plan.get_or_insert_with(Plan::default).first = true;
             }
             task.writing = false;
-            task.order = Some(Order {
+            task.order = Some(PageOrder {
                 page: Dependency::new(own.clone(), ask.saw),
                 by: who.name.to_string(),
                 at: self.now(),
@@ -277,7 +277,7 @@ impl<S: Store> Team<S> {
             && part.is_none_or(|part| part == BriefPart::Reads)
             && (line.writing || (changed.is_some() && task.begun.is_none()));
         let order = now.as_ref().map(|now| {
-            let Order { page, by, at, .. } = &now.order;
+            let PageOrder { page, by, at, .. } = &now.order;
             OrderShown { version: page.version, by: by.clone(), at: *at }
         });
         let works_by = self.works_by(&key, &task).await?.map(|order| order.page.version);
@@ -323,7 +323,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The order that whoever holds a task goes by, or that its result follows. None if nobody claimed it.
-    pub(crate) async fn works_by(&self, key: &Key, task: &Task) -> Result<Option<Order>, Error> {
+    pub(crate) async fn works_by(&self, key: &Key, task: &Task) -> Result<Option<PageOrder>, Error> {
         let words = match &task.state {
             State::Claimed(claim) => claim.words,
             State::Done if !task.held_by.is_empty() => task.by_words,
