@@ -450,7 +450,7 @@ impl Door {
     fn may_call(&self, method: &str, path: &str) -> bool {
         let address = path.split('?').next().unwrap_or_default();
         Harness::CALLS.iter().any(|(name, by, at)| {
-            *by == method && *at == address && self.calls.iter().any(|call| call == name)
+            *by == method && is_at(address, at) && self.calls.iter().any(|call| call == name)
         })
     }
 
@@ -480,7 +480,7 @@ impl Door {
                 "x-factkeep-protocol",
             ],
         );
-        let body = (call.method == "POST").then_some(body);
+        let body = matches!(call.method.as_str(), "POST" | "PUT").then_some(body);
         let mut answer =
             self.facts.pass(&call.method, &call.path, &keeps, body).map_err(|lost| no(502, lost.words))?;
         let names = ["content-type", "mcp-session-id"];
@@ -695,6 +695,13 @@ impl Counts {
         let is_good = self.is_whole && !self.is_lost && has("input_tokens") && has("output_tokens");
         is_good.then(|| self.found.values().fold(0, |sum: u64, one| sum.saturating_add(*one)))
     }
+}
+
+/// Whether an address is one of the list. Only the hash of a file can stand in one, as the server writes it.
+fn is_at(address: &str, at: &str) -> bool {
+    let Some(before) = at.strip_suffix("{sha}") else { return address == at };
+    let is_hex = |letter: u8| matches!(letter, b'0'..=b'9' | b'a'..=b'f');
+    address.strip_prefix(before).is_some_and(|sha| sha.len() == 64 && sha.bytes().all(is_hex))
 }
 
 fn read_head(from: &mut BufReader<&TcpStream>) -> Result<Call, No> {

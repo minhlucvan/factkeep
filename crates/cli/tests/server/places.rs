@@ -187,6 +187,37 @@ fn all_come_back_or_none() {
     assert!(all.is_trashed("teas/black"));
 }
 
+/// Scenario: agent-wall: A move changes who may write or decide
+/// Scenario: agent-wall: A move is no way around a yes
+#[test]
+fn an_agent_moves_nothing_under_another_mandate_or_out_from_under_one() {
+    let all = World::new();
+    all.give("mandates/shop", "shop");
+    all.give("mandates/all", "teas/green");
+    let moves = |who: &str, from: &str, to: &str| {
+        act(&all.server, who, "place.move", &json!({"key": from, "to": to}))
+    };
+    for (from, to, named) in [
+        ("teas/black", "shop/black", "mandates/shop"),
+        ("teas/green/sencha", "notes/sencha", "mandates/all"),
+        ("teas", "shop/teas", "mandates/shop"),
+    ] {
+        let refused = moves(&all.scout, from, to);
+        refused.refused(403, "forbidden");
+        assert!(refused.text().contains(named), "{}", refused.text());
+    }
+    assert_eq!(all.page(&all.ana, "teas/black")["key"], json!("teas/black"));
+
+    // Between two places with the same mandates it may move a page, and one with a yes stays also with its folder.
+    moves(&all.scout, "teas/black", "notes/black").is(200);
+    all.done(&all.ana, "page.decide", &json!({"key": "notes/black", "saw": 1, "act": "approve"}));
+    moves(&all.scout, "notes", "old").refused(403, "forbidden");
+    assert_eq!(all.page(&all.ana, "notes/black")["key"], json!("notes/black"));
+    // A person moves both, and is told.
+    let went = moves(&all.bo, "teas/green", "shop/green").is(200).json();
+    assert_eq!(went["mandates_new"], json!(["mandates/shop"]), "{went}");
+}
+
 /// Scenario: page-places: A folder at the side moves
 /// Scenario: page-places: What names the old place is told
 #[test]

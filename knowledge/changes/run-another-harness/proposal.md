@@ -33,6 +33,6 @@ None
 
 ## Not in this change
 
-- **Moving pages.** `place.move` is not in the list, because the owner has not decided on it.
+- **Moving pages.** `place.move` came later, with [let-admin-prepare-and-move](../let-admin-prepare-and-move/proposal.md).
 - **The first setup.** It goes on installing dsh. Another harness for an offer needs a place to download it from, and words that the owner has seen.
 - **More seats with these calls.** A second one needs the word of the owner, and then one more name.
