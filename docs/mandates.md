@@ -28,9 +28,9 @@ Nothing happens yet. The mandate stands under "Waits for you" when it is ready.
 
 The page of the mandate shows your sentence, and below it:
 
-- **What the mandate says,** in words that are made from the mandate itself, and each check with its limit. If the page cannot explain a check, it shows what is written there and says so.
+- **What it allows,** in words that are made from the mandate itself, and below it **Its checks,** each with its limit. If the page cannot explain a check, it shows what is written there and says so.
 - **What it would have done in the last 30 days:** how many changes it would have taken over, and each one of these that a person had refused or corrected.
-- **The policies that hold there.** No program compares them with the mandate. That is for you to do.
+- **Policies here.** No program compares them with the mandate. That is for you to do.
 
 To change a limit yourself, press it: where, who, until when, how many a day, how far a value may move, and **Also what people wrote**. Without it, a new value waits for you if a person wrote or approved the one before, even if the change is within the limits. Nothing is sent before you press **Save**. All that you changed then becomes one new version, which waits for its own yes, and the approved one goes on until then.
 

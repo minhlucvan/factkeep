@@ -42,7 +42,7 @@ A researcher, a writer and a builder come with the program too. Take one under *
 
 ### By hand
 
-[The guide of the plugin](../kits/dsh/README.md) has every command, for another harness or other settings. What the setup writes stands in the file `runner.toml` of that Mac.
+[The guide of the plugin](../kits/dsh/README.md) has every command, for other settings. What the setup writes stands in the file `runner.toml` of that Mac.
 
 ## Write to it
 

@@ -35,6 +35,27 @@ Such a part shows what is there and holds nothing itself. Its menu moves it up o
 
 **Tabs** hold longer texts of one page. Type `/`, choose **A tab** and give it a name. Its menu renames it, moves it, or takes it away: its text then stays on the page.
 
+## Put a file in
+
+Pull files from your computer onto a page, or type `/` and choose **File**. Each becomes a page of its own inside this one, and a link to it stands in the text. Folders are not taken: open the folder and pull the files.
+
+Press the link, and the file opens in the app:
+
+| File | What you see |
+| --- | --- |
+| Excel, CSV | A table, with the sheets of a workbook |
+| Word, PowerPoint | Headings, words and tables, in a simple view |
+| PDF | Its pages |
+| Text | Its lines |
+| A web page in HTML | The page, in a closed frame. No script in it runs |
+| Another kind | "This file cannot be shown here." Download it |
+
+What the app leaves out it names, such as "Not shown here: 1 chart".
+
+**When an agent changes a file,** it changes a few cells or words, or hands in a whole new one. Each time that is a new version. What is different from the version that you approved is marked, and **Next change** goes from one to the next. The app also names what changed without a mark, such as a chart that is gone.
+
+**More** at the top right has **Download**, **Rename** and **Move to the trash**. A new name keeps the ending, such as `.pdf`. A file that comes from [a folder in step](folder.md) gets its name there.
+
 ## Keep it in order
 
 The three dots beside a page in the side list open its menu, and so does a right click. There you add it to your favourites, open it in a tab or beside the page that you read, rename it, move it, duplicate it, copy its link, or move it to the [trash](history.md).
@@ -53,4 +74,7 @@ The three dots beside a page in the side list open its menu, and so does a right
 - **"This page is locked. Unlock it in the menu with three dots."** Someone did that so that nobody changes it by accident. You can unlock it.
 - **"(no page yet)" behind a link.** No page has this name. Make it, or correct the name.
 - **"2 hidden notes in this text, which agents read."** Someone put words into the file that the page does not show. Press **Show them**, and read them before you say yes to the page.
-- **You put in the wrong file, or it has the wrong name.** Open it. **More** at the top right renames it, and moves it to the trash. A new name keeps the ending, such as `.pdf`.
+- **"This browser takes files only at an address that begins with https."** Open Factkeep there, or on the computer on which the server runs.
+- **"It is too large: 120 MB, at most 100 MB."** Make the file smaller, or split it.
+- **"The server did not answer. Put it in again when it is back."** The file is not there. Your text is.
+- **"This file has a password, so it cannot be shown here."** Download it, or put it in without the password.

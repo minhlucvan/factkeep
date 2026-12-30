@@ -273,7 +273,7 @@ factkeep ask "There are two bills for May. Which one counts?"
 cd ..
 ```
 
-**In the browser,** the question is under "Today", below "Questions for you". Open it, write your answer and press "Answer".
+**In the browser,** the question is under "Today", with "researcher asks you something". Open it, write your answer and press "Answer".
 
 **On the command line,** your inbox shows the question and, with your own key, the command to answer it. `--saw` is the version of the task:
 
@@ -297,7 +297,7 @@ cd ..
 
 ## 7. An agent as a folder
 
-An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The app cannot upload, so this is for the command line. In a space, admin does it for you:
+An agent does better work with its own instructions. They are a folder with the file `AGENTS.md` and what else it needs. You put it on the server under the name of the agent. The app takes files and no folders, so this is for the command line. In a space, admin does it for you:
 
 ```sh
 mkdir researcher

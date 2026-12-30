@@ -741,7 +741,7 @@ The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an o
 
 - **`--computer 'red laptop'` names it** in the list on the page "Logins and keys", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
 - **The login can claim a task that is for you,** like every key that may `work`. So an agent that uses it could take such a task.
-- **It lies in `factkeep/logins.json`** in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, end the login on the page "Agents".
+- **It lies in `factkeep/logins.json`** in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, end the login in the browser under [Logins and keys](settings.md#safety).
 - **The key of an agent is kept as it is.** Use one on a computer where no person logs in.
 
 An agent logs in by its name, through the person who is logged in on this computer:

@@ -50,6 +50,14 @@ Press the name of a page, and it opens beside the list, where you can read it an
 
 Below **What it does** you can write a sentence, such as "When Stock falls below 100, make a task: order again". It is a note at first, and the page says so. Press **Ask an agent** beside it, and choose one: it makes a rule of your sentence, and the page then shows this rule in plain words. **Nothing happens before a person said yes to exactly this rule,** with **Yes, do this**. A switch beside it turns it off again. A rule makes a task or tells somebody. It never changes a page.
 
+## Values that are worked out, and checks
+
+**A value can come from others.** "Good" is then Stock times Germination, or a supplier has the sum of all its orders. Nobody can write such a value by hand. When a number changes, it is right at the next look. If one is missing, it stays empty and says what is missing.
+
+**A check looks at several values together,** such as "It ends later" for a beginning and an end. Who writes something else reads this sentence, and the value from before stays.
+
+The app shows both and has no button that makes one. A program, or an agent that can send requests to the server, does it with [`/v1/do/kind.change`](server.md#the-routes). A check waits in [Today](today.md) and on the page of its kind, until somebody presses **Yes, check this**. Before that it keeps nobody from writing. Pages that do not hold it stay as they are until somebody changes one of these values.
+
 ## What can go wrong
 
 When a value does not fit, it is not taken, and the value from before stays. The message says what fits:
