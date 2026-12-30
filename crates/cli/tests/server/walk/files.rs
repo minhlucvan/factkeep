@@ -151,7 +151,7 @@ fn a_person_drops_a_pdf_on_a_page_and_on_work() {
     tab.run(&format!("{hand_over}.click()"));
     tab.until("document.querySelector('[aria-label=Work]').innerText.includes('To do')");
 
-    // The agent hears of the file in its order, and reads the very bytes.
+    // The agent hears of the file in its order.
     let (claimed, read) = {
         let server = tab.door.server();
         let server = server.as_ref().unwrap();
@@ -161,9 +161,38 @@ fn a_person_drops_a_pdf_on_a_page_and_on_work() {
     };
     let link = format!("[[{page}/note-pdf|note.pdf]]");
     assert!(claimed["goal"].as_str().unwrap().contains(&link), "{claimed}");
-    let text = std::str::from_utf8(PDF).unwrap();
-    assert_eq!((&read["files"][0]["file"], &read["files"][0]["text"]), (&json!("note.pdf"), &json!(text)));
+    // It is no text, so the agent hears how it gets the file, and no bytes of it.
+    assert_eq!((&read["files"][0]["file"], &read["files"][0]["text"]), (&json!("note.pdf"), &Value::Null));
+    assert!(read["hint"].as_str().unwrap().contains("factkeep artifact get"), "{read}");
 
+    tab.go(&format!("/pages/{page}"), FILE);
+    opens(&mut tab);
+    tab.ends_clean();
+}
+
+/// Scenario: agent-documents: Dropped on a page
+/// New work has no page on the server before its first letter. A file can come before that, and nothing gets lost.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_file_is_the_first_thing_in_new_work() {
+    let (mut tab, _) = Tab::in_a_new_space("Tea shop");
+    let folder = tempfile::tempdir().unwrap();
+    let note = folder.path().join("note.pdf");
+    std::fs::write(&note, PDF).unwrap();
+
+    tab.go("/tasks", &says("New task"));
+    let new =
+        "[...document.querySelectorAll('#main button')].find((it) => it.innerText.trim() === 'New task')";
+    tab.until(new);
+    tab.run(&format!("{new}.click()"));
+    tab.until("location.search.includes('new=')");
+    drops(&mut tab, note.to_str().unwrap());
+    tab.until(&format!("{FILE}.innerText === 'note.pdf'"));
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    tab.until("location.pathname.startsWith('/pages/')");
+    let page = tab.run("location.pathname.slice('/pages/'.length)").as_str().unwrap().to_owned();
+    let file = tab.get(&format!("/api/artifact?key={page}/note-pdf"));
+    assert_eq!(file["title"], "note.pdf", "it lies below the page that the server made: {file}");
     tab.go(&format!("/pages/{page}"), FILE);
     opens(&mut tab);
     tab.ends_clean();
