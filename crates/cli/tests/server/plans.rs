@@ -174,6 +174,44 @@ fn a_job_on_the_command_line() {
     assert_eq!(started["tasks"].as_array().unwrap().len(), 2, "{started}");
 }
 
+/// Scenario: work-pages: What came of a message
+#[test]
+fn what_an_agent_makes_of_a_message_waits_for_a_yes() {
+    let office = office();
+    let waits = |task: &Value| {
+        let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+        assert_eq!(claimed["held"]["task"], *task, "{claimed}");
+        let made = json!([{"key": "people/holidays", "title": "Holidays", "markdown": "Thirty days"}]);
+        let push = json!({"held": claimed["held"], "done": true, "note": "One page", "documents": made});
+        office.server.tool(&office.writer, "push", &push).unwrap();
+        let page = office.server.with(&office.ana, "GET", "/v1/page?key=people%2Fholidays", b"");
+        page.is(404);
+        let today = look(&office.server, &office.ana, "today").is(200).json();
+        let waiting = today["yes"]["list"].as_array().unwrap();
+        assert!(waiting.iter().any(|one| one["task"] == *task), "{today}");
+    };
+    let job = act(&office.server, &office.ana, "job.begin", &json!({"text": WORDS})).is(200).json();
+    waits(&job["task"]);
+    let ana = person(&office.server, &office.ana);
+    waits(&ana.json(&["job", "begin", WORDS])["task"]);
+}
+
+/// Scenario: work-pages: What it asks first
+#[test]
+fn the_folder_says_what_to_ask_first() {
+    let office = office();
+    let ana = person(&office.server, &office.ana);
+    let writer = Someone::logged_in(&office.server, &office.writer);
+    ana.json(&["job", "begin", WORDS, "--done-when", "It fits on one page"]);
+    let work = tempfile::tempdir().unwrap();
+    let folder = work.path().join("job");
+    writer.json(&["pull", "--into", folder.to_str().unwrap()]);
+    let said = std::fs::read_to_string(folder.join("TASK.md")).unwrap();
+    let at = |words: &str| said.find(words).unwrap_or_else(|| panic!("{words} is not in {said}"));
+    assert!(at(WORDS) < at("- What must not happen") && at("- What must not happen") < at("## Each box"));
+    assert!(said.contains("factkeep ask --questions"), "{said}");
+}
+
 /// Scenario: task-plans: A plan that nobody asked for
 #[test]
 fn an_agent_hears_where_it_stands_whether_a_plan_is_wanted() {
@@ -298,6 +336,7 @@ fn an_agent_reads_the_page_over_mcp() {
     assert_eq!(claimed["boxes"], json!(["It fits on one page"]));
     let how = claimed["hand_in"].as_str().unwrap();
     assert!(how.contains("`seen`") && how.contains("`questions`"), "{how}");
+    assert!(how.contains("one that did not, what must not happen"), "{how}");
 
     let questions = json!([{"text": "Who signs it?", "answers": ["Ana", "The shop"]}]);
     let asks = json!({"held": claimed["held"], "do": "ask", "questions": questions});

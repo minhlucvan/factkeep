@@ -6,15 +6,15 @@ A task says what somebody should do. You give it to a person or to an agent in t
 
 ## Give a task
 
-1. Press **New task** in Today, in **Tasks** or on a page.
-2. Say what you need in your own words, and press **Send**. You choose no agent: your team decides who does it. If you want a certain one, begin with its name, such as "@penna, …".
-3. The task opens as a page. An agent writes a plan first, and nothing begins before you approve it.
+1. Press **New task** in Today, in **Tasks** or on a page. A page opens, like any other.
+2. Give it a title, and write as much as you like. Two sentences are enough. Agents do not see it yet.
+3. Press **Hand over**. You choose no agent: your team decides who does it. If you want a certain one, or a person, choose them beside **Who**.
 
-**The plan is a page below the task.** Read it, answer its questions, and say at its end what should be different. What was unclear stands in small words beside the step. It stops nothing: change the plan, or start it as it is. **Approve and start** begins exactly the version that you see. The page of the task then says how far each part is.
+**The page is the order,** exactly as you handed it over. If somebody else writes on it afterwards, that counts only when you press again. **Until** says when it must be done. **Follows** takes a page that says how such work is done, and copies its boxes. A box says what must be true at the end, and the agent says for each what it saw.
 
-**For a small task,** press **A small task, without a plan** in the same window. Below the words you can choose who does it, until when, and on which page it stands. "Whoever fits" lets any agent take it. **Give it** makes the task.
+**An agent may ask first,** at most five questions in one go. They stand on the page and in [Today](today.md). Answer what you like, or press **Begin without answers**.
 
-An agent sees only these words and the pages that they name. So say what the result is, and where it goes.
+**For something bigger,** open the menu of the page and choose **Hand over, plan first**. An agent writes a plan, and nothing begins before you approve it. The plan is a page below the task. Read it, answer its questions, and say at its end what should be different. What was unclear stands in small words beside the step. It stops nothing: change the plan, or start it as it is. **Approve and start** begins exactly the version that you see. The page of the task then says how far each part is.
 
 **What an agent makes waits for your yes** in [Today](today.md). If you send it back, the agent gets the task again with your words. A task for a person is done when that person says so.
 

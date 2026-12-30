@@ -57,6 +57,10 @@ A page of work that a person writes SHALL NOT be taken by any agent before a per
 - **WHEN** Ana sends a message to the team
 - **THEN** it is handed over by that, without a second press
 
+#### Scenario: What came of a message
+- **WHEN** an agent makes a page for a message that asked for no plan
+- **THEN** the page waits for a yes, unless a mandate covers it, whether the message came from the app, the API or the command line
+
 #### Scenario: A space from before
 - **GIVEN** a space with open tasks from 0.2
 - **WHEN** it is opened with this version
@@ -171,6 +175,10 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 - **WHEN** an agent takes a page with one sentence and asks four questions
 - **THEN** they stand on the page of the work, and as one line in Today
 - **AND** each has its answers to press and a line for another one
+
+#### Scenario: What it asks first
+- **WHEN** an agent takes a page of work
+- **THEN** it is told to look for the answers itself, and to ask first what it did not find of these: why it is wanted and for whom, an earlier one that went well and one that did not, what must not happen, and how one sees that it is good
 
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open
