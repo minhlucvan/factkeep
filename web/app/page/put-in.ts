@@ -9,7 +9,7 @@ const NUMBERED = 9;
 const TAKEN = ["conflict", "exists", "place_taken"];
 
 /** A draft and what the server keeps for itself have no pages below them. */
-export const mayHoldFiles = (key: string): boolean => !key.startsWith("sys/");
+const mayHoldFiles = (key: string): boolean => !key.startsWith("sys/");
 
 /** What a person can do something about, in our words. */
 class NotPut extends Error {}
@@ -45,6 +45,19 @@ export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere">
     }
   }
 }
+
+type Put = (file: File, stop: AbortSignal) => Promise<{ key: string; title: string }>;
+/** The same, and what goes wrong says why in words for the person. The editor is loaded alone and does not know our errors. */
+export const saysWhy =
+  (put: Put): Put =>
+  (file, stop) =>
+    put(file, stop).catch((why: unknown) => {
+      const { says, isForAll } = whyNotPut(why);
+      throw Object.assign(new Error(says), { isForAll });
+    });
+
+/** Puts files below this page, if it can hold any. */
+export const putsBelow = (space: Pick<Space, "act" | "keepFile" | "isThere">, key: string): Put | undefined => (mayHoldFiles(key) ? saysWhy((file, stop) => putFile(space, file, key, stop)) : undefined);
 
 /** Why a file did not come, and what to do. `isForAll` says that the next one would not come either. */
 export function whyNotPut(why: unknown): { says: string; isForAll: boolean } {

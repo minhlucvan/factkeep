@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { Away, Refusal } from "../../../client/wire.ts";
 import { isFileLine } from "../../file-line.ts";
 import { guard } from "./keys.ts";
+import { saysWhy } from "../put-in.ts";
 import { filesIn } from "./pasting.ts";
 import { putting, Puts, whereIs, type PutFile } from "./putting.ts";
 import { found } from "./slash.ts";
@@ -35,7 +36,7 @@ function page(put: PutFile, ...content: Json[]) {
     lines.push(mine);
     return { dom: {} as HTMLElement, say: (words: readonly string[], isOver: boolean) => void Object.assign(mine, { words, isOver }) };
   };
-  const puts = new Puts(view, put, line, (words) => said.push(words));
+  const puts = new Puts(view, saysWhy(put), line, (words) => said.push(words));
   return { puts, view, lines, said, shape: () => state.doc.content.content.map(wordsOf), json: () => state.doc.toJSON() as { content: Json[] } };
 }
 const there: PutFile = async ({ name }) => ({ key: `a/${name.replace(".", "-")}`, title: name });

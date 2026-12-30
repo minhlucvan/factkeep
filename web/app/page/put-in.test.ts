@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
 import { Away, Refusal } from "../../client/wire.ts";
-import { putFile, whyNotPut } from "./put-in.ts";
+import { putFile, putsBelow, whyNotPut } from "./put-in.ts";
 
 const NONE = new AbortController().signal;
 const tea = (name = "May sales.xlsx") => new File(["tea"], name, { type: "application/x-tea" });
@@ -75,4 +75,10 @@ test("a no says why and what to do", async () => {
   // Taken away from the computer meanwhile, or no file at all.
   const gone = { name: "x.pdf", type: "", size: 3, arrayBuffer: () => Promise.reject(new DOMException("x", "NotReadableError")) } as unknown as File;
   expect(whyNotPut(await putFile(space, gone, "a", NONE).catch((why: unknown) => why)).says).toBe("It could not be read from your computer. See whether it is still there.");
+});
+
+test("a draft holds no files, because no page can stand below it", () => {
+  const { space } = server();
+  expect(putsBelow(space, "sys/drafts/1/report")).toBeUndefined();
+  expect(putsBelow(space, "reports/may")).toBeDefined();
 });

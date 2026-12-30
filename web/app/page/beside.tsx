@@ -24,7 +24,7 @@ import { useOfWork } from "./of-work.tsx";
 import { storedAddress } from "./parts.tsx";
 import { ToWhatIsThere } from "./empty.tsx";
 import { makePage, wasBegun } from "./making.ts";
-import { mayHoldFiles, putFile } from "./put-in.ts";
+import { putsBelow } from "./put-in.ts";
 import { NewTitle } from "./new-title.tsx";
 import { noPage, useEditor, useWriting, type Editor } from "./own-text.ts";
 import { PartOfPage } from "./part.tsx";
@@ -176,7 +176,7 @@ function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { edit
         say={(says) => say({ says })}
         onOpen={open}
         onMake={(title) => makePage(space, title, key)}
-        onFile={mayHoldFiles(key) ? (file, stop) => putFile(space, file, key, stop) : undefined}
+        onFile={putsBelow(space, key)}
         tab={tab}
         onTabs={(now) => {
           setTabs(now);

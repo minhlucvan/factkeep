@@ -3,11 +3,11 @@ import type { Node as Part } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-import { whyNotPut } from "../put-in.ts";
 import { linkTo } from "./links.ts";
 import { isUnseen, schema } from "./schema.ts";
 
-/** Keeps a file as a page below the one that is written. */
+/** Keeps a file as a page below the one that is written. If it does not come, the error says why to the person, and with
+ * `isForAll` that no other would come either. */
 export type PutFile = (file: File, stop: AbortSignal) => Promise<{ key: string; title: string }>;
 export type Given = { files: readonly File[]; folders: readonly string[] };
 /** One line beside the text. It is no part of the page, so nothing half can be saved. */
@@ -89,7 +89,7 @@ export class Puts {
         this.#link(id, made);
       } catch (why) {
         if (signal.aborted) return this.#say(`${many(file.name, more)} ${more ? "were" : "was"} not put in, because you left the page first.`);
-        const { says, isForAll } = whyNotPut(why);
+        const { message: says, isForAll = false } = why as Error & { isForAll?: boolean };
         bad.push(`${many(file.name, isForAll ? more : 0)} ${isForAll && more ? "are" : "is"} not here. ${says}`);
         if (isForAll) break;
       }
