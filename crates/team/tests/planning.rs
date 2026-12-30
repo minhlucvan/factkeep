@@ -28,6 +28,7 @@ over_both! {
     a_question_is_still_open
     ana_looks_at_noon
     a_plan_that_came_from_a_page
+    a_step_leaves_the_page_of_its_job
     a_line_that_points_nowhere
     a_plan_in_plain_sentences
     a_plan_nobody_asked_for
@@ -487,6 +488,22 @@ fn a_plan_in_plain_sentences<S: Store>(world: World<S>) {
     // It found nothing to write, says so, and needs no page for that.
     world.push(&agent("writer"), &done(&held)).unwrap();
     assert_eq!(world.state(&shown.tasks[0].line.key), State::Done);
+}
+
+/// Scenario: work-pages: A step of a plan leaves the page of its job
+fn a_step_leaves_the_page_of_its_job<S: Store>(world: World<S>) {
+    let waits = planned(&world, "I read the nine files. Then I write one page of them.").task;
+    let waits = job(&world, &waits);
+    let own = waits.page.as_ref().unwrap().key.clone();
+    let now = world.get(own.as_str()).unwrap().version;
+    let shown = start(&world, &ana(), &yes_to(&waits)).unwrap();
+    let held = world.claim_named(&agent("writer"), &shown.tasks[0].line.key).unwrap().held;
+    let push = |name: &str, saw| Push { artifacts: vec![made(name, saw, "Words")], ..nothing(Some(&held)) };
+    let below = format!("{own}/holidays");
+    let error =
+        refused(&world, || world.push(&agent("writer"), &push(own.as_str(), Some(now.0)))).to_string();
+    assert!(error.contains("order") && error.contains(&format!("`outputs/{own}/")), "{error}");
+    world.push(&agent("writer"), &push(&below, None)).unwrap();
 }
 
 /// Scenario: task-plans: A plan that nobody asked for

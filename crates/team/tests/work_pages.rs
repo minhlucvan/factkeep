@@ -70,6 +70,9 @@ over_both! {
     four_questions
     ana_answers
     an_agent_writes_the_page_anew
+    a_result_in_the_place_of_its_order
+    from_the_work_to_its_result
+    an_answer_with_several_lines
     begin_without_the_answers
     six_questions
     somebody_else_types_in_the_page_meanwhile
@@ -1101,6 +1104,80 @@ fn an_agent_writes_the_page_anew<S: Store>(world: World<S>) {
     // Ana may take her own words out. Nobody has to bring them back.
     writes(&ana(), "All new").unwrap();
     writes(&writer(), "Newer still").unwrap();
+}
+
+/// Scenario: work-pages: A result in the place of its order
+fn a_result_in_the_place_of_its_order<S: Store>(world: World<S>) {
+    let (task, page) = asked(&world);
+    answers(&world, &ana(), &task, &[(TONE, "Like to a neighbour.")]).unwrap();
+    let held = claimed(&world, &task).held;
+    let now = version(&world, &page).0;
+    let letter = |name: &str, saw| made(name, saw, "Dear customer");
+    let below = format!("{page}/result");
+    let of = |artifacts, held| Push { artifacts, ..nothing(held) };
+    for push in [
+        of(vec![letter(page.as_str(), Some(now))], Some(&held)),
+        of(vec![letter(page.as_str(), None)], Some(&held)),
+        // What is good in the same push is not written either.
+        of(vec![letter(&below, None), letter(page.as_str(), Some(now))], Some(&held)),
+        // It leaves out the claim, and it works on it all the same.
+        of(vec![letter(page.as_str(), Some(now))], None),
+    ] {
+        let error = refused(&world, || world.push(&writer(), &push)).to_string();
+        assert!(
+            error.contains("page with your order") && error.contains(&format!("`outputs/{below}.md`")),
+            "{error}"
+        );
+        assert!(!error.contains("Like to a neighbour."), "that is not what is wrong: {error}");
+    }
+    // An agent that has nothing to do with it may still suggest other words, with the answers in them.
+    let words = format!("{}\n\nOne more sentence.", text(&world, &page));
+    types(&world, &agent("checker"), &page, "A letter", &words);
+    world.push(&writer(), &Push { artifacts: vec![letter(&below, None)], ..done(&held) }).unwrap();
+    assert_eq!(text(&world, &page), words);
+}
+
+/// Scenario: work-pages: From the work to its result
+fn from_the_work_to_its_result<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    let push = Push { artifacts: vec![made(&below, None, "Dear customer")], ..done(&held) };
+    world.push(&writer(), &push).unwrap();
+    let waits = shown(&world, &page).task.decide;
+    assert_eq!(waits.len(), 1, "{waits:?}");
+    let judge = Judge {
+        key: waits[0].key.clone(),
+        saw: waits[0].version,
+        act: Act::Approve,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    block_on(world.team.review(&ana(), &judge)).unwrap();
+    let work = shown(&world, &page);
+    let made: Vec<&str> = work.task.made.iter().map(|one| one.key.as_str()).collect();
+    assert_eq!((made, work.task.decide.len()), (vec![below.as_str()], 0));
+    assert_eq!(text(&world, &key(&below)), "Dear customer");
+    assert_eq!((text(&world, &page).as_str(), version(&world, &page)), (LETTER, Version(1)));
+}
+
+/// Scenario: work-pages: An answer with several lines
+fn an_answer_with_several_lines<S: Store>(world: World<S>) {
+    let list = "- Three plants for the shade\n- One plant leads each part\n\nNo prices.";
+    let (task, page) = asked(&world);
+    answers(&world, &ana(), &task, &[(WHEN, " Friday\n"), (TONE, list)]).unwrap();
+    let now = text(&world, &page);
+    assert!(now.contains(&format!("**{WHEN}** Friday\n")), "a choice stays in its line: {now}");
+    assert!(now.contains(&format!("**{TONE}**\n\n{list}")), "{now}");
+    let claimed = claimed(&world, &task);
+    assert!(claimed.task.note.contains(&format!("answered:\n{list}")), "{}", claimed.task.note);
+    // The words of somebody else come beside the order, and stay a list there.
+    let (task, _) = asked(&world);
+    answers(&world, &who("people/bea", Role::Approve, "page"), &task, &[(TONE, list)]).unwrap();
+    assert_eq!(order(&world, &task).answers[0].answer, list);
 }
 
 /// Scenario: work-pages: Begin without the answers

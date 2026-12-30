@@ -1,7 +1,7 @@
 //! What an agent reads in the folder of a task: the task itself, and the pages that apply to it.
 
 use factkeep_contract::{
-    Applied, Brief, Event, PageQuestion, PlanAnswer, Record, Task, Tried, TryState, Wanted,
+    Applied, Brief, Event, Key, PageQuestion, PlanAnswer, Record, Task, Tried, TryState, Wanted,
 };
 use factkeep_core::{as_words, visible};
 use serde_json::json;
@@ -9,6 +9,7 @@ use serde_json::json;
 use super::Stopped;
 use super::list::Entry;
 use super::pull::{TooLarge, lay_out};
+use crate::handing::results_below;
 use crate::names;
 use crate::planning::JobWants;
 use crate::shapes::{Claimed, Given, NotHere, OrderText, OwnTry, PageInside, Trying};
@@ -42,11 +43,19 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
     let inputs = brought.inputs;
     let Task { title, goal, asked_by, note, scope, tips, .. } = task;
     // The examples must work, so in a scope they lie in it.
-    let place = scope.as_ref().map(names::path_of);
+    let order = order_page(task, claimed);
+    let may_lie_there = |order: &&Key| match &task.planned {
+        Some(planned) => planned.places.iter().any(|place| order.is_within(place)),
+        None => results_below(order, scope.as_ref()) == *order,
+    };
+    let own = order.as_ref().filter(may_lie_there);
+    let base = own.or(scope.as_ref());
+    let place = base.map(names::path_of);
     let reports = place.as_deref().unwrap_or("reports");
+    let result = if own.is_some() { "result" } else { "weekly" };
     let site = place.as_ref().map_or("site.folder".into(), |place| format!("{place}/site.folder"));
-    let (reports_key, team_key) =
-        scope.as_ref().map_or(("reports", "team"), |scope| (scope.as_str(), scope.as_str()));
+    let reports_key = base.map_or("reports", Key::as_str);
+    let team_key = scope.as_ref().map_or("team", Key::as_str);
     if let Some(under) = &task.under {
         return about_a_page(task, under, claimed, inputs, has_agent);
     }
@@ -69,9 +78,27 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
         )
     } else {
         let what = claimed.order.as_ref().map_or_else(|| format!("# {title}\n\n{goal}\n"), handed_over);
+        let named = if own.is_some() {
+            format!(
+                "Every result goes below `outputs/` and has a name of its own, such as `outputs/{reports}/result.md`. If the \
+                 order names another place, write there"
+            )
+        } else {
+            format!(
+                "Every result goes below `outputs/`. If the goal names `{reports_key}/may.md`, write \
+                 `outputs/{reports}/may.md`"
+            )
+        };
+        let never = order.as_ref().map(|order| {
+            let whose = if task.planned.is_some() { "the order of the whole work" } else { "your order" };
+            format!(
+                ". Never write `outputs/{}.md`: that page is {whose}, and it stays as it is",
+                names::path_of(order)
+            )
+        });
+        let never = never.unwrap_or_default();
         format!(
-            "{what}\nEvery result goes below `outputs/`. If the goal names \
-        `{reports_key}/may.md`, write `outputs/{reports}/may.md`. Nothing else is sent.\n\nAsked by {asked_by}. The task is `{}`.\n",
+            "{what}\n{named}{never}. Nothing else is sent.\n\nAsked by {asked_by}. The task is `{}`.\n",
             claimed.held.task
         )
     };
@@ -87,7 +114,7 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
         );
     } else if wants == Some(JobWants::LastLook) {
         text += "\n## The last look\n\nEvery step of the plan is over. Look at what came of each, and say in the note what is done \
-                 and what is not. You can write that on the page of the job too.\n";
+                 and what is not. If it needs more words, write a page below that of the job.\n";
     }
     if claimed.from_outside.is_some() {
         text += &format!(
@@ -116,9 +143,15 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
         );
     }
     if let Some(scope) = scope {
+        // The page of the order is no place, although it is the scope of a step that names no other one.
+        let only = if order.as_ref() == Some(scope) {
+            "what is below it"
+        } else {
+            &format!("`{scope}` and what is below it")
+        };
         text += &format!(
-            "\n## Where the work belongs\n\nThe scope of this task is `{scope}`. Write only `{scope}` and what is below it, \
-             such as `outputs/{reports}/may.md`. A push with anything else is refused. Only a new page that waits for a yes may have any name: it stays with the task, and a person says where it goes.\n"
+            "\n## Where the work belongs\n\nThe scope of this task is `{scope}`. Write only {only}, \
+             such as `outputs/{reports}/{result}.md`. A push with anything else is refused. Only a new page that waits for a yes may have any name: it stays with the task, and a person says where it goes.\n"
         );
         if !task.applies.is_empty() {
             text += &format!("\nHow work is done there stands in `{PAGES}`. Read it before you begin.\n");
@@ -167,13 +200,14 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
         }
     }
     let books = scope.as_ref().map_or("tips".into(), |scope| format!("{scope}/tips"));
+    let but = if order.is_some() { ", but never that of the order" } else { "" };
     let needed = if tips.needed { ". This task must not end without a tip, used or new" } else { "" };
     text + "\n## How to give it back\n\n"
         + &format!(
-            "- Write each result into `outputs/`. The path is its name: `outputs/{reports}/weekly.md` becomes \
-        `{reports_key}/weekly`. What you keep for yourself goes into `scratch/`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
+            "- Write each result into `outputs/`. The path is its name: `outputs/{reports}/{result}.md` becomes \
+        `{reports_key}/{result}`. What you keep for yourself goes into `scratch/`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
         - A folder that ends in `.folder` is one result with several files, such as `outputs/{site}/`.\n\
-        - To change an artifact you were given, change its file in `inputs/`.\n\
+        - To change an artifact you were given, change its file in `inputs/`{but}.\n\
         - Facts go into `facts.json`, such as `[{{\"key\": \"{team_key}/spend\", \"set\": {{\"value\": 5, \"kind\": \"extracted\", \
         \"source\": \"may.md\"}}}}]`. To change a fact, add \"saw\" with the version you read.\n"
         )
@@ -286,7 +320,16 @@ fn handed_over(order: &OrderText) -> String {
     if !answers.is_empty() {
         said += "\n## What was answered\n\nThis belongs to the order too.\n\n";
         for PlanAnswer { question, answer, by, .. } in answers {
-            said += &format!("- {} {by} answered: {answer}\n", as_words(question));
+            let question = as_words(question);
+            if answer.contains('\n') {
+                // Its lines stay below the question, so that a list stays one.
+                let lines = answer
+                    .lines()
+                    .map(|line| if line.is_empty() { "\n".into() } else { format!("  {line}\n") });
+                said += &format!("- {question} {by} answered:\n\n{}\n", lines.collect::<String>());
+            } else {
+                said += &format!("- {question} {by} answered: {answer}\n");
+            }
         }
     }
     if *other_words {
@@ -294,6 +337,15 @@ fn handed_over(order: &OrderText) -> String {
                  The order is what stands above.\n";
     }
     said
+}
+
+/// The page that says what this work is, which no result replaces. That of a step is the page of the job, and the plan lies
+/// in it.
+fn order_page(task: &Task, claimed: &Claimed) -> Option<Key> {
+    if let Some(planned) = &task.planned {
+        return Key::parse(planned.plan.key.as_str().rsplit_once('/')?.0).ok();
+    }
+    claimed.order.as_ref().map(|order| order.page.key.clone())
 }
 
 /// How an agent says what it saw for each box.

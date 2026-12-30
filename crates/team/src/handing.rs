@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{
     Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, PageOrder, Plan,
-    Record, Review, State, Status, Store, Task, Version,
+    Record, Review, State, Status, Store, Task, Value, Version,
 };
 use factkeep_core::{OnlyPeople, applied, ticks, with_ticks};
 
@@ -16,10 +16,12 @@ use crate::asking::is_agent;
 use crate::by_hand::{keep_the_claim, said, written};
 use crate::claiming::Holding;
 use crate::index::{BriefPart, FOLLOWS_NOTHING, by_a_person};
+use crate::leaving::{is_trashed, page_in};
+use crate::names::{FOLDER, path_of};
 use crate::planning::last_holder;
 use crate::shapes::{
-    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Missing, NewWords, NotHere, OrderShown,
-    OrderText, PageAt, PageInside, Role, SawBox, TaskIs, Who, WorkPage,
+    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Made, Missing, NewWords, NotHere,
+    OrderShown, OrderText, PageAt, PageInside, Push, Role, SawBox, TaskIs, Who, WorkPage,
 };
 use crate::team::{ROUNDS, Team, role};
 use crate::{Error, Moved};
@@ -34,6 +36,39 @@ const MOST_LINKS: usize = 20;
 const MOST_NAMED: usize = 50;
 /// The most characters that say what an agent saw for one box.
 const LONGEST_SAW: usize = 500;
+
+/// Below which page a result of work with this order is named: the page of the order, unless the scope lies elsewhere.
+pub fn results_below<'a>(order: &'a Key, scope: Option<&'a Key>) -> &'a Key {
+    scope.filter(|scope| !order.is_within(scope)).unwrap_or(order)
+}
+
+/// Why nobody writes a result over the order, and what to do instead. An agent reads it and does it, so both names are
+/// there in full, with the ending that its file has.
+fn is_the_order(page: &Key, scope: Option<&Key>, made: &Value) -> Error {
+    let below = results_below(page, scope);
+    let ending = ending_of(made);
+    let at = path_of(page);
+    Error::Invalid(format!(
+        "`outputs/{at}{ending}`, like `inputs/{at}{ending}`, is the page with your order, and that stays as it is. Nothing \
+         was written. Rename your file to `outputs/{}/result{ending}` and push again. Over MCP, send the same under the key \
+         `{below}/result`",
+        path_of(below)
+    ))
+}
+
+/// How the name of a file ends that holds this.
+fn ending_of(made: &Value) -> String {
+    match page_in(made).map(|page| page.body) {
+        Some(Body::Html(_)) => ".html".into(),
+        Some(Body::Table(_)) => ".csv".into(),
+        Some(Body::Json(_)) => ".json".into(),
+        Some(Body::Folder(_)) => FOLDER.into(),
+        Some(Body::File(file)) => {
+            file.name.rsplit_once('.').map(|(_, ending)| format!(".{ending}")).unwrap_or_default()
+        }
+        Some(Body::Markdown(_)) | None => ".md".into(),
+    }
+}
 
 /// What counts as the order of a task now.
 pub(crate) struct OrderNow {
@@ -649,6 +684,38 @@ impl<S: Store> Team<S> {
         let index = self.index();
         let job = index.entry(index.job_of_plan(&planned.plan.key)?)?;
         job.by_hand.as_ref()?.own_page.clone()
+    }
+
+    /// Refuses a push in this task that writes the page of its order. For a step of a plan that is the page of the job. To
+    /// throw it away is another matter: that waits for a person.
+    pub(crate) fn leaves_its_order(&self, task: &Task, push: &Push) -> Result<(), Error> {
+        let Some(page) = self.page_with_more(task) else { return Ok(()) };
+        let writes = |made: &Made| made.key == page && !is_trashed(&made.artifact);
+        match push.artifacts.iter().find(|made| writes(made)) {
+            Some(made) => Err(is_the_order(&page, task.scope.as_ref(), &made.artifact)),
+            None => Ok(()),
+        }
+    }
+
+    /// The same for an agent that works on it and does not name the task.
+    pub(crate) async fn leaves_what_it_works_by(
+        &self,
+        who: &Who,
+        page: &Key,
+        value: &Value,
+    ) -> Result<(), Error> {
+        // Most pages are no order, and cost nothing here.
+        if self.index().opened_as(page).is_none() {
+            return Ok(());
+        }
+        let held: Vec<Key> = self.index().held(&who.name, &who.instance, self.now()).cloned().collect();
+        for key in held {
+            let (_, task) = self.read_task(&key).await?;
+            if self.page_with_more(&task).as_ref() == Some(page) {
+                return Err(is_the_order(page, task.scope.as_ref(), value));
+            }
+        }
+        Ok(())
     }
 
     /// The pages that lie in this one, for whoever may read them. Not the plan of this step, since a step stands in its own

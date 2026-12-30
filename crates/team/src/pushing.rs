@@ -325,6 +325,7 @@ impl<S: Store> Team<S> {
         if let Some(holding) = &holding {
             Self::keeps_to_brief(holding, asked_for, push)?;
             Self::keeps_to_plan(holding, asked_for, push)?;
+            self.leaves_its_order(&holding.task, asked_for)?;
         }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));

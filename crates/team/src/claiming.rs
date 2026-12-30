@@ -666,11 +666,12 @@ impl<S: Store> Team<S> {
                 return Err(Error::Invalid(format!("“{question}” has two answers here: send one")));
             }
             let words = needed(words, &format!("the answer to “{question}”"))?;
-            let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
             // The words of an agent stay words, whatever they hold. Those of the person are written as they typed them.
             let is_chosen = asked.answers.iter().any(|one| one.trim() == words);
             let shown = if is_chosen { as_words(&words) } else { words.clone() };
-            lines.push(format!("**{}** {shown}", as_words(&asked.text)));
+            // Lines stand below the question, or the first one of a list would be none.
+            let between = if shown.contains('\n') { "\n\n" } else { " " };
+            lines.push(format!("**{}**{between}{shown}", as_words(&asked.text)));
             let by = who.name.to_string();
             said.push(PlanAnswer { question: asked.text.clone(), answer: words, by, at: now });
         }
@@ -684,9 +685,10 @@ impl<S: Store> Team<S> {
         let left = task.questions.iter().filter(|asked| !is_answered(asked)).map(|asked| asked.text.as_str());
         let left: Vec<&str> = left.collect();
         let mut note = vec![task.note.clone()];
-        note.extend(
-            said.iter().map(|one| format!("{}\n{} answered: {}", one.question, who.name, one.answer)),
-        );
+        note.extend(said.iter().map(|one| {
+            let between = if one.answer.contains('\n') { "\n" } else { " " };
+            format!("{}\n{} answered:{between}{}", one.question, who.name, one.answer)
+        }));
         if !left.is_empty() {
             note.push(format!(
                 "{} left open: {} Begin with what is there, and say in the note what you took for granted.",

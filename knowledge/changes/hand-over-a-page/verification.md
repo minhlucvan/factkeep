@@ -80,6 +80,22 @@ A file that was put in before the claim came with each byte already.
 
 Green, at 91278b0f: all tests, 4913 passed and none failed. The walks, 182 passed and 1 failed: `a_plan_is_started_on_its_page` waited for a button that the app no longer shows after a no. It was corrected, and the 7 walks for work passed. The app: 1014 tests passed. After the four mends for files, only the crates that they changed were tested: 3344 passed, none failed.
 
+A result in the place of its order, with the code as it was:
+
+```text
+a_result_in_the_place_of_its_order: a person answered on `a-letter`, and your text leaves that out
+a_step_leaves_the_page_of_its_job: called `Result::unwrap_err()` on an `Ok` value, with version 2 of the page of the job
+an_answer_with_several_lines: the list stood in one line
+an_agent_over_mcp_gives_the_result_a_name_of_its_own: nothing named a place for the result
+a_folder_gives_the_result_a_name_of_its_own: TASK.md named `outputs/reports/may.md`
+a_terminal_shows_a_job_in_lines: `\u{a}` stood where a line ends
+without the look at an agent that leaves out its claim: 120 passed; 2 failed: a_result_in_the_place_of_its_order
+```
+
+The test of the folder renames its file to the name that the refusal gives, and pushes again. It does so for a file in `outputs/` and for one in `inputs/`, after a person answered. `from_the_work_to_its_result` was green before the change: the page led to its result already.
+
+Green with it: the four changed crates, 3358 passed and none failed. The walks for work, parts, the trial and the keys passed. The app: 1059 tests passed.
+
 ## Not run
 
 - Four tests of the runner that the owner has not allowed: `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`.

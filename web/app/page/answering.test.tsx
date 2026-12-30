@@ -30,7 +30,7 @@ test("the questions stand together, each with its answers and a line for another
 test("what was chosen and what was typed stay until they are sent", () => {
   const html = drawn("approve", { "answer to Who reads it?": "Shops", "answer to What is a good one?": "Like the one of May" });
   expect(html).toMatch(/<input[^>]*type="radio"[^>]*checked=""[^>]*value="Shops"|<input[^>]*value="Shops"[^>]*checked=""/);
-  expect(html).toContain('value="Like the one of May"');
+  expect(html).toContain(">Like the one of May</textarea>");
   expect(html.match(/value="Shops"/g), "a chosen answer is not typed as well").toHaveLength(1);
 });
 

@@ -64,11 +64,11 @@ impl AskFirst {
 }
 
 /// The page in this value, if it is one.
-fn page_in(value: &Value) -> Option<Artifact> {
+pub(crate) fn page_in(value: &Value) -> Option<Artifact> {
     Artifact::read(&Fact::new(value.clone(), Kind::Derived, Status::Proposed))?.ok()
 }
 
-fn is_trashed(value: &Value) -> bool {
+pub(crate) fn is_trashed(value: &Value) -> bool {
     value["_artifact"]["trashed"] == true
 }
 
@@ -119,6 +119,7 @@ impl<S: Store> Team<S> {
                 && !is_trashed(value)
                 && let Some((at, now, _)) = &before
             {
+                self.leaves_what_it_works_by(who, at, value).await?;
                 first.expected.extend(self.keeps_answers(at, now, value).await?);
             }
             let turns = before.as_ref().is_some_and(|(_, _, page)| page.trashed != is_trashed(value));

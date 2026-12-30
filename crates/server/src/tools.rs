@@ -18,7 +18,7 @@ use factkeep_team::shapes::{
     ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SawBox, SendBack, Skip, Start, Stop, SuggestPages,
     Thread, ThreadAnswer, Trying, Who,
 };
-use factkeep_team::{JobWants, announced};
+use factkeep_team::{JobWants, announced, results_below};
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
@@ -133,7 +133,7 @@ const PLAN_AGAIN: &str = "change the plan, and write no page: `note` and `commen
                           plan that you changed as `on`, with its version in `inputs`, such as ";
 /// Said of a job whose tasks are over.
 const LAST_LOOK: &str = "every step of the plan is over. Look at what came of each, and say in a `note` what is done and what is not. \
-                         You can write that on the page of the job too. Then ";
+                         If it needs more words, write a page below that of the job. Then ";
 /// Said of a task from a plan.
 const FROM_PLAN: &str =
     ". A person approves each page that you hand in. If there is nothing to write, say so in `note`";
@@ -1157,7 +1157,7 @@ fn claim_shown(
         your_other_files: own.as_ref().and_then(Own::other_files),
         title,
         goal,
-        order: order.as_ref().map(order_shown),
+        order: order.as_ref().map(|order| order_shown(order, task.scope.as_ref())),
         follows: follows.as_ref().map(follows_shown),
         not_here,
         comments: comments.iter().map(comment_shown).collect(),
@@ -1203,9 +1203,15 @@ fn claim_shown(
 }
 
 /// Where the order comes from. Its words are the `goal`.
-fn order_shown(order: &OrderText) -> Value {
-    let mut shown =
-        json!({"page": order.page.key, "version": order.page.version, "by": order.by, "about": ORDER});
+fn order_shown(order: &OrderText, scope: Option<&Key>) -> Value {
+    let results = format!(
+        "give each a key of its own, such as `{}/result`. A push that writes `{}` itself is refused, because that is your order",
+        results_below(&order.page.key, scope),
+        order.page.key
+    );
+    let mut shown = json!({
+        "page": order.page.key, "version": order.page.version, "by": order.by, "about": ORDER, "results": results,
+    });
     if order.other_words {
         shown["other_words"] = json!(OTHER_WORDS);
     }

@@ -274,6 +274,94 @@ fn what_does_not_come_along_is_said() {
     }
 }
 
+/// Work with a page that an agent may take now, and the address of the page.
+fn a_letter(office: &Office) -> String {
+    let ask = json!({"title": "Spring letter to our customers", "text": "Write to them.\n\nIn few words.", "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    act(&office.server, &office.ana, "task.give", &give).is(200);
+    job["page"]["key"].as_str().unwrap().to_owned()
+}
+
+/// Scenario: work-pages: A result in the place of its order
+/// An agent that asked first, got answers and gives its letter the name of the order does what the refusal says, to the
+/// letter, and it works.
+#[test]
+fn a_folder_gives_the_result_a_name_of_its_own() {
+    // It writes a file of its own, or over the one that it was given.
+    for wrong in ["outputs", "inputs"] {
+        let office = office();
+        let own = a_letter(&office);
+        let writer = Someone::logged_in(&office.server, &office.writer);
+        let held = office.server.tool(&office.writer, "claim", &json!({})).unwrap()["held"].clone();
+        let ask = json!({"held": held, "do": "ask", "questions": [{"text": "Who signs?"}]});
+        office.server.tool(&office.writer, "hold", &ask).unwrap();
+        let task = look(&office.server, &office.ana, &format!("task?task={}", encoded(&held["task"])));
+        let answer = json!({"task": held["task"], "saw": task.is(200).json()["line"]["version"],
+            "answers": [{"question": "Who signs?", "answer": "Ana, the gardener"}]});
+        office.server.post(&office.ana, "/v1/team/answer", &answer).is(200);
+        let order =
+            office.server.with(&office.ana, "GET", &format!("/v1/page?key={own}"), b"").is(200).json();
+
+        writer.json(&["pull", "--into", "job"]);
+        let folder = writer.work.join("job");
+        let task = std::fs::read_to_string(folder.join("TASK.md")).unwrap();
+        let named = format!("outputs/{own}/result.md");
+        assert!(task.contains(&named) && task.contains(&format!("`outputs/{own}.md`")), "{task}");
+        assert!(!task.contains("reports"), "no name of another work: {task}");
+
+        let wrong = format!("{wrong}/{own}.md");
+        std::fs::create_dir_all(folder.join("outputs")).unwrap();
+        std::fs::write(folder.join(&wrong), "# Dear customer\n").unwrap();
+        let done = ["push", "--done", "--note", "It is there"];
+        let refused = writer.refused_in(&folder, &done).to_string();
+        assert!(!refused.contains("Ana, the gardener"), "no word about answers: {refused}");
+        let names: Vec<&str> = refused.split('`').skip(1).step_by(2).collect();
+        assert!(names.contains(&&*wrong), "{refused}");
+        let to = refused.split("Rename your file to `").nth(1).unwrap().split('`').next().unwrap();
+        assert_eq!(to, named);
+        std::fs::create_dir_all(folder.join(to).parent().unwrap()).unwrap();
+        std::fs::rename(folder.join(&wrong), folder.join(to)).unwrap();
+        writer.json_in(&folder, &done);
+        let now = office.server.with(&office.ana, "GET", &format!("/v1/page?key={own}"), b"").is(200).json();
+        assert!(order["version"].is_u64() && now["version"] == order["version"], "{now}");
+    }
+}
+
+/// Scenario: work-pages: A result in the place of its order
+#[test]
+fn an_agent_over_mcp_gives_the_result_a_name_of_its_own() {
+    let office = office();
+    let own = a_letter(&office);
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    let below = format!("{own}/result");
+    assert!(claimed["order"]["results"].as_str().unwrap().contains(&format!("`{below}`")), "{claimed}");
+    let page = |key: &str, saw: Value| json!([{"key": key, "saw": saw, "title": "Letter", "markdown": "Dear customer"}]);
+    let edit = json!([{"key": own, "saw": 1, "edits": [{"old": "Write to them.", "new": "Dear customer"}]}]);
+    for (what, given) in
+        [("documents", page(&own, json!(1))), ("documents", page(&own, json!(null))), ("edits", edit)]
+    {
+        let mut push = json!({"held": claimed["held"], "done": true, "note": "It is there"});
+        push[what] = given;
+        let refused = office.server.tool(&office.writer, "push", &push).unwrap_err().to_string();
+        assert!(refused.contains("page with your order") && refused.contains(&below), "{refused}");
+    }
+    let push = json!({"held": claimed["held"], "done": true, "note": "It is there", "documents": page(&below, json!(null))});
+    office.server.tool(&office.writer, "push", &push).unwrap();
+}
+
+/// Scenario: work-pages: An answer with several lines
+#[test]
+fn a_terminal_shows_a_job_in_lines() {
+    let office = office();
+    let ana = person(&office.server, &office.ana);
+    let job = ana.json(&["job", "begin", "Write to them.\n\n- In few words\n- By Friday\u{1b}[31m"]);
+    let shown = ana.run(&["job", "show", job["task"].as_str().unwrap()]);
+    let shown = String::from_utf8(shown.stdout).unwrap();
+    assert!(shown.contains("\n  - In few words\n  - By Friday\\u{1b}[31m\n"), "{shown}");
+    assert!(!shown.contains("u{a}"), "{shown}");
+}
+
 /// Scenario: work-pages: The list at the side
 /// Scenario: work-pages: Put into another page
 #[test]

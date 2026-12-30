@@ -86,15 +86,15 @@ const says = (text: string, href?: string): Doc => ({ type: "text", text, ...(hr
 // Scenario: task-plans: The yes
 test("what is unclear stands beside its step, and what is about the whole plan above it", () => {
   const parts: Doc[] = [{ type: "orderedList", content: [item("Write it.", [says("Writes: "), says("Fair", "/fair")]), item("Read it.")] }];
-  const one = plan({ steps: [step("Write it", { writes: [{ key: "fair", is_new: false }] }), step("Read it", { writes: [{ key: "fair", is_new: false }] })], unsure: [{ step: 2, why: "it does not say where it writes, so it may write at the page of this job and below" }, { step: 0, why: "I found nothing that says when the job is done" }] });
+  const one = plan({ steps: [step("Write it", { writes: [{ key: "fair", is_new: false }] }), step("Read it", { writes: [{ key: "fair", is_new: false }] })], unsure: [{ step: 2, why: "it does not say where it writes, so it may write below the page of this job" }, { step: 0, why: "I found nothing that says when the job is done" }] });
   const notes = notesOf(one, parts);
-  expect(notes.beside).toEqual([[], ["It does not say where it writes, so it may write at the page of this job and below."]]);
+  expect(notes.beside).toEqual([[], ["It does not say where it writes, so it may write below the page of this job."]]);
   expect(notes.above).toEqual(["I found nothing that says when the job is done.", "There is a note at step 2."]);
-  expect(notes.all).toContain("Step 2: It does not say where it writes, so it may write at the page of this job and below.");
+  expect(notes.all).toContain("Step 2: It does not say where it writes, so it may write below the page of this job.");
   // As long as the text and the server do not count the same steps, nothing may stand at a wrong one.
   const other = notesOf(one, []);
   expect(other.beside).toEqual([]);
-  expect(other.above).toContain("Step 2: It does not say where it writes, so it may write at the page of this job and below.");
+  expect(other.above).toContain("Step 2: It does not say where it writes, so it may write below the page of this job.");
 });
 
 test("a list of questions, and one below “Done when”, has no steps", () => {

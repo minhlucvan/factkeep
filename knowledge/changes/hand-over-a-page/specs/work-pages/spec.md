@@ -166,6 +166,25 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 - **WHEN** somebody with a key of another space asks for the page, or hands it over
 - **THEN** they hear that nothing is there
 
+### Requirement: A result never takes the place of its order
+A push for work MUST NOT write the page that is the order of that work. For a step of a plan that is the page of the job. A result SHALL have a page of its own, and the page of the work SHALL lead to it.
+
+#### Scenario: A result in the place of its order
+- **WHEN** an agent hands in its result under the name of the page that was handed over to it
+- **THEN** nothing is written, and it hears that this page is its order, and the name to give its file
+- **AND** with that name it can hand in the same words, also after a person answered its questions
+
+#### Scenario: A step of a plan leaves the page of its job
+- **GIVEN** a step that may write below the page of its job
+- **WHEN** an agent hands in its result as the page of the job
+- **THEN** nothing is written, and it hears of a name below that page
+
+#### Scenario: From the work to its result
+- **GIVEN** a letter that waits for a yes
+- **WHEN** Ana says yes
+- **THEN** the letter stands below the page of the work, and one press there opens it, as before the yes
+- **AND** the page of the work has the words that she handed over
+
 ### Requirement: Work can follow a page of the handbook
 A page of work SHALL be able to name one page that it follows. An agent MUST get the version of that page that a person approved, and be told which pages lie in it.
 
@@ -242,8 +261,12 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 - **WHEN** Ana presses two answers, writes one and leaves one open
 - **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open
 
+#### Scenario: An answer with several lines
+- **WHEN** Ana answers with a list of three lines
+- **THEN** the list stands below the question on the page as a list, and the agent and a terminal get its lines too
+
 #### Scenario: An agent writes the page anew
-- **WHEN** an agent writes the page of the work anew and leaves out an answer of Ana that stands there
+- **WHEN** an agent that does not do this work writes the page of the work anew and leaves out an answer of Ana that stands there
 - **THEN** nothing is written, and it hears which words are missing. With them it can write, in another form too
 
 #### Scenario: Begin without the answers
