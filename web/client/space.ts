@@ -73,9 +73,32 @@ export class Space {
     }
   }
 
+  /** Sends the bytes of a file, for a page that names them later. */
+  async keepFile(sha256: string, bytes: Blob, stop: AbortSignal): Promise<void> {
+    this.#sends(1);
+    try {
+      await this.#watched(this.#wire.keepFile(sha256, bytes, stop));
+    } finally {
+      this.#sends(-1);
+    }
+  }
+
+  /** Whether the server answers at this moment. */
+  isThere(): Promise<boolean> {
+    return this.#watched(this.#wire.me()).then(
+      () => true,
+      (why: unknown) => why instanceof Refusal,
+    );
+  }
+
   /** A picture or another file that lies in a version, and in a folder where in it. */
   file(key: string, version: number, path?: string): Promise<Blob> {
     return this.#watched(this.#wire.file(`/api/content?${new URLSearchParams({ key, version: String(version), ...(path !== undefined && { path }) })}`));
+  }
+
+  /** A built part of the app, to give it into a closed frame. */
+  part(address: string): Promise<Blob> {
+    return this.#watched(this.#wire.part(address));
   }
 
   /** Where a closed frame finds a page that an agent made. The address is good for a short time. */

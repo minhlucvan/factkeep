@@ -293,7 +293,7 @@
   }
 }
 
-/* The lists of tasks, the board, and the small windows of one task and of a new one. */
+/* The lists of tasks, the board, and what stands in a line of them. */
 .title-row {
   display: flex;
   gap: 12px;
@@ -430,74 +430,6 @@
   z-index: 1;
 }
 
-.one-task h3 {
-  margin: 18px 0 6px;
-  font-size: 1rem;
-}
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 2px 8px;
-  margin-block: 14px;
-  font-size: 0.90625rem;
-}
-.facts small {
-  display: block;
-  color: var(--soft);
-  font-size: 0.8125rem;
-}
-.facts button:not(.tag),
-.facts input {
-  max-width: 100%;
-  margin-inline-start: -6px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  text-align: start;
-}
-.facts :is(button:not(.tag), input):hover {
-  background: var(--hover);
-}
-.one-task .say,
-.give textarea {
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  resize: vertical;
-}
-.one-task .acts,
-.give .acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 14px;
-}
-.give .acts > :last-child {
-  margin-inline-start: auto;
-}
-.give .date {
-  position: relative;
-}
-.give .date input {
-  font: inherit;
-}
-/* No date yet: the words say so, and a press anywhere opens the calendar. */
-.give .date [data-empty] {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
-.give .date [data-empty]::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.give [role="alert"] {
-  margin-top: 6px;
-  color: var(--bad);
-}
 @media (max-width: 800px) {
   .tl {
     flex-wrap: wrap;
@@ -512,4 +444,84 @@
     flex-wrap: wrap;
     padding-inline-start: 30px;
   }
+  /* A task from a plan has no box to tick before it. */
+  .job .tr {
+    padding-inline-start: 0;
+  }
+}
+
+/* The page of a job: what is wanted, its plan, and the tasks from it. */
+.job > h2,
+.job-head {
+  margin: 26px 0 6px;
+}
+.job h2 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.job-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.job > .task-text {
+  max-width: 64ch;
+  margin: 0;
+}
+.done-when {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 1rem;
+  list-style: disc;
+}
+.done-when li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.task .plan-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 8px;
+  margin-inline: -8px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.plan-row:hover {
+  background: var(--hover);
+}
+.plan-row > .i {
+  flex: none;
+  color: var(--soft);
+}
+.plan-row > span:nth-of-type(1) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-row b,
+.plan-row small {
+  display: block;
+}
+.plan-row b {
+  font-weight: 600;
+}
+.plan-row small {
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.plan-row > .soft {
+  flex: none;
+}
+.job > .cs {
+  border-bottom: 0;
+}
+.job .handed {
+  margin: 0;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.job .plan-question {
+  margin-top: 0;
 }

@@ -520,6 +520,7 @@ fn first<T>(
 fn titled(caller: &Caller, mut few: Few<NeedsYes>) -> Result<Few<NeedsYes>, Refused> {
     let shown = few.list.iter_mut().map(|one| (&one.what.key, &mut one.title)).collect();
     block_on(caller.workspace.team.name_values(shown))?;
+    block_on(caller.workspace.team.count_plans(&mut few.list))?;
     Ok(few)
 }
 

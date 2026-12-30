@@ -69,77 +69,15 @@
 .starts button:hover {
   border-color: var(--act);
 }
-.starts :is(b, small) {
-  display: block;
-  overflow: hidden;
-}
 .starts b {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.starts small {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.starts small {
-  color: var(--soft);
-  font-size: 0.8125rem;
 }
 .dialog.wide > [role="alert"] {
   margin-top: 12px;
 }
-.fast {
-  margin: 14px 0 0;
-  font-size: 0.8125rem;
-}
 /* What a person needs, and the pages that an agent would write for it. */
-.need {
-  margin-bottom: 26px;
-}
-.need-box {
-  padding: 12px 12px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.need-box:focus-within {
-  border-color: var(--act);
-  box-shadow: 0 0 0 1px var(--act);
-}
-.need-box textarea {
-  display: block;
-  width: 100%;
-  padding: 0 2px 8px;
-  border: 0;
-  outline: 0;
-  background: none;
-  box-shadow: none;
-  font-size: 1rem;
-  resize: none;
-}
-.need-box .button {
-  margin-inline-start: auto;
-  white-space: nowrap;
-}
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.examples button {
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: var(--hover);
-  color: var(--soft);
-  font-size: 0.84375rem;
-}
-.examples button:hover {
-  color: var(--ink);
-}
-.examples button:disabled {
-  opacity: 0.5;
-}
 .asked-before {
   display: flex;
   gap: 10px;
@@ -169,7 +107,7 @@
   gap: 8px;
   margin-top: 14px;
 }
-.dialog.wide > p:not(.fast, [role="alert"]) {
+.dialog.wide > p:not([role="alert"]) {
   margin: 0 0 6px;
 }
 .would {
@@ -233,8 +171,5 @@
   }
   .starts button {
     padding: 8px;
-  }
-  .fast {
-    display: none;
   }
 }

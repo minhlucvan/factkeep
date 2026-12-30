@@ -25,6 +25,8 @@ pub enum Space {
     Mixed,
     Relations,
     Types,
+    /// An attribute that explains a prefix.
+    Names,
     Other,
 }
 
@@ -298,7 +300,7 @@ impl<'a> Reader<'a> {
             let (prefix, name) = parted(full);
             let space = match prefix {
                 "" => Space::None,
-                "xmlns:" => Space::Other,
+                "xmlns:" => Space::Names,
                 _ => self.known(prefix)?,
             };
             attributes.push(Attribute { space, name, raw, at });

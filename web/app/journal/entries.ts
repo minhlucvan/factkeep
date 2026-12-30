@@ -135,7 +135,12 @@ function sentenceOf(one: Joined, pages: readonly PageAt[], me: string): Words {
   if (one.task) return [`${who} finished `, own];
   if (!first) return [`${who} `, { own: one.words || one.title }];
   if (one.judged === "let_on") return [`${who} let the work go on with `, ...thing(first, one.title), ", which is not signed yet"];
+  if (one.judged && one.trashed) return [`${who} said yes to the trash for `, ...thing(first, one.title)];
   if (one.judged) return [`${who} ${one.judged === "refused" ? "refused" : "approved"} `, ...thing(first, one.title)];
+  if (one.asks) {
+    const what: Words = pages.length > 1 ? [many(pages.length, "page")] : thing(first, one.title);
+    return [`${who} asked to ${one.asks === "trash" ? "put" : "bring"} `, ...what, one.asks === "trash" ? " into the trash" : " back from the trash"];
+  }
   if (one.words) return [`${who} said about `, ...thing(first, one.title)];
   if (pages.length > 1) return [`${who} ${one.trashed ? `moved ${many(pages.length, "page")} to the trash` : `wrote ${many(pages.length, "page")}`}`];
   if (one.trashed) return [`${who} moved `, ...thing(first, one.title), " to the trash"];

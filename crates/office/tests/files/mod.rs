@@ -42,15 +42,21 @@ impl Parts {
     }
 
     pub fn pack(&self) -> Vec<u8> {
+        self.pack_by(0, &|content| content.to_vec())
+    }
+
+    /// Packs each part in this way, which has a number in a ZIP.
+    pub fn pack_by(&self, method: u16, small: &dyn Fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
         let mut out = Vec::new();
         let mut list = Vec::new();
         for (name, content) in &self.0 {
             let at = out.len() as u32;
+            let packed = small(content);
             let mut shared = Vec::new();
-            for value in [20u16, 0, 0, 0x6C21, 0x5D9B] {
+            for value in [20u16, 0, method, 0x6C21, 0x5D9B] {
                 shared.extend(value.to_le_bytes());
             }
-            for value in [crc(content), content.len() as u32, content.len() as u32] {
+            for value in [crc(content), packed.len() as u32, content.len() as u32] {
                 shared.extend(value.to_le_bytes());
             }
             shared.extend((name.len() as u16).to_le_bytes());
@@ -60,7 +66,7 @@ impl Parts {
             out.extend(name.as_bytes());
             // A field that no reader knows, to see that it stays.
             out.extend(b"\xFE\xCA\x00\x00");
-            out.extend(content);
+            out.extend(&packed);
             list.extend(b"PK\x01\x02\x14\x00");
             list.extend(&shared);
             list.extend([0; 12]);

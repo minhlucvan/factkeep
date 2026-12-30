@@ -1,7 +1,7 @@
 //! What a person sees of what guides agents here: the policies, those that wait for a yes, and what always needs a
 //! person. The rules come from the code that applies them, so none is claimed that nothing holds.
 
-use factkeep_contract::{Artifact, At, Body, Key, Record, Review, Timestamp, Version};
+use factkeep_contract::{Artifact, Asks, At, Body, Key, Record, Review, Timestamp, Version};
 use factkeep_review::{FixedRule, NeedsPerson, RuleAbout, Stands, days, fields, fixed_rules, for_whom};
 use factkeep_team::shapes::Role;
 use schemars::JsonSchema;
@@ -96,7 +96,7 @@ struct OpenPolicy {
     at: Timestamp,
     /// Whether an approved version holds until then. If not, this would be a new policy.
     is_newer: bool,
-    /// Whether this version moves the policy to the trash.
+    /// Whether a yes to this version moves the policy to the trash.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     trashed: bool,
 }
@@ -163,10 +163,11 @@ pub(crate) fn trust(server: &Server, caller: &Caller, now: Timestamp) -> Result<
         let versions = histories.pop().unwrap_or_default();
         let (approved, is_refused) = yes(&versions, &decisions);
         let is_open = !is_refused && approved.as_ref().is_none_or(|yes| yes.version != line.version);
+        let asks = versions.last().and_then(|newest| Artifact::asks(&newest.fact));
         let look = || looks.get(key).cloned();
         let policy = approved.and_then(|yes| policy(key, &versions, yes, today));
         // What is in the trash and never had a yes went without one.
-        let is_there = policy.is_some() || !line.trashed;
+        let is_there = policy.is_some() || !line.trashed || asks.is_some();
         let waits = may_decide && is_open && is_there;
         more += usize::from(is_there && !waits && policy.is_none());
         if waits {
@@ -178,7 +179,7 @@ pub(crate) fn trust(server: &Server, caller: &Caller, now: Timestamp) -> Result<
                 by: line.by.agent.clone().or_else(|| line.by.person.clone()),
                 at: line.at,
                 is_newer: policy.is_some(),
-                trashed: line.trashed,
+                trashed: asks.map_or(line.trashed, |asks| asks == Asks::Trash),
             });
         }
         policies.extend(policy.map(|policy| Policy { look: look(), newer_waits: is_open, ..policy }));

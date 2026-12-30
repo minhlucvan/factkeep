@@ -26,6 +26,7 @@ over_both! {
     a_brief_is_dropped
     a_closed_place
     no_place_yet
+    no_agent_is_named
     it_is_no_task_to_move
     it_asks_in_the_draft
     a_new_team_says_the_same
@@ -59,7 +60,7 @@ fn three() -> Vec<BriefPage> {
 }
 
 fn asks<S: Store>(world: &World<S>, by: &Who, place: &str) -> Result<BriefShown, Error> {
-    let ask = AskBrief { text: WORDS.into(), place: Some(key(place)), agent: key("agents/writer") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key(place)), agent: Some(key("agents/writer")) };
     block_on(world.team.ask_brief(by, &ask))
 }
 
@@ -150,7 +151,7 @@ fn a_brief_gets_its_pages<S: Store>(world: World<S>) {
     page(&world, "shop/porto");
     let asked = asks(&world, &ana(), "shop/porto").unwrap();
     assert_eq!((asked.is, asked.text.as_str(), asked.place.as_str()), (BriefIs::Asked, WORDS, "shop/porto"));
-    assert_eq!((asked.agent.as_str(), asked.pages.len()), ("agents/writer", 0));
+    assert_eq!((&asked.agent, asked.pages.len()), (&Some(key("agents/writer")), 0));
     assert!(world.claim(&agent("stock")).is_none(), "it is for the agent that Ana named");
     let held = world.claim(&writer()).unwrap().held;
     assert_eq!(shows(&world, &asked.brief).is, BriefIs::Thinks);
@@ -331,7 +332,7 @@ fn someone_else_lets_it_write<S: Store>(world: World<S>) {
     refused(&world, "", || asks(&world, &reader, "shop/porto"));
     let read = block_on(world.team.brief(&reader, &BriefAsk { brief: brief.brief.clone() })).unwrap();
     assert_eq!(read, brief);
-    let ask = AskBrief { text: WORDS.into(), place: Some(key("shop/porto")), agent: key("people/tom") };
+    let ask = AskBrief { text: WORDS.into(), place: Some(key("shop/porto")), agent: Some(key("people/tom")) };
     refused(&world, "no agent", || block_on(world.team.ask_brief(&ana(), &ask)));
 }
 
@@ -374,10 +375,22 @@ fn a_closed_place<S: Store>(world: World<S>) {
     assert_eq!(read(&brief), read(&key("sys/tasks/none")));
 }
 
+/// Scenario: task-plans: A brief without an agent
+fn no_agent_is_named<S: Store>(world: World<S>) {
+    page(&world, "shop/porto");
+    let ask = AskBrief { text: WORDS.into(), place: Some(key("shop/porto")), agent: None };
+    let brief = block_on(world.team.ask_brief(&ana(), &ask)).unwrap();
+    assert_eq!((brief.is, &brief.agent), (BriefIs::Asked, &None));
+    assert!(world.claim(&agent("stock")).is_some());
+    assert!(world.claim(&writer()).is_none(), "only one takes it");
+    let now = shows(&world, &brief.brief);
+    assert_eq!((now.is, now.agent), (BriefIs::Thinks, Some(key("agents/stock"))));
+}
+
 /// Scenario: write-from-brief: No place yet
 fn no_place_yet<S: Store>(world: World<S>) {
     let asks = |by: &Who, text: &str| {
-        let ask = AskBrief { text: text.into(), place: None, agent: key("agents/writer") };
+        let ask = AskBrief { text: text.into(), place: None, agent: Some(key("agents/writer")) };
         block_on(world.team.ask_brief(by, &ask))
     };
     let first = asks(&ana(), "A shop in Faro, with a bar and all that it needs to open in May").unwrap();

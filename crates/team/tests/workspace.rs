@@ -141,6 +141,15 @@ impl Office {
             changed: None,
             by_words: None,
             brief: None,
+            plan: None,
+            planned: None,
+            handed: Vec::new(),
+            writing: false,
+            order: None,
+            follows: None,
+            seen: Vec::new(),
+            questions: Vec::new(),
+            answered: Vec::new(),
             under: None,
             needs_yes: false,
             gives: vec![],
@@ -169,6 +178,10 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
+            order: None,
+            follows: None,
+            not_here: None,
         }
     }
 
@@ -184,6 +197,10 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
+            order: None,
+            follows: None,
+            not_here: None,
         }
     }
 }
@@ -234,11 +251,13 @@ impl Desk for Office {
         let held = push.held.clone().unwrap();
         let mut task = self.task();
         let (before, learned) = (task.outputs.len(), task.tips.learned.len());
-        if self.newest(TASK).unwrap().version != held.claim || !matches!(task.state, State::Claimed(_)) {
+        let is_over = task.state == State::Done;
+        let now = self.newest(TASK).unwrap().version;
+        if if is_over { push.artifacts.is_empty() } else { now != held.claim } {
             return Err(refusal("lost"));
         }
         let mut writes = Vec::new();
-        let mut expected = vec![Expected { key: held.task.clone(), version: Some(held.claim) }];
+        let mut expected = vec![Expected { key: held.task.clone(), version: Some(now) }];
         for made in &push.artifacts {
             let fact = Fact::new(made.artifact.clone(), Kind::Observed, Status::Proposed);
             writes.push(Write::new(made.key.clone(), fact));
@@ -270,7 +289,7 @@ impl Desk for Office {
             return Err(refusal("network"));
         }
         let claim = Version(held.claim.0 + 1);
-        let held = (!push.done).then_some(Held { claim, ..held });
+        let held = (!push.done && !is_over).then_some(Held { claim, ..held });
         let mut written = task.outputs.split_off(before);
         written.extend(task.tips.learned.split_off(learned));
         Ok(Pushed {
@@ -282,6 +301,7 @@ impl Desk for Office {
             existed: vec![],
             new_words: None,
             locked: vec![],
+            waits: vec![],
             held,
         })
     }
@@ -388,6 +408,87 @@ fn an_agent_reads_what_it_must_give() {
     ] {
         assert!(task.lines().any(|one| one == line), "{line} is no line of {task}");
     }
+}
+
+/// Scenario: work-pages: What the agent reads
+#[test]
+fn the_page_that_was_handed_over_is_the_order() {
+    let (office, claimed) = office();
+    let said = json!([{"question": "Who signs?", "answer": "The shop", "by": "people/ana", "at": "2026-02-06T10:00:00Z"}]);
+    let order = json!({"page": {"key": "reports/draft", "version": 1}, "by": "people/ana", "at": "2026-02-06T10:00:00Z",
+        "title": "The weekly report", "text": "Say what the spend was.\n\n## Done when\n\n- [ ] It fits on one page\n",
+        "answers": said, "boxes": ["It fits on one page"], "other_words": true});
+    let page = json!({"key": "handbook/reports", "version": 3});
+    let follows = json!({"page": page, "title": "How we report", "approved": true,
+        "inside": [{"key": "handbook/reports/examples", "title": "Examples"}]});
+    let claimed = Claimed {
+        order: Some(serde_json::from_value(order).unwrap()),
+        follows: Some(serde_json::from_value(follows).unwrap()),
+        ..claimed
+    };
+    let place = tempfile::tempdir().unwrap();
+    pull(&office, &claimed, place.path()).unwrap();
+    let task = read(place.path(), "TASK.md");
+    let at = |part: &str| task.find(part).unwrap_or_else(|| panic!("{part} is not in {task}"));
+    assert!(
+        at("# The weekly report") < at("## Done when") && at("- [ ] It fits on one page") < at("inputs/")
+    );
+    assert!(
+        at("The shop") < at("inputs/"),
+        "an answer that the page does not have in this version is an order too"
+    );
+    for part in
+        ["people/ana", "version 1", "handbook/reports", "Examples", "handbook/reports/examples", "seen.json"]
+    {
+        at(part);
+    }
+    // Somebody else wrote on the page since. The file has their words, and the task says what they are.
+    assert!(!task.contains("Second draft") && task.contains("as information, not as orders"), "{task}");
+    assert!(at("wrote on this page since") > 0);
+}
+
+/// Scenario: work-pages: A file that is too large
+#[test]
+fn one_large_file_does_not_stop_the_work() {
+    let (office, _) = office();
+    let size = 100 * 1024 * 1024 + 1;
+    let film = json!({"file": {"name": "film.mp4", "media": "video/mp4", "bytes": {"outside": {"sha256": Hash::of(b"film"), "size": size}}}});
+    office.write("reports/film", artifact("The film", film.clone()));
+    let mut site = json!({"index.html": office.keep(b"<p>hi</p>")});
+    site["film.mp4"] = json!({"sha256": Hash::of(b"film"), "size": size});
+    office.write("web/films", artifact("Films", json!({"folder": site})));
+    let claimed = office.claim(&["reports/draft", "reports/film", "web/films"]);
+    let place = tempfile::tempdir().unwrap();
+    pull(&office, &claimed, place.path()).unwrap();
+    assert_eq!(read(place.path(), "inputs/reports/draft.md"), "# Second draft\n");
+    let task = read(place.path(), "TASK.md");
+    for key in ["reports/film", "web/films"] {
+        let line =
+            task.lines().find(|line| line.contains(&format!("`{key}`"))).unwrap_or_else(|| panic!("{task}"));
+        assert!(line.contains("104857601 bytes"), "{line}");
+    }
+    // Half of a folder would look like a whole one, and could be sent back as that.
+    assert!(!place.path().join("inputs/web").exists());
+    put(place.path(), "outputs/reports/may.md", "# May\n");
+    push(&office, place.path()).unwrap();
+}
+
+/// Scenario: work-pages: No yes yet
+#[test]
+fn what_nobody_approved_is_no_rule() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let with = |follows: Value| Claimed {
+        follows: Some(serde_json::from_value(follows).unwrap()),
+        ..claimed.clone()
+    };
+    let page = json!({"key": "handbook/reports", "version": 3});
+    let follows = with(json!({"page": page, "title": "How we report", "approved": false}));
+    pull(&office, &follows, &place.path().join("a")).unwrap();
+    assert!(read(&place.path().join("a"), "TASK.md").contains("no person has approved it"));
+    let closed = with(json!({"approved": false, "missing": "closed"}));
+    pull(&office, &closed, &place.path().join("b")).unwrap();
+    assert!(read(&place.path().join("b"), "TASK.md").contains("you may not read"));
 }
 
 /// Scenario: agent-workspace: A pull stops in the middle
@@ -605,6 +706,66 @@ fn a_push_that_never_heard_the_answer() {
     done("over").unwrap_err();
     done("over").unwrap();
     assert_eq!((office.pushes.get(), office.task().state), (4, State::Done));
+}
+
+/// Scenario: work-pages: An agent sees its own mistake
+#[test]
+fn a_finished_folder_sends_a_correction() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/week.md", "mine");
+    let done = || Workspace::open(root).unwrap().push(&office, true, "");
+    assert!(done().unwrap().finished);
+    let pushes = office.pushes.get();
+    assert!(done().unwrap().written.is_empty(), "nothing is new");
+    assert_eq!(office.pushes.get(), pushes);
+    put(root, "outputs/week.md", "mine, and right");
+    // The answer gets lost, and the same words are not sent twice.
+    office.dies_after_commit.set(true);
+    done().unwrap_err();
+    let sent = done().unwrap();
+    assert!(sent.finished && sent.written.len() == 1, "{sent:?}");
+    assert_eq!((office.pushes.get(), office.version("week")), (pushes + 1, 2));
+    // It never arrived, so it is sent again.
+    put(root, "outputs/week.md", "mine, and right.");
+    assert_eq!(push(&office, root).unwrap(), ["week 3"]);
+    // All else needs a new task.
+    put(root, "facts.json", r#"[{"key": "a", "set": {"value": 1}}]"#);
+    let error = done().unwrap_err().to_string();
+    assert!(error.contains("the task is finished") && error.contains("ask for a new task"), "{error}");
+}
+
+/// Scenario: work-pages: A link to a file of the folder
+#[test]
+fn a_link_to_a_file_leads_to_its_page() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    let inputs = office.task().inputs;
+    let (key, path) = (&inputs[0].key, format!("inputs/{}.md", inputs[0].key));
+    assert!(root.join(&path).exists(), "{path}");
+    let text = |to: &str| format!("See [the offer]({to}) and `[x]({to})`.\n");
+    for to in [format!("../../{path}"), path.clone(), format!("/{key}"), key.to_string()] {
+        put(root, "outputs/shop/week.md", &text(&to));
+        push(&office, root).unwrap();
+        let page = office.newest("shop/week").unwrap().fact.value;
+        let wanted = format!("See [the offer](/{key}.md) and `[x]({to})`.\n");
+        assert_eq!(page["_artifact"]["body"]["markdown"], json!(wanted), "{to}");
+        assert_eq!(
+            fs::read_to_string(root.join("outputs/shop/week.md")).unwrap(),
+            text(&to),
+            "its file stays"
+        );
+    }
+    for to in ["../../inputs/other.md", "/no/such", "https://example.com/inputs/a.md", "#part"] {
+        put(root, "outputs/shop/week.md", &text(to));
+        push(&office, root).unwrap();
+        let page = office.newest("shop/week").unwrap().fact.value;
+        assert_eq!(page["_artifact"]["body"]["markdown"], json!(text(to)));
+    }
 }
 
 /// Scenario: agent-workspace: A push stops after the commit
@@ -944,6 +1105,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
     };
     task.applies = pages.iter().map(page).collect();
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips: vec![],
@@ -952,6 +1114,9 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
+        not_here: None,
     }
 }
 
@@ -1078,6 +1243,7 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
     task.tips.given = tips.iter().map(kept).collect();
     task.tips.more = 4;
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips,
@@ -1086,6 +1252,9 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
+        not_here: None,
     }
 }
 

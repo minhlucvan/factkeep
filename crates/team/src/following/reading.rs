@@ -310,7 +310,7 @@ fn body(record: &Record) -> Option<Body> {
 }
 
 /// The words of a page, or why it has none.
-fn words(page: &Record) -> Result<String, Error> {
+pub(crate) fn words(page: &Record) -> Result<String, Error> {
     let wrong = |what: &str| Err(Error::Invalid(format!("`{}` {what}", page.key)));
     if Artifact::is_trashed(&page.fact) {
         return wrong("is in the trash: bring it back first");

@@ -36,6 +36,8 @@ test("a key does what the list says, and any other one is left to the browser", 
   expect(pressed("y")).toEqual(["yes", false]);
   expect(pressed("Y", { shiftKey: true })).toEqual(["yes", false]);
   expect(pressed("b")).toEqual(["different", false]);
+  // Whoever writes a page of work hands it over without the mouse.
+  expect(pressed("Enter", { metaKey: true, on: "[contenteditable]" })).toEqual(["give", false]);
   expect(pressed("Escape")).toEqual(["graph-back", false]);
   for (const key of ["q", "Tab", " ", "Enter"]) expect(pressed(key), key).toEqual(NOTHING);
   for (const key of ["t", "w", "n", "l", "r", "1", "y", "z"]) expect(pressed(key, { metaKey: true }), key).toEqual(NOTHING);

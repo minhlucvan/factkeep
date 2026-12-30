@@ -459,6 +459,7 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         cites: vec![],
         from_file: None,
         trashed: false,
+        asks: None,
     };
     let review = Review::new(Act::Approve, "Mai");
     let decision = Review::decision_key(&key("reports/july"));

@@ -43,7 +43,7 @@
 .prop > .value:has(.was) {
   flex-wrap: wrap;
 }
-.prop > .value:has(button) {
+.prop > .value:has(button, > .tag) {
   padding: 0;
 }
 .prop > .value > .held {
@@ -757,7 +757,7 @@ main:has(> #pan) > :is(#bar, #news) {
   align-items: center;
   padding: 5px 0;
 }
-.cw input {
+.cw :is(input, textarea) {
   flex: 1;
   min-width: 0;
   outline: 0;
@@ -899,27 +899,6 @@ main:has(> #pan) > :is(#bar, #news) {
   color: var(--on);
   font: 600 10.5px/15px Inter, sans-serif;
   text-align: center;
-}
-.ats {
-  position: absolute;
-  z-index: 90;
-  inset: calc(100% - 2px) auto auto 34px;
-  width: 190px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--bg);
-  box-shadow: var(--sh);
-}
-.ats button {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  width: 100%;
-  padding: 5px 8px;
-}
-.ats button:is(:hover, [aria-selected="true"]) {
-  background: var(--hover);
 }
 .on-chosen {
   position: fixed;
@@ -1161,4 +1140,143 @@ main:has(> #pan) > :is(#bar, #news) {
 }
 #pan .l:is(.in-4, .in-5) {
   padding-inline-start: 62px;
+}
+
+/* A plan: what the agents ask, and what the yes does, below its words. */
+.plan-rest,
+.plan-question {
+  margin-top: 26px;
+}
+.plan-rest h2,
+.below-plan {
+  margin: 26px 0 6px;
+}
+.plan-rest ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+.plan-rest li {
+  padding: 2px 0;
+}
+.plan-rest li.new {
+  background: light-dark(#fdf3cf, #453c1c);
+}
+.plan-rest details {
+  margin-top: 10px;
+}
+.plan-question {
+  margin-top: 8px;
+}
+.plan-question p {
+  margin: 0;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 2px;
+}
+.answering {
+  margin: 0 0 22px;
+}
+.answering h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+.answering textarea {
+  field-sizing: content;
+  max-height: 40vh;
+  border: 0;
+  resize: none;
+}
+.answering > .choices {
+  margin-top: 12px;
+}
+.prop > .value > .tag {
+  min-height: 0;
+  padding-block: 2px;
+  margin-block: 3px;
+}
+.answering label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.answering label input {
+  margin: 0 7px 0 0;
+  accent-color: var(--act);
+}
+.answering label:has(:checked) {
+  border-color: var(--act);
+}
+.answering label:has(:focus-visible) {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* What an agent saw for a box. */
+.seen {
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  user-select: none;
+}
+.seen.bad {
+  color: var(--bad);
+}
+.props:has(+ .props) {
+  margin-bottom: 0;
+}
+/* What there is to know about a step. It warns of nothing. */
+.beside-step {
+  color: var(--soft);
+  font-size: 0.84375rem;
+  font-style: italic;
+}
+/* What the server reads of a step. One can still write in it. */
+.read-line {
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.to-step {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A link to a file that stands alone in its line. */
+.file-line {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.file-line .men {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* A file on its way, or why it did not come. */
+.putting {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.putting p {
+  margin: 4px 0;
+}
+.putting button {
+  padding: 4px 0;
+  color: var(--act);
+}
+/* The design has the colour of a line for it, and in dark nobody can read that. */
+textarea#title::placeholder {
+  color: var(--soft);
+}
+/* What an agent found not true stands below the line that asks for the yes. */
+.untrue p {
+  margin: 0;
+}
+.untrue b {
+  font-weight: 600;
 }

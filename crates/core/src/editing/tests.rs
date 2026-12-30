@@ -717,3 +717,21 @@ fn each_colour_has_a_word() {
     assert_eq!((tone("note|pink"), tone("tip|left| pink")), (pink, pink));
     assert_eq!((tone("pink"), tone("note|Pink")), (tone("note"), tone("note")));
 }
+
+#[test]
+fn an_address_is_led_on() {
+    let to = |old: &str| old.starts_with("in/").then(|| old.replace("in/", "/shop/"));
+    for (text, wanted) in [
+        ("[a](in/a.md) and [b](in/b.md#two)", "[a](/shop/a.md) and [b](/shop/b.md#two)"),
+        ("[in/a.md](in/a.md \"in/a.md\")", "[in/a.md](/shop/a.md \"in/a.md\")"),
+        ("| [a](in/a.md) |\n| --- |\n| ![p](in/p.png) |", "| [a](/shop/a.md) |\n| --- |\n| ![p](in/p.png) |"),
+        ("[a](<in/a.md>) ä [other](out/a.md)", "[a](</shop/a.md>) ä [other](out/a.md)"),
+        ("---\nx: \"[a](in/a.md)\"\n---\n[a](in/a.md)", "---\nx: \"[a](in/a.md)\"\n---\n[a](/shop/a.md)"),
+        ("`[a](in/a.md)`\n\n```\n[a](in/a.md)\n```", "`[a](in/a.md)`\n\n```\n[a](in/a.md)\n```"),
+    ] {
+        assert_eq!(led_on(text, to), wanted);
+    }
+    for text in pages() {
+        assert_eq!(led_on(&text, |_| None), text);
+    }
+}

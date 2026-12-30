@@ -84,9 +84,10 @@ fn whole(brief: &BriefShown) -> String {
         BriefIs::Written => "the drafts are there",
         BriefIs::Dropped => "dropped",
     };
+    let whose = agent.as_ref().map_or("whoever takes it".to_owned(), Key::to_string);
     let mut said =
-        format!("{key}  version {}, {is}\n  {}\n  for {agent}, below {place}\n", version.0, visible(text));
-    if *quiet {
+        format!("{key}  version {}, {is}\n  {}\n  for {whose}, below {place}\n", version.0, visible(text));
+    if let Some(agent) = agent.as_ref().filter(|_| *quiet) {
         said += &match heard_at {
             Some(at) => format!("  {agent} was last heard from at {at}, so it may take long\n"),
             None => format!("  nobody has heard from {agent} yet: it begins when someone starts it\n"),

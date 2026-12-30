@@ -2,14 +2,18 @@ import type { Block, Reviewed, Role } from "../../client/shapes.ts";
 import { isFolder, ownThing } from "../journal/index.tsx";
 import { isMandate, large, lastPart, many, nameOf, placeName, sentence } from "../words.ts";
 
+/** A place in a file, as a search says it. The path is there if the page is a folder. */
+export type Aim = { at: string; path?: string };
+
 /** What an address asks for: a version, since which one it is compared, whether both stand beside each other, and whether
  * all that is stored is wanted. */
-export type Asked = { version?: number; since?: number; isBeside: boolean; isStored: boolean };
+export type Asked = { version?: number; since?: number; isBeside: boolean; isStored: boolean; aim?: Aim };
 
 export function askedOf(query: URLSearchParams): Asked {
   const number = (name: string) => (/^[1-9]\d{0,8}$/.test(query.get(name) ?? "") ? Number(query.get(name)) : undefined);
   const [version, since] = [number("v"), number("since")];
-  return { ...(version && { version }), ...(since && { since }), isBeside: since !== undefined && query.get("side") === "1", isStored: query.get("stored") === "1" };
+  const [at, path] = [query.get("at"), query.get("path")];
+  return { ...(at && { aim: { at, ...(path && { path }) } }), ...(version && { version }), ...(since && { since }), isBeside: since !== undefined && query.get("side") === "1", isStored: query.get("stored") === "1" };
 }
 
 export const isHandbook = (key: string): boolean => /^agents\/[^/]+$/.test(key);
@@ -121,6 +125,10 @@ const OTHER = ["stays for another reason, such as a file that cannot be read", "
 /** Why the program holds so many files back, for one and for more. */
 export const heldSays = ({ why, count }: { why: string; count: number }): string => sentence(`${count.toLocaleString("en-GB")} ${((Object.hasOwn(HELD, why) && HELD[why]) || OTHER)[count === 1 ? 0 : 1]}`);
 
+/** What is told below a file. Once all that changed is told in the file, nobody has to hear that it cannot be marked. If
+ * more than the bytes differs, the warning stays. */
+export const besideFile = (review: Reviewed, isTold: boolean): Reviewed => (isTold && review.file?.only_bytes ? { ...review, not_compared: null } : review);
+
 /** The title stands above the text already. A first heading that says only the same is left out, and one with more in it, like
  * a link, stays. */
 export function withoutTitle<One extends Partial<Pick<Reviewed, "blocks" | "title">>>(review: One): One {
@@ -142,4 +150,31 @@ export function meansOf({ key, standing }: Pick<Reviewed, "key" | "standing">, r
   }
   if (standing === "accepted") return "A mandate accepted it already. After your yes it stands on the word of a person.";
   return "People and agents can rely on it after your yes.";
+}
+
+type Wrote = { version: number; wrote?: readonly (readonly [what: string, who: string])[] };
+const versionsOf = ({ versions }: Pick<Reviewed, "versions">): Wrote[] => (Array.isArray(versions) ? (versions as Wrote[]) : []);
+const isBy = (me: string, { wrote = [] }: Wrote): boolean => wrote.some(([what, who]) => what === "person" && who === me) && !wrote.some(([what]) => what === "agent");
+/** Whether this person wrote the newest version themself, and no agent for them. */
+export function isMine(review: Pick<Reviewed, "versions">, me: string): boolean {
+  const newest = versionsOf(review).toSorted((one, other) => other.version - one.version)[0];
+  return newest !== undefined && isBy(me, newest);
+}
+
+/** How a file stands that this person put in, in the words of every page. What somebody else or an agent made has none: that
+ * waits for a yes. */
+export function ownLine(review: Pick<Reviewed, "standing" | "before" | "decision" | "versions">, me: string): string | undefined {
+  const { standing, before, decision } = review;
+  if (standing !== "waiting" || !isMine(review, me)) return undefined;
+  if (before !== null) return decision?.by === me ? "Changed after your yes" : undefined;
+  return versionsOf(review).every((one) => isBy(me, one)) ? "Draft, only you wrote here" : "Nobody has approved it yet";
+}
+
+/** The new name of a file, which keeps its ending: without that no computer knows how to open it. Nothing if it is no new one. */
+export function fileNamed(words: string, was: string): string | undefined {
+  const name = words.trim();
+  const end = /\.[a-z0-9]{1,8}$/i.exec(was)?.[0] ?? "";
+  if (!name || name === was) return undefined;
+  const whole = name.toLowerCase().endsWith(end.toLowerCase()) ? name : name + end;
+  return whole === was ? undefined : whole;
 }

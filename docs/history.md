@@ -2,7 +2,7 @@
 
 Nothing that was written goes away. Each change of a page adds a version, and a page in the trash can come back.
 
-![The panel History of Black Krim with three versions, one of them by an agent](pictures/history.png)
+![The panel History of Ardent Cells with three versions, one of them by an agent](pictures/history.png)
 
 ## Look at an older version
 
@@ -20,7 +20,17 @@ For one value alone, press [who wrote it](kinds.md#give-a-page-a-property) at th
 
 The page is then in no list and no search. If it is also a file in [a folder in step](folder.md), that file goes to a trash on its computer.
 
-Later you find it under **Trash**, at the foot of the side list. Press the page, and it stands where it stood before. If a person had approved the page, that it goes also waits for a yes.
+Later you find it under **Trash**, at the foot of the side list. Press the page, and it stands where it stood before.
+
+## When an agent throws a page away
+
+- **A page that a person approved stays** until somebody says yes in [Today](today.md). It is in all lists, and works as before. The page says: "A person approved this page, so it stays until one says yes in Today." With **No** it stays as it is. The same holds for people who may not say yes themselves.
+- **Every other page** goes at once. You find it under **Trash**.
+- **A page that you threw away** comes back by an agent only after a yes.
+
+![The page Release 13. keeper wants to put it into the trash, and beside that stand Yes, to the trash and No, it stays](pictures/trash.png)
+
+To let agents throw approved pages of one folder away without asking, give a [mandate](mandates.md#let-agents-throw-pages-away) for it that also covers what people approved.
 
 ## See what happened
 

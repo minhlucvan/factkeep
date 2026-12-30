@@ -46,6 +46,7 @@ mod refusal;
 mod relations;
 mod room;
 mod setting;
+mod unseen;
 mod word;
 mod words;
 mod xml;
@@ -57,6 +58,7 @@ pub use factkeep_contract::{Cell, CellValue as Value};
 pub use place::{Area, Place};
 pub use reading::{Card, Content, Heading, Kind, OutsideLink, Piece, Reading, Sheet, Slide};
 pub use refusal::Refusal;
+pub use unseen::{Print, unseen, unsure};
 
 use relations::File;
 use room::{Room, Turn};
@@ -71,6 +73,18 @@ const MOST_EDITS: usize = 200;
 /// call them where a thread may wait.
 pub fn read(bytes: &[u8]) -> Result<Reading, Refusal> {
     read_in(bytes, &Room::new(&Turn::begin()?))
+}
+
+/// Reads a file, and what it takes to say later what changed in it beside its text: see [`unseen()`]. The second one is
+/// missing if the file is too large for that.
+pub fn read_with_print(bytes: &[u8]) -> Result<(Reading, Option<Print>), Refusal> {
+    let turn = Turn::begin()?;
+    let reading = read_in(bytes, &Room::new(&turn))?;
+    match unseen::print(bytes, &turn) {
+        Ok(print) => Ok((reading, Some(print))),
+        Err(Refusal::Busy) => Err(Refusal::Busy),
+        Err(_) => Ok((reading, None)),
+    }
 }
 
 fn read_in(bytes: &[u8], room: &Room) -> Result<Reading, Refusal> {

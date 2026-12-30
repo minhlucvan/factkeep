@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, AlsoLeft, AskTool, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId, Key, Mandate,
-    Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task,
-    Timestamp, Version, Write,
+    Act, AlsoLeft, Artifact, AskTool, Asks, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId,
+    Key, Mandate, Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError,
+    Tally, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Against, Alone, Offered, Past, Unfit, by_a_person, checked, compares_with, covers, day_of, is_corrected,
@@ -147,6 +147,16 @@ type Decisions = Vec<(Key, Option<Version>)>;
 pub(crate) struct Accepting {
     pub writes: Vec<Write>,
     pub expected: Vec<Expected>,
+    /// Pages that only asked for the trash, as they are now that a mandate lets them go.
+    gone: Vec<Write>,
+}
+
+impl Accepting {
+    /// These writes, with the pages that go now. Each stays at its place in the list.
+    pub fn put(&self, writes: &[Write]) -> Vec<Write> {
+        let gone = |write: &Write| self.gone.iter().find(|gone| gone.key == write.key);
+        writes.iter().map(|write| gone(write).unwrap_or(write).clone()).collect()
+    }
 }
 
 /// A fact that a rule compares with, as [`Against`] shows it to the rule.
@@ -215,6 +225,28 @@ pub(crate) fn too_far(mandate: &Mandate, now: Timestamp) -> Result<(), Error> {
     Ok(())
 }
 
+/// The page in the trash, if this write asks for that.
+fn gone(write: &Write) -> Option<Write> {
+    Artifact::asks(&write.fact).filter(|asks| *asks == Asks::Trash)?;
+    let page = Artifact::read(&write.fact)?.ok()?;
+    let mut gone = write.clone();
+    gone.fact.value = Artifact { asks: None, trashed: true, ..page }.to_value();
+    Some(gone)
+}
+
+/// Whether a person already said no when somebody wanted this page, with these words, in the trash.
+fn said_it_stays(candidate: &Candidate<'_>) -> bool {
+    let words = |fact: &Fact| Some(Artifact { asks: None, trashed: false, ..Artifact::read(fact)?.ok()? });
+    let stays = words(&candidate.write.fact);
+    candidate.versions.windows(2).any(|two| {
+        Artifact::asks(&two[0].fact) == Some(Asks::Trash)
+            && by_a_person(&two[1])
+            && Artifact::asks(&two[1].fact).is_none()
+            && !Artifact::is_trashed(&two[1].fact)
+            && words(&two[1].fact) == stays
+    })
+}
+
 impl<S: Store> Team<S> {
     /// What the mandates of this space say about these writes, to go into the same commit.
     pub(crate) async fn by_mandates(
@@ -231,6 +263,8 @@ impl<S: Store> Team<S> {
         let asked = writes.iter().filter(|write| {
             write.from.is_none()
                 && waits_for_a_yes(&write.fact)
+                // What a person threw away comes back only with the yes of a person.
+                && Artifact::asks(&write.fact) != Some(Asks::Back)
                 && !needs_a_person_always(&write.key)
                 && !is_judged(write)
         });
@@ -253,11 +287,29 @@ impl<S: Store> Team<S> {
             ends.iter().any(|task| task.needs_yes && task.outputs.iter().any(|gave| gave.key == *key))
                 || self.index().is_before_a_yes(key, who.name.as_str())
         };
-        let asked: Vec<&Write> = asked.into_iter().filter(|write| !is_asked(&write.key)).collect();
+        // A yes to a plan starts work, so it is always one of a person who saw the plan.
+        let is_plan = |key: &Key| {
+            let mut plans = ends.iter().filter_map(|task| task.plan.as_ref()?.page.as_ref());
+            plans.any(|page| page == key) || self.index().is_plan(key)
+        };
+        // The same holds for throwing away the page of open work: without it, nobody begins.
+        let is_work = |write: &Write| {
+            Artifact::asks(&write.fact) == Some(Asks::Trash) && self.index().is_open_work(&write.key)
+        };
+        let asked = asked
+            .into_iter()
+            .filter(|write| !is_asked(&write.key) && !is_plan(&write.key) && !is_work(write));
+        let asked: Vec<&Write> = asked.collect();
         if asked.is_empty() {
             return Ok(none);
         }
-        let candidates = self.candidates(asked).await?;
+        // Whoever asks for the trash is judged by what they want, and not by the question.
+        let to_go: Vec<Write> = asked.iter().filter_map(|write| gone(write)).collect();
+        let asked =
+            asked.into_iter().map(|write| to_go.iter().find(|one| one.key == write.key).unwrap_or(write));
+        let mut candidates = self.candidates(asked.collect()).await?;
+        let is_to_go = |key: &Key| to_go.iter().any(|one| one.key == *key);
+        candidates.retain(|one| !is_to_go(&one.write.key) || !said_it_stays(one));
         let (now, day) = (self.now(), day_of(self.now()));
         let offers = candidates.iter().map(|candidate| Offered {
             key: &candidate.write.key,
@@ -309,6 +361,13 @@ impl<S: Store> Team<S> {
             let about = Dependency::new(candidate.write.key.clone(), candidate.version);
             // If some accept it together, nothing is left to anybody. Else each that left it counts that by its own reason.
             let is_accepted = !together.accept.is_empty();
+            if is_to_go(&candidate.write.key) {
+                if !is_accepted {
+                    // The page stays, and the question goes to a person as without a mandate.
+                    continue;
+                }
+                none.gone.push(candidate.write.clone());
+            }
             let places = if is_accepted { together.accept } else { together.left };
             let mut all = places.into_iter().filter_map(|place| rulings.remove(&place));
             let Some(mut ruling) = all.next() else { continue };

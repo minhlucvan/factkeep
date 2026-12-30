@@ -7,7 +7,7 @@ import { lookOf } from "../looks.ts";
 import { FAVOURITES, folderAddress, pageOf, placeIn, placesIn, touchedBy } from "../questions.ts";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { isMandate, mandateAddress, many, namesIn, whyOf } from "../words.ts";
-import { isApart } from "./places.tsx";
+import { hereOf, isApart } from "./places.tsx";
 import { addressIn, footOf, movedSays, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
 
 type Asked = OnePlace & {
@@ -98,7 +98,8 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
   const opening = useOpening();
   const address = isOne || isMandate(key) ? mandateAddress(key) : folderAddress(key);
   const above = key.split("/").slice(0, -1).join("/");
-  const now = placeIn(place.path, place.query) ?? "";
+  // A file is read at an address of its own.
+  const now = hereOf(place) ?? "";
   const isWithin = (one: string) => now === one || now.startsWith(`${one}/`);
   const does = async (what: () => Promise<unknown>) => {
     try {
@@ -154,15 +155,17 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
     trash: () =>
       does(async () => {
         const touched = touchedBy(key);
-        const { pages } = await space.act<TurnedPlace>("/v1/do/place.trash", { key }, touched);
-        const wasHere = isWithin(key) ? now : undefined;
+        const { pages, waits = [] } = await space.act<TurnedPlace>("/v1/do/place.trash", { key }, touched);
+        const stay = waits.length ? ` ${many(waits.length, "approved page")} ${waits.length === 1 ? "stays" : "stay"} until someone says yes in Today.` : "";
+        if (!pages.length) return say({ says: stay.trim() });
+        const wasHere = isWithin(key) && !waits.length ? now : undefined;
         if (wasHere !== undefined) go(above ? folderAddress(above) : "/today");
         const inside = pages.filter((page) => page.key !== key).length;
         const back = async () => {
           await space.act("/v1/do/place.restore", { pages }, touched);
           if (wasHere !== undefined) go(folderAddress(wasHere));
         };
-        say({ says: `${name} is in the trash${inside ? `, with ${many(inside, "page")} in it` : ""}.`, undo: () => void does(back) });
+        say({ says: `${name} is in the trash${inside ? `, with ${many(inside, "page")} in it` : ""}.${stay}`, undo: () => void does(back) });
       }),
   };
 }
@@ -170,7 +173,7 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
 /** So long a page may take to come. */
 const LONGEST = 5_000;
 /** Puts the keyboard into the title of the page that comes, with all of it marked. */
-function writeTitle(): void {
+export function writeTitle(): void {
   const until = Date.now() + LONGEST;
   const look = () => {
     const title = document.querySelector<HTMLTextAreaElement>("textarea#title:not([readonly])");

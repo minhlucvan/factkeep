@@ -2,13 +2,13 @@
 
 Say in one sentence what you need. An agent suggests the pages, writes the ones that you choose, and you read them.
 
-![The window New page with one question, and the two pages that an agent would write](pictures/brief.png)
+![The two pages that an agent would write, with a tick at each](pictures/brief.png)
 
 ## Ask for pages
 
 1. Press **New page**, and say what you need: "What do we have for a dry summer?"
-2. Choose the agent below the text if you want another one. "in", at the top, says where the pages go. Without a place they stand on their own in the side list.
-3. Press **Suggest pages**. The agent answers with the pages that it would write. It writes nothing yet.
+2. You choose no agent: your team decides who does it. If you want a certain one, begin with its name, such as "@penna, …". "in", at the top, says where the pages go. Without a place they stand on their own in the side list.
+3. Press **Send**. The agent answers with the pages that it would write. It writes nothing yet.
 4. Take some off, rename them, or add your own. If all of it is wrong, press **Change what I said**.
 5. Press **Write this page**, or **Write these 3**.
 

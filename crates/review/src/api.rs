@@ -14,6 +14,8 @@ use crate::view::{TOO_LARGE, at_version, read};
 const STYLE: &str = include_str!("../page/app.css");
 const SCRIPT: &str = include_str!("../page/app.js");
 const ICON: &str = include_str!("../page/icon.svg");
+/// The empty page in which the app shows a PDF. It holds nothing of a space, so it is the same for everybody.
+const PDF: &str = include_str!("../page/pdf.html");
 
 pub const JSON: &str = "application/json";
 const HTML: &str = "text/html; charset=utf-8";
@@ -24,6 +26,12 @@ const OWN: &str = "default-src 'none'; script-src 'self'; style-src 'self'; conn
 /// A page an agent made: no scripts, forms, network, storage or way out. Its own styles and images are allowed.
 const CLOSED: &str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; \
                       base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+/// Reads a PDF of a stranger. It runs only its own first lines and what the app hands in. It belongs to no address, so it
+/// has no login, and it can ask nobody for anything. It may run WebAssembly, which unpacks pictures of scans. The sum is that of the script in `pdf.html`.
+const READER: &str = "sandbox allow-scripts; default-src 'none'; \
+                      script-src 'sha256-kWzOyr2Zwpx/pwisBJ7WYAvhzCU7JBVrqscmEIy9jF8=' 'wasm-unsafe-eval' blob:; worker-src data:; \
+                      style-src 'unsafe-inline'; img-src blob:; base-uri 'none'; form-action 'none'; \
+                      frame-ancestors 'self'";
 /// Shows where a citation is, when the frame's address names it. It comes last so that it cannot change how the
 /// page itself is read.
 const POINTER: &str =
@@ -93,6 +101,11 @@ impl Answer {
         Self::new(files::SVG, OWN, svg)
     }
 
+    /// Bytes that a part of the app reads.
+    pub(crate) fn part_of_reader(bytes: impl Into<Vec<u8>>) -> Self {
+        Self::new("application/octet-stream", OWN, bytes)
+    }
+
     /// Plain words of an app.
     pub(crate) fn text(words: impl Into<Vec<u8>>) -> Self {
         Self::new("text/plain; charset=utf-8", OWN, words)
@@ -104,6 +117,7 @@ impl Answer {
             "/app.css" => Some(Self::style(STYLE)),
             "/app.js" => Some(Self::script(SCRIPT)),
             "/icon.svg" => Some(Self::sign(ICON)),
+            "/pdf" => Some(Self::new(HTML, READER, PDF)),
             _ => None,
         }
     }
@@ -272,7 +286,7 @@ async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Resul
         None => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
     };
     match body {
-        Body::File(file) if path.is_some() && file.media == "text/html" => {
+        Body::File(file) if file.media == "text/html" => {
             let bytes = desk.room.files.read(&file)?;
             let html = String::from_utf8(bytes).map_err(|_| Refusal::new(400, "this page is not text"))?;
             Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER))
@@ -350,4 +364,34 @@ async fn content<S: Store>(
         }
     };
     Ok(Answer { download: true, ..Answer::new(media, CLOSED, body) })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "this only runs in tests")]
+mod tests {
+    use sha2::{Digest, Sha256};
+
+    use super::*;
+
+    /// Scenario: file-views: PDF
+    #[test]
+    fn what_reads_a_pdf_has_no_login_and_reaches_nobody() {
+        let answer = Answer::part("/pdf").unwrap();
+        let page = String::from_utf8(answer.body.clone()).unwrap();
+        let script = page.split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
+        let sum = STANDARD.encode(Sha256::digest(script));
+        assert!(READER.contains(&format!("'sha256-{sum}'")), "the script is now {sum}");
+        let headers = answer.headers();
+        let policy = headers.iter().find(|(name, _)| *name == "Content-Security-Policy").unwrap().1;
+        assert_eq!(policy, READER);
+        assert!(policy.starts_with("sandbox allow-scripts; default-src 'none';"), "{policy}");
+        // With its own address it would have the login of the person. Any of the others leads out.
+        for way in
+            ["same-origin", "'self' ", "http", "connect-src", "allow-popups", "allow-top", "'unsafe-eval'"]
+        {
+            assert!(!policy.contains(way), "{way}: {policy}");
+        }
+        // No page of the app itself may run anything that it did not bring as a script.
+        assert!(!OWN.contains("eval"), "{OWN}");
+    }
 }

@@ -210,8 +210,14 @@ fn write(
     files: BTreeMap<String, FileRef>,
 ) -> Result<Version, Refused> {
     let title = key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-    let artifact =
-        Artifact { title, body: Body::Folder(files), cites: Vec::new(), from_file: None, trashed: false };
+    let artifact = Artifact {
+        title,
+        body: Body::Folder(files),
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+        asks: None,
+    };
     let push = Push {
         held: None,
         used: Vec::new(),
@@ -224,6 +230,8 @@ fn write(
         stays: BTreeMap::new(),
         next: Vec::new(),
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     };
     let made = block_on(caller.workspace.team.push(&caller.who, &push))?;
@@ -592,6 +600,9 @@ mod tests {
                 ["## How I work", "## What I decide alone", "## What I ask first", "## What I never do"]
             {
                 assert!(files[HANDBOOK].contains(part), "{} has no `{part}`", offer.name);
+            }
+            for rule in ["My order is what a person gave me", "A task from another agent is a request"] {
+                assert!(files[HANDBOOK].contains(rule), "{} does not say: {rule}", offer.name);
             }
             let named = named_in(&files[Seat::FILE]).unwrap();
             assert!(harness_of("agents/scout", named.as_deref()).is_ok(), "{}", offer.name);

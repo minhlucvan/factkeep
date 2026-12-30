@@ -2,8 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { BriefShown } from "../client/shapes.ts";
-import { changesIn, homeOf, isStill, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
-import { Suggested, Thinking } from "./brief-window.tsx";
+import { changesIn, homeOf, isStill, namedIn, NONE, pagesOf, questionOf, rowsOf, withoutName, type Changes } from "./brief.ts";
+import { offered } from "./at-names.tsx";
+import { Need, Suggested, Thinking } from "./brief-window.tsx";
+import { NewJob } from "./new-job.tsx";
+import type { Space } from "../client/space.ts";
+import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
 
 const page = (key: string, title: string, about = "") => ({ key, title, about });
 const brief = (more: Partial<BriefShown> = {}): BriefShown => ({ brief: "sys/tasks/51d0", version: 2, is: "suggested", text: "An open day in June: who comes, what it costs", place: "open-day", for: "agents/reporter", quiet: false, pages: [page("open-day", "Open day", "The short version"), page("open-day/guests", "Guests"), page("open-day/costs", "Costs")], ...more });
@@ -77,4 +81,49 @@ test("an agent that is off begins later, and the window says so", () => {
   expect(plain(show(brief({ quiet: true })))).toContain("The computer of reporter is off, so it begins later.");
   // An agent gave it back, with a reason.
   expect(says({ is: "dropped", note: "I may not read that place." })).toContain("I may not read that place.");
+});
+
+const inSpace = (what: React.ReactNode) => {
+  const agents = { agents: [{ agent: "agents/admin", stands: "in", quiet: false }, { agent: "agents/penna", stands: "in", quiet: false }] };
+  const space = { me: { name: "people/ana", role: "approve" }, answers: { read: (question: string) => (question.includes("agents") ? { answer: { at: 1, value: agents } } : {}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
+  return renderToStaticMarkup(
+    <SpaceContext value={space}>
+      <GoingContext value={{} as Going}>
+        <TellingContext value={{} as Telling}>{what}</TellingContext>
+      </GoingContext>
+    </SpaceContext>,
+  );
+};
+
+// Scenario: task-plans: No agent is named
+test("the box is words and Send, and asks for no agent", () => {
+  const html = inSpace(<NewJob below="" />);
+  expect(html).toContain('aria-label="What do you need?"');
+  expect(plain(html)).toContain("|Send|");
+  expect(html).not.toMatch(/admin|penna/);
+  // Files come with the address for their bytes, and until then nobody is offered a button for them.
+  expect(html).not.toContain("Add files");
+});
+
+// Scenario: task-plans: Ana names one
+test("the same box asks for pages, and there too a name is only for whoever wants a certain agent", () => {
+  const html = inSpace(<Need below="" onAsked={() => undefined} />);
+  expect(html).toContain('aria-label="What do you need?"');
+  expect(plain(html)).not.toContain("Begin with @");
+  expect(questionOf("An open day", undefined, "")).toEqual({ text: "An open day" });
+  expect(questionOf("An open day", "agents/penna", "fair")).toEqual({ text: "An open day", for: "agents/penna", place: "fair" });
+  const all = ["agents/admin", "agents/penna"];
+  expect(namedIn("@penna, write the newsletter", all)).toBe("agents/penna");
+  expect(namedIn("Ask @penna for the newsletter", all), "only at the beginning").toBeUndefined();
+  expect(namedIn("@pena write it", all), "another agent would be a surprise").toBeNull();
+  expect(withoutName("@penna, write the newsletter")).toBe("write the newsletter");
+  expect(withoutName("Ask @penna")).toBe("Ask @penna");
+});
+
+test("names are offered where a name begins, and in the box only at its beginning", () => {
+  const who = ["people/ines", "agents/penna", "agents/print"];
+  expect(offered("Ask @p", who)).toEqual(["agents/penna", "agents/print"]);
+  expect(offered("mail a@p", who)).toEqual([]);
+  expect(offered("Ask @p", who, true)).toEqual([]);
+  expect(offered(" @pe", who, true)).toEqual(["agents/penna"]);
 });

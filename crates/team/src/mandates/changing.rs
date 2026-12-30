@@ -112,6 +112,8 @@ impl<S: Store> Team<S> {
             stays: BTreeMap::new(),
             next: Vec::new(),
             words: None,
+            order: None,
+            seen: Vec::new(),
             dry_run: false,
         };
         let unmoved = [Expected { key: Review::decision_key(key), version: decision }];

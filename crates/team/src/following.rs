@@ -9,6 +9,7 @@ mod signing;
 mod starting;
 mod telling;
 
+pub(crate) use reading::words;
 pub(crate) use signing::{drafts_under, stand};
 pub(crate) use starting::{MOST_ALIKE, name_for};
 

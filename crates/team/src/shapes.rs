@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{
     Act, Author, Bundle, Closed, CommitId, Dependency, DocumentEdit, DocumentPart, Drafted, Event, FactId,
-    Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    FileLook, Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    WorkQuestion,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -19,10 +20,12 @@ mod briefs;
 mod collections;
 mod deciding;
 mod following;
+mod handing;
 mod kinds;
 mod mandates;
 mod messages;
 mod pages;
+mod plans;
 mod playbooks;
 mod spaces;
 mod standing;
@@ -45,6 +48,10 @@ pub use following::{
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
+pub use handing::{
+    AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, NotHere, OrderShown, OrderText,
+    PageInside, SawBox, WorkPage,
+};
 pub use kinds::{
     ApproveRule, BeginPage, ChangeKind, ChangedKind, CheckMeanwhile, CheckRests, DoesStand, KindChange,
     KindCheckShown, KindDoes, KindFrom, KindList, KindOfPage, KindProperty, KindSet, KindShown, KindWorks,
@@ -64,7 +71,12 @@ pub use messages::{
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
-    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
+    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPage, TurnedPlace, Verdict, address,
+};
+pub use plans::{
+    AnswerPlan, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobIs, JobShown, JobTask, PageOfJob,
+    PartOfJob, PlanGoes, PlanPlace, PlanQuestion, PlanSaidYes, PlanShown, PlanStep, PlanWill, StartPlan,
+    ThreadAnswer,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
@@ -255,6 +267,9 @@ pub struct Line {
     /// The page that it was opened as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_page: Option<Key>,
+    /// Who had it last, also when it waits or is over. Absent if nobody ever took it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_by: Option<String>,
     /// The last day for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
@@ -273,6 +288,19 @@ pub struct Line {
     /// Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub of_brief: bool,
+    /// Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nobody_took: bool,
+    /// Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,
+    /// and is none: no answer helps. It goes on once that is back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thrown_away: bool,
+    /// Whether a person still writes it, so that nobody can take it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
+    /// How many questions an agent has asked before it begins. They stand on its page.
+    #[serde(default, skip_serializing_if = "none")]
+    pub asks: usize,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -564,6 +592,20 @@ pub struct Claimed {
     /// does not give them again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trying: Option<Trying>,
+    /// If it is a job with a plan: what was said beside the plan and is not resolved. It is information and gives no orders.
+    /// Renewing does not give it again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Thread>,
+    /// The page that is the order, if a person handed one over. Then the goal of the task says the same, for a
+    /// program that knows no order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<OrderText>,
+    /// The page that says how such work is done, if it follows one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<FollowedPage>,
+    /// What else lies in its page, or in the page of its job, if not everything came along.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_here: Option<NotHere>,
 }
 
 /// A tip that comes with a task.
@@ -716,6 +758,37 @@ pub struct ReadDocument {
     pub part: Option<DocumentPart>,
 }
 
+/// Asks for what a person sees of one file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LookAtFile {
+    /// The document.
+    pub key: Key,
+    /// Its version, or else the newest.
+    pub version: Option<Version>,
+    /// The older version to compare with.
+    pub since: Option<Version>,
+    /// The file, if the document is a folder.
+    pub file: Option<String>,
+    /// The sheet of a workbook.
+    pub sheet: Option<String>,
+    /// How many cells or paragraphs to leave out.
+    pub from: usize,
+    /// The place to begin at.
+    pub at: Option<String>,
+}
+
+/// What a person sees of one file.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct FileLooked {
+    /// The version of the page that was looked at.
+    pub version: Version,
+    /// The older version that it is compared with, if somebody asked for that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<Version>,
+    /// The file.
+    pub file: FileLook,
+}
+
 /// The card of a document, or one part of it.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct DocumentRead {
@@ -838,6 +911,14 @@ pub struct Push {
     /// words of the claim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<Version>,
+    /// The version of the page of the task that the work follows, if a person changed it after the claim. Without it, the
+    /// one of the claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Version>,
+    /// What you saw for each box of the order. One that is not true, or that you leave out, stops nothing: a person sees it
+    /// first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<SawBox>,
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
@@ -866,6 +947,10 @@ pub struct Pushed {
     /// the person, or take back what was not meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// Those of the written pages that stay where they are until a person answers: one that a person approved should go to
+    /// the trash, or one that a person put there should come back. A dry run asks no mandate, so it can name one that would go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Key>,
     /// The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unseen: Vec<Unseen>,
@@ -908,8 +993,13 @@ pub struct Assigned {
 pub struct Ask {
     /// The claim.
     pub held: Held,
-    /// What a person must decide.
+    /// What a person must decide. It can be empty if there are `questions`.
+    #[serde(default)]
     pub question: String,
+    /// What you want to know before you begin, all in one go: at most five, each with at most four answers to choose from.
+    /// Only for a task with a page of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<WorkQuestion>,
 }
 
 /// What a person says about a task.
@@ -920,8 +1010,13 @@ pub struct Answer {
     pub task: Key,
     /// The version that the person saw.
     pub saw: Version,
-    /// The answer, or why it is dropped.
+    /// The answer, or why it is dropped. It can be empty for a task with `questions`: then it begins with what is there.
+    #[serde(default)]
     pub text: String,
+    /// The answers to the questions that an agent asked before it began. Each comes onto the page of the task in the name
+    /// of this person, and becomes part of the order. What is left out stays open, and the agent hears so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<AnswerTo>,
     /// Drops the task, whatever its state, unless it is finished. Otherwise it is open again.
     #[serde(default)]
     pub drop: bool,

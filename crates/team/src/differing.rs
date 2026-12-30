@@ -9,6 +9,7 @@ use factkeep_contract::{Artifact, At, Bytes, Fact, Kind, Record, Status, Store, 
 use factkeep_core::{visible, visible_json};
 use serde_json::Value;
 
+use crate::files::Unnamed;
 use crate::shapes::{Made, Push, Pushed, Unseen, Who};
 use crate::team::Team;
 use crate::{Error, Moved};
@@ -22,23 +23,37 @@ impl<S: Store> Team<S> {
     /// changed. It reads files of Office, so call it where a thread may wait.
     pub async fn push_told(&self, who: &Who, push: &Push) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
-        let unseen = self.look_into(push).await?;
+        let unseen = self.look_into(push, None).await?;
         match self.push(who, push).await {
             Ok(pushed) => Ok(Pushed { unseen, ..pushed }),
-            Err(Error::Conflict(moved)) => {
-                let changed = self.what_changed(who, &moved).await;
-                Err(if changed.is_empty() {
-                    Error::Conflict(moved)
-                } else {
-                    Error::ConflictWith { pages: moved, changed }
-                })
-            }
-            Err(other) => Err(other),
+            Err(refused) => Err(self.told(who, refused).await),
         }
     }
 
-    /// Looks for keys in the whole documents of a push. Edits are looked at where they are made.
-    async fn look_into(&self, push: &Push) -> Result<Vec<Unseen>, Error> {
+    /// The same refusal. If somebody was faster, it says what they changed.
+    pub(crate) async fn told(&self, who: &Who, refused: Error) -> Error {
+        let Error::Conflict(moved) = refused else { return refused };
+        let changed = self.what_changed(who, &moved).await;
+        if changed.is_empty() {
+            Error::Conflict(moved)
+        } else {
+            Error::ConflictWith { pages: moved, changed }
+        }
+    }
+
+    /// Looks for keys in the whole documents of a push. Edits are looked at where they are made. A file that has no name
+    /// yet is read where it waits.
+    pub(crate) async fn look_into(
+        &self,
+        push: &Push,
+        unnamed: Option<&Unnamed>,
+    ) -> Result<Vec<Unseen>, Error> {
+        let mut bring = |bytes: &Bytes| match (bytes, unnamed) {
+            (Bytes::Outside { sha256, .. }, Some(file)) if *sha256 == file.kept().sha256.to_string() => {
+                file.whole()
+            }
+            _ => self.bring(bytes),
+        };
         let mut unseen = Vec::new();
         for Made { key, artifact: value, .. } in &push.artifacts {
             // What is no document is refused by the push itself, with better words.
@@ -46,7 +61,7 @@ impl<S: Store> Team<S> {
             let Some(Ok(new)) = Artifact::read(&fact) else { continue };
             let there = self.store().get_many(std::slice::from_ref(key), At::Latest).await?.pop().flatten();
             let old = there.and_then(|record| Artifact::read(&record.fact)?.ok());
-            let notes = look_for_new_keys(old.as_ref(), &new, &mut |bytes| self.bring(bytes));
+            let notes = look_for_new_keys(old.as_ref(), &new, &mut bring);
             let notes = notes.map_err(|refusal| match refusal {
                 busy if busy.is_busy() => Error::Later(busy.to_string()),
                 other => Error::Invalid(format!("`{key}`: {other}")),

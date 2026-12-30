@@ -23,6 +23,13 @@ const ENTRY: &str = "app/main.tsx";
 const FIRST_LOAD: usize = 200_000;
 /// The same for a part that comes later, such as the editor.
 const LATER_LOAD: usize = 160_000;
+/// The part that shows a PDF. It comes only when somebody opens one.
+const PDF_READER: &str = "app/pdf/index.tsx";
+/// Its own limit, for nothing else. The owner allowed exactly this on 30 December 2026.
+const PDF_LOAD: usize = 530_000;
+/// What every PDF loads. All else that comes along with the reader comes only when a file needs it. It stands in `parts` of
+/// `web/packages.json`, and each has the limit of any other part.
+const FOR_EACH_PDF: &[&str] = &["pdf.js", "inside.js", "pdf.worker.min.js"];
 
 /// The files of a build by their names.
 type Files = BTreeMap<String, Vec<u8>>;
@@ -93,12 +100,21 @@ fn build(root: &Path) -> Result<Files, String> {
     let manifest = files.remove("manifest.json").ok_or("Vite wrote no manifest.json")?;
     let manifest: Value = serde_json::from_slice(&manifest).map_err(|error| error.to_string())?;
     let loads = Loads::read(&manifest)?;
-    let licences = licences(root)?;
+    let packages = fs::read_to_string(root.join("web/packages.json")).map_err(|error| error.to_string())?;
+    let packages: Value = serde_json::from_str(&packages).map_err(|error| error.to_string())?;
+    let wrong = unnamed(&files.keys().map(String::as_str).collect::<Vec<_>>(), &parts(&packages));
+    if !wrong.is_empty() {
+        return Err(wrong.join("\n"));
+    }
+    let licences = licences(root, &packages)?;
     fs::write(root.join(FRESH).join(LICENCES), &licences).map_err(|error| error.to_string())?;
     files.insert(LICENCES.into(), licences.into());
     let mut packed = pack(root)?;
     packed.retain(|name, _| files.contains_key(name));
-    let heavy = loads.too_heavy(&packed.iter().map(|(name, bytes)| (name.clone(), bytes.len())).collect());
+    let heavy = loads.too_heavy(
+        &packed.iter().map(|(name, bytes)| (name.clone(), bytes.len())).collect(),
+        &parts(&packages),
+    );
     if !heavy.is_empty() {
         return Err(heavy.join("\n"));
     }
@@ -145,7 +161,7 @@ impl Loads {
         Ok(Self { script: script.to_owned(), styles, first, later })
     }
 
-    fn too_heavy(&self, sizes: &BTreeMap<String, usize>) -> Vec<String> {
+    fn too_heavy(&self, sizes: &BTreeMap<String, usize>, parts: &[&str]) -> Vec<String> {
         let judge = |what: &str, files: &BTreeSet<String>, most: usize| {
             let size: usize = files.iter().filter_map(|file| sizes.get(file)).sum();
             println!("{what}: {size} bytes packed, of {most}");
@@ -157,14 +173,34 @@ impl Loads {
             Some(format!("{what} is {over} bytes over its budget of {most}: {}", each.join(", ")))
         };
         let first = judge("the first load", &self.first, FIRST_LOAD);
-        first
-            .into_iter()
-            .chain(self.later.iter().filter_map(|(source, files)| judge(source, files, LATER_LOAD)))
-            .collect()
+        let mut wrong: Vec<String> = first.into_iter().collect();
+        for (source, files) in &self.later {
+            if source != PDF_READER {
+                wrong.extend(judge(source, files, LATER_LOAD));
+                continue;
+            }
+            let is_for_each = |file: &&String| FOR_EACH_PDF.contains(&&*plain_name(file));
+            let (each, others): (BTreeSet<_>, BTreeSet<_>) =
+                files.iter().cloned().partition(|file| is_for_each(&file));
+            wrong.extend(judge(source, &each, PDF_LOAD));
+            for file in others {
+                if !parts.iter().any(|part| fits(part, &plain_name(&file))) {
+                    wrong.push(format!(
+                        "{file} comes along with {source} and has no limit: name it in FOR_EACH_PDF in xtask/src/app.rs if \
+                         every PDF loads it, or else in `parts` of web/packages.json"
+                    ));
+                } else if let Some(over) =
+                    sizes.get(&file).and_then(|size| size.checked_sub(LATER_LOAD)).filter(|over| *over > 0)
+                {
+                    wrong.push(format!("{file} is {over} bytes over its budget of {LATER_LOAD}"));
+                }
+            }
+        }
+        wrong
     }
 }
 
-/// A file with everything that it needs at once.
+/// A file with everything that it needs at once, and with all that came along with it, such as a font or a worker.
 fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BTreeSet<String> {
     let (mut found, mut next, mut seen) = (BTreeSet::new(), vec![source], BTreeSet::new());
     while let Some(source) = next.pop() {
@@ -176,6 +212,7 @@ fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BT
         found.extend(manifest[source]["file"].as_str().map(str::to_owned));
         styles.extend(texts("css").map(str::to_owned));
         found.extend(texts("css").map(str::to_owned));
+        found.extend(texts("assets").map(str::to_owned));
         next.extend(texts("imports"));
     }
     found
@@ -217,10 +254,45 @@ fn node(script: &str, given: &[&Path]) -> Result<String, String> {
     }
 }
 
+/// The name of a built file without the dash and the eight signs that Vite puts into it.
+fn plain_name(name: &str) -> String {
+    let (own, kind) = name.rsplit_once('.').unwrap_or((name, ""));
+    format!("{}.{kind}", own.get(..own.len().saturating_sub(9)).unwrap_or(own))
+}
+
+/// Whether a part in `web/packages.json` means the file with this name.
+fn fits(part: &str, name: &str) -> bool {
+    part.strip_prefix('*').map_or(part == name, |end| name.ends_with(end))
+}
+
+/// What is wrong between the built files and the parts that `web/packages.json` names. The licence of a package is that of
+/// its code. A file of another kind came along inside of one, and can have another licence.
+fn unnamed(built: &[&str], parts: &[&str]) -> Vec<String> {
+    let is_ours = |kind: &str| ["js", "css", "svg", "txt"].contains(&kind);
+    let is_theirs = |name: &&&str| !is_ours(name.rsplit_once('.').map_or("", |(_, kind)| kind));
+    let files: Vec<String> = built.iter().filter(is_theirs).map(|name| plain_name(name)).collect();
+    let lost = files.iter().filter(|name| !parts.iter().any(|part| fits(part, name))).map(|name| {
+        format!("{name} comes along with a package; name it with its licence in `parts` of web/packages.json")
+    });
+    let gone = parts
+        .iter()
+        .filter(|part| !files.iter().any(|name| fits(part, name)))
+        .map(|part| format!("no built file is {part}; take it out of `parts` of web/packages.json"));
+    lost.chain(gone).collect()
+}
+
+/// The parts that the list names, of all packages in the app.
+fn parts(list: &Value) -> Vec<&str> {
+    let packages = list.as_array().into_iter().flatten().filter(|one| one["in"] == "app");
+    packages
+        .filter_map(|one| one["parts"].as_array())
+        .flatten()
+        .filter_map(|part| part["file"].as_str())
+        .collect()
+}
+
 /// The licence texts of every package that is in the app.
-fn licences(root: &Path) -> Result<String, String> {
-    let list = fs::read_to_string(root.join("web/packages.json")).map_err(|error| error.to_string())?;
-    let list: Value = serde_json::from_str(&list).map_err(|error| error.to_string())?;
+fn licences(root: &Path, list: &Value) -> Result<String, String> {
     let store = root.join("node_modules/.pnpm");
     let installed: Vec<String> = fs::read_dir(&store)
         .map_err(|error| format!("{}: {error}", store.display()))?
@@ -248,8 +320,18 @@ fn licences(root: &Path) -> Result<String, String> {
         }
         all += &format!("\n==== {name} {version} ({}) ====\n", one["licence"].as_str().unwrap_or(""));
         for text in texts {
-            let text = fs::read_to_string(&text).map_err(|error| error.to_string())?;
+            let text = fs::read_to_string(&text).map_err(|error| format!("{}: {error}", text.display()))?;
             all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
+        }
+        for part in one["parts"].as_array().into_iter().flatten() {
+            let of = |name: &str| part[name].as_str().unwrap_or("");
+            all += &format!("\n---- {} ({}) ----\n", of("file"), of("licence"));
+            for text in part["texts"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let text = folder.join(text);
+                let text =
+                    fs::read_to_string(&text).map_err(|error| format!("{}: {error}", text.display()))?;
+                all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
+            }
         }
     }
     Ok(all)
@@ -313,6 +395,25 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_file_that_came_along_is_named_with_its_licence() {
+        let built = [
+            "main-A1B2C3D4.js",
+            "main-A1B2C3D4.css",
+            "licences.txt",
+            "UTF-16-H-D7xz-vZN.bcmap",
+            "a-BUnLb-NU.wasm",
+        ];
+        assert_eq!(unnamed(&built, &["*.bcmap", "a.wasm"]), [""; 0]);
+        let wrong = unnamed(&built, &["*.bcmap"]);
+        assert!(wrong.len() == 1 && wrong[0].starts_with("a.wasm comes along"), "{wrong:?}");
+        let wrong = unnamed(&built, &["*.bcmap", "a.wasm", "b.pfb"]);
+        assert!(wrong.len() == 1 && wrong[0].contains("no built file is b.pfb"), "{wrong:?}");
+        let list = serde_json::json!([{"in": "app", "parts": [{"file": "a.wasm"}]}, {"in": "app"},
+            {"in": "builders", "parts": [{"file": "b.wasm"}]}]);
+        assert_eq!(parts(&list), ["a.wasm"]);
+    }
+
     /// The same content can be packed in more than one way, and one that nobody packed is still missing.
     #[test]
     fn a_packed_file_is_judged_by_what_is_in_it() {
@@ -372,12 +473,81 @@ mod tests {
             let all = [("main-A.js", main), ("shared-B.js", 100_000), ("editor-C.js", editor)];
             all.into_iter().map(|(name, size)| (name.to_owned(), size)).collect()
         };
-        assert!(loads.too_heavy(&sizes(100_000, 160_000)).is_empty());
-        let wrong = loads.too_heavy(&sizes(100_007, 160_009));
+        assert!(loads.too_heavy(&sizes(100_000, 160_000), &[]).is_empty());
+        let wrong = loads.too_heavy(&sizes(100_007, 160_009), &[]);
         assert_eq!(wrong.len(), 2, "{wrong:?}");
         assert!(
             wrong[0].contains("the first load is 7 bytes over") && wrong[0].contains("shared-B.js 100000")
         );
         assert!(wrong[1].contains("editor/index.ts is 9 bytes over"), "{wrong:?}");
+    }
+
+    /// A font or a program that comes along with a part is downloaded too.
+    #[test]
+    fn what_comes_along_with_a_part_counts() {
+        let manifest = json!({
+            ENTRY: {"file": "main-A.js", "isEntry": true, "imports": ["_shared.js"]},
+            "_shared.js": {"file": "shared-B.js", "assets": ["sign-S.woff2"]},
+            "app/files/index.tsx": {"file": "part-C.js", "isDynamicEntry": true, "imports": ["_shared.js", "_own.js"]},
+            "_own.js": {"file": "own-D.js", "assets": ["one-E.wasm", "sign-S.woff2"]},
+        });
+        let part = |along: usize| {
+            let sizes = [("sign-S.woff2", 2), ("part-C.js", 1_000), ("one-E.wasm", along)];
+            let sizes = sizes.into_iter().map(|(name, size)| (name.to_owned(), size)).collect();
+            // A name in the list helps nobody but the PDF reader.
+            Loads::read(&manifest).unwrap().too_heavy(&sizes, &["one.wasm", "*.wasm"])
+        };
+        assert_eq!(part(159_000), [""; 0]);
+        let wrong = part(159_001);
+        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 160000"), "{wrong:?}");
+        assert!(wrong[0].contains("one-E.wasm 159001"), "{wrong:?}");
+    }
+
+    /// What each PDF needs has one limit, and each file that only some need has another. Nothing falls out of both.
+    #[test]
+    fn only_the_pdf_reader_may_have_more() {
+        let judge = |worker: usize, map: usize, scan: usize, assets: &[&str]| {
+            let manifest = json!({
+                ENTRY: {"file": "main-A1B2C3D4.js", "isEntry": true},
+                PDF_READER: {"file": "pdf-A1B2C3D4.js", "isDynamicEntry": true, "assets": assets},
+            });
+            let sizes = [
+                ("pdf-A1B2C3D4.js", 4_000),
+                ("inside-A1B2C3D4.js", 100_000),
+                ("pdf.worker.min-A1B2C3D4.js", worker),
+                ("V-A1B2C3D4.bcmap", map),
+                ("H-A1B2C3D4.bcmap", 160_000),
+                ("scan-A1B2C3D4.wasm", scan),
+            ];
+            let sizes = sizes.into_iter().map(|(name, size)| (name.to_owned(), size)).collect();
+            Loads::read(&manifest).unwrap().too_heavy(&sizes, &["*.bcmap", "scan.wasm"])
+        };
+        let all = [
+            "inside-A1B2C3D4.js",
+            "pdf.worker.min-A1B2C3D4.js",
+            "V-A1B2C3D4.bcmap",
+            "H-A1B2C3D4.bcmap",
+            "scan-A1B2C3D4.wasm",
+        ];
+        assert_eq!(judge(426_000, 160_000, 160_000, &all), [""; 0]);
+        let wrong = judge(426_001, 160_000, 160_000, &all);
+        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 530000"), "{wrong:?}");
+        assert!(!wrong[0].contains("bcmap"), "{wrong:?}");
+        let wrong = judge(1, 160_001, 160_002, &all);
+        assert_eq!(wrong.len(), 2, "{wrong:?}");
+        assert!(
+            wrong.iter().any(|one| one.contains("V-A1B2C3D4.bcmap is 1 bytes over its budget of 160000"))
+        );
+        assert!(
+            wrong.iter().any(|one| one.contains("scan-A1B2C3D4.wasm is 2 bytes over its budget of 160000"))
+        );
+        // Whatever its size or its kind, a file that nobody thought of is named.
+        for other in ["more-A1B2C3D4.js", "other-A1B2C3D4.wasm", "more-A1B2C3D4.css"] {
+            let wrong = judge(1, 1, 1, &[&all[..], &[other]].concat());
+            assert!(
+                wrong.len() == 1 && wrong[0].contains(other) && wrong[0].contains("no limit"),
+                "{wrong:?}"
+            );
+        }
     }
 }

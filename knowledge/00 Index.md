@@ -18,6 +18,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Decisions
 
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
+- [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
 - [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
@@ -126,6 +127,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
 - [[changes/give-tasks-to-people/proposal|give-tasks-to-people]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
+- [[changes/hand-over-a-page/proposal|hand-over-a-page]]
 - [[changes/keep-a-space-as-code/proposal|keep-a-space-as-code]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-mandates-in-folders/proposal|keep-mandates-in-folders]]
@@ -140,6 +142,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
+- [[changes/plan-before-the-work/proposal|plan-before-the-work]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
 - [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]
 - [[changes/run-another-harness/proposal|run-another-harness]]
@@ -157,6 +160,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
 - [[changes/talk-to-agents-anywhere/proposal|talk-to-agents-anywhere]]
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
+- [[changes/trash-needs-a-yes/proposal|trash-needs-a-yes]]
 - [[changes/try-something-better/proposal|try-something-better]]
 - [[changes/use-by-keyboard/proposal|use-by-keyboard]]
 - [[changes/write-documents-like-artifacts/proposal|write-documents-like-artifacts]]

@@ -16,9 +16,8 @@ import { NewWork } from "./giving.tsx";
 import { TaskCard, TaskItem } from "./item.tsx";
 import { useTaskActs, type TaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
-import { byPage, byPerson, COLUMNS, movesOf, STANDS, whereIs } from "./people.ts";
+import { byPage, byPerson, columnName, COLUMNS, movesOf, STANDS, whereIs } from "./people.ts";
 import { behind, countOf, isStage, isWanted, STAGES } from "./says.ts";
-import { TaskWindow } from "./window.tsx";
 import "./tasks.css";
 
 /** What one can choose, by its name in the address, with its name on the server. */
@@ -39,13 +38,12 @@ export function Tasks({ query }: { query: URLSearchParams }) {
   const heading = (
     <div className="title-row">
       <h1>Tasks</h1>
-      <NewWork isOpen={query.has("new")} />
+      <NewWork />
     </div>
   );
   return (
     <Page look={LOOKS.tasks} title="Tasks" heading={heading} isWide>
       <div className="coll">
-        <p className="soft under">All tasks of all pages</p>
         <Views all={[one("person", "By person", "person"), one("page", "By page", "doc"), one("board", "Board", "board")]}>
           <Bar chosen={chosen} view={view} />
         </Views>
@@ -89,8 +87,6 @@ function List({ chosen, view }: Shown) {
   const all = [...lines.values()];
   const acts = useTaskActs([tasksOf(asked), ...(isWhole ? [tasksOf({ ...asked, stage: "waiting" })] : [])]);
   const called = useNames(all.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)]));
-  const [open, setOpen] = useState<string>();
-  const onOpen = (line: TaskLine) => setOpen(line.key);
   const [first] = parts ?? [];
   const lost = parts?.reduce((sum, { unreadable = [] }) => sum + unreadable.length, 0) ?? 0;
   // All at once, so that nothing moves away under a finger.
@@ -100,7 +96,7 @@ function List({ chosen, view }: Shown) {
     <>
       {left && <p className="soft small">{left}</p>}
       {view === "board" ? (
-        <Board all={all} isWhole={!more} called={called} acts={acts} onOpen={onOpen} />
+        <Board all={all} isWhole={!more} called={called} acts={acts} />
       ) : all.length > 0 ? (
         (view === "page" ? byPage(all).map(({ page, lines }) => ({ id: page ?? "", name: page === null ? "On no page" : called(page), lines, here: page ?? undefined })) : byPerson(all, me.name).map(({ who, name, lines }) => ({ id: who ?? "", name, lines, here: undefined }))).map((group) => (
           <section key={group.id} aria-label={group.name}>
@@ -109,15 +105,14 @@ function List({ chosen, view }: Shown) {
             </h2>
             <ul className="tls">
               {group.lines.map((line) => (
-                <TaskItem key={line.key} line={line} called={called} acts={acts} onOpen={onOpen} {...(group.here !== undefined && { here: group.here })} />
+                <TaskItem key={line.key} line={line} called={called} acts={acts} {...(group.here !== undefined && { here: group.here })} />
               ))}
             </ul>
           </section>
         ))
       ) : (
-        <p className="soft">{chosen.size ? "No task fits this choice." : "Nobody asked for anything yet. Say what you want with \"New task\"."}</p>
+        <p className="soft">{chosen.size ? "No task fits this choice." : "Nobody asked for anything yet. Begin with \"New task\"."}</p>
       )}
-      {open !== undefined && <TaskWindow key={open} name={open} acts={acts} called={called} onClose={() => setOpen(undefined)} />}
       {more && <More isAsking={isAsking} onMore={more} />}
       {lost > 0 && <p className="soft small">{`${lost} ${lost === 1 ? "task" : "tasks"} cannot be read.`}</p>}
     </>
@@ -158,7 +153,7 @@ function Chosen(own: Shown) {
 
 /** The same tasks, a column for each state. One can move them with the mouse, and with the menu of each card. What is dropped
  * is no column, but says how many there are. */
-export function Board({ all, isWhole, called, acts, onOpen }: { all: readonly TaskLine[]; isWhole: boolean; called: (key: string) => string; acts: TaskActs; onOpen: (line: TaskLine) => void }) {
+export function Board({ all, isWhole, called, acts }: { all: readonly TaskLine[]; isWhole: boolean; called: (key: string) => string; acts: TaskActs }) {
   const { me } = useSpace();
   const [over, setOver] = useState<TaskIs>();
   const held = useRef<TaskLine>(undefined);
@@ -173,7 +168,8 @@ export function Board({ all, isWhole, called, acts, onOpen }: { all: readonly Ta
     <div className="board" role="region" aria-label="Tasks" tabIndex={0}>
       {COLUMNS.map((column) => {
         const own = all.filter((line) => whereIs(line) === column);
-        const { words, tone } = STANDS[column];
+        const { tone } = STANDS[column];
+        const words = columnName(column);
         return (
           <section
             key={column}
@@ -192,7 +188,7 @@ export function Board({ all, isWhole, called, acts, onOpen }: { all: readonly Ta
             </h3>
             <ul>
               {own.map((line) => (
-                <TaskCard key={line.key} line={line} called={called} acts={acts} onOpen={onOpen} onHold={() => (held.current = line)} />
+                <TaskCard key={line.key} line={line} called={called} acts={acts} onHold={() => (held.current = line)} />
               ))}
             </ul>
           </section>

@@ -1,4 +1,4 @@
-import type { Column, Held, Kind, Rows as Answer } from "../../client/shapes.ts";
+import type { Column, Held, Kind, RowGroup, Rows as Answer } from "../../client/shapes.ts";
 import type { SignName } from "../../design/signs.tsx";
 import { fromAddress, toAddress } from "../../views/address.ts";
 import type { Ask, Condition, Layout, Order, Property, Test, View } from "../../views/view.ts";
@@ -91,8 +91,14 @@ export function apart(columns: readonly Column[]): Column[] {
 
 /** Stands there only when somebody asks for it: a property that no page fills. The server keeps the look of a page out of
  * its properties, so a word that is called "icon" here is a property like any other. */
-export const isQuiet = ({ empty }: Column): boolean => !!empty;
-export const whyQuiet = (one: Column): string | undefined => (isQuiet(one) ? "Empty on every page" : undefined);
+type Rare = { /** Only one page of those that are here has it. */ isRare?: boolean };
+export const isQuiet = ({ empty, isRare }: Column & Rare): boolean => !!empty || !!isRare;
+export const whyQuiet = (one: Column & Rare): string | undefined => (one.empty ? "Empty on every page" : one.isRare ? "Only one page has it" : undefined);
+/** The word for what a page is that a file or a program wrote. Nobody chose it for the others here. */
+const TYPE = "field:type";
+/** Marks a type that a single page has, so that it makes no column for all of them. */
+export const withRare = (columns: readonly Column[], groups: readonly Pick<RowGroup, "rows">[]): (Column & Rare)[] =>
+  columns.map((one) => (one.id === TYPE && !one.empty && groups.reduce((sum, { rows }) => sum + rows.filter(({ fields }) => (fields[one.name] ?? null) !== null).length, 0) < 2 ? { ...one, isRare: true } : one));
 
 /** Whether nothing lies in this page and nobody said how to show it. Then there is nothing to draw below its text. */
 export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>

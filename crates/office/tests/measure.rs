@@ -9,7 +9,7 @@ mod files;
 
 use std::time::Instant;
 
-use factkeep_office::{Refusal, Value, change, every_text, read};
+use factkeep_office::{Refusal, Value, change, every_text, read, read_with_print};
 use files::{on_slide, set, words};
 
 #[test]
@@ -27,6 +27,11 @@ fn one_file() {
             _ => set("S", "A1", Value::Number(443.0)),
         };
         change(&bytes, &[edit]).map(|done| done.bytes.len())
+    } else if std::env::var("DO").is_ok_and(|what| what == "print") {
+        read_with_print(&bytes).map(|(reading, print)| {
+            println!("told apart: {}", print.is_some());
+            reading.text.len()
+        })
     } else {
         read(&bytes).map(|reading| reading.text.len())
     };

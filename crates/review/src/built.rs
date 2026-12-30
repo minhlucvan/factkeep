@@ -16,6 +16,8 @@ pub fn built(name: &str, takes_packed: bool) -> Option<Answer> {
         "js" => Answer::script(*bytes).kept(),
         "css" => Answer::style(*bytes).kept(),
         "svg" => Answer::sign(*bytes).kept(),
+        // What the reader of PDFs needs for some files. No page runs or shows it.
+        "bcmap" | "pfb" | "wasm" => Answer::part_of_reader(*bytes).kept(),
         // Its name is always the same.
         "txt" => Answer::text(*bytes),
         _ => return None,
@@ -78,6 +80,7 @@ mod tests {
                 "js" => "text/javascript",
                 "css" => "text/css",
                 "txt" => "text/plain",
+                "bcmap" | "pfb" | "wasm" => "application/octet-stream",
                 _ => "image/svg+xml",
             };
             assert!(kind.starts_with(wanted), "{name}: {kind}");
@@ -97,8 +100,9 @@ mod tests {
                 (sent, is_packed),
                 "{name}"
             );
-            // A file that is worth a request of its own is worth packing.
-            assert!(is_packed.is_some() || bytes.len() < 200, "{name}");
+            // A file that is worth a request of its own is worth packing. The maps of letters are packed in their own way.
+            let is_dense = name.ends_with(".bcmap");
+            assert!(is_packed.is_some() || is_dense || bytes.len() < 200, "{name}");
         }
         for name in ["", "list.rs", "../built/list.rs", "main.js", "app/main.tsx"] {
             assert!(built(name, true).is_none(), "{name}");
@@ -143,7 +147,7 @@ mod tests {
     fn no_file_says_on_which_computer_or_when_it_was_built() {
         let own = env!("CARGO_MANIFEST_DIR");
         for (name, bytes, _) in FILES {
-            let text = std::str::from_utf8(bytes).unwrap();
+            let text = String::from_utf8_lossy(bytes);
             for folder in ["Users", "home", "private"] {
                 assert!(!text.contains(&format!("/{folder}/")), "{name} holds a path of a computer");
             }

@@ -25,6 +25,7 @@ test("one line below the title says how the page stands", () => {
   expect(plain(drawn())).toBe("Nobody has approved it yet");
   expect(plain(drawn({ me: "people/ben" }))).toBe("Draft, only you wrote here");
   expect(plain(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }) }))).toBe("Nobody has written here yet");
+  expect(plain(drawn({ page: page({ version: 0, newest: 0, at: "", history: [], work: {} as never }) })), "new work says how far it is in its rows").toBe("");
   expect(plain(drawn({ page: page({ trashed: true }) }))).toBe("In the trash");
   // The box below it says which version that is.
   expect(plain(drawn({ page: page({ newest: 4 }) }))).toBe("");
@@ -92,4 +93,19 @@ test("a page from a folder says only its folder, and more where something is wro
 
 test("a list without words of its own does not say that nobody wrote", () => {
   expect(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }), isList: true })).toBe("");
+});
+
+// Scenario: work-pages: An agent throws the page away
+test("who asks for the trash did not write the words, and whoever did is named", () => {
+  const line = (version: number, by: object, more: object = {}) => ({ version, from: version, by, at: AT, ...more });
+  const asked = (history: object[], more: object = {}) => plain(drawn({ isSaid: true, stands: "waits", page: page({ version: history.length, newest: history.length, asks: "trash", by: { agent: "agents/keeper" }, approved: yes({ version: 1 }), history, ...more }) }));
+  const [keeper, writer, ana] = [{ agent: "agents/keeper" }, { agent: "agents/writer" }, { person: "people/ana" }];
+  expect(asked([line(2, keeper), line(1, writer)])).toBe("Written by writer");
+  expect(asked([line(2, keeper), line(1, ana)])).toBe("Written by Ana");
+  // An older question that got a no is no writing either.
+  expect(asked([line(3, keeper), line(2, { agent: "agents/helper" }), line(1, writer)])).toBe("Written by writer");
+  expect(asked([line(3, keeper), line(2, writer), line(1, ana)], { approved: yes({ version: 1, words: true }) })).toBe("Written by writer");
+  expect(asked([line(2, keeper, { from: 1 })])).toBe("Written by keeper");
+  // Nobody knows who changed a file on a computer.
+  expect(asked([line(2, keeper), line(1, { agent: "agents/admin" }, { folder: "sys/folders/shop" })])).toBe("");
 });

@@ -1,8 +1,8 @@
 import { isColor } from "../../design/tile.tsx";
-import type { Doc, Reviewed } from "../../client/shapes.ts";
+import type { Doc, Page, Reviewed } from "../../client/shapes.ts";
 import { isNote } from "../../client/plain.ts";
 import { isKey } from "../questions.ts";
-import { nameOf } from "../words.ts";
+import { lastPart, nameOf } from "../words.ts";
 
 /** What stands beside the text of one version, as much of it as a yes needs in words. */
 export type Review = Pick<Reviewed, "title_cut" | "text" | "evidence" | "sources" | "sources_total" | "left_out"> & { terms: Omit<Reviewed["terms"], "kind"> };
@@ -19,10 +19,16 @@ const MOST_WORDS = 60;
 const start = (words: string): string => (words.length > MOST_WORDS ? `${words.slice(0, MOST_WORDS)}…` : words);
 const day = (at: string): string => at.slice(0, 10);
 
+/** What the program of a folder writes beside each page that it brings. The page says by itself in which folder it is kept,
+ * so exactly these words are no news, whoever left them there. */
+export const isOnlyFolder = (text: string | null | undefined, file: Page["from_file"] | undefined): boolean => Boolean(file) && text?.trim() === `From the folder ${lastPart(file!.folder)}.`;
+/** Whether these can be such words. Only the page knows it. */
+export const isLikeFolder = (text: string | null | undefined): boolean => /^From the folder \S+\.$/.test(text?.trim() ?? "");
+
 /** What a yes covers and a reader does not see in the text. An ordinary page has none of it. `links` says which links lead
  * to a page of this space: one press on them shows where. `called` has the names that people gave to what it rests on.
- * `isOnlyFolder` says that its writer is a program, which says the same of each page that it brings from a folder. */
-export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}, isOnlyFolder = false): Covered[] {
+ * `saysOnlyFolder` says that its text is what a program says of each page that it brings from a folder. */
+export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}, saysOnlyFolder = false): Covered[] {
   const source = (key: string, words: string) => {
     // A run has no name of its own. Whoever wrote this can name any, so nothing says that it is the one of this page.
     if (key.startsWith(RUNS)) return named("a work that was started", [key.slice(RUNS.length), words].filter(Boolean).join(", "));
@@ -41,12 +47,15 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   if (closed.length) all.push({ says: closed.length === 1 ? "A part that is closed, and has more words in it:" : "Parts that are closed, and have more words in them:", names: closed.map((name) => ({ name })) });
   if (!doc && review.left_out?.length) all.push({ says: `Words in its source that are not shown: ${review.left_out.join(" ")}${review.left_out.length >= MOST_LEFT_OUT ? " and maybe more" : ""}` });
   if (review.title_cut) all.push({ says: "The title is longer than it is shown." });
-  if (review.text && !isOnlyFolder) all.push({ says: `What its writer says about it: ${review.text}` });
-  if (evidence.length) all.push({ says: "What it was made from:", names: evidence.map(({ source: from, quote }) => source(from, quote ?? "")) });
+  if (review.text && !saysOnlyFolder) all.push({ says: `What its writer says about it: ${review.text}` });
+  // What it rests on names it once more, with its version.
+  const rests = Object.values(sources).map(({ key }) => key);
+  const madeFrom = evidence.filter(({ source, quote }) => quote || !rests.includes(source));
+  if (madeFrom.length) all.push({ says: "What it was made from:", names: madeFrom.map(({ source: from, quote }) => source(from, quote ?? "")) });
   if (review.sources_total > 0) {
     const first = Object.values(sources);
     const isAll = first.length >= review.sources_total;
-    const names = first.map(({ key, version, value, missing, problem }) => source(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && start(value)].filter(Boolean).join(", ")));
+    const names = first.map(({ key, version, value, missing, problem }) => source(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && value !== called[key] && start(value)].filter(Boolean).join(", ")));
     all.push({ says: isAll ? "What it rests on:" : `The first ${first.length} of ${review.sources_total} things that it rests on:`, names });
   }
   if (!ORDINARY.includes(terms.status)) all.push({ says: `Its writer marked it as ${terms.status}.` });

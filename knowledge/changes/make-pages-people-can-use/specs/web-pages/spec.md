@@ -31,12 +31,12 @@
 
 #### Scenario: The menu for a new page
 - **WHEN** Ana presses "New page" while she reads the shop
-- **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with a few words that say what it brings
+- **THEN** a window says "New page in Shop" and "Begin with", and has "Empty page", "Meeting notes", "Decision", "How we do it" and "Collection", each with its sign and its name and no words that explain it
 
 #### Scenario: Kinds are the templates
 - **GIVEN** a server that knows kinds of pages, and the place Varieties, whose pages are varieties
 - **WHEN** Ana presses the plus of Varieties
-- **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its first three properties. "Meeting" makes a page with the text, the sign and the properties of a meeting
+- **THEN** the window has "Empty page", "Variety", "Meeting", "Project", "Decision", the other kinds and "Tasks", each kind with its sign and its name. "Meeting" makes a page with the text, the sign and the properties of a meeting
 
 #### Scenario: A page for the handbook
 - **GIVEN** a server that knows kinds of pages
@@ -292,12 +292,12 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 
 #### Scenario: An agent suggests pages
 
-- **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
+- **WHEN** Ana writes what she needs and presses "Send"
 - **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
 
 #### Scenario: Nobody said where the pages go
 
-- **WHEN** Ana presses "Suggest pages" for a page that goes into no other
+- **WHEN** Ana presses "Send" for a page that goes into no other
 - **THEN** the agent is asked, and the first page that it suggests stands on its own beside the first places
 
 #### Scenario: The words of a brief are changed

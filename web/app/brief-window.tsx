@@ -3,20 +3,18 @@ import { useState, type ReactNode } from "react";
 import type { Agents, BriefShown, Briefs, Places } from "../client/shapes.ts";
 import { Refusal } from "../client/wire.ts";
 import { Button } from "../design/button.tsx";
-import { Menu } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile } from "../design/tile.tsx";
-import { changesIn, homeOf, isStill, MOST, NONE, pagesOf, questionOf, rowsOf, type Changes } from "./brief.ts";
+import { Box } from "./box.tsx";
+import { agentOf, changesIn, homeOf, isStill, MOST, namedIn, NONE, pagesOf, questionOf, rowsOf, withoutName, type Changes } from "./brief.ts";
 import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
-import { nameOf, whyOf } from "./words.ts";
+import { whyOf } from "./words.ts";
 
-/** Words to begin with. What stands before the colon is on the button. */
-const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
 /** Where the words lie that nobody sent yet. */
 const BOX = ["new page", "brief"] as const;
 
-const isOff = ({ quiet, for: who }: BriefShown): string => (quiet ? ` The computer of ${nameOf(who)} is off, so it begins later.` : "");
+const isOff = ({ quiet, for: who }: BriefShown): string => (quiet && who ? ` The computer of ${agentOf({ for: who })} is off, so it begins later.` : "");
 
 /** What a person asked before, and whether the server knows of this at all. An older one does not. */
 export function useBriefs(): { isKnown: boolean; briefs: readonly BriefShown[] } {
@@ -30,31 +28,34 @@ function useActs() {
   return (act: "ask" | "change" | "write" | "drop", body: object, brief?: string) => space.act<BriefShown>(`/v1/do/brief.${act}`, body, [BRIEFS, TODAY, ...(brief ? [briefOf(brief)] : [])]);
 }
 
-/** The box for what a person needs, with the agent that shall write it. `again` is what they asked before, in other words now. */
+/** Asks for pages, in the same box as a job. The team decides who does it, unless the words begin
+ * with a name. `again` is what they asked before, in other words now. */
 export function Need({ below, again, onAsked }: { below: string; again?: BriefShown | undefined; onAsked: (brief: BriefShown) => void }) {
   const act = useActs();
   const [text, setText] = useWords(...BOX);
   const { value: agents } = useAnswer<Agents>(AGENTS);
   const { value: places } = useAnswer<Places>(placesIn(""));
-  const [chosen, setChosen] = useState(again?.for);
   const [why, setWhy] = useState("");
   const [isSending, setSending] = useState(false);
-  const all = (agents?.agents ?? []).filter(({ stands }) => stands !== "out");
-  const who = chosen ?? (all.find(({ quiet }) => !quiet) ?? all[0])?.agent;
+  const all = (agents?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => agent);
   if (agents && !all.length) return null;
   const send = async () => {
     if (isSending) return;
-    if (!text.trim()) return setWhy("Say first what you need.");
-    if (!who) return setWhy("The agents are not here yet. Try again in a moment.");
+    const words = withoutName(text);
+    if (!words) return setWhy("Say first what you need.");
+    if (!agents) return setWhy("The agents are not here yet. Try again in a moment.");
+    const named = namedIn(text, all);
+    if (named === null) return setWhy("No agent has the name at the beginning. Type @ to see all of them.");
+    const who = named ?? again?.for;
     // Said before anything is sent, so that nothing is taken back for a question that cannot be asked.
     if (again && !places) return setWhy("The pages are not here yet. Try again in a moment.");
     const isThere = places?.places ?? [];
     const place = again ? homeOf(below, isThere) : below;
-    const isSame = again && isStill(again) && again.for === who && homeOf(again.place, isThere) === place;
+    const isSame = again && isStill(again) && (again.for ?? undefined) === (who ?? undefined) && homeOf(again.place, isThere) === place;
     setSending(true);
     try {
       if (again && isStill(again) && !isSame) await act("drop", { brief: again.brief, saw: again.version }, again.brief);
-      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text }, again.brief) : await act("ask", questionOf(text, who, place));
+      const brief = isSame ? await act("change", { brief: again.brief, saw: again.version, text: words }, again.brief) : await act("ask", questionOf(words, who, place));
       setText("");
       onAsked(brief);
     } catch (error) {
@@ -64,64 +65,16 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
     }
   };
   return (
-    <form
-      className="need"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send();
+    <Box
+      words={text}
+      onWords={(now) => {
+        setText(now);
+        setWhy("");
       }}
-    >
-      <div className="need-box">
-        <textarea
-          rows={3}
-          aria-label="What is it for"
-          aria-invalid={why !== "" || undefined}
-          placeholder="Say what you need, and an agent writes it. One page or several."
-          value={text}
-          onChange={({ target }) => {
-            setText(target.value);
-            setWhy("");
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            void send();
-          }}
-        />
-        <div className="goes">
-          <Menu
-            trigger={
-              <button type="button" className="chip" aria-label={`Which agent: ${who ? nameOf(who) : "none yet"}`}>
-                <Sign name="agent" />
-                <span>{who ? nameOf(who) : "An agent"}</span>
-                <Sign name="open" />
-              </button>
-            }
-            groups={[{ name: "Which agent", items: all.map(({ agent, quiet }) => ({ id: agent, name: nameOf(agent), sign: "agent" as const, isChosen: agent === who, ...(quiet && { says: "Its computer is off" }) })) }]}
-            onChoose={setChosen}
-          />
-          <Button kind="main" isSubmit disabled={isSending}>
-            Suggest pages
-          </Button>
-        </div>
-      </div>
-      {why && <p role="alert">{why}</p>}
-      <div className="examples">
-        {EXAMPLES.map((one) => (
-          <button
-            key={one}
-            type="button"
-            disabled={text.trim() !== "" && !EXAMPLES.includes(text)}
-            onClick={(event) => {
-              setText(one);
-              event.currentTarget.form?.querySelector("textarea")?.focus();
-            }}
-          >
-            {one.split(":")[0]}
-          </button>
-        ))}
-      </div>
-    </form>
+      why={why}
+      isSending={isSending}
+      onSend={() => void send()}
+    />
   );
 }
 
@@ -131,7 +84,7 @@ export function Before({ briefs, onOpen }: { briefs: readonly BriefShown[]; onOp
     <button key={brief} type="button" className="asked-before" onClick={() => onOpen(brief)}>
       <Sign name="agent" />
       <span>
-        <b>{is === "suggested" ? `${nameOf(who)} suggests ${pages.length === 1 ? "one page" : `${pages.length} pages`}` : `${nameOf(who)} thinks`}</b> <span className="soft">{text}</span>
+        <b>{is === "suggested" ? `${agentOf({ for: who })} suggests ${pages.length === 1 ? "one page" : `${pages.length} pages`}` : `${agentOf({ for: who })} thinks`}</b> <span className="soft">{text}</span>
       </span>
       <Sign name="open" />
     </button>
@@ -142,7 +95,7 @@ type Shown = { brief: BriefShown; why: string; onAgain: () => void; onDrop: () =
 
 /** The agent has not answered yet, or gave it back. */
 export function Thinking({ brief, why, onAgain, onDrop }: Shown) {
-  const who = nameOf(brief.for);
+  const who = agentOf(brief);
   return (
     <>
       <p className="soft">“{brief.text}”</p>
@@ -254,7 +207,7 @@ export function Suggested({ brief, changes, why, onChange, onWrite, onAgain, onD
 }
 
 /** What the window is called while it shows this. */
-export const nameOfBrief = ({ is, for: who }: BriefShown): string => (is === "suggested" ? `${nameOf(who)} would make this` : is === "dropped" ? `${nameOf(who)} gave it back` : `${nameOf(who)} looks at it`);
+export const nameOfBrief = ({ is, for: who }: BriefShown): string => (is === "suggested" ? `${agentOf({ for: who })} would make this` : is === "dropped" ? `${agentOf({ for: who })} gave it back` : `${agentOf({ for: who })} looks at it`);
 
 /** One brief, from the question to the list. `onAgain` goes back to the box, and `onEnd` closes the window. */
 export function OneBrief({ brief, onAgain, onEnd }: { brief: BriefShown; onAgain: () => void; onEnd: () => void }) {
@@ -282,7 +235,7 @@ export function OneBrief({ brief, onAgain, onEnd }: { brief: BriefShown; onAgain
     run(async () => {
       const now = await act("write", { brief: brief.brief, saw: brief.version, pages: pagesOf(brief, changes) }, brief.brief);
       keep("");
-      const who = nameOf(brief.for);
+      const who = agentOf(brief);
       say({
         says: now.quiet ? `${who} begins when its computer is on.` : `${who} writes. You can go on, and Today tells you when it is ready.`,
         undo: () =>

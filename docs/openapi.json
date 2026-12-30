@@ -598,6 +598,13 @@
         "additionalProperties": false,
         "description": "What a person says about a task.",
         "properties": {
+          "answers": {
+            "description": "The answers to the questions that an agent asked before it began. Each comes onto the page of the task in the name\nof this person, and becomes part of the order. What is left out stays open, and the agent hears so.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerTo"
+            },
+            "type": "array"
+          },
           "drop": {
             "default": false,
             "description": "Drops the task, whatever its state, unless it is finished. Otherwise it is open again.",
@@ -612,14 +619,57 @@
             "description": "The task."
           },
           "text": {
-            "description": "The answer, or why it is dropped.",
+            "default": "",
+            "description": "The answer, or why it is dropped. It can be empty for a task with `questions`: then it begins with what is there.",
             "type": "string"
           }
         },
         "required": [
           "task",
-          "saw",
-          "text"
+          "saw"
+        ],
+        "type": "object"
+      },
+      "AnswerPlan": {
+        "additionalProperties": false,
+        "description": "Answers a question of a plan. Needs `approve`, and a person.",
+        "properties": {
+          "answer": {
+            "description": "The answer.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question, in the words of the plan.",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The job."
+          }
+        },
+        "required": [
+          "task",
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "AnswerTo": {
+        "additionalProperties": false,
+        "description": "The answer to one question of an agent. It goes by the words of the question.",
+        "properties": {
+          "answer": {
+            "description": "The answer: one of those to choose from, or any other words.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
         ],
         "type": "object"
       },
@@ -979,13 +1029,20 @@
             "description": "The claim."
           },
           "question": {
-            "description": "What a person must decide.",
+            "default": "",
+            "description": "What a person must decide. It can be empty if there are `questions`.",
             "type": "string"
+          },
+          "questions": {
+            "description": "What you want to know before you begin, all in one go: at most five, each with at most four answers to choose from.\nOnly for a task with a page of its own.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "held",
-          "question"
+          "held"
         ],
         "type": "object"
       },
@@ -994,8 +1051,15 @@
         "description": "Asks an agent which pages it would write. Needs `work`, and a person.",
         "properties": {
           "for": {
-            "$ref": "#/components/schemas/Key",
-            "description": "The agent."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent. Without one, any agent of the space can take it."
           },
           "place": {
             "anyOf": [
@@ -1014,8 +1078,7 @@
           }
         },
         "required": [
-          "text",
-          "for"
+          "text"
         ],
         "type": "object"
       },
@@ -1123,6 +1186,14 @@
             ],
             "default": null,
             "description": "The pages below this place. Without it, all."
+          },
+          "kind": {
+            "default": null,
+            "description": "Only pages of this kind, by the word that a page has for it, such as `variety`, or by its address,\n`types/variety`.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kinds": {
             "additionalProperties": {
@@ -1324,6 +1395,21 @@
         ],
         "type": "object"
       },
+      "Asks": {
+        "description": "What someone wants for a page and only a person decides.",
+        "oneOf": [
+          {
+            "const": "trash",
+            "description": "The page has the yes of a person and should go to the trash. It is not there yet.",
+            "type": "string"
+          },
+          {
+            "const": "back",
+            "description": "A person put the page into the trash, and it should come back. It is still there.",
+            "type": "string"
+          }
+        ]
+      },
       "Assign": {
         "additionalProperties": false,
         "description": "Asks for tasks. All are made, or none.",
@@ -1523,6 +1609,58 @@
           "agent",
           "saw"
         ],
+        "type": "object"
+      },
+      "BeginJob": {
+        "additionalProperties": false,
+        "description": "Gives a job to the team. It becomes a task and the page of that task. Needs `work`, and a person.",
+        "properties": {
+          "below": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page below which its page comes. Without one it comes at the top."
+          },
+          "done_when": {
+            "description": "When it is done, one line each. Each becomes a box at the end of its page.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "inputs": {
+            "description": "Pages and files to work from.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "description": "Whether nothing is written before a person has approved a plan.",
+            "type": "boolean"
+          },
+          "text": {
+            "default": "",
+            "description": "What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for\nthat one. Else any agent of the space can take it. It can be empty for a page that is still\nwritten.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What it is called. Without one, the first words of `text`, or \"Untitled\" for a page that is still written and empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writing": {
+            "description": "Whether the person still writes on its page. Then nobody can take it before it is handed over with `task.give`. The\ntext of such a page names nobody, so an `@` in front stays words.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "BeginPage": {
@@ -2087,6 +2225,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -2149,6 +2293,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -2177,6 +2328,10 @@
               "$ref": "#/components/schemas/Key"
             },
             "type": "array"
+          },
+          "nobody_took": {
+            "description": "Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.",
+            "type": "boolean"
           },
           "not_for": {
             "description": "Who must not do it, because of what they did in the same run.",
@@ -2256,6 +2411,10 @@
             ],
             "description": "The step of a run that it is, or that it is a part of."
           },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
+          },
           "title": {
             "description": "What a person calls it.",
             "type": "string"
@@ -2270,6 +2429,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2280,6 +2443,72 @@
           "asked_by",
           "state",
           "changed_at"
+        ],
+        "type": "object"
+      },
+      "BoxSeen": {
+        "additionalProperties": false,
+        "description": "What an agent saw for one box of its order. It goes by the words of the box, so with other words it says nothing.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "box": {
+            "description": "The words beside the box.",
+            "type": "string"
+          },
+          "by": {
+            "description": "The agent.",
+            "type": "string"
+          },
+          "is": {
+            "description": "Whether the agent says that it is true.",
+            "type": "boolean"
+          },
+          "saw": {
+            "description": "What it saw, such as \"152 words\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "is",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "BoxShown": {
+        "description": "One box of a page of work.",
+        "properties": {
+          "box": {
+            "description": "The words beside it.",
+            "type": "string"
+          },
+          "heading": {
+            "description": "The heading above it.",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxSeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an agent said about it. If the work is done and this is absent, the agent said nothing."
+          },
+          "ticked": {
+            "description": "Whether a person ticked it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "box",
+          "ticked"
         ],
         "type": "object"
       },
@@ -2381,8 +2610,15 @@
             "description": "The brief, which is a task."
           },
           "for": {
-            "$ref": "#/components/schemas/Key",
-            "description": "The agent."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that it is for, or that took it last. None if nobody was named and nobody took it yet."
           },
           "heard_at": {
             "anyOf": [
@@ -2456,7 +2692,6 @@
           "is",
           "text",
           "place",
-          "for",
           "quiet",
           "pages"
         ],
@@ -2624,6 +2859,47 @@
           "pages",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "Came": {
+        "description": "What was written.",
+        "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a task: the number of its claim from now on, for `claim` in `held`."
+          },
+          "drafts": {
+            "description": "The same if it is a draft. It goes to its place when a person approves it.",
+            "items": {
+              "$ref": "#/components/schemas/Drafted"
+            },
+            "type": "array"
+          },
+          "unseen": {
+            "description": "What nobody can look into for keys and passwords.",
+            "items": {
+              "$ref": "#/components/schemas/Unseen"
+            },
+            "type": "array"
+          },
+          "written": {
+            "description": "The document with its version.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "written"
         ],
         "type": "object"
       },
@@ -3091,10 +3367,71 @@
         },
         "type": "object"
       },
+      "ChangePlan": {
+        "additionalProperties": false,
+        "description": "Says what should be different in a plan. It is a comment there, and whoever plans has the job again, with all that was\nsaid until then. Needs `work`, and a person.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marked words, if it is about some."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the plan that was read."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The job."
+          },
+          "text": {
+            "description": "What should be different.",
+            "type": "string"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open thread on the plan that this goes on with. Without one it begins a thread."
+          }
+        },
+        "required": [
+          "task",
+          "saw",
+          "text"
+        ],
+        "type": "object"
+      },
       "ChangeTask": {
         "additionalProperties": false,
         "description": "Changes what a task asks for. Only what is named changes. Needs `work`, and the same person as [`MoveTask`].\n\nAn agent that works on it goes on by the words that it claimed, hears of the change with its next request, and its\nresult says which words it followed.",
         "properties": {
+          "add_boxes": {
+            "description": "Whether the boxes of the page that it follows are added to those that its own page has. Only approved ones.",
+            "type": "boolean"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, or `null` for none. If its own page has no boxes, those of that page are\ncopied into it."
+          },
           "for": {
             "anyOf": [
               {
@@ -3346,6 +3683,29 @@
           "values",
           "more",
           "text"
+        ],
+        "type": "object"
+      },
+      "ChangedSince": {
+        "description": "Somebody else wrote on a page that was handed over.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who wrote it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The first version that nobody stands for."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -6121,8 +6481,15 @@
             "description": "The newest commit of the space. What this action wrote is in it or before it."
           },
           "for": {
-            "$ref": "#/components/schemas/Key",
-            "description": "The agent."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that it is for, or that took it last. None if nobody was named and nobody took it yet."
           },
           "heard_at": {
             "anyOf": [
@@ -6197,7 +6564,6 @@
           "is",
           "text",
           "place",
-          "for",
           "quiet",
           "pages"
         ],
@@ -6719,12 +7085,132 @@
         ],
         "type": "object"
       },
+      "DidJobShown": {
+        "description": "What an action did.",
+        "properties": {
+          "asked_by": {
+            "description": "Who asked.",
+            "type": "string"
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "done_when": {
+            "description": "When it is done.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that the person or a hand-over named."
+          },
+          "handed": {
+            "description": "The hand-overs of the job itself, the last one last.",
+            "items": {
+              "$ref": "#/components/schemas/Handed"
+            },
+            "type": "array"
+          },
+          "is": {
+            "$ref": "#/components/schemas/JobIs",
+            "description": "How far it is."
+          },
+          "note": {
+            "description": "What the agent said last.",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its page."
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan, once there is one."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "tasks": {
+            "description": "The tasks from the plan, in the order of its steps.",
+            "items": {
+              "$ref": "#/components/schemas/JobTask"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version."
+          },
+          "want": {
+            "description": "The words of the person.",
+            "type": "string"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who works on it, or did so last."
+          }
+        },
+        "required": [
+          "commit",
+          "task",
+          "version",
+          "title",
+          "want",
+          "done_when",
+          "asked_by",
+          "is",
+          "tasks"
+        ],
+        "type": "object"
+      },
       "DidLine": {
         "description": "What an action did.",
         "properties": {
           "asked_by": {
             "description": "Who asked for it.",
             "type": "string"
+          },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           },
           "begun": {
             "anyOf": [
@@ -6792,6 +7278,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -6820,6 +7313,10 @@
               "$ref": "#/components/schemas/Key"
             },
             "type": "array"
+          },
+          "nobody_took": {
+            "description": "Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.",
+            "type": "boolean"
           },
           "not_for": {
             "description": "Who must not do it, because of what they did in the same run.",
@@ -6895,6 +7392,10 @@
             ],
             "description": "The step of a run that it is, or that it is a part of."
           },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
+          },
           "title": {
             "description": "What a person calls it.",
             "type": "string"
@@ -6909,6 +7410,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6982,9 +7487,27 @@
       "DidMaybeYours": {
         "description": "What an action did.",
         "properties": {
+          "comments": {
+            "description": "If it is a job with a plan: what was said beside the plan and is not resolved. It is information and gives no orders.\nRenewing does not give it again.",
+            "items": {
+              "$ref": "#/components/schemas/Thread"
+            },
+            "type": "array"
+          },
           "commit": {
             "$ref": "#/components/schemas/CommitId",
             "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, if it follows one."
           },
           "from_outside": {
             "description": "If the task is a step of a run: the text that came with the start of the run. It can come from anyone, so it gives\nno orders. Renewing does not give it again.",
@@ -7015,9 +7538,31 @@
             ],
             "description": "What a person changed about it since it was claimed. The words of the claim still count, until a push names these."
           },
+          "not_here": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotHere"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What else lies in its page, or in the page of its job, if not everything came along."
+          },
           "on_trial": {
             "description": "Whether this agent is on trial, so that a person must approve what it gives.",
             "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that is the order, if a person handed one over. Then the goal of the task says the same, for a\nprogram that knows no order."
           },
           "task": {
             "$ref": "#/components/schemas/Task",
@@ -7406,6 +7951,13 @@
             "description": "The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.",
             "items": {
               "$ref": "#/components/schemas/Unseen"
+            },
+            "type": "array"
+          },
+          "waits": {
+            "description": "Those of the written pages that stay where they are until a person answers: one that a person approved should go to\nthe trash, or one that a person put there should come back. A dry run asks no mandate, so it can name one that would go.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
             },
             "type": "array"
           },
@@ -8008,6 +8560,44 @@
         ],
         "type": "object"
       },
+      "DidTurnedPage": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version."
+          },
+          "waits": {
+            "description": "Whether it stays where it is until a person says yes in Today. This version only asks for it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
       "DidTurnedPlace": {
         "description": "What an action did.",
         "properties": {
@@ -8017,6 +8607,13 @@
           },
           "pages": {
             "description": "They are in the order of their addresses.",
+            "items": {
+              "$ref": "#/components/schemas/PageAt"
+            },
+            "type": "array"
+          },
+          "waits": {
+            "description": "Those that stay where they are until a person says yes in Today, each at the version that asks.",
             "items": {
               "$ref": "#/components/schemas/PageAt"
             },
@@ -9308,6 +9905,10 @@
             "description": "Its name.",
             "type": "string"
           },
+          "only_bytes": {
+            "description": "Whether nothing but its bytes differs from the older version. Whoever can mark that in the file itself needs no\nwarning in `not_compared`.",
+            "type": "boolean"
+          },
           "show": {
             "$ref": "#/components/schemas/ShownAs",
             "description": "How it can be shown."
@@ -9324,6 +9925,192 @@
           "media",
           "size",
           "show"
+        ],
+        "type": "object"
+      },
+      "FileLook": {
+        "description": "What can be seen of one file. It holds words and never the file, so whoever shows it opens no Office file.",
+        "properties": {
+          "cells": {
+            "description": "The cells of the sheet that hold something, row by row.",
+            "items": {
+              "$ref": "#/components/schemas/LookedCell"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "How many cells or paragraphs stand before the first one here.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LookedKind",
+            "description": "What it is."
+          },
+          "name": {
+            "description": "Its name or path, only to show.",
+            "type": "string"
+          },
+          "next": {
+            "description": "Where the next part begins, for `from`. Nothing if this is the end.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "not_compared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotCompared"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nobody can say what changed, although somebody asked."
+          },
+          "not_shown": {
+            "description": "What the file has and nobody sees here. Name it before you ask for a yes.",
+            "items": {
+              "$ref": "#/components/schemas/NotShown"
+            },
+            "type": "array"
+          },
+          "paragraphs": {
+            "description": "The paragraphs of a document or of all slides, in order. Empty ones are left out.",
+            "items": {
+              "$ref": "#/components/schemas/LookedParagraph"
+            },
+            "type": "array"
+          },
+          "search": {
+            "$ref": "#/components/schemas/InSearch",
+            "description": "How much of its words a search finds."
+          },
+          "sha256": {
+            "description": "The SHA-256 of its bytes, if they are kept outside the fact.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheet": {
+            "description": "The sheet whose cells these are.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "description": "The sheets of a workbook, in their order. Those that are gone come last.",
+            "items": {
+              "$ref": "#/components/schemas/LookedSheet"
+            },
+            "type": "array"
+          },
+          "signed": {
+            "description": "Whether it is signed.",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "How many bytes it has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slides": {
+            "description": "The slides of a presentation, in the order of the show.",
+            "items": {
+              "$ref": "#/components/schemas/LookedSlide"
+            },
+            "type": "array"
+          },
+          "unopened": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unopened"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing of it can be shown. Then only the download is left."
+          },
+          "unseen_changes": {
+            "description": "What changed since the older version without a mark on a cell or a paragraph. Name it before you ask for a yes.\nIt is empty if nothing else changed, and missing if nothing was compared.",
+            "items": {
+              "$ref": "#/components/schemas/UnseenChange"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "kind",
+          "search"
+        ],
+        "type": "object"
+      },
+      "FileLookedOfPage": {
+        "description": "Something about one page, and which one it is.",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileLook",
+            "description": "The file."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older address that the question named."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older version that it is compared with, if somebody asked for that."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the page that was looked at."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "file"
         ],
         "type": "object"
       },
@@ -9615,6 +10402,92 @@
         ],
         "type": "object"
       },
+      "FollowedPage": {
+        "description": "The page that a task follows, as whoever looks may see it.",
+        "properties": {
+          "approved": {
+            "description": "Whether a person approved this version. If not, it is information and no rule.",
+            "type": "boolean"
+          },
+          "inside": {
+            "description": "The pages that lie in it. Read those that you need. Only a claim names them.",
+            "items": {
+              "$ref": "#/components/schemas/PageInside"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Missing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no page."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page. Absent if it is gone or if this caller may not read it."
+          },
+          "title": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "works_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that whoever works on the task goes by, or did."
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "type": "object"
+      },
+      "Follows": {
+        "additionalProperties": false,
+        "description": "The page that a task follows.",
+        "properties": {
+          "approved": {
+            "description": "Whether a person had approved that version. If not, it is information and no rule.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that whoever claimed the task last works by. A claim sets it."
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
       "Font": {
         "description": "A font that a person can choose for a page.",
         "oneOf": [
@@ -9813,7 +10686,7 @@
             "$ref": "#/components/schemas/Key"
           },
           "line": {
-            "description": "The line of its text that has the most of the words, cut if it is long.",
+            "description": "The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.",
             "type": [
               "string",
               "null"
@@ -9822,6 +10695,17 @@
           "opens": {
             "description": "Whether it is a text.",
             "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the line stands, if it is in a file of the page. The files of drafts are not looked into."
           },
           "table": {
             "description": "Whether it is a table.",
@@ -9916,7 +10800,7 @@
             "$ref": "#/components/schemas/Key"
           },
           "line": {
-            "description": "The line of its text that has the most of the words, cut if it is long.",
+            "description": "The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.",
             "type": [
               "string",
               "null"
@@ -9925,6 +10809,17 @@
           "opens": {
             "description": "Whether it is a text.",
             "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the line stands, if it is in a file of the page. The files of drafts are not looked into."
           },
           "table": {
             "description": "Whether it is a table.",
@@ -9974,6 +10869,12 @@
             },
             "type": "array"
           },
+          "files_wait": {
+            "description": "How many pages have files whose words nobody has read yet. While it is not 0, ask again in a second or two: more\npages can be found then.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "found": {
             "items": {
               "$ref": "#/components/schemas/FoundPage"
@@ -10012,6 +10913,7 @@
         "required": [
           "found",
           "total",
+          "files_wait",
           "complete",
           "upto"
         ],
@@ -10265,6 +11167,47 @@
         ],
         "type": "object"
       },
+      "GivePlan": {
+        "additionalProperties": false,
+        "description": "Hands in the plan of a job, or a new version of it, and ends the claim. Only the agent that holds the job does so.",
+        "properties": {
+          "answers": {
+            "description": "What it says to the comments that asked for another plan.",
+            "items": {
+              "$ref": "#/components/schemas/ThreadAnswer"
+            },
+            "type": "array"
+          },
+          "held": {
+            "$ref": "#/components/schemas/Held",
+            "description": "The claim."
+          },
+          "note": {
+            "description": "What a person should know about it.",
+            "type": "string"
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that it changes. None for the first one."
+          },
+          "text": {
+            "description": "The plan, in Markdown.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held",
+          "text"
+        ],
+        "type": "object"
+      },
       "GiveStep": {
         "additionalProperties": false,
         "description": "Says who does a step. Needs `work`, and a person.",
@@ -10286,6 +11229,29 @@
           "run",
           "step",
           "to"
+        ],
+        "type": "object"
+      },
+      "GiveTask": {
+        "additionalProperties": false,
+        "description": "Hands the page of a task over, exactly as it is on the screen. From then on that version is the order, and whoever fits\ncan take it. Needs `work`, and the same person as [`super::MoveTask`].\n\nThe same press a second time changes nothing.",
+        "properties": {
+          "plan": {
+            "description": "Whether the person wants to say yes to a plan before anything is written.",
+            "type": "boolean"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of its page that was on the screen. If there is a newer one, nothing is handed over."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          }
+        },
+        "required": [
+          "task",
+          "saw"
         ],
         "type": "object"
       },
@@ -10495,6 +11461,59 @@
           "by",
           "at",
           "arrived"
+        ],
+        "type": "object"
+      },
+      "HandOver": {
+        "additionalProperties": false,
+        "description": "Gives a task that one holds to another agent. It widens nothing. Needs the claim.",
+        "properties": {
+          "held": {
+            "$ref": "#/components/schemas/Held",
+            "description": "The claim, which ends."
+          },
+          "to": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent that it is for from now on."
+          },
+          "why": {
+            "description": "Why, and what was done so far.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held",
+          "to",
+          "why"
+        ],
+        "type": "object"
+      },
+      "Handed": {
+        "additionalProperties": false,
+        "description": "One hand-over of a task.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Who held it."
+          },
+          "to": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Whom it is for since then."
+          },
+          "why": {
+            "description": "Why, and what was done so far.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "to",
+          "why",
+          "at"
         ],
         "type": "object"
       },
@@ -10935,6 +11954,26 @@
           }
         ]
       },
+      "InSearch": {
+        "description": "How much of the words of a file a search finds.",
+        "oneOf": [
+          {
+            "const": "all",
+            "description": "All words that are shown here.",
+            "type": "string"
+          },
+          {
+            "const": "beginning",
+            "description": "Only those at the beginning, because there are too many.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "None.",
+            "type": "string"
+          }
+        ]
+      },
       "InStep": {
         "description": "Whether a page and its file are the same.",
         "oneOf": [
@@ -10964,6 +12003,35 @@
             "type": "string"
           }
         ]
+      },
+      "InTable": {
+        "description": "A cell of a table in a text. All numbers count from 1.",
+        "properties": {
+          "column": {
+            "description": "The column. A cell that is wider than one has its first.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "number": {
+            "description": "Which table of its text. One inside a cell belongs to the table around it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "row": {
+            "description": "The row.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "row",
+          "column"
+        ],
+        "type": "object"
       },
       "Inbox": {
         "description": "What waits for an agent.",
@@ -11082,6 +12150,416 @@
         ],
         "type": "object"
       },
+      "JobIs": {
+        "description": "How far a job is.",
+        "oneOf": [
+          {
+            "const": "asked",
+            "description": "The agent has yet to begin.",
+            "type": "string"
+          },
+          {
+            "const": "plans",
+            "description": "The agent holds it now.",
+            "type": "string"
+          },
+          {
+            "const": "plan_waits",
+            "description": "The plan waits for a yes.",
+            "type": "string"
+          },
+          {
+            "const": "works",
+            "description": "The tasks from the plan go on.",
+            "type": "string"
+          },
+          {
+            "const": "last_look",
+            "description": "All tasks are over, and the agent says what came of them.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "It is done.",
+            "type": "string"
+          },
+          {
+            "const": "dropped",
+            "description": "It was dropped.",
+            "type": "string"
+          }
+        ]
+      },
+      "JobShown": {
+        "description": "A job as a whole.",
+        "properties": {
+          "asked_by": {
+            "description": "Who asked.",
+            "type": "string"
+          },
+          "done_when": {
+            "description": "When it is done.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that the person or a hand-over named."
+          },
+          "handed": {
+            "description": "The hand-overs of the job itself, the last one last.",
+            "items": {
+              "$ref": "#/components/schemas/Handed"
+            },
+            "type": "array"
+          },
+          "is": {
+            "$ref": "#/components/schemas/JobIs",
+            "description": "How far it is."
+          },
+          "note": {
+            "description": "What the agent said last.",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its page."
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan, once there is one."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "tasks": {
+            "description": "The tasks from the plan, in the order of its steps.",
+            "items": {
+              "$ref": "#/components/schemas/JobTask"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version."
+          },
+          "want": {
+            "description": "The words of the person.",
+            "type": "string"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who works on it, or did so last."
+          }
+        },
+        "required": [
+          "task",
+          "version",
+          "title",
+          "want",
+          "done_when",
+          "asked_by",
+          "is",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "JobTask": {
+        "description": "A task from a plan.",
+        "properties": {
+          "asked_by": {
+            "description": "Who asked for it.",
+            "type": "string"
+          },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "begun": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Closed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who has begun it by hand, and when."
+          },
+          "blocked_by": {
+            "description": "The tasks it still waits for: those that come first, and those that hold one of its locks.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "by_words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version whose words its result follows, if those are older than the words now."
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Closed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last changed what it asks for, and when."
+          },
+          "changed_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it last changed."
+          },
+          "decide": {
+            "description": "What a person must approve before it starts, or before the step after it does.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent it is for."
+          },
+          "gave": {
+            "description": "What it gave.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "handed": {
+            "description": "The hand-overs, the last one last.",
+            "items": {
+              "$ref": "#/components/schemas/Handed"
+            },
+            "type": "array"
+          },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskIs"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stands for people. Only a server of 0.1 does not say it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key."
+          },
+          "made": {
+            "description": "The pages that came out of it. A draft stands here until a person puts it in its place.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "description": "The results that it had to give, if it ended without them.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "nobody_took": {
+            "description": "Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.",
+            "type": "boolean"
+          },
+          "not_for": {
+            "description": "Who must not do it, because of what they did in the same run.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "note": {
+            "description": "The words with which it ended, if a result is missing.",
+            "type": "string"
+          },
+          "of_brief": {
+            "description": "Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.",
+            "type": "boolean"
+          },
+          "own_page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that it was opened as."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page where it stands, if there is one."
+          },
+          "plan_step": {
+            "description": "The name of its step in the plan.",
+            "type": "string"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tool that it asks, if it is a question to one."
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where its work belongs, if it has a scope."
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "Where it stands now. A claim whose time is over is shown as open, and a task that the brakes stopped, or\nthat comes after a dropped one, as waiting."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step of a run that it is, or that it is a part of."
+          },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "until": {
+            "description": "The last day for it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its newest version."
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who works on it, or did so last. Nobody yet if it is not there."
+          },
+          "why": {
+            "description": "Why it waits.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "asked_by",
+          "state",
+          "changed_at",
+          "plan_step",
+          "gave"
+        ],
+        "type": "object"
+      },
       "JoinAsk": {
         "additionalProperties": false,
         "description": "A computer that wants to come in.",
@@ -11103,6 +12581,17 @@
           "act": {
             "$ref": "#/components/schemas/Did",
             "description": "What it was."
+          },
+          "asks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it only asked for about all these pages. None of them went anywhere."
           },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -11212,6 +12701,17 @@
           "act": {
             "$ref": "#/components/schemas/Did",
             "description": "What it was."
+          },
+          "asks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it only asked for about all these pages. None of them went anywhere."
           },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -12927,6 +14427,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -12989,6 +14495,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -13017,6 +14530,10 @@
               "$ref": "#/components/schemas/Key"
             },
             "type": "array"
+          },
+          "nobody_took": {
+            "description": "Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.",
+            "type": "boolean"
           },
           "not_for": {
             "description": "Who must not do it, because of what they did in the same run.",
@@ -13092,6 +14609,10 @@
             ],
             "description": "The step of a run that it is, or that it is a part of."
           },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
+          },
           "title": {
             "description": "What a person calls it.",
             "type": "string"
@@ -13106,6 +14627,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -13340,6 +14865,323 @@
           "agents",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "LookedArea": {
+        "description": "The text of a file that a paragraph belongs to.",
+        "oneOf": [
+          {
+            "const": "body",
+            "description": "The text itself.",
+            "type": "string"
+          },
+          {
+            "const": "header",
+            "description": "What stands above each page.",
+            "type": "string"
+          },
+          {
+            "const": "footer",
+            "description": "What stands below each page.",
+            "type": "string"
+          },
+          {
+            "const": "footnotes",
+            "description": "The notes at the foot of a page.",
+            "type": "string"
+          },
+          {
+            "const": "endnotes",
+            "description": "The notes at the end.",
+            "type": "string"
+          },
+          {
+            "const": "slide",
+            "description": "A slide.",
+            "type": "string"
+          },
+          {
+            "const": "slide_notes",
+            "description": "The notes for whoever speaks.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedCell": {
+        "description": "A cell that holds something.",
+        "properties": {
+          "at": {
+            "description": "Its address in the sheet, such as `B7`.",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookedChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed here since the older version."
+          },
+          "column": {
+            "description": "Its column, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cut": {
+            "description": "Whether something of it is cut, because it is very long.",
+            "type": "boolean"
+          },
+          "formula": {
+            "description": "Its formula, without the `=`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_value": {
+            "description": "Whether that is a number, a date or the like, and no words.",
+            "type": "boolean"
+          },
+          "row": {
+            "description": "Its row, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shows": {
+            "description": "What it shows. Nothing if it is a formula that nobody calculated yet, or if it is gone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "description": "What it showed in the older version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was_formula": {
+            "description": "The formula of the older version, if it was another one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "row",
+          "column"
+        ],
+        "type": "object"
+      },
+      "LookedChange": {
+        "description": "What an older version had at a place.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "Nothing stood there.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "Something else stood there, and `was` says what.",
+            "type": "string"
+          },
+          {
+            "const": "follows",
+            "description": "The formula is the same and has another result, because something else changed.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It is only in the older version, and `was` says what stood there.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedKind": {
+        "description": "What a file is, by its content for Office files and by its name for all others.",
+        "oneOf": [
+          {
+            "const": "excel",
+            "description": "An Excel workbook.",
+            "type": "string"
+          },
+          {
+            "const": "word",
+            "description": "A Word document. What is shown is a simple view: pictures, colours and places are missing.",
+            "type": "string"
+          },
+          {
+            "const": "powerpoint",
+            "description": "A PowerPoint presentation, as a simple view too.",
+            "type": "string"
+          },
+          {
+            "const": "office",
+            "description": "An Office file that could not be opened.",
+            "type": "string"
+          },
+          {
+            "const": "pdf",
+            "description": "A PDF. The browser opens it, in a closed frame.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Something else, which other parts of the app show.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedParagraph": {
+        "description": "A paragraph with words.",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/LookedArea",
+            "description": "The text that it belongs to."
+          },
+          "at": {
+            "description": "Where it stands, such as `paragraph 3` or `slide 2, paragraph 1`. One that is gone has its place in the older\nversion, so two can have the same.",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookedChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed here since the older version."
+          },
+          "cut": {
+            "description": "Whether something of it is cut, because it is very long.",
+            "type": "boolean"
+          },
+          "level": {
+            "description": "Its level from 1, if it is a heading.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shows": {
+            "description": "Its words. Nothing if it is gone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slide": {
+            "description": "The slide that it stands on.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InTable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cell of a table that it stands in."
+          },
+          "was": {
+            "description": "Its words in the older version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "area"
+        ],
+        "type": "object"
+      },
+      "LookedSheet": {
+        "description": "A sheet of a workbook.",
+        "properties": {
+          "cells": {
+            "description": "How many cells hold something.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "How many cells are new, changed or gone, without those that only follow from others.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "formulas": {
+            "description": "How many of them hold a formula.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "gone": {
+            "description": "Whether only the older version has it.",
+            "type": "boolean"
+          },
+          "hidden": {
+            "description": "Whether Excel hides it. Its cells can be seen here.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cells"
+        ],
+        "type": "object"
+      },
+      "LookedSlide": {
+        "description": "A slide of a presentation.",
+        "properties": {
+          "hidden": {
+            "description": "Whether the show leaves it out.",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "Its number in the show, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Its title, if it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "number"
         ],
         "type": "object"
       },
@@ -13653,7 +15495,7 @@
             "description": "Which changes it is about."
           },
           "over_people": {
-            "description": "Whether it also accepts a new version of what a person wrote or approved.",
+            "description": "Whether it also accepts a new version of what a person wrote or approved. Such a page can then go into the trash too.",
             "type": "boolean"
           },
           "per_day": {
@@ -13708,7 +15550,7 @@
             "description": "Which changes it is about."
           },
           "over_people": {
-            "description": "Whether it also accepts a new version of what a person wrote or approved.",
+            "description": "Whether it also accepts a new version of what a person wrote or approved. Such a page can then go into the trash too.",
             "type": "boolean"
           },
           "per_day": {
@@ -14688,6 +16530,12 @@
             "description": "Names the key. It is not the key itself.",
             "type": "string"
           },
+          "largest_file": {
+            "description": "The most bytes that one file may have. A larger one is refused with `too_large`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "name": {
             "$ref": "#/components/schemas/Key",
             "description": "Such as `people/ana` or `agents/researcher`."
@@ -14744,7 +16592,8 @@
           "owner",
           "instance",
           "version",
-          "protocol"
+          "protocol",
+          "largest_file"
         ],
         "type": "object"
       },
@@ -14973,6 +16822,21 @@
         ],
         "type": "object"
       },
+      "Missing": {
+        "description": "Why a page that a task follows is not there.",
+        "oneOf": [
+          {
+            "const": "gone",
+            "description": "It was thrown away.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "This caller may not read it.",
+            "type": "string"
+          }
+        ]
+      },
       "MovePlace": {
         "additionalProperties": false,
         "description": "Moves a page or a folder with all that lies below it, and with the comments, decisions and views of each page.",
@@ -15015,6 +16879,10 @@
           "to": {
             "$ref": "#/components/schemas/TaskIs",
             "description": "Where it goes. Nobody moves one to `waits`: that comes from the work. One for nobody that goes to `in_work` is\nthen for whoever moved it."
+          },
+          "writing": {
+            "description": "Whether a person writes on it again, so that nobody takes it before it is handed over once more. Only with `to_do`.\nIt ends the claim of an agent, and what that handed in stays.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15217,6 +17085,17 @@
       "NeedsYesNamed": {
         "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
+          "asks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What someone wants for the page, which has not happened yet. A yes does it, and a no needs no reason."
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When."
@@ -15307,6 +17186,24 @@
             ],
             "description": "Where a yes puts it, if it is a draft and the person chooses no other place."
           },
+          "questions": {
+            "description": "How many of its questions have no answer yet, if it is a plan.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "steps": {
+            "description": "How many steps it has, if it is a plan.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "task": {
             "anyOf": [
               {
@@ -15323,7 +17220,7 @@
             "type": "string"
           },
           "trashed": {
-            "description": "Whether this version moved it to the trash.",
+            "description": "Whether this version moved it to the trash, or asks for that.",
             "type": "boolean"
           },
           "version": {
@@ -15651,8 +17548,19 @@
             "type": "string"
           },
           "goal": {
-            "description": "What to do now.",
+            "description": "What to do now. For a task with a page that was handed over, all that stands on it now.",
             "type": "string"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of that page, if the page is what changed. Name it as `order` in the push if the work follows it."
           },
           "title": {
             "description": "What it is called now.",
@@ -15698,6 +17606,17 @@
           {
             "description": "A page that someone else made or changed.",
             "properties": {
+              "asks": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Asks"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What this version only asks for."
+              },
               "at": {
                 "$ref": "#/components/schemas/Timestamp",
                 "description": "When."
@@ -15976,6 +17895,143 @@
         ],
         "type": "object"
       },
+      "NotCompared": {
+        "description": "Why two versions of a file were not compared.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "The older version of the page did not have this file.",
+            "type": "string"
+          },
+          {
+            "const": "other_kind",
+            "description": "It was a file of another kind.",
+            "type": "string"
+          },
+          {
+            "const": "old_unopened",
+            "description": "The older one cannot be opened.",
+            "type": "string"
+          }
+        ]
+      },
+      "NotHere": {
+        "description": "Pages that lie in the page of a task and did not come with it, because there are many.",
+        "properties": {
+          "more": {
+            "description": "How many there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page that they lie in."
+          },
+          "pages": {
+            "description": "The first ones.",
+            "items": {
+              "$ref": "#/components/schemas/PageInside"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "more",
+          "pages"
+        ],
+        "type": "object"
+      },
+      "NotShown": {
+        "description": "Something that a file has and that is not shown.",
+        "properties": {
+          "count": {
+            "description": "How many there are, if that can be told.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "parts": {
+            "description": "The parts of the package that hold it, at most ten.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "what": {
+            "$ref": "#/components/schemas/NotShownKind",
+            "description": "What it is."
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "type": "object"
+      },
+      "NotShownKind": {
+        "description": "The kinds of things that are not shown.",
+        "oneOf": [
+          {
+            "const": "comment",
+            "description": "Comments and notes that somebody put beside the text.",
+            "type": "string"
+          },
+          {
+            "const": "tracked_change",
+            "description": "Words that a tracked change took out. Those that one put in are shown as if they were accepted.",
+            "type": "string"
+          },
+          {
+            "const": "chart",
+            "description": "A chart.",
+            "type": "string"
+          },
+          {
+            "const": "picture",
+            "description": "A picture, a sound or a film.",
+            "type": "string"
+          },
+          {
+            "const": "drawing",
+            "description": "Shapes, which can hold words.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "A pivot table with its data. The cells that it filled are shown.",
+            "type": "string"
+          },
+          {
+            "const": "file_inside",
+            "description": "Another file inside this one.",
+            "type": "string"
+          },
+          {
+            "const": "macro",
+            "description": "Macros. They never run here.",
+            "type": "string"
+          },
+          {
+            "const": "no_result",
+            "description": "Formulas without a result, until Excel opens the file.",
+            "type": "string"
+          },
+          {
+            "const": "link_outside",
+            "description": "Links that lead out of the file. None is ever followed.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Other parts, which seldom hold words for people.",
+            "type": "string"
+          }
+        ]
+      },
       "OfWork": {
         "description": "The work that a result belongs to.",
         "properties": {
@@ -16125,7 +18181,7 @@
             "type": "string"
           },
           "trashed": {
-            "description": "Whether this version moves the policy to the trash.",
+            "description": "Whether a yes to this version moves the policy to the trash.",
             "type": "boolean"
           },
           "version": {
@@ -16200,6 +18256,80 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "OrderShown": {
+        "description": "The version of a page that is the order.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Since when."
+          },
+          "by": {
+            "description": "Who stands for it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Which."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "OrderText": {
+        "description": "The order that whoever claims a task gets.",
+        "properties": {
+          "answers": {
+            "description": "The answers of people that belong to it and do not stand in `text`.",
+            "items": {
+              "$ref": "#/components/schemas/PlanAnswer"
+            },
+            "type": "array"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Since when."
+          },
+          "boxes": {
+            "description": "The words beside each box in `text`. Say in the push for each what you saw.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "by": {
+            "description": "Who stands for it.",
+            "type": "string"
+          },
+          "other_words": {
+            "description": "Whether somebody else wrote on the page since. What stands there now is information, and `text` is the order.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that counts."
+          },
+          "text": {
+            "description": "All that stands on it, in Markdown.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What the page is called in that version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at",
+          "title",
+          "text"
+        ],
         "type": "object"
       },
       "Outbox": {
@@ -16436,6 +18566,24 @@
         ],
         "type": "object"
       },
+      "PageInside": {
+        "description": "A page that lies in another one.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its address."
+          },
+          "title": {
+            "description": "What it is called.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
       "PageKind": {
         "additionalProperties": false,
         "description": "What a kind says beside its properties. It is a part of [`Collection`](crate::Collection).",
@@ -16606,6 +18754,85 @@
         },
         "type": "object"
       },
+      "PageOfJob": {
+        "description": "The job that a page belongs to.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSaidYes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The yes that counts now. It can be one to an earlier version."
+          },
+          "is": {
+            "$ref": "#/components/schemas/JobIs",
+            "description": "How far the job is."
+          },
+          "may_start": {
+            "description": "Whether there is a plan without a yes, and this caller may give it.",
+            "type": "boolean"
+          },
+          "part": {
+            "$ref": "#/components/schemas/PartOfJob",
+            "description": "What the page is for it."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "title",
+          "part",
+          "is",
+          "may_start"
+        ],
+        "type": "object"
+      },
+      "PageOrder": {
+        "additionalProperties": false,
+        "description": "The page that is the order of a task.",
+        "properties": {
+          "answers": {
+            "description": "The answers of people that stand on the page only in a version that nobody handed over, because somebody else wrote\nthere too. They are part of the order all the same.",
+            "items": {
+              "$ref": "#/components/schemas/PlanAnswer"
+            },
+            "type": "array"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "The person who handed over that version, or wrote it after they or another one had handed over the one before.",
+            "type": "string"
+          },
+          "only_opened": {
+            "description": "Whether somebody only opened the task as a page. That is no order of theirs, so the task asks for a yes only if\nwhoever made it said so. It ends as soon as a person writes there or hands the page over.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever\nclaimed the task works by that one."
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
       "PageQuestion": {
         "additionalProperties": false,
         "description": "A question of a person under a page. The words of it are the goal of the task.",
@@ -16690,6 +18917,17 @@
             ],
             "description": "What the page is, wherever it stands."
           },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageOfJob"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job that it belongs to, if it is the page of one or its plan."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "Where it stands now."
@@ -16726,6 +18964,17 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it says of its work, if a task was opened as this page."
           }
         },
         "required": [
@@ -16915,6 +19164,17 @@
               }
             ],
             "description": "The approval that counts."
+          },
+          "asks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What someone wants for the page and a person has yet to answer. It has not happened."
           },
           "at": {
             "$ref": "#/components/schemas/Timestamp"
@@ -17205,6 +19465,21 @@
         ],
         "type": "object"
       },
+      "PartOfJob": {
+        "description": "What a page is for a job.",
+        "oneOf": [
+          {
+            "const": "task",
+            "description": "It is the page of the job.",
+            "type": "string"
+          },
+          {
+            "const": "plan",
+            "description": "It is the plan.",
+            "type": "string"
+          }
+        ]
+      },
       "PastDay": {
         "description": "What a person did on a day, and what went without a person. Nothing that came later changes it.",
         "properties": {
@@ -17426,6 +19701,26 @@
           }
         ]
       },
+      "Place2": {
+        "description": "Where some words stand in the files of a page.",
+        "properties": {
+          "at": {
+            "description": "The place in it, such as `May!A7`, `paragraph 3` or `line 4`. `/v1/page/look` takes it as `at` for Excel, Word and\nPowerPoint.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The file, if the page is a folder of files.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "type": "object"
+      },
       "PlaceLine": {
         "description": "A page, a place with pages in it, or both.",
         "properties": {
@@ -17448,6 +19743,17 @@
               }
             ],
             "description": "Nothing, if there are only pages below it."
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task that it is the own page of. People find such a page with the tasks, so the app does not list one that stands\nat the top."
           },
           "written": {
             "description": "What a person called the folder that it came from.",
@@ -17599,6 +19905,477 @@
           "total",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "description": "The plan of a task. Its words are a page below that of the task. Here is only what a person said about them.",
+        "properties": {
+          "answers": {
+            "description": "What people answered to its questions.",
+            "items": {
+              "$ref": "#/components/schemas/PlanAnswer"
+            },
+            "type": "array"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanYes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that a person approved last, and the tasks from it."
+          },
+          "first": {
+            "description": "Whether no page is written for the job before a person approved a plan.",
+            "type": "boolean"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page. None before the agent has handed one in."
+          }
+        },
+        "type": "object"
+      },
+      "PlanAnswer": {
+        "additionalProperties": false,
+        "description": "An answer to a question of a plan. It goes by the words of the question, because its number can move.",
+        "properties": {
+          "answer": {
+            "description": "The answer.",
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "PlanGoes": {
+        "description": "A task that a yes takes away, because its step is no longer in the plan.",
+        "properties": {
+          "in_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who works on it now, so that this work would be lost."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "title"
+        ],
+        "type": "object"
+      },
+      "PlanPlace": {
+        "description": "A place in a plan.",
+        "properties": {
+          "is_new": {
+            "description": "Whether nothing stands there yet.",
+            "type": "boolean"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The address."
+          },
+          "proposed": {
+            "description": "Whether the plan names no place for this step, and the server proposes this one. A yes counts for it as for one that\nstands in the plan.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "is_new"
+        ],
+        "type": "object"
+      },
+      "PlanQuestion": {
+        "description": "A question of a plan.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer."
+          },
+          "choices": {
+            "description": "What to choose from. Any other answer is fine too.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "holds": {
+            "description": "The steps that wait for the answer, counted from 1.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "number": {
+            "description": "Counted from 1.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "description": "The words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "text",
+          "holds"
+        ],
+        "type": "object"
+      },
+      "PlanSaidYes": {
+        "description": "The yes to a plan.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the plan."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "PlanShown": {
+        "description": "A plan as the server understood it.",
+        "properties": {
+          "agents": {
+            "description": "The agents that a yes adds, each with its handbook at this version.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanYes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The yes that counts now. It can be one to an earlier version."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version before, to compare with."
+          },
+          "by": {
+            "description": "Who wrote that version.",
+            "type": "string"
+          },
+          "goes": {
+            "description": "The tasks that a yes to this version takes away.",
+            "items": {
+              "$ref": "#/components/schemas/PlanGoes"
+            },
+            "type": "array"
+          },
+          "may_start": {
+            "description": "Whether this caller may start it.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageAt",
+            "description": "Its page, at the newest version."
+          },
+          "questions": {
+            "description": "What its writer needs to know.",
+            "items": {
+              "$ref": "#/components/schemas/PlanQuestion"
+            },
+            "type": "array"
+          },
+          "seal": {
+            "description": "What a yes names, so that it is a yes to exactly this.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "The steps.",
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            },
+            "type": "array"
+          },
+          "stops": {
+            "description": "Why nobody can start it: there is nothing to do in it, or more than one plan can hold.",
+            "items": {
+              "$ref": "#/components/schemas/UnsureStep"
+            },
+            "type": "array"
+          },
+          "unsure": {
+            "description": "What was not understood, and what that means for the work, in plain words. It stops nothing: a person decides.\nStep 0 is the plan as a whole.",
+            "items": {
+              "$ref": "#/components/schemas/UnsureStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at",
+          "seal",
+          "steps",
+          "questions",
+          "unsure",
+          "may_start"
+        ],
+        "type": "object"
+      },
+      "PlanStep": {
+        "description": "One step of a plan.",
+        "properties": {
+          "after": {
+            "description": "The steps that come first, counted from 1.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What it is known by. It comes from the first title that the step had.",
+            "type": "string"
+          },
+          "needs": {
+            "description": "The questions that it needs, counted from 1.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "not_by": {
+            "description": "The steps whose doers must not do it, counted from 1.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "says": {
+            "description": "All its words.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title.",
+            "type": "string"
+          },
+          "was": {
+            "description": "The title that it had in the approved plan, if that was another one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who must do it. A plan names no agent for a step."
+          },
+          "will": {
+            "$ref": "#/components/schemas/PlanWill",
+            "description": "What a yes to this version does with it."
+          },
+          "writes": {
+            "description": "Where it may write: there and below.",
+            "items": {
+              "$ref": "#/components/schemas/PlanPlace"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "says",
+          "writes",
+          "after",
+          "needs",
+          "will"
+        ],
+        "type": "object"
+      },
+      "PlanWill": {
+        "description": "What a yes does with a step.",
+        "oneOf": [
+          {
+            "const": "begin",
+            "description": "It becomes a new task.",
+            "type": "string"
+          },
+          {
+            "const": "stay",
+            "description": "Its task goes on as it is.",
+            "type": "string"
+          },
+          {
+            "const": "change",
+            "description": "Its task goes on by other words.",
+            "type": "string"
+          },
+          {
+            "const": "is_done",
+            "description": "It is done, and stays so.",
+            "type": "string"
+          }
+        ]
+      },
+      "PlanYes": {
+        "additionalProperties": false,
+        "description": "The yes of a person to one version of a plan.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who.",
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that was on the screen."
+          },
+          "tasks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "description": "The task of each step, by the name of the step.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "Planned": {
+        "additionalProperties": false,
+        "description": "What a plan lets one of its tasks do.",
+        "properties": {
+          "needs": {
+            "description": "The questions without whose answer it does not begin.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "not_by": {
+            "description": "The names of the steps whose doers must not do it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "places": {
+            "description": "Where it may write: there and below. Without a place, nowhere.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The plan, at the version of the last yes that this task was in."
+          },
+          "step": {
+            "description": "The name of the step.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "step"
         ],
         "type": "object"
       },
@@ -18492,6 +21269,17 @@
             "description": "What was done, or what is left.",
             "type": "string"
           },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the page of the task that the work follows, if a person changed it after the claim. Without it, the\none of the claim."
+          },
           "rests_on": {
             "additionalProperties": false,
             "description": "What an artifact of this push rests on, by its key. For a task it is added to what the task works from. Else it\ntakes the place of what the version before rested on, which stays if nothing is said.",
@@ -18504,6 +21292,13 @@
               }
             },
             "type": "object"
+          },
+          "seen": {
+            "description": "What you saw for each box of the order. One that is not true, or that you leave out, stops nothing: a person sees it\nfirst.",
+            "items": {
+              "$ref": "#/components/schemas/SawBox"
+            },
+            "type": "array"
           },
           "stays": {
             "additionalProperties": false,
@@ -20687,6 +23482,30 @@
         ],
         "type": "object"
       },
+      "SawBox": {
+        "additionalProperties": false,
+        "description": "What an agent says about one box when it hands in.",
+        "properties": {
+          "box": {
+            "description": "The words beside the box, as the order has them.",
+            "type": "string"
+          },
+          "is": {
+            "description": "Whether it is true.",
+            "type": "boolean"
+          },
+          "saw": {
+            "default": "",
+            "description": "What you saw, such as \"152 words\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "is"
+        ],
+        "type": "object"
+      },
       "Saying": {
         "description": "What a person says to an agent.",
         "oneOf": [
@@ -21894,6 +24713,37 @@
         "required": [
           "playbook",
           "scope"
+        ],
+        "type": "object"
+      },
+      "StartPlan": {
+        "additionalProperties": false,
+        "description": "The yes to a plan. It makes the tasks, and the same yes again makes none. Needs `approve`, and a person.",
+        "properties": {
+          "agents": {
+            "description": "The handbook of each agent that the plan adds, at the version that was shown.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the plan that was on the screen. If there is a newer one, nothing starts."
+          },
+          "seal": {
+            "description": "The `seal` of the plan as it was shown.",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The job."
+          }
+        },
+        "required": [
+          "task",
+          "saw",
+          "seal"
         ],
         "type": "object"
       },
@@ -23580,6 +26430,13 @@
             },
             "type": "array"
           },
+          "answered": {
+            "description": "What people answered to such questions, as it stands on the page of the task. An agent that writes the page anew\nmust keep it there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "applies": {
             "description": "The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so\na result does not rest on them.",
             "items": {
@@ -23667,6 +26524,17 @@
             },
             "type": "array"
           },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Follows"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, if a person chose one."
+          },
           "for": {
             "anyOf": [
               {
@@ -23695,6 +26563,13 @@
           "goal": {
             "description": "What to do, and what done looks like. An agent reads it as an order only because of who asked.",
             "type": "string"
+          },
+          "handed": {
+            "description": "Who handed it over to whom, the last one last.",
+            "items": {
+              "$ref": "#/components/schemas/Handed"
+            },
+            "type": "array"
           },
           "held_by": {
             "description": "Who held it lately, so that nobody hides how deep their work is by ending it first.",
@@ -23734,6 +26609,17 @@
           "on_no_page": {
             "description": "Whether a person took it from every page, so that it does not stand on that of its scope either.",
             "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageOrder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that is its order, once a person handed it over. Without one its goal is the order."
           },
           "outputs": {
             "description": "What the task gave, at exact versions.",
@@ -23775,6 +26661,28 @@
             ],
             "description": "The task whose work asked for it, if one did."
           },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan for it. Each job that a person gave in a message has one, also before anybody wrote a word of it."
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Planned"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step of a plan that it is, and what that lets it do."
+          },
           "question": {
             "anyOf": [
               {
@@ -23785,6 +26693,13 @@
               }
             ],
             "description": "The tool that it asks, if it is a question to one. Only a runner takes such a task."
+          },
+          "questions": {
+            "description": "What an agent wants to know before it begins, while nobody has answered.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
           },
           "reason": {
             "description": "Why it is needed, if whoever asked said so. One reason makes one task.",
@@ -23803,6 +26718,13 @@
               }
             ],
             "description": "Where its work belongs: this key and everything below it. Without one, anywhere."
+          },
+          "seen": {
+            "description": "What an agent saw for each box of the order. It is only the word of the agent.",
+            "items": {
+              "$ref": "#/components/schemas/BoxSeen"
+            },
+            "type": "array"
           },
           "state": {
             "$ref": "#/components/schemas/State",
@@ -23851,6 +26773,10 @@
               "string",
               "null"
             ]
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that no program takes it or hears of it. Without this it is handed over, as\nevery task from before is.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -24458,6 +27384,25 @@
           "about",
           "said",
           "may_resolve"
+        ],
+        "type": "object"
+      },
+      "ThreadAnswer": {
+        "additionalProperties": false,
+        "description": "An answer to a comment.",
+        "properties": {
+          "text": {
+            "description": "The words.",
+            "type": "string"
+          },
+          "thread": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The comment."
+          }
+        },
+        "required": [
+          "thread",
+          "text"
         ],
         "type": "object"
       },
@@ -26212,6 +29157,49 @@
         ],
         "type": "object"
       },
+      "Unopened": {
+        "description": "Why a file was not opened.",
+        "properties": {
+          "says": {
+            "description": "The same in words, with what to do next.",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/UnopenedWhy",
+            "description": "The reason."
+          }
+        },
+        "required": [
+          "why",
+          "says"
+        ],
+        "type": "object"
+      },
+      "UnopenedWhy": {
+        "description": "The reasons why a file is not opened.",
+        "oneOf": [
+          {
+            "const": "too_large",
+            "description": "It is over a limit.",
+            "type": "string"
+          },
+          {
+            "const": "locked",
+            "description": "It needs a password.",
+            "type": "string"
+          },
+          {
+            "const": "old",
+            "description": "It is from before 2007, or a binary one.",
+            "type": "string"
+          },
+          {
+            "const": "damaged",
+            "description": "It is damaged, or no Office file at all.",
+            "type": "string"
+          }
+        ]
+      },
       "Unreadable": {
         "description": "A fact that is in the store but cannot be read.",
         "properties": {
@@ -26265,6 +29253,98 @@
           "says"
         ],
         "type": "object"
+      },
+      "UnseenChange": {
+        "description": "Something that changed and has no mark.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/LookedChange",
+            "description": "Whether it is new, changed or gone. It is never `follows`."
+          },
+          "count": {
+            "description": "How many, for charts, pictures and files inside.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "what": {
+            "$ref": "#/components/schemas/UnseenKind",
+            "description": "What it is."
+          }
+        },
+        "required": [
+          "what",
+          "change"
+        ],
+        "type": "object"
+      },
+      "UnseenKind": {
+        "description": "The kinds of things that can change without a mark.",
+        "oneOf": [
+          {
+            "const": "formatting",
+            "description": "How something looks: bold, colours, the form of a number, widths, the place of a text box.",
+            "type": "string"
+          },
+          {
+            "const": "hidden",
+            "description": "Whether a sheet, a row, a column or a slide is hidden.",
+            "type": "string"
+          },
+          {
+            "const": "comment",
+            "description": "Comments, or the words that they belong to.",
+            "type": "string"
+          },
+          {
+            "const": "tracked_change",
+            "description": "Tracked changes: what they took out, who made them, or that somebody accepted them.",
+            "type": "string"
+          },
+          {
+            "const": "chart",
+            "description": "A chart, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "picture",
+            "description": "A picture, a sound or a film, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "drawing",
+            "description": "A shape, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "A pivot table or its data.",
+            "type": "string"
+          },
+          {
+            "const": "file_inside",
+            "description": "Another file inside this one.",
+            "type": "string"
+          },
+          {
+            "const": "macro",
+            "description": "Macros.",
+            "type": "string"
+          },
+          {
+            "const": "link_outside",
+            "description": "Where a link leads that goes out of the file.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Something else in the file, such as another order, or a chart that shows other rows.",
+            "type": "string"
+          }
+        ]
       },
       "UnsureStep": {
         "description": "Something in the words that a person should look at.",
@@ -26827,6 +29907,17 @@
       "Waiting": {
         "description": "All that a person needs to say yes or no. Only for one who may approve.",
         "properties": {
+          "asks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What someone wants for the page, which has not happened yet. A yes does it, and a no needs no reason."
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When."
@@ -26925,6 +30016,15 @@
             ],
             "description": "Where a yes puts it, if it is a draft and the person chooses no other place."
           },
+          "questions": {
+            "description": "How many of its questions have no answer yet, if it is a plan.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "reaches": {
             "description": "The pages that rest on an older version of it, so they are out of date already, at most 20.",
             "items": {
@@ -26950,6 +30050,15 @@
               "null"
             ]
           },
+          "steps": {
+            "description": "How many steps it has, if it is a plan.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "task": {
             "anyOf": [
               {
@@ -26966,7 +30075,7 @@
             "type": "string"
           },
           "trashed": {
-            "description": "Whether this version moved it to the trash.",
+            "description": "Whether this version moved it to the trash, or asks for that.",
             "type": "boolean"
           },
           "version": {
@@ -27281,6 +30390,11 @@
           {
             "const": "steps",
             "description": "The steps that were read from a page.",
+            "type": "string"
+          },
+          {
+            "const": "plan",
+            "description": "The plan of a task. A yes to it is given with `plan.start`.",
             "type": "string"
           },
           {
@@ -28044,6 +31158,132 @@
             "type": "object"
           }
         ]
+      },
+      "WorkPage": {
+        "description": "What a page says about the task that it is.",
+        "properties": {
+          "boxes": {
+            "description": "The boxes on this version of the page, in their order, with what an agent saw.",
+            "items": {
+              "$ref": "#/components/schemas/BoxShown"
+            },
+            "type": "array"
+          },
+          "boxes_to_add": {
+            "default": 0,
+            "description": "How many boxes of the page that it follows are not on this one. One press adds them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedSince"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who changed the page since, if nobody handed over what they wrote. `order.version` is the version to compare with."
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it follows."
+          },
+          "is": {
+            "$ref": "#/components/schemas/TaskIs",
+            "description": "Where it stands."
+          },
+          "may_give": {
+            "description": "Whether this caller may hand it over, and there is something to hand over: it is still written, or somebody else\nchanged it.",
+            "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that is the order now. Absent before it was handed over, and for a task whose goal is the order."
+          },
+          "questions": {
+            "description": "What an agent wants to know before it begins.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
+          },
+          "questions_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that asks them."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Line",
+            "description": "The task."
+          },
+          "works_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the order that the agent works by, or that the result follows."
+          },
+          "writing": {
+            "description": "Whether it is not handed over yet.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task",
+          "is",
+          "writing",
+          "may_give",
+          "boxes_to_add"
+        ],
+        "type": "object"
+      },
+      "WorkQuestion": {
+        "additionalProperties": false,
+        "description": "Something that an agent asks before it begins.",
+        "properties": {
+          "answers": {
+            "description": "What to choose from, at most four. A person can always write another answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The question, in one line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
       },
       "WorkStep": {
         "additionalProperties": false,
@@ -30248,6 +33488,174 @@
         "x-role": "read"
       }
     },
+    "/v1/bytes": {
+      "put": {
+        "operationId": "bytes_put",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Came"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `looks_like_a_key`, `old_client`, `old_server`, `wrong_size`.",
+            "x-codes": [
+              "invalid",
+              "looks_like_a_key",
+              "old_client",
+              "old_server",
+              "wrong_size"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `not_open`.",
+            "x-codes": [
+              "not_open"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `lost`, `moved`, `name_taken`, `names_no_task`, `place_taken`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "names_no_task",
+              "place_taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "Takes the bytes of one file once. The tool `push` of `/mcp` gives the secret for `Authorization: Bearer`, and no other key opens this."
+      }
+    },
     "/v1/changes": {
       "get": {
         "operationId": "changes",
@@ -30954,7 +34362,7 @@
             ]
           }
         },
-        "summary": "Asks an agent which pages it would write. Nothing is written yet.",
+        "summary": "Asks which pages an agent would write. Nothing is written yet.",
         "x-role": "work"
       }
     },
@@ -32162,6 +35570,184 @@
         },
         "summary": "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/job.begin": {
+      "post": {
+        "operationId": "job_begin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginJob"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidJobShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a job in the words of a person. It becomes a task and the page of that task.",
+        "x-role": "work"
       }
     },
     "/v1/do/join.allow": {
@@ -37014,7 +40600,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DidPageAt"
+                  "$ref": "#/components/schemas/DidTurnedPage"
                 }
               }
             },
@@ -37175,7 +40761,7 @@
             ]
           }
         },
-        "summary": "Takes a page out of the trash, as a new version.",
+        "summary": "Takes a page out of the trash, as a new version. For an agent, one that a person put there waits for a yes.",
         "x-role": "work"
       }
     },
@@ -38418,7 +42004,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DidPageAt"
+                  "$ref": "#/components/schemas/DidTurnedPage"
                 }
               }
             },
@@ -38579,7 +42165,7 @@
             ]
           }
         },
-        "summary": "Moves a page to the trash, as a new version.",
+        "summary": "Moves a page to the trash, as a new version. If a person approved it, only one who may approve does that at once, and else it waits.",
         "x-role": "work"
       }
     },
@@ -39130,6 +42716,718 @@
         },
         "summary": "Puts a page or a folder with all that lies below it into the trash.",
         "x-role": "work"
+      }
+    },
+    "/v1/do/plan.answer": {
+      "post": {
+        "operationId": "plan_answer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidJobShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Answers a question of a plan, and lets go on what waited only for that.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/plan.change": {
+      "post": {
+        "operationId": "plan_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidJobShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what should be different in a plan, and gives the job back to be planned again.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/plan.give": {
+      "post": {
+        "operationId": "plan_give",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GivePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidJobShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Hands in the plan of a job, and ends its claim. Only the agent that holds it.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/plan.start": {
+      "post": {
+        "operationId": "plan_start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidJobShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes to exactly this plan. Its steps become tasks, once.",
+        "x-role": "approve"
       }
     },
     "/v1/do/question.ask": {
@@ -43878,6 +48176,184 @@
         "x-role": "work"
       }
     },
+    "/v1/do/task.give": {
+      "post": {
+        "operationId": "task_give",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidLine"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Hands over the page of a task as it was on the screen. That version is the order.",
+        "x-role": "work"
+      }
+    },
     "/v1/do/task.give_up": {
       "post": {
         "operationId": "task_give_up",
@@ -44231,6 +48707,184 @@
           }
         },
         "summary": "Writes what was made, all of it or nothing, and ends the task if it is done.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/task.hand_over": {
+      "post": {
+        "operationId": "task_hand_over",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOver"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidLine"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a task that one holds to another agent, with why. It widens nothing.",
         "x-role": "work"
       }
     },
@@ -47459,6 +52113,153 @@
         "x-role": "read"
       }
     },
+    "/v1/job": {
+      "get": {
+        "operationId": "job",
+        "parameters": [
+          {
+            "description": "The job, or any task from its plan.",
+            "in": "query",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobShown"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a job with its plan as it was understood, and its tasks, by any of its tasks.",
+        "x-role": "read"
+      }
+    },
     "/v1/join": {
       "post": {
         "operationId": "join",
@@ -50321,6 +55122,266 @@
           }
         },
         "summary": "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
+        "x-role": "read"
+      }
+    },
+    "/v1/page/look": {
+      "get": {
+        "operationId": "page_file_look",
+        "parameters": [
+          {
+            "description": "A place to begin at, such as `May!B7`, as a search gives it. It counts instead of `sheet` and `from`.",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The `next` of the part before. Name the same sheet with it.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "default": null,
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where the file stands, if the page is a folder of files.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The sheet of a workbook. Without it, the first one that is not hidden.",
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The older version to compare with. Without it, nothing is marked as changed.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Without it, the newest.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileLookedOfPage"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Shows a part of a file for Excel, Word or PowerPoint in words, what changed since an older version, and what is not shown. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },

@@ -66,7 +66,8 @@ pub fn number(value: impl Into<Value>, source: &str) -> Fact {
 }
 
 pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Artifact { title: title.into(), body, cites, from_file: None, trashed: false }.to_value();
+    let value =
+        Artifact { title: title.into(), body, cites, from_file: None, trashed: false, asks: None }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
     fact.rests_on =
         rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect();

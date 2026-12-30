@@ -2,7 +2,7 @@
 
 A **policy** says what you want, in your own words, such as "We never promise a day of delivery". Agents get it with their work. No program checks it. A **mandate** says what may happen without asking you, and a program holds its limits. Both stand in the side list, below **Company**.
 
-![The page of the mandate Supplier prices, with its limits](pictures/mandates.png)
+![The page of the mandate Small moves of a price, with its limits](pictures/mandates.png)
 
 ## Write a policy
 
@@ -28,9 +28,9 @@ Nothing happens yet. The mandate stands under "Waits for you" when it is ready.
 
 The page of the mandate shows your sentence, and below it:
 
-- **What the mandate says,** in words that are made from the mandate itself, and each check with its limit. If the page cannot explain a check, it shows what is written there and says so.
+- **What it allows,** in words that are made from the mandate itself, and below it **Its checks,** each with its limit. If the page cannot explain a check, it shows what is written there and says so.
 - **What it would have done in the last 30 days:** how many changes it would have taken over, and each one of these that a person had refused or corrected.
-- **The policies that hold there.** No program compares them with the mandate. That is for you to do.
+- **Policies here.** No program compares them with the mandate. That is for you to do.
 
 To change a limit yourself, press it: where, who, until when, how many a day, how far a value may move, and **Also what people wrote**. Without it, a new value waits for you if a person wrote or approved the one before, even if the change is within the limits. Nothing is sent before you press **Save**. All that you changed then becomes one new version, which waits for its own yes, and the approved one goes on until then.
 
@@ -51,6 +51,10 @@ The page of a mandate has all of it:
 - **How it went.** Few corrections mean little if nobody looked, so the page also says how many were picked for you to check, and how many of these somebody checked.
 - **Left to you now,** each with the reason.
 - **What it accepted.** Press one to see its whole way: the source with its words, who wrote it, each check with its numbers, the mandate, and who gave that.
+
+## Let agents throw pages away
+
+When an agent wants an approved page in the trash, the page stays until a person says yes. If you do not want to be asked in a folder, give a mandate for that place with **Also what people wrote** set to **Yes**. Such a page then goes at once and stands below **Went without you**, and you can take it back there. The same mandate also takes over new versions of approved pages in that place. A page that you kept with a no is asked about again.
 
 ## One inside another
 

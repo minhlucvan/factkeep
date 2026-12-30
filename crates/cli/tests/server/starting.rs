@@ -468,7 +468,10 @@ fn the_command_line_is_enough() {
     assert!(order.contains("FACTKEEP_AGENT=agents/writer"), "{order}");
     let someone = someone.with("FACTKEEP_AGENT", "agents/writer");
     give(&space.server, &space.key, "may", "agents/writer");
-    text(&someone.run(&["start", "next", "--wait"]));
+    // A job can have questions in its title. Only the command says that it is a question under a page.
+    let order = text(&someone.run(&["start", "next", "--wait"]));
+    assert!(order.contains("Only if `TASK.md` tells you to run `factkeep reply`"), "{order}");
+    assert!(!order.contains("is about a question"), "{order}");
     text(&someone.run(&["pull", "--into", "may"]));
     let folder = someone.work.join("may");
     std::fs::create_dir_all(folder.join("outputs/reports")).unwrap();

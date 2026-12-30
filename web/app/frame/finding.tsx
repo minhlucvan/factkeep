@@ -4,6 +4,7 @@ import type { Called, FollowableList, Found } from "../../client/shapes.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
+import { useNewWork } from "../new-work.ts";
 import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
@@ -52,10 +53,11 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
   };
   const recent = useRecentPages();
   const opening = useOpening();
+  const newWork = useNewWork();
   const { value: called } = useAnswer<Called>(isOpen && !asked ? calledOf([...new Set(recent.flatMap(({ to }) => parents(keyIn(to)).at(-1) ?? []))]) : null);
   const does: Record<string, () => void> = {
     page: () => opening.newPage(),
-    task: () => go("/tasks?new"),
+    task: () => newWork(),
     invite: opening.invite,
     settings: () => opening.settings(),
     plugins: () => opening.settings("plugins"),
@@ -152,10 +154,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
           {words.trim() && (
             <button type="button" onClick={ask}>
               <Sign name="ask" />
-              <span>
-                {`Ask “${words.trim()}” on this page`}
-                <small>An agent answers in the page</small>
-              </span>
+              {`Ask “${words.trim()}” on this page`}
             </button>
           )}
         </>

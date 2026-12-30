@@ -1,7 +1,7 @@
 import type { Column, Doc, LeadsTo } from "../../client/shapes.ts";
 import type { SignName } from "../../design/signs.tsx";
 import type { View } from "../../views/view.ts";
-import { withLayout } from "./asked.ts";
+import { withLayout, type Rows } from "./asked.ts";
 
 /** What a part of a text can show of a place. The words are those of `crates/core/src/editing/shown.rs`. */
 export type Shows = "table" | "tasks" | "pages";
@@ -38,6 +38,15 @@ export const showsPages = (parts: readonly Doc[], page: string, links: Links): b
     const part = partIn(one);
     return part !== undefined && part.show !== "tasks" && leadsTo(part, page, links) === page;
   });
+
+/** Whether each page that lies in a place has a line of its own in the text, so that a table of them would say it twice.
+ * `putAt` knows where a link leads that was made a moment ago. */
+export function namesAll(lines: readonly string[], links: Links, below: Rows, putAt: (link: string) => string | undefined): boolean {
+  const here = new Set(below.groups.flatMap(({ rows }) => rows.map(({ key }) => key)));
+  if (!here.size || here.size !== below.all || below.unreadable?.length) return false;
+  const named = new Set(lines.map((link) => (Object.hasOwn(links, link) ? links[link]?.to : putAt(link))));
+  return [...here].every((key) => named.has(key));
+}
 
 /** The ways to look at the pages of a place: its own, or the three that every place has. */
 export const viewsHere = (own: readonly View[], isOwn: boolean, first?: View, columns: readonly Column[] = []): readonly View[] =>

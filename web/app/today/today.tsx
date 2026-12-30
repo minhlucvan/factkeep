@@ -9,10 +9,11 @@ import { StoppedThemselves } from "../harness/index.ts";
 import { toPage } from "../heights.ts";
 import { pageAddress, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
+import { agentOf } from "../brief.ts";
 import { useNewPage } from "../new-page.tsx";
 import { useAll } from "../parts.ts";
 import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
-import { dayName, NewWork, TaskItem, TaskWindow, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
+import { dayName, NewWork, TaskItem, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
 import { allThatWaits, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, inRow, isElsewhere, isTakenFor, oldPages, pastRows, tasksOn, topOf, valuesBeside, type Day, type OneThing } from "./going.ts";
@@ -72,7 +73,8 @@ export function Today({ query }: { query: URLSearchParams }) {
             {isReady && values.total > 0 && <NewValues {...values} />}
             {isReady && values.tips > 0 && <NewTips />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
-            {value && <Rest day={value} decides={decides} />}
+            {/* It waits for the part above, which would push it down. */}
+            {value && (mine.value !== undefined || mine.why !== undefined) && <Rest day={value} decides={decides} />}
             <StoppedThemselves />
             <Recent />
           </>
@@ -178,7 +180,7 @@ function Briefs({ all }: { all: readonly BriefShown[] }) {
           </button>
         </b>
         <small>
-          <bdi>{`${nameOf(brief.for)} would make ${many(brief.pages.length, "page")}`}</bdi>
+          <bdi>{`${agentOf(brief)} would make ${many(brief.pages.length, "page")}`}</bdi>
         </small>
       </div>
     </li>
@@ -355,8 +357,10 @@ function AsideLine({ all }: { all: readonly Aside[] }) {
 function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefined }) {
   const { me } = useSpace();
   const { link } = useGoing();
-  const { name, look, who, says } = useRowOf(thing);
-  const { href, onOpen } = link(`/today?go=${encodeURIComponent(thing.id)}`);
+  const { name, look, who, says, to } = useRowOf(thing);
+  // A plan is read on its own page, and the yes stands there.
+  const isPlan = thing.is === "yes" && thing.one.kind === "plan";
+  const { href, onOpen } = link(isPlan && to ? to : `/today?go=${encodeURIComponent(thing.id)}`);
   const at = Date.parse(thing.at);
   return (
     <li>
@@ -371,7 +375,7 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
           <bdi>{thing.is === "alike" ? `${whoDid(who, me.name)}, in ${says}` : inRow(says, known)}</bdi>
         </small>
       </div>
-      {thing.tag && <Label tone={thing.is === "ask" ? "blue" : "orange"}>{thing.tag}</Label>}
+      {thing.tag && <Label tone="orange">{thing.tag}</Label>}
       <time className="soft r" dateTime={thing.at} title={wholeTime(at)}>
         {daysAgo(at, Date.now())}
       </time>
@@ -380,9 +384,11 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
 }
 
 /** The tasks of this person. What ends this week stands open, and the rest is one press away. */
-function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
+export function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
   const { this_week = [], this_week_total = 0, later = [], later_total = 0, asked = [], asked_total = 0, done = [] } = mine ?? {};
   const today = doneToday(done, new Date());
+  // A day without a task needs no words, and nobody is told of a part that is not there yet.
+  if (mine ? !this_week.length && !today.length && !later.length && !asked.length : why === undefined) return null;
   return (
     <Section name="Your day" side={<NewWork isQuiet />}>
       {!mine ? (
@@ -391,7 +397,7 @@ function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
         <TaskGroup
           mine={mine}
           groups={[
-            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, none: "Nothing planned for this week.", isOpen: true, isMine: true },
+            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, isOpen: true, isMine: true },
             { name: "Coming up", lines: later, total: later_total, isUnfolded: !this_week.length, isMine: true },
             { name: "You asked others", lines: asked, total: asked_total },
           ]}
@@ -456,13 +462,12 @@ function ForToday({ line, mine, acts }: { line: TaskLine; mine: MyTasks; acts: R
 
 function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }) {
   const acts = useTaskActs();
-  const [open, setOpen] = useState<string>();
   const called = useNames(groups.flatMap(({ lines }) => lines.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)])));
   const list = ({ name, lines, total, isMine }: Group) => (
     <>
       <ul className="tls" aria-label={name}>
         {lines.map((line) => (
-          <TaskItem key={line.key} line={line} called={called} acts={acts} onOpen={({ key }) => setOpen(key)} more={isMine && <ForToday line={line} mine={mine} acts={acts} />} />
+          <TaskItem key={line.key} line={line} called={called} acts={acts} more={isMine && <ForToday line={line} mine={mine} acts={acts} />} />
         ))}
       </ul>
       {total > lines.length && <p className="soft small">{`${lines.length} of ${total.toLocaleString("en-GB")} are shown. The others stand in Tasks.`}</p>}
@@ -472,7 +477,7 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
     <>
       {groups.map((group) =>
         group.isOpen ? (
-          <Fragment key={group.name}>{group.lines.length ? list(group) : <p className="soft">{group.none}</p>}</Fragment>
+          <Fragment key={group.name}>{group.lines.length ? list(group) : group.none && <p className="soft">{group.none}</p>}</Fragment>
         ) : group.lines.length ? (
           <details key={group.name} className="more-tasks" open={group.isUnfolded}>
             <summary>
@@ -482,18 +487,17 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
           </details>
         ) : null,
       )}
-      {open !== undefined && <TaskWindow key={open} name={open} acts={acts} called={called} onClose={() => setOpen(undefined)} />}
     </>
   );
 }
 
 /** What went on without this person. */
-function Rest({ day, decides }: { day: Answer; decides: boolean }) {
+export function Rest({ day, decides }: { day: Answer; decides: boolean }) {
   const { me } = useSpace();
   const { link } = useGoing();
   const { mandates = [], sample = [], own, news, upto, unreadable = [] } = day;
   const all = link("/journal");
-  const isEmpty = !mandates.length && !(decides && sample.length) && !news?.total && !own?.total;
+  if (!mandates.length && !(decides && sample.length) && !news?.total && !own?.total && !unreadable.length) return null;
   return (
     <Section
       name="Went without you"
@@ -510,7 +514,6 @@ function Rest({ day, decides }: { day: Answer; decides: boolean }) {
           <Seen upto={upto} />
         </Part>
         <OwnChanges own={own} />
-        {isEmpty && <p className="soft">Nothing new.</p>}
         {unreadable.length > 0 && <p className="soft small calm">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
       </div>
     </Section>

@@ -37,8 +37,9 @@ pub use change::Prepared;
 pub use csv::{from_csv, to_csv};
 pub use documents::{
     Bring, CardPart, DocumentCard, DocumentChange, DocumentChanged, DocumentDiffers, DocumentError,
-    DocumentNote, NewFile, PartText, change_document, document_card, document_part, is_office, look_for_keys,
-    look_for_new_keys, unseen_files, what_differs,
+    DocumentNote, FileLine, LookAsk, NewFile, PartText, change_document, document_card, document_part,
+    is_office, look_at_file, look_for_keys, look_for_new_keys, no_text_by_name, searched_files, text_of_file,
+    unseen_files, what_differs, words_of_files,
 };
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report, UnfitValue};

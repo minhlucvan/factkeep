@@ -6,6 +6,7 @@ import type { KindOfProperty } from "../frame/index.tsx";
 import { belowOf, calledOf, KINDS, rowsOf, valueOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { nameInWords, parents, placeName, whyOf } from "../words.ts";
+import { actOn } from "./begun.ts";
 import type { Does } from "./doing.ts";
 import { itsKind } from "./kind.tsx";
 import { olderIn, Properties, withNew } from "./properties.tsx";
@@ -28,7 +29,7 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
   const changeKind = (what: object, saw = kind?.saw) => does<ChangedCollection>("/v1/do/collection.change", { in: kind!.key, ...(saw !== undefined && { saw }), what }, [KINDS, ...(place ? [rowsOf({ in: place, limit: 1 }), belowOf(place)] : [])]);
   const isOfKind = (column: Column) => kind?.has.some(({ id }) => id === column.id) === true;
   const put = async (column: Column, was: Held, now: Held) => {
-    await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
+    await actOn<PageAt>(space, key, "/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
     if (!place || !around || !made.includes(column)) return;
     // The server describes no property that no page has, so its kind comes behind its first value. The value stands,
     // also if this does not work.

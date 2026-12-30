@@ -1,9 +1,9 @@
-export { GiveWork, NewWork } from "./giving.tsx";
+export { PageOfMenu, StateMenu, WhoMenu } from "./choosing.tsx";
+export { NewWork } from "./giving.tsx";
 export { TaskCard, TaskItem } from "./item.tsx";
 export { useTaskActs } from "./moving.ts";
 export { useNames } from "./names.ts";
-export { dayName, mayMove, whereIs } from "./people.ts";
-export { TaskWindow } from "./window.tsx";
+export { dayName, doerName, doerOf, isHeld, mayMove, STANDS, standsOf, waitsWords, whereIs } from "./people.ts";
 export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
 export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "./says.ts";

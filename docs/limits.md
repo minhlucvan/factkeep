@@ -1,18 +1,22 @@
 # Limits
 
-What does not work in Factkeep 0.2, what can surprise you, and what nobody has tested yet.
+What does not work in Factkeep 0.3, what can surprise you, and what nobody has tested yet.
 
 ## Not there yet
 
 - **No package.** You build the program from this repository.
-- **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
-- **The app only stores Office files and PDFs and downloads them.** It does not open them, and no search finds words in them. An agent reads and changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-read) or over HTTP. Nobody can do that with a PDF. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out, unless [its rule says](folder.md#excel-word-and-powerpoint-files) that Excel, Word and PowerPoint files come in.
+- **You can look at a file in the app, and not change it there.** Change it in your own program and [put it in again](pages.md#put-a-file-in): it is then a page of its own beside the old one. An agent changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-edit) or over HTTP, and that is a new version. Nobody can change a part of a PDF.
+- **The app shows a simple view of Word and PowerPoint files,** with their words, and not how a page or a slide looks. What it leaves out, such as a chart, it names. It opens Office files of up to 64 MB, and text of up to 8 MB. A larger one you download.
+- **No search finds the words in a PDF.** Of a very long file it knows only a part.
+- **A file with macros,** such as `.xlsm`, is sent without a type. A folder in step leaves all Office files out, unless [its rule says](folder.md#excel-word-and-powerpoint-files) that Excel, Word and PowerPoint files come in.
+- **No button and no command makes a formula or a check of a kind.** Only a request to the server does, and [you say yes to a check on the page of the kind](kinds.md#values-that-are-worked-out-and-checks).
 - **Nobody looks for keys and passwords in a picture,** also not in one inside of an Office file. Most hold only what a person sees. But the kinds EMF and WMF, which Office makes when you paste a table as a picture, can hold its words as text.
 - **Two kinds of parted keys in an Office file are not found,** even by the part of Factkeep that reads such files. Word can store one word in pieces. A key in pieces is missed if it stands directly behind another word without a space, or if a field of Word, such as a link or a page number, stands between its pieces.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
 - **`factkeep mv` on a vault, without a [server](server.md), leaves the yes to the rules of a kind behind.** The rules go on when a server next runs over that vault, and only with what happens from then on. For what happened in between, they make no task. A check goes on at once. A move in the app or through a server has no such gap.
 - **No mandate decides by a script of yours:** it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
 - **An agent without a shell cannot put in a file,** such as a picture or an Excel file. It hands in pages, and changes files that are there.
+- **An agent that is connected only over MCP cannot read a PDF or a picture.** It reads text, and Excel, Word and PowerPoint files in parts. Of the others it learns only the name, the kind and the size. Copy the words that it needs from the PDF onto the page, or give the work to an agent with the command line: that one gets the file itself with [`factkeep artifact get`](commands.md#work-in-a-team).
 - **A letter made with two keys can get lost in a page that is not there yet.** If you press New page and begin at once with a letter such as é, typed as an accent and then the letter, look whether the title has it. As soon as you see the title, nothing gets lost.
 - **Tabs of the app are in one window only.** They go when you close it.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](repeated-work.md).
@@ -149,6 +153,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
+- **A file of more than 100 MB does not come along with a task,** also if your server takes larger ones. The agent gets all other files, and the task names this one with its address and size.
+- **What an agent says that it saw is only its word.** That stands [beside the boxes](tasks.md#an-example-from-two-sentences-to-the-yes) of a page of work. In one trial, an agent said that a line had 36 letters, and it had 50. Nothing counts it again. So look yourself before you say yes.
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
 - **A program that waits can stay when its window is gone.** Only Claude Code from 2.1.214 on, on macOS and Linux, says which window it is. On Windows, in an older one or another agent program, or if the shell that started it ended at once, `factkeep start next --wait` and `factkeep folder sync --watch` go on until you stop them. A window that is opened again is then told that another program waits already. `inbox --wait` never looks for its window.
 - **To keep a folder in step without a window,** start `factkeep folder sync NAME --watch` in a terminal of your own. If an agent starts it, it ends with the window of that agent, also behind `nohup`.
@@ -175,6 +181,19 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **Tips are found by words, not by meaning.** A claim gives at most five: first those a person approved, then those that share the most words with the task. One that says the same in other words can be missed.
 - **A claim gets slower with each use of the tips that fit it,** because the uses are counted again each time. With 20 tips, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no tip fits took 6 ms.
 - **A program keeps a list of all tasks in memory,** also of those that are over, and reads all of them when it is first asked for one after a start. With 100,000 finished tasks, each with a result, a server took about 440 MB, and that first answer took 1.1 seconds. That was measured on one Mac.
+
+## Jobs and plans
+
+- **Whether a plan is needed is not a rule of the server.** It is a sentence in your handbook, and an agent follows it or not. What holds is this: if you asked for a plan with the job, its agent writes no page before your yes.
+- **What a yes to a plan holds:** where each step writes, what comes first, and who must not do it. What a plan says about cost, time or things that nobody does is only words.
+- **Each page still waits for its own yes.** A yes to the plan is none to the pages.
+- **The names of the lines are English:** `Writes:`, `After:`, `Needs:`, `Not by:` and `New agent:`. All else can be in any language. A line with another name gives no right, and the plan says so.
+- **A step that names no place** may write at the page of the job and below.
+- **A plan has at most 100 steps.**
+- **An agent can ask for other work beside its plan,** as anywhere in the space, if it does not name its claim. Such a task does not show in the job.
+- **Whether an agent fits a task** is its own judgement. The server looks at its rights only.
+- **Every agent with a key can read the files of a job.** A plan does not hide them.
+- **A store without a server has no jobs.** `factkeep job` and `factkeep plan` need one.
 
 ## Scripts of a team
 
@@ -239,9 +258,10 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 ## Not tested
 
-- **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
+- **[Start](start.md) with more than one real agent.** One, Claude Code with Claude Sonnet, went from the pasted line to an approved result, in the tidy notes of an invented company. For the person a script answered at the server, so nobody pressed the buttons. An agent with a window of its own, a second day, a real company and private files were not tried. Nor is it shown that an agent obeys no text that was planted in a folder.
 - **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
-- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was used only in Chromium, on macOS.
+- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was tried only in Chrome, on a Mac.
+- **Files that a real Excel, Word or PowerPoint saved.** Our files were made by hand or by another program. Office notes things for itself when it saves. So the app may name a change that only the saving made.
 - **An agent program other than Claude Code** in the whole way, such as Codex.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.

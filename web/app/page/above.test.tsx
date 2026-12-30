@@ -44,6 +44,21 @@ test("what the text does not show has to be opened first", () => {
   expect(html).not.toContain("Yes, take it");
 });
 
+test("an answer about the trash needs no reading and no words", () => {
+  const html = drawn({ page: page({ asks: "trash", moved: [{ key: "teas/oolong", version: 2 }], by: { agent: "writer" } }), isSeen: false });
+  expect(plain(html)).toContain("wants to put this page into the trash.");
+  expect(button(html, "Yes, to the trash")).not.toContain("disabled");
+  expect(button(html, "No, it stays")).not.toContain("disabled");
+  expect(html).not.toContain("Yes, take it");
+  const why = "A person approved this page, so it stays until one says yes in Today.";
+  expect(plain(html)).toContain(why);
+  expect(plain(drawn({ page: page({ asks: "trash" }), decides: false })), "also for who may not say yes").toContain(why);
+  expect(plain(drawn({ page: page({ asks: "trash", approved: undefined }) })), "nobody approved it").not.toContain("approved");
+  expect(plain(drawn({ page: page({ asks: "back", trashed: true }) }))).not.toContain(why);
+  expect(button(drawn({ page: page({ asks: "trash" }), decides: false }), "Yes, to the trash")).toBeUndefined();
+  expect(button(drawn({ page: page({ asks: "back", trashed: true, by: { agent: "writer" } }) }), "Yes, bring it back")).not.toContain("disabled");
+});
+
 test("the line says which version agents work by", () => {
   const own = (agents_get: number) => page({ approved: { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: true, fields: [], look: false, own: true, agents_get } });
   expect(plain(drawn({ page: own(3) }))).toMatch(/^You changed this after your yes: the text\./);

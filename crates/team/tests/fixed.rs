@@ -11,8 +11,9 @@ use factkeep_contract::{
 use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, AskBrief, DecideTry, GiveStep, Judge, MoveTask, PauseMandate, PlaceResult, Push, ResumeMandate,
-    Role, SetMember, Skip, StepDone, Stop, TaskIs, TurnThread, UndoMandate, Who,
+    Answer, Around, AskBrief, BeginJob, DecideTry, GiveStep, Judge, MoveTask, PauseMandate, PlaceResult,
+    Push, ResumeMandate, Role, SetMember, Skip, StartPlan, StepDone, Stop, TaskIs, TurnThread, UndoMandate,
+    Who,
 };
 use serde_json::json;
 
@@ -72,7 +73,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.decide_try(me, &ask)).map(drop)
         }
         OnlyPeople::Answer => {
-            let answer = Answer { task, saw: Version(1), text: why, drop: false };
+            let answer = Answer { task, saw: Version(1), text: why, drop: false, answers: Vec::new() };
             block_on(team.answer(me, &answer)).map(drop)
         }
         OnlyPeople::ResolveThread => {
@@ -80,8 +81,16 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.resolve_thread(me, &thread)).map(drop)
         }
         OnlyPeople::GiveBrief => {
-            let ask = AskBrief { text: why, place: Some(key("yes")), agent: key("agents/scout") };
+            let ask = AskBrief { text: why, place: Some(key("yes")), agent: Some(key("agents/scout")) };
             block_on(team.ask_brief(me, &ask)).map(drop)
+        }
+        OnlyPeople::GiveJob => {
+            let ask = BeginJob { text: why, plan: true, ..BeginJob::default() };
+            block_on(team.begin_job(me, &ask)).map(drop)
+        }
+        OnlyPeople::StartPlan => {
+            let ask = StartPlan { task, saw: Version(1), seal: why, agents: Vec::new() };
+            block_on(team.start_plan(me, &ask, &Around::default())).map(drop)
         }
         OnlyPeople::MoveTask => {
             block_on(team.move_task(me, &MoveTask::to(&task, Version(1), TaskIs::Done))).map(drop)

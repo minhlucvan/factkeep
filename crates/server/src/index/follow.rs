@@ -13,6 +13,7 @@ use rusqlite::ErrorCode;
 use tokio::sync::watch;
 
 use super::file::{Index, Stands, Unfit, damage};
+use super::files::{FileWords, ReadFiles, Unread};
 use super::lines::{Changed, Changes, Known};
 
 /// How many facts are read at once.
@@ -86,6 +87,8 @@ struct State {
     failed: u64,
     /// What is damaged in the file.
     broken: Option<String>,
+    /// The files of a page that somebody has read, and their words.
+    read: Option<(Unread, FileWords)>,
 }
 
 impl Default for State {
@@ -102,6 +105,7 @@ impl Default for State {
             trouble: None,
             failed: 0,
             broken: None,
+            read: None,
         }
     }
 }
@@ -150,14 +154,24 @@ impl Shared {
 }
 
 impl Follower {
-    /// Begins to follow, and looks whenever the bell rings. `say` gets what belongs into the log.
+    /// Begins to follow, and looks whenever the bell rings. `files` reads the words of files, on a thread of its own. `say`
+    /// gets what belongs into the log.
     pub(crate) fn start(
         Bell(shared): Bell,
         folder: PathBuf,
         store: impl Store + 'static,
+        files: ReadFiles,
         say: impl Fn(&str) + Send + 'static,
     ) -> io::Result<Self> {
-        let work = Work { shared: Arc::clone(&shared), folder: folder.clone(), store, say, said: None };
+        let work = Work {
+            shared: Arc::clone(&shared),
+            folder: folder.clone(),
+            store,
+            files,
+            reading: None,
+            say,
+            said: None,
+        };
         let thread = thread::Builder::new().name("index".into()).spawn(move || work.run())?;
         Ok(Self { shared, folder, thread: Some(thread) })
     }
@@ -292,6 +306,9 @@ struct Work<S, L> {
     shared: Arc<Shared>,
     folder: PathBuf,
     store: S,
+    files: ReadFiles,
+    /// The thread that reads files now.
+    reading: Option<JoinHandle<()>>,
     say: L,
     /// What was said last, so that a full disk is not told every 15 seconds.
     said: Option<String>,
@@ -299,6 +316,14 @@ struct Work<S, L> {
 
 impl<S: Store, L: Fn(&str)> Work<S, L> {
     fn run(mut self) {
+        self.follow_on();
+        // It holds the folder of the files, and somebody may open that again. What it reads has limits.
+        if let Some(reading) = self.reading.take() {
+            let _ = reading.join();
+        }
+    }
+
+    fn follow_on(&mut self) {
         let mut checked = false;
         loop {
             // A mistake of ours in one page must not end the index for ever.
@@ -354,6 +379,9 @@ impl<S: Store, L: Fn(&str)> Work<S, L> {
             };
             let taken = taken.and_then(|taken| {
                 self.show(&index, taken.stands, &mut changes, taken.changes)?;
+                if taken.stands.whole {
+                    self.words_of_files(&mut index)?;
+                }
                 Ok(taken.stands)
             });
             match taken {
@@ -382,6 +410,49 @@ impl<S: Store, L: Fn(&str)> Work<S, L> {
                 Err(Unfit::Keep(error)) => return Err(error.to_string()),
             }
         }
+    }
+
+    /// Writes the words of the files that were read meanwhile, and lets the next ones be read. That takes long, so it is
+    /// done beside this thread: no search waits for a file.
+    fn words_of_files(&mut self, index: &mut Index) -> Result<(), Unfit> {
+        let read = self.shared.lock().read.take();
+        // What was read can be here a moment before its thread has ended.
+        if read.is_none() && self.reading.as_ref().is_some_and(|reading| !reading.is_finished()) {
+            return Ok(());
+        }
+        if let Some(reading) = self.reading.take() {
+            let _ = reading.join();
+        }
+        let mut is_busy = false;
+        if let Some((unread, words)) = read {
+            is_busy = matches!(words, FileWords::Busy);
+            if let FileWords::Away(why) = &words {
+                (self.say)(&format!(
+                    "the files of a page cannot be read, so nobody finds their words: {why}"
+                ));
+            }
+            index.put_files(&unread, &words)?;
+        }
+        // People open files too. The next look comes by itself.
+        if is_busy {
+            return Ok(());
+        }
+        let Some(unread) = index.next_unread()? else { return Ok(()) };
+        let (shared, files) = (Arc::downgrade(&self.shared), Arc::clone(&self.files));
+        let read = move || {
+            // A mistake of ours in one file must not come again and again.
+            let words = catch_unwind(AssertUnwindSafe(|| files(&unread.files)))
+                .unwrap_or_else(|panic| FileWords::Away(reason(&*panic)));
+            if let Some(shared) = shared.upgrade() {
+                shared.change(|state| {
+                    state.read = Some((unread, words));
+                    state.asked = true;
+                });
+            }
+        };
+        // Without a thread for it, the next look tries again.
+        self.reading = thread::Builder::new().name("files".into()).spawn(read).ok();
+        Ok(())
     }
 
     /// Lets everyone see what was taken in, once it is whole. `before` is what memory does not have yet, and nothing if it

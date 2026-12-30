@@ -26,6 +26,9 @@ const MAY_USE: &[(&str, &[&str], &[&str])] = &[
 ];
 const EDITOR: &str = "app/page/editor/";
 const FOR_THE_EDITOR: &[&str] = &["@tiptap/core", "@tiptap/pm"];
+/// Only here, and what is here runs in a closed frame: see the note D-a-pdf-stands-in-a-closed-frame.
+const PDF: &str = "app/pdf/";
+const FOR_THE_PDF: &[&str] = &["pdfjs-dist"];
 /// Every folder may use this in a file that ends with `.test.ts` or `.test.tsx`.
 const FOR_TESTS: &str = "vitest";
 
@@ -43,7 +46,8 @@ const HELD: &[(&str, &str)] = &[
     ),
     ("minimumReleaseAge: 10080", "a harmful version is mostly found in its first seven days"),
 ];
-const IN_THE_APP: &[&str] = &["Apache-2.0", "BSD-3-Clause", "ISC", "MIT"];
+/// The owner allowed BSD-2-Clause on 30 December 2026, for `openjpeg.wasm`, which draws the JPEG 2000 pictures of a PDF.
+const IN_THE_APP: &[&str] = &["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"];
 /// A tool that we only run may also have this one. It asks for the source from whoever passes the tool on.
 const FOR_BUILDERS: &[&str] = &["MPL-2.0"];
 
@@ -79,6 +83,9 @@ const KEEPING: &[&str] = &[
     "serviceWorker",
 ];
 const ASKING: &[&str] = &["fetch", "XMLHttpRequest", "EventSource", "WebSocket", "sendBeacon"];
+/// Here one method may have the name `fetch`. PDF.js calls it to get a part that a file needs, and the method asks the app
+/// for it through the closed channel. A call still fails, also in here. The owner allowed exactly this on 30 December 2026.
+const HANDS_PARTS: &str = "web/app/pdf/inside.ts";
 const CLASSES: &[&str] = &["getElementsByClassName", "classList", ". className"];
 
 /// One file below `web/`.
@@ -181,6 +188,7 @@ fn wrong_package(source: &Source, packages: &[&str], used: &str) -> Option<(Stri
     let name = used.splitn(parts + 1, '/').take(parts).collect::<Vec<_>>().join("/");
     let is_fine = packages.contains(&&*name)
         || (source.path.starts_with(EDITOR) && FOR_THE_EDITOR.contains(&&*name))
+        || (source.path.starts_with(PDF) && FOR_THE_PDF.contains(&&*name))
         || (source.is_test() && name == FOR_TESTS);
     let fix = "do it in a folder that may use it, and pass the result in; widening MAY_USE in xtask/src/web.rs needs a \
                decision note";
@@ -304,6 +312,10 @@ fn wrong_words(source: &Source) -> Vec<Finding> {
             "asks the server",
             "ask through `client`; only web/client/wire.ts speaks to the server",
         );
+    }
+    if source.at == HANDS_PARTS {
+        // Only a method can have both words on one line. A call after `async` would stand on the next one.
+        found.retain(|(at, _, _)| !(text[*at..].starts_with("fetch(") && text[..*at].ends_with(" async ")));
     }
     for word in ["querySelectorAll", "querySelector", "closest", "matches"] {
         let always = word.starts_with("query");
@@ -431,6 +443,8 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
 
 struct Allowed {
     licence: String,
+    /// Files of others that come along inside of the package, each with its own licence.
+    parts: Vec<(String, String)>,
     in_app: bool,
     has_reason: bool,
 }
@@ -538,6 +552,15 @@ fn judge_packages(own: &Value, list: &BTreeMap<Exact, Allowed>, lock: &Lock) -> 
                 format!("`{name}` {version} has the licence {}, which is not allowed here", allowed.licence);
             found.push(Finding::new(LIST, problem, fix));
         }
+        for (file, licence) in &allowed.parts {
+            if !licence.split(" AND ").all(|one| IN_THE_APP.contains(&one)) {
+                let fix = "leave this file out; another licence needs the owner, and then a line in xtask/src/web.rs";
+                let problem = format!(
+                    "`{file}` in `{name}` {version} has the licence {licence}, which is not allowed here"
+                );
+                found.push(Finding::new(LIST, problem, fix));
+            }
+        }
         if chosen.contains(&**name) && !allowed.has_reason {
             let fix = "say in `why` what we need it for";
             found.push(Finding::new(LIST, format!("`{name}` was chosen by us and has no reason"), fix));
@@ -569,7 +592,16 @@ fn read_list(text: &str) -> Option<BTreeMap<Exact, Allowed>> {
             _ => return None,
         };
         let has_reason = one["why"].as_str().is_some_and(|why| !why.trim().is_empty());
-        Some(((text("name")?, text("version")?), Allowed { licence: text("licence")?, in_app, has_reason }))
+        let part = |part: &Value| {
+            let has_texts = part["texts"].as_array().is_some_and(|texts| !texts.is_empty());
+            let text = |name: &str| part[name].as_str().map(str::to_owned);
+            has_texts.then_some((text("file")?, text("licence")?))
+        };
+        let parts = one["parts"].as_array().map_or(Some(Vec::new()), |all| all.iter().map(part).collect())?;
+        Some((
+            (text("name")?, text("version")?),
+            Allowed { licence: text("licence")?, parts, in_app, has_reason },
+        ))
     };
     list.as_array()?.iter().map(read).collect()
 }
@@ -793,6 +825,13 @@ mod tests {
     }
 
     #[test]
+    fn only_the_view_of_a_pdf_uses_its_reader() {
+        let text = "import { getDocument } from \"pdfjs-dist/build/pdf.min.mjs\";";
+        passes(direction, "web/app/pdf/inside.ts", text);
+        fails(direction, "web/app/thing/made.tsx", 1, text, "`pdfjs-dist`");
+    }
+
+    #[test]
     fn a_feature_uses_another_one_through_its_front_file() {
         for front in ["../people", "../people/index", "../people/index.ts", "../people/", "../routes"] {
             passes(direction, "web/app/today/row.tsx", &format!("import {{ a }} from \"{front}\";"));
@@ -942,6 +981,35 @@ mod tests {
     }
 
     #[test]
+    fn one_method_may_have_the_name_that_the_pdf_reader_asks_for() {
+        let method = "class Parts {\n  async fetch({ kind }: { kind: string }): Promise<Uint8Array> {}\n}";
+        passes(words, "web/app/pdf/inside.ts", method);
+        // It asks nobody. A call would, and a line that ends with `async` begins none of these.
+        for call in [
+            "fetch(a)",
+            "await fetch(a)",
+            "new Parts().fetch(a)",
+            "this.fetch(a)",
+            "async\nfetch(a)",
+            "fetch(a) {",
+        ] {
+            let found = found(words, &[("web/app/pdf/inside.ts", call)]);
+            assert!(found.len() == 1 && found[0].contains("`fetch` asks the server"), "{call}: {found:?}");
+        }
+        fails(words, "web/app/pdf/inside.ts", 1, "  async fetch(a = fetch(b)) {}", "`fetch` asks the server");
+        fails(words, "web/app/pdf/inside.ts", 1, "const a = { b: fetch };", "`fetch` asks the server");
+        fails(words, "web/app/pdf/inside.ts", 1, "new WebSocket(a)", "`WebSocket` asks the server");
+        for other in [
+            "web/app/pdf/index.tsx",
+            "web/app/pdf/inside.tsx",
+            "web/app/files/inside.ts",
+            "web/app/pdf/inside/index.ts",
+        ] {
+            fails(words, other, 2, method, "`fetch` asks the server");
+        }
+    }
+
+    #[test]
     fn styles_load_nothing_from_elsewhere() {
         let style = "web/design/menu.css";
         for text in [
@@ -1079,6 +1147,27 @@ snapshots:
             "`gone`",
         );
         assert_eq!(listed(PACKAGE, "[", LOCK).len(), 1, "a list that nobody can read");
+    }
+
+    #[test]
+    fn a_file_inside_of_a_package_has_its_own_licence() {
+        let with = |part: &str| {
+            let parts = format!("\"why\": \"It draws\", \"parts\": [{part}]");
+            listed(PACKAGE, &ALLOWED.replace("\"why\": \"It draws\"", &parts), LOCK)
+        };
+        let part = r#"{"file": "a.wasm", "licence": "Apache-2.0 AND BSD-3-Clause", "texts": ["LICENSE_A"]}"#;
+        assert_eq!(with(part), [""; 0]);
+        assert_eq!(with(&part.replace("Apache-2.0 AND BSD-3-Clause", "BSD-2-Clause")), [""; 0]);
+        for other in ["GPL-3.0", "Apache-2.0 AND GPL-3.0"] {
+            let found = with(&part.replace("Apache-2.0 AND BSD-3-Clause", other));
+            assert!(
+                found.len() == 1 && found[0].contains("`a.wasm`") && found[0].contains(other),
+                "{found:?}"
+            );
+        }
+        // Without its text or its licence nobody can pass it on.
+        assert_eq!(with(&part.replace("\"LICENSE_A\"", "")).len(), 1);
+        assert_eq!(with(r#"{"file": "a.wasm", "texts": ["LICENSE_A"]}"#).len(), 1);
     }
 
     #[test]

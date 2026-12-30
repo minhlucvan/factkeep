@@ -13,14 +13,15 @@ use factkeep_contract::{
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, Answer, Ask, AskBrief, Assign, Assigned, BeginThread, BeginTry, Board,
-    BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, Changes, ClaimAsk, Claimed, DecideTry, Decided,
-    DocumentRead, DropBrief, GiveUp, HearMessage, Held, Inbox, Judge, Line, MandateList, Messages,
-    MessagesAsk, NameResult, Outbox, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed,
-    Queried, Query, ReadDocument, Reply, ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk,
-    SaidInThread, Skip, Stage, Start, Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads,
-    ThreadsAsk, TipList, TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered,
-    TryMandate, TryShown, TurnThread, UndoMandate, Undone, Who, WithdrawTry, Work, WriteBrief, WriteMessage,
+    AcceptedAsk, AcceptedList, Answer, AnswerPlan, Ask, AskBrief, Assign, Assigned, BeginJob, BeginThread,
+    BeginTry, Board, BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, ChangePlan, Changes, ClaimAsk,
+    Claimed, DecideTry, Decided, DocumentRead, DropBrief, GivePlan, GiveTask, GiveUp, HandOver, HearMessage,
+    Held, Inbox, JobShown, Judge, Line, MandateList, Messages, MessagesAsk, NameResult, Outbox, PauseMandate,
+    PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, ReadDocument, Reply,
+    ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start,
+    StartPlan, Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads, ThreadsAsk, TipList,
+    TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown,
+    TurnThread, UndoMandate, Undone, Who, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version, folder_of};
@@ -43,6 +44,14 @@ const MOST_PAGES: usize = 50;
 const PART: usize = 100;
 /// So often is a store without a server looked at while something is awaited.
 const HERE: Duration = Duration::from_millis(500);
+
+fn needs_a_server() -> factkeep_team::Error {
+    factkeep_team::Error::Invalid(
+        "a job and its plan need a server, which knows the people and the links of the space: start one with `factkeep \
+         serve`, and log in to it"
+            .into(),
+    )
+}
 
 /// Who works in which place.
 pub struct Me {
@@ -416,6 +425,48 @@ impl Office {
                 block_on(team.brief(who, &BriefAsk { brief: brief.clone() })).map_err(|error| refused(&error))
             }
             Side::There(client) => client.get(&format!("/v1/brief?brief={brief}")),
+        }
+    }
+
+    pub fn hand_over(&self, ask: &HandOver) -> Answered<Line> {
+        self.does("task.hand_over", ask, |team, who| block_on(team.hand_over(who, ask)))
+    }
+
+    /// Hands over a page of work. Only a server knows where the links on it lead.
+    pub fn give_task(&self, ask: &GiveTask) -> Answered<Line> {
+        self.does("task.give", ask, |_, _| Err(needs_a_server()))
+    }
+
+    /// Does something with a job. A server knows who the people of a plan are and where its links lead, and a store alone
+    /// does not. Without that, an agent could get the step of a person.
+    fn of_a_job<Q: Serialize>(&self, what: &str, ask: &Q) -> Answered<JobShown> {
+        self.does(what, ask, |_, _| Err(needs_a_server()))
+    }
+
+    pub fn begin_job(&self, ask: &BeginJob) -> Answered<JobShown> {
+        self.of_a_job("job.begin", ask)
+    }
+
+    pub fn give_plan(&self, ask: &GivePlan) -> Answered<JobShown> {
+        self.of_a_job("plan.give", ask)
+    }
+
+    pub fn change_plan(&self, ask: &ChangePlan) -> Answered<JobShown> {
+        self.of_a_job("plan.change", ask)
+    }
+
+    pub fn answer_plan(&self, ask: &AnswerPlan) -> Answered<JobShown> {
+        self.of_a_job("plan.answer", ask)
+    }
+
+    pub fn start_plan(&self, ask: &StartPlan) -> Answered<JobShown> {
+        self.of_a_job("plan.start", ask)
+    }
+
+    pub fn job(&self, task: &Key) -> Answered<JobShown> {
+        match &self.side {
+            Side::Here { .. } => Err(refused(&needs_a_server())),
+            Side::There(client) => client.get(&format!("/v1/job?task={task}")),
         }
     }
 

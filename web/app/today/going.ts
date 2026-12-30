@@ -7,7 +7,7 @@ import { needed } from "../waits.ts";
 
 /** One thing that waits for this person: a yes, an answer to an agent, a step of work that is theirs, words that name them, or
  * the pages that an agent would make. Of the last one nobody knows the time, and `at` is empty. */
-export type OneThing = { id: string; at: string; tag?: "Look closely" | "Waits for your answer" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe } | { is: "talk"; one: Mentioned } | { is: "brief"; one: BriefShown });
+export type OneThing = { id: string; at: string; tag?: "Look closely" } & ({ is: "yes"; one: Both } | { is: "alike"; one: Alike } | { is: "ask"; one: AgentAsks } | { is: "mine"; one: WaitsForMe } | { is: "talk"; one: Mentioned } | { is: "brief"; one: BriefShown });
 
 const byAge = (one: OneThing, other: OneThing) => Date.parse(other.at) - Date.parse(one.at);
 
@@ -32,7 +32,7 @@ export function together(rest: readonly OneThing[], groups: readonly Alike[]): O
  * the rest, the last one first. What asks for no yes comes after that. All that is counted is here. */
 export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
-  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, tag: "Waits for your answer", is: "ask", one }));
+  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
   const briefs = (day.briefs ?? []).map((one): OneThing => ({ id: one.brief, at: "", is: "brief", one }));
   const talks = (day.mentions ?? []).map((one): OneThing => ({ id: one.thread, at: one.at, is: "talk", one }));
@@ -59,9 +59,9 @@ export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], th
   return { list, total: Math.max(list.length, (person?.facts_total ?? 0) - (all.length - list.length) - unlisted - far), tips };
 }
 
-/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps and the checks of a kind are read and decided on
+/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps, a plan and the checks of a kind are read and decided on
  * a page of their own, where all that they allow stands. */
-export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check";
+export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check" || kind === "plan";
 
 /** Whether more is different than the short changes say: too many of them, or something that only the source has, like where
  * a link leads. */
@@ -79,11 +79,32 @@ const isNewPage = ({ key, version }: PageAt): boolean => version === 1 || isDraf
 
 /** What stands above all of a text, if there is no approved version to compare it with. */
 export const allIsNew = (one: PageAt): string =>
-  isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
+  isNewPage(one) ? "All of it is new." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
+
+/** What it came from and what its yes does not name yet. `review` says what it rests on, and that stands there with its version. */
+export const fromElse = (from: readonly PageAt[], review: Pick<Reviewed, "sources"> | undefined): PageAt[] => {
+  const rests = new Set(Object.values(review?.sources ?? {}).map(({ key }) => key));
+  return from.filter(({ key }) => !rests.has(key));
+};
+
+/** What a yes covers, without the page of the work that it came from: that is no news, and it stands with a link where it says
+ * from what the text came. If that page changed since, it stays, because the yes is also for that. */
+export function besideWork(review: Reviewed, work: string | null | undefined): Reviewed {
+  const all = Object.entries(review.sources);
+  const rest = all.filter(([, { key }]) => key !== work || review.moved.includes(key));
+  return rest.length === all.length ? review : { ...review, sources: Object.fromEntries(rest), sources_total: review.sources_total - (all.length - rest.length) };
+}
 
 /** A value with each link told by the name of its page, and not as the file has it. A yes covers where a link leads, so other
  * words of its own do not hide that. */
 export const linksRead = (value: string | undefined): string | undefined => (value === undefined ? undefined : withTitles(value, {}));
+
+/** Why somebody has to say yes before the page goes to the trash or comes back. `before` is the version that a person approved.
+ * Without one, only a page that was handed over as work asks for that. */
+export const trashAsked = ({ asks, before }: Pick<WaitingOne, "asks" | "before">): string =>
+  asks === "back"
+    ? "A person put this page into the trash. With a yes it comes back, and with a no it stays there."
+    : `A person ${before === undefined ? "handed this page over as work" : "approved this page"}. With a yes it goes to the trash, and with a no it stays.`;
 
 /** The value of a property as its page shows it, with its unit. */
 export function valueRead(value: string | undefined, { type, unit }: { type?: string; unit?: string }): string | undefined {
@@ -115,8 +136,8 @@ export function inRow(says: string, known: WaitingOne | undefined): string {
 }
 
 /** What a person did with one of them. */
-export type Choice = "yes" | "no" | "back" | "said" | "closed" | "later";
-export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", said: "You answered", closed: "You resolved it", later: "You put it aside" };
+export type Choice = "yes" | "no" | "back" | "restored" | "said" | "closed" | "later";
+export const DID: Record<Choice, string> = { yes: "You said yes", no: "You said no", back: "Went back with your note", restored: "You brought it back", said: "You answered", closed: "You resolved it", later: "You put it aside" };
 
 /** What comes after this one: the next that is open, from here on and then from the top. */
 export function nextOf(ids: readonly string[], at: string, chosen: ReadonlyMap<string, Choice>): string | undefined {

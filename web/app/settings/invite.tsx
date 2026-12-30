@@ -16,15 +16,11 @@ import { nameOf, whyOf } from "../words.ts";
 export function Invite({ onClose }: { onClose: () => void }) {
   const { me } = useSpace();
   const { all, hasAdmin } = useEveryone();
-  const { say, tell } = useTelling();
+  const { tell, say } = useTelling();
   const [asks, setAsks] = useState<"person" | "agent">();
   if (asks === "person") return <NewPerson all={all ?? []} onClose={onClose} />;
   if (asks === "agent") return <NewAgent hasAdmin={hasAdmin} onClose={onClose} />;
-  const admin = all?.find(({ name }) => name === ADMIN)?.line;
   const isManager = me.role === "manage";
-  const canPrepare = (me.role === "approve" || isManager) && admin?.approved && admin.stands !== "out";
-  // Behind its wall it can hand in texts and no folder, and a handbook is a folder.
-  const isAlone = Boolean(admin?.seat.runs);
   const line = agentLine(location.origin, me.workspace);
   const copy = async () => {
     try {
@@ -37,21 +33,36 @@ export function Invite({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog name="Invite" isOpen onOpen={onClose}>
-      <Setting name="A person" says={isManager ? "You make a key for them, and give it to them" : "Only who may manage this space can do this"}>
-        {isManager && (
-          <Button kind="main" disabled={!all} onClick={() => setAsks("person")}>
+      <Invites all={all} isManager={isManager} mayApprove={me.role === "approve" || isManager} onClose={onClose} onAsk={setAsks} onCopy={() => void copy()} />
+    </Dialog>
+  );
+}
+
+/** The ways to come in. One that this person cannot take, or that does not work now, is not there. */
+export function Invites({ all, isManager, mayApprove = false, onClose, onAsk, onCopy }: { all: readonly One[] | undefined; isManager: boolean; mayApprove?: boolean; onClose: () => void; onAsk: (who: "person" | "agent") => void; onCopy: () => void }) {
+  const admin = all?.find(({ name }) => name === ADMIN)?.line;
+  const canPrepare = mayApprove && admin?.approved && admin.stands !== "out";
+  // Behind its wall it can hand in texts and no folder, and a handbook is a folder.
+  const isAlone = Boolean(admin?.seat.runs);
+  return (
+    <>
+      {isManager && (
+        <Setting name="A person" says="You make a key for them, and give it to them">
+          <Button kind="main" disabled={!all} onClick={() => onAsk("person")}>
             Make a key
           </Button>
-        )}
-      </Setting>
+        </Setting>
+      )}
       {canPrepare && <Offers onClose={onClose} />}
-      <Setting name="An agent" says={canPrepare && isAlone ? "admin works by itself now, and cannot prepare a new agent in this way yet. Let it work in a window of your own for that." : canPrepare ? "Say what it is for. You read its handbook before it begins." : "admin prepares it. For that, admin has to be in the team, and you need the right to approve."}>
-        {canPrepare && !isAlone && <Button onClick={() => setAsks("agent")}>Describe it</Button>}
-      </Setting>
+      {canPrepare && !isAlone && (
+        <Setting name="An agent" says="Say what it is for. You read its handbook before it begins.">
+          <Button onClick={() => onAsk("agent")}>Describe it</Button>
+        </Setting>
+      )}
       <Setting name="An agent you already have" says="Copy one line, and paste it into Claude Code or Codex">
-        <Button onClick={() => void copy()}>Copy the line</Button>
+        <Button onClick={onCopy}>Copy the line</Button>
       </Setting>
-    </Dialog>
+    </>
   );
 }
 

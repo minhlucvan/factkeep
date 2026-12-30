@@ -251,8 +251,13 @@ fn three_ended_claims<S: Store>(world: World<S>) {
     assert!(world.claim(&me).is_none());
     assert!(matches!(world.claim_named(&me, &task), Err(Error::NotReady { .. })));
 
-    let answer =
-        Answer { task: task.clone(), saw: line.version, text: "Use the old library".into(), drop: false };
+    let answer = Answer {
+        task: task.clone(),
+        saw: line.version,
+        text: "Use the old library".into(),
+        drop: false,
+        answers: Vec::new(),
+    };
     block_on(world.team.answer(&ana(), &answer)).unwrap();
     let again = world.claim(&me).unwrap();
     assert_eq!(again.task.tries, 1);
@@ -267,13 +272,20 @@ fn a_question_for_a_person<S: Store>(world: World<S>) {
     let task = world.assign(vec![task]).remove(0);
     let me = agent("writer");
     let claimed = world.claim(&me).unwrap();
-    let ask = Ask { held: claimed.held.clone(), question: "In which language?".into() };
+    let ask =
+        Ask { held: claimed.held.clone(), question: "In which language?".into(), questions: Vec::new() };
     let line = block_on(world.team.ask(&me, &ask)).unwrap();
     assert_eq!(line.state, State::Waiting("In which language?".into()));
     assert!(world.claim(&me).is_none());
     assert!(matches!(world.push(&me, &done(&claimed.held)), Err(Error::Lost { .. })));
 
-    let answer = Answer { task: task.clone(), saw: line.version, text: "Vietnamese".into(), drop: false };
+    let answer = Answer {
+        task: task.clone(),
+        saw: line.version,
+        text: "Vietnamese".into(),
+        drop: false,
+        answers: Vec::new(),
+    };
     assert!(matches!(block_on(world.team.answer(&me, &answer)), Err(Error::Forbidden { .. })));
     let old = Answer { saw: Version(1), ..answer.clone() };
     assert!(matches!(block_on(world.team.answer(&ana(), &old)), Err(Error::Conflict(_))));
@@ -303,7 +315,13 @@ fn giving_up<S: Store>(world: World<S>) {
     // A person can drop what an agent holds, and that frees its lock.
     let held = world.assign(vec![locked("stop")]).remove(0);
     let claimed = world.claim(&agent("a")).unwrap();
-    let stop = Answer { task: held.clone(), saw: claimed.held.claim, text: "Too costly".into(), drop: true };
+    let stop = Answer {
+        task: held.clone(),
+        saw: claimed.held.claim,
+        text: "Too costly".into(),
+        drop: true,
+        answers: Vec::new(),
+    };
     block_on(world.team.answer(&ana(), &stop)).unwrap();
     assert!(matches!(world.push(&agent("a"), &done(&claimed.held)), Err(Error::Lost { .. })));
     world.assign(vec![locked("next")]);

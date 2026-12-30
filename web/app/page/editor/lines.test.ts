@@ -2,8 +2,10 @@ import type { JSONContent } from "@tiptap/core";
 import { EditorState } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 
+import type { SeenNotes } from "../../handed.ts";
 import { atWords } from "./keys.ts";
 import { lineBelow, PressBeside, withLines } from "./lines.ts";
+import { looks } from "./looks.ts";
 import { schema } from "./schema.ts";
 
 /** `#` begins a heading, `^` a tab, `*` a list, and nothing is an empty line. */
@@ -77,4 +79,35 @@ test("a press belongs to the gap where the button went down, also if the page mo
   state = state.apply(state.tr.insert(0, docOf(["Somebody else wrote this"]).child(0)));
   expect(press.up(true)).toBe(true);
   expect(state.selection.$from.parent.textContent).toBe("We met");
+});
+
+// Scenario: task-plans: A person types in it
+test("the lines of a plan that the server reads are small, and name their step", () => {
+  const item = (...lines: string[]): JSONContent => ({ type: "listItem", content: lines.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })) });
+  const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "orderedList", content: [item("Write the page. From files."), { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Read it." }] }, { type: "bulletList", content: [item("After: Write the page")] }] }] }] });
+  const state = EditorState.create({ schema, doc });
+  const drawn = (isPlan: boolean) => looks(state, false, new Set(), isPlan).map((one) => (one as unknown as { type: { attrs: Record<string, string> } }).type.attrs);
+  expect(drawn(true)).toEqual([{ class: "read-line" }, { nodeName: "a", class: "to-step", "data-step": "Write the page" }]);
+  expect(drawn(false)).toEqual([]);
+});
+
+// Scenario: task-plans: The yes
+test("a note about a step stands at its end, and is no part of the text", () => {
+  const item = (text: string): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "orderedList", content: [item("One."), item("Two.")] }] });
+  const [note, ...more] = looks(EditorState.create({ schema, doc }), false, new Set(), true, [[], ["It names no place."]]);
+  expect(more).toEqual([]);
+  // Inside the second step, behind its words.
+  expect(note!.from).toBe(doc.content.size - 2);
+  expect(doc.textContent).toBe("One.Two.");
+});
+
+// Scenario: work-pages: The agent went through them
+test("what an agent saw is drawn beside its box, and is no part of the text", () => {
+  const item = (words: string, done: boolean | null) => ({ type: "listItem", attrs: { done }, content: [{ type: "paragraph", content: [{ type: "text", text: words }] }] });
+  const doc = schema.nodeFromJSON({ type: "doc", content: [{ type: "bulletList", content: [item("No price in it", false), item("It has a date", true)] }, { type: "bulletList", content: [item("No price in it", null)] }] });
+  const seen = new Map([["No price in it", { words: "None found, penna", isBad: false }], ["It has a date", { words: "Nothing said about it", isBad: true }]]);
+  const beside = (all?: SeenNotes) => looks(EditorState.create({ schema, doc }), true, new Set(), false, [], all).filter(({ spec }) => String(spec?.["key"] ?? "").startsWith("seen"));
+  expect(beside(seen).map(({ spec }) => spec?.["key"])).toEqual(["seen None found, penna", "seen Nothing said about it"]);
+  expect(beside(undefined)).toEqual([]);
 });

@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 
 use crate::client::{Folder, Server, commit};
+use crate::file_find::find_all;
 use crate::keys::origin;
+use crate::looked_files::{DECK, Office, PLAN, SALES};
 use crate::mandates::in_a_month;
 use crate::people::sign_in;
 use crate::running::sha256;
@@ -433,6 +435,28 @@ fn of_folders() -> Value {
     json!({"rows": rows, "folder_changed": saved, "rows_gone": post("/v1/ask/rows", &json!({"in": "teas"}))})
 }
 
+/// Files for Office in words: one cell that changed, a file in a folder, slides, one that is torn, and a search in them.
+fn of_files() -> Value {
+    let office = Office::new();
+    office.file(&office.writer, "sales/may", None, "may.xlsx", SALES);
+    let edits =
+        json!({"edits": [{"key": "sales/may", "saw": 1, "edits": [{"cell": "May!B7", "value": 443}]}]});
+    office.server.tool_as(&office.writer, Some("run-1"), "push", &edits).unwrap();
+    let folder = json!({"plans/week.docx": office.keep(&office.writer, PLAN)});
+    office.put(&office.writer, "shop", None, "Shop", &json!({"folder": folder}));
+    office.file(&office.writer, "decks/milk", None, "milk.pptx", DECK);
+    office.file(&office.writer, "sales/torn", None, "torn.xlsx", &SALES[..900]);
+    find_all(&office, &office.ana, "boxes");
+    let found = office.server.with(&office.ana, "GET", "/api/pages/find?words=boxes", b"").is(200).json();
+    json!({
+        "looked": office.look("key=sales/may&since=1"),
+        "looked_text": office.look("key=shop&path=plans/week.docx"),
+        "looked_slides": office.look("key=decks/milk"),
+        "looked_broken": office.look("key=sales/torn"),
+        "found_in_file": found,
+    })
+}
+
 /// A page that says how it is done, and one work that follows it and waits for the yes of Ana.
 fn of_work() -> Value {
     let folder = Folder::new();
@@ -567,6 +591,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
         of_mandates(),
         of_work(),
         of_a_harness(),
+        of_files(),
     ] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }

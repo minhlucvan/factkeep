@@ -13,6 +13,7 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
     return [row.name, ...row.says, row.to];
   };
   expect(says({ kind: "result", key: "sys/drafts/a/may", title: "May", place: "reports/may-2" })).toEqual(["May", "writer finished it", "It goes to Reports / May 2", "/w/sys/drafts/a/may"]);
+  expect(says({ kind: "result", key: "sys/drafts/a/offer", title: "Offer for Gull Point", place: "offers/offer-for-gull-point" })[2], "its name is written as in its title").toBe("It goes to Offers / Offer for Gull Point");
   expect(says({ kind: "agent", key: "agents/buyer", version: 1, title: "The buyer", by: "agents/admin" })).toEqual(["buyer", "admin prepared this agent. Is its handbook right?", "/w/agents/buyer"]);
   expect(says({ kind: "agent", key: "agents/buyer", by: "agents/admin" })).toEqual(["buyer", "admin changed its handbook. Is it still right?", "/w/agents/buyer"]);
   expect(says({ kind: "folder", key: "sys/folders/shop", version: 1, by: "agents/admin" })).toEqual(["The folder shop", "admin suggested what comes in", "/w/sys/folders/shop"]);
@@ -23,6 +24,8 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ folder: "sys/folders/shop" })).toEqual(["Zhu", "It changed in the folder shop, after a yes", "/pages/teas/zhu"]);
   expect(says({ folder: "sys/folders/shop", trashed: true })).toEqual(["Zhu", "It went to the trash, as in the folder shop", "/pages/teas/zhu"]);
   expect(says({ by: ME, trashed: true })).toEqual(["Zhu", "You moved it to the trash", "/pages/teas/zhu"]);
+  expect(says({ by: ME, trashed: true, asks: "trash" })).toEqual(["Zhu", "You want to put it in the trash", "/pages/teas/zhu"]);
+  expect(says({ by: ME, asks: "back" })).toEqual(["Zhu", "You want to bring it back from the trash", "/pages/teas/zhu"]);
   expect(says({ by: null })[1]).toBe("Someone changed it after a yes");
 });
 
@@ -151,4 +154,14 @@ test("a page whose text changed and whose steps wait stands there once", () => {
   expect(yesRow(once.list[0] as NeedsYes, ME, "handbook/release")).toMatchObject({ name: "How we release", to: "/pages/handbook/release", says: ["New steps were read from the text. Are they right?", "writer changed it after a yes"] });
   // As long as nobody knows of which page the steps are, both stand there.
   expect(oncePerPage(few, () => undefined)).toEqual(few);
+});
+
+// Scenario: task-plans: An agent plans a job
+test("a plan that waits is one line, with what is in it, and leads to its page", () => {
+  const one: NeedsYes = { kind: "plan", key: "spring-fair/plan", version: 1, title: "Plan: ready for the spring fair", by: "agents/events", at, task: "sys/tasks/fair", steps: 4, questions: 1 };
+  expect(yesRow(one, ME)).toMatchObject({ name: "Plan: ready for the spring fair", says: ["events wrote it, 4 steps and one question"], to: "/pages/spring-fair/plan" });
+  expect(yesRow({ ...one, version: 3, questions: 0 }, ME).says).toEqual(["events changed it, 4 steps"]);
+  // A server that does not count says who wrote it.
+  const { steps: _, questions: __, ...bare } = one;
+  expect(yesRow({ ...bare, steps: undefined } as NeedsYes, ME).says).toEqual(["events wrote it"]);
 });

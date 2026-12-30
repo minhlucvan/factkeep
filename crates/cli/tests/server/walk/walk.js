@@ -173,37 +173,48 @@ const isAsked = () => Boolean(region("A question"));
 // The page of tasks, and the line in which a person gives work.
 
 const PLACE = "May write in";
-/** The line into which a person writes what should be done, while it is open. */
+/** The line for the words of a task that is asked for again, while it is open. */
 const workLine = () => one("[role=dialog] :is(input[type=text], textarea)");
-const asksFor = () => { const it = one("[role=dialog]"); return it && page.getElementById(it.getAttribute("aria-labelledby"))?.textContent; };
+/** The rows of the page on which a person writes new work, and whom it is for. */
+const workRows = () => region("Work");
+const isFor = (who) => Boolean(workRows() && named(`Who: ${who}`));
 /** Opens a menu, and chooses in it what begins with these words. */
 const choose = async (opener, words) => {
   (typeof opener === "string" ? await until(opener, () => named(opener)) : opener).click();
   (await until(`“${words}” in the menu`, () => all("[role=menuitem], [role=option]").find((it) => it.textContent.trim().startsWith(words)))).click();
   await until("the menu is closed", () => !one("[role=menuitem], [role=option]"));
 };
-/** Writes what is wanted and sends it. The task that it makes is the next page. */
-const sendWork = async (words) => {
+/** Writes the title of new work and hands its page over. */
+const handOver = async (words) => {
+  type(await until("the title", () => workRows() && one("#title")), words);
+  await until("it is kept", () => text("h1") === words && text("#saved") === "Saved");
+  (await until("handing over", () => { const it = named("Hand over"); return it && !it.disabled && it; })).click();
+};
+const giveWork = async (words) => {
+  await handOver(words);
+  await until("an agent can take it", () => !named("Hand over") && workRows().textContent.includes("To do"));
+};
+/** Sends the line of a task that is asked for again. The task that it makes is the next page. */
+const sendAgain = async (words) => {
   const before = page.location.pathname;
   type(await until("the line", workLine), words);
-  if (workLine().tagName === "TEXTAREA") await click("Give it");
-  else strike(workLine(), "Enter");
+  strike(workLine(), "Enter");
   await until("the task", () => page.location.pathname !== before && page.location.pathname.includes("/t/") && !workLine());
   return page.location.pathname;
 };
-/** From the page of an agent: what it should do. */
-const giveFromMenu = async () => {
+/** From the page of an agent to a page of work for it. */
+const giveFromMenu = async (who) => {
   await click("More");
   (await until("the menu", () => choices().find((it) => it.textContent.startsWith("Give work")))).click();
-  await until("the line", workLine);
+  // The title takes the keyboard a moment after it is there.
+  await until("a page for this one", () => isFor(who) && page.activeElement === one("#title"));
 };
-/** Opens the window for a new task, and says who should do it. */
+/** Begins the page of new work, and says who should do it. */
 const newTask = async (who) => {
   await click("New task");
-  await until("the line", workLine);
-  (await until("who does it", () => named("Whoever fits", one("[role=dialog]")))).click();
+  (await until("who does it", () => workRows() && named("Who: empty"))).click();
   (await until(who, () => all("[role=menuitem]").find((it) => it.textContent.trim().startsWith(who)))).click();
-  await until("chosen", () => !one("[role=menuitem]") && named(who, one("[role=dialog]")));
+  await until("chosen", () => !one("[role=menuitem]") && isFor(who));
 };
 /** The tasks in the list, and how many the page says that there are. */
 const tasks_ = () => lines().filter((it) => it.querySelector('[aria-label^="Done: "]'));
@@ -356,8 +367,9 @@ async function together(step) {
     is("the question", row.textContent.includes("Which money?") && hasLabel(row, "Waits for an answer"));
     is("the number", (await filters("How far they are")).includes("Waits for a person (1) *"));
     row.querySelector("a").click();
-    await until("the small window", () => one("[role=dialog]") && text("[role=dialog]").includes("Which money?"));
-    named("Answer it", one("[role=dialog]")).click();
+    await until("the question on its page", () => text('[aria-label="Questions for you"]').includes("Which money?"));
+    is("its words stay words", !one("#main img"));
+    await load(first);
     await until("the task", isAsked);
   });
 
@@ -922,7 +934,7 @@ async function tips(step) {
     await load("/w/prices/june");
     await until("the newer one waits as before", () => text().includes("Better words") && belowTitle().includes("Nobody has approved it yet"));
     await load("/today");
-    await until("Today", () => region("Went without you") && text().includes("Your agents learned something"));
+    await until("Today", () => text("h1").startsWith("Good ") && text().includes("Your agents learned something"));
     is("a tip is no value that waits", !text().includes("Nobody approved"));
     is("no doubt is left", !rows().length);
   });
@@ -1014,32 +1026,30 @@ async function scopes(step) {
     await load(addressOf(old));
     named("Ask for it again").click();
     await until("the line, with the words of before", () => workLine()?.value === "Old");
-    const again = await sendWork("Old, once more");
+    const again = await sendAgain("Old, once more");
     is("another task", again !== addressOf(old));
     await until("the new task with its scope", () => text("h1") === "Old, once more" && valueOf(PLACE) === "Prices old");
     // The next one does not remember it. The way there stays in the app, because a new visit forgets everything.
     await click("Tasks");
     await newTask("writer");
-    is("an empty line", (await until("the line", workLine)).value === "");
-    await sendWork("Mine");
-    await until("the page of the task", () => text("h1") === "Mine");
-    is("no scope", !valueOf(PLACE));
+    is("an empty title", one("#title").value === "" || one("#title").value === "Untitled");
+    await giveWork("Mine");
+    const mine = (await as("people/cy", "/v1/team/board", {})).lines.find((it) => it.title === "Mine");
+    is("no scope", mine && !mine.scope);
   });
   await step("a task that is refused keeps the words", async () => {
-    const before = (await as("people/cy", "/v1/team/board", {})).total;
     await load("/tasks");
     await newTask("writer");
+    const before = (await as("people/cy", "/v1/team/board", {})).total;
     // What the server says no to is told where the words are.
     const ask = view.fetch;
-    view.fetch = async (to, how) => (String(to).endsWith("/v1/do/task.assign") ? new view.Response(JSON.stringify({ code: "invalid", message: "The space takes no tasks now." }), { status: 400, headers: { "Content-Type": "application/json" } }) : ask.call(view, to, how));
-    type(await until("the line", workLine), "Long words");
-    await click("Give it");
-    await until("told", () => text("[role=dialog] [role=alert]") !== "");
-    is("the words, and the page", workLine().value === "Long words" && page.location.pathname === "/tasks");
-    is("no task", (await as("people/cy", "/v1/team/board", {})).total === before);
+    view.fetch = async (to, how) => (String(to).endsWith("/v1/do/task.give") ? new view.Response(JSON.stringify({ code: "invalid", message: "The space takes no tasks now." }), { status: 400, headers: { "Content-Type": "application/json" } }) : ask.call(view, to, how));
+    await handOver("Long words");
+    await until("told", () => news().includes("The space takes no tasks now."));
+    is("the words, and nobody has them", one("#title").value === "Long words" && workRows().textContent.includes("Not handed over"));
     view.fetch = ask;
-    await sendWork("Long words");
-    is("one task", (await as("people/cy", "/v1/team/board", {})).total === before + 1);
+    await giveWork("Long words");
+    is("it is the same task", (await as("people/cy", "/v1/team/board", {})).total === before);
   });
 }
 
@@ -1400,19 +1410,17 @@ async function narrow(step) {
     frame.focus();
     await go(await until("the task that asks", () => tasks_().map((it) => it.querySelector("a").textContent.trim()).find((name) => name === "South")));
     await press("Enter");
-    // It opens in a small window, and one press there leads to the answer.
-    await until("the window", () => one("[role=dialog]")?.textContent.includes("Which money?"));
-    await go("Answer it");
-    await press("Enter");
-    await until("the task", isAsked);
-    for (let turn = 0; page.activeElement?.tagName !== "TEXTAREA"; turn++) {
+    // It opens as its page, and the question stands there.
+    await until("the question", () => text('[aria-label="Questions for you"]').includes("Which money?"));
+    for (let turn = 0; !page.activeElement?.getAttribute("aria-label")?.startsWith("Answer: Which money?"); turn++) {
       is("the box is reached", turn < 60);
       await press("Tab");
     }
     await press("Y", "e", "s");
-    await go("Answer");
+    await go("Send answer");
     await press("Enter");
-    await until("open again", () => valueOf("Status") === "Ready" && lines(region("What happened")).at(-1).textContent.includes("Yes"));
+    await until("open again", () => !region("Questions for you") && workRows().textContent.includes("To do"));
+    is("with the words of the person", JSON.stringify(await as("agents/writer", "/v1/team/claim", { task: question })).includes("Yes"));
   });
   await step("a person approves a page with keys only", async () => {
     await load(`/w/${report}`, 375);
@@ -1762,7 +1770,7 @@ async function today(step) {
     await load("/");
     await until("the draft", () => row(WAITS, "May"));
     await until("who made it, and what it is", () => ["writer finished it", "goes to Reports / May"].every((words) => line_(row(WAITS, "May")).includes(words)));
-    is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && ["writer asks you something", "Waits for your answer"].every((words) => line_(row(WAITS, "North")).includes(words)));
+    is("the question comes first", lines(region(WAITS))[0] === row(WAITS, "North") && line_(row(WAITS, "North")).includes("writer asks you something"));
     is("how many, here and at the side", region("2 things wait for you") && all("#side a").some((it) => it.textContent === "Today2 wait for you"));
     is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("Made the page") && / ago$|, just now$/.test(row(NEW, name).textContent.trim())));
     is("each in one part", !row(NEW, "May") && !row(WAITS, "Green"));
@@ -1772,14 +1780,11 @@ async function today(step) {
     atSide("Tasks");
     await until("the tasks", () => text("h1") === "Tasks");
     await click("New task");
-    await until("the window", workLine);
-    named("Whoever fits", one("[role=dialog]")).click();
+    (await until("its page", () => workRows() && named("Who: empty"))).click();
     const names = (await until("who does it", () => all("[role=menuitem]").length > 2 && all("[role=menuitem]"))).map((it) => it.textContent);
     is(`the agents that do tasks: ${names}`, names.some((it) => it.startsWith("writer")));
     await press("Escape");
     await until("the menu is closed", () => !one("[role=menuitem]"));
-    await press("Escape");
-    await until("the window too", () => !workLine());
     atSide("Today");
     await until("Today", () => row(NEW, "Green tea"));
   });
@@ -1870,7 +1875,9 @@ async function today(step) {
     await until("under new", () => row(NEW, "Old list")?.textContent.includes("Moved it to the trash"));
     is("a yes for an approved one", row(WAITS, "Old prices"));
     await load("/journal");
-    await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "List", "Prices"].every((words) => it.textContent.includes(words))));
+    // What a person approved stays until someone says yes, so the two are not one act.
+    const byDi = (words) => lines().some((it) => says(it.textContent, "people/di") && it.textContent.includes(words));
+    await until("the one that went, and the one that is asked for", () => byDi("moved Old list to the trash") && byDi("asked to put Old prices into the trash"));
     is("not what was written", !lines().some((it) => it.textContent.includes("to the trash") && it.textContent.includes("reports/")));
     await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
   });
@@ -1977,12 +1984,13 @@ async function yes(step) {
     inOrder("a", region(WAITS)).find((it) => it.textContent.includes("Bean")).click();
     await until("the page", () => text("h1") === "Bean" && yesNow());
     const read = text("#main .review-main");
-    is(`all of it stands before the yes: ${read}`, ["Sow it in May. Sow it in rows.", "Order more seeds", "Goes to", "Yes means that people and agents can rely on this text as it stands here."].every((words) => read.includes(words)) && read.indexOf("Sow it in May") < read.indexOf("Goes to") && read.indexOf("Goes to") < read.indexOf("Yes means") && read.indexOf("Yes means") < read.lastIndexOf("Yes"));
+    is(`all of it stands before the yes: ${read}`, ["Sow it in May. Sow it in rows.", "Order more seeds", "Goes to"].every((words) => read.includes(words)) && read.indexOf("Sow it in May") < read.indexOf("Goes to") && read.indexOf("Goes to") < read.lastIndexOf("Yes"));
     is("its title stands there once", inOrder("h1, h2, h3, h4, h5, h6", one("#main .review-main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
     is(`the fields are no heading: ${read}`, !headings().some((it) => it.textContent.includes("stock")) && read.includes("340"));
     is(`no warning: ${read}`, !read.includes("not shown") && !read.includes("Your yes also covers") && !inOrder("[role=note], [role=alert]", one("#main .review-main")).length);
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
-    await click("Open all of it");
+    is("all of it is here, so no button leads to more", !read.includes("Open all of it"));
+    await load(`/w/${new URLSearchParams(page.location.search).get("go")}`);
     await until("the draft on its own page", () => page.location.pathname.includes("/w/sys/drafts/") && text("h1") === "Bean" && text().includes("Order more seeds"));
     is(`its title stands there once too: ${text()}`, inOrder("h1, h2, h3, h4, h5, h6", one("#main")).filter((it) => it.textContent.trim() === "Bean").length === 1);
   });
@@ -2353,13 +2361,9 @@ async function agent(step) {
     is("not before the yes", !named("Give it work"));
     await as("people/cy", "/v1/team/review", { key: "agents/packer", saw: 1, act: "approve" });
     await load("/agents/packer");
-    await giveFromMenu();
-    is("it is for this one", asksFor() === "Give work to packer");
-    await press("Escape");
-    await until("closed", () => !workLine());
-    await giveFromMenu();
-    await sendWork("Pack the peas");
-    await until("whose it is", () => text("h1") === "Pack the peas" && valueOf("Given to") === "packer");
+    await giveFromMenu("packer");
+    await giveWork("Pack the peas");
+    is("whose it is", text("h1") === "Pack the peas" && isFor("packer"));
   });
   await step("someone who only reads sees all of it, and nothing to press", async () => {
     await set({ who: "people/bo" });
@@ -2406,8 +2410,8 @@ async function journey(step) {
   const file = async (path) => (await go("file", { path })).text;
   const give = async (words, agent) => {
     await load(`${space}/${agent}`);
-    await giveFromMenu();
-    return sendWork(words);
+    await giveFromMenu(agent.slice("agents/".length));
+    return giveWork(words);
   };
   /** Opens what an agent finished, where a person says yes or no to it. */
   const openResult = async (words) => {
@@ -2557,9 +2561,7 @@ async function journey(step) {
   await step("with the yes it finds its place, also in the folder", async () => {
     const draft = await openResult("Week 48");
     is(`where it goes: ${draft.textContent}`, draft.textContent.includes("Goes to"));
-    await click("Open all of it");
-    await until("all its words", () => text().includes("The beds are empty"));
-    await openResult("Week 48");
+    await until("all its words", () => text(".review-main").includes("The beds are empty"));
     (await until("a yes", yesNow)).click();
     await until("it is said", () => text(".toast").includes("you said yes"));
     await load(`${space}/pages/trials/2026/week-48`);

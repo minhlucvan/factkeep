@@ -72,11 +72,13 @@ export const isMoved = (why: unknown): boolean => why instanceof Refusal && why.
 
 type Deciding = {
   /** Sends it, says so, and gives whether it worked. */
-  act: (path: string, body: unknown, says: string, onMoved?: () => void) => Promise<boolean>;
+  act: (path: string, body: unknown, says: string, onMoved?: () => void, onDone?: (answer: unknown) => void) => Promise<boolean>;
   /** Yes to the version whose words were shown. */
   approve: () => Promise<boolean>;
   /** Opens the box for what is wrong. */
   refuse: () => void;
+  /** Says no without a word, where nobody has to know what is wrong. */
+  refuseNow: () => Promise<boolean>;
   /** Opens the box, for words that go with `body` to `path`. */
   begin: (what: Pen["what"], more: { quote?: string; at?: unknown }, path: string, body: object, says: string) => void;
   pen: Pen | undefined;
@@ -88,12 +90,13 @@ export function useDeciding(key: string, review: Reviewed | undefined, again: re
   const space = useSpace();
   const { tell, say } = useTelling();
   const [pen, setPen] = useState<Pen>();
-  const act: Deciding["act"] = async (path, body, says, onMoved) => {
+  const act: Deciding["act"] = async (path, body, says, onMoved, onDone) => {
     try {
       const done = await space.act<{ problem?: string } | null>(path, body, again);
       // It counts all the same, so nobody sends it again.
       if (done?.problem) tell(done.problem);
       else say({ says });
+      onDone?.(done);
       return true;
     } catch (error) {
       tell(whyOf(error));
@@ -119,5 +122,6 @@ export function useDeciding(key: string, review: Reviewed | undefined, again: re
   };
   const refuse = () => begin("no", {}, "/api/decide", { act: "refuse" }, "You said no.");
   const approve = async () => about !== undefined && (await act("/api/decide", { ...about, act: "approve", words: "" }, "You said yes."));
-  return { act, approve, refuse, begin, pen };
+  const refuseNow = async () => about !== undefined && (await act("/api/decide", { ...about, act: "refuse", words: "" }, "You said no."));
+  return { act, approve, refuse, refuseNow, begin, pen };
 }

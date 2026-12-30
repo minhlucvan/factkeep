@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 
+import { jobOf, type JobShown } from "../../client/jobs.ts";
 import type { Called, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
@@ -12,9 +13,10 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
+import { ago, askedIn, many, missesIn, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
+import { isJob, Job } from "./job.tsx";
 import { useTaskActs } from "./moving.ts";
 import { doerOf, movesOf } from "./people.ts";
 import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
@@ -40,9 +42,8 @@ export function OneTask({ name }: { name: string }) {
   return (
     <Page look={LOOKS.tasks} title={plainTitle(task.title)} heading={<h1><Written words={task.title} /></h1>} way={WAY}>
       <div className="task">
-        <Work story={value} decides={decides} />
-        <About story={value} />
-        {text && (
+        {isJob(value) ? <JobOf story={value} decides={decides} /> : <><Work story={value} decides={decides} /><About story={value} /></>}
+        {!isJob(value) && text && (
           <section aria-label="What to do" className="task-text">
             <Written words={text} />
           </section>
@@ -54,6 +55,21 @@ export function OneTask({ name }: { name: string }) {
         </details>
       </div>
     </Page>
+  );
+}
+
+/** A job with a plan. What an agent asks about it stands first, because the work waits for that. */
+function JobOf({ story, decides }: { story: TaskStory; decides: boolean }) {
+  const { value: job, why } = useAnswer<JobShown>(jobOf(story.line.key));
+  const isAsked = askedIn(story.line) !== undefined;
+  return (
+    <>
+      {isAsked && <Stands story={story} />}
+      {isAsked && decides && <Answer story={story} />}
+      {job ? <Job job={job} line={story.line} /> : <Waiting why={why} />}
+      <Made story={story} />
+      <Happenings story={story} isFolded />
+    </>
   );
 }
 
@@ -145,6 +161,8 @@ export function Stands({ story: { line, task, steps, above, below, beside } }: {
       </p>
     );
   }
+  const misses = missesIn(line);
+  if (misses !== undefined) return <p>{misses}</p>;
   if (asks !== undefined) {
     const last = steps.at(-1);
     const by = last && askedIn(last) !== undefined ? last.by.agent : undefined;
@@ -325,10 +343,10 @@ function Made({ story: { task, steps, line } }: { story: TaskStory }) {
   );
 }
 
-function Happenings({ story: { steps } }: { story: TaskStory }) {
+function Happenings({ story: { steps }, isFolded = false }: { story: TaskStory; isFolded?: boolean }) {
   const { me } = useSpace();
   return (
-    <details open className="happened">
+    <details open={!isFolded} className="happened">
       <summary>What happened</summary>
       <ol aria-label="What happened">
         {happened(steps, me.name).map((one) => (

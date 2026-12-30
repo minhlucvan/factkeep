@@ -189,7 +189,7 @@ fn nobody_moves_to_waits<S: Store>(world: World<S>) {
     refused(&world, "comes from the work", || go(&world, &tom(), &task, TaskIs::Waits));
     let asked = world.assign(vec![new("ask")]).remove(0);
     let held = world.claim(&agent("any")).unwrap().held;
-    let ask = factkeep_team::shapes::Ask { held, question: "Which month?".into() };
+    let ask = factkeep_team::shapes::Ask { held, question: "Which month?".into(), questions: Vec::new() };
     block_on(world.team.ask(&agent("any"), &ask)).unwrap();
     refused(&world, "answer", || go(&world, &ana(), &asked, TaskIs::Done));
     // What an agent gave and nobody read is decided, not moved.
@@ -596,14 +596,15 @@ fn one_title_for_both<S: Store>(world: World<S>) {
     block_on(again.push(&tom(), &push)).unwrap();
     assert_eq!(titles(), (own.to_string(), own.to_string()));
 
-    // By an agent that works on it, whose push writes the task too.
+    // By an agent that does not work on it. For whoever does, the page is the order.
     let work = world.assign(vec![new("work")]).remove(0);
     let own = open(&world, &ana(), &work).unwrap().page.key;
     let me = agent("writer");
     let held = world.claim(&me).unwrap().held;
     let three = made(own.as_str(), Some(1), "Text");
-    let push = Push { artifacts: vec![three], ..nothing(Some(&held)) };
-    let held = world.push(&me, &push).unwrap().held.unwrap();
+    world.push(&me, &Push { artifacts: vec![three.clone()], ..nothing(Some(&held)) }).unwrap_err();
+    assert_eq!(world.task(&work).title, "Do work", "nothing was written");
+    world.push(&agent("checker"), &Push { artifacts: vec![three], ..nothing(None) }).unwrap();
     assert_eq!(world.task(&work).title, own.as_str(), "that is how the test calls what it makes");
     world.push(&me, &done(&held)).unwrap();
 }

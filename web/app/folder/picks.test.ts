@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column, KindShown } from "../../client/shapes.ts";
 import { plainly } from "../words.ts";
 import { said, linkedIn, type Rows } from "./asked.ts";
-import { isPicked, kindFor, narrowed, partsOfHeld, toggled } from "./picks.ts";
+import { butItself, isPicked, kindFor, narrowed, partsOfHeld, toggled } from "./picks.ts";
 
 const column = (more: Partial<Column> = {}): Column => ({ name: "supplier", id: "supplier", called: "Supplier", kind: "page", ...more });
 const kind = (key: string, to?: string) => ({ key, has: [{ id: "supplier", field: "supplier", name: "Supplier", type: "page", to }] }) as unknown as KindShown;
@@ -51,4 +51,10 @@ test("a refusal says it without a key or a bracket", () => {
   expect(plainly("Supplier is a link to a page, such as [[farms/ito]]")).toBe("Supplier is a page: choose one from the list");
   expect(plainly("Who was there is a person or an agent, such as people/ana")).toBe("Who was there is a person or an agent: choose one from the list");
   expect(plainly("Until is a day, such as 2026-02-06")).toBe("Until is a day, such as 2026-02-06");
+});
+
+test("a page is never offered to itself", () => {
+  const all = [{ id: "[[fairs]]" }, { id: "[[letter]]" }];
+  expect(butItself(all, "letter")).toEqual([{ id: "[[fairs]]" }]);
+  expect(butItself(all, undefined)).toEqual(all);
 });

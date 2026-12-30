@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+
+import type { KindList } from "../client/shapes.ts";
+import type { Space } from "../client/space.ts";
+import { Need } from "./brief-window.tsx";
+import { OneAgent } from "./logins/index.tsx";
+import { KindsPage } from "./kinds/index.tsx";
+import { NewJob } from "./new-job.tsx";
+import { KINDS } from "./questions.ts";
+import { Activity, Journal, Tasks, Tips, Trust } from "./rest/index.tsx";
+import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "./using.tsx";
+
+const kinds: KindList = { kinds: [], sets: [{ name: "An agency", icon: "people", kinds: ["Client"] }], writes: true };
+const inSpace = (what: ReactNode): string => {
+  const read = (question: string) => (question === KINDS ? { answer: { at: 1, value: kinds } } : {});
+  const space = { me: { name: "people/ana", role: "approve" }, answers: { read, watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined }, watch: () => () => undefined } as unknown as Space;
+  const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
+  return renderToStaticMarkup(
+    <SpaceContext value={space}>
+      <GoingContext value={going}>
+        <TellingContext value={{} as Telling}>{what}</TellingContext>
+      </GoingContext>
+    </SpaceContext>,
+  );
+};
+
+// Whoever opens these every day knows what they are.
+test("no line explains a page of the app", () => {
+  const all = { Tasks: <Tasks query={new URLSearchParams()} />, Journal: <Journal by={null} isByKind={false} />, Activity: <Activity />, Tips: <Tips scope="" />, Mandates: <Trust query={new URLSearchParams("mandates")} />, Kinds: <KindsPage /> };
+  for (const [name, page] of Object.entries(all)) {
+    const html = inSpace(page);
+    expect(html, name).toContain(`<bdi>${name}</bdi>`.slice(5, -6));
+    expect(html, name).not.toMatch(/All tasks of all pages|Everything that happened|The last change of each|What agents learned|What agents may do without asking|What your business|Drag a card|opens its page/);
+  }
+});
+
+test("a set of kinds is no button that always stands there", () => {
+  const html = inSpace(<KindsPage />);
+  expect(html).toContain("New kind");
+  expect(html).not.toContain("Ready-made");
+  expect(html).toContain('aria-label="More"');
+});
+
+test("the box for what a person needs suggests nothing", () => {
+  for (const box of [<Need key="need" below="" onAsked={() => undefined} />, <NewJob key="job" below="" />]) {
+    const html = inSpace(box);
+    expect(html).toContain('aria-label="What do you need?"');
+    expect(html).not.toMatch(/An open day|A guide for new people/);
+  }
+});
+
+test("that a key was made by hand is said once", () => {
+  const agent = { key: "agents/penna", version: 1, by_hand: true, works: [], works_total: 0 } as unknown as Parameters<typeof OneAgent>[0]["agent"];
+  expect(inSpace(<OneAgent agent={agent} />)).toContain("Its key was made by hand.");
+  expect(inSpace(<OneAgent agent={agent} hasKeys />)).not.toContain("by hand");
+});
