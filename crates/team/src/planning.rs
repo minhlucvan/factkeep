@@ -244,6 +244,8 @@ impl<S: Store> Team<S> {
             let Some(mut task) = Task::read(&write.fact) else { return Err(Error::Busy) };
             task.goal.clone_from(&ask.text);
             task.writing = ask.writing;
+            // An agent does it. What it makes waits for a yes, as for a page that is handed over.
+            task.needs_yes = !ask.writing;
             // Sending a message hands it over, with the page that comes from it.
             task.order = (!ask.writing).then(|| PageOrder {
                 page: Dependency::new(own.clone(), Version(1)),

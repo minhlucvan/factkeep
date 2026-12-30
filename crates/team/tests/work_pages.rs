@@ -28,6 +28,7 @@ over_both! {
     ana_does_it_herself
     an_agent_hands_over_a_page
     a_message_is_work_at_once
+    what_came_of_a_message
     a_space_from_before
     a_task_from_before_is_handed_over
     an_agent_splits_its_work
@@ -383,6 +384,18 @@ fn a_message_is_work_at_once<S: Store>(world: World<S>) {
     // The job says it still, from the page.
     let now = block_on(world.team.job(&ana(), &JobAsk { task: job.task }, &Around::default())).unwrap();
     assert_eq!((now.want.as_str(), now.done_when), (words, vec!["Ana can read it aloud".to_owned()]));
+}
+
+/// Scenario: work-pages: What came of a message
+fn what_came_of_a_message<S: Store>(world: World<S>) {
+    let ask = BeginJob { text: "Write a letter about the lamp.".into(), ..BeginJob::default() };
+    let job = block_on(world.team.begin_job(&ana(), &ask)).unwrap();
+    let held = claimed(&world, &job.task).held;
+    hands_in(&world, &held, Vec::new()).unwrap();
+    assert!(world.get("letters/lamp").is_none(), "without a yes it is only a draft");
+    let made = world.task(&job.task).outputs;
+    let line = shown(&world, &job.page.unwrap().key).task;
+    assert_eq!((made.len(), &line.decide), (1, &made), "Ana is asked for her yes");
 }
 
 /// Scenario: work-pages: A space from before

@@ -174,6 +174,28 @@ fn a_job_on_the_command_line() {
     assert_eq!(started["tasks"].as_array().unwrap().len(), 2, "{started}");
 }
 
+/// Scenario: work-pages: What came of a message
+#[test]
+fn what_an_agent_makes_of_a_message_waits_for_a_yes() {
+    let office = office();
+    let waits = |task: &Value| {
+        let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+        assert_eq!(claimed["held"]["task"], *task, "{claimed}");
+        let made = json!([{"key": "people/holidays", "title": "Holidays", "markdown": "Thirty days"}]);
+        let push = json!({"held": claimed["held"], "done": true, "note": "One page", "documents": made});
+        office.server.tool(&office.writer, "push", &push).unwrap();
+        let page = office.server.with(&office.ana, "GET", "/v1/page?key=people%2Fholidays", b"");
+        page.is(404);
+        let today = look(&office.server, &office.ana, "today").is(200).json();
+        let waiting = today["yes"]["list"].as_array().unwrap();
+        assert!(waiting.iter().any(|one| one["task"] == *task), "{today}");
+    };
+    let job = act(&office.server, &office.ana, "job.begin", &json!({"text": WORDS})).is(200).json();
+    waits(&job["task"]);
+    let ana = person(&office.server, &office.ana);
+    waits(&ana.json(&["job", "begin", WORDS])["task"]);
+}
+
 /// Scenario: work-pages: What it asks first
 #[test]
 fn the_folder_says_what_to_ask_first() {

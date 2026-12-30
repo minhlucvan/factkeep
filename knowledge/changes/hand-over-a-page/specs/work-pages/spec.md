@@ -57,6 +57,10 @@ A page of work that a person writes SHALL NOT be taken by any agent before a per
 - **WHEN** Ana sends a message to the team
 - **THEN** it is handed over by that, without a second press
 
+#### Scenario: What came of a message
+- **WHEN** an agent makes a page for a message that asked for no plan
+- **THEN** the page waits for a yes, unless a mandate covers it, whether the message came from the app, the API or the command line
+
 #### Scenario: A space from before
 - **GIVEN** a space with open tasks from 0.2
 - **WHEN** it is opened with this version
