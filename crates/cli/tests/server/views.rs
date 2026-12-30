@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 
 use crate::actions::act;
 use crate::client::{Answer, Folder, Server, commit};
+use crate::people::sign_in;
 use crate::reads::look;
 
 const SEED: &str = "types/seed";
@@ -518,6 +519,13 @@ fn a_view_on_top_of_a_kind_has_the_values_of_the_open_page() {
     assert_eq!(top(&all.kim), Value::Null, "nobody said yes");
     all.approve(&all.ana, "views/seed-top", version).is(200);
     assert_eq!(top(&all.kim), "views/seed-top");
+    // The web app opens a page with its own question.
+    let login = sign_in(&all.server, &all.kim);
+    let app = |query: &str| {
+        let path = format!("/api/page?key=seeds/kale{query}");
+        all.server.ask("GET", &path, &[("Cookie", &login)], b"").is(200).json()["view_on_top"].clone()
+    };
+    assert_eq!(app(""), "views/seed-top");
     let shown = all.shown(&all.kim, &json!({"view": "views/seed-top", "on": "seeds/kale"}));
     assert_eq!(shown["show"][0]["value"], json!({"words": ["400"], "unit": "g"}));
 }

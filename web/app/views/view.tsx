@@ -28,20 +28,23 @@ type Own = {
   /** Asks for the same view with all its rows, which then comes as `rest`. */
   onMore?: (() => void) | undefined;
   rest?: ShownView | undefined;
+  /** Its name stands above it already. */
+  isAlone?: boolean;
 };
 
 /** A view where it stands on a page. Its name leads to its own page, and all else is what the page wants to show. */
-export function View({ it, onTurn, acts = {}, onLook, onMore, rest }: Own) {
+export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false }: Own) {
   const name = it.view ? <To to={pageAddress(it.view.key)}>{it.title}</To> : it.title;
   const menu = ACTS.map((group) => ({ items: group.filter(({ id }) => acts[id]) })).filter(({ items }) => items.length);
+  if (it.is_off && isAlone) return null;
   if (it.is_off) return <p className="v-off">{name}</p>;
   return (
-    <section className="view" aria-label={it.title}>
-      <header>
-        <h3>{name}</h3>
+    <section className={isAlone ? "view v-alone" : "view"} aria-label={it.title}>
+      {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0) && <header>
+        {!isAlone && <h3>{name}</h3>}
         {it.can_set?.map((one) => <Turn key={one.name} one={one} onTurn={onTurn && ((now) => onTurn({ [one.name]: now }))} />)}
         {menu.length > 0 && <Menu trigger={<SignButton sign="more" name={`What to do with ${it.title}`} />} groups={menu} onChoose={(id) => acts[id as keyof ViewActs]?.()} />}
-      </header>
+      </header>}
       {it.waits && (
         <p className="v-waits">
           <span>{`${nameOf(it.waits.by)} changed it, and that waits for a yes.`}</span>

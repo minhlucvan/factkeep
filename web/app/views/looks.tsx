@@ -6,7 +6,7 @@ import { Line as OneLine, Lines } from "../../design/line.tsx";
 import { Table as Pages } from "../../design/table.tsx";
 import { Cover } from "../../design/tile.tsx";
 import { Board as Columns } from "../../design/views.tsx";
-import { isChoice, KIND, monthOf } from "../folder/asked.ts";
+import { isChoice, KIND, monthOf } from "../folder/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { lookOf, toneOf } from "../looks.ts";

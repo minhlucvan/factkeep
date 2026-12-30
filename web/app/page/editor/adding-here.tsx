@@ -2,21 +2,26 @@ import type { Editor } from "@tiptap/core";
 import { useState } from "react";
 
 import type { KindList } from "../../../client/shapes.ts";
+import type { ViewList } from "../../../client/views.ts";
 import { Sign } from "../../../design/signs.tsx";
-import { KINDS } from "../../questions.ts";
+import { KINDS, VIEWS } from "../../questions.ts";
 import { useAnswer } from "../../using.tsx";
 import { Choices, type Spot } from "./menu.tsx";
-import { add, endOf, listsOf, offersFor, type Beyond } from "./offers.ts";
+import { add, endOf, listsOf, offersFor, viewsOf, type Beyond } from "./offers.ts";
 
 /** "Add to this page", below the text. It offers the same as "/". */
 export function Adding({ editor, beyond }: { editor: Editor; beyond: Beyond }) {
   const [spot, setSpot] = useState<Spot>();
-  const [isList, setList] = useState(false);
-  const { value: kinds } = useAnswer<KindList>(spot && isList ? KINDS : null);
-  const lines = isList ? listsOf(kinds?.kinds) : offersFor(beyond);
+  /** Of what somebody asked for one and has yet to say which. */
+  const [step, setStep] = useState<"list" | "view">();
+  const { value: kinds } = useAnswer<KindList>(spot && step === "list" ? KINDS : null);
+  const { value: all } = useAnswer<ViewList>(spot ? VIEWS : null);
+  const views = viewsOf(all?.views);
+  const lines = step === "list" ? listsOf(kinds?.kinds) : step === "view" ? views : offersFor(beyond, views.length > 0);
+  const name = step === "list" ? "A list of" : step === "view" ? "Views" : "Add here";
   const close = () => {
     setSpot(undefined);
-    setList(false);
+    setStep(undefined);
   };
   return (
     <>
@@ -26,14 +31,14 @@ export function Adding({ editor, beyond }: { editor: Editor; beyond: Beyond }) {
       </button>
       {spot && (
         <Choices
-          name={isList ? "A list of" : "Add here"}
-          says={[isList ? "A list of" : "Add here"]}
+          name={name}
+          says={[name]}
           lines={lines}
           spot={spot}
           onClose={close}
           onChoose={(id) => {
             const one = lines.find((line) => line.id === id);
-            if (id === "list") return setList(true);
+            if (id === "list" || id === "view") return setStep(id);
             close();
             const end = endOf(editor);
             if (one) add(editor, one, { from: end, to: end }, beyond);

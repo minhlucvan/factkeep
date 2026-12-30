@@ -1,6 +1,6 @@
 import type { Kind } from "../../client/shapes.ts";
 import type { ShownColumn, ShownValue } from "../../client/views.ts";
-import { isDay } from "../folder/asked.ts";
+import { isDay } from "../folder/index.tsx";
 import { dayWords, withUnit } from "../words.ts";
 
 /** The number as people write it. All its digits stay, because the server has rounded it already. */

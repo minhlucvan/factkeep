@@ -18,7 +18,7 @@ import { asksToLeave } from "./leaving.ts";
 import { Nothing } from "./nothing.tsx";
 import { newAddress, placeIn } from "./questions.ts";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
-import { nameOf, whyOf } from "./words.ts";
+import { isView, nameOf, whyOf } from "./words.ts";
 
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
@@ -29,14 +29,16 @@ const TODAY = new Part(() => import("./today/index.tsx"));
 /** It comes only when somebody opens it. */
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
+const VIEWS = new Part(() => import("./views/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
   // New work has an address of the tasks until the server knows it, and the same page goes on then.
   const folder = placeIn(path, query) ?? (path === "/tasks" ? begunIn(query) : undefined);
+  if (folder && isView(folder)) return <Later part={VIEWS}>{({ OneView }) => <OneView key={folder} name={folder} query={query} />}</Later>;
   if (folder) return <OnePage key={letterKey(folder)} place={folder} query={query} />;
   if (path === "/pages") return <Later part={SPACE}>{({ SpacePage }) => <SpacePage />}</Later>;
   if (path === "/people") return <Later part={PEOPLE}>{({ People }) => <People isTable={query.get("view") === "table"} />}</Later>;

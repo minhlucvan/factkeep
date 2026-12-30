@@ -26,7 +26,7 @@ export type PartActs = {
 type Own = { part: PartOf; page: string; links: Links; acts?: PartActs | undefined };
 
 const useTasks = coming(() => import("../tasks/index.tsx"));
-const useViews = coming(() => import("../views/on-page.tsx"));
+const useViews = coming(() => import("../views/index.tsx"));
 
 /** A table, tasks, pages or a view that stand in the text of a page. It shows what belongs to a place, and keeps nothing
  * itself. */
@@ -51,6 +51,21 @@ function ViewPart({ part, page, links, acts }: Own) {
 }
 
 const AT_END = "It stands there already.";
+
+/** What stands on top of a page of a kind, for each of its pages the same one. The page itself has its title above. */
+export function ViewOnTop({ view, page }: { view: string; page: string }) {
+  const { part: views, why } = useViews(true);
+  // The page can be read without it.
+  if (!views) return why === undefined ? <Waiting why={undefined} /> : null;
+  return <views.ViewOnPage key={view} view={view} on={page} isAlone acts={{}} />;
+}
+
+/** The page "Views" has them below its text, as a folder has its pages. */
+export function AllViews() {
+  const { part: views, why } = useViews(true);
+  if (!views) return why === undefined ? <Waiting why={undefined} /> : <p role="alert">The views did not come. Load the page again.</p>;
+  return <views.ViewsHere />;
+}
 
 function PlacePart({ part, page, links, acts }: Own) {
   const place = leadsTo(part, page, links);

@@ -29,6 +29,12 @@ test("a part of Today that has nothing is not there", () => {
   expect(inSpace(<Rest day={{ unreadable: [{}] } as unknown as Today} decides />)).toContain("1 of what belongs here cannot be read.");
 });
 
+test("a view that no longer works has one line that says why and leads to it", () => {
+  const html = inSpace(<Rest day={{ views: [{ view: "views/low-stock", title: "What to order", why: "This needs Stock, which was taken off Seed." }] } as unknown as Today} decides={false} />);
+  expect(html).toContain('href="/pages/views/low-stock"');
+  expect(html).toContain("This needs Stock, which was taken off Seed.");
+});
+
 test("what a yes touches is told only if there is something", () => {
   const one = { key: "fairs/spring", version: 1, reaches: [], reaches_total: 0 } as unknown as Parameters<typeof Why>[0]["one"];
   expect(inSpace(<Why one={one} />)).not.toContain("Touches");

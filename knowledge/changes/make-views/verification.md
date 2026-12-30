@@ -268,6 +268,14 @@ Written while no build was free, on top of the views on `release/0.4.0`.
 - **Not looked at in the real app,** because the doors are not there.
 - **Not there yet:** the layout of a kind, views under Company, and a way to put a view on a page from the menu of the editor.
 
+### The doors, 3.5, and the rest of 4.2
+
+**The Rust code of both was written without a build.** It was never compiled, and none of its tests ran, neither red nor green: `crates/cli/tests/server/views.rs`, `crates/team/tests/views.rs`, and the topic `views` of the manual. Only `cargo fmt --all` passed. `docs/openapi.json` is not written anew. So 3.5 and 4.2 stay open.
+
+What ran is the web part. Its tests came after the code, so they were not seen red, except the one for the line under Company, which failed on a mistake in the test itself. All 1,121 web tests passed, and the type check found nothing. The pages were looked at in the frame of the real app, with answers made up for that, on a wide window and on a phone in the dark: Views under Company, a view with a change that waits, a view on top of a page of a kind, and "/" with the choice of a view. No page was ever opened from a server.
+
+The first load grew by 228 bytes, from 192,449 to 192,677.
+
 ### Task 2.2b
 
 Red first, the new tests of `factkeep-app` on the `kinds.rs` of `release/0.3.0`:

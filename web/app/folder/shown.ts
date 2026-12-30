@@ -9,7 +9,7 @@ export const SHOWS: Record<Shows, { name: string; sign: SignName }> = {
   table: { name: "Table", sign: "table" },
   tasks: { name: "Tasks", sign: "list" },
   pages: { name: "Pages", sign: "doc" },
-  view: { name: "View", sign: "graph" },
+  view: { name: "View", sign: "gallery" },
 };
 
 /** A part of a text that shows other pages. `to` is the address of the place, and `#` is the page itself. With `view` it is

@@ -1,4 +1,4 @@
-import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, ViewInNeed, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -111,6 +111,9 @@ export function mandateSays({ accepted, waits, paused, until, without_giver }: M
     until ? `until ${dayWords(until)}` : "",
   ].filter(Boolean);
 }
+
+/** A view that does not work any more, and what it needs. It is so until somebody changes it, so it has no time. */
+export const viewRow = ({ view, title, why }: ViewInNeed): DayRow => ({ id: view, look: LOOKS.view, name: title, to: addressOf(view), says: [why], by: null, at: "", isTimeless: true });
 
 /** One of the accepted changes to look at afterwards. */
 export function sampleRow({ key, version, title, at, mandate, under }: Sampled): DayRow {

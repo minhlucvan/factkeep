@@ -45,7 +45,7 @@ import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { putAt, putsBelow } from "./put-in.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
-import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
+import { AllViews, NewOfKind, PartOfPage, type PartActs, ViewOnTop } from "./part.tsx";
 import { storedAddress, To, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { rowsIn } from "./properties.tsx";
@@ -126,8 +126,8 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
       <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
       {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isWayOnly(own, version) || (isMandate(place) && version === undefined)} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
-      {isNone && !isAsking && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
-      {isThere && !isAsking ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
+      {isNone && !isAsking && place !== "views" && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
+      {isThere && !isAsking ? place === "views" ? <AllViews /> : <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
 }
@@ -371,6 +371,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       <TabsRow names={tabs} now={tab} acts={acts} isNaming={isNaming} onNaming={setNaming} onGo={(tab) => go(withTab(place, tab), "beside")} />
       {isFirstTab && page.work && !isOld && !trashed && <WorkRows page={page} work={page.work} touched={touched} />}
       {isFirstTab && <WithProperties way={way} page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />}
+      {page.view_on_top && isFirstTab && !isOld && !trashed && <ViewOnTop view={page.view_on_top} page={key} />}
       {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
@@ -411,7 +412,8 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       )}
       {isFirstTab && !isOld && !trashed && <PagesThatLead all={page.led_here ?? []} />}
       {isKindOfPages && !trashed && !isOld && <Kind place={key} />}
-      {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} isNamed={isAllNamed} /> : !isAllNamed && !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
+      {key === "views" && !trashed && !isOld && isFirstTab && <AllViews />}
+      {key !== "views" && !isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} isNamed={isAllNamed} /> : !isAllNamed && !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
     </Page>
   );

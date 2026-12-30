@@ -28,4 +28,7 @@ export type Shown = {
 };
 export type ViewSetting = { name: string; label: string; type: Kind; unit?: string; choices?: string[]; now?: string | number | boolean };
 export type ViewWaits = { version: number; by: string; at: string; reads: string; reads_more?: string[] };
+/** One line of `/v1/views`. `waits` is the version that waits, for whoever may see it. */
+export type ViewLine = { view: string; title: string; approved?: number; waits?: number; is_off?: true; top_of?: string };
+export type ViewList = { views: ViewLine[] };
 export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[] };

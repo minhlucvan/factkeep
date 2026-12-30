@@ -270,9 +270,8 @@ pub(crate) async fn page(
             let review = named(caller, review)?;
             let job = block_on(caller.workspace.team.job_of_page(&caller.who, &stands.key))?;
             let work = block_on(caller.workspace.team.page_of_work(&caller.who, &stands.key))?;
-            let kind = text.as_ref().and_then(|text| text.page.shown.kind.as_ref());
-            let view_on_top = match kind.filter(|_| ask.version.is_none()) {
-                Some(kind) => block_on(caller.workspace.team.view_on_top(&caller.who, &kind.key))?,
+            let view_on_top = match &text {
+                Some(text) => editor::view_on_top(caller, &text.page)?,
                 None => None,
             };
             return Ok(PageRead { page: stands, version, newest, text, job, work, view_on_top, review });

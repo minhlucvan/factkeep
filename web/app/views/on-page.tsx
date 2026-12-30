@@ -20,10 +20,12 @@ type Own = {
   set?: Turned | undefined;
   /** What whoever may write there can do with it. */
   acts?: Omit<ViewActs, "open"> | undefined;
+  /** Whether it needs no name, because the page is what it is about. */
+  isAlone?: boolean;
 };
 
 /** A view that stands on a page. What somebody turns counts for them, and until they leave. */
-export function ViewOnPage({ view, on, title, set = {}, acts }: Own) {
+export function ViewOnPage({ view, on, title, set = {}, acts, isAlone = false }: Own) {
   const { go } = useGoing();
   const [turned, setTurned] = useState<Turned>({});
   const [isWhole, setWhole] = useState(false);
@@ -36,5 +38,5 @@ export function ViewOnPage({ view, on, title, set = {}, acts }: Own) {
   const it = value ?? (why === undefined ? last : undefined);
   if (why instanceof Refusal && why.status === 404) return <p className="soft">{GONE}</p>;
   if (!it) return <Waiting why={why} />;
-  return <View it={{ ...it, title: title || it.title }} rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} acts={{ ...acts, open: () => go(pageAddress(view)) }} />;
+  return <View it={{ ...it, title: title || it.title }} isAlone={isAlone} rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} acts={{ ...acts, open: () => go(pageAddress(view)) }} />;
 }

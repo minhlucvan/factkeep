@@ -582,10 +582,12 @@ The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must d
 
 ## For a person
 
-- **"Add to this page"** lists the ready views with a small picture, then "Say what you want to see". No builder with forms at first.
+- **"Add to this page" and "/"** have "A view", and the next step lists the approved ones by name. Without any there is no such line. "Say what you want to see" comes with 4.3. No builder with forms at first.
+- **Views under Company** is an ordinary page: people can write on it, and the views stand below as rows. The line at the side is there as soon as this person may read one.
 - **On a block:** another look, what can be turned, "Say what to change", and open the view. Four things.
-- **The page of a view** shows it live, then in words what it reads, where it stands, who made it and when. The file is behind "See the file".
-- **On the page of a kind:** "How a Variety looks", with the layout on top. The text that people wrote always stays below, whole.
+- **The page of a view** shows it live. If a version waits, one line below the title says so, and "Look at it" shows that version with what it reads and the button for the yes. The file is behind "See the file".
+- **On each page of a kind** its layout stands on top, without a name, because the page is what it is about. The text that people wrote always stays below, whole. The list of views says which kind each is on top of.
+- **In Today** a view that no longer works has one line that says why.
 
 ## If something is wrong
 
