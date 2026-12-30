@@ -261,7 +261,6 @@ fn chains(world: &common::World<SqliteStore>, count: usize) {
                     held,
                     question: "Is it good?".into(),
                     questions: Vec::new(),
-                    answered: Vec::new(),
                 };
                 block_on(world.team.ask(&me, &ask)).unwrap();
             }
