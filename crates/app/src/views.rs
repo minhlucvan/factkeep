@@ -1,20 +1,21 @@
 //! What a view reads, with the rights of whoever looks.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use factkeep_contract::{
-    Act, Artifact, Key, Property, Record, Store, Timestamp, ViewFile, ViewNames, is_beside, place_of_views,
-    type_name, views_of,
+    Act, Artifact, Collection, FactId, Key, Property, Record, Store, Timestamp, ViewFile, ViewNames,
+    is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewStep, ViewThing,
-    ViewWorld, day_of, fields, is_standard, standard, view_faults, view_results, view_rows, with_view_names,
+    Field, FieldValue, KnownPage, KnownPages, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource,
+    ViewStep, ViewThing, ViewWorld, Worked, day_of, standard, view_faults, view_results, view_rows,
+    with_view_names,
 };
 use toml::de::{DeTable, DeValue};
 
-use crate::kinds::Kinds;
 use crate::load::Wanted;
-use crate::{Error, Facts, Seen, View, from_toml, text_of};
+use crate::{Error, Facts, Seen, from_toml};
 
 /// All that one reader may read for views, at one moment.
 ///
@@ -25,6 +26,8 @@ pub struct ViewGround {
     places: Vec<Known>,
     /// The addresses that these pages left.
     left: BTreeMap<Key, Key>,
+    /// The same pages, for where a link leads.
+    known: KnownPages,
     today: String,
 }
 
@@ -72,60 +75,52 @@ impl<S: Store> Facts<S> {
         minutes_ahead: i32,
     ) -> Result<ViewGround, Error> {
         let loaded = self.load(Wanted::Theirs, false, 0).await?;
-        let allowed: Vec<&Seen> = loaded
-            .facts
-            .values()
-            .filter(|seen| {
-                may_read(&seen.record) && !seen.record.trashed && !Artifact::is_trashed(&seen.record.fact)
-            })
-            .collect();
-        let pages: Vec<(&Seen, String, Vec<Field>)> = allowed
-            .iter()
-            .filter(|seen| !is_beside(&seen.record.key))
-            .filter_map(|seen| {
-                let title = Artifact::read(&seen.record.fact)?.ok()?.title;
-                Some((*seen, title, text_of(&seen.record.fact).map(fields).unwrap_or_default()))
-            })
-            .collect();
+        // Everything below sees only what is in here. A page, a kind and what stands beside a folder all come past this gate.
+        let mut known = KnownPages::default();
+        let mut pages: Vec<(&Seen, String, Arc<KnownPage>)> = Vec::new();
+        let mut places = Vec::new();
+        for seen in loaded.facts.values().filter(|seen| may_read(&seen.record)) {
+            let record = &seen.record;
+            if let Some(place) = is_views(&record.key).then(|| place_of_views(&record.key)) {
+                if let Some(Ok(says)) = Collection::read(&record.fact) {
+                    known.put_beside(record.key.clone(), Some(Arc::new(says)));
+                    places.extend(place.filter(|_| !record.trashed));
+                }
+                continue;
+            }
+            let Some(page) = known_page(record).filter(|_| !is_beside(&record.key)) else { continue };
+            let page = Arc::new(page);
+            known.put(Arc::clone(&page));
+            if let (false, Some(Ok(says))) = (page.trashed, Artifact::read(&record.fact)) {
+                pages.push((seen, says.title, page));
+            }
+        }
 
-        // The kind of a page is what this view shows too: a folder that got its kind later had none on that day.
-        let mut kinds = Kinds::of_loaded(&*self.store, &loaded);
-        let said =
-            pages.iter().map(|(seen, _, fields)| (seen.record.key.clone(), crate::kinds::word(fields)));
-        let of = kinds.of(said.collect()).await?;
         let titles: BTreeMap<&Key, &str> =
             pages.iter().map(|(seen, title, _)| (&seen.record.key, title.as_str())).collect();
-        let mut described = Vec::new();
-        for (key, title) in &titles {
-            if let Some(word) = type_name(key) {
-                described.push(((*key).clone(), word.to_owned(), (*title).to_owned()));
+        let mut described: BTreeMap<Key, String> =
+            standard().into_iter().map(|one| (one.key, one.name.to_owned())).collect();
+        let kinds = titles.iter().filter(|(key, _)| is_type(key));
+        described.extend(kinds.map(|(key, title)| ((*key).clone(), (*title).to_owned())));
+        let of = known.kinds();
+        let mut worked: BTreeMap<Key, BTreeMap<String, Worked>> = BTreeMap::new();
+        let mut kinds = Vec::new();
+        for (key, called) in described {
+            let Some(word) = type_name(&key).map(str::to_owned) else { continue };
+            let properties = known.has(&key);
+            // A page has one kind, so nothing here is overwritten.
+            if properties.iter().any(|one| !one.removed && one.is_worked_out()) {
+                worked.extend(known.worked(&key));
             }
+            kinds.push(Known { word, called, properties });
         }
-        for one in standard() {
-            if let Some(word) = type_name(&one.key).filter(|_| !titles.contains_key(&one.key)) {
-                // One that comes with Factkeep and that somebody changed or hid is told by its own page alone.
-                if !loaded.facts.contains_key(&one.key) {
-                    described.push((one.key.clone(), word.to_owned(), one.name.to_owned()));
-                }
-            }
-        }
-        kinds.read(described.iter().map(|(key, ..)| views_of(Some(key))).collect()).await?;
-        let known = |(key, word, called): (Key, String, String)| Known {
-            word,
-            called,
-            properties: kinds.properties(&key),
-        };
-        let kinds_known: Vec<Known> = described.into_iter().map(known).collect();
-        let beside = allowed.iter().filter_map(|seen| place_of_views(&seen.record.key));
-        let beside: Vec<Key> =
-            beside.filter(|place| type_name(place).is_none() && !is_standard(place)).collect();
-        kinds.read(beside.iter().map(|place| views_of(Some(place))).collect()).await?;
+        places.retain(|place| !is_type(place));
         let place = |place: Key| Known {
             word: place.to_string(),
             called: titles.get(&place).map_or_else(|| place.to_string(), |title| (*title).to_owned()),
-            properties: kinds.properties(&place),
+            properties: known.has(&place),
         };
-        let places = beside.into_iter().map(place).filter(|place| !place.properties.is_empty()).collect();
+        let places = places.into_iter().map(place).filter(|place| !place.properties.is_empty()).collect();
 
         let now = self.now();
         let mut left: BTreeMap<Key, (factkeep_contract::CommitId, Key)> = BTreeMap::new();
@@ -138,35 +133,49 @@ impl<S: Store> Facts<S> {
                 }
             }
         }
-        let thing =
-            |((seen, title, fields), kind): ((&Seen, String, Vec<Field>), Option<factkeep_core::Type>)| {
-                ViewThing {
-                    key: seen.record.key.clone(),
-                    kind: kind.and_then(|kind| type_name(&kind.at).map(str::to_owned)),
-                    fixed: fixed(seen, &title, now),
-                    fields,
-                    // Nothing gives the worked-out values of a kind yet, so a view calls them unclear and not empty.
-                    worked: BTreeMap::new(),
-                }
-            };
+        let mut things = Vec::new();
+        for (seen, title, page) in &pages {
+            let key = &seen.record.key;
+            things.push(ViewThing {
+                key: key.clone(),
+                kind: of.get(key).and_then(|kind| type_name(kind)).map(str::to_owned),
+                fixed: fixed(seen, title, now, minutes_ahead)?,
+                fields: page.fields.clone(),
+                worked: worked.remove(key).unwrap_or_default(),
+            });
+        }
         Ok(ViewGround {
-            today: today(now, minutes_ahead)?,
-            kinds: kinds_known,
+            today: day(now, minutes_ahead)?,
+            kinds,
             places,
             left: left.into_iter().map(|(key, (_, now))| (key, now)).collect(),
-            pages: pages.into_iter().zip(of).map(thing).collect(),
+            pages: things,
+            known,
         })
     }
 }
 
-fn today(now: Timestamp, minutes_ahead: i32) -> Result<String, Error> {
-    let there = now.as_millis().saturating_add(i64::from(minutes_ahead) * 60_000);
+/// What a page says that others can be worked out from, as this view shows it.
+fn known_page(record: &Record) -> Option<KnownPage> {
+    let left = record.addresses.iter().map(|left| (left.key.clone(), left.version)).collect();
+    // A change in a vault that is not recorded yet has no id. It is a page all the same.
+    let begun = || FactId::begun(record.commit, record.recorded_at, &record.key);
+    let record = Record { id: Some(record.id.clone().unwrap_or_else(begun)), ..record.clone() };
+    let mut page = KnownPage::read(&record, record.key.clone(), left)?;
+    // It can be in the trash with a page above it.
+    page.trashed |= record.trashed;
+    Some(page)
+}
+
+/// The day of a moment, where the reader is.
+fn day(moment: Timestamp, minutes_ahead: i32) -> Result<String, Error> {
+    let there = moment.as_millis().saturating_add(i64::from(minutes_ahead) * 60_000);
     let there = Timestamp::from_millis(there).map_err(|wrong| Error::Invalid(wrong.to_string()))?;
     Ok(day_of(there))
 }
 
 /// What every page has.
-fn fixed(seen: &Seen, title: &str, now: Timestamp) -> Vec<Field> {
+fn fixed(seen: &Seen, title: &str, now: Timestamp, minutes_ahead: i32) -> Result<Vec<Field>, Error> {
     let record = &seen.record;
     let state = match seen.decision.as_ref().map(|decision| decision.act) {
         Some(Act::Approve) => Some("approved"),
@@ -178,8 +187,9 @@ fn fixed(seen: &Seen, title: &str, now: Timestamp) -> Vec<Field> {
         _ => None,
     };
     // A fact can be public before we recorded it. Then this day is still to come in that view.
-    let changed = (record.recorded_at <= now).then(|| day_of(record.recorded_at));
-    let above = record.key.as_str().rsplit_once('/').map(|(above, _)| format!("[[{above}]]"));
+    let changed = (record.recorded_at <= now).then(|| day(record.recorded_at, minutes_ahead)).transpose()?;
+    // Without brackets, because it is an address and no title.
+    let above = record.key.as_str().rsplit_once('/').map(|(above, _)| above.to_owned());
     let all = [
         ("title", Some(title.to_owned())),
         ("page.state", state.map(str::to_owned)),
@@ -190,7 +200,7 @@ fn fixed(seen: &Seen, title: &str, now: Timestamp) -> Vec<Field> {
     let field = |(name, held): (&str, Option<String>)| {
         Some(Field { name: name.into(), held: FieldValue::One(held?) })
     };
-    all.into_iter().filter_map(field).collect()
+    Ok(all.into_iter().filter_map(field).collect())
 }
 
 impl ViewGround {
@@ -245,7 +255,9 @@ impl ViewGround {
             )]);
         }
         let now = |key: &Key| self.left.get(key).cloned();
-        let land = ViewLand { pages: &self.pages, tasks: &[], journal: &[], facts: &[], now: &now };
+        let leads = |page: &Key, word: &str| self.known.leads(page, word);
+        let land =
+            ViewLand { pages: &self.pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
         let reader = ViewReader { me: opened.me, today: &self.today, this: opened.this, set: opened.set };
         self.with_world(&|_| None, |world| {
             let now = with_view_names(view, names, world);

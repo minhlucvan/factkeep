@@ -101,7 +101,11 @@ fn results_on(
     let world = ViewWorld { kinds: &kinds, places: &[], view: &|_| None };
     let old = Key::parse("people/anna").unwrap();
     let now = |key: &Key| (*key == old).then(|| Key::parse("people/ana").unwrap());
-    let land = ViewLand { pages, tasks: &[], journal: &[], facts: &[], now: &now };
+    let leads = |_: &Key, word: &str| {
+        let key = Key::parse(word.trim_matches(['[', ']']).split('|').next()?).ok()?;
+        Some(now(&key).unwrap_or(key))
+    };
+    let land = ViewLand { pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
     let this = this.map(|this| Key::parse(this).unwrap());
     let reader = ViewReader { me: None, today: "2026-12-29", this: this.as_ref(), set: &BTreeMap::new() };
     let fields = ["title", "Amount", "State", "Due", "Who", "Tags", "Open", "Who.Load"];

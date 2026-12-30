@@ -17,7 +17,7 @@ use super::source::{Meaning, Source, kind, kind_at_the_end, place, source};
 use super::{RowsRead, ViewWorld, setting_problem};
 use crate::collections::{compared, holds_on, words};
 use crate::fields::{Field, FieldValue, Said, fits, said_of};
-use crate::formula::{Got, Lack, Worked};
+use crate::formula::{Got, Lack, LeadsTo, Worked};
 use crate::plain::quoted;
 
 const DAY: i64 = 24 * 60 * 60 * 1_000;
@@ -54,6 +54,9 @@ pub struct ViewLand<'a> {
     pub facts: &'a [ViewThing],
     /// Where a page stands now that left this address. Say nothing of one that the reader may not read.
     pub now: &'a dyn Fn(&Key) -> Option<Key>,
+    /// Where a link on a page leads, as everywhere else: by address, by title, or by what stands nearby. Say nothing if it
+    /// leads to a page that the reader may not read, as if it led nowhere.
+    pub leads: LeadsTo<'a>,
 }
 
 /// Who looks, and from where.
@@ -457,7 +460,7 @@ impl<'a> Reading<'a> {
             Said::Both(_) => ViewCell::Lacks(ViewLack::Unclear),
             Said::Held(FieldValue::AsIs(_)) => ViewCell::Lacks(ViewLack::Unclear),
             Said::Held(held) if is_link(property) => {
-                ViewCell::Held(words(held).into_iter().map(|word| self.address(word)).collect())
+                ViewCell::Held(words(held).into_iter().map(|word| self.address(&holder.key, word)).collect())
             }
             Said::Held(held) => {
                 ViewCell::Held(words(held).into_iter().map(|word| shown(property, word)).collect())
@@ -528,8 +531,10 @@ impl<'a> Reading<'a> {
                 Said::Both(_) => None,
                 Said::Missing | Said::Empty => Some(test == Test::IsNot),
                 Said::Held(held) => {
-                    let wanted = wanted.map(|wanted| self.end(wanted));
-                    let is_one = words(held).into_iter().any(|word| Some(self.end(word)) == wanted);
+                    // What is asked for stands on no page, and what is held stands on its own one.
+                    let wanted = wanted.map(|wanted| self.end(None, wanted));
+                    let from = self.holder(thing, meaning).ok().map(|holder| &holder.key);
+                    let is_one = words(held).into_iter().any(|word| Some(self.end(from, word)) == wanted);
                     Some(is_one == (test == Test::Is))
                 }
             },
@@ -549,19 +554,26 @@ impl<'a> Reading<'a> {
         one_decides(any.iter().map(|one| self.judge(thing, one)), &Judged::Yes, Judged::No)
     }
 
+    /// The page that a word on a page means. Without brackets it is an address, and nothing else.
+    fn led(&self, from: Option<&Key>, word: &str) -> Option<&'a ViewThing> {
+        match from.filter(|_| is_in_brackets(word)) {
+            Some(from) => self.pages.get(&(self.land.leads)(from, word)?).copied(),
+            None => self.page(&led_to(word)?),
+        }
+    }
+
     /// The address that a link means, so that one page has one word however it is written. Words that lead nowhere stay.
-    fn address(&self, word: &str) -> String {
-        let page = led_to(word).and_then(|key| self.page(&key)).map(|page| page.key.to_string());
-        let bare = || led_to(word).filter(|_| word.trim().starts_with("[[")).map(|key| key.to_string());
+    fn address(&self, from: &Key, word: &str) -> String {
+        let page = self.led(Some(from), word).map(|page| page.key.to_string());
+        let bare = || led_to(word).filter(|_| is_in_brackets(word)).map(|key| key.to_string());
         page.or_else(bare).unwrap_or_else(|| word.to_owned())
     }
 
     /// Where a link leads now, or the words as they are.
-    fn end(&self, word: &str) -> String {
-        match led_to(word) {
-            Some(key) => self.page(&key).map_or(key, |page| page.key.clone()).to_string(),
-            None => word.to_owned(),
-        }
+    fn end(&self, from: Option<&Key>, word: &str) -> String {
+        let page = self.led(from, word).map(|page| page.key.to_string());
+        let bare = || led_to(word).map(|key| key.to_string());
+        page.or_else(bare).unwrap_or_else(|| word.to_owned())
     }
 }
 
@@ -600,6 +612,10 @@ fn led_to(word: &str) -> Option<Key> {
     let inside = word.strip_prefix("[[").and_then(|word| word.strip_suffix("]]")).unwrap_or(word);
     let to = inside.split(['|', '#']).next().unwrap_or(inside).trim().trim_start_matches('/');
     Key::parse(to.strip_suffix(".md").unwrap_or(to)).ok()
+}
+
+fn is_in_brackets(word: &str) -> bool {
+    word.trim().starts_with("[[")
 }
 
 fn is_link(property: &Property) -> bool {

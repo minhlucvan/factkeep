@@ -80,7 +80,13 @@ fn read(data: Value, look: &Look<'_>) -> Result<BTreeMap<String, ViewRows>, Stri
     let world = ViewWorld { kinds: &kinds, places: &[], view: &|_| None };
     let old = Key::parse("people/benjamin").unwrap();
     let now = |key: &Key| (*key == old).then(|| Key::parse("people/ben").unwrap());
-    let land = ViewLand { pages: look.pages, tasks: &[], journal: &[], facts: &[], now: &now };
+    // As the app reads a link, and here also by one title.
+    let leads = |_: &Key, word: &str| {
+        let inside = word.trim_matches(['[', ']']).split('|').next()?;
+        let key = Key::parse(if inside == "Our Tomato" { "seeds/tomato" } else { inside }).ok()?;
+        Some(now(&key).unwrap_or(key))
+    };
+    let land = ViewLand { pages: look.pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
     let this = look.this.map(|this| Key::parse(this).unwrap());
     let set = look.set.iter().map(|(name, words)| ((*name).to_owned(), (*words).to_owned())).collect();
     let reader = ViewReader { me: look.me, today: "2026-12-29", this: this.as_ref(), set: &set };
@@ -143,6 +149,22 @@ fn a_view_on_a_page_reads_what_leads_to_it() {
     let hidden = read(view.clone(), &Look { pages: &without, ..on }).unwrap_err();
     let never = read(view, &Look { this: Some("seeds/nothing"), pages: &office, ..ANA }).unwrap_err();
     assert_eq!(hidden, never);
+}
+
+#[test]
+fn a_link_by_title_leads_to_the_same_page() {
+    let mut office = office();
+    office.push(page("jobs/e-dry", "job", "about: \"[[Our Tomato]]\""));
+    let look = Look { pages: &office, ..ANA };
+    let about = json!([ask("About", "is", "seeds/tomato")]);
+    assert_eq!(jobs(about.clone(), &look).0, ["a-sow", "e-dry"]);
+    let view =
+        json!({ "read": { "jobs": { "kind": "job", "only": about, "fields": ["About", "About.Stock"] } } });
+    let rows = read(view, &look).unwrap().remove("jobs").unwrap().rows;
+    for row in rows {
+        let words: Vec<_> = row.cells.iter().map(|cell| cell.words().unwrap()).collect();
+        assert_eq!(words, [["seeds/tomato"], ["80"]], "{}", row.from);
+    }
 }
 
 /// Scenario: view-reading: A row that nobody can judge

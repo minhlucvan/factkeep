@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use common::{World, block_on, key};
-use factkeep_app::{Facts, ViewOpened};
+use factkeep_app::{Facts, ViewAnswer, ViewOpened};
 use factkeep_contract::{Record, ViewNames};
 use factkeep_core::{ViewCell, ViewGives, ViewLack};
 use factkeep_store_memory::MemoryStore;
@@ -174,6 +174,180 @@ rows = "all"
     assert_eq!(answer(&with), answer(&without));
     // Leek leads to a page that Ben cannot open in the one world and that never was in the other.
     assert_eq!(answer(&with).rows["heavy"].left_out.values().sum::<usize>(), 1);
+}
+
+/// The invented varieties of Larkmoor Seeds with what their batches hold. Ben may not read what stands below `secret`.
+fn batches(has_secrets: bool) -> World {
+    let world = World::new();
+    world.on("01-01");
+    world.add("types/variety", page("Variety", "about: seeds"));
+    world.add("types/batch", page("Batch", "about: bags"));
+    let variety = json!({"id": "v", "name": "Variety", "field": "variety", "type": "page", "to": {"key": "types/variety"}});
+    let weight = json!({"id": "w", "name": "Weight", "field": "weight", "type": "number", "unit": "g"});
+    world.add("types/batch/collection.views", beside(&json!({"format": 4, "properties": [variety, weight]})));
+    let kept = json!({"id": "k", "name": "Kept", "field": "kept", "type": "number", "unit": "g", "from":
+        {"kind": {"key": "types/batch"}, "through": "v", "how": "sum", "field": "w"}});
+    let twice = json!({"id": "d", "name": "Twice", "field": "twice", "type": "number", "unit": "g", "formula": "{k} * 2"});
+    world.add("types/variety/collection.views", beside(&json!({"format": 4, "properties": [kept, twice]})));
+    world.add("seeds/kale", page("Curly Kale", "type: variety"));
+    world.add("batches/one", page("One", "type: batch\nvariety: \"[[seeds/kale]]\"\nweight: 100"));
+    // This one names the page by its title.
+    world.add("batches/two", page("Two", "type: batch\nvariety: \"[[Curly Kale]]\"\nweight: 20"));
+    world.add("batches/bare", page("Bare", "type: batch\nvariety: \"[[seeds/kale]]\""));
+    if has_secrets {
+        world.add("secret/big", page("Big", "type: batch\nvariety: \"[[seeds/kale]]\"\nweight: 300"));
+        world.add("secret/bare", page("Bare too", "type: batch\nvariety: \"[[seeds/kale]]\""));
+    }
+    world
+}
+
+const KEPT: &str = r#"view = 1
+title = "What we have"
+
+[read.all]
+kind = "variety"
+fields = ["title", "Kept", "Twice"]
+
+[read.plenty]
+read = "all"
+only = [{ property = "Kept", test = "over", value = 200 }]
+fields = ["title"]
+
+[read.batches]
+kind = "batch"
+fields = ["Variety", "Weight", "Variety.Kept"]
+
+[work.sum]
+of = "all"
+how = "sum"
+field = "Kept"
+
+[work.by_variety]
+of = "batches"
+how = "count"
+by = "Variety"
+
+[[show]]
+look = "table"
+rows = "plenty"
+
+[[show]]
+look = "bars"
+rows = "by_variety"
+
+[[show]]
+look = "number"
+value = "{sum}"
+"#;
+
+fn kept(facts: &Facts<Arc<MemoryStore>>, may_read: impl Fn(&Record) -> bool) -> ViewAnswer {
+    let ground = block_on(facts.view_ground(may_read, 0)).unwrap();
+    let view = factkeep_app::from_toml(KEPT).unwrap();
+    let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
+    ground.read(&view, &ViewNames::default(), &opened).unwrap()
+}
+
+/// Kept and what is worked out from it, and how many batches have no weight.
+fn kept_of_kale(answer: &ViewAnswer) -> (Vec<String>, usize) {
+    let cells = &answer.rows["all"].rows[0].cells;
+    let ViewCell::WorkedOut(sum) = &cells[1] else { panic!("{cells:?}") };
+    let words = cells[1..].iter().flat_map(|cell| cell.words().unwrap()).collect();
+    (words, sum.partly.values().map(|left| left.empty + left.unread).sum())
+}
+
+/// Scenario: computed-values: Two readers with different rights
+/// Scenario: computed-values: The pages that a sum left out
+/// Scenario: computed-values: The same answer without the hidden pages
+#[test]
+fn a_sum_in_a_view_counts_only_what_its_reader_may_read() {
+    let (with, without) = (batches(true), batches(false));
+    let of_all = (vec!["420".to_owned(), "840".to_owned()], 2);
+    let of_ben = (vec!["120".to_owned(), "240".to_owned()], 1);
+    // In both orders, so nothing is kept of the answer before.
+    assert_eq!(kept_of_kale(&kept(&with.facts, everybody)), of_all);
+    assert_eq!(kept_of_kale(&kept(&with.facts, ben)), of_ben);
+    assert_eq!(kept_of_kale(&kept(&with.facts, everybody)), of_all);
+    // A row is judged by the sum that its reader sees.
+    assert_eq!(kept(&with.facts, everybody).rows["plenty"].rows.len(), 1);
+    assert_eq!(kept(&with.facts, ben).rows["plenty"].rows.len(), 0);
+    // The whole answer: rows, sums, groups, counts and reasons.
+    assert_eq!(kept(&with.facts, ben), kept(&without.facts, ben));
+}
+
+/// Scenario: computed-values: A right is taken away
+#[test]
+fn a_sum_is_without_a_page_from_the_moment_the_right_is_gone() {
+    let world = batches(true);
+    let may = std::cell::Cell::new(true);
+    let reads = |record: &Record| may.get() || ben(record);
+    assert_eq!(kept_of_kale(&kept(&world.facts, reads)).0[0], "420");
+    may.set(false);
+    assert_eq!(kept_of_kale(&kept(&world.facts, reads)).0[0], "120");
+}
+
+/// Scenario: view-reading: As of a day
+#[test]
+fn a_sum_in_a_past_view_is_that_of_the_day() {
+    let world = batches(false);
+    world
+        .on("03-01")
+        .add("batches/three", page("Three", "type: batch\nvariety: \"[[seeds/kale]]\"\nweight: 5"));
+    world.on("04-01").set(
+        "batches/one",
+        1,
+        page("One", "type: batch\nvariety: \"[[seeds/kale]]\"\nweight: 1"),
+    );
+    let sum = |facts: &Facts<Arc<MemoryStore>>| kept_of_kale(&kept(facts, everybody)).0.remove(0);
+    assert_eq!(sum(&world.facts), "26");
+    assert_eq!(sum(&world.as_of("02-01")), "120");
+    assert_eq!(sum(&world.as_of("03-02")), "125");
+    // Nobody gave a public date, so the recorded one counts.
+    assert_eq!(sum(&world.public_by("03-02")), "125");
+}
+
+#[test]
+fn a_link_leads_to_one_page_however_it_is_written() {
+    let answer = kept(&batches(false).facts, everybody);
+    let Ok(ViewGives::Groups { groups, .. }) = &answer.results["by_variety"].gives else {
+        panic!("no groups")
+    };
+    let of: Vec<_> = groups.iter().map(|group| (group.of.clone(), group.added.rows)).collect();
+    assert_eq!(of, [(Ok("seeds/kale".to_owned()), 3)]);
+    for row in &answer.rows["batches"].rows {
+        assert_eq!(row.cells[2].words().unwrap(), ["120"], "{}", row.from);
+    }
+}
+
+/// Scenario: view-reading: A hidden page changes no number
+#[test]
+fn a_folder_or_a_kind_that_is_hidden_says_nothing() {
+    let made = |has_secrets: bool| {
+        let world = hidden_world(true);
+        world.add("loose/bean", page("Bean", "stock: 2"));
+        if has_secrets {
+            // The first one makes the bean a variety. The second is a word of somebody for what comes with Factkeep.
+            world.add(
+                "loose/collection.views",
+                beside(&json!({"format": 2, "gives": {"type": {"key": "types/variety"}}})),
+            );
+            world.add("types/policy", page("House rule", "about: rules"));
+        }
+        world
+    };
+    let sees = |record: &Record| {
+        ben(record)
+            && record.key != key("loose/collection.views")
+            && !record.key.is_within(&key("types/policy"))
+    };
+    let (with, without) = (made(true), made(false));
+    assert_eq!(rows(&with.facts, everybody).len(), 4);
+    assert_eq!(rows(&with.facts, sees), rows(&without.facts, sees));
+    // Also what is said of a kind that is not there, with the kinds that there are.
+    let says = |world: &World| {
+        let ground = block_on(world.facts.view_ground(sees, 0)).unwrap();
+        ground.view("to-order", &TO_ORDER.replace("\"variety\"", "\"zzz\""), &|_| None).unwrap_err()
+    };
+    assert_eq!(says(&with), says(&without));
 }
 
 /// Scenario: view-reading: A right is taken away
