@@ -102,6 +102,12 @@ a.nav {
 #bar .crumbs a:hover {
   background: var(--hover);
 }
+/* There is no word "Saved" on a phone that would push the buttons to the edge. */
+@media (max-width: 800px) {
+  #bar .crumbs {
+    margin-inline-end: auto;
+  }
+}
 .news {
   position: relative;
 }
@@ -944,4 +950,29 @@ nav#strip .ib .i {
 .prop .value a:hover {
   background: var(--hover);
   border-radius: 4px;
+}
+
+/* An agent that works now. The name beside it says on what. */
+.row .works {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: auto 6px;
+  border-radius: 50%;
+  background: var(--act);
+}
+@media (forced-colors: active) {
+  .row .works {
+    background: Highlight;
+  }
+}
+
+/* That somebody writes is said once more in the panel of keys, and a phone has no room for it here. */
+#writing {
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  #writing {
+    display: none;
+  }
 }

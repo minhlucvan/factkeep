@@ -31,7 +31,7 @@ The owner asked on 29 December 2026 that a person can use the app and the web wi
 - **Each press gets an answer:** the bar at the top says what was done, with a button to take it back, or that the key does nothing here.
 - **Typing without a cursor decides nothing.** Who types a word where no text is, gives no yes with one of its letters.
 - **Macros** record commands and not presses, can be read as a list, and belong to one person. **A macro never gives a yes, sends a task, shares or deletes.** It stops there, and the person presses.
-- **A job goes to an agent from anywhere** with `H`: say it in your own words, choose who, and go on. The owner: "page navigation find agents find tasks, hand a job to agent, basically I want to design a convenient way for user can do everything by keys, and use this as a featured eye catching feature".
+- **Work goes to the team from anywhere** with `H`: say it in your own words, and go on. Nobody has to choose an agent. The owner: "page navigation find agents find tasks, hand a job to agent, basically I want to design a convenient way for user can do everything by keys, and use this as a featured eye catching feature".
 - **"Everything by keys" is held by a check,** and by a walk through a whole morning without a mouse.
 - **Parts of a page can be selected** with `X`, and then changed with AI, moved or deleted. What an agent wrote is only a suggestion until a person takes it.
 - **Agents read the same list** as Markdown and JSON, with the call over MCP or in the terminal that does the same. The list gives nobody a right that they do not have.
@@ -60,11 +60,11 @@ On 29 December 2026, to the question whether steps 1 to 3 go into 0.3 with singl
 
 1. **Single letters are on from the start.** The settings turn them off for people who dictate or whose screen reader needs the letters.
 2. **`Y` in Today decides with one press,** as in 0.2. `Z` takes it back, and a held key counts once.
-3. **Steps 1 to 3 are in 0.3.** `.` and macros wait for 0.4.
+3. **Steps 1 to 3 were meant for 0.3.** Only the list and the one listener are in it. All else is for 0.4.
 
-How it looks and feels is designed first, as a page that one can play. **The owner has not said yes to that page yet.** Until then the hint, the panel, the answer at the top, the marks in lists and `⌘K` are not built. This plan already follows the page.
+How it looks and feels was designed first, as a page that one can play. **On 30 December 2026 the owner said: "the key design is good".** So the app is built as that page shows it. Where 0.3 brought something else since, the design says what holds.
 
-On `Tab` the owner said the same evening: "for example using one command to enter selection and select blocks and edit by ai or delete for example, or tab to a button to click it". So `Tab` goes from button to button as today, and the walk `the_keyboard_never_gets_lost` stays as it is. The arrows to the left and right go from area to area. Selecting parts of a page is a step of its own, part 6 of the tasks. In which release it comes is not decided.
+On `Tab` the owner said the same evening: "for example using one command to enter selection and select blocks and edit by ai or delete for example, or tab to a button to click it". So `Tab` goes from button to button as today, and the walk `the_keyboard_never_gets_lost` stays as it is. The arrows to the left and right go from area to area. Selecting parts of a page is a step of its own, part 6 of the tasks.
 
 ## Not in this change
 

@@ -423,14 +423,6 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.review-answers kbd {
-  margin-inline-start: 4px;
-  padding: 0 5px;
-  border: 1px solid;
-  border-radius: 4px;
-  color: inherit;
-  opacity: 0.75;
-}
 .review-end {
   display: flex;
   flex-direction: column;
@@ -442,11 +434,6 @@
 }
 .review-end h1 {
   margin: 0;
-}
-/* The answers stand at the bottom, so what was just done is said above. */
-body:has(.review) .toast p {
-  top: 58px;
-  bottom: auto;
 }
 @media (max-width: 900px) {
   .review {
@@ -471,9 +458,6 @@ body:has(.review) .toast p {
     margin-inline-start: 32px;
   }
   .rows > li > .r {
-    display: none;
-  }
-  .review-answers kbd {
     display: none;
   }
   .review-answers textarea {

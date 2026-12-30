@@ -1,5 +1,6 @@
 import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
+import { forgetMacros, keepMacros } from "./kept.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
 import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
@@ -33,6 +34,8 @@ export class Space {
     this.#at = this.#shown = at;
     this.#wire = wire;
     this.#tab = tab;
+    // Whoever was here before may have lost their login while no page was open.
+    forgetMacros((who) => who.startsWith(`${me.workspace} `) && who !== `${me.workspace} ${me.name}`);
     wire.stay(`/s/${me.workspace}`);
     wire.heard(at);
     this.answers = new Answers(async (question) => {
@@ -43,6 +46,7 @@ export class Space {
       unsaved: () => this.unsaved,
       forget: () => {
         this.words.forget();
+        keepMacros(`${me.workspace} ${me.name}`, []);
         for (const { one, end } of this.#kept.values()) {
           end();
           one.forget();
@@ -62,10 +66,10 @@ export class Space {
   }
 
   /** Does something on the server, and asks again for what it touches. */
-  async act<Value>(path: string, body: unknown, touches: readonly string[]): Promise<Value> {
+  async act<Value>(path: string, body: unknown, touches: readonly string[], isLeaving = false): Promise<Value> {
     this.#sends(1);
     try {
-      const said = await this.#watched(this.#wire.act<Value>(path, body));
+      const said = await this.#watched(this.#wire.act<Value>(path, body, isLeaving));
       for (const question of touches) this.answers.again(question);
       return said;
     } finally {
@@ -246,6 +250,8 @@ export class Space {
   }
 
   #turned(state: State): void {
+    // The login is for all spaces, so with it go the macros of all.
+    if (state.is === "covered" || (state.is === "left" && state.why !== "no longer in")) forgetMacros();
     if (state.is === "here") this.#listen();
     else this.#news?.end();
     this.#watchers.tell("");

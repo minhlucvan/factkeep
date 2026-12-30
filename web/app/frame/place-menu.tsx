@@ -1,14 +1,14 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 import type { Favourites, MovedPlace, Page as PageShown, Places, TurnedPlace } from "../../client/shapes.ts";
-import { Refusal } from "../../client/wire.ts";
 import { Menu, type MenuGroup, type MenuPlace } from "../../design/menu.tsx";
+import { keys } from "../keys.ts";
 import { lookOf } from "../looks.ts";
 import { FAVOURITES, folderAddress, pageOf, placeIn, placesIn, touchedBy } from "../questions.ts";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
-import { isMandate, mandateAddress, many, namesIn, whyOf } from "../words.ts";
+import { isMandate, mandateAddress, many, namesIn, placeName, whyOf } from "../words.ts";
 import { hereOf, isApart } from "./places.tsx";
-import { addressIn, footOf, movedSays, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
+import { footOf, movedSays, placeItems, putInto, targetsFor, type OnePlace } from "./place-items.ts";
 
 type Asked = OnePlace & {
   /** The hand, or the button that was pressed. */
@@ -87,9 +87,6 @@ function Shown({ asked, isOpen, onOpen }: { asked: Asked; isOpen: boolean; onOpe
   );
 }
 
-/** So many pages of one name in one place are enough. */
-const TRIES = 20;
-
 /** What the menu does, for whoever has one of its own. */
 export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "key" | "name" | "isMandate">) {
   const space = useSpace();
@@ -135,22 +132,15 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
     },
     move: (to: string) =>
       does(async () => {
-        for (let turn = 1; ; turn++) {
-          const goal = addressIn(to, key, turn);
-          try {
-            const moved = await put(key, goal);
-            follow(key, goal);
-            const back = async () => {
-              await put(goal, key);
-              // Whoever went on reading there comes along.
-              const at = placeIn(location.pathname.slice(place.before.length), new URLSearchParams(location.search)) ?? "";
-              if (at === goal || at.startsWith(`${goal}/`)) go(folderAddress(key + at.slice(goal.length)), "instead");
-            };
-            return say({ says: movedSays(name, moved), undo: () => void does(back) });
-          } catch (why) {
-            if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
-          }
-        }
+        const { goal, got } = await keys.changed({ is: "move", to, name: to ? placeName(to) : "Spaces" }, putInto(key, to, (goal) => put(key, goal)));
+        follow(key, goal);
+        const back = async () => {
+          await put(goal, key);
+          // Whoever went on reading there comes along.
+          const at = placeIn(location.pathname.slice(place.before.length), new URLSearchParams(location.search)) ?? "";
+          if (at === goal || at.startsWith(`${goal}/`)) go(folderAddress(key + at.slice(goal.length)), "instead");
+        };
+        say({ says: movedSays(name, got), undo: () => void does(back) });
       }),
     trash: () =>
       does(async () => {

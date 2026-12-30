@@ -910,6 +910,9 @@ main:has(> #pan) > :is(#bar, #news) {
   background-color: light-dark(#fdf3cf, #453c1c);
   text-decoration: underline 2px light-dark(#e5b93c, #a8862c);
 }
+::highlight(suggested) {
+  background-color: light-dark(#dcefdc, #264232);
+}
 ::highlight(comment-now) {
   background-color: light-dark(#f6d970, #7a6422);
 }
@@ -1278,5 +1281,88 @@ textarea#title::placeholder {
   margin: 0;
 }
 .untrue b {
+  font-weight: 600;
+}
+
+/* Whole parts that are selected, and what can be done with them. */
+#doc [data-taken] {
+  border-radius: 4px;
+  background: var(--sel);
+  box-shadow: 0 0 0 4px var(--sel);
+  scroll-margin: 80px 0 90px;
+}
+#parts {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  max-width: calc(100vw - 20px);
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--bg);
+  box-shadow: 0 6px 22px #0003;
+}
+/* Other words that an agent suggests, below the parts that they are about. */
+#doc [data-suggested] {
+  scroll-margin: 80px 0 70px;
+  margin: 6px 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--act);
+  border-radius: 0 6px 6px 0;
+  background: var(--hover);
+}
+#doc [data-suggested] footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+#doc [data-suggested] footer > span {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#doc [data-suggested] footer > button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+#doc [data-suggested] footer > .main {
+  border-color: var(--act);
+  background: var(--act);
+  color: var(--on);
+  font-weight: 600;
+}
+#parts .wish {
+  width: min(460px, calc(100vw - 30px));
+  padding: 0 8px;
+}
+#parts .wish .cw {
+  margin: 0;
+  padding: 0;
+}
+#parts[data-carries] {
+  border-color: var(--act);
+}
+#parts button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 0.90625rem;
+}
+#parts button:hover {
+  background: var(--hover);
+}
+#parts .main {
+  background: var(--act);
+  color: var(--on);
   font-weight: 600;
 }

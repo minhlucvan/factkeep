@@ -376,6 +376,82 @@ fn wrong_keys(source: &Source) -> Vec<Finding> {
     found.into_iter().map(finding).collect()
 }
 
+/// What only the hand can press, by a part of its tag, and the way that goes there with keys.
+const HAND_ONLY: &[(&str, &str, &str)] = &[
+    (
+        "app/at-names.tsx",
+        "role=\"option\"",
+        "the arrows go through the names while one writes, and Enter takes one",
+    ),
+    ("app/files/shown.tsx", "<td", "the arrows go through the cells of the sheet"),
+    ("app/frame/frame.tsx", "className=\"beside\"", "Escape closes the list that lies above the page"),
+    ("app/page/editor/grip.tsx", "id=\"add\"", "the button below the text, and `/` in a new line"),
+    ("app/page/editor/grip.tsx", "id=\"drag\"", "Alt and Enter opens the menu of a part"),
+    ("app/page/editor/menu.tsx", "role=\"menuitem\"", "the arrows go through the menu"),
+    ("app/page/editor/menu.tsx", "role=\"option\"", "the arrows go through the list while one writes"),
+    ("app/page/panel.tsx", "<a key={key} href={href}", "the lists below the drawing have the same links"),
+];
+
+/// Whatever takes a click is reached with Tab, or stands in [`HAND_ONLY`] with its way.
+pub fn hands(root: &Path) -> io::Result<Vec<Finding>> {
+    Ok(sources(root)?.iter().flat_map(only_hands).collect())
+}
+
+fn only_hands(source: &Source) -> Vec<Finding> {
+    if !["app", "design", "views"].contains(&source.folder()) || source.kind() != "tsx" || source.is_test() {
+        return Vec::new();
+    }
+    // The browser goes to these with Tab, unless something keeps it from that.
+    let by_itself = ["a", "button", "input", "label", "option", "select", "summary", "textarea"];
+    let takes = |tag: &str, all: &[&str]| all.iter().any(|event| !places(tag, event).is_empty());
+    let is_missed = |(_, name, tag): &(usize, &str, &str)| {
+        let is_reached = by_itself.contains(name) && !tag.contains("tabIndex={-1}");
+        // A press that only keeps the keyboard where it is does nothing by itself.
+        let presses: &[&str] = if by_itself.contains(name) {
+            &["onClick", "onDoubleClick", "onPointerDown", "onMouseDown"]
+        } else {
+            &["onClick", "onDoubleClick"]
+        };
+        let is_known = HAND_ONLY.iter().any(|(file, part, _)| *file == source.path && tag.contains(part));
+        !is_reached && !tag.contains("tabIndex={0}") && takes(tag, presses) && !is_known
+    };
+    let finding = |(at, name, _): (usize, &str, &str)| {
+        source.finding(
+            at,
+            format!("only the hand can press this `{name}`"),
+            "make it a button or a link that Tab reaches; if there is another way with keys, name it in \
+             `HAND_ONLY` in xtask/src/web.rs",
+        )
+    };
+    tags(&source.text).into_iter().filter(is_missed).map(finding).collect()
+}
+
+/// The tags of the elements of a page, each with where it begins, its name and all of it up to its end.
+fn tags(text: &str) -> Vec<(usize, &str, &str)> {
+    let read = |(at, _): (usize, &str)| {
+        // After a name it is a type, as in `useRef<symbol>(…)`.
+        if text.as_bytes()[..at].last().copied().is_some_and(is_name) {
+            return None;
+        }
+        let rest = &text[at + 1..];
+        let name = &rest[..rest.find(|sign: char| !sign.is_ascii_lowercase() && !sign.is_ascii_digit())?];
+        let (mut depth, mut inside) = (0_usize, None);
+        for (end, sign) in rest.char_indices() {
+            match (inside, sign) {
+                (Some(quote), _) if quote == sign => inside = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'' | '`') => inside = Some(sign),
+                (None, '{') => depth += 1,
+                (None, '}') => depth = depth.checked_sub(1)?,
+                (None, '>') if depth == 0 => return Some((at, name, &text[at..=at + 1 + end])),
+                _ => {}
+            }
+        }
+        None
+    };
+    text.match_indices('<').filter_map(read).filter(|(_, name, _)| !name.is_empty()).collect()
+}
+
 /// Whether what a call asks for has a class, or cannot be read. `None` if this is no call.
 fn names_a_class(rest: &str) -> Option<bool> {
     let rest = rest.trim_start();
@@ -802,6 +878,26 @@ mod tests {
             "import x from \"../../../crates/x.json\";",
             "outside of `web`",
         );
+    }
+
+    /// Scenario: keyboard: A click that no key can do
+    #[test]
+    fn whatever_takes_a_click_has_a_way_with_keys() {
+        let app = "web/app/a.tsx";
+        fails(hands, app, 1, "<div className=\"x\" onClick={() => a > b}>", "`div`");
+        fails(hands, app, 2, "<p>\n<button tabIndex={-1} onClick={go}>", "`button`");
+        fails(hands, app, 1, "<a tabIndex={-1} onPointerDown={go}>", "`a`");
+        passes(hands, app, "<button type=\"button\" onClick={() => go()}>");
+        passes(hands, app, "<div role=\"grid\" tabIndex={0} onClick={go}>");
+        passes(
+            hands,
+            app,
+            "<div onPointerDown={(event) => event.preventDefault()}><b onKeyDown={go}>onClick</b></div>",
+        );
+        passes(hands, app, "<h1 tabIndex={-1}>{name}</h1> <Row onClick={go} />");
+        passes(hands, app, "const a = useRef<symbol>(null); const b = a < c;");
+        passes(hands, "web/app/a.test.tsx", "<div onClick={go}>");
+        passes(hands, "web/app/frame/frame.tsx", "<div className=\"beside\" onClick={hide} />");
     }
 
     #[test]

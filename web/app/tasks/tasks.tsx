@@ -103,7 +103,7 @@ function List({ chosen, view }: Shown) {
             <h2 className="s">
               <bdi>{group.name}</bdi>
             </h2>
-            <ul className="tls">
+            <ul data-list="" className="tls">
               {group.lines.map((line) => (
                 <TaskItem key={line.key} line={line} called={called} acts={acts} {...(group.here !== undefined && { here: group.here })} />
               ))}
@@ -186,7 +186,7 @@ export function Board({ all, isWhole, called, acts }: { all: readonly TaskLine[]
             <h3>
               <Label tone={tone}>{words}</Label> {isWhole && <span className="soft">{own.length.toLocaleString("en-GB")}</span>}
             </h3>
-            <ul>
+            <ul data-list="">
               {own.map((line) => (
                 <TaskCard key={line.key} line={line} called={called} acts={acts} onHold={() => (held.current = line)} />
               ))}

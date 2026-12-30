@@ -7,6 +7,7 @@ import { isApart } from "./frame/index.tsx";
 import { beginPage, coming, makePage, type KindOfPage } from "./page/index.tsx";
 import { folderAddress, placeIn } from "./questions.ts";
 import { useGoing, useSpace, useTelling } from "./using.tsx";
+import { says } from "./key-names.ts";
 import { whyOf } from "./words.ts";
 
 /** The place at the top in which a new page lies: the one that is read. Everything that has a place of its own at the side
@@ -83,7 +84,7 @@ export function NewPageButton() {
   const open = useNewPage();
   if (!open) return null;
   return (
-    <button type="button" className="nav" aria-haspopup="dialog" onClick={(event: MouseEvent) => open(undefined, { isAtOnce: event.altKey })}>
+    <button type="button" className="nav" {...says("page")} aria-haspopup="dialog" onClick={(event: MouseEvent) => open(undefined, { isAtOnce: event.altKey })}>
       <Sign name="plus" />
       New page
     </button>

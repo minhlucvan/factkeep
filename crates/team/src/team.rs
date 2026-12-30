@@ -382,6 +382,26 @@ impl<S: Store> Team<S> {
         Ok(Story { line, task, steps, above: lines(above), below: lines(below), cut: cut_above || cut_below })
     }
 
+    /// The tasks whose title fits, at most so many: first those that are not over, and of each the newest first. Nothing
+    /// of a task about a page that they may not read. Needs `read`.
+    pub async fn tasks_named(
+        &self,
+        who: &Who,
+        fits: impl Fn(&str) -> bool,
+        most: usize,
+    ) -> Result<Vec<Line>, Error> {
+        self.may(who, Role::Read, "looking for tasks")?;
+        self.refresh().await?;
+        let (now, index) = (self.now(), self.index());
+        let fitting =
+            index.stages(now).filter(|(_, entry, _)| self.sees(who, &index, entry) && fits(&entry.title));
+        let (over, mut found): (Vec<_>, Vec<_>) =
+            fitting.partition(|(.., stage)| matches!(stage, Stage::Done | Stage::Dropped));
+        found.extend(over);
+        found.truncate(most);
+        Ok(found.into_iter().filter_map(|(key, ..)| index.line(key, now)).map(|one| one.line).collect())
+    }
+
     /// Every task by how far it is, in pages. Needs `read`.
     pub async fn board(&self, who: &Who, ask: &BoardAsk) -> Result<Board, Error> {
         self.may(who, Role::Read, "looking at the board")?;

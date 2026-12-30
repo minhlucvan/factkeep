@@ -7,6 +7,8 @@ import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
 import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
+import { capsOf } from "./key-names.ts";
+import { keys, useCommands } from "./keys.ts";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPageButton, NewPageWindow } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
@@ -26,13 +28,14 @@ const SPACE = new Part(() => import("./space/index.tsx"));
 const PEOPLE = new Part(() => import("./people/index.tsx"));
 const THING = new Part(() => import("./thing/index.tsx"));
 const TODAY = new Part(() => import("./today/index.tsx"));
-/** It comes only when somebody opens it. */
+/** These come only when somebody opens them. */
+const LESSON = new Part(() => import("./by-keys/lesson.tsx"));
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 const MARKET = new Part(() => import("./market/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 const VIEWS = new Part(() => import("./views/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? TODAY : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
@@ -43,6 +46,8 @@ function drawn({ path, query }: Place): ReactNode {
   if (folder) return <OnePage key={letterKey(folder)} place={folder} query={query} />;
   if (path === "/pages") return <Later part={SPACE}>{({ SpacePage }) => <SpacePage />}</Later>;
   if (path === "/people") return <Later part={PEOPLE}>{({ People }) => <People isTable={query.get("view") === "table"} />}</Later>;
+  // It is no page of the space and sends nothing, so the server does not know it.
+  if (path === "/today" && query.has("learn")) return <Later part={LESSON}>{({ Lesson }) => <Lesson />}</Later>;
   if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;
   if (path === "/graph") return <Later part={GRAPH}>{({ GraphPage }) => <GraphPage query={query} />}</Later>;
   if (path === "/kinds") return <Later part={KINDS}>{({ KindsPage }) => <KindsPage />}</Later>;
@@ -130,8 +135,24 @@ function Inside({ space }: { space: Space }) {
   const [, draw] = useReducer((turn: number) => turn + 1, 0);
   useEffect(() => space.watch(draw), [space]);
   const [said, setSaid] = useState<Said>();
+  /** What `Z` takes back. It stays after the words about it are gone, until something newer can be taken back. */
+  const [before, setBefore] = useState<() => void>();
+  const say = useCallback((said: Said) => {
+    const pressed = said.keys ? "" : keys.pressed;
+    const now: Said = pressed ? { ...said, keys: capsOf(pressed) } : said;
+    const { undo } = now;
+    if (!undo || now.isOwnUndo) return setSaid(now);
+    const once = () => {
+      setBefore(undefined);
+      setSaid(undefined);
+      undo();
+    };
+    setBefore(() => once);
+    setSaid({ ...now, undo: once });
+  }, []);
+  useCommands(before ? { undo: before } : {});
   const [news, setNews] = useState("");
-  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews, untell: (words) => setNews((now) => (now === words ? "" : now)) }), []);
+  const telling = useMemo<Telling>(() => ({ say, tell: setNews, untell: (words) => setNews((now) => (now === words ? "" : now)) }), [say]);
   const inTab = useRef<(to: string, name: string) => void>(() => undefined);
   const onTab = useCallback((to: string, name: string) => inTab.current(to, name), []);
   const going = useWays(() => setNews(""), onTab);

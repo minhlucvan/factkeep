@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Called, Page as PageShown, PageSteps } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
@@ -7,12 +7,13 @@ import { Below, hasWords, opener, OUTSIDE, queryIn, partsOf, Text, whereTo, with
 import { addressOf, Waiting, wayTo, type KindOfProperty } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { useNewPage } from "../new-page.tsx";
+import { type By, isWriting, keys, useCommands } from "../keys.ts";
 import { usePlace } from "../place.ts";
 import { calledOf, pageOf, stepsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
 import { Way } from "../work/index.tsx";
-import { CommentsHere, useComments } from "./comments.tsx";
+import { type Comments, CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
 import { BEGIN } from "./aim.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
@@ -56,11 +57,12 @@ export function PageBeside({ place }: { place: string }) {
     };
   }, []);
   const close = () => go(withBeside(at, undefined) ?? wayTo(place), "instead");
-  const onKeyDown = (event: KeyboardEvent) => {
-    const on = event.target as HTMLElement;
-    // A menu above it and a box to write in have an Escape of their own.
-    if (event.key === "Escape" && event.currentTarget.contains(on) && !on.matches("input, textarea, [contenteditable=true]")) close();
+  // A menu above it and a box to write in have an Escape of their own.
+  const closes = (by: By) => {
+    const on = document.activeElement;
+    return part.current?.contains(on) && !isWriting(on) && (by === "click" || keys.target === on) ? close() : false;
   };
+  useCommands({ back: closes });
   const space = useSpace();
   const writes = page !== undefined && page.writes && page.version === page.newest && !page.trashed && !page.frame.locked && page.doc !== undefined;
   // Whoever begins a page writes in it in a moment.
@@ -76,7 +78,7 @@ export function PageBeside({ place }: { place: string }) {
   const large = link(addressOf(place, own?.page ?? null));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   return (
-    <aside id="beside" ref={part} tabIndex={-1} aria-label={title} onKeyDown={onKeyDown}>
+    <aside id="beside" ref={part} tabIndex={-1} aria-label={title}>
       <div className="top">
         <a className="ib" href={large.href} aria-label="Open as a page" title="Open as a page" onClick={large.onOpen}>
           <Sign name="window" />
@@ -134,7 +136,7 @@ function Inside({ page, waits, onShow, text: { editor, writing, left, whyNot } }
       <CommentsHere comments={comments} />
       {left && editor && <editor.Left writing={left} />}
       {writing && editor ? (
-        <TextToWrite editor={editor} writing={writing} page={page} onProperty={() => setAdding("text")} />
+        <TextToWrite editor={editor} writing={writing} page={page} suggesting={comments.suggesting} onProperty={() => setAdding("text")} />
       ) : (
         <>
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyOf(whyNot)}</p>}
@@ -147,7 +149,7 @@ function Inside({ page, waits, onShow, text: { editor, writing, left, whyNot } }
 }
 
 /** The same text as on the page itself, with its tabs. */
-function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { editor: Editor; writing: Writing; page: PageShown; onProperty: () => void }) {
+function TextToWrite({ editor: { PageText }, writing, page, suggesting, onProperty }: { editor: Editor; writing: Writing; page: PageShown; suggesting: Comments["suggesting"]; onProperty: () => void }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
@@ -184,6 +186,7 @@ function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { edit
           setTab(now.now);
         }}
         onParts={() => undefined}
+        suggesting={suggesting}
         beyond={{ onPage: newPage ? () => newPage(key) : undefined, onProperty, onTab: () => setNaming(true), onAdded: (undo) => say({ says: "Added to the page.", undo }) }}
         drawPart={({ part, acts }) => <PartOfPage part={part} page={key} links={links} acts={acts} />}
       />

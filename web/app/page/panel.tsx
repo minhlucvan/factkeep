@@ -6,6 +6,7 @@ import { Tabs } from "../../design/tabs.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { withBeside } from "../folder/index.tsx";
 import { VersionLines, Waiting } from "../frame/index.tsx";
+import { isWriting } from "../keys.ts";
 import { lookOf } from "../looks.ts";
 import { folderAddress, graphOf, versionAddress } from "../questions.ts";
 import { useAnswer, useGoing, useIsNarrow } from "../using.tsx";
@@ -61,8 +62,10 @@ export function usePanel(page: string, isTaken = false): Panel {
   };
 }
 
-const onEscape = ({ isOpen, close }: Panel) => ({ key }: KeyboardEvent): void => {
-  if (isOpen && key === "Escape") close();
+const onEscape = ({ isOpen, close }: Panel) => (event: KeyboardEvent): void => {
+  if (!isOpen || event.key !== "Escape" || isWriting(event.target as Element)) return;
+  event.preventDefault();
+  close();
 };
 
 export const PanelButton = ({ panel }: { panel: Panel }) => (

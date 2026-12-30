@@ -1,4 +1,5 @@
 import type { MovedPlace, Page, Role } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import type { MenuGroup, MenuItem } from "../../design/menu.tsx";
 import { ago, isAgent, mandateName, many, nameOf } from "../words.ts";
 
@@ -70,6 +71,21 @@ export function targetsFor(key: string, first: readonly { key: string; name: str
 
 /** The address that it gets there. A second page of one name gets a number. */
 export const addressIn = (to: string, key: string, turn: number): string => (to && `${to}/`) + key.slice(key.lastIndexOf("/") + 1) + (turn > 1 ? `-${turn}` : "");
+
+/** So many pages of one name in one place are enough. */
+const TRIES = 20;
+
+/** Puts a place below another one, with a number behind its name if that is taken. Gives where it is, and what the server said. */
+export async function putInto<Got>(key: string, to: string, put: (goal: string) => Promise<Got>): Promise<{ goal: string; got: Got }> {
+  for (let turn = 1; ; turn++) {
+    const goal = addressIn(to, key, turn);
+    try {
+      return { goal, got: await put(goal) };
+    } catch (why) {
+      if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
+    }
+  }
+}
 
 /** What a person hears after a move. Nothing breaks by it, but what agents may do with the pages can change, and then it
  * says so. */

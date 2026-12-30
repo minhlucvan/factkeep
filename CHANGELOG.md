@@ -7,15 +7,21 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 ### Added
 
 - **An agent of your own in the seat of admin can do more behind its wall,** if its plugin asks for it and you approve that: hand in the handbook of a new agent with its files, try a mandate before it hands one in, and move a page that nobody approved. The agent and the mandate wait for your yes. A server of 0.3.0 refuses a plugin that asks for this.
+- **A marketplace.** The agents and plugins that come with the program stand on one page, each with what it reads, writes and costs. An agent or a plugin of your own comes in from a folder. Nothing works before your yes. [DeepAgent](docs/deepagent.md#another-agent).
+- **The page of admin shows what it found,** with a button to look again now, and the time of its round each morning.
+- **Use the app without a mouse.** `?` shows the keys that work where you are. `J` and `K` go through a list, `Y` says yes, `Z` takes back, `G` and then a letter goes to a place, and `H` hands work to the team from any page. `.` does your last change again on the next page, and a macro does several. [The keys](docs/keys.md).
+- **Select whole parts of a page** with `X` or the handle beside them, to carry, delete or change them.
+- **Ask an agent for other words** for the parts that you selected. The answer stands below them, and the page changes only when you take it. [How it works](docs/keys.md#change-a-part-of-a-page).
+- **The search finds tasks** by their title.
+- `factkeep keys`, and `/keys` on a server, list for agents what one can do in the app with keys, and the address that does the same.
 
 ### Changed
 
 - **An agent can no longer move a page to where other mandates work,** because there more could count without your yes. It gets a 403 with the names of these mandates. People move pages as before.
 
-### Added
+### Fixed
 
-- **A marketplace.** The agents and plugins that come with the program stand on one page, each with what it reads, writes and costs. An agent or a plugin of your own comes in from a folder. Nothing works before your yes. [DeepAgent](docs/deepagent.md#another-agent).
-- **The page of admin shows what it found,** with a button to look again now, and the time of its round each morning.
+- Text that somebody else just changed on an open page got the look of a link for a moment.
 
 ## [0.3.0] - 2026-12-30
 

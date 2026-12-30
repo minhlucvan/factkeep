@@ -12,6 +12,8 @@ type Own = {
   isHere?: boolean;
   /** Only some people see it. */
   isClosed?: boolean;
+  /** What it works on now. */
+  works?: string | undefined;
   /** How far below the first ones it stands. */
   depth?: number;
   /** Whether the pages inside are shown. Left out if there are none. */
@@ -22,6 +24,8 @@ type Own = {
   more?: ReactNode;
   /** A right click, or the key for that, opens the same as the dots. */
   onMenu?: (event: MouseEvent<HTMLElement>) => void;
+  /** What it says to a program that reads the page, such as which command goes there. */
+  tells?: { "data-command": string } | undefined;
 };
 
 /** The room before a name that stands so far below the first ones. */
@@ -31,7 +35,7 @@ export const Deep = ({ depth }: { depth: number }) => Array.from({ length: depth
 export const DropLine = ({ isAfter }: { isAfter: boolean }) => <span className={isAfter ? "drop-line after" : "drop-line"} aria-hidden="true" />;
 
 /** One page in the list at the side. */
-export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isMovable = false, more, onMenu }: Own) {
+export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, works, depth = 0, inside, isMovable = false, more, onMenu, tells }: Own) {
   return (
     <div className={isHere ? "row on" : "row"} onContextMenu={onMenu}>
       <Deep depth={depth} />
@@ -42,13 +46,18 @@ export function Row({ look, name, href, onOpen, isHere = false, isClosed = false
       ) : (
         <span className="tw none" />
       )}
-      <a className="go" href={href} aria-current={isHere ? "page" : undefined} aria-keyshortcuts={isMovable ? "Alt+ArrowUp Alt+ArrowDown" : undefined} onClick={onOpen}>
+      <a className="go" {...tells} href={href} aria-current={isHere ? "page" : undefined} aria-keyshortcuts={isMovable ? "Alt+ArrowUp Alt+ArrowDown" : undefined} onClick={onOpen}>
         <Tile look={look} />
         <span title={name}>{name}</span>
         {isClosed && (
           <span className="lk">
             <Sign name="lock" />
             <i className="unseen">, only for some people</i>
+          </span>
+        )}
+        {works && (
+          <span className="works" title={works}>
+            <i className="unseen">, {works}</i>
           </span>
         )}
       </a>

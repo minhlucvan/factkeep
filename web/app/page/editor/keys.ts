@@ -2,7 +2,7 @@ import { baseKeymap, chainCommands, exitCode, toggleMark } from "@tiptap/pm/comm
 import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
-import { AllSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { AllSelection, Plugin, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { cellBelow, cellBeside, emptyCells, evenRows, fromTitle, holder, kindOf, lineBreak, move, placeOf, tick, turnInto, type Kind } from "./acts.ts";
 import { lineOf } from "./lines.ts";
@@ -96,40 +96,16 @@ export const KEYS: Record<string, Command> = {
   "Mod-y": redo,
 };
 
-/** Whether the next Tab leaves the text. Escape says so, and every other key takes it back. */
-const LEAVING = new PluginKey<boolean>("leaving");
-
-/** After Escape, Tab is the key of the browser again and goes on to what stands beside the text. */
-const leaving = new Plugin<boolean>({
-  key: LEAVING,
-  state: { init: () => false, apply: (tr, was) => (tr.getMeta(LEAVING) as boolean | undefined) ?? was },
+/** Escape ends the writing. `Tab` then goes on to what stands beside the text, because the browser knows where one was. */
+const leaving = new Plugin({
   props: {
     handleKeyDown(view, event) {
-      const leaves = LEAVING.getState(view.state) === true;
-      if (event.key === "Escape") {
-        view.dispatch(view.state.tr.setMeta(LEAVING, true));
-        return true;
-      }
-      if (!leaves || event.key === "Shift") return false;
-      if (event.key === "Tab") {
-        // Nobody else may take this key, and the browser still gets it.
-        event.stopImmediatePropagation();
-        return false;
-      }
-      view.dispatch(view.state.tr.setMeta(LEAVING, false));
-      return false;
-    },
-    handleDOMEvents: {
-      blur(view) {
-        if (LEAVING.getState(view.state)) view.dispatch(view.state.tr.setMeta(LEAVING, false));
-        return false;
-      },
+      if (event.key !== "Escape") return false;
+      view.dom.blur();
+      return true;
     },
   },
 });
-export const isLeaving = (state: Parameters<typeof kindOf>[0]): boolean => LEAVING.getState(state) === true;
-
-const unlessLeaving = (act: Command): Command => (state, dispatch, view) => !isLeaving(state) && act(state, dispatch, view);
 
 /** Signs become a part after the last one stands there. So one undo gives the signs back. */
 const signs = new Plugin({
@@ -180,6 +156,6 @@ export const plugins = (first: First, opensAll: () => boolean = () => false): Pl
   signs,
   even,
   guard,
-  keymap({ ...KEYS, Tab: unlessLeaving(KEYS["Tab"]!), "Shift-Tab": unlessLeaving(KEYS["Shift-Tab"]!) }),
+  keymap(KEYS),
   history(),
 ];

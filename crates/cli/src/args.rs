@@ -199,6 +199,9 @@ pub enum Command {
         /// The moment in the window
         event: HookEvent,
     },
+    /// List what the keys of the app do, who may use each, and the address of the server that does the same
+    #[command(after_help = "Example: factkeep keys --json")]
+    Keys,
     /// Show facts, with why any of them needs attention
     #[command(
         after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/pages/reports/may"

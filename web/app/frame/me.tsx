@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 
 import type { Role } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
@@ -7,10 +7,11 @@ import { Dialog } from "../../design/dialog.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { coloursNow, otherColours, setColours } from "../look.ts";
 import { useOpening, useSpace, useTelling } from "../using.tsx";
+import { says } from "../key-names.ts";
 import { nameOf, whyOf } from "../words.ts";
 
 /** Who one is, at the foot of the side list: the settings, light or dark, the keys, and the way out. */
-export function Me({ onKeys }: { onKeys: (back: RefObject<HTMLElement | null>) => void }) {
+export function Me({ onKeys }: { onKeys: () => void }) {
   const { me } = useSpace();
   const { settings } = useOpening();
   const [isAsking, setAsking] = useState(false);
@@ -22,7 +23,7 @@ export function Me({ onKeys }: { onKeys: (back: RefObject<HTMLElement | null>) =
       items: [
         { id: "settings", name: "Settings", sign: "settings", hint: "⌘,", isLeading: true },
         { id: "colours", name: "Light or dark", sign: "sun" },
-        { id: "keys", name: "Keys to know", sign: "text", hint: "?", isLeading: true },
+        { id: "keys", name: "Keys", sign: "keys", hint: "?" },
       ],
     },
     { items: [{ id: "out", name: "Sign out", sign: "out" }] },
@@ -49,11 +50,11 @@ export function Me({ onKeys }: { onKeys: (back: RefObject<HTMLElement | null>) =
         onChoose={(id) => {
           if (id === "settings") settings();
           else if (id === "colours") setColours(otherColours(coloursNow(), matchMedia("(prefers-color-scheme: dark)").matches));
-          else if (id === "keys") onKeys(button);
+          else if (id === "keys") onKeys();
           else signOut.first();
         }}
       />
-      <SignButton sign="settings" name="Settings" onClick={() => settings()} />
+      <SignButton sign="settings" name="Settings" {...says("settings")} onClick={() => settings()} />
       <SignOut back={button} isOpen={isAsking} onClose={() => setAsking(false)} onOut={signOut.now} />
     </div>
   );

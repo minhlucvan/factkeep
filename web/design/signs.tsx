@@ -27,6 +27,7 @@ const PAGES = {
   gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   calendar: "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4",
   clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
+  keys: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8",
   ask: "M5 5h14v11h-8l-4 4v-4H5zM10 9a2 2 0 113 1.5l-1 1M12 13.5h.01",
   find: "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4",
   start: "M7 5l11 7l-11 7z",

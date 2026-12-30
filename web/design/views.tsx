@@ -36,7 +36,7 @@ export function Board({ name, columns }: { name: string; columns: readonly Board
           <h3>
             <Label tone={column.tone}>{column.name}</Label> {column.count !== undefined && <span className="soft">{column.count.toLocaleString("en-GB")}</span>}
           </h3>
-          <ul>
+          <ul data-list="">
             {column.cards.map((card) => (
               <li key={card.id} className="card">
                 <b>

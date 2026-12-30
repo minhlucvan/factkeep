@@ -10,12 +10,13 @@ import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
 import { Waiting } from "../frame/index.tsx";
+import { keys } from "../keys.ts";
 import { usePlace } from "../place.ts";
 import { belowOf, calledOf, folderAddress, rowsOf, stepsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, whyOf } from "../words.ts";
-import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, withRare, type Rows } from "./asked.ts";
+import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, said, sorted, viewsOf, whereIs, withLayout, withRare, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "../linked.ts";
 import { useWorkIn, WorkContext } from "./work-in.ts";
@@ -199,7 +200,7 @@ function PagesBelow({ place, title, query, inText }: BelowOwn) {
     const mine: Change = { id: idOf(row), field: column.name, now: next, version: Infinity };
     setChanges((all) => [...all, mine]);
     try {
-      const { version } = await space.act<PageAt>("/v1/do/page.set", { ...naming(row), in: place, name: column.name, was, now: next }, touched);
+      const { version } = await keys.changed({ is: "set", name: column.name, called: calledIn(column), held: next, words: said(next, column.kind) }, space.act<PageAt>("/v1/do/page.set", { ...naming(row), in: place, name: column.name, was, now: next }, touched));
       setChanges((all) => all.map((one) => (one === mine ? { ...mine, version } : one)));
     } catch (error) {
       setChanges((all) => all.filter((one) => one !== mine));

@@ -27,6 +27,7 @@ Commands. A key is like team/spend. team/ is all below:
   serve    Facts over MCP
   review   --by NAME: in a browser
   server   Team server
+  keys     Of the web app
   edge     Copy a server to Git
   folder   Keep notes in step
   space    Kinds as files

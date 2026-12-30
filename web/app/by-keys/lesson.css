@@ -1,0 +1,16 @@
+.lesson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-block: 18px 30px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sel);
+}
+.lesson p {
+  margin: 0;
+}
+.lesson .button {
+  margin-inline-start: auto;
+}

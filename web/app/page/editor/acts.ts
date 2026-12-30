@@ -1,6 +1,7 @@
 import { Fragment, NodeRange, type Node as Part, type NodeType, type ResolvedPos, type Schema } from "@tiptap/pm/model";
 import { liftListItem, wrapInList } from "@tiptap/pm/schema-list";
 import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
+import { StepMap } from "@tiptap/pm/transform";
 import { lift, wrapIn } from "@tiptap/pm/commands";
 
 import type { SignName } from "../../../design/signs.tsx";
@@ -339,7 +340,9 @@ export const chooseOnly =
   (number: number): Command =>
   (state, dispatch) => {
     const { $from, $to } = state.selection;
-    const isInside = $from.depth > 0 && $to.depth > 0 && $from.index(0) === number && $to.index(0) === number;
+    // Of whole parts that are selected, the act is for all.
+    const isWhole = !$from.depth && !$to.depth && !(state.selection instanceof NodeSelection) && $from.index(0) <= number && $to.index(0) > number;
+    const isInside = isWhole || ($from.depth > 0 && $to.depth > 0 && $from.index(0) === number && $to.index(0) === number);
     return !isInside && choose(number)(state, dispatch);
   };
 
@@ -350,19 +353,21 @@ export function placeOf(doc: Part, number: number): number {
   return place;
 }
 
-/** Puts a part before another one, or last. This is what dragging does. */
+/** Puts the parts from this number to before `end` before another one, or last. This is what dragging does. */
 export const carry =
-  (from: number, to: number): Command =>
+  (from: number, to: number, end = from + 1): Command =>
   (state, dispatch) => {
     const { doc, tr } = state;
-    const part = doc.maybeChild(from);
     const first = unseenIn(doc);
-    if (!part || from < first || to < first || to > doc.childCount || to === from || to === from + 1) return false;
-    const at = placeOf(doc, from);
-    tr.delete(at, at + part.nodeSize);
+    if (from < first || end > doc.childCount || to < first || to > doc.childCount || (to >= from && to <= end)) return false;
+    const [at, until] = [placeOf(doc, from), placeOf(doc, end)];
+    const parts = doc.slice(at, until).content;
+    tr.delete(at, until);
     const place = tr.mapping.map(placeOf(doc, to));
-    tr.insert(place, part);
-    dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(Math.min(place + 1, tr.doc.content.size)))).scrollIntoView());
+    tr.insert(place, parts);
+    const isWhole = !state.selection.$from.depth && state.selection.from === at && state.selection.to === until;
+    tr.setSelection(isWhole ? state.selection.map(tr.doc, StepMap.offset(place - at)) : Selection.near(tr.doc.resolve(Math.min(place + 1, tr.doc.content.size))));
+    dispatch?.(tr.scrollIntoView());
     return true;
   };
 
@@ -391,7 +396,9 @@ export const move =
     else tr.delete(own.to, own.to + other.nodeSize).insert(own.from, other);
     const step = by < 0 ? -other.nodeSize : other.nodeSize;
     const { from, to } = state.selection;
-    tr.setSelection(TextSelection.between(tr.doc.resolve(from + step), tr.doc.resolve(to + step)));
+    const [$from, $to] = [tr.doc.resolve(from + step), tr.doc.resolve(to + step)];
+    // Whole parts that are selected begin and end between parts, and stay so.
+    tr.setSelection($from.depth || $to.depth || state.selection instanceof NodeSelection ? TextSelection.between($from, $to) : state.selection.map(tr.doc, StepMap.offset(step)));
     dispatch?.(tr.scrollIntoView());
     return true;
   };

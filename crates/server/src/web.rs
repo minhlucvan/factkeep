@@ -24,8 +24,8 @@ use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
 use crate::{
-    Server, app, asking, body, collection, comparing, editor, favourites, holds, join, listing, login, start,
-    texts, trash,
+    Server, app, app_keys, asking, body, collection, comparing, editor, favourites, holds, join, listing,
+    login, start, texts, trash,
 };
 
 /// The addresses that the app draws, out of `web/`. One that ends with `/` is all that is below it. The app reads this list
@@ -76,6 +76,10 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
     let (request, sent) = request.into_parts();
     let reads = matches!(request.method, Method::GET | Method::HEAD);
     let path = request.uri.path().to_owned();
+    // It is the same for everyone, as the text that says how to begin.
+    if reads && path == "/keys" {
+        return keys_of_app(&request.headers);
+    }
     let space = request.extensions.get::<Named>().map(|named| place(&named.0)).unwrap_or_default();
     // A script that asks for data must hear that the key has ended. Only a page can ask for a new one.
     let is_data = path.starts_with("/api/") || path.starts_with("/frame/");
@@ -136,6 +140,19 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
         let by = if is_built { "Accept-Encoding" } else { "Accept" };
         response.headers_mut().insert(VARY, HeaderValue::from_static(by));
     }
+    response
+}
+
+/// What the keys of the app do, as data for whoever asks for that and else as a text.
+fn keys_of_app(headers: &HeaderMap) -> Response {
+    let mut response = if takes(headers, &ACCEPT, "application/json") {
+        app_keys::all().map(|commands| axum::Json(json!({"commands": commands})).into_response())
+    } else {
+        let media = if takes(headers, &ACCEPT, "text/html") { PLAIN } else { MARKDOWN };
+        app_keys::text().map(|text| as_words(text, media))
+    }
+    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    response.headers_mut().insert(VARY, HeaderValue::from_static("Accept"));
     response
 }
 

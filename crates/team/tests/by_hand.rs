@@ -489,6 +489,7 @@ fn a_task_for_today<S: Store>(world: World<S>) {
 }
 
 /// Scenario: tasks-for-people: A task on a closed page
+/// Scenario: keyboard: A task on a closed page
 fn a_task_on_a_closed_page<S: Store>(world: World<S>) {
     let world = with_walls(world);
     let on = |page: &str| NewTask { page: Some(key(page)), ..new("page") };
@@ -503,6 +504,9 @@ fn a_task_on_a_closed_page<S: Store>(world: World<S>) {
     assert!(board.scopes.is_empty(), "{:?}", board.scopes);
     assert_eq!(keys(&world, &mai(), &BoardAsk::default()), open);
     assert_eq!(keys(&world, &ana(), &BoardAsk::default()).len(), 5);
+    // A search is the same.
+    let named = |who: &Who| block_on(world.team.tasks_named(who, |_| true, 10)).unwrap().len();
+    assert_eq!((named(&mai()), named(&ana())), (1, 5), "a search does not tell of them either");
     for task in &hidden {
         assert!(matches!(block_on(world.team.task(&mai(), task)), Err(Error::NotFound(_))));
         for tried in [

@@ -248,7 +248,7 @@ fn a_handbook_is_the_text_of_its_page() {
 
 /// Scenario: web-pages: An agent is let go by mistake
 /// Scenario: web-pages: An undo keeps good results
-/// A trial, its end, letting go and taking back. All of it counts at once, and has "Undo". The keyboard is never lost.
+/// A trial, its end, letting go and taking back. All of it counts at once, and has "Take back". The keyboard is never lost.
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
@@ -312,7 +312,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     assert_eq!(stands(&tab), json!("team"));
     tab.until(&format!("{TOAST}?.startsWith('writer is in the team.')"));
 
-    // Letting it go counts at once, and "Undo" takes it back. Until then it reads nothing here.
+    // Letting it go counts at once, and "Take back" takes it back. Until then it reads nothing here.
     let reads = |tab: &Tab| {
         let server = tab.door.server();
         server.as_ref().unwrap().post(&writer, "/v1/team/agents", &json!({}))

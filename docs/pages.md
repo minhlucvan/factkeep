@@ -25,6 +25,8 @@ Click into the text and type. It is saved while you type. Others can write in th
 | `@` and a name, or `[[Name]]` | A link to a page |
 | Choose some words | A bar to make them bold, make a link of them, or [comment](comments.md) on them |
 
+To move, delete or change a whole part, press the handle beside it, or [`X`](keys.md#change-a-part-of-a-page).
+
 **A page can show other things.** Press "Add to this page" below the text, or type `/`:
 
 - **Tasks:** those of this page and of all pages in it.
@@ -62,7 +64,7 @@ What the app leaves out it names, such as "Not shown here: 1 chart".
 
 The three dots beside a page in the side list open its menu, and so does a right click. There you add it to your favourites, open it in a tab or beside the page that you read, rename it, move it, duplicate it, copy its link, or move it to the [trash](history.md).
 
-- **Move to** takes all pages inside along, and links to them go on working. "Undo" brings them back.
+- **Move to** takes all pages inside along, and links to them go on working. "Take back" brings them back.
 - **The order in the side list** is the same for everybody. Pull a page up or down, or press Alt and an arrow key on it.
 - **The look:** the three dots on the page itself have the font, the width and "Lock the page", so that nobody changes it by accident. "Add a cover" stands above the title.
 - **The panel** opens with the button at the top right. It shows the headings, the comments, what the page links to and rests on, and its history.

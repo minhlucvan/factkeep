@@ -37,7 +37,12 @@ export type Told = {
 };
 
 /** Where the text is shown. */
-export type Screen = { readonly state: EditorState; dispatch: (tr: Transaction) => void; readonly composing: boolean };
+export type Screen = {
+  readonly state: EditorState;
+  dispatch: (tr: Transaction) => void;
+  /** Something is not finished: a letter that is put together, or parts that are carried. `settled` says when it is. */
+  readonly composing: boolean;
+};
 
 /** So long after the last key it saves. */
 const PAUSE = 1_000;

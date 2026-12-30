@@ -6,6 +6,7 @@ use factkeep_app::{
 };
 use factkeep_contract::{Artifact, Body};
 use factkeep_review::App;
+use factkeep_server::app_keys;
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -107,6 +108,12 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         }
         return Ok((said, None));
     }
+    if matches!(cli.command, Command::Keys) {
+        let unread = |problem: serde_json::Error| Error::Invalid(problem.to_string());
+        let text = app_keys::text().map_err(unread)?;
+        let commands = app_keys::all().map_err(unread)?;
+        return Ok((Said::new(text, json!({"commands": commands})), None));
+    }
     if let Command::Start { order } = &cli.command {
         return Ok((
             start(order.as_ref().unwrap_or(&Order::Begin), &Desktop { here, typed, author, clock })?,
@@ -201,6 +208,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
     Ok(match command {
         Command::Init { .. }
         | Command::Hook { .. }
+        | Command::Keys
         | Command::Login { .. }
         | Command::Start { .. }
         | Command::Edge(_)

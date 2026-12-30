@@ -1,6 +1,7 @@
 import { Watchers } from "./watchers.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { keepMacros } from "./kept.ts";
 import type { Tab } from "./news.ts";
 import type { Me, NewsEvent } from "./shapes.ts";
 import { Space } from "./space.ts";
@@ -229,6 +230,60 @@ test("whoever is taken out of the space sees nothing of it", async () => {
   await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
   expect(space.access.state).toMatchObject({ is: "left", why: "no longer in" });
   expect(list().answer).toBeUndefined();
+});
+
+/** A browser that keeps what it is given. */
+function browser(): Map<string, string> {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => kept.get(name) ?? null,
+    setItem: (name: string, value: string) => void kept.set(name, value),
+    removeItem: (name: string) => void kept.delete(name),
+    key: (at: number) => [...kept.keys()][at] ?? null,
+    get length() { return kept.size; },
+  });
+  return kept;
+}
+const MACRO = [{ lines: [{ does: "down" }] }];
+
+// Scenario: keyboard: A computer that several people use
+test("no macro is left when a person signs out, or when the server refuses their login", async () => {
+  const kept = browser();
+  for (const how of ["signs out", "refused"]) {
+    const { now, space } = tab();
+    keepMacros("tea people/ana", MACRO);
+    keepMacros("milk people/ana", MACRO);
+    kept.set("factkeep-look", "dark");
+    if (how === "signs out") space.access.leave("signed out");
+    else {
+      now.who = null;
+      await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+      expect(space.access.state).toEqual({ is: "covered" });
+    }
+    expect([...kept.keys()], how).toEqual(["factkeep-look"]);
+  }
+  vi.unstubAllGlobals();
+});
+
+test("who is taken out of one space loses the macros of that one only", async () => {
+  const kept = browser();
+  const { now, space } = tab();
+  keepMacros("tea people/ana", MACRO);
+  keepMacros("milk people/ana", MACRO);
+  now.left = true;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+  expect([...kept.keys()]).toEqual(["factkeep-macros milk people/ana"]);
+  vi.unstubAllGlobals();
+});
+
+test("macros of whoever used this space here before are gone when somebody else opens it", () => {
+  const kept = browser();
+  keepMacros("tea people/ben", MACRO);
+  keepMacros("tea people/ana", MACRO);
+  keepMacros("milk people/ben", MACRO);
+  tab();
+  expect([...kept.keys()]).toEqual(["factkeep-macros tea people/ana", "factkeep-macros milk people/ben"]);
+  vi.unstubAllGlobals();
 });
 
 test("what is saved piece by piece counts while it is not saved, and is forgotten with the space", async () => {

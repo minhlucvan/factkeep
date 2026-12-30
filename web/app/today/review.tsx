@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { AgentAsks, Alike, BriefShown, DecidedPage, Mentioned, Page as PageShown, Reviewed, TaskLine, TaskStory, WaitingOne } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, BriefShown, DecidedPage, Mentioned, Page as PageShown, PageAt, Reviewed, TaskLine, TaskStory, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
@@ -8,6 +8,8 @@ import { Sign, type SignName } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
+import { holding } from "../holding.ts";
+import { says as keysOf } from "../key-names.ts";
 import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
 import { ALIKE, minutesAhead, oneWaiting, pageOf, reviewOf, taskOf, TODAY, touchedBy } from "../questions.ts";
@@ -20,12 +22,13 @@ import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from ".
 import { calledAs, daysAgo, missesIn, parents, whyOf, wholeTime } from "../words.ts";
 import { besideWork, allIsNew, countOf, DID, fromElse, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
+import { Decided, type Decision, type Done, type Undo } from "./decided.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
 const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", restored: "back", said: "check", closed: "check", later: "clock" };
-type Undo = { page: string; thread: string } | { gone: string; saw: number } | { key: string; decision: number } | { key: string; version: number };
-type Done = { choice: Choice; words?: string; undo?: readonly Undo[] };
+const SAID: Partial<Record<Choice, string>> = { yes: "Yes to", no: "No to", back: "Sent back:", later: "Later:" };
+const toldOf = ({ choice, isOnItsWay }: Done): string => (isOnItsWay ? "On its way" : DID[choice]);
 
 /** Goes through all that waits, one after the other. What was there at the beginning stays in the list, with what was said
  * to it, and what comes in the meantime joins it. */
@@ -33,65 +36,116 @@ export function Review({ things, total, start, canWait }: { things: readonly One
   const space = useSpace();
   const { say, tell } = useTelling();
   const [at, setAt] = useState(start);
-  const [done, setDone] = useState<ReadonlyMap<string, Done>>(new Map());
+  const [, draw] = useReducer((turn: number) => turn + 1, 0);
   const [known, setKnown] = useState(things);
   /** While several of one kind get their answers one by one, the rest of them is no news. */
-  const [sending, setSending] = useState<string>();
+  const [sending, setSending] = useState<readonly string[]>([]);
   /** What was taken back waits again, also before Today knows it. */
   const [taken, setTaken] = useState<readonly string[]>([]);
-  const news = sending === undefined ? things.filter(({ id }) => !known.some((one) => one.id === id)) : [];
+  const news = !sending.length ? things.filter(({ id }) => !known.some((one) => one.id === id)) : [];
   if (news.length) setKnown([...known, ...news]);
+  const sends = (id: string, isOn: boolean) => setSending((now) => (isOn ? [...now, id] : now.filter((one) => one !== id)));
+  const about = {
+    changed: draw,
+    left: (id: string, choice: Choice) => {
+      setTaken((now) => now.filter((one) => one !== id));
+      goOn(id, new Map(chosen).set(id, choice));
+    },
+    done: (id: string, what: Done, name: string) => {
+      const undo = what.undo && { undo: () => void takeBack(id), isOwnUndo: true };
+      // Whoever pressed heard already what they said. That it is approved stands in the list, as soon as it is so.
+      if (told.current.delete(id)) return;
+      say({ says: `${name}: ${DID[what.choice].toLowerCase()}.`, ...undo });
+    },
+    back: (id: string) => setAt(id),
+    // Whoever reads the next one goes on with it, and finds this one in the list.
+    refused: (id: string, name: string, why: unknown) => {
+      setAt((now) => (now === END ? id : now));
+      tell(`${name} still waits. ${whyOf(why)}`);
+    },
+    takeBack: async (id: string, undo: readonly Undo[]) => {
+      for (const one of undo) {
+        if ("thread" in one) await space.act("/v1/do/thread.open_again", { thread: one.thread }, [TODAY, threadsOf(one.page), threadsOf(one.page, true)]);
+        else if ("gone" in one) await space.act("/v1/do/page.restore", { key: one.gone, saw: one.saw }, [...touchedBy(one.gone), TODAY]);
+        else await space.act("decision" in one ? "/v1/do/page.take_back" : LATER, one, [TODAY, ALIKE, oneWaiting(one.key)]);
+      }
+      // A page that comes out of the trash again asks nothing any more.
+      if (undo.some((one) => "gone" in one)) {
+        say({ says: "The page is back." });
+        if (at === id) goOn(id, chosen);
+        return;
+      }
+      setTaken((now) => [...now, id]);
+      setAt(id);
+    },
+  };
+  // What was decided goes on while this draws again and again, and it asks the last drawing.
+  const told = useRef(new Set<string>());
+  const last = useRef(about);
+  useEffect(() => {
+    last.current = about;
+  });
+  const [decided] = useState(
+    () =>
+      new Decided(holding, {
+        changed: () => last.current.changed(),
+        left: (...given) => last.current.left(...given),
+        done: (...given) => last.current.done(...given),
+        back: (...given) => last.current.back(...given),
+        refused: (...given) => last.current.refused(...given),
+        takeBack: (...given) => last.current.takeBack(...given),
+      }),
+  );
+  // Whoever goes to another page meant what they decided.
+  useEffect(() => () => holding.settle(), []);
+  const done = decided.all;
   const all = known.filter(({ id }) => id === at || done.has(id) || taken.includes(id) || things.some((one) => one.id === id));
   const ids = all.map(({ id }) => id);
   const chosen = new Map([...done].map(([id, { choice }]) => [id, choice]));
   const thing = all.find(({ id }) => id === at);
   const place = ids.indexOf(at);
   /** Whether somebody else has decided it in the meantime. */
-  const isGone = thing !== undefined && sending !== at && !done.has(at) && !taken.includes(at) && !things.some(({ id }) => id === at);
-
+  const isGone = thing !== undefined && !sending.includes(at) && !done.has(at) && !taken.includes(at) && !things.some(({ id }) => id === at);
   const goOn = (from: string, now: ReadonlyMap<string, Choice>) => setAt(nextOf(ids, from, now) ?? END);
-  const settled = (id: string, what: Done, name: string) => {
-    setSending(undefined);
-    setDone((before) => new Map(before).set(id, what));
-    goOn(id, new Map(chosen).set(id, what.choice));
-    say({ says: `${name}: ${DID[what.choice].toLowerCase()}.`, ...(what.undo && { undo: () => void takeBack(id, what) }) });
-  };
-  const takeBack = async (id: string, { undo }: Done) => {
-    if (!undo) return;
-    // A page that comes out of the trash again asks nothing any more.
-    const isOver = undo.some((one) => "gone" in one);
-    try {
-      for (const one of undo) {
-        if ("thread" in one) await space.act("/v1/do/thread.open_again", { thread: one.thread }, [TODAY, threadsOf(one.page), threadsOf(one.page, true)]);
-        else if ("gone" in one) await space.act("/v1/do/page.restore", { key: one.gone, saw: one.saw }, [...touchedBy(one.gone), TODAY]);
-        else await space.act("decision" in one ? "/v1/do/page.take_back" : LATER, one, [TODAY, ALIKE, oneWaiting(one.key)]);
-      }
-      setDone((before) => new Map([...before].filter(([one]) => one !== id)));
-      if (isOver) {
-        say({ says: "The page is back." });
-        if (at === id) goOn(id, chosen);
-        return;
-      }
-      setTaken([...taken, id]);
-      setAt(id);
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
+  const takeBack = (id: string) => decided.takeBack(id).catch((error: unknown) => tell(whyOf(error)));
+  useCommands(decided.canTakeBack ? { undo: () => void decided.takeBackLast().catch((error: unknown) => tell(whyOf(error))) } : {});
   const move = (by: number) => setAt(ids[(place + by + ids.length) % ids.length] ?? END);
+  const decide = (id: string, name: string, what: Decision) => {
+    decided.decide(id, name, what);
+    told.current.add(id);
+    say({ says: `${SAID[what.choice] ?? "Done with"} ${name}`, undo: () => void decided.takeBackLast().catch((error: unknown) => tell(whyOf(error))), isOwnUndo: true });
+  };
+  const list = useRef<HTMLUListElement>(null);
+  /** The arrows go through what waits from wherever one is, and at an end they stay. */
+  const step = (by: 1 | -1) => () => {
+    if (document.activeElement?.closest("#side, #beside")) return false;
+    const next = ids[place + by];
+    if (next === undefined) return false;
+    setAt(next);
+    return undefined;
+  };
+  useCommands({ down: step(1), up: step(-1) });
+  // Whoever goes through the list stays in it.
+  useEffect(() => {
+    if (list.current?.contains(document.activeElement)) list.current.querySelector<HTMLElement>("[aria-current]")?.focus();
+  }, [at]);
   const now = done.get(at);
   return (
     <Page look={LOOKS.today} title="What waits for you" short="What waits" way={[{ name: "Today", to: "/today" }]} isBare>
       <div className="review">
         <nav aria-label="What waits">
-          <ul>
+          <ul ref={list} data-list="">
             {all.map((one) => (
-              <SideRow key={one.id} thing={one} done={done.get(one.id)} isHere={one.id === at} onOpen={() => setAt(one.id)} />
+              <SideRow key={one.id} thing={one} done={done.get(one.id)} isHere={one.id === at} onOpen={() => {
+                // Whoever opens one goes to it, and whoever moves stays in the list.
+                (document.activeElement as HTMLElement | null)?.blur();
+                setAt(one.id);
+              }} />
             ))}
           </ul>
         </nav>
         {thing ? (
-          <section className="review-main" key={at} aria-label={`${place + 1} of ${ids.length}`}>
+          <section className="review-main" data-open="" key={at} aria-label={`${place + 1} of ${ids.length}`}>
             <div className="review-bar">
               <span className="soft">{`${place + 1} of ${ids.length}`}</span>
               <SignButton sign="back" name="The one before" onClick={() => move(-1)} />
@@ -102,9 +156,14 @@ export function Review({ things, total, start, canWait }: { things: readonly One
               canWait={canWait}
               done={now}
               isGone={isGone}
-              onDone={(what, name) => settled(at, what, name)}
-              onSending={(isOn) => setSending(isOn ? at : undefined)}
-              onBack={() => now && void takeBack(at, now)}
+              onDecide={(what, name) => decide(at, name, what)}
+              onDone={(what, name) => {
+                sends(at, false);
+                about.left(at, what.choice);
+                decided.settled(at, name, what);
+              }}
+              onSending={(isOn) => sends(at, isOn)}
+              onBack={() => void takeBack(at)}
               onNext={() => goOn(at, chosen)}
               next={nextOf(ids, at, chosen)}
             />
@@ -127,14 +186,14 @@ function SideRow({ thing, done, isHere, onOpen }: { thing: OneThing; done: Done 
           <b>
             <bdi>{name}</bdi>
           </b>
-          <small>{done ? DID[done.choice] : says}</small>
+          <small>{done ? toldOf(done) : says}</small>
         </span>
       </button>
     </li>
   );
 }
 
-type Own = { thing: OneThing; canWait: boolean; done: Done | undefined; isGone: boolean; next: string | undefined; onDone: (what: Done, name: string) => void; onSending: (isOn: boolean) => void; onBack: () => void; onNext: () => void };
+type Own = { thing: OneThing; canWait: boolean; done: Done | undefined; isGone: boolean; next: string | undefined; onDone: (what: Done, name: string) => void; onDecide: (what: Decision, name: string) => void; onSending: (isOn: boolean) => void; onBack: () => void; onNext: () => void };
 
 /** One of them: what it is, who made it and when, what changes, why, what it touches, and the answers. */
 function One(own: Own) {
@@ -146,7 +205,9 @@ function One(own: Own) {
   const whole = row.to === undefined ? undefined : link(row.to);
   const title = useRef<HTMLHeadingElement>(null);
   // The keyboard goes with whoever goes on, and a screen reader says the name of the next one.
-  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    if (!document.activeElement?.closest("[data-list]")) title.current?.focus({ preventScroll: true });
+  }, []);
   const head = (
     <>
       <div className="review-title">
@@ -188,16 +249,16 @@ function One(own: Own) {
           {head}
           <p className="review-said" role="status">
             <Sign name={done ? SIGNS[done.choice] : "check"} />
-            <b>{done ? DID[done.choice] : "This waits no more"}</b>
+            <b>{done ? toldOf(done) : "This waits no more"}</b>
             {done?.words && <bdi>“{done.words}”</bdi>}
-            {done?.undo && (
+            {(done?.undo || done?.isOnItsWay) && (
               <button type="button" className="as-link" onClick={onBack}>
-                Undo
+                Take back
               </button>
             )}
           </p>
         </div>
-        <Answers does={{ undo: done?.undo ? onBack : undefined }}>
+        <Answers>
           <Button kind="main" onClick={onNext}>
             {next === undefined ? "Finish" : "Next one"}
           </Button>
@@ -230,41 +291,58 @@ function One(own: Own) {
 }
 const isOnItsPage = (thing: OneThing): boolean => thing.is === "mine" || (thing.is === "yes" && isElsewhere(thing.one));
 
-/** The answers stand below the text, and the letters on them do the same. Whoever writes only writes. */
+/** The answers stand below the text, and letters do the same. Whoever writes only writes. A click on the one before may have
+ * been a double one, and its second half belongs to no button that came in its place. */
 function Answers({ does = {}, children }: { does?: Parameters<typeof useCommands>[0]; children: ReactNode }) {
   useCommands(does);
-  return <div className="review-answers">{children}</div>;
+  const stop = (event: MouseEvent) => {
+    if (!holding.isTooSoon(event.nativeEvent)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <div className="review-answers" onClickCapture={stop}>
+      {children}
+    </div>
+  );
 }
 
 const LATER = "/v1/do/today.later";
+/** One after the other, so that none of them comes in the way of another. When the page closes nobody waits for an answer, so
+ * all of them go at once. */
+async function each<One, Got>(all: readonly One[], isLeaving: boolean, send: (one: One) => Promise<Got>): Promise<Got[]> {
+  if (isLeaving) return Promise.all(all.map(send));
+  const got = [];
+  for (const one of all) got.push(await send(one));
+  return got;
+}
 /** Puts it aside until a day, for this person alone. Before a server can keep that, the button is not there. */
-function PutAside({ thing, canWait, name, onDone }: Pick<Own, "thing" | "canWait" | "onDone"> & { name: string }) {
+function PutAside({ thing, canWait, name, onDecide }: Pick<Own, "thing" | "canWait" | "onDecide"> & { name: string }) {
   const space = useSpace();
-  const { tell } = useTelling();
   const [isOpen, setOpen] = useState(false);
-  useCommands({ later: canWait && thing.is !== "mine" ? () => setOpen(true) : undefined });
+  useCommands(canWait && thing.is !== "mine" ? { later: () => setOpen(true) } : {});
   if (!canWait || thing.is === "mine") return null;
-  const all = thing.is === "ask" ? [thing.one] : yesesOf(thing);
-  const put = async (until: string) => {
-    try {
-      const undo = [];
-      for (const { key, version } of all) undo.push((await space.act<{ undo: { key: string; version: number } }>(LATER, { key, version, until, offset: minutesAhead(new Date()) }, [TODAY, ALIKE])).undo);
-      onDone({ choice: "later", undo }, name);
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
+  const all: readonly PageAt[] = thing.is === "ask" ? [thing.one] : yesesOf(thing);
+  const put = (until: string) =>
+    onDecide(
+      {
+        choice: "later",
+        send: (isLeaving) =>
+          each(all, isLeaving, async ({ key, version }) => (await space.act<{ undo: { key: string; version: number } }>(LATER, { key, version, until, offset: minutesAhead(new Date()) }, [TODAY, ALIKE], isLeaving)).undo),
+      },
+      name,
+    );
   const items = laterDays(new Date()).map(({ name, until }): MenuItem => ({ id: until, name, sign: "clock" }));
   return (
     <Menu
       isOpen={isOpen}
       onOpen={setOpen}
       groups={[{ name: "Bring it back", items }]}
-      onChoose={(until) => void put(until)}
+      onChoose={put}
       trigger={
-        <button type="button" className="button line later">
+        <button type="button" className="button line later" {...keysOf("later")}>
           <Sign name="clock" />
-          Later <kbd>L</kbd>
+          Later
         </button>
       }
     />
@@ -437,16 +515,15 @@ function Suggested({ one, head, says }: { one: BriefShown; head: ReactNode; says
 /** Small changes of one kind, all in sight and each with a tick of its own. Each gets a yes for the version and the change
  * that stand here, so one that changed meanwhile is refused and the others go on. */
 function Together(own: WithHead & { group: Alike; who: string }) {
-  const { thing, group, head, name, who, onDone, onSending } = own;
+  const { thing, group, head, name, who, onDecide, onSending } = own;
   const space = useSpace();
   const { link } = useGoing();
   const { tell } = useTelling();
   const [off, setOff] = useState<readonly string[]>([]);
   const [isBack, setBack] = useState(false);
   const [words, type] = useWords(thing.id, "note");
-  const [isSending, setSending] = useState(false);
   const chosen = group.of.filter(({ key }) => !off.includes(key));
-  const canSay = chosen.length > 0 && !isSending;
+  const canSay = chosen.length > 0;
   /** Those of which all that a yes covers stands here. */
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
   /** What moved below some of them, as it stands here. */
@@ -454,32 +531,30 @@ function Together(own: WithHead & { group: Alike; who: string }) {
   /** For each version its files of which nothing can be shown. */
   const [hidden, setHidden] = useState<Hidden>(new Map());
   const mayYes = canSay && chosen.every(({ key, version }) => read.has(`${key}@${version}`));
-  const decide = async (act: "approve" | "refuse") => {
+  const decide = (act: "approve" | "refuse") => {
     if (!canSay || (act === "approve" && !mayYes)) return;
     if (act === "refuse" && !words.trim()) return tell(`Say what ${who} should do differently.`);
-    setSending(true);
-    onSending(true);
-    const undo: Undo[] = [];
-    const failed: { title: string; why: unknown }[] = [];
-    let said = 0;
-    for (const { key, version, shown, title } of chosen) {
-      try {
-        const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key, saw: version, act, ...(act === "refuse" ? { text: words } : below[key] && { moved: below[key] }), ...(shown && { shown }) }, [TODAY, ALIKE]);
-        said++;
-        if (decision) undo.push({ key, decision: decision.version });
-      } catch (why) {
-        failed.push({ title, why });
-      }
-    }
-    if (said) {
-      type("");
-      onDone({ choice: act === "approve" ? "yes" : "back", ...(act === "refuse" && { words }), ...(undo.length && { undo }) }, name);
-    } else {
-      setSending(false);
+    const send = async (isLeaving: boolean) => {
+      onSending(true);
+      const undo: Undo[] = [];
+      const failed: { title: string; why: unknown }[] = [];
+      await each(chosen, isLeaving, async ({ key, version, shown, title }) => {
+        try {
+          const { decision } = await space.act<DecidedPage>("/v1/do/page.decide", { key, saw: version, act, ...(act === "refuse" ? { text: words } : below[key] && { moved: below[key] }), ...(shown && { shown }) }, [TODAY, ALIKE], isLeaving);
+          if (decision) undo.push({ key, decision: decision.version });
+        } catch (why) {
+          failed.push({ title, why });
+        }
+      });
       onSending(false);
-    }
-    const [first] = failed;
-    if (first) tell(`This did not work for ${new Intl.ListFormat("en-GB").format(failed.map(({ title }) => title))}. ${whyOf(first.why)}`);
+      const [first] = failed;
+      const told = first && `This did not work for ${new Intl.ListFormat("en-GB").format(failed.map(({ title }) => title))}. ${whyOf(first.why)}`;
+      if (failed.length === chosen.length) throw new Error(told);
+      if (told) tell(told);
+      type("");
+      return undo;
+    };
+    onDecide({ choice: act === "approve" ? "yes" : "back", ...(act === "refuse" && { words }), send }, name);
   };
   const reasons = [...new Set(group.of.flatMap(({ reason, why }) => reason || why || []))];
   const from = [...new Map(group.of.flatMap(({ from = [] }) => from).map((one) => [one.key, one])).values()];
@@ -494,7 +569,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
             const isOn = !off.includes(key);
             return (
               <li key={key} className={isOn ? undefined : "off"}>
-                <input type="checkbox" aria-label={title} checked={isOn} disabled={isSending} onChange={() => setOff(isOn ? [...off, key] : off.filter((one) => one !== key))} />
+                <input type="checkbox" aria-label={title} checked={isOn} onChange={() => setOff(isOn ? [...off, key] : off.filter((one) => one !== key))} />
                 <a href={href} onClick={onOpen}>
                   <bdi>{title}</bdi>
                 </a>
@@ -542,19 +617,19 @@ function Together(own: WithHead & { group: Alike; who: string }) {
       </div>
       {isBack ? (
         <Answers>
-          <Note label="What should be different" hint={`What should ${who} do differently?`} words={words} type={type} onSend={() => void decide("refuse")} isFirst />
-          <Button kind="main" disabled={!canSay} onClick={() => void decide("refuse")}>
+          <Note label="What should be different" hint={`What should ${who} do differently?`} words={words} type={type} onSend={() => decide("refuse")} onStop={() => setBack(false)} isFirst />
+          <Button kind="main" disabled={!canSay} onClick={() => decide("refuse")}>
             {chosen.length === group.of.length ? `Send back all ${chosen.length}` : `Send back ${chosen.length}`}
           </Button>
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: () => setBack(true) }}>
-          <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
-            {chosen.length === group.of.length ? `Yes, all ${chosen.length}` : chosen.length === 1 ? "Yes, this one" : `Yes, these ${chosen.length}`} <kbd>Y</kbd>
+        <Answers does={{ yes: mayYes ? () => decide("approve") : undefined, different: () => setBack(true) }}>
+          <Button kind="main" disabled={!mayYes} {...keysOf("yes")} onClick={() => decide("approve")}>
+            {chosen.length === group.of.length ? `Yes, all ${chosen.length}` : chosen.length === 1 ? "Yes, this one" : `Yes, these ${chosen.length}`}
           </Button>
-          <Button onClick={() => setBack(true)}>
-            No, and say why <kbd>N</kbd>
+          <Button {...keysOf("different")} onClick={() => setBack(true)}>
+            No, and say why
           </Button>
           <PutAside {...own} name={name} />
         </Answers>
@@ -594,7 +669,7 @@ function From({ all }: { all: readonly { key: string }[] }) {
 
 /** A page that waits for a yes. Nobody can say yes before all that it changes stands there. */
 function Wanted(own: WithHead & { says: string; who: string }) {
-  const { thing, head, name, open, says, who, onDone } = own;
+  const { thing, head, name, open, says, who, onDecide } = own;
   const space = useSpace();
   const { tell } = useTelling();
   const question = oneWaiting(thing.id);
@@ -611,23 +686,23 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   if (value !== seen) setSeen(value);
   const [isBack, setBack] = useState(false);
   const [words, type] = useWords(thing.id, "note");
-  const [isSending, setSending] = useState(false);
-  const decide = async (act: "approve" | "refuse") => {
-    if (!value || isOlder || isSending) return;
+  const decide = (act: "approve" | "refuse") => {
+    if (!value || isOlder) return;
     // Whether a page may go is no question of what is wrong with it.
     if (act === "refuse" && !value.asks && !words.trim()) return tell(`Say what ${who === "You" ? "is wrong" : `${who} should do differently`}.`);
-    setSending(true);
-    try {
-      // It names the version that stands here. If a newer one came, the server says so, and that one is shown.
-      const { decision, stands } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" ? { text: value.asks ? "" : words } : mayBe?.moved && { moved: mayBe.moved }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question]);
-      type("");
-      if (value.asks) return onDone({ choice: act === "approve" ? "yes" : "no", ...(act === "approve" && value.asks === "trash" && stands && { undo: [{ gone: stands.key, saw: stands.version }] }) }, name);
-      onDone({ choice: act === "approve" ? "yes" : "back", ...(act === "refuse" && { words }), ...(decision && { undo: [{ key: value.key, decision: decision.version }] }) }, name);
-    } catch (error) {
-      tell(whyOf(error));
-      space.answers.again(question);
-      setSending(false);
-    }
+    const send = async (isLeaving: boolean): Promise<Done["undo"]> => {
+      try {
+        // It names the version that stands here. If a newer one came, the server says so, and that one is shown.
+        const { decision, stands } = await space.act<DecidedPage>("/v1/do/page.decide", { key: value.key, saw: value.version, act, ...(act === "refuse" ? { text: value.asks ? "" : words } : mayBe?.moved && { moved: mayBe.moved }), ...(value.shown && { shown: value.shown }) }, [TODAY, ALIKE, question], isLeaving);
+        type("");
+        if (value.asks) return act === "approve" && value.asks === "trash" && stands ? [{ gone: stands.key, saw: stands.version }] : undefined;
+        return decision && [{ key: value.key, decision: decision.version }];
+      } catch (error) {
+        space.answers.again(question);
+        throw error;
+      }
+    };
+    onDecide({ choice: act === "approve" ? "yes" : value.asks ? "no" : "back", ...(act === "refuse" && !value.asks && { words }), send }, name);
   };
   if (!value) {
     return (
@@ -641,9 +716,9 @@ function Wanted(own: WithHead & { says: string; who: string }) {
       </>
     );
   }
-  const canSay = isFresh && !isOlder && !isSending;
+  const canSay = isFresh && !isOlder;
   const mayYes = canSay && mayBe?.version === value.version;
-  const no = () => (value.asks ? void decide("refuse") : setBack(true));
+  const no = () => (value.asks ? decide("refuse") : setBack(true));
   return (
     <>
       <div className="review-text">
@@ -666,19 +741,19 @@ function Wanted(own: WithHead & { says: string; who: string }) {
       </div>
       {isBack ? (
         <Answers>
-          <Note label="What should be different" hint={`What should ${who === "You" ? "be different" : `${who} do differently`}?`} words={words} type={type} onSend={() => void decide("refuse")} isFirst />
-          <Button kind="main" disabled={!canSay} onClick={() => void decide("refuse")}>
+          <Note label="What should be different" hint={`What should ${who === "You" ? "be different" : `${who} do differently`}?`} words={words} type={type} onSend={() => decide("refuse")} onStop={() => setBack(false)} isFirst />
+          <Button kind="main" disabled={!canSay} onClick={() => decide("refuse")}>
             Send back
           </Button>
           <Button onClick={() => setBack(false)}>Cancel</Button>
         </Answers>
       ) : (
-        <Answers does={{ yes: mayYes ? () => void decide("approve") : undefined, different: no }}>
-          <Button kind="main" disabled={!mayYes} onClick={() => void decide("approve")}>
-            Yes <kbd>Y</kbd>
+        <Answers does={{ yes: mayYes ? () => decide("approve") : undefined, different: no }}>
+          <Button kind="main" disabled={!mayYes} {...keysOf("yes")} onClick={() => decide("approve")}>
+            Yes
           </Button>
-          <Button onClick={no}>
-            {value.asks ? "No" : "No, and say why"} <kbd>N</kbd>
+          <Button {...keysOf("different")} onClick={no}>
+            {value.asks ? "No" : "No, and say why"}
           </Button>
           <PutAside {...own} name={name} />
         </Answers>
@@ -687,7 +762,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   );
 }
 
-function Note({ label, hint, words, type, onSend, isFirst = false }: { label: string; hint: string; words: string; type: (words: string) => void; onSend: () => void; isFirst?: boolean }) {
+function Note({ label, hint, words, type, onSend, onStop, isFirst = false }: { label: string; hint: string; words: string; type: (words: string) => void; onSend: () => void; /** Leaves the words where they are. */ onStop?: () => void; isFirst?: boolean }) {
+  const { say } = useTelling();
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (isFirst) box.current?.focus();
@@ -699,8 +775,15 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
       aria-label={label}
       placeholder={hint}
       value={words}
+      data-unsent=""
       onChange={({ target }) => type(target.value)}
       onKeyDown={(event) => {
+        if (event.key === "Escape" && onStop && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          onStop();
+          document.querySelector<HTMLElement>("[data-open] h1")?.focus();
+          return words.trim() ? say({ says: "Not sent yet. Your words stay here" }) : undefined;
+        }
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
         event.preventDefault();
         onSend();
@@ -811,8 +894,8 @@ export function Why({ one: { key, version, task, before, reason, reaches = [], r
 function End({ done, left, more }: { done: readonly Done[]; left: number; more: number }) {
   const { link } = useGoing();
   const day = link("/today");
-  const count = (choice: Choice) => done.filter((one) => one.choice === choice).length;
-  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("restored"), "brought back"], [count("said"), "answered"], [count("closed"), "resolved"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
+  const count = (choice: Choice) => done.filter((one) => one.choice === choice && !one.isOnItsWay).length;
+  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("restored"), "brought back"], [count("said"), "answered"], [count("closed"), "resolved"], [count("later"), "put aside"], [done.filter(({ isOnItsWay }) => isOnItsWay).length, "on its way"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
   return (
     <section className="review-end">
       <Tile look={{ sign: "check", tone: "green" }} isLarge />

@@ -260,29 +260,39 @@ fn the_frame_says_what_each_thing_is() {
 }
 
 /// Scenario: keyboard: The list of keys is right
+/// Scenario: keyboard: The panel changes
+/// Scenario: keyboard: Nothing is behind the panel
 #[test]
 #[ignore = "it needs a browser"]
-fn the_list_of_keys_opens_with_the_side_hidden_too() {
+fn the_panel_of_keys_opens_with_the_side_hidden_too() {
     let mut tab = Tab::new();
+    tab.page("teas/zhu", "Zhu", "leaf");
     tab.go("/pages", LISTED);
-    let keys = "document.querySelector('[role=dialog]')?.textContent.includes('Keys to know') === true";
+    let keys = "document.querySelector('#keys')?.innerText.includes('Go to') === true";
     // First with the side list, then without it.
     tab.browser.key("?");
     tab.until(keys);
-    tab.browser.key("Escape");
+    tab.browser.key("?");
     tab.until(&format!("!({keys})"));
     tab.browser.key("Mod+\\");
     tab.until("!document.getElementById('side')");
     tab.browser.key("?");
     tab.until(keys);
-    tab.browser.key("Escape");
-    tab.until(&format!("!({keys})"));
     // Whoever writes only writes.
     tab.browser.key("Mod+k");
     tab.until("document.activeElement?.matches('input')");
     tab.browser.key("?");
     assert_eq!(tab.run("document.activeElement.value"), "?");
-    assert_eq!(tab.run(keys), false);
+    assert_eq!(tab.run(keys), true);
+    tab.browser.key("Escape");
+    // On a page it has the keys of that page, and all of the page can be scrolled above it.
+    tab.go("/pages?in=teas/zhu", "document.querySelector('#title')");
+    tab.until("document.querySelector('#keys')?.innerText.includes('Rename')");
+    for width in [1200, 375] {
+        sized(&mut tab.browser, width, 700);
+        let above = "document.querySelector('#scroll').getBoundingClientRect().bottom <= document.querySelector('#keys').getBoundingClientRect().top + 1";
+        tab.until(above);
+    }
     tab.ends_clean();
 }
 

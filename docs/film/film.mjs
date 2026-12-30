@@ -90,7 +90,7 @@ async function ev(where, code) {
 }
 await until('the script of the stage', () => ev(top, `typeof lay==='function'`));
 const st = (fn, ...a) => ev(top, `${fn}(${a.map(x => J(x) ?? 'null').join(',')})`);
-await st('lay', lay); await st('look', DARK);
+await st('lay', lay); await st('look', DARK); if (flow.noMouse) await st('keysLow');
 
 // ---- What a person does. A thing is found by its words: { css, is, has }. ----
 const LIB = `const all=s=>[...document.querySelectorAll(s)],seen=e=>e.getClientRects().length>0,find=t=>{const l=all(t.css||'button,a,summary,[role=menuitem],[role=tab]').filter(seen);return l.find(e=>(!t.is||e.textContent.trim()===t.is||e.getAttribute('aria-label')===t.is)&&(!t.has||e.textContent.includes(t.has)))||null};`;
@@ -109,7 +109,7 @@ async function rect(t) {
     if (Date.now() > end) throw Error('something lies over ' + q(t));
   }
 }
-async function mouse(t, at = 80) { const [x, y, wide, high] = await rect(t), p = point(x + Math.min(wide / 2, at), y + Math.min(high / 2, 60)); await st('to', ...p, 550 * pace); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] }); return p; }
+async function mouse(t, at = 80) { if (flow.noMouse) throw Error('this film has no mouse, and it asked for ' + q(t)); const [x, y, wide, high] = await rect(t), p = point(x + Math.min(wide / 2, at), y + Math.min(high / 2, 60)); await st('to', ...p, 550 * pace); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] }); return p; }
 async function press(t, wait = 450) {
   const [x, y] = await mouse(t); await w(140); await st('rip');
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
@@ -118,15 +118,24 @@ async function press(t, wait = 450) {
 /** Chooses a whole line of a text, so that typing takes its place. */
 async function choose(t) { const [x, y] = await mouse(t); for (const n of [1, 2, 3]) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: n }); await w(300); }
 async function type(words, ms = 34) { for (const c of words) { await send('Input.dispatchKeyEvent', { type: 'char', text: c }); await w(ms); } }
-const KEYS = { Enter: 13, Escape: 27, y: 89, n: 78, z: 90 };
-async function key(k, shown) { if (shown) await st('pressed', shown); for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code: k.length === 1 ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: KEYS[k], ...(t === 'keyDown' && k === 'Enter' && { text: '\r' }) }); await w(350); }
+const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ' ': 32, '.': 190 };
+const CAPS = { Escape: 'Esc', ArrowLeft: '←', ArrowUp: '↑', ArrowRight: '→', ArrowDown: '↓', ' ': 'Space' };
+/** With `mod` it is held together with ⌘. */
+async function key(k, shown, mod = false) {
+  if (shown) await st('pressed', shown);
+  const text = k === 'Enter' ? '\r' : k.length === 1 && flow.noMouse ? k : undefined;
+  for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code: /^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: KEYS[k] ?? k.toUpperCase().charCodeAt(0), modifiers: mod ? 4 : 0, ...(t === 'keyDown' && text && !mod && { text }) });
+  await w(350);
+}
+/** Presses these one after the other, as in `g t`, and shows them as they come. */
+async function keys(all, rest = 500) { const said = []; for (const k of all.split(' ')) { said.push(CAPS[k] ?? (k.length === 1 ? k.toUpperCase() : k)); await key(k, said.join('  ')); } await w(rest); }
 /** Goes nearer to one thing, so that it can be read, and back with nothing. */
 async function near(t, k = 1.35) {
   if (!t) view = { k: 1, x: 0, y: 0 };
   else { const [x, y, wide, high] = await rect(t), mid = (a, size) => Math.min(0, Math.max(size - size * k, size / 2 - a * lay.scale * k)); view = { k, x: mid(x + wide / 2, lay.w), y: mid(y + Math.min(high, 300) / 2, lay.h) }; }
   await st('near', view.k, view.x, view.y); await w(420);
 }
-async function open(where) { await ev(top, `$('app').src=${J(`http://127.0.0.1:${DOOR}${where}`)}`); await W(250); await until('the page', () => fr(`return document.readyState==='complete'&&document.body.innerText.trim().length>40`)); await W(500); }
+async function open(where) { await ev(top, `$('app').src=${J(`http://127.0.0.1:${DOOR}${where}`)}`); await W(250); await until('the page', () => fr(`return document.readyState==='complete'&&document.body.innerText.trim().length>40`)); await W(500); if (flow.noMouse) await ev(top, `$('app').focus()`); }
 const cuts = []; async function quiet(run) { const a = Date.now() / 1000, got = await run(); while (cuts.at(-1)?.[0] >= a) cuts.pop(); cuts.push([a, Date.now() / 1000 - .05]); if (now) now.end += Date.now() - a * 1000; return got; }
 /** Presses `t`, or does it, and cuts the time in which the small message of the app would lie over the page. */
 async function calm(t) { if (typeof t !== 'function') { await mouse(t); await w(250); } await quiet(async () => { await (typeof t === 'function' ? t() : press(t, 0)); const there = () => fr(`return !!document.querySelector('.toast p')`); for (const most = Date.now() + 2500; !await there() && Date.now() < most;) await W(40); await until('the small message to go', async () => !await there(), 12000); }); }
@@ -142,7 +151,7 @@ async function folder(...lit) {
   } };
   all(world.company, 0); await st('side', SIDE, 'fernhill', rows);
 }
-const o = { folder, world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, near, open, quiet, calm, until, log };
+const o = { folder, world, w, W, st, fr, see, said, isThere, press, choose, mouse, type, key, keys, near, open, quiet, calm, until, log };
 fs.mkdirSync(work + '/run/f', { recursive: true }); for (const f of [pictures, to]) fs.mkdirSync(f, { recursive: true });
 await open('/film-in');
 const missing = []; for (const where of flow.needs ?? []) if (!await world.knows(where)) missing.push(where);

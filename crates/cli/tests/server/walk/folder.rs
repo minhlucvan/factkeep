@@ -310,7 +310,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.go(here.as_str().unwrap(), &group("black"));
     tab.choose("By kind", &["Remove this view"]);
     tab.until("document.querySelector('.vbar nav').innerText.trim() === 'All'");
-    tab.press_in(".toast button", "Undo");
+    tab.press_in(".toast button", "Take back");
     tab.until("document.querySelector('.vbar nav').innerText.includes('By kind')");
     tab.ends_clean();
 }
@@ -459,7 +459,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.choose("Stock", &["Change what it holds", "Words"]);
     tab.until("document.querySelector('.toast').innerText.includes('Stock holds words now.')");
-    tab.press_in(".toast button", "Undo");
+    tab.press_in(".toast button", "Take back");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
     tab.until("!location.search.includes('sort')");
     tab.choose("Stock", &["Remove"]);

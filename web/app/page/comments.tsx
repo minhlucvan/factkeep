@@ -21,7 +21,10 @@ import { showNow, useChosen, useMarks, type Chosen } from "./marks.ts";
 import { To, When } from "./parts.tsx";
 import { Face, Say } from "./say.tsx";
 import { passageOf } from "./says.ts";
+import type { Suggesting } from "./editor/suggested.tsx";
+import { mayAsk, askFor, suggestionOf } from "./suggested.ts";
 import { useWhom } from "./whom.ts";
+import { says } from "../key-names.ts";
 import { apartIn, passageIn, sorted, threadsOf } from "./threads.ts";
 
 /** What stands in the small window at words: a thread, or the words that a person begins one on. */
@@ -66,6 +69,8 @@ export type Comments = {
   onWindow: (now: AtWords | undefined) => void;
   placeOf: (thread: string) => Range | undefined;
   box: RefObject<HTMLInputElement | null>;
+  /** Other words for parts of the page, for whoever may write in it. A comment on a plan changes the plan, so there it is not. */
+  suggesting: Suggesting | undefined;
 };
 
 /** What was said about a page, and what this person can do with it. `blocks` are the words of the version as it is stored,
@@ -133,9 +138,11 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     box.current?.focus();
     box.current?.scrollIntoView({ block: "center" });
   };
+  const [places, setPlaces] = useState<ReadonlySet<string>>();
+  const suggested = useMemo(() => all.flatMap((one) => { const found = suggestionOf(one); return found ? [{ ...found, asked: one.asked ?? [] }] : []; }), [all]);
   const able = answerers(agents ?? { agents: [] }, atWork?.agents ?? []);
   // An address can name something that was said on words, and the page itself has no element for that. Its window opens there.
-  const { place: address } = useGoing();
+  const { place: address, go } = useGoing();
   useEffect(() => {
     const aim = aimOf(location.hash);
     const thread = aim ? atWords.find((one) => one.thread === aim || one.said.some(({ key }) => key === aim))?.thread : undefined;
@@ -160,15 +167,36 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     for (const name of OWN) addEventListener(name, stop, { passive: true });
     return stop;
   }, [address, atWords, show, placeOf]);
+  const who = isAgent(me) ? people : [...people, ...able.map(({ agent }) => agent)];
+  const first = able[0]?.agent;
+  const suggesting: Suggesting | undefined =
+    !isOff && mayAsk({ role: space.me.role, me, writes: page.writes, isTrashed: Boolean(page.trashed), isLocked: Boolean(page.frame.locked), isPlanChanged: changes !== undefined })
+      ? {
+          all: suggested, page: key, me, who, agents,
+          ask: async (wish, about, mentions) => {
+            const named = mentions.some(isAgent) ? mentions : [...mentions, ...(first ? [first] : [])];
+            if (!named.some(isAgent)) {
+              say({ says: "No agent runs here that could answer", more: { name: "Show the agents", does: () => go("/people") } });
+              return false;
+            }
+            return begin(askFor(wish, about), named);
+          },
+          end: (thread, isOver = true) => does(`/v1/do/thread.${isOver ? "resolve" : "open_again"}`, { thread }),
+          onPlaces: setPlaces,
+        }
+      : undefined;
+  // Until the text is there, nobody knows whether it stands in it, and nothing jumps.
+  const isInText = ({ thread }: Thread) => suggesting !== undefined && (places ? places.has(thread) : suggested.some((one) => one.thread === thread));
   return {
-    page: key, version, me, isPlan: changes !== undefined, here, atWords, why, speaks, does, begin, reply, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
+    suggesting,
+    page: key, version, me, isPlan: changes !== undefined, here: here.filter((one) => !isInText(one)), atWords, why, speaks, does, begin, reply, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
     isThere: found !== undefined || (!isOff && begunAt(key) !== undefined),
     isKnown: !isUnknown(why),
     open: found?.open ?? 0,
     resolved: found?.resolved ?? 0,
     writes: page.writes && !page.trashed,
     frame: page.frame,
-    who: isAgent(me) ? people : [...people, ...able.map(({ agent }) => agent)],
+    who,
     answerers: able,
     names: called?.names ?? {},
   };
@@ -199,7 +227,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
      * changed before they are sent. */
     const take = (more: string) => {
       const before = space.words.at(letterKey(page), "comment");
-      space.words.type(letterKey(page), "comment", joined(before, !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
+      space.words.type(letterKey(page), "comment", joined(before, more && !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
       box.current?.focus();
       box.current?.scrollIntoView({ block: "center" });
     };
@@ -237,7 +265,7 @@ export function CommentsTab({ comments, onShown }: { comments: Comments; onShown
 }
 
 export const CommentsButton = ({ open, isOn, onPress }: { open: number; isOn: boolean; onPress: () => void }) => (
-  <button type="button" className="ib cb" aria-label={`Comments, ${open} open`} title="Comments" aria-controls="pan" aria-expanded={isOn} onClick={onPress}>
+  <button type="button" className="ib cb" aria-label={`Comments, ${open} open`} title="Comments" {...says("comments")} aria-controls="pan" aria-expanded={isOn} onClick={onPress}>
     <Sign name="ask" />
     {open > 0 && <i>{open}</i>}
   </button>
@@ -301,9 +329,11 @@ const WHEN = ["pointerup", "keyup", "scroll"] as const;
 
 const MOST = 300;
 /** What a thread is about, if it does not stand at it. */
-function aboutOf({ at }: Thread): string | undefined {
-  if (!at) return undefined;
-  const words = "cell" in at ? `${at.cell.row}, ${at.cell.column}` : "element" in at ? `Part ${at.element}` : at.passage.quote;
+function aboutOf(one: Thread): string | undefined {
+  const { at } = one;
+  const asked = suggestionOf(one)?.words;
+  if (!at && !asked) return undefined;
+  const words = !at ? asked! : "cell" in at ? `${at.cell.row}, ${at.cell.column}` : "element" in at ? `Part ${at.element}` : at.passage.quote;
   return words.length > MOST ? `${words.slice(0, MOST)}…` : words;
 }
 
@@ -313,6 +343,8 @@ export function OneThread({ one, comments, where, onShown }: { one: Thread; comm
   const { thread, said, asked = [], resolved, may_resolve } = one;
   const about = where === "words" ? undefined : aboutOf(one);
   const isAtWords = atWords.includes(one);
+  const wish = suggestionOf(one)?.wish;
+  const isLost = wish !== undefined && !resolved && where === "page" && comments.suggesting !== undefined;
   // An answer can be wrong once the page says something else. Words between people are not.
   const older = one.about !== comments.version && (asked.length > 0 || said.some((line) => line.is_answer)) ? one.about : undefined;
   const turn = (isOpen: boolean) => {
@@ -332,6 +364,7 @@ export function OneThread({ one, comments, where, onShown }: { one: Thread; comm
           <p className="qt">
             <bdi>{about}</bdi>
             {!isAtWords && passageIn(one.at) && !resolved && <> (no longer in the text)</>}
+            {isLost && <> (these words changed, or stand there twice)</>}
           </p>
         ))}
       {speaks && may_resolve && (
@@ -346,7 +379,7 @@ export function OneThread({ one, comments, where, onShown }: { one: Thread; comm
         </div>
       )}
       {said.map((line, nth) => (
-        <Line key={line.key} line={line} older={nth ? undefined : older} isAim={where === "page"} comments={comments} />
+        <Line key={line.key} line={nth === 0 && wish !== undefined ? { ...line, text: wish } : line} older={nth ? undefined : older} isAim={where === "page"} comments={comments} />
       ))}
       {asked.map(({ agent, ...is }) => (
         <div key={is.question} className="cl">

@@ -366,6 +366,32 @@ fn a_page_is_found_by_its_title_its_name_and_its_words() {
     assert_eq!(names("+").0, Vec::<String>::new());
 }
 
+/// Scenario: keyboard: A task and an agent are found
+#[test]
+fn a_task_is_found_by_its_title() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "teas/green", "Green tea", "Mild");
+    let give = |title: &str, goal: &str| {
+        let task = json!({"title": title, "goal": goal});
+        server.post(&key, "/v1/do/task.assign", &json!({"tasks": [task]})).is(200);
+    };
+    give("Order green tea", "Ten boxes");
+    give("Wash the pots", "All that is green too");
+    let ana = Person::new(&server, &key);
+    let titles = |words: &str| {
+        let found = ana.get(&format!("/api/pages/find?words={words}"));
+        let tasks = found["tasks"].as_array().cloned().unwrap_or_default();
+        let titles: Vec<String> = tasks.iter().map(|one| one["title"].as_str().unwrap().to_owned()).collect();
+        (titles, found["total"].clone())
+    };
+    assert_eq!(titles("green"), (vec!["Order green tea".to_owned()], json!(1)), "a task is no page");
+    assert_eq!(titles("tea+ORDER").0, ["Order green tea"]);
+    assert_eq!(titles("boxes").0, Vec::<String>::new(), "only the title counts");
+    assert_eq!(titles("+").0, Vec::<String>::new());
+}
+
 /// As the command `find` does: many people type without accents, and some programs send a letter and its accent apart.
 #[test]
 fn a_page_is_found_without_its_accents() {

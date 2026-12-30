@@ -240,6 +240,29 @@ fn a_known_server_cannot_send_the_key_elsewhere() {
     assert_eq!(refused["code"], "network", "{refused}");
 }
 
+/// Scenario: keyboard: An agent in a browser
+#[test]
+fn the_keys_of_the_app_are_a_list_for_everyone() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "agents/reader", "read").1;
+    let server = folder.serve();
+    let list = server.ask("GET", "/keys", &[], b"").is(200).text();
+    assert!(list.contains("| Hand work to the team | `h` | everywhere | work |"), "{list}");
+    assert_eq!(server.with(&key, "GET", "/keys", b"").is(200).text(), list, "it is the same for everyone");
+    let all = server.ask("GET", "/keys", &[("Accept", "application/json")], b"").is(200).json();
+    let hand = all["commands"].as_array().unwrap().iter().find(|one| one["id"] == "hand").unwrap();
+    assert_eq!((&hand["from"], &hand["call"]), (&json!("work"), &json!("POST /v1/do/task.assign")));
+    // The list gives no right.
+    let task = json!({"tasks": [{"name": "a", "title": "A", "goal": "A"}]});
+    server.post(&key, "/v1/do/task.assign", &task).refused(403, "forbidden");
+    // The command has the same list, and asks no server for it.
+    let printed = run(&["keys"]);
+    assert_eq!(text(&printed).trim_end(), list.trim_end(), "{}", err(&printed));
+    for map in [server.ask("GET", "/llms.txt", &[], b""), server.with(&key, "GET", "/llms.txt", b"")] {
+        assert!(map.is(200).text().contains("/keys"));
+    }
+}
+
 /// The words that send an agent to a link name the command for it.
 #[test]
 fn the_texts_and_the_help_name_the_command() {

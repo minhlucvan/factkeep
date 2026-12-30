@@ -7,6 +7,8 @@ import { Below, besideIn, hasWords, namesAll, OUTSIDE, partsOf, showsPages, Text
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { Leaving } from "../keyboard.tsx";
+import { askable } from "../asking.ts";
+import { useCommands } from "../keys.ts";
 import { lookOf } from "../looks.ts";
 import { linkLines } from "../file-line.ts";
 import { hasPlan, standsAtTasks, taskOfDraft } from "../handed.ts";
@@ -299,6 +301,16 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={addCover ? [{ id: "cover", name: "Add a cover", sign: "pic" as const }, ...more] : more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "happened" ? go(taskAddress(page.work!.task.key)) : id === "cover" ? openCovers() : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
+  useCommands({
+    ...(writes && !isShut && {
+      edit: writing && editor ? toText : undefined,
+      rename: writing && !isNamed ? toTitle : undefined,
+      ...(!isKindOfPages && { property: () => setAdding("text") }),
+    }),
+    ...(comments.speaks && comments.isThere && !isOld && { comment: toComment }),
+    ...(!isNew && { versions: () => panel.to("history") }),
+    ...(!isNew && comments.isKnown && { comments: () => panel.to("comments") }),
+  });
   const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
   const shown = coverOf(ownLook);
   const cover = (shown || ownLook.picture) && (
@@ -384,6 +396,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
             if (now.now !== tab) go(withTab(place, now.now), "instead");
           }}
           onParts={(parts, lines) => setLiveParts({ parts, lines })}
+          suggesting={comments.suggesting}
           drawPart={({ part, acts }) => drawPart(part, acts)}
           beyond={{
             onPage: newPage && !isNew ? () => newPage(key) : undefined,
@@ -490,6 +503,18 @@ function isStored(writing: Writing): Promise<boolean> {
 }
 
 const textBox = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]");
+const toTitle = () => {
+  const title = document.getElementById("title");
+  if (!(title instanceof HTMLTextAreaElement)) return false;
+  title.focus();
+  title.select();
+  return undefined;
+};
+const toComment = () => {
+  const page = askable();
+  page?.take("");
+  return page !== undefined;
+};
 const toText = () => void textBox()?.dispatchEvent(new Event(BEGIN));
 
 function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {

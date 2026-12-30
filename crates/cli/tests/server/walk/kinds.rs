@@ -276,7 +276,7 @@ fn a_check_waits_in_today_and_gets_its_yes_on_its_kind() {
     // Nobody approved it, so one press takes it away, and there is a way back.
     presses(&mut tab, &format!("Take away: {says}"));
     tab.until(&format!("!{line}.includes('waits for a yes')"));
-    presses(&mut tab, "Undo");
+    presses(&mut tab, "Take back");
     tab.until(&format!("{line}.includes('waits for a yes: not empty(Germination)')"));
     presses(&mut tab, "Yes, check this");
     tab.until(&format!("!{line}.includes('waits for a yes')"));

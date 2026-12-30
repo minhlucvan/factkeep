@@ -650,6 +650,10 @@ pub(crate) struct FoundPages {
     /// at most 20. Of the text, only that of the newest 100 is looked at. Only the first part has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     drafts: Vec<FoundDraft>,
+    /// Tasks with all the words in their title. They are no pages, so `total` does not count them. First those that are
+    /// not over, of each the newest first, and at most 5. Only the first part has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tasks: Vec<FoundTask>,
     #[serde(flatten)]
     searched: Searched,
 }
@@ -674,6 +678,35 @@ pub(crate) struct FoundDraft {
     found: FoundPage,
     /// The work that it stands with.
     work: OfWork,
+}
+
+/// A task that has the words.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FoundTask {
+    key: Key,
+    title: String,
+    /// The page that it was opened as.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page: Option<Key>,
+}
+
+/// How many tasks a search shows. Whoever wants all of them looks at the list of tasks.
+const MOST_TASKS: usize = 5;
+
+/// The tasks with all these words in their title, for whoever may read them.
+fn tasks_named(caller: &Caller, asked: &Asked) -> Result<Vec<FoundTask>, Refused> {
+    if asked.words.is_empty() {
+        return Ok(Vec::new());
+    }
+    let fits = |title: &str| {
+        let title = cut_words(title);
+        asked.words.iter().all(|word| word.is_in(&title))
+    };
+    let found = block_on(caller.workspace.team.tasks_named(&caller.who, fits, MOST_TASKS))?;
+    Ok(found
+        .into_iter()
+        .map(|one| FoundTask { key: one.key, title: one.title, page: one.own_page })
+        .collect())
 }
 
 /// How many results of work a search shows, and of how many it reads the text. The index has none of them, and whoever
@@ -759,9 +792,13 @@ fn find_after(
         Some(FoundPage { key, page, line: line_with(&text, &asked), place })
     });
     let found = found.collect();
-    let drafts = if after.is_none() { drafts(caller, &asked)? } else { Vec::new() };
+    let (drafts, tasks) = if after.is_none() {
+        (drafts(caller, &asked)?, tasks_named(caller, &asked)?)
+    } else {
+        Default::default()
+    };
     Ok((
-        FoundPages { found, total, files_wait, drafts, searched: Searched::new(&asked, complete) },
+        FoundPages { found, total, files_wait, drafts, tasks, searched: Searched::new(&asked, complete) },
         next,
         known,
     ))
