@@ -4,7 +4,7 @@ import { box } from './box.mjs';
 import { book } from './book.mjs';
 
 const NOTE = 'An invented company. A script plays the agents. The program is real.';
-const page = (title, markdown) => ({ _artifact: { title, body: { markdown } } });
+export const page = (title, markdown) => ({ _artifact: { title, body: { markdown } } });
 
 const CELLS = 'notes/suppliers/ardent-cells', RELEASE = 'notes/processes/how-we-release', NEWS = 'notes/releases/what-is-new';
 /** The newest text of a page with other words in it, as an agent hands it in. */
@@ -19,7 +19,7 @@ const FILED = [
 ];
 const place = name => name.toLowerCase().replaceAll(' ', '-');
 /** The agent keeper files the inbox. The one page that a person approved waits for a yes again, because its price changed. */
-async function files(world) {
+export async function files(world) {
   const { held } = await world.does('keeper', 'task.claim', {}), artifacts = [];
   for (const [name, to] of FILED) world.as('keeper', 'mv', 'notes/inbox/' + place(name), `notes/${to}/${place(name)}`);
   for (const [name, , at] of FILED) {
@@ -99,7 +99,7 @@ I look after our suppliers: what each part costs, how long it takes, and who els
 `;
 
 /** The agent keeper writes what a sensor costs, from the page of the battery. With a `title` a person gives the task first, else it takes the one that is there. */
-async function costs(world, title, was, now, wasAll, nowAll) {
+export async function costs(world, title, was, now, wasAll, nowAll) {
   if (title) await world.does('ana', 'task.assign', { tasks: [{ name: 'costs', title, goal: title, for: 'agents/keeper', inputs: [{ key: CELLS }] }] });
   const { held } = await world.does('keeper', 'task.claim', {}), { version, text } = await world.page(COST), body = text.markdown.replace(was, now).replace(wasAll, nowAll).replace('Together ', title ? 'All parts together: ' : 'Together ');
   await world.does('keeper', 'task.hand_in', { held, done: true, note: 'With the price of Ardent Cells.', artifacts: [{ key: COST, saw: version, artifact: page(text.title, body) }] });

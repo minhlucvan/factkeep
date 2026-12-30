@@ -1,4 +1,4 @@
-# The GIFs of the guide
+# The GIFs and pictures of the guide
 
 `film.mjs` plays the use cases of the README in the real program and makes a GIF and a still for each. After a change on a screen, run it again. They stand in [SCRIPT.md](SCRIPT.md), and in `story.mjs` as code.
 
@@ -21,6 +21,18 @@ node docs/film/film.mjs --program target/debug/factkeep --work target/film
 A GIF is at most 2 MB, and `main` 3 MB. The program tries fewer pictures a second and then fewer colours until it fits, and ends with an error if it does not. Then the film needs less movement.
 
 Waits are cut out of a film, also the seconds in which the small message of the app would lie over text.
+
+## The still pictures
+
+`guide.mjs` takes all other pictures of the guide, also in Fernhill. One command makes them, in about a minute:
+
+```text
+node docs/film/guide.mjs --program target/debug/factkeep --work target/guide --to docs/pictures
+```
+
+`--only task,today` takes some, and a wrong name lists all of them. `--web WORKTREE` shows the screens built there on this program, for a try. Before a release, take them without it. If a step does not find its words, the command names the picture, ends with an error and leaves `NAME-failed.png` in the work folder. Then look at each picture: nothing may be cut, and what the page speaks of stands in the middle.
+
+No runner starts for a picture. The page of the agent `buyer` shows a computer that is off, because its login was used once and nobody runs it.
 
 ## The invented company
 

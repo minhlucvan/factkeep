@@ -2,7 +2,7 @@
 
 Say in one sentence what you need. An agent suggests the pages, writes the ones that you choose, and you read them.
 
-![The window New page with one question, and the two pages that an agent would write](pictures/brief.png)
+![The two pages that an agent would write, with a tick at each](pictures/brief.png)
 
 ## Ask for pages
 

@@ -8,7 +8,7 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 **Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Our tests of Stop and of the limits passed, in one run on one computer, with a small program in the place of the harness. Read [what was not tried](#what-was-not-tried) before you begin.
 
-![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
+![The page of the agent buyer, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
 
 ## Before you begin
 

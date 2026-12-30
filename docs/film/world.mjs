@@ -18,7 +18,7 @@ export async function until(what, find, time = 30000) {
 
 /** All that the script may do as an agent, beside reading. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
 const notes = { fernhill };
-const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest', 'task.ask', 'plan.give'].map(act => '/v1/do/' + act);
+const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest', 'task.ask', 'plan.give', 'page.trash', 'kind.change'].map(act => '/v1/do/' + act);
 
 export class World {
   constructor({ dir, program, port, team = 'fernhill' }) {
@@ -63,16 +63,20 @@ export class World {
   /** One more person of the team, who may work and not approve. */
   async join(name) { this.keys[name] = /fk_[\w-]+/.exec(JSON.stringify(await this.does(this.me, 'key.add', { name: 'people/' + name, role: 'work' })))[0]; this.people.push(name); }
 
-  /** A new space with one person in it, their agents, and their folder, if `isIn`. */
-  async make(isIn = true) {
+  /** A new space with nobody in it but one person. */
+  async begin() {
     fs.rmSync(this.dir, { recursive: true, force: true }); for (const d of ['home', 'tmp']) fs.mkdirSync(`${this.dir}/${d}`, { recursive: true });
-    const { person, space, folder, parts, asks, never } = this.team, agents = { ...this.team.agents, ...(this.boxed && this.team.boxed) };
+    const { person, space, folder } = this.team;
     for (const [at, text] of Object.entries(notes[folder])) { const file = path.join(this.company, at); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); }
     this.start('new', this.dir + '/team');
     const code = await until('the link', () => /\/begin#(\S+)/.exec(this.said)?.[1] ?? (this.ended && Promise.reject()));
     const made = await fetch(this.at + '/begin', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: this.at }, body: new URLSearchParams({ code, name: person, space }), redirect: 'manual' });
     this.keys[this.me] = /fk_[\w-]+/.exec(await made.text())?.[0]; if (!this.keys[this.me]) throw Error(`no key for ${person}: ` + made.status);
     this.run(['login', this.at], this.keys[this.me] + '\n');
+  }
+  /** The same with their agents, and with their folder, if `isIn`. */
+  async make(isIn = true) {
+    await this.begin(); const { folder, asks, never } = this.team, agents = { ...this.team.agents, ...(this.boxed && this.team.boxed) };
     // No agent comes in before a person said yes to its handbook. admin hands them in.
     const admin = { FACTKEEP_AGENT: 'agents/admin' }; this.run(['login', '--as', 'agents/admin'], undefined, admin);
     for (const [name, job] of Object.entries(agents)) {

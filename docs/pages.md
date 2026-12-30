@@ -2,7 +2,7 @@
 
 Everything that you write in Factkeep is a page: a note, a plan, a list of products, a project. People and agents write on the same pages.
 
-![The page Black Krim with its cover and properties, and the side list beside it](pictures/pages.png)
+![The page North Quay Marina with its properties, and the side list beside it](pictures/pages.png)
 
 ## Begin a page
 
@@ -40,6 +40,8 @@ Such a part shows what is there and holds nothing itself. Its menu moves it up o
 Pull files from your computer onto a page, or type `/` and choose **File**. Each becomes a page of its own inside this one, and a link to it stands in the text. Folders are not taken: open the folder and pull the files.
 
 Press the link, and the file opens in the app:
+
+![The workbook What we buy, open in the app. Two cells show the old and the new number, with Next change above them](pictures/file.png)
 
 | File | What you see |
 | --- | --- |

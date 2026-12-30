@@ -2,7 +2,7 @@
 
 A **property** is one thing that you know about a page: a price, a date, a supplier. A **kind** says which properties all pages of one sort have. Varieties have a germination, suppliers have an address. You need no kind to begin.
 
-![A germination of 960 that was not taken, with the reason above the page](pictures/kind.png)
+![140 days at a supplier were not taken, with the reason above the page](pictures/kind.png)
 
 ## Give a page a property
 
@@ -57,6 +57,8 @@ Below **What it does** you can write a sentence, such as "When Stock falls below
 **A check looks at several values together,** such as "It ends later" for a beginning and an end. Who writes something else reads this sentence, and the value from before stays.
 
 The app shows both and has no button that makes one. A program, or an agent that can send requests to the server, does it with [`/v1/do/kind.change`](server.md#the-routes). A check waits in [Today](today.md) and on the page of its kind, until somebody presses **Yes, check this**. Before that it keeps nobody from writing. Pages that do not hold it stay as they are until somebody changes one of these values.
+
+![The kind Supplier. A check of two dates waits for a yes, with Yes, check this beside it](pictures/check.png)
 
 ## What can go wrong
 

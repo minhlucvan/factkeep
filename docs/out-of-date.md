@@ -2,7 +2,7 @@
 
 A page often rests on a number that stands somewhere else, such as the stock on an offer. When that number changes, the page says by itself that it is out of date. You do not have to remember where you used it.
 
-![The order for spring, out of date because only 140 g of Red Kuri are left and not 310](pictures/stale.png)
+![What a sensor costs us, out of date because a battery pack costs 13.20 now and not 11.40](pictures/stale.png)
 
 ## What you see
 
