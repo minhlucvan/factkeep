@@ -924,7 +924,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The keys of everything below this place, or of everything there is.
-    async fn all_below(&self, place: &str) -> Result<Vec<Key>, Error> {
+    pub(crate) async fn all_below(&self, place: &str) -> Result<Vec<Key>, Error> {
         let scope = Key::parse(place).ok();
         let (mut all, mut after) = (Vec::new(), None);
         loop {

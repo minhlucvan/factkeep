@@ -392,6 +392,12 @@ impl ViewGround {
         self.with_world(&|_| None, |world| view_names(view, world))
     }
 
+    /// What a stored view needs and is gone, in sentences for people.
+    #[must_use]
+    pub fn misses(&self, view: &ViewFile, names: &ViewNames) -> BTreeSet<String> {
+        self.with_world(&|_| None, |world| with_view_names(view, names, world).misses)
+    }
+
     /// The text of a stored view with the words that properties have now. All else stays as it was written, also the
     /// remarks. What was taken off keeps its old word.
     #[must_use]

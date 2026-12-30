@@ -51,6 +51,9 @@ pub struct TryView {
     /// What is set there, by the names in `can_set`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub set: BTreeMap<String, Given>,
+    /// How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<i32>,
 }
 
 /// What came of a try. Nothing of it is stored.
@@ -145,6 +148,9 @@ pub struct AskView {
     /// Whether the answer has the text of the file too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub file: bool,
+    /// How many minutes the clock of the reader is ahead of UTC, -840 to 840. It says which day is today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<i32>,
 }
 
 /// The views that somebody may read, by title.
