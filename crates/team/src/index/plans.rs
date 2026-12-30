@@ -135,7 +135,7 @@ impl Index {
     }
 
     /// Every task that the work on this one asked for, and the work on those.
-    pub fn parts_of(&self, task: &Key) -> BTreeSet<Key> {
+    pub fn split_from(&self, task: &Key) -> BTreeSet<Key> {
         let (mut all, mut next) = (BTreeSet::new(), vec![task.clone()]);
         while let Some(above) = next.pop() {
             for (.., key) in self.below.get(&above).into_iter().flatten() {
@@ -158,7 +158,7 @@ impl Index {
         let yes = job.and_then(|job| self.entry(job)?.job.as_ref()?.approved.as_ref());
         for step in yes.iter().flat_map(|yes| planned.not_by.iter().filter_map(|name| yes.tasks.get(name))) {
             let Some(title) = self.entry(step).map(|entry| entry.title.clone()) else { continue };
-            all.extend(self.parts_of(step).into_iter().map(|part| (part, title.clone())));
+            all.extend(self.split_from(step).into_iter().map(|part| (part, title.clone())));
             all.insert(step.clone(), title);
         }
         all

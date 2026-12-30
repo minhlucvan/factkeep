@@ -585,7 +585,7 @@ A **job** is what a person needs, in their words. It becomes a task with a page 
 | `factkeep plan give` | Hands in a plan from a Markdown file, for the agent that holds the job. `--saw` is the version that it changes, and `--answers` a JSON file with what it says to comments |
 | `factkeep plan change` | Says what should be different, and lets it be planned again. `--thread` goes on with an open comment. Only for a person |
 | `factkeep plan answer` | Answers a question of the plan. What waited only for that goes on. Only for a person who may approve |
-| `factkeep plan start` | Says yes to the version that `--saw` names, with the `--seal` that `job show` gave. If there is a newer one, nothing starts. Only for a person who may approve |
+| `factkeep plan start` | Says yes to the version that `--saw` names, with the `--seal` that `job show` gave. `--agent` names the handbook of each agent that the plan adds, such as `agents/archivist@1`. If there is a newer one, nothing starts. Only for a person who may approve |
 
 ### suggestion
 

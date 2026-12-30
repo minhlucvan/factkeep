@@ -463,7 +463,8 @@ fn a_line_that_points_nowhere<S: Store>(world: World<S>) {
 
 /// Scenario: task-plans: A plan in their own words
 fn a_plan_in_plain_sentences<S: Store>(world: World<S>) {
-    let waits = planned(&world, "I read the nine files. Then I write one page of them.");
+    let waits = planned(&world, "I read the nine files. Then I write one page of them.").task;
+    let waits = job(&world, &waits);
     let (own, plan) = (waits.page.as_ref().unwrap().key.clone(), waits.plan.as_ref().unwrap());
     assert_eq!((plan.steps.len(), plan.stops.len(), plan.may_start), (1, 0, true));
     let place = &plan.steps[0].writes[0];
@@ -658,8 +659,8 @@ fn another_one_fits_better<S: Store>(world: World<S>) {
 fn handed_to_one_with_fewer_rights<S: Store>(world: World<S>) {
     let asked = asks(&world, WORDS, false);
     let held = world.claim(&agent("writer")).unwrap().held;
-    let toml = "name = \"looker\"\ndescription = \"Only reads\"\nplace = \"sees\"\n";
-    let book = common::folder("Looker", &[("agent.toml", toml), ("AGENT.md", "Reads")]);
+    let files = [("agent.toml", "place = \"sees\"\n"), ("AGENTS.md", "Reads")];
+    let book = common::folder("Looker", &files);
     let looker = Made { key: key("agents/looker"), saw: None, artifact: book };
     world.push(&ana(), &Push { artifacts: vec![looker], ..nothing(None) }).unwrap();
     world.judge("agents/looker", 1, factkeep_contract::Act::Approve);

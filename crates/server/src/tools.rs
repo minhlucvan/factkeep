@@ -214,9 +214,8 @@ fn tool(name: &'static str, role: Role) -> Tool {
         ),
         "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
-            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `hand_over` to one in \
-             `names` who fits better, hand in a `plan`, `reply` to a question on a page, `send_back` work to an earlier \
-             `step`, or `comment`. Only `renew` and `comment` keep it.",
+            "For a task you hold: `renew`, `ask` a person, `give_up`, `hand_over` to `names`, `plan`, `reply` on a \
+             page, `send_back` to an earlier `step`, `comment`. Only `renew` and `comment` keep it.",
             takes::<HoldInput>(),
         ),
     };

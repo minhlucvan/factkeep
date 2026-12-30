@@ -33,6 +33,15 @@ fn office() -> Office {
     let (admin, writer) = (key("acme", "agents/admin", "work"), key("acme", "agents/writer", "work"));
     let (reader, stranger) = (key("acme", "people/guest", "read"), key("beta", "people/bo", "manage"));
     let server = folder.serve();
+    // Whoever is named must be known here, and an agent is by its handbook.
+    let known = ["agents/admin", "agents/writer"].map(|agent| {
+        json!({"key": agent, "artifact": {"_artifact": {"title": agent, "body": {"markdown": "What it does"}}}})
+    });
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": known})).is(200);
+    for agent in ["agents/admin", "agents/writer"] {
+        let yes = json!({"key": agent, "saw": 1, "act": "approve"});
+        act(&server, &ana, "page.decide", &yes).is(200);
+    }
     Office { server, ana, tom, reader, admin, writer, stranger, _folder: folder }
 }
 

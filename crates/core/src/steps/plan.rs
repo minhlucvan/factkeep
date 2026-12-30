@@ -290,13 +290,16 @@ pub fn read_plan(text: &str, people: &[Someone], links: &BTreeMap<String, Key>) 
     Ok(read)
 }
 
+/// Words with the number that they have in the plan.
+type Numbered = [(u64, String)];
+
 impl Written {
     fn read(
         self,
         place: usize,
         people: &[Someone],
         links: &BTreeMap<String, Key>,
-        (titles, questions): (&[(u64, String)], &[(u64, String)]),
+        (titles, questions): (&Numbered, &Numbered),
         unsure: &mut Vec<String>,
     ) -> PlannedStep {
         let Self { sentence, title, lines, others, .. } = self;
@@ -531,7 +534,9 @@ pub fn same_steps(new: &[PlannedStep], old: &[OldStep<'_>]) -> Vec<Option<usize>
     let mut left: BTreeSet<usize> = (0..old.len()).collect();
     for (step, found) in new.iter().zip(&mut same) {
         *found = left.iter().copied().find(|at| same_plan_words(old[*at].title, &step.title));
-        found.iter().for_each(|at| drop(left.remove(at)));
+        if let Some(at) = found {
+            left.remove(at);
+        }
     }
     let places = |writes: &[Key]| writes.iter().cloned().collect::<BTreeSet<Key>>();
     let others: Vec<usize> = (0..new.len()).filter(|at| same[*at].is_none()).collect();

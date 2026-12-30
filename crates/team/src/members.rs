@@ -278,7 +278,7 @@ impl<S: Store> Team<S> {
         let shown = held.clone().or(waiting).unwrap_or_default();
         let counts = approved.or_else(last).or(waits);
         let counts = versions.iter().find(|record| Some(record.version) == counts);
-        let job = counts.and_then(|record| self.job(&record.fact.value));
+        let job = counts.and_then(|record| self.job_words(&record.fact.value));
         let book = Handbook { approved, waits, held, shown, job };
         self.index().learn_handbook(name.clone(), seen, book.clone());
         Ok(book)
@@ -296,7 +296,7 @@ impl<S: Store> Team<S> {
     }
 
     /// What the handbook of an agent says first. One that cannot be read says nothing, and stops nobody.
-    fn job(&self, value: &Value) -> Option<String> {
+    fn job_words(&self, value: &Value) -> Option<String> {
         let file = folder_of(value)?.remove("AGENTS.md")?;
         first_sentence(&String::from_utf8(self.small_file(&file.sha256).ok()?).ok()?)
     }
