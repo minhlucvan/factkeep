@@ -60,6 +60,8 @@ pub struct Me {
     pub store: String,
     /// The workspace on that server.
     pub workspace: Option<String>,
+    /// Why this running copy writes nothing more, if a person put another window in its place.
+    pub replaced: Option<String>,
 }
 
 /// A question that can be taken now.
@@ -579,7 +581,7 @@ impl Office {
     pub fn me(&self) -> Answered<Me> {
         match &self.side {
             Side::Here { who, named, .. } => {
-                Ok(Me { name: who.name.to_string(), store: named.clone(), workspace: None })
+                Ok(Me { name: who.name.to_string(), store: named.clone(), workspace: None, replaced: None })
             }
             Side::There(client) => {
                 let me: Value = client.get("/v1/me")?;
@@ -588,6 +590,7 @@ impl Office {
                     name: word("name").unwrap_or_default(),
                     store: client.address().to_owned(),
                     workspace: word("workspace"),
+                    replaced: word("replaced"),
                 })
             }
         }

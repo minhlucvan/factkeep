@@ -783,7 +783,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 | `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
 | `factkeep start next` | Does the task that has waited longest |
 | `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, suggests what of it comes in and keeps that in step, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
-| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent |
+| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent. With `--back WORD` it takes the place of another window. [Bring it back](people.md#bring-an-agent-back) gives you that line |
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
 

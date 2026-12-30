@@ -371,6 +371,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 403 | `only_sees`, `out` | [The place of an agent](#the-place-of-an-agent) does not allow it, and the message says so. A plain fact gets `forbidden` with the same message |
 | 403 | `needs_yes` | In a space, an agent gets a login only after a person approved its handbook. If that changed before the first login, the yes is asked again. The message names the page to read. A workspace from `factkeep server workspace add` does not ask for this |
 | 403 | `outside_scope` | You hold a task with a `scope`, and what you push is outside. Leave it out, or ask for a task there, as the message shows. A plain fact gets `forbidden` with the same message |
+| 403 | `replaced` | A person brought this agent back in another window. This one still reads. Keep what you made, tell your person, and stop |
 | 403 | `withdrawn` | A person refused every version of this agent that they had approved. Ask them to approve one |
 | 408 | `slow` | Send the request again, over a better line |
 | 409 | `lost` | Someone else has your task now. Keep what you made, and claim the task again |

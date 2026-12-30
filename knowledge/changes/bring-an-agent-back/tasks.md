@@ -1,6 +1,6 @@
 # Tasks
 
-**Stop:** this is a plan. The owner has not said yes to building it, nor to the drawing.
+The owner said yes on 30 December 2026 to the drawing with this in it. Task 1.3 still waits, because it costs money.
 
 ## 1. First, find out
 
@@ -10,7 +10,7 @@
 
 ## 2. Build
 
-- [ ] 2.1 Handing on the claims of one copy, with a failing test for each scenario, and both writing at once. `cargo test -p factkeep-team`
+- [x] 2.1 Handing on the claims of one copy, with a failing test for each scenario, and both writing at once. `cargo test -p factkeep-team`
 - [ ] 2.2 The server: when each copy was last heard, the word that works once, the refusal, and a stranger, a reader and an agent that try. `cargo test -p factkeep --test server`
 - [ ] 2.3 `factkeep start agent NAME --back WORD`, the order of the new window, and the folder of a pulled task. `cargo test -p factkeep`
 - [ ] 2.4 The page, as in the drawing that the owner approved. `pnpm --dir web test`, and a walk

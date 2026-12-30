@@ -68,6 +68,9 @@ listed! {
         LetAgentIn,
         /// Taking an agent into the team, on trial, or out.
         PlaceAgent,
+        /// Bringing back an agent that came in through the login of somebody else. For their own, a person who may write
+        /// can do it.
+        ReplaceWindow,
         /// What an agent on trial gives counts only after a yes.
         PassTrial,
         /// Letting in a computer.
@@ -132,6 +135,9 @@ impl OnlyPeople {
         match self {
             Self::LetAgentIn => "letting an agent in for the first time, by a yes to its handbook",
             Self::PlaceAgent => "deciding who is in the team",
+            Self::ReplaceWindow => {
+                "bringing back an agent in a new window, in the place of one that somebody else let in"
+            }
             Self::PassTrial => "a yes to what an agent on trial hands in",
             Self::LetComputerIn => "letting a computer in",
             Self::GiveKeys => "making a key for someone, or saying what a person may do",
@@ -168,7 +174,7 @@ impl OnlyPeople {
     #[must_use]
     pub fn about(self) -> About {
         match self {
-            Self::LetAgentIn | Self::PlaceAgent | Self::PassTrial => About::Agents,
+            Self::LetAgentIn | Self::PlaceAgent | Self::ReplaceWindow | Self::PassTrial => About::Agents,
             Self::LetComputerIn
             | Self::GiveKeys
             | Self::MakeSpace
@@ -206,6 +212,7 @@ impl OnlyPeople {
             Self::GiveKeys | Self::MakeSpace => Person::Manages,
             Self::LetAgentIn
             | Self::PlaceAgent
+            | Self::ReplaceWindow
             | Self::PassTrial
             | Self::Decide
             | Self::WriteDecided

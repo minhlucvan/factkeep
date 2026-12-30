@@ -13,7 +13,7 @@ import { Tile, type Look } from "../../design/tile.tsx";
 import { inOneLine } from "../apart.tsx";
 import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { rowsOf, taskAddress, TONES } from "../journal/index.tsx";
-import { LOOKS, lookOf } from "../looks.ts";
+import { LOOKS, lookOf, programOf } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, keptSteps, startOf, stepsWith, taskOf, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
@@ -22,6 +22,7 @@ import { useNewWork } from "../new-work.ts";
 import { followed } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
+import { Away, Back } from "./back.tsx";
 import { DeepAgent } from "./deep.tsx";
 import { propertiesOf, useFace } from "./face.tsx";
 import { SetUp } from "./set-up.tsx";
@@ -55,7 +56,7 @@ function OneAgent({ name, query }: { name: string; query: URLSearchParams }) {
   const run = agents.find(({ line }) => line.agent === name);
   // One that a plugin runs has pages of its own. It has them too while its computer is off.
   if (run && one?.line) return <Run key={name} one={one} line={one.line} run={run} title={title} query={query} />;
-  if (isKnown && one?.line) return <InWindow key={name} one={one} line={one.line} title={title} hasAdmin={hasAdmin} />;
+  if (isKnown && one?.line) return <InWindow key={name} one={one} line={one.line} title={title} hasAdmin={hasAdmin} isBack={query.has("back")} />;
   return (
     <Page look={LOOKS.agent} title={title} way={[{ name: "Members", to: "/people" }]}>
       {!all || !isKnown ? <Waiting why={why} /> : <p role="alert">{`There is no agent with the name ${nameOf(name)}.`}</p>}
@@ -63,7 +64,7 @@ function OneAgent({ name, query }: { name: string; query: URLSearchParams }) {
   );
 }
 
-function InWindow({ line, title, ...own }: { one: One; line: Line; title: string; hasAdmin: boolean }) {
+function InWindow({ line, title, ...own }: { one: One; line: Line; title: string; hasAdmin: boolean; isBack: boolean }) {
   return (
     <Page {...useFace(line)} title={title} way={[{ name: "Members", to: "/people" }]} tools={<Tools line={line} title={title} />}>
       <About {...own} line={line} title={title} />
@@ -103,7 +104,10 @@ function Tools({ line, title }: { line: Line; title: string }) {
   const decides = me.role === "approve" || me.role === "manage";
   const placing = usePlacingItems(line, title, decides);
   const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => begin({ who: line.agent }) };
-  const more = decides && takesWork(line) ? [work, ...placing] : placing;
+  const { go } = useGoing();
+  const isStarted = isInTeam(line) && line.heard_at !== undefined && line.seat.window && me.role !== "read";
+  const back: MenuItem & { does: () => void } = { id: "return", name: "Bring it back", says: "In a new window, with the work that it began", sign: "window", does: () => go(`/${line.agent}?back`) };
+  const more = [...(decides && takesWork(line) ? [work] : []), ...(isStarted ? [back] : []), ...placing];
   return (
     <>
       <Star place={line.agent} />
@@ -113,7 +117,7 @@ function Tools({ line, title }: { line: Line; title: string }) {
   );
 }
 
-function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: string; hasAdmin: boolean }) {
+function About({ one, line, title, hasAdmin, isBack }: { one: One; line: Line; title: string; hasAdmin: boolean; isBack: boolean }) {
   const { me } = useSpace();
   const decides = me.role === "approve" || me.role === "manage";
   const isIn = isInTeam(line);
@@ -139,9 +143,9 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
           ) : (
             <Standing one={rest} hasAdmin={hasAdmin} />
           )}
-          {isQuiet && " Start it again on its computer. The text for it is below, and it goes on with the work that waits for it."}
         </p>
       </div>
+      {isBack && mayStart && line.seat.window ? <Back agent={line.agent} program={programOf(line)?.name} /> : isQuiet && <Away agent={line.agent} />}
       {line.trial && line.stands !== "out" && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
       <Waits line={line} decides={decides} />
       <Properties all={propertiesOf(line, owner)} />

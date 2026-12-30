@@ -82,6 +82,7 @@ impl Workspace {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (keys, space) = (Arc::clone(keys), name.clone());
         let (approvers, of) = (Arc::clone(&keys), name.clone());
+        let (replaced, within) = (Arc::clone(&keys), name.clone());
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |_, value| all_here(&kept, value))
             .with_reader(move |sha256| small.small(sha256))
@@ -101,6 +102,14 @@ impl Workspace {
             .with_approvers(move |person, since| {
                 approvers.approves_since(&of, person, since).map_err(|error| {
                     eprintln!("factkeep: workspace {of}: who may approve cannot be read: {error}");
+                    "the keys cannot be read now".into()
+                })
+            })
+            .with_replaced(move |who| {
+                replaced.why_replaced(&within, who).map_err(|error| {
+                    eprintln!(
+                        "factkeep: workspace {within}: which windows were replaced cannot be read: {error}"
+                    );
                     "the keys cannot be read now".into()
                 })
             })

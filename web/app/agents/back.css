@@ -1,0 +1,50 @@
+.back {
+  margin-block: 4px 22px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.back > p:first-child {
+  margin-block-start: 0;
+}
+.back .windows {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.back .windows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 6px;
+}
+.back .windows small {
+  display: block;
+  color: var(--soft);
+}
+.back .waits-for {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.back .waits-for i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 7px;
+  border-radius: 50%;
+  background: var(--yellow, currentColor);
+}
+.away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-block-end: 14px;
+}
+.away > span::first-letter {
+  text-transform: uppercase;
+}

@@ -320,6 +320,12 @@ export type AtWork = {
 
 /** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
 export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
+/** A running copy of an agent, and what it holds. Whether it still runs, nobody knows. */
+export type AgentCopy = { instance: string; heard_at: string | null; owner?: string; computer?: string; nameless: boolean; holds: { instance: string; task: string; title: string; given?: string[]; until: string }[]; may_replace: boolean };
+/** `GET /v1/agent/copies`. */
+export type AgentCopies = { copies: AgentCopy[] };
+/** `POST /v1/do/agent.back`: what a person pastes into the window that takes the place of a copy. */
+export type WayBack = { word: string; text: string; until: string; copy: AgentCopy };
 /** `GET /v1/offers`: the agents and the plugins that come with the program. */
 export type Offered = { offers: { name: string; about: string; handbook: string; writes: boolean }[]; plugins: { key: string; title: string; about: string; files: string[] }[] };
 /** `GET /v1/tool-answer`: how far a question to a plugin is, and its answer in Markdown. */

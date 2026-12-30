@@ -25,7 +25,7 @@ use crate::steps::{First, noes, refused, wanted as wanted_by, way_out, with_noes
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
-const MINUTES: u32 = 30;
+pub(crate) const MINUTES: u32 = 30;
 /// How many of the oldest tasks one round tries, before it looks again.
 const CHOICES: usize = 50;
 /// So many things an agent can ask in one go, with so many answers each to choose from.
@@ -473,6 +473,11 @@ impl<S: Store> Team<S> {
         remember(&mut holding.task, self.now());
         let written = self.write_held(who, &holding, Some(until)).await?;
         Ok(written.map(|version| (version, holding)))
+    }
+
+    /// Notes in a task who holds it now.
+    pub(crate) fn now_held(&self, task: &mut Task) {
+        remember(task, self.now());
     }
 
     /// Ends a claim with a question for a person. Needs `work`.
@@ -937,7 +942,7 @@ fn minutes(asked: Option<u32>) -> Result<u32, Error> {
     }
 }
 
-fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
+pub(crate) fn later(now: Timestamp, minutes: u32) -> Result<Timestamp, Error> {
     Timestamp::from_millis(now.as_millis() + i64::from(minutes) * 60_000)
         .map_err(|error| Error::Invalid(error.to_string()))
 }

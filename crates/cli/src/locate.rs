@@ -5,11 +5,11 @@ use std::path::Path;
 use factkeep_app::{Address, AnyStore, Error, Project, visible, worker};
 use factkeep_contract::{Author, Clock, Key};
 use factkeep_store_remote::{Client, RemoteStore};
-use factkeep_team::workspace::Workspace;
+use factkeep_team::workspace::{From, Workspace};
 use serde_json::Value;
 
 use crate::problem::Problem;
-use crate::settings::{self, Agents, Logins};
+use crate::settings::{self, Agents, Logins, Mark};
 
 /// A store that was named.
 pub struct Located {
@@ -64,10 +64,29 @@ pub fn no_store() -> Error {
     )
 }
 
-/// The running copy: as given, or the session, or one name for this person on this computer.
+/// The running copy: as given, or the window, or one name for this person on this computer.
 pub fn instance(author: &Author) -> Result<String, Error> {
-    let given = variable("FACTKEEP_INSTANCE")?.or_else(|| author.session.clone());
+    let given = variable("FACTKEEP_INSTANCE")?.or_else(|| author.session.as_deref().map(window_of));
     Ok(given.unwrap_or_else(settings::instance))
+}
+
+/// The name of the window of a session, which is that of its first one.
+pub fn window_of(session: &str) -> String {
+    // A mark that cannot be read is told of where it counts.
+    let marked = Mark::of(session).ok().flatten().and_then(|mark| mark.instance);
+    marked.unwrap_or_else(|| session.to_owned())
+}
+
+/// The running copy in the folder of a task: the one that claimed it, or this window if it took the place of that one.
+pub fn instance_of(from: &From, address: &Address, author: &Author) -> Result<String, Error> {
+    let own = instance(author)?;
+    let is_ours = match (address, &from.agent) {
+        (Address::Remote(server), Some(agent)) if own != from.instance => {
+            settings::has_place_of(server, agent, &from.instance, &own)?
+        }
+        _ => false,
+    };
+    Ok(if is_ours { own } else { from.instance.clone() })
 }
 
 /// The running copy that writes from this folder. In the folder of a task that is not finished, it is the one that
@@ -76,7 +95,7 @@ pub fn instance_at(here: &Path, address: &Address, author: &Author) -> Result<St
     if let Some((root, list)) = Workspace::around(here)?.filter(|(_, list)| !list.finished)
         && Address::parse(&list.from.store, &root)? == *address
     {
-        return Ok(list.from.instance);
+        return Ok(instance_of(&list.from, address, author)?);
     }
     Ok(instance(author)?)
 }

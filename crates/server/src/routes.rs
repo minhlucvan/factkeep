@@ -161,6 +161,9 @@ pub(crate) struct Me {
     owner: Option<Key>,
     /// The running copy that asks.
     instance: String,
+    /// Why it writes nothing more, if a person put another window in its place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replaced: Option<String>,
     /// Of the program that is the server.
     version: &'static str,
     /// The number of the protocol that it speaks.
@@ -173,10 +176,16 @@ pub(crate) async fn me(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
 ) -> Answered<Me> {
-    let (key, instance) = (caller.key, caller.who.instance);
-    let space = key.workspace.clone();
+    let (key, who) = (caller.key, caller.who);
+    let (space, instance) = (key.workspace.clone(), who.instance.clone());
     let largest_file = server.most_file;
-    let title = server.blocking(move |server| Ok(server.folder.keys().title(&space)?)).await?;
+    let look = move |server: &Server| {
+        let keys = server.folder.keys();
+        let replaced =
+            if who.name.as_str().starts_with("agents/") { keys.why_replaced(&space, &who)? } else { None };
+        Ok((keys.title(&space)?, replaced))
+    };
+    let (title, replaced) = server.blocking(look).await?;
     Ok(Json(Me {
         workspace: key.workspace,
         title,
@@ -187,6 +196,7 @@ pub(crate) async fn me(
         parent: key.parent,
         owner: key.owner,
         instance,
+        replaced,
         version: env!("CARGO_PKG_VERSION"),
         protocol: PROTOCOL,
         largest_file,

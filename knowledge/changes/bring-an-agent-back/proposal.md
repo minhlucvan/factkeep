@@ -30,11 +30,10 @@ None
 
 ## Impact
 
-- **Owner:** `crates/team` for handing the claim on, `crates/server` for the copies that it heard and for the refusal, `crates/cli` for the line, and later `web/app/agents`
-- **Stored shape:** a claim can name the copy that it came from, and an agent the copies that were replaced. An older program must not lose this, so `PROTOCOL` may have to go up. Task 1.1 finds out
+- **Owner:** `crates/team` for handing the claim on, `crates/server` for the copies that it heard and for the refusal, `crates/cli` for the line, and `web/app/agents`
+- **Stored shape:** none in a space. When each copy was heard, and which were replaced, stands beside the logins. `PROTOCOL` stays
 
 ## Not in this change
 
 - **Agents that a runner starts.** They have Stop and go on by themselves.
 - **Copying files from the old computer.** The server cannot reach it.
-- **The look.** The owner has not approved the drawing yet.

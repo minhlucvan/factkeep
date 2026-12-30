@@ -110,6 +110,17 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   const came = useMemo(() => Date.now(), [line]);
   if (line?.stands === "out") return <Label>Let go</Label>;
   const [work] = works?.works ?? [];
+  // What it began it still holds, and nobody knows whether it works.
+  if (work && line?.heard_at && line.quiet && !line.seat.runs) {
+    return (
+      <span className="soft">
+        Last heard {ago(Date.parse(line.heard_at), Date.now())}, in the middle of{" "}
+        <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>
+          <bdi>{plainTitle(work.title)}</bdi>
+        </a>
+      </span>
+    );
+  }
   if (work && works) {
     return (
       <span className="run">

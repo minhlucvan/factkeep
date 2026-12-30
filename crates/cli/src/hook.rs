@@ -65,10 +65,11 @@ fn begins(told: &Told, desktop: Desktop) -> Says {
     let session = &told.session_id;
     // `/clear` gives the window a new session, and it stays the same agent.
     if told.source == "clear"
-        && let Some((address, agent)) = settings::take_cleared(&desktop.clock)?
+        && let Some((address, agent, instance)) = settings::take_cleared(&desktop.clock)?
     {
         // This comes first: if the settings are damaged, the window is still an agent.
-        Mark { address: address.clone(), agent: agent.clone(), no: Vec::new() }.save(session)?;
+        Mark { address: address.clone(), agent: agent.clone(), no: Vec::new(), instance: Some(instance) }
+            .save(session)?;
         Agents::change(&address, |place| {
             Mark::keep(session, &address, &agent, place)?;
             place.remember(session, agent);
@@ -236,7 +237,7 @@ fn ends(told: &Told, clock: &Clock) -> Says {
     if told.reason == "clear"
         && let Some((address, agent)) = known().or_else(marked)
     {
-        settings::keep_cleared(&address, &agent, clock)?;
+        settings::keep_cleared(&address, &agent, locate::window_of(session), clock)?;
         Mark::remove(session);
         // What waits for the old conversation ends with this.
         Agents::change(&address, |place| {

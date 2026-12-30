@@ -1,6 +1,6 @@
 # Verification
 
-Nothing is built. This is what was looked at before the plan, on 30 December 2026 on one Mac, without a paid run and without a download.
+The first two parts were looked at before the plan, on 30 December 2026 on one Mac, without a paid run and without a download.
 
 ## Which program gives a window a name
 
@@ -27,3 +27,28 @@ With the program of 0.3.0, a throwaway server and the login of an invented perso
 | 4 | A third window without a name elsewhere pulls the same task | It gets the task too, with a second folder. **Two windows without a name work on one task, and neither hears of the other** |
 
 Number 4 is so today, also without this change.
+
+## Red
+
+`cargo test -p factkeep-team --test returning`, with the functions there and empty: 4 passed, **12 failed**, 8 ignored.
+
+The tests of the server, the command and the page were written beside their code. **Nobody saw them fail first.**
+
+## Green
+
+On 30 December 2026:
+
+- `cargo test -p factkeep-team --test returning`: 16 passed, 0 failed, 8 ignored
+- `cargo test -p factkeep-team --test fixed`: 6 passed, 0 failed, 3 ignored
+- `cargo test -p factkeep-core --lib fixed`: 5 passed, 0 failed
+- `pnpm exec vitest run` in `web`: 1,113 passed. `tsc --noEmit` says nothing
+- `cargo check -p factkeep --test server`: no error and no warning
+
+## Not run
+
+- **All tests of the server and of the command,** with `returning::` and `shapes::` among them. They compile, and no one ran them yet. A large build waits for its turn and for room on the disk
+- **The walks in a browser.** So nobody has looked at the page yet, at 390 or in the dark either
+- `docs/openapi.json` and `crates/review/built` are built at the join, so the test that compares the description fails until then
+- `cargo xtask verify`
+- Task 1.3, which costs money, and task 3.1 with two real windows
+- The program of 0.3.0 against a server with this. No stored shape changed, and it shows the sentence of each refusal, but this was read and not tried

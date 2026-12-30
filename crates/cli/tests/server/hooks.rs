@@ -21,7 +21,7 @@ fn begin(someone: &Someone, event: &str, told: &Value) -> Child {
     child
 }
 
-fn hook(someone: &Someone, event: &str, told: &Value) -> Output {
+pub fn hook(someone: &Someone, event: &str, told: &Value) -> Output {
     end(begin(someone, event, told))
 }
 

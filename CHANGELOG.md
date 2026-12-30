@@ -8,6 +8,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 - **A marketplace.** The agents and plugins that come with the program stand on one page, each with what it reads, writes and costs. An agent or a plugin of your own comes in from a folder. Nothing works before your yes. [DeepAgent](docs/deepagent.md#another-agent).
 - **A new agent begins as an empty page:** a name, its program and what it takes care of. An agent has an icon and a cover like each page, and shows the mark of its program. [People and agents](docs/people.md#bring-somebody-in).
+- **Bring an agent back.** When its window is gone, one line in a new window goes on with its work, and the old window writes nothing more. What that did not hand in stays on its computer. [People and agents](docs/people.md#bring-an-agent-back).
 - **The page of admin shows what it found,** with a button to look again now, and the time of its round each morning.
 
 ## [0.3.0] - 2026-12-30

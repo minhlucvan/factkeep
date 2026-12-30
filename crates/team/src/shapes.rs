@@ -27,6 +27,7 @@ mod messages;
 mod pages;
 mod plans;
 mod playbooks;
+mod returning;
 mod spaces;
 mod standing;
 mod suggestions;
@@ -83,6 +84,7 @@ pub use playbooks::{
     Skip, Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,
 };
 
+pub use returning::{CopyHolds, LeftBehind, TookOver};
 pub use spaces::{
     AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderRound, FolderSoFar,
     Journal, JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember,

@@ -129,7 +129,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     tab.go("/agents/planner", &format!("{} && document.querySelector('.paste')", there("planner")));
     assert_eq!(
         tab.run(PARTS),
-        json!(["Start it", "Handbook", "Where planner works", "Its folder", "Working journal"])
+        json!(["Start it", "Handbook", "Where planner works", "Its space", "Its folder", "Working journal"])
     );
     let text = tab.run("document.querySelector('.paste').textContent").as_str().unwrap().to_owned();
     assert!(text.contains("factkeep start agent planner") && !text.contains("fk_"), "{text}");
@@ -382,27 +382,36 @@ fn else_was_faster(tab: &mut Tab, is_first: bool) {
     assert_eq!(tab.run("location.pathname.endsWith('/people')"), true);
 }
 
-/// Whoever only reads sees all of it and changes nothing. One that is quiet says how to start it again.
+/// Whoever only reads sees all of it and changes nothing. One that is quiet can be brought back.
 #[test]
 #[ignore = "it needs a browser"]
 fn who_only_reads_and_an_agent_that_is_quiet() {
     let (mut tab, address) = a_team();
     tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": QUIET}));
     tab.go("/agents/writer", &format!("{} && document.querySelector('#main .code')", there("writer")));
+    tab.until("document.querySelector('.away button')");
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(
-        words.contains(
-            "Start it again on its computer. The text for it is below, and it goes on with the work that waits for it."
-        ),
-        "{words}"
-    );
-    assert!(
-        words.contains("Away since") && !words.contains("works now"),
+        words.contains("Last heard") && words.contains("in the middle of") && !words.contains("works now"),
         "nobody has heard from it: {words}"
     );
+    has(&tab.browser.heard(), "button \"Bring it back\"");
     let parts = tab.run(PARTS);
     assert!(!parts.to_string().contains("Start it\""), "{parts}");
     assert_eq!(parts[0], "Handbook", "how to start it comes first only while nobody ever did: {parts}");
+    tab.run("document.querySelector('.away button').click()");
+    tab.until("document.querySelector('.back .paste')");
+    let line = tab.run("document.querySelector('.back').innerText").as_str().unwrap().to_owned();
+    for wanted in
+        ["start agent writer --back ", "Waits for it", "What it did not save here stays in the old window"]
+    {
+        assert!(line.contains(wanted), "{wanted} is not in {line}");
+    }
+    assert!(!line.contains("fk_"), "{line}");
+    tab.run(
+        "[...document.querySelectorAll('.back button')].find((it) => it.textContent === 'Not now').click()",
+    );
+    tab.until("!document.querySelector('.back') && document.querySelector('.away')");
 
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;
     tab.door.sign_in_with(&guest);

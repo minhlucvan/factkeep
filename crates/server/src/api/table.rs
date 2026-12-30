@@ -65,6 +65,7 @@ use crate::offered::{
     AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
 };
 use crate::refused::Refused;
+use crate::returning::{BringBack, CameBack, ComeBack, CopiesAsk, CopyList, WayBack};
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
@@ -995,6 +996,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<CopiesAsk>),
+        gives: json::<CopyList>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/agent/copies",
+            "agent_copies",
+            "Lists the windows of an agent that hold work or were heard lately, with what each holds.",
+            || get(read_people::copies),
+        )
+    },
+    Route {
         gives: json::<Part<read_people::Agents>>(),
         ..Route::read(
             "/v1/agents",
@@ -1541,6 +1553,31 @@ pub(crate) const ROUTES: &[Route] = &[
             "agent_window",
             "Says yes to an agent that works in a window, and no longer by itself.",
             || post(actions::offers::window),
+        )
+    },
+    Route {
+        // Whoever may not is told who can.
+        needs: Needs::Role(Role::Read),
+        takes: json::<BringBack>(),
+        gives: json::<Did<WayBack>>(),
+        refuses: &[(404, "not_found"), (409, "not_ready"), (409, "several")],
+        ..Route::action(
+            "/v1/do/agent.back",
+            "agent_back",
+            "Gives a word with which a new window takes the place of a window of an agent. Nothing changes before that.",
+            || post(actions::offers::back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ComeBack>(),
+        gives: json::<Did<CameBack>>(),
+        refuses: &[(403, "replaced"), (404, "not_found"), (409, "same_window"), (503, "busy")],
+        ..Route::action(
+            "/v1/do/agent.return",
+            "agent_return",
+            "Takes the place of another window of this agent, with its open work. That one writes nothing more.",
+            || post(actions::offers::returns),
         )
     },
     Route {
@@ -2201,6 +2238,7 @@ const ACTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2219,6 +2257,7 @@ const TRY: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (409, "conflict"),
@@ -2235,6 +2274,7 @@ const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2248,6 +2288,7 @@ const READING: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2264,6 +2305,7 @@ const PAGE: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),

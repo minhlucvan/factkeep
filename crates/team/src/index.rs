@@ -1133,6 +1133,11 @@ impl Index {
         })
     }
 
+    /// The tasks that a copy of this name claimed last, the oldest first. The claim can be over, and nobody else has it.
+    pub fn ever_claimed(&self, name: &Key) -> Vec<Key> {
+        self.claimed_by.get(name.as_str()).into_iter().flatten().map(|(.., key)| key.clone()).collect()
+    }
+
     /// The tasks that say where this caller may write. Without a chosen name it can be any instance, so those of all
     /// with the same name count.
     pub fn grips(&self, who: &Who, now: Timestamp) -> Vec<Grip> {

@@ -17,13 +17,14 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::heard::Heard;
+use crate::returning::HeardCopies;
 
 /// Starts every key, so that a tool that looks for secrets can find a lost one.
 const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 12] = [
+const STEPS: [&str; 13] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -68,6 +69,15 @@ const STEPS: [&str; 12] = [
     // Named as in `apart`: see `in_step`. A round from before said nothing of these.
     "ALTER TABLE rounds ADD COLUMN kept_back TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE rounds ADD COLUMN not_approved TEXT NOT NULL DEFAULT '[]'",
+    // The running copies of each agent, with the key that each came with last, and those that write nothing more.
+    "CREATE TABLE copies (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, instance TEXT NOT NULL, key TEXT NOT NULL,
+        at INTEGER NOT NULL, PRIMARY KEY (workspace, name, instance)
+    ) STRICT, WITHOUT ROWID;
+    CREATE TABLE replaced (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, instance TEXT NOT NULL, by TEXT NOT NULL,
+        at INTEGER NOT NULL, PRIMARY KEY (workspace, name, instance)
+    ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
@@ -186,6 +196,7 @@ pub struct Keys {
     connection: Mutex<Connection>,
     clock: Clock,
     heard: Mutex<Heard>,
+    copies: Mutex<HeardCopies>,
 }
 
 impl Keys {
@@ -216,7 +227,12 @@ impl Keys {
                 .map_err(failed)?;
         }
         update.commit().map_err(failed)?;
-        Ok(Self { connection: Mutex::new(connection), clock, heard: Mutex::default() })
+        Ok(Self {
+            connection: Mutex::new(connection),
+            clock,
+            heard: Mutex::default(),
+            copies: Mutex::default(),
+        })
     }
 
     pub(crate) fn now(&self) -> Timestamp {
@@ -225,6 +241,10 @@ impl Keys {
 
     pub(crate) fn heard(&self) -> MutexGuard<'_, Heard> {
         self.heard.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn copies(&self) -> MutexGuard<'_, HeardCopies> {
+        self.copies.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
@@ -943,7 +963,7 @@ mod tests {
         let could = |name: &str| keys.approves_since("acme", &Key::parse(name).unwrap(), yes).unwrap();
         assert_eq!((could("people/ana"), could("people/ben")), (true, false));
         let format = keys.lock().pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
-        assert_eq!(format, Ok(12));
+        assert_eq!(format, Ok(13));
     }
 
     /// The server looks at a key a moment before this, and a person may end it in that moment.

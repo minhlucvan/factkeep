@@ -46,8 +46,22 @@ Press the name of an agent. There you find:
 The menu with three dots has:
 
 - **Give work.**
+- **Bring it back.** It goes on in a new window, as below.
 - **Put it on trial.** Each of its next five results waits for your yes. Then you decide whether it comes into the team.
 - **Let it go.** It gets no work and reads nothing here any more. All that it wrote stays. "Take it back into the team" undoes it.
+
+### Bring an agent back
+
+You closed the window of an agent, or do not know where it is. Press **Bring it back** on its page, and paste the line into a new window. The new window has the open work at once, and the handbook and the pages of the agent as before.
+
+- **Nothing changes before you paste the line.** It works once, for ten minutes. There is no key in it, and it opens nothing on a computer without a login.
+- **The old window writes nothing more.** If it wakes up, it says that you brought the agent back, and stops. It can still read.
+- **What the old window did not hand in is still on its computer.** Nobody else can see it, and nothing is deleted.
+- **If the agent works in several windows,** you choose which one is replaced. The others go on. Windows of a program that gives them no name count as one, and all of them stop.
+- **Factkeep cannot see whether a window is closed.** It says when the agent was last heard.
+- **This is no lock.** The old window has the same login. To keep a computer out for sure, end its login under [Logins and keys](settings.md#safety).
+
+Who says yes here can do this, and the person through whose login that window came in.
 
 ## What can go wrong
 

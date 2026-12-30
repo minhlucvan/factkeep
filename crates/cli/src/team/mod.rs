@@ -314,7 +314,9 @@ impl Desktop {
             let problem = format!("this task belongs to {}: leave --store out", from.store);
             return Err(Error::Invalid(problem).into());
         }
-        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone(), root)?.0)
+        let address = Address::parse(&from.store, root)?;
+        let instance = locate::instance_of(from, &address, &self.author)?;
+        Ok(self.at(address, instance, root)?.0)
     }
 
     fn around(&self) -> Result<Option<(PathBuf, List)>, Problem> {

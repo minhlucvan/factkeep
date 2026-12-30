@@ -435,8 +435,11 @@ pub enum Order {
         /// Its name, such as writer
         name: String,
         /// Do the work that waits, and stop: for a helper beside another agent
-        #[arg(long)]
+        #[arg(long, conflicts_with = "back")]
         once: bool,
+        /// Take the place of another window of this agent, with the word that the page of the agent shows
+        #[arg(long, value_name = "WORD")]
+        back: Option<String>,
     },
 }
 

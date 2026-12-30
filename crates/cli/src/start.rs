@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use factkeep_app::{Address, Error, visible};
-use factkeep_contract::{Author, Key, Leave, Record};
+use factkeep_contract::{Author, Key, Leave, Record, Timestamp};
+use factkeep_team::shapes::{CopyHolds, LeftBehind};
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::Said;
@@ -12,7 +14,7 @@ use crate::args::Order;
 use crate::locate;
 use crate::login::agent;
 use crate::problem::Problem;
-use crate::settings::{Agents, Mark, Waiter};
+use crate::settings::{self, Agents, Mark, Waiter};
 use crate::setup::steps;
 use crate::team::Office;
 use crate::team::{ADMIN, Beside, Desktop, Work};
@@ -70,8 +72,13 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
         Order::Task { words } => {
             for_one_who_comes_in(order, "helper").replace(WORDS, &quoted(&words.join(" "))?)
         }
-        Order::Admin => be(order, &locate::agent("admin")?, false, desktop)?,
-        Order::Agent { name, once } => be(order, &locate::agent(name)?, *once, desktop)?,
+        Order::Admin => be(order, &locate::agent("admin")?, None, desktop)?,
+        Order::Agent { name, back: Some(word), .. } => {
+            let agent = locate::agent(name)?;
+            let came = come_back(&agent, word, desktop)?;
+            be(if agent.as_str() == ADMIN { &Order::Admin } else { order }, &agent, Some(&came), desktop)?
+        }
+        Order::Agent { name, .. } => be(order, &locate::agent(name)?, None, desktop)?,
         Order::Next { wait, most } => {
             let session = author_session(desktop)?;
             let waiter = session.as_deref().filter(|_| *wait).map(Waiter::only).transpose()?;
@@ -157,25 +164,115 @@ fn help_others(agents: &Beside, waits: bool) -> String {
 pub fn again(agent: &Key, desktop: &Desktop) -> Result<String, Problem> {
     let order = match agent.as_str() {
         ADMIN => Order::Admin,
-        name => Order::Agent { name: name.to_owned(), once: false },
+        name => Order::Agent { name: name.to_owned(), once: false, back: None },
     };
-    be(&order, agent, false, desktop)
+    be(&order, agent, None, desktop)
+}
+
+/// A window that took the place of another one of the same agent.
+struct Came {
+    /// The name that it has to set for each command, if its program gives it none of its own.
+    named: Option<String>,
+    /// What it goes on with, in words.
+    words: String,
+}
+
+/// What the server says to a window that takes the place of another one.
+#[derive(Deserialize)]
+struct CameBack {
+    by: Key,
+    copy: String,
+    heard_at: Option<Timestamp>,
+    computer: Option<String>,
+    took: Vec<CopyHolds>,
+    #[serde(default)]
+    left: Vec<LeftBehind>,
+}
+
+/// Takes the place of another window of this agent. Until the server says so, this window is nobody.
+fn come_back(name: &Key, word: &str, desktop: &Desktop) -> Result<Came, Problem> {
+    let Desktop { typed, here, author, clock } = desktop;
+    agent(name, None, typed.as_deref(), here, author, false)?;
+    let Address::Remote(server) = locate::locate(typed.as_deref(), here)?.address else {
+        return Err(Error::Invalid("only on a server a window takes the place of another one".into()).into());
+    };
+    let has_a_name = locate::variable("FACTKEEP_INSTANCE")?.is_some() || author.session.is_some();
+    let mut named = (!has_a_name).then(|| settings::new_instance("back"));
+    let (own, came) = loop {
+        let own = named.clone().map_or_else(|| locate::instance(author), Ok)?;
+        let client = locate::client_of(name, &server, &own)?.ok_or_else(|| no_login(name))?;
+        match client.tell::<_, serde_json::Value>("/v1/do/agent.return", &json!({"word": word})) {
+            Ok(did) => break (own, serde_json::from_value::<CameBack>(did["did"].clone()).map_err(wrong)?),
+            // One conversation can be open in two windows, and then both have its name.
+            Err(refusal) if refusal.code == "same_window" && named.is_none() => {
+                named = Some(settings::new_instance("back"));
+            }
+            Err(refusal) => return Err(refusal.into()),
+        }
+    };
+    settings::take_place(&server, name, &came.copy, &own, clock())?;
+    Ok(Came { named, words: goes_on(&came) })
+}
+
+/// What a new window goes on with. That more can lie on the other computer stands first, because nothing else says it.
+fn goes_on(CameBack { by, heard_at, computer, took, left, .. }: &CameBack) -> String {
+    let heard = heard_at.map_or_else(String::new, |at| format!(", which was last heard at {at}"));
+    let on = computer.as_deref().map_or_else(String::new, |one| format!(" on `{}`", visible(one)));
+    let mut text = format!(
+        "\n\n**You go on for another window of this agent{on}{heard}.** `{by}` brought you back, and that window writes \
+         nothing more. What it did not hand in may still be in its folder on its computer. Tell your person that first.\n"
+    );
+    for CopyHolds { task, title, given, .. } in took {
+        let given: Vec<_> = given.iter().map(|key| format!("`{key}`")).collect();
+        let given = if given.is_empty() {
+            "nothing was handed in so far".to_owned()
+        } else {
+            format!("handed in so far: {}", given.join(", "))
+        };
+        text += &format!(
+            "\n- You hold `{task}`, “{}”: {given}. If its folder is on this computer, go on there, and keep every file \
+             that is in it. Else run `factkeep pull {task} --into FOLDER` with a new folder.",
+            visible(title)
+        );
+    }
+    for LeftBehind { task, title, why } in left {
+        text += &format!("\n- You do not hold `{task}`, “{}”: {}.", visible(title), visible(why));
+    }
+    if took.is_empty() && left.is_empty() {
+        text += "\nIt held no task.";
+    }
+    text
+}
+
+fn no_login(name: &Key) -> Problem {
+    Problem::new("no_agent", format!("`{name}` has no login here: run `factkeep login --as {name}`"))
 }
 
 /// Logs in as an agent and prints its order, with the handbooks that a person approved.
-fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String, Problem> {
+fn be(order: &Order, name: &Key, came: Option<&Came>, desktop: &Desktop) -> Result<String, Problem> {
     let Desktop { typed, here, author, .. } = desktop;
+    let once = matches!(order, Order::Agent { once: true, .. });
     agent(name, None, typed.as_deref(), here, author, !once)?;
-    let (office, _) = desktop.office_of_agent(name)?.ok_or_else(|| {
-        Problem::new("no_agent", format!("`{name}` has no login here: run `factkeep login --as {name}`"))
-    })?;
+    let mut copy = came.and_then(|came| came.named.clone());
+    let own = copy.clone().map_or_else(|| locate::instance(author), Ok)?;
+    let (office, _) = desktop.office_of_agent_as(name, own)?.ok_or_else(|| no_login(name))?;
+    if let Some(why) = office.me()?.replaced {
+        if locate::variable("FACTKEEP_INSTANCE")?.is_some() || author.session.is_some() {
+            return Err(Problem::new("replaced", why));
+        }
+        // All windows without a name were replaced here, so from now on each gets one.
+        copy = Some(settings::new_instance("window"));
+    }
     let named = locate::named_agent()?;
     let is_known = named.map_or(!once && author.session.is_some(), |named| named == *name);
-    let how = if is_known {
+    let agent = (!is_known).then(|| format!("FACTKEEP_AGENT={name}"));
+    let set: Vec<_> = agent.into_iter().chain(copy.map(|copy| format!("FACTKEEP_INSTANCE={copy}"))).collect();
+    let mut how = if set.is_empty() {
         String::new()
     } else {
-        format!(" Set `FACTKEEP_AGENT={name}` for each `factkeep` command, or nothing knows that it is you.")
+        format!(" Set `{}` for each `factkeep` command, or nothing knows that it is you.", set.join(" "))
     };
+    how += came.map_or("", |came| &came.words);
     let mut text = order.text().replace("{agent}", name.as_str()).replace("{name}", &how);
     for (record, words) in office.approved_below(&Key::parse("handbook").map_err(wrong)?)? {
         text += &handbook("Of this space", &record, words.as_deref());
