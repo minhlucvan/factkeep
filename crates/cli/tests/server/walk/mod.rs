@@ -9,7 +9,7 @@
 
 mod agents;
 mod asked;
-mod browser;
+pub(crate) mod browser;
 mod day;
 mod demo;
 mod door;

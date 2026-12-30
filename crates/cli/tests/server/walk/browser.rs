@@ -1,5 +1,6 @@
 //! A browser of this computer, and just enough of its protocol for tests to press real keys.
 
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::io::{Read, Write};
@@ -42,6 +43,10 @@ pub struct Browser {
     asked: u64,
     /// So often the browser asked whether to leave, if the test wants that. Nobody else would ever answer it.
     leaves: Option<u32>,
+    /// The default script context of each frame that the browser has told of, by the id of the frame.
+    contexts: HashMap<String, i64>,
+    /// What the browser told while a test waited for an answer.
+    events: Vec<Value>,
 }
 
 fn program() -> PathBuf {
@@ -69,6 +74,11 @@ impl Browser {
     /// Starts a browser with an empty profile that can reach nothing but this computer, and opens an address. A `calm`
     /// one asks pages not to move, so that scrolling is over at once.
     pub fn open(address: &str, calm: bool) -> Self {
+        Self::open_with(address, calm, &[])
+    }
+
+    /// The same with more of the browser's own flags, such as one that turns off its popup blocker.
+    pub fn open_with(address: &str, calm: bool, extra: &[&str]) -> Self {
         let profile = tempfile::tempdir().unwrap();
         let program = program();
         let child = Command::new(&program)
@@ -88,6 +98,7 @@ impl Browser {
                 if calm { "--force-prefers-reduced-motion" } else { "--force-prefers-no-reduced-motion" },
                 "about:blank",
             ])
+            .args(extra)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -105,14 +116,46 @@ impl Browser {
             assert!(Instant::now() < end, "{} opened no page", program.display());
             thread::sleep(Duration::from_millis(50));
         };
-        Self { _program: Some((child, profile)), door, line, asked: 0, leaves: None }.at_address(address)
+        Self {
+            _program: Some((child, profile)),
+            door,
+            line,
+            asked: 0,
+            leaves: None,
+            contexts: HashMap::new(),
+            events: Vec::new(),
+        }
+        .at_address(address)
     }
 
     /// One more tab of the same browser, which has the same cookies, locks and channels.
     pub fn beside(&self, address: &str) -> Self {
         let made = asks(&self.door, "PUT", "/json/new?about:blank").expect("the browser opens a tab");
         let line = speaks(&self.door, &made).expect("the new tab listens");
-        Self { _program: None, door: self.door.clone(), line, asked: 0, leaves: None }.at_address(address)
+        Self {
+            _program: None,
+            door: self.door.clone(),
+            line,
+            asked: 0,
+            leaves: None,
+            contexts: HashMap::new(),
+            events: Vec::new(),
+        }
+        .at_address(address)
+    }
+
+    /// The page or frame of one target that the browser lists, such as a sandboxed frame in a process of its own.
+    pub fn on_target(&self, target: &Value) -> Self {
+        let line = speaks(&self.door, target).expect("the target listens");
+        Self {
+            _program: None,
+            door: self.door.clone(),
+            line,
+            asked: 0,
+            leaves: None,
+            contexts: HashMap::new(),
+            events: Vec::new(),
+        }
     }
 
     fn at_address(mut self, address: &str) -> Self {
@@ -222,6 +265,75 @@ impl Browser {
         self.ask(method, given).unwrap_or_else(|error| panic!("{method}: {error}"))
     }
 
+    /// Runs a script in one frame's script context, which [`Browser::context_of`] gives. The frame may be a child.
+    pub fn run_in(&mut self, context: i64, script: &str) -> Value {
+        let given =
+            json!({"expression": script, "contextId": context, "awaitPromise": true, "returnByValue": true});
+        let said = self.call("Runtime.evaluate", &given);
+        assert!(said["exceptionDetails"].is_null(), "{script}: {}", said["exceptionDetails"]);
+        said["result"]["value"].clone()
+    }
+
+    /// Hears about frames and their script contexts as they come and go.
+    pub fn watch_frames(&mut self) {
+        self.call("Runtime.enable", &json!({}));
+        self.call("Page.enable", &json!({}));
+    }
+
+    /// Signs this browser in to an address with a cookie as a sign in gives it.
+    pub fn keep_cookie(&mut self, cookie: &str, origin: &str) {
+        let (name, value) = cookie.split_once('=').expect("a cookie has a name and a value");
+        self.call("Network.enable", &json!({}));
+        let set = self.call(
+            "Network.setCookie",
+            &json!({
+                "name": name,
+                "value": value,
+                "url": origin,
+                "path": "/",
+                "httpOnly": true,
+                "sameSite": "Strict",
+            }),
+        );
+        assert_eq!(set["success"], json!(true), "the browser kept no cookie: {set}");
+    }
+
+    /// Every frame of this tab, with its id and address, the one on top first.
+    pub fn frames(&mut self) -> Vec<(String, String)> {
+        fn walk(frame: &Value, all: &mut Vec<(String, String)>) {
+            if let Some(id) = frame["frame"]["id"].as_str() {
+                all.push((id.to_owned(), frame["frame"]["url"].as_str().unwrap_or_default().to_owned()));
+            }
+            for child in frame["childFrames"].as_array().into_iter().flatten() {
+                walk(child, all);
+            }
+        }
+        let tree = self.call("Page.getFrameTree", &json!({}));
+        let mut all = Vec::new();
+        if let Some(root) = tree.get("frameTree") {
+            walk(root, &mut all);
+        }
+        all
+    }
+
+    /// The script context of one frame, if the browser has told of it.
+    pub fn context_of(&mut self, frame: &str) -> Option<i64> {
+        self.frames();
+        self.contexts.get(frame).copied()
+    }
+
+    /// The tabs that the browser has open, as its debugging port lists them.
+    pub fn tabs(&self) -> Vec<Value> {
+        asks(&self.door, "GET", "/json/list")
+            .and_then(|all| all.as_array().cloned())
+            .unwrap_or_default()
+    }
+
+    /// How many pages the browser has open, counting this one.
+    pub fn pages(&self) -> usize {
+        self.tabs().iter().filter(|tab| tab["type"] == "page").count()
+    }
+
     /// Goes there like a person whose words are not saved: the browser asks first, and they leave all the same.
     pub fn leaves(&mut self, address: &str) {
         self.leaves = Some(0);
@@ -252,7 +364,20 @@ impl Browser {
                 let yes =
                     json!({"id": 0, "method": "Page.handleJavaScriptDialog", "params": {"accept": true}});
                 self.line.write_all(&frame(yes.to_string().as_bytes())).unwrap();
+            } else if said["method"] == "Runtime.executionContextCreated" {
+                let one = &said["params"]["context"];
+                if let (Some(id), Some(frame), Some(true)) = (
+                    one["id"].as_i64(),
+                    one["auxData"]["frameId"].as_str(),
+                    one["auxData"]["isDefault"].as_bool(),
+                ) {
+                    self.contexts.insert(frame.to_owned(), id);
+                }
+            } else if said["method"] == "Runtime.executionContextDestroyed" {
+                let id = said["params"]["executionContextId"].as_i64();
+                self.contexts.retain(|_, one| Some(*one) != id);
             }
+            self.events.push(said);
         }
     }
 }
