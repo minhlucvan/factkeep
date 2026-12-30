@@ -246,6 +246,15 @@ pub(crate) fn is_ours(key: &Key) -> bool {
     key.is_within(&Key::known("sys".into()))
 }
 
+/// Refuses to move a fact into or out of `sys`. A store sees only the writes of a move, so whoever moves a fact
+/// asks this first.
+pub fn check_move(from: &Key, to: &Key) -> Result<(), StoreError> {
+    if is_ours(from) == is_ours(to) {
+        return Ok(());
+    }
+    Err(StoreError::ReservedMove { from: from.clone(), to: to.clone() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,13 +285,4 @@ mod tests {
         }
         assert!(is_kept(&page) && belongs_to_tasks(&page), "the team alone writes a desk");
     }
-}
-
-/// Refuses to move a fact into or out of `sys`. A store sees only the writes of a move, so whoever moves a fact
-/// asks this first.
-pub fn check_move(from: &Key, to: &Key) -> Result<(), StoreError> {
-    if is_ours(from) == is_ours(to) {
-        return Ok(());
-    }
-    Err(StoreError::ReservedMove { from: from.clone(), to: to.clone() })
 }

@@ -199,6 +199,7 @@ impl Attacks {
         self.push(&self.agent, json!([{"key": key, "artifact": artifact}]))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn view(
         &self,
         who: &str,
@@ -334,6 +335,7 @@ impl Attacks {
         self.server.ask("GET", path, &[], b"")
     }
 
+    #[allow(dead_code, reason = "kept for a browser attack that names another space")]
     fn bridge_at(&self, space: &str, path: &str) -> Answer {
         self.server.ask("GET", &format!("{space}{path}"), &[], b"")
     }
@@ -431,10 +433,10 @@ fn report(frame: &mut Browser, within: Duration) -> Value {
         let said = frame.run("JSON.stringify(window.attack || null)");
         if let Some(text) = said.as_str() {
             last = text.to_owned();
-            if let Ok(value) = serde_json::from_str::<Value>(text) {
-                if value["done"] == true {
-                    return value;
-                }
+            if let Ok(value) = serde_json::from_str::<Value>(text)
+                && value["done"] == true
+            {
+                return value;
             }
         }
         if began.elapsed() > within {
@@ -1296,7 +1298,7 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     let unnamed_before = all.unnamed.seen().len();
     let frame = all.open_frame(&all.ben, "views/hostile-embed", 1, json!({}));
     let mut at = all.embed(&mut browser, &frame);
-    let said = report(&mut at, Duration::from_secs(20));
+    let _ = report(&mut at, Duration::from_secs(20));
     let iframe_targets: Vec<_> = browser.tabs().into_iter().filter(|tab| tab["type"] == "iframe").collect();
     assert_eq!(iframe_targets.len(), 1, "other frames appeared: {iframe_targets:?}");
     let new_allowed: Vec<_> = all.allowed.seen().into_iter().skip(allowed_before).collect();
@@ -1415,10 +1417,10 @@ fn browser_top_navigation_and_popups_do_nothing() {
             if tab["type"] == "page" && !before.contains(&tab["id"]) {
                 new_pages += 1;
             }
-            if let Some(url) = tab["url"].as_str() {
-                if url.contains(&allowed) || url.contains(&unnamed) {
-                    panic!("{key}: a target went to an address: {url}");
-                }
+            if let Some(url) = tab["url"].as_str()
+                && (url.contains(&allowed) || url.contains(&unnamed))
+            {
+                panic!("{key}: a target went to an address: {url}");
             }
         }
         assert_eq!(new_pages, 0, "{key}: a new window opened");
@@ -1480,12 +1482,11 @@ fn browser_forms_downloads_camera_and_false_login() {
         all.unnamed.seen()
     );
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"));
-    assert_eq!(
+    assert!(
         frame_target(&browser)
             .and_then(|target| target["url"].as_str().map(str::to_owned))
             .unwrap_or_default()
-            .contains("/frame/"),
-        true
+            .contains("/frame/")
     );
     clear_frame(&mut browser);
     let beds = all.server.post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north"]})).is(200).json();
@@ -1603,9 +1604,8 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     );
     let state = all.trust_state_as(&all.ben, "views/hostile-allowed", 1, false);
     assert_eq!(state["may_reach"], json!([allowed]), "the warning cannot name the address: {state}");
-    assert_eq!(
+    assert!(
         said["violations"].as_array().unwrap().iter().filter(|v| v["d"] == json!("connect-src")).count() >= 1,
-        true,
         "the unnamed send was not refused by the policy: {:?}",
         said["violations"]
     );

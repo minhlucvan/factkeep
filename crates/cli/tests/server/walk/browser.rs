@@ -266,6 +266,7 @@ impl Browser {
     }
 
     /// Runs a script in one frame's script context, which [`Browser::context_of`] gives. The frame may be a child.
+    #[allow(dead_code, reason = "part of the browser attack harness")]
     pub fn run_in(&mut self, context: i64, script: &str) -> Value {
         let given =
             json!({"expression": script, "contextId": context, "awaitPromise": true, "returnByValue": true});
@@ -299,6 +300,7 @@ impl Browser {
     }
 
     /// Every frame of this tab, with its id and address, the one on top first.
+    #[allow(dead_code, reason = "part of the browser attack harness")]
     pub fn frames(&mut self) -> Vec<(String, String)> {
         fn walk(frame: &Value, all: &mut Vec<(String, String)>) {
             if let Some(id) = frame["frame"]["id"].as_str() {
@@ -317,6 +319,7 @@ impl Browser {
     }
 
     /// The script context of one frame, if the browser has told of it.
+    #[allow(dead_code, reason = "part of the browser attack harness")]
     pub fn context_of(&mut self, frame: &str) -> Option<i64> {
         self.frames();
         self.contexts.get(frame).copied()

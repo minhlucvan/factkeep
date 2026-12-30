@@ -416,7 +416,7 @@ fn a_view_only_for_me_is_at_no_other_door<S: Store>(world: World<S>) {
         block_on(world.team.try_view(&ben, &ask)).unwrap().faults.join(" ")
     };
     assert_eq!(tried("mine").replace("mine", "never"), tried("never"));
-    assert_eq!(shown_as(&world.team, &ana(), "views/mine", json!({})).yours, true);
+    assert!(shown_as(&world.team, &ana(), "views/mine", json!({})).yours);
     // An agent cannot keep one only for itself: it makes a draft for all.
     let save = SaveView {
         view: key("views/mine"),

@@ -45,10 +45,10 @@ fn task_of(tab: &Tab, scope: &str) -> Value {
     loop {
         let server = tab.door.server();
         let answer = server.as_ref().unwrap().with(&tab.key, "GET", &path, b"");
-        if answer.status == 200 {
-            if let Some(one) = answer.json()["lines"].as_array().and_then(|all| all.first()) {
-                return one.clone();
-            }
+        if answer.status == 200
+            && let Some(one) = answer.json()["lines"].as_array().and_then(|all| all.first())
+        {
+            return one.clone();
         }
         assert!(Instant::now() < until, "no task for {scope}");
         std::thread::sleep(Duration::from_millis(50));

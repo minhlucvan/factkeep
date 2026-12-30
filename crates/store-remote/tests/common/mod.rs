@@ -21,7 +21,14 @@ pub fn real(clock: Clock, role: Role) -> (Client, TempDir) {
     folder.add_workspace("acme").unwrap();
     let (_, key) = folder.add_key("acme", &Key::parse("people/ana").unwrap(), role, None).unwrap();
     let listen = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let options = Options { listen, behind_tls_proxy: false, most_file: 1024 * 1024, begin: false };
+    let options = Options {
+        listen,
+        behind_tls_proxy: false,
+        most_file: 1024 * 1024,
+        begin: false,
+        no_scripts: false,
+        no_scripts_in: Vec::new(),
+    };
     // It ends with the tests.
     thread::spawn(move || factkeep_server::run(folder, options));
     for _ in 0..200 {

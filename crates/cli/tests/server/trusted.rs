@@ -298,7 +298,7 @@ fn a_trusted_view_serves_named_reads_and_polls_for_changes() {
     assert_eq!(first["token"], json!(token));
     let same = all.bridge(&format!("/frame/{ticket}/bridge/on?name=beds&token={token}")).is(200).json();
     assert_eq!(same["changed"], json!(false), "{same}");
-    let next = format!("---\nrow: north\nvariety: chard\n---\n\nA bed, changed.\n");
+    let next = "---\nrow: north\nvariety: chard\n---\n\nA bed, changed.\n";
     act(
         &all.server,
         &all.ana,

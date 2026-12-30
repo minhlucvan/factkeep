@@ -383,10 +383,10 @@ pub(crate) fn send(answer: Answer) -> Response {
     *response.status_mut() = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     for (name, value) in headers {
         let name = HeaderName::from_bytes(name.as_bytes());
-        if let Ok(name) = name {
-            if let Ok(value) = HeaderValue::from_str(&value) {
-                response.headers_mut().insert(name, value);
-            }
+        if let Ok(name) = name
+            && let Ok(value) = HeaderValue::from_str(&value)
+        {
+            response.headers_mut().insert(name, value);
         }
     }
     if let Some(location) = answer.location.and_then(|location| location.parse().ok()) {

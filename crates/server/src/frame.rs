@@ -127,7 +127,7 @@ fn meta_of(caller: &Caller, key: &Key, version: Version, requested: Option<&str>
             .small(&file.sha256)
             .map_err(|problem| Refused::invalid(format!("view.toml cannot be read: {problem}")))?;
         let text = String::from_utf8(bytes).map_err(|_| Refused::invalid("view.toml is not UTF-8 text"))?;
-        let view: ViewFile = from_toml(&text).map_err(|problem| Refused::invalid(problem))?;
+        let view: ViewFile = from_toml(&text).map_err(Refused::invalid)?;
         may_reach = view.may_reach;
         html_files = view
             .show
@@ -475,8 +475,7 @@ pub(crate) async fn frame_file(State(server): State<Arc<Server>>, uri: Uri) -> R
                 };
                 let file =
                     files.get(&path).ok_or_else(|| Refused::not_found("this version has no such file"))?;
-                let bytes =
-                    workspace.files.whole(&file.sha256).map_err(|problem| Refused::not_found(problem))?;
+                let bytes = workspace.files.whole(&file.sha256).map_err(Refused::not_found)?;
                 Ok((bytes, media(&path)))
             })
             .await?;

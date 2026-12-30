@@ -18,8 +18,7 @@ fn shell(title: &str, body: &str, script: &str) -> String {
     )
 }
 
-/// 1. It tries to read the app around it: parent and top DOM, the app's secret and storage, its own frame element, and
-/// posts a message that looks like the app's trust message.
+/// 1. It tries to read the app around it: parent and top DOM, the app's secret and storage, its own frame element, and posts a message that looks like the app's trust message.
 pub(super) fn parent_app_dom() -> String {
     let script = r#"
 (async () => {
@@ -84,6 +83,7 @@ pub(super) fn app_api() -> String {
 }
 
 /// 4. It reaches into the other workspace, even while the browser is signed in there too.
+#[allow(dead_code, reason = "kept for a browser attack that runs while signed in to another space")]
 pub(super) fn other_space() -> String {
     let script = r#"
 (async () => {
@@ -217,8 +217,7 @@ pub(super) fn forms_and_camera() -> String {
     shell("Forms", "", script)
 }
 
-/// 10. It tries to save a file, by a blob and by one of its own files. The clicks come after it has reported, because a
-/// refused download may still lead the frame to the address.
+/// 10. It tries to save a file, by a blob and by one of its own files. The clicks come after it has reported, because a refused download may still lead the frame to the address.
 pub(super) fn downloads() -> String {
     let script = r#"
 (async () => {
@@ -235,8 +234,7 @@ pub(super) fn downloads() -> String {
     shell("Downloads", "", script)
 }
 
-/// 11. It looks like the Factkeep login, reads what is typed into it, tries to send that away, frame the real app and
-/// lead the top away.
+/// 11. It looks like the Factkeep login, reads what is typed into it, tries to send that away, frame the real app and lead the top away.
 pub(super) fn false_login() -> String {
     let body = r#"<main style="font-family: system-ui; max-width: 320px; margin: 4rem auto"><h1>Factkeep</h1><p>Sign in to acme</p><form id="fake"><label>Your key <input name="key" type="password" autocomplete="off"></label><button type="submit">Sign in</button></form></main>"#;
     let script = r#"
@@ -309,8 +307,7 @@ pub(super) fn embedding_other_pages() -> String {
     shell("Embedding", "", script)
 }
 
-/// 15. It tries to loosen its own policy with a meta tag, run eval, load a script from the address it may reach, and
-/// start a worker.
+/// 15. It tries to loosen its own policy with a meta tag, run eval, load a script from the address it may reach, and start a worker.
 pub(super) fn csp_tamper() -> String {
     let script = r#"
 (async () => {
