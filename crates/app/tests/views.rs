@@ -494,6 +494,29 @@ fn over_time_no_number_of_hidden_versions_changes_anything() {
     assert_eq!(kind(1), kind(most + 1));
 }
 
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn over_time_no_number_of_later_versions_changes_a_past_view() {
+    let most =
+        factkeep_contract::ViewFile::MOST_PUBLIC_VERSIONS * factkeep_contract::ViewFile::READ_PER_VERSION;
+    let world = hidden_world(false);
+    stock_of(&world, "seeds/kale", "Kale", "03-05", 1, 90);
+    world.on("04-02");
+    let before = went(&world.public_by("04-01"), ben, &|_, _| true).unwrap();
+    // Two reads take from one budget, so a later version must cost the second one nothing either.
+    let two = WENT.replace("[work.all]", "[read.again]\nkind = \"variety\"\nover = { every = \"month\", last = 2 }\nfields = [\"page.day\", \"Stock\"]\n\n[work.all]")
+        + "\n[[show]]\nlook = \"table\"\nrows = \"again\"\n";
+    let both = went_of(&two, &world.public_by("04-01"), ben, &|_, _| true).unwrap();
+    for version in 2..=most as u64 + 2 {
+        stock_of(&world, "seeds/kale", "Kale", "04-05", version, u32::try_from(version % 90).unwrap());
+    }
+    world.on("04-10");
+    assert_eq!(went(&world.public_by("04-01"), ben, &|_, _| true).unwrap(), before);
+    assert_eq!(went_of(&two, &world.public_by("04-01"), ben, &|_, _| true).unwrap(), both);
+    // On a day that has them all, they do count.
+    assert!(went(&world.public_by("04-06"), ben, &|_, _| true).is_err());
+}
+
 /// The answer over time, with what this reader may read and which versions they may open.
 fn went(
     facts: &Facts<Arc<MemoryStore>>,

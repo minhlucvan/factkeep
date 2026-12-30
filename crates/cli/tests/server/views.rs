@@ -530,6 +530,43 @@ fn a_view_on_top_of_a_kind_has_the_values_of_the_open_page() {
     assert_eq!(shown["show"][0]["value"], json!({"words": ["400"], "unit": "g"}));
 }
 
+/// Scenario: views: A draft on a page
+///
+/// Kim may work and may not see the draft. Nothing at a door says that there is one, and none says "you may not".
+#[test]
+fn a_view_that_somebody_may_not_see_is_none_at_each_door() {
+    let all = World::new();
+    all.saved(&all.agent, LOW, None, FILE);
+    let words = |answer: &Answer, view: &str| (answer.status, answer.text().replace(view, "KEY"));
+    for more in
+        [json!({}), json!({"draft": true}), json!({"file": true}), json!({"as_of": "2030-01-01T00:00:00Z"})]
+    {
+        let ask = |view: &str| {
+            let mut ask = json!({"view": view});
+            ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            words(&all.ask(&all.kim, &ask), view)
+        };
+        let (there, never) = (ask(LOW), ask("views/xyz"));
+        assert_eq!(there.0, 404, "{more}: {}", there.1);
+        assert_eq!(there, never, "{more}");
+    }
+    // What needs a person who decides is refused before anybody looks whether there is a view.
+    for (door, more) in [("view.approve", json!({"version": 1})), ("view.switch", json!({"on": false}))] {
+        let go = |view: &str| {
+            let mut ask = json!({"view": view});
+            ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            words(&act(&all.server, &all.kim, door, &ask), view)
+        };
+        assert_eq!(go(LOW), go("views/xyz"), "{door}");
+    }
+    let around = |name: &str| {
+        format!("view = 1\ntitle = \"Morning\"\n\n[[show]]\nlook = \"view\"\nview = \"{name}\"\n")
+    };
+    let tried = |name: &str| all.try_it(&all.kim, &around(name))["faults"].to_string().replace(name, "NAME");
+    assert_eq!(tried("low"), tried("xyz"));
+    assert_ne!(tried("low"), "null");
+}
+
 /// Another space has other views, and says of these what it says of none.
 #[test]
 fn nobody_reaches_a_view_of_another_space() {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { KindList } from "../../client/shapes.ts";
-import type { Shown, ShownView, ViewLine, ViewList } from "../../client/views.ts";
+import type { Shown, ViewLine, ViewList } from "../../client/views.ts";
 import { Refusal } from "../../client/wire.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
@@ -11,6 +11,7 @@ import { OnePage, useBesideYes } from "../page/index.tsx";
 import { folderAddress, KINDS, TODAY, VIEWS, viewOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, sentence, viewName, whyOf } from "../words.ts";
+import { useShown } from "./last.ts";
 import { OneLook } from "./looks.tsx";
 import { View, type Turned } from "./view.tsx";
 
@@ -70,8 +71,8 @@ function Own({ line }: { line: ViewLine }) {
   const [isWhole, setWhole] = useState(false);
   const asked = { view: key, set: turned, ...(isDraft && { draft: true }) };
   const question = viewOf(asked);
-  const { value, why } = useAnswer<ShownView>(isOff && !isDraft ? null : question);
-  const { value: rest } = useAnswer<ShownView>(isWhole ? viewOf({ ...asked, whole: true }) : null);
+  const { value, why } = useShown(isOff && !isDraft ? null : question);
+  const { value: rest } = useShown(isWhole ? viewOf({ ...asked, whole: true }) : null);
   const act = async (path: string, body: object): Promise<boolean> => {
     try {
       await space.act(path, { view: key, ...body }, [VIEWS, TODAY, question]);

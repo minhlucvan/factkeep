@@ -68,6 +68,10 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let versions = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
         let newest = versions.last();
+        // That something moved, or which version it has, would tell that it is there.
+        if newest.is_some_and(|record| !self.opens(who, key, record)) {
+            return Err(Error::NotFound(key.clone()));
+        }
         let now = newest.map(|record| record.version);
         if now != ask.saw {
             return Err(Error::Conflict(vec![Moved { key: key.clone(), saw: ask.saw, now }]));

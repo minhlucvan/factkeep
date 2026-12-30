@@ -276,6 +276,17 @@ What ran is the web part. Its tests came after the code, so they were not seen r
 
 The first load grew by 228 bytes, from 192,449 to 192,677.
 
+What came after a first reading by somebody else, also without a build of the Rust part:
+
+- **Versions from after the day of a past view used up what it may read,** so the view stopped because of what came later. Now only what the past view shows counts. Test: `over_time_no_number_of_later_versions_changes_a_past_view`. It did not run.
+- **A view on a page kept its last answer after a refusal,** and showed it again at the next turn of a setting. Seen red: `expected { title: 'What to order', …(2) } to be undefined`. Now a refusal takes it away at once, also on the page of the view, and a server that is only away or busy takes nothing.
+- **Storing at the address of a closed view answered that it had moved,** with its version. Now it answers as if there were none. Test: `a_closed_view_is_none_at_each_door`. It did not run.
+- **A closed view inside a view** has a test too, `a_closed_view_inside_a_view_is_none`. It did not run.
+
+**No test holds the list of links of a page against a closed view.** The server cannot close a place yet: `Caller::may_see` says yes to everything. At the doors only a draft can be out of sight, and `a_view_that_somebody_may_not_see_is_none_at_each_door` holds that. Whoever brings closed places to the server writes the test for the links.
+
+What 200 views cost is not measured yet: `what_many_views_cost` does it.
+
 ### Task 2.2b
 
 Red first, the new tests of `factkeep-app` on the `kinds.rs` of `release/0.3.0`:

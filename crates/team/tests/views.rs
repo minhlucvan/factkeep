@@ -5,15 +5,19 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{World, agent, ana, block_on, key, made, nothing, who};
+use common::{World, agent, ana, block_on, in_a_file, key, made, nothing, who};
 use factkeep_contract::{FactId, Store, Timestamp};
-use factkeep_team::Team;
-use factkeep_team::shapes::{ApproveView, AskView, Push, Role, SaveView, ShownView, Who};
+use factkeep_team::shapes::{
+    ApproveView, AskView, Push, Role, SaveView, ShownView, SwitchView, TryView, Who,
+};
+use factkeep_team::{Error, Team};
 use serde_json::json;
 
 over_both! {
     a_page_that_now_stands_in_a_closed_place_is_in_no_past_view
     a_page_is_not_closed_because_a_closed_one_stood_there
+    a_closed_view_is_none_at_each_door
+    a_closed_view_inside_a_view_is_none
 }
 
 const DAY: i64 = 24 * 60;
@@ -105,4 +109,113 @@ fn a_page_is_not_closed_because_a_closed_one_stood_there<S: Store>(world: World<
     assert_eq!(seen(&team, &ben(), &json!({})), both);
     // Then the closed one stood there, so the open one of now does not open it.
     assert_eq!(seen(&team, &ben(), &json!({"as_of": then})), ("1".into(), vec!["shop/plan".into()]));
+}
+
+/// Stores a view, and Ana says yes to it.
+fn approved<S: Store>(world: &World<S>, view: &str, file: &str) {
+    let save = SaveView { view: key(view), saw: None, file: file.into(), words: None, held: None };
+    let saved = block_on(world.team.save_view(&agent("writer"), &save)).unwrap();
+    let yes = ApproveView { view: saved.view, version: saved.version };
+    block_on(world.team.approve_view(&ana(), &yes)).unwrap();
+}
+
+fn asked(view: &str) -> AskView {
+    serde_json::from_value(json!({"view": view})).unwrap()
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+///
+/// Ben may approve others, so nothing here is refused for the role.
+fn a_closed_view_is_none_at_each_door<S: Store>(world: World<S>) {
+    shop(&world);
+    let version = world.get("views/notes").unwrap().version;
+    let team = closed_for_ben(&world, "views/notes");
+    let ben = who("people/ben", Role::Approve, "page");
+    let same = |door: &str, answer: &dyn Fn(&str) -> Result<(), Error>| {
+        let (closed, never) = (answer("views/notes").unwrap_err(), answer("views/never").unwrap_err());
+        assert!(matches!(closed, Error::NotFound(_)), "{door}: {closed}");
+        assert_eq!(closed.to_string().replace("views/notes", "views/never"), never.to_string(), "{door}");
+    };
+    same("answer", &|view| block_on(team.view_answer(&ben, &asked(view))).map(drop));
+    same("the draft", &|view| {
+        block_on(team.view_answer(&ben, &AskView { draft: true, ..asked(view) })).map(drop)
+    });
+    same("approve", &|view| {
+        block_on(team.approve_view(&ben, &ApproveView { view: key(view), version })).map(drop)
+    });
+    same("switch", &|view| {
+        let off = SwitchView { view: key(view), on: false, why: String::new() };
+        block_on(team.switch_view(&ben, &off)).map(drop)
+    });
+    // Its address is taken, so it cannot be stored there. That it moved, or its version, is not told.
+    for saw in [None, Some(version)] {
+        let file = FILE.replace("Notes", "Mine");
+        let save = SaveView { view: key("views/notes"), saw, file, words: None, held: None };
+        let says = block_on(team.save_view(&ben, &save)).unwrap_err();
+        assert!(matches!(says, Error::NotFound(_)), "{says}");
+    }
+    assert_eq!(world.get("views/notes").unwrap().version, version);
+    assert_eq!(block_on(team.views(&ben)).unwrap().views, []);
+    assert_eq!(block_on(team.views(&ana())).unwrap().views.len(), 1);
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+fn a_closed_view_inside_a_view_is_none<S: Store>(world: World<S>) {
+    shop(&world);
+    let around = "view = 1\ntitle = \"Morning\"\n\n[[show]]\nlook = \"view\"\nview = \"notes\"\n";
+    approved(&world, "views/morning", around);
+    let team = closed_for_ben(&world, "views/notes");
+    let inner = |who: &Who| {
+        let shown = block_on(team.view_answer(who, &asked("views/morning"))).unwrap();
+        (**shown.show[0].view.as_ref().unwrap()).clone()
+    };
+    assert_eq!((inner(&ana()).title.as_str(), inner(&ana()).show.len()), ("Notes", 2));
+    let closed = inner(&ben());
+    // Only the word that stands in the view around it, which Ben can read.
+    assert_eq!((closed.title.as_str(), &closed.view, closed.is_off), ("notes", &None, false));
+    assert_eq!(closed.problems, ["There is no view `notes` that you can open."]);
+    assert!(closed.show.is_empty() && closed.can_set.is_empty() && closed.waits.is_none(), "{closed:?}");
+    // Whoever tries a file with it hears what they hear of a view that never was.
+    let tried = |name: &str| {
+        let ask = json!({"file": around.replace("\"notes\"", &format!("\"{name}\""))});
+        let ask: TryView = serde_json::from_value(ask).unwrap();
+        block_on(team.try_view(&ben(), &ask)).unwrap().faults.join(" ")
+    };
+    assert_ne!(tried("notes"), "");
+    assert_eq!(tried("notes").replace("notes", "never"), tried("never"));
+}
+
+/// What the views cost whoever opens a page with a kind, and whoever stores one. Run it with
+/// `cargo test --release -p factkeep-team --test views what_many_views_cost -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn what_many_views_cost() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = in_a_file(&folder);
+    let middle = |what: &str, all: &mut dyn FnMut()| {
+        let mut took: Vec<_> = (0..9)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                all();
+                start.elapsed()
+            })
+            .collect();
+        took.sort();
+        println!("{what}: {:?}", took[4]);
+    };
+    page(&world, "shop/launch", "One");
+    let mut there = 0;
+    for many in [1, 20, 200] {
+        for at in there..many {
+            approved(&world, &format!("views/v{at}"), FILE);
+        }
+        there = many;
+        middle(&format!("which view is on top, of {many}"), &mut || {
+            block_on(world.team.view_on_top(&ben(), &key("types/variety"))).unwrap();
+        });
+        middle(&format!("the list of {many}"), &mut || drop(block_on(world.team.views(&ben())).unwrap()));
+        middle(&format!("the line in Today, of {many}"), &mut || {
+            drop(block_on(world.team.views_in_need(&ana())).unwrap());
+        });
+    }
 }

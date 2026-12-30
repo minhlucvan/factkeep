@@ -5,8 +5,9 @@ import { Refusal } from "../../client/wire.ts";
 import { Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { viewOf } from "../questions.ts";
-import { useAnswer, useGoing } from "../using.tsx";
+import { useGoing } from "../using.tsx";
 import { GONE } from "../words.ts";
+import { lastOf, useShown } from "./last.ts";
 import { View, type Turned, type ViewActs } from "./view.tsx";
 
 type Own = {
@@ -30,12 +31,12 @@ export function ViewOnPage({ view, on, title, set = {}, acts, isAlone = false }:
   const [turned, setTurned] = useState<Turned>({});
   const [isWhole, setWhole] = useState(false);
   const asked = { view, on, set: { ...set, ...turned } };
-  const { value, why } = useAnswer<ShownView>(viewOf(asked));
-  const { value: rest } = useAnswer<ShownView>(isWhole ? viewOf({ ...asked, whole: true }) : null);
-  // Until the next answer is there, the last one stays, or the page would jump at each turn.
+  const { value, why } = useShown(viewOf(asked));
+  const { value: rest } = useShown(isWhole ? viewOf({ ...asked, whole: true }) : null);
   const [last, setLast] = useState<ShownView>();
-  if (value && value !== last) setLast(value);
-  const it = value ?? (why === undefined ? last : undefined);
+  const next = lastOf(last, { value, why });
+  if (next !== last) setLast(next);
+  const it = value ?? (why === undefined ? next : undefined);
   if (why instanceof Refusal && why.status === 404) return <p className="soft">{GONE}</p>;
   if (!it) return <Waiting why={why} />;
   return <View it={{ ...it, title: title || it.title }} isAlone={isAlone} rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} acts={{ ...acts, open: () => go(pageAddress(view)) }} />;

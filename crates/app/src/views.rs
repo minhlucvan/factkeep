@@ -243,12 +243,11 @@ impl<S: Store> Facts<S> {
             // How often a kind changed that this reader may not read is not theirs to know, so it does not count.
             let hidden = follow.described().filter(|one| !ground.beside.contains(one));
             let hidden: BTreeSet<Key> = hidden.into_iter().filter(|one| facts.remove(one)).collect();
-            let Some(mut records) = self.histories(&facts, left).await? else {
+            let Some((mut records, own)) = self.histories(&facts, left).await? else {
                 return Ok(Err(vec![too_many_versions()]));
             };
-            let own: usize = facts.iter().filter_map(|fact| records.get(fact)).map(Vec::len).sum();
             left = left.saturating_sub(own);
-            records.extend(self.histories(&hidden, usize::MAX).await?.unwrap_or_default());
+            records.extend(self.histories(&hidden, usize::MAX).await?.unwrap_or_default().0);
             histories.insert(name.clone(), records.into_values().flatten().collect::<Vec<_>>());
         }
         let went = |name: &String, land: &ViewLand<'_>| {

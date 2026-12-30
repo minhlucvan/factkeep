@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { ShownView, ViewLine } from "../../client/views.ts";
+import { Refusal } from "../../client/wire.ts";
 import type { Space } from "../../client/space.ts";
 import { Company } from "../frame/places.tsx";
 import { offersFor, viewsOf } from "../page/editor/offers.ts";
@@ -17,8 +18,8 @@ const DRAFT: ViewLine = { view: "views/spring", title: "Spring", waits: 1 };
 const shown: ShownView = { view: { key: LOW.view, version: 1 }, title: LOW.title, at: "2026-12-30T09:00:00Z", show: [{ look: "text", text: "Inside" }] };
 
 /** Draws it for somebody to whom the server answers this. */
-function drawn(what: ReactNode, answers: Record<string, unknown>, role = "approve"): string {
-  const read = (question: string) => (question in answers ? { answer: { at: 1, value: answers[question] } } : {});
+function drawn(what: ReactNode, answers: Record<string, unknown>, role = "approve", refused: Record<string, unknown> = {}): string {
+  const read = (question: string) => ({ ...(question in answers && { answer: { at: 1, value: answers[question] } }), why: refused[question] });
   const space = { me: { name: "people/ana", role }, answers: { read, watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined }, watch: () => () => undefined } as unknown as Space;
   const going = { place: { before: "", path: "/today", query: new URLSearchParams() }, link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
   return renderToStaticMarkup(<SpaceContext value={space}><GoingContext value={going}><TellingContext value={{} as Telling}><OpeningContext value={{} as Opening}>{what}</OpeningContext></TellingContext></GoingContext></SpaceContext>);
@@ -57,6 +58,13 @@ test("a view that is off shows nothing, also on its own page", () => {
   const html = open({ ...LOW, is_off: true }, shown);
   expect(html).toContain("It is off");
   expect(html).not.toContain("Inside");
+});
+
+test("a view that was taken away is not drawn from the answer of before", () => {
+  const question = viewOf({ view: LOW.view, set: {} });
+  const html = drawn(<OneView name={LOW.view} query={new URLSearchParams()} />, { [VIEWS]: { views: [LOW] }, [question]: shown }, "approve", { [question]: new Refusal(404, { code: "not_found", message: "there is nothing" }) });
+  expect(html).not.toContain("Inside");
+  expect(html).toContain('role="alert"');
 });
 
 test("on top of a page a view has no name, and its settings stay", () => {
