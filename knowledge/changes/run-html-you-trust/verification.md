@@ -81,7 +81,17 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   **199,330** bytes packed of 200,000; PDF reader **515,673** of 530,000.
 - `cargo clippy --quiet --workspace --all-targets --locked -- -D warnings`: exit 0 (after fixing the merge-order lint in
   `crates/contract/src/reserved.rs`, the missing `Options` fields in store-remote tests, and test lints).
-- `cargo xtask verify`: FILL-VERIFY-HERE
+- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `cd4618a1`, with
+  `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. It printed 17 checks ok; app types,
+  app types of the views, app tests and the app build passed (first load 199,330 of 200,000; PDF 515,673 of 530,000);
+  workspace tests **5,414 passed, 0 failed, 1,246 ignored** across 162 suites (the server suite alone: 939 passed,
+  0 failed, 221 ignored); specs **83 passed, 0 failed**; and:
+
+  ```text
+  not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+  not run: the lint and the tests of desktop/, because the packages of Tauri are not on this computer
+  verify passed
+  ```
 
 ## Known limits and what was not run
 
