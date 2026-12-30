@@ -118,3 +118,11 @@ In a real Chrome, as above: `X` for a part, for all below its heading and for th
 Not tried: copying and cutting selected parts in a browser, dragging several with the mouse, the same in a page that is open beside a table, dark, and Safari's engine. Changing with AI (6.4, 6.5) is not built.
 
 Carrying saved the page on the way, against "no version of the page was written". Red in Chrome: after two steps and three seconds the page had version 2, and after `Esc` version 3. Green after the change: version 1 both times, and one version once it is put down.
+
+### 6.4 and 6.5, changing with AI, on 30 December 2026
+
+- **Red first:** both test files failed, because what they test did not exist.
+- **Green:** `suggested.test.ts` and `suggesting.test.ts`, 10 tests.
+- **In Chrome,** with the new screens over the server of 0.2.0 and a script as the agent, in light at 1280 and in dark at 375 pixels: `X`, `I`, a wish, the answer of the agent below its parts with the new words marked, `Y` as one version by this person, `Z` with the old words and the suggestion back, `N`, and words that somebody else changed meanwhile, where `Y` replaced nothing and both stood with the comments.
+- **Not seen:** the scenario "The yes to the page stays apart" was not walked. That `Y` never approves the page while parts are selected was seen once, as the line that says so. A real model has not answered. Safari's engine was not tried.
+- **Found on the way:** a paragraph that somebody else just changed got the look of a link in the list of tasks, because both had the class `came`. The style is for links only now. The trial server still gives the old style sheet for that part, so the mended look was read in the built file and not seen.

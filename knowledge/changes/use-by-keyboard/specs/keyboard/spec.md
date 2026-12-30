@@ -240,6 +240,12 @@ A person SHALL be able to ask an agent to change what is selected. The answer SH
 - **WHEN** the answer comes and the person takes it
 - **THEN** nothing is replaced, and the app says that the words changed and shows both
 
+#### Scenario: The yes to the page stays apart
+
+- **GIVEN** a page that waits for a yes, with an answer for one paragraph that nobody took yet
+- **WHEN** a person who has nothing selected says yes with the key
+- **THEN** the page is approved as it stands, and the paragraph has its old words
+
 ### Requirement: Writing is seen and never lost
 
 The app SHALL be in one of two states: writing, when a cursor is in a text, or not. It SHALL say when someone writes, and how to end it. What was typed and not sent MUST stay when they end it.

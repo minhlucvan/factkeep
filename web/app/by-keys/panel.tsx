@@ -110,4 +110,4 @@ export function ChainHint({ chain, now, letters }: { chain: string; now: readonl
   );
 }
 /** The commands that a key and no click ran at once, so nothing has to be said about them. */
-export const isPlain = (id: string): boolean => ["down", "up", "left", "right", "look", "find", "keys", "back", "edit", "rename", "comment", "different", "later", "move", "pick", "hand", "beside", "yes", "undo", "give", "side", "settings", "property", "again", "record", "play", "part", "part-more", "part-less", "part-edit", "part-enter", "part-move", "part-delete", "part-put"].includes(id) || !COMMANDS.some((one) => one.id === id);
+export const isPlain = (id: string): boolean => ["down", "up", "left", "right", "look", "find", "keys", "back", "edit", "rename", "comment", "different", "later", "move", "pick", "hand", "beside", "yes", "undo", "give", "side", "settings", "property", "again", "record", "play", "part", "part-more", "part-less", "part-edit", "part-enter", "part-move", "part-delete", "part-put", "part-ask", "part-take", "part-keep"].includes(id) || !COMMANDS.some((one) => one.id === id);

@@ -32,6 +32,8 @@ import { partsHere, partView, type Here as PartHere } from "./part-view.ts";
 import { addTab, chooseTab, moveTab, nameTab, nowIn, only, tabsIn, takeTabAway, turnTo } from "./tabs.ts";
 import { filesIn, pasting } from "./pasting.ts";
 import { chooseFiles, lineBeside, putting, Puts, type PutFile } from "./putting.ts";
+import type { Suggesting } from "./suggested.tsx";
+import { suggesting as findsSuggested } from "./suggesting.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
@@ -76,7 +78,7 @@ const linesOf = (part: Part): string[] => {
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
  * chosen words. `onGive` hands the page over, and then Control or Command and Enter does nothing else. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGive, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, onFile, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; onGive?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; onFile?: PutFile | undefined; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[], lines: readonly string[]) => void }) {
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGive, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, onFile, drawPart, onParts, suggesting }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; onGive?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; onFile?: PutFile | undefined; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[], lines: readonly string[]) => void; suggesting?: Suggesting | undefined }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
@@ -174,6 +176,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
     for (const plugin of plugins(first, () => isAll.current)) made.registerPlugin(plugin);
     made.registerPlugin(putting);
     made.registerPlugin(showsParts);
+    made.registerPlugin(findsSuggested());
     const puts = new Puts(made.view, (file, stop) => putter.current!(file, stop), lineBeside, (words) => speak.current(words));
     const takes = (files: Parameters<Puts["take"]>[0], at?: number) => {
       if (putter.current) void puts.take(files, at);
@@ -287,7 +290,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
             <Asking editor={editor} first={first} beyond={all} onMake={onMake} say={say} />
             <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
-            <Parts editor={editor} onSettled={() => writing.settled()} />
+            <Parts editor={editor} suggesting={suggesting} onSettled={() => writing.settled()} />
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,
           document.body,

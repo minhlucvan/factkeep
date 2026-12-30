@@ -13,7 +13,7 @@ import { calledOf, pageOf, stepsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { parents, placeName, whyOf } from "../words.ts";
 import { Way } from "../work/index.tsx";
-import { CommentsHere, useComments } from "./comments.tsx";
+import { type Comments, CommentsHere, useComments } from "./comments.tsx";
 import { Banner, Press } from "./above.tsx";
 import { BEGIN } from "./aim.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
@@ -136,7 +136,7 @@ function Inside({ page, waits, onShow, text: { editor, writing, left, whyNot } }
       <CommentsHere comments={comments} />
       {left && editor && <editor.Left writing={left} />}
       {writing && editor ? (
-        <TextToWrite editor={editor} writing={writing} page={page} onProperty={() => setAdding("text")} />
+        <TextToWrite editor={editor} writing={writing} page={page} suggesting={comments.suggesting} onProperty={() => setAdding("text")} />
       ) : (
         <>
           {whyNot !== undefined && <p role="alert">This page can only be read now. {whyOf(whyNot)}</p>}
@@ -149,7 +149,7 @@ function Inside({ page, waits, onShow, text: { editor, writing, left, whyNot } }
 }
 
 /** The same text as on the page itself, with its tabs. */
-function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { editor: Editor; writing: Writing; page: PageShown; onProperty: () => void }) {
+function TextToWrite({ editor: { PageText }, writing, page, suggesting, onProperty }: { editor: Editor; writing: Writing; page: PageShown; suggesting: Comments["suggesting"]; onProperty: () => void }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
@@ -186,6 +186,7 @@ function TextToWrite({ editor: { PageText }, writing, page, onProperty }: { edit
           setTab(now.now);
         }}
         onParts={() => undefined}
+        suggesting={suggesting}
         beyond={{ onPage: newPage ? () => newPage(key) : undefined, onProperty, onTab: () => setNaming(true), onAdded: (undo) => say({ says: "Added to the page.", undo }) }}
         drawPart={({ part, acts }) => <PartOfPage part={part} page={key} links={links} acts={acts} />}
       />

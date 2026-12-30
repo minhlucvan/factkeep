@@ -395,6 +395,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
             if (now.now !== tab) go(withTab(place, now.now), "instead");
           }}
           onParts={(parts, lines) => setLiveParts({ parts, lines })}
+          suggesting={comments.suggesting}
           drawPart={({ part, acts }) => drawPart(part, acts)}
           beyond={{
             onPage: newPage && !isNew ? () => newPage(key) : undefined,

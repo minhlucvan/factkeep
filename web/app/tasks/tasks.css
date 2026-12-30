@@ -380,7 +380,7 @@
 .ck:disabled {
   opacity: 0.45;
 }
-.came {
+a.came {
   display: inline-flex;
   gap: 5px;
   align-items: center;
@@ -394,15 +394,15 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.came:hover {
+a.came:hover {
   background: var(--hover);
 }
-.came .i {
+a.came .i {
   flex: none;
   width: 14px;
   height: 14px;
 }
-.came bdi {
+a.came bdi {
   overflow: hidden;
   text-overflow: ellipsis;
 }

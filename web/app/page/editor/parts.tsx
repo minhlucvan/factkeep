@@ -9,15 +9,20 @@ import { toPage } from "../../heights.ts";
 import { type By, keys, useCommands } from "../../keys.ts";
 import { useTelling } from "../../using.tsx";
 import { many } from "../../words.ts";
+import { Say } from "../say.tsx";
+import { MOST_ASKED, type Suggestion } from "../suggested.ts";
 import { remove } from "./acts.ts";
 import { carrying, chosenParts, go, letGo, nextWider, pickUp, take, wordsIn, writeIn } from "./parts.ts";
+import { Suggested, type Suggesting } from "./suggested.tsx";
+import { elementOf, foundIn, takeIn, wordsAsked } from "./suggesting.ts";
 import { shownIn } from "./tabs.ts";
 
 /** So far the bar stays from the edges of what one sees. */
 const EDGE = 10;
+const PAGE_WAITS = "Let go of the text first. Then this key is about the page";
 
 /** What can be done with whole parts of the text, by keys or with the bar below them. */
-export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => void }) {
+export function Parts({ editor, onSettled, suggesting }: { editor: Editor; onSettled: () => void; suggesting?: Suggesting | undefined }) {
   const { view } = editor;
   const { say } = useTelling();
   const bar = useRef<HTMLDivElement>(null);
@@ -25,6 +30,11 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
   /** What carries them, as long as they are carried, and how far they are from where they were. */
   const [carried, setCarried] = useState<{ act: ReturnType<typeof pickUp>; isMoved: boolean }>();
   const now = chosenParts(editor.state);
+  const [isAsking, setAsking] = useState(false);
+  /** What an agent was asked about something of what is selected, and what it answered. An answer comes first. */
+  const asked = now ? foundIn(editor.state).filter(({ from, to }) => from < now.to && to > now.from) : [];
+  const place = asked.find(({ hasAnswer }) => hasAnswer) ?? asked[0];
+  const suggestion = place?.hasAnswer ? suggesting?.all.find(({ thread }) => thread === place.thread) : undefined;
   const isCarried = carried !== undefined;
   const settles = useRef(onSettled);
   useEffect(() => void (settles.current = onSettled));
@@ -46,11 +56,14 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
   });
   useEffect(() => () => void (front.words = ""), []);
   useEffect(() => {
-    if (!isOn) return setCarried(undefined);
+    if (!isOn) {
+      setAsking(false);
+      return setCarried(undefined);
+    }
     bar.current?.focus({ preventScroll: true });
     // A press somewhere else lets go. What was opened from here does not.
     const press = ({ target }: PointerEvent) => {
-      if (target instanceof Element && !target.closest("#parts, #grip, #keys, .toast, [role=dialog], [role=menu]")) letGo(editor.state, view.dispatch);
+      if (target instanceof Element && !target.closest("#parts, #grip, #keys, [role=status], [role=dialog], [role=menu], [role=listbox], [data-suggested]")) letGo(editor.state, view.dispatch);
     };
     host.addEventListener("scroll", draw);
     document.addEventListener("pointerdown", press);
@@ -63,7 +76,9 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
     const own = bar.current;
     const last = now && (view.nodeDOM(editor.state.selection.$to.posAtIndex(now.to - 1, 0)) as HTMLElement | null);
     if (!own || !last) return;
-    const [part, box] = [last.getBoundingClientRect(), own.getBoundingClientRect()];
+    // What an agent suggests is read before anything is done with it, so the bar stands below that.
+    const below = place && place.to >= now.to ? elementOf(editor.state, place.thread) : undefined;
+    const [part, box] = [(below ?? last).getBoundingClientRect(), own.getBoundingClientRect()];
     const lowest = (document.getElementById("keys")?.getBoundingClientRect().top ?? innerHeight) - box.height - EDGE;
     own.style.left = `${Math.max(EDGE, Math.min(part.left, innerWidth - box.width - EDGE))}px`;
     own.style.top = `${Math.max(EDGE, Math.min(part.bottom + EDGE, lowest))}px`;
@@ -131,6 +146,34 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
     run(take(now.from));
     bar.current?.focus({ preventScroll: true });
   };
+  /** Who is asked is whoever is likely to answer first, unless the words name somebody. */
+  const ask = async (wish: string, mentions: string[]) => {
+    const about = wordsAsked(editor.state);
+    if (!about) say({ says: "Only words can be changed so. Select a part that has nothing else" });
+    else if (about.length > MOST_ASKED) say({ says: "That is too long for one question. Select fewer parts" });
+    else if (await suggesting?.ask(wish, about, mentions)) {
+      setAsking(false);
+      bar.current?.focus({ preventScroll: true });
+      return true;
+    }
+    return false;
+  };
+  const accept = ({ thread, answer }: Suggestion) => {
+    if (!answer?.doc || !run(takeIn(thread, answer.doc, answer.links))) return say({ says: "The words changed since then, so nothing was replaced" });
+    const undoes = takesBack();
+    say({
+      says: "Changed",
+      undo: () => {
+        undoes();
+        void suggesting?.end(thread, false);
+      },
+    });
+    bar.current?.focus({ preventScroll: true });
+    return void suggesting?.end(thread);
+  };
+  const keep = async ({ thread, answer }: Suggestion) => {
+    if (await suggesting?.end(thread)) say({ says: answer ? "Kept as it was" : "Nobody looks for other words any more", undo: () => void suggesting?.end(thread, false) });
+  };
   const isOnButton = () => document.activeElement instanceof HTMLButtonElement;
   useCommands({
     ...(!carried && { part: onlyHere(() => (now ? run(nextWider) : begin())) }),
@@ -140,6 +183,10 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
       back: (by) => (by === "key" && (!isHere() || (keys.target !== document.activeElement && keys.target !== document.body)) ? false : back()),
     }),
     ...(now && !carried && { "part-more": onlyHere(() => step(1, true)), "part-less": onlyHere(() => step(-1, true)), "part-edit": onlyHere(() => write()), "part-move": onlyHere(() => setCarried({ act: pickUp(), isMoved: false })), "part-delete": onlyHere(() => erase()), "part-enter": (by) => (by === "key" && (!isHere() || isOnButton()) ? false : write()) }),
+    ...(now && !carried && suggesting && !place && { "part-ask": onlyHere(() => setAsking(true)) }),
+    ...(suggestion && !carried && { "part-take": onlyHere(() => accept(suggestion)), "part-keep": onlyHere(() => void keep(suggestion)) }),
+    // With parts selected, a yes or a no is about these, and never about the page.
+    ...(now && { yes: onlyHere(() => say({ says: PAGE_WAITS })), different: onlyHere(() => say({ says: PAGE_WAITS })) }),
     ...(carried && { "part-put": (by) => (by === "key" && (!isHere() || isOnButton()) ? false : drop()) }),
   });
 
@@ -157,7 +204,8 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
     return keys.can("undo", () => (editor.isDestroyed || !undo(editor.state) ? false : void run(undo)));
   }, [editor, written]);
 
-  if (!now) return null;
+  const suggested = suggesting && <Suggested editor={editor} suggesting={suggesting} inBar={suggestion?.thread} onTake={accept} onKeep={(one) => void keep(one)} />;
+  if (!now) return suggested;
   const size = now.to - now.from;
   const does = (id: string, name: string, isMain = false) => (
     <button type="button" className={isMain ? "main" : undefined} data-command={id} onClick={() => keys.run(id, "click")}>
@@ -171,7 +219,10 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
     event.clipboardData.setData("text/plain", text);
     if (isCut) erase();
   };
-  return createPortal(
+  return (
+    <>
+      {suggested}
+      {createPortal(
     <div id="parts" ref={bar} role="toolbar" aria-label={carried ? "Move the selected parts" : `${many(size, "part")} selected`} tabIndex={-1} data-carries={carried ? "" : undefined} onCopy={copy(false)} onCut={copy(true)}>
       {carried ? (
         <>
@@ -180,8 +231,24 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
           {does("part-put", "Put it here", true)}
           {does("back", "Cancel")}
         </>
+      ) : isAsking && suggesting ? (
+        <div
+          className="wish"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setAsking(false);
+            bar.current?.focus({ preventScroll: true });
+          }}
+        >
+          <Say id={suggesting.page} box="other words" name="What should be different?" hint="Shorter, in Vietnamese, as a list…" me={suggesting.me} who={suggesting.who} takes onSend={ask} />
+        </div>
       ) : (
         <>
+          {suggestion && does("part-take", "Take it", true)}
+          {suggestion && does("part-keep", "Keep mine")}
+          {suggesting && !place && does("part-ask", "Change with AI", true)}
           {does("part-edit", "Edit")}
           {does("part-move", "Move")}
           {does("hand", "Hand over")}
@@ -193,6 +260,8 @@ export function Parts({ editor, onSettled }: { editor: Editor; onSettled: () => 
         {many(size, "part")} selected: {wordsIn(editor.state).slice(0, 120)}
       </span>
     </div>,
-    document.body,
+        document.body,
+      )}
+    </>
   );
 }

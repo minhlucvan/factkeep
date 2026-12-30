@@ -231,7 +231,20 @@ Each act is **one** step to take back. `Z` asks the history of the editor as lon
 | A brief (`brief_ask`) | It makes new pages |
 | `factkeep suggestion` | It tries other words over several results, and only an agent begins it |
 
-What has to be added, each with a scenario: a thread on several parts, and putting an answer in the place of the words that it is about. Both belong to threads, so `page-threads` gets them when this part is planned in full.
+**Planned in full on 30 December 2026.** The server gets nothing new, so this works with each agent that answers questions today, and `page-threads` stays as it is.
+
+| Question | Answer |
+| --- | --- |
+| Which parts is it about? | The comment that begins the thread quotes their words, below a line that says that the answer is to be only the new words. One reads there what was asked, and so does the agent |
+| Where does the answer stand? | Right below these parts, as long as the text has exactly these words, and only once. Else the thread stands with the comments, with the old words and the answer, and offers no replacing |
+| Whom does it ask? | The agent that is likely to answer first, as when one looks for something and asks. An `@` names another one. Nobody picks from a list |
+| When does `Y` take it? | Only while these parts are selected, or by its button. Else `Y` is the yes to the page |
+| Where is it not offered? | On a plan, where a comment already changes the plan, and for whoever may not write there |
+
+| Weighed | Why not |
+| --- | --- |
+| A new kind of place in `crates/contract` for whole parts | A folder that 0.4 wrote could not be read by 0.3, and the words must be sent to the agent anyway |
+| Keeping in the browser which parts were asked about | Gone on another computer, and nobody else sees it |
 
 ## Macros
 
