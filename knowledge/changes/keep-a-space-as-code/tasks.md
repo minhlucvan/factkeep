@@ -2,8 +2,8 @@
 
 The owner asked for this in release 0.3 on 29 December 2026. A task that says **Stop** still stops.
 
-- [ ] 1.1 The form of `kind.toml` and `rules.toml`, there and back, with comments. Failing test first, also with random kinds. File: new `crates/core/src/space_files.rs`. Test: `cargo test -p factkeep-core space_files`
-- [ ] 1.2 What differs between two states, in plain words. Same file
+- [ ] 1.1 The form of `kind.toml` and `rules.toml`, there and back, with comments. Failing test first, also with random kinds. File: new `crates/core/src/space_files.rs`. Test: `cargo test -p factkeep-core space_files`. Written, and not run yet
+- [ ] 1.2 What differs between two states, in plain words. Same file. Written, and not run yet
 - [ ] 1.3 `space get` and `space check`. Files: `crates/cli/src/space`. Test: `cargo test -p factkeep --test space`
 - [ ] 1.4 One hand-in and one yes for many things. Files: `crates/app/src/hand_in.rs`, `crates/team`. Test: `cargo test -p factkeep-team --test space_code`
 - [ ] 1.5 **Stop.** Somebody who did not write 1.4 tries to get something approved that the person did not read
