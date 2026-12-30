@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{ViewGround, from_toml};
 use factkeep_contract::{
-    Act, Artifact, At, Body, Expected, Fact, FactId, FileRef, KeptView, Key, Kind, Record, Review, Show,
-    State, Status, Store, StoreError, Task, ViewFile, ViewNames, ViewSwitch, Write, is_today, view_at,
-    view_name,
+    Act, Artifact, At, Body, Dependency, Expected, Fact, FactId, FileRef, KeptView, Key, Kind, Record,
+    Review, Show, State, Status, Store, StoreError, Task, Version, ViewFile, ViewNames, ViewSwitch, Write,
+    desk_view_name, desk_view_of, desk_views_scope, is_today, own_desk, view_at, view_name,
 };
 use factkeep_core::{OnlyPeople, Standing, standing};
 
@@ -51,6 +51,19 @@ pub(crate) struct Loaded {
     names: ViewNames,
 }
 
+/// A view that somebody keeps only for themselves, on their own desk. It names the version of the view for all that it
+/// came from, so a change of that is told and never followed by itself.
+pub(crate) struct Only {
+    /// The page on the desk.
+    pub(crate) page: Record,
+    /// The file as it is now.
+    pub(crate) view: ViewFile,
+    pub(crate) names: ViewNames,
+    pub(crate) text: String,
+    /// The version of the view for all that it came from, if there was one.
+    pub(crate) base: Option<Version>,
+}
+
 impl<S: Store> Team<S> {
     /// Stores a view, or a new version of one. It waits for a yes, whoever wrote it. Needs `work`.
     pub async fn save_view(&self, who: &Who, ask: &SaveView) -> Result<SavedView, Error> {
@@ -60,6 +73,9 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid(format!(
                 "a view stands right below `views/`, and `{key}` does not: use a key such as `views/what-to-order`"
             )));
+        }
+        if ask.only_for_me {
+            return self.save_only_view(who, ask).await;
         }
         // Whoever asked is taken from the task and never from the request, or an agent could put drafts before anybody.
         let asked = match &ask.held {
@@ -142,6 +158,70 @@ impl<S: Store> Team<S> {
         Ok(SavedView { view: kept.key, version: ask.version })
     }
 
+    /// Keeps a change of a view only for whoever makes it, on their own desk. It needs no yes, and only they see it.
+    ///
+    /// A person alone keeps one, and `saw` is the version of their own copy. It names the version of the view for all
+    /// that it came from, so that a later change of that is told and never followed by itself.
+    async fn save_only_view(&self, who: &Who, ask: &SaveView) -> Result<SavedView, Error> {
+        if is_agent(who) {
+            return Err(Error::OnlyPeople {
+                agent: who.name.clone(),
+                what: "keeping a view only for yourself",
+            });
+        }
+        self.may_work(who, "storing a view only for yourself").await?;
+        let key = &ask.view;
+        let Some(desk_key) = desk_view_of(&who.name, key) else {
+            return Err(Error::Invalid(format!(
+                "a view only for you stands right below `views/`, and `{key}` does not: use a key such as \
+                 `views/what-to-order`"
+            )));
+        };
+        self.refresh().await?;
+        let versions = self.history(std::slice::from_ref(&desk_key)).await?.pop().unwrap_or_default();
+        let newest = versions.last();
+        let now = newest.map(|record| record.version);
+        if now != ask.saw {
+            return Err(Error::Conflict(vec![Moved { key: key.clone(), saw: ask.saw, now }]));
+        }
+        // The version of the view for all from which this one comes. A change of that is never followed by itself.
+        let for_all = self.view_kept(who, key).await?;
+        let base = for_all.as_ref().and_then(|kept| kept.versions.last()).map(|record| record.version);
+        let view: ViewFile = from_toml(&ask.file).map_err(Error::Invalid)?;
+        let mut files = newest.and_then(|record| folder_of(&record.fact.value)).unwrap_or_default();
+        files.insert(FILE.into(), self.keep_text(&ask.file)?);
+        if ask.words.is_some() || !files.contains_key(WORDS) {
+            let words = ask.words.clone().unwrap_or_else(|| format!("# {}\n", view.title));
+            files.insert(WORDS.into(), self.keep_text(&words)?);
+        }
+        let before = newest.and_then(|record| Artifact::read(&record.fact)).and_then(Result::ok);
+        let value = match before {
+            Some(before) => Artifact {
+                title: view.title,
+                body: Body::Folder(files),
+                trashed: false,
+                asks: None,
+                ..before
+            },
+            None => Artifact {
+                title: view.title,
+                body: Body::Folder(files),
+                cites: Vec::new(),
+                from_file: None,
+                trashed: false,
+                asks: None,
+            },
+        };
+        let mut fact = Fact::new(value.to_value(), Kind::Asserted, Status::Supported);
+        fact.rests_on = base.map(|version| Dependency::new(key.clone(), version)).into_iter().collect();
+        // Saving the same file again still names the newer view for all as its base, so "Keep mine" ends the notice.
+        let write = Write { anew: false, ..Write::new(desk_key.clone(), fact) };
+        let expected = vec![Expected { key: desk_key, version: now }];
+        let done = self.commit(who, vec![write], expected).await?.ok_or(Error::Busy)?;
+        let version = done.versions.first().copied().ok_or(Error::Busy)?;
+        Ok(SavedView { view: key.clone(), version })
+    }
+
     /// Switches a view off everywhere at once, or on again. Needs `approve`, and a person. It gives how it is now.
     pub async fn switch_view(&self, who: &Who, ask: &SwitchView) -> Result<SwitchView, Error> {
         self.may_as_a_person(who, OnlyPeople::Decide)?;
@@ -189,7 +269,10 @@ impl<S: Store> Team<S> {
             .collect();
         let views: Vec<(&Write, String)> = writes
             .iter()
-            .filter(|write| view_name(&write.key).is_some() && !Artifact::is_trashed(&write.fact))
+            .filter(|write| {
+                (view_name(&write.key).is_some() || desk_view_name(&write.key).is_some())
+                    && !Artifact::is_trashed(&write.fact)
+            })
             .filter_map(|write| Some((write, file_of(&write.fact)?)))
             .collect();
         if yeses.is_empty() && views.is_empty() {
@@ -210,7 +293,7 @@ impl<S: Store> Team<S> {
                 Ok(view) => self.others(who, &view, true).await?,
                 Err(_) => BTreeMap::new(),
             };
-            let name = view_name(&write.key).unwrap_or_default();
+            let name = view_name(&write.key).or_else(|| desk_view_name(&write.key)).unwrap_or_default();
             let view = ground.view(name, &text, &|name| others.get(name).cloned()).map_err(|faults| {
                 Error::Store(StoreError::Invalid(format!("`{}`: {}", write.key, faults.join("; "))))
             })?;
@@ -260,6 +343,7 @@ impl<S: Store> Team<S> {
     /// same.
     pub(crate) fn opens(&self, who: &Who, key: &Key, record: &Record) -> bool {
         (!is_today(key) || own_today(who, key))
+            && (!factkeep_contract::is_desk(key) || own_desk(&who.name, key))
             && record.id.as_ref().is_some_and(|page| self.reads_page(who, page))
     }
 
@@ -317,6 +401,50 @@ impl<S: Store> Team<S> {
             }
         }
         Ok(false)
+    }
+
+    /// The view that this reader keeps only for themselves, if they do. Only its owner reads its desk.
+    pub(crate) async fn only_loaded(&self, who: &Who, view: &Key) -> Result<Option<Only>, Error> {
+        let Some(key) = desk_view_of(&who.name, view) else { return Ok(None) };
+        self.only_here(who, view, &key).await
+    }
+
+    /// Every view that this reader keeps only for themselves, by the view's address for all.
+    pub(crate) async fn all_only(&self, who: &Who) -> Result<BTreeMap<Key, Only>, Error> {
+        let Some(scope) = desk_views_scope(&who.name) else { return Ok(BTreeMap::new()) };
+        let mut all = BTreeMap::new();
+        for key in self.all_below(scope.as_str()).await? {
+            let Some(name) = desk_view_name(&key) else { continue };
+            let Some(view) = view_at(name) else { continue };
+            if let Some(only) = self.only_here(who, &view, &key).await? {
+                all.insert(view, only);
+            }
+        }
+        Ok(all)
+    }
+
+    /// The view only for this person at this page of their desk.
+    async fn only_here(&self, who: &Who, view: &Key, key: &Key) -> Result<Option<Only>, Error> {
+        if !own_desk(&who.name, key) {
+            return Ok(None);
+        }
+        let versions = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
+        let Some(page) = versions.last() else { return Ok(None) };
+        if page.trashed || Artifact::is_trashed(&page.fact) {
+            return Ok(None);
+        }
+        let Some(sha256) = file_of(&page.fact) else { return Ok(None) };
+        let text = self.text_in(&sha256)?;
+        let Ok(view_file) = from_toml::<ViewFile>(&text) else { return Ok(None) };
+        let words = self.kept_words(std::slice::from_ref(key), &sha256).await?;
+        let base = page.fact.came_from(view);
+        Ok(Some(Only {
+            page: page.clone(),
+            view: view_file,
+            names: words.unwrap_or_default().names,
+            text,
+            base,
+        }))
     }
 
     /// The file of one version, with what its words meant when it was stored.

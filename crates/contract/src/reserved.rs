@@ -39,6 +39,10 @@ pub(crate) const EDGE_KEY: &str = "sys/edge";
 /// that the key names, and nobody else reads or writes it.
 pub(crate) const TODAY: &str = "sys/today";
 
+/// Where what somebody keeps only for themselves lies, at `sys/desks/people/NAME/...`. It is about the person that the
+/// key names, and nobody else reads or writes it. A view only for one person is a page below its `views` place.
+pub(crate) const DESKS: &str = "sys/desks";
+
 /// What a tip was called before 26 December 2026. A text that someone kept could still say it.
 const OLD_TIP: &str = "_playbook";
 
@@ -80,6 +84,7 @@ const PLACES: &[&str] = &[
     HandIn::SCOPE,
     VIEWS_KEPT,
     TODAY,
+    DESKS,
 ];
 
 /// Refuses a name of ours that this version does not know, and a tip or a rule of a folder that is not whole or in no place for one.
@@ -162,6 +167,7 @@ pub fn belongs_to_tasks(key: &Key) -> bool {
         Tally::SCOPE,
         VIEWS_KEPT,
         TODAY,
+        DESKS,
     ]
     .iter()
     .any(|place| key.is_within(&Key::known((*place).into())))
@@ -178,6 +184,51 @@ pub fn today_of(person: &Key) -> Option<Key> {
     (!is_agent).then(|| Key::known(format!("{TODAY}/{person}")))
 }
 
+/// Whether this key is on a desk, where somebody keeps what is only for them.
+#[must_use]
+pub fn is_desk(key: &Key) -> bool {
+    key.is_within(&Key::known(DESKS.into()))
+}
+
+/// Where the desk of this person is: `sys/desks/people/NAME`. An agent has none here.
+#[must_use]
+pub fn desk_of(person: &Key) -> Option<Key> {
+    let name = person.as_str().strip_prefix("people/")?;
+    if name.is_empty() || name.contains('/') {
+        return None;
+    }
+    Some(Key::known(format!("{DESKS}/{person}")))
+}
+
+/// Whether this key lies on the desk of this person.
+#[must_use]
+pub fn own_desk(person: &Key, key: &Key) -> bool {
+    desk_of(person).is_some_and(|desk| key.is_within(&desk))
+}
+
+/// The page on the desk of this person that holds the view only for them: `sys/desks/people/NAME/views/VIEW`.
+#[must_use]
+pub fn desk_view_of(person: &Key, view: &Key) -> Option<Key> {
+    let desk = desk_of(person)?;
+    let name = crate::view_name(view)?;
+    Key::parse(&format!("{desk}/views/{name}")).ok()
+}
+
+/// Where all views only for this person lie.
+#[must_use]
+pub fn desk_views_scope(person: &Key) -> Option<Key> {
+    let desk = desk_of(person)?;
+    Key::parse(&format!("{desk}/views")).ok()
+}
+
+/// The name of the view that this desk page holds, if it is one.
+#[must_use]
+pub fn desk_view_name(key: &Key) -> Option<&str> {
+    let rest = key.as_str().strip_prefix(DESKS)?.strip_prefix("/people/")?;
+    let (person, view) = rest.split_once("/views/")?;
+    (!person.is_empty() && !person.contains('/') && !view.is_empty() && !view.contains('/')).then_some(view)
+}
+
 /// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but
 /// it looks like an artifact and is none.
 pub fn mark(value: &Value) -> Option<&'static str> {
@@ -187,6 +238,38 @@ pub fn mark(value: &Value) -> Option<&'static str> {
 
 pub(crate) fn is_ours(key: &Key) -> bool {
     key.is_within(&Key::known("sys".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Key;
+
+    fn key(text: &str) -> Key {
+        Key::parse(text).unwrap()
+    }
+
+    /// A desk belongs to the person named in it, and a view only for them lies on it.
+    #[test]
+    fn a_desk_belongs_to_one_person() {
+        let ana = key("people/ana");
+        let view = key("views/low");
+        let page = desk_view_of(&ana, &view).unwrap();
+        assert_eq!(page.as_str(), "sys/desks/people/ana/views/low");
+        assert!(is_desk(&page) && own_desk(&ana, &page));
+        assert!(!own_desk(&key("people/ben"), &page));
+        assert_eq!(desk_view_name(&page), Some("low"));
+        assert_eq!(desk_views_scope(&ana).unwrap().as_str(), "sys/desks/people/ana/views");
+        assert_eq!(desk_of(&key("agents/writer")), None);
+        assert_eq!(desk_of(&key("people")), None);
+        assert_eq!(desk_view_of(&ana, &key("notes/low")), None);
+        for other in
+            ["sys/desks", "sys/desks/people/ana/views", "sys/desks/people/ana/views/a/b", "views/low"]
+        {
+            assert_eq!(desk_view_name(&key(other)), None, "{other}");
+        }
+        assert!(is_kept(&page) && belongs_to_tasks(&page), "the team alone writes a desk");
+    }
 }
 
 /// Refuses to move a fact into or out of `sys`. A store sees only the writes of a move, so whoever moves a fact

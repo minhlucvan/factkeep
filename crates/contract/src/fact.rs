@@ -127,6 +127,13 @@ impl Fact {
             due: None,
         }
     }
+
+    /// The version of the page at this address that this fact came from, if it names one. That is how a view only for
+    /// one person names the view for all from which it came. It is no source link: nothing is decided by it.
+    #[must_use]
+    pub fn came_from(&self, page: &Key) -> Option<Version> {
+        self.rests_on.iter().find(|one| one.key == *page).map(|one| one.version)
+    }
 }
 
 /// One stored version of a fact.

@@ -109,6 +109,20 @@ impl World {
         act(&self.server, who, "view.save", &ask)
     }
 
+    /// Saves a change only for whoever makes it, on their own desk.
+    fn save_only(&self, who: &str, view: &str, saw: Option<u64>, file: &str) -> Answer {
+        let mut ask = json!({"view": view, "file": file, "words": "# Mine\n", "only_for_me": true});
+        if let Some(saw) = saw {
+            ask["saw"] = json!(saw);
+        }
+        act(&self.server, who, "view.save", &ask)
+    }
+
+    /// Stores it only for whoever makes it, and gives its version.
+    fn kept_only(&self, who: &str, view: &str, saw: Option<u64>, file: &str) -> u64 {
+        self.save_only(who, view, saw, file).is(200).json()["version"].as_u64().unwrap()
+    }
+
     /// Stores it and gives its version.
     fn saved(&self, who: &str, view: &str, saw: Option<u64>, file: &str) -> u64 {
         self.save(who, view, saw, file).is(200).json()["version"].as_u64().unwrap()
@@ -567,6 +581,186 @@ fn a_view_that_somebody_may_not_see_is_none_at_each_door() {
     let tried = |name: &str| all.try_it(&all.kim, &around(name))["faults"].to_string().replace(name, "NAME");
     assert_eq!(tried("low"), tried("xyz"));
     assert_ne!(tried("low"), "null");
+}
+
+/// Scenario: views: A view only for me
+#[test]
+fn only_for_me_is_seen_by_its_owner_and_not_by_others() {
+    let all = World::with_view();
+    let mine = FILE.replace("title = \"What is low\"", "title = \"My low\"");
+    all.kept_only(&all.ana, LOW, None, &mine);
+    let hers = all.shown(&all.ana, &json!({"file": true}));
+    assert_eq!((hers["title"].as_str(), hers["yours"].as_bool()), (Some("My low"), Some(true)));
+    assert_eq!(hers["file"], mine);
+    let his = all.shown(&all.ben, &json!({}));
+    assert_eq!((his["title"].as_str(), &his["yours"]), (Some("What is low"), &Value::Null));
+    let line = &all.listed(&all.ana)[0];
+    assert_eq!((line["title"].as_str(), line["yours"].as_bool()), (Some("My low"), Some(true)));
+    let line = &all.listed(&all.ben)[0];
+    assert_eq!((line["title"].as_str(), &line["yours"]), (Some("What is low"), &Value::Null));
+
+    // A view that only Ana ever kept is not a view for all.
+    let all = World::new();
+    all.kept_only(&all.ana, LOW, None, &FILE.replace("title = \"What is low\"", "title = \"Mine\""));
+    let hers = all.shown(&all.ana, &json!({}));
+    assert_eq!((hers["title"].as_str(), hers["yours"].as_bool()), (Some("Mine"), Some(true)));
+    assert_eq!(all.listed(&all.kim), Vec::<Value>::new());
+    let there = all.ask(&all.kim, &json!({}));
+    let never = all.ask(&all.kim, &json!({"view": "views/xyz"}));
+    assert_eq!(
+        (there.status, there.text().replace(LOW, "KEY")),
+        (404, never.text().replace("views/xyz", "KEY"))
+    );
+}
+
+/// Scenario: views: Yours wherever it stands
+#[test]
+fn yours_stands_on_a_page_and_on_top_of_a_kind() {
+    let all = World::new();
+    let on_top = FILE.replace("title = \"What is low\"", "title = \"What is low\"\ntop_of = \"seed\"");
+    let version = all.saved(&all.agent, LOW, None, &on_top);
+    all.approve(&all.ana, LOW, version).is(200);
+    all.kept_only(&all.ana, LOW, None, &on_top.replace("title = \"What is low\"", "title = \"Low for me\""));
+    all.save_page("notes/may", "May", "Look here first.\n\n[What is low](/views/low)\n");
+
+    let top = |who: &str| look(&all.server, who, "page?key=seeds/kale").is(200).json()["view_on_top"].clone();
+    assert_eq!(top(&all.ana), "views/low");
+    assert_eq!(top(&all.ben), "views/low");
+    for (who, title, yours) in [(&all.ana, "Low for me", true), (&all.ben, "What is low", false)] {
+        let shown = all.shown(who, &json!({"on": "seeds/kale"}));
+        assert_eq!(shown["title"], title);
+        assert_eq!(shown["yours"].as_bool().unwrap_or(false), yours);
+        let shown = all.shown(who, &json!({"on": "notes/may"}));
+        assert_eq!(shown["title"], title, "on a page");
+        assert_eq!(shown["yours"].as_bool().unwrap_or(false), yours);
+    }
+    let line = &all.listed(&all.ana)[0];
+    assert_eq!(
+        (line["title"].as_str(), line["yours"].as_bool(), line["top_of"].as_str()),
+        (Some("Low for me"), Some(true), Some(SEED))
+    );
+    let line = &all.listed(&all.ben)[0];
+    assert_eq!((line["title"].as_str(), &line["yours"]), (Some("What is low"), &Value::Null));
+    // The one for all is still there for Ana to look at.
+    let all_of = all.shown(&all.ana, &json!({"for_all": true}));
+    assert_eq!((all_of["title"].as_str(), &all_of["yours"]), (Some("What is low"), &Value::Null));
+}
+
+/// Scenario: views: What is mine never follows by itself
+#[test]
+fn what_is_mine_never_follows_by_itself() {
+    let all = World::with_view();
+    let mine = FILE.replace("title = \"What is low\"", "title = \"My low\"");
+    all.kept_only(&all.ana, LOW, None, &mine);
+    let first = all.shown(&all.ana, &json!({"file": true}));
+    assert_eq!(
+        (first["title"].as_str(), first["yours"].as_bool(), &first["all_changed"]),
+        (Some("My low"), Some(true), &Value::Null)
+    );
+    let mine_version = first["view"]["version"].as_u64().unwrap();
+
+    // A change of the view for all is not taken by itself.
+    let two = FILE.replace("start = 100", "start = 50");
+    let version = all.saved(&all.agent, LOW, all.versions(LOW).as_u64(), &two);
+    all.approve(&all.ana, LOW, version).is(200);
+    let at = all
+        .server
+        .post(&all.ana, "/v1/store/get", &json!({"keys": [LOW], "at": "latest"}))
+        .is(200)
+        .json()["records"][0]["recorded_at"]
+        .clone();
+    let changed = all.shown(&all.ana, &json!({"file": true}));
+    assert_eq!((changed["title"].as_str(), changed["yours"].as_bool()), (Some("My low"), Some(true)));
+    assert_eq!(changed["all_changed"], at);
+    assert_eq!(changed["file"], mine, "its file did not follow");
+    assert_eq!(changed["view"]["version"], mine_version);
+    assert_eq!(all.shown(&all.ben, &json!({}))["title"], "What is low");
+
+    // Take it: the owner takes the one for all as their own.
+    let all_of = all.shown(&all.ana, &json!({"for_all": true, "file": true}));
+    assert_eq!((all_of["title"].as_str(), &all_of["yours"]), (Some("What is low"), &Value::Null));
+    all.save_only(&all.ana, LOW, Some(mine_version), all_of["file"].as_str().unwrap()).is(200);
+    let taken = all.shown(&all.ana, &json!({"file": true}));
+    assert_eq!(
+        (taken["title"].as_str(), taken["yours"].as_bool(), &taken["all_changed"]),
+        (Some("What is low"), Some(true), &Value::Null)
+    );
+    let taken_version = taken["view"]["version"].as_u64().unwrap();
+    assert!(taken_version > mine_version);
+
+    // Keep mine: another change of the one for all, and the owner keeps theirs.
+    let three = FILE.replace("What is low", "What is low three");
+    let version = all.saved(&all.agent, LOW, all.versions(LOW).as_u64(), &three);
+    all.approve(&all.ana, LOW, version).is(200);
+    let again = all.shown(&all.ana, &json!({"file": true}));
+    assert_eq!(again["title"], "What is low", "it keeps its own");
+    assert!(!again["all_changed"].is_null(), "the view for all changed again: {again}");
+    all.save_only(&all.ana, LOW, Some(taken_version), again["file"].as_str().unwrap()).is(200);
+    let kept = all.shown(&all.ana, &json!({}));
+    assert_eq!(
+        (kept["title"].as_str(), kept["yours"].as_bool(), &kept["all_changed"]),
+        (Some("What is low"), Some(true), &Value::Null)
+    );
+    assert_eq!(all.shown(&all.ben, &json!({}))["title"], "What is low three");
+}
+
+/// Scenario: views: Mine is off when the view for all is off
+#[test]
+fn mine_is_off_when_the_view_for_all_is_off() {
+    let all = World::with_view();
+    all.kept_only(&all.ana, LOW, None, &FILE.replace("title = \"What is low\"", "title = \"My low\""));
+    let switch =
+        |on: bool| act(&all.server, &all.ana, "view.switch", &json!({"view": LOW, "on": on, "why": "Old."}));
+    switch(false).is(200);
+    let off = all.shown(&all.ana, &json!({}));
+    assert_eq!(
+        (off["title"].as_str(), off["is_off"].as_bool(), off["yours"].as_bool()),
+        (Some("My low"), Some(true), Some(true))
+    );
+    assert_eq!((&off["show"], &off["can_set"]), (&Value::Null, &Value::Null));
+    assert_eq!(all.shown(&all.ben, &json!({}))["is_off"], true);
+    switch(true).is(200);
+    let on = all.shown(&all.ana, &json!({}));
+    assert_eq!((on["title"].as_str(), &on["is_off"]), (Some("My low"), &Value::Null));
+    assert!(on["show"].is_array(), "{on}");
+}
+
+/// Scenario: views: Suggesting mine to all
+#[test]
+fn suggesting_mine_to_all_waits_for_a_yes() {
+    let all = World::with_view();
+    let mine = FILE.replace("title = \"What is low\"", "title = \"My low\"");
+    all.kept_only(&all.ana, LOW, None, &mine);
+    let personal = all.shown(&all.ana, &json!({"file": true}));
+    let saw = all.versions(LOW).as_u64();
+    let draft = all.save(&all.ana, LOW, saw, personal["file"].as_str().unwrap());
+    let version = draft.is(200).json()["version"].as_u64().unwrap();
+    // Others still see the one for all that was there, and Ben sees nothing of Ana's.
+    let his = all.shown(&all.ben, &json!({}));
+    assert_eq!((his["title"].as_str(), &his["yours"]), (Some("What is low"), &Value::Null));
+    all.approve(&all.ana, LOW, version).is(200);
+    let his = all.shown(&all.ben, &json!({}));
+    assert_eq!((his["title"].as_str(), &his["yours"]), (Some("My low"), &Value::Null));
+    let hers = all.shown(&all.ana, &json!({}));
+    assert_eq!((hers["title"].as_str(), hers["yours"].as_bool()), (Some("My low"), Some(true)));
+}
+
+/// Scenario: views: Mine never stands in for the one for all
+#[test]
+fn mine_never_stands_in_for_the_one_for_all() {
+    let all = World::with_view();
+    all.kept_only(&all.ana, LOW, None, &FILE.replace("title = \"What is low\"", "title = \"My low\""));
+    let around = "view = 1\ntitle = \"Morning\"\n\n[[show]]\nlook = \"view\"\nview = \"low\"\n";
+    all.approved("views/morning", around);
+    for who in [&all.ana, &all.ben] {
+        let shown = all.shown(who, &json!({"view": "views/morning"}));
+        let inside = &shown["show"][0]["view"];
+        assert_eq!(
+            (inside["title"].as_str(), &inside["yours"]),
+            (Some("What is low"), &Value::Null),
+            "{who}"
+        );
+    }
 }
 
 /// Scenario: views: A draft on a page

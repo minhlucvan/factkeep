@@ -5,7 +5,7 @@ import { Button, SignButton } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
-import { nameOf, sentence, withUnit } from "../words.ts";
+import { longDay, nameOf, sentence, withUnit } from "../words.ts";
 import { OneLook } from "./looks.tsx";
 import { numberWords, wordOf } from "./values.ts";
 import "./views.css";
@@ -30,18 +30,30 @@ type Own = {
   rest?: ShownView | undefined;
   /** Its name stands above it already. */
   isAlone?: boolean;
+  /** Look at the one for all, when this is the reader's own. */
+  onAll?: (() => void) | undefined;
+  /** Look at the reader's own, when this is the one for all. */
+  onMine?: (() => void) | undefined;
+  /** Take the new one for all as one's own, or keep one's own. */
+  onTake?: (() => void) | undefined;
+  onKeep?: (() => void) | undefined;
+  /** Its page shows "Yours" beside the title already. */
+  hidesYours?: boolean | undefined;
 };
 
 /** A view where it stands on a page. Its name leads to its own page, and all else is what the page wants to show. */
-export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false }: Own) {
+export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false, onAll, onMine, onTake, onKeep, hidesYours = false }: Own) {
   const name = it.view ? <To to={pageAddress(it.view.key)}>{it.title}</To> : it.title;
   const menu = ACTS.map((group) => ({ items: group.filter(({ id }) => acts[id]) })).filter(({ items }) => items.length);
   if (it.is_off && isAlone) return null;
-  if (it.is_off) return <p className="v-off">{name}</p>;
+  if (it.is_off) return <p className="v-off">{name}{it.yours && <small className="v-yours soft"> Yours</small>}</p>;
   return (
     <section className={isAlone ? "view v-alone" : "view"} aria-label={it.title}>
-      {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0) && <header>
+      {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0 || it.yours || (it.has_mine && !it.yours)) && <header>
         {!isAlone && <h3>{name}</h3>}
+        {it.yours && !hidesYours && <small className="v-yours soft">Yours</small>}
+        {it.yours && onAll && <Button kind="quiet" onClick={onAll}>Look at the one for all</Button>}
+        {!it.yours && it.has_mine && onMine && <Button kind="quiet" onClick={onMine}>Look at mine</Button>}
         {it.can_set?.map((one) => <Turn key={one.name} one={one} onTurn={onTurn && ((now) => onTurn({ [one.name]: now }))} />)}
         {menu.length > 0 && <Menu trigger={<SignButton sign="more" name={`What to do with ${it.title}`} />} groups={menu} onChoose={(id) => acts[id as keyof ViewActs]?.()} />}
       </header>}
@@ -49,6 +61,13 @@ export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = fa
         <p className="v-waits">
           <span>{`${nameOf(it.waits.by)} changed it, and that waits for a yes.`}</span>
           {onLook && <Button kind="quiet" onClick={onLook}>Look at it</Button>}
+        </p>
+      )}
+      {it.all_changed && (
+        <p className="v-all-changed soft">
+          {`The view for all changed on ${longDay(it.all_changed)}.`}
+          {onTake && <Button kind="quiet" onClick={onTake}>Take it</Button>}
+          {onKeep && <Button kind="quiet" onClick={onKeep}>Keep mine</Button>}
         </p>
       )}
       <Inside it={it} rest={rest} onMore={onMore} />

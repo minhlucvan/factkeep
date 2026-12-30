@@ -28,18 +28,18 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [ ] 3.4 **Stop.** Somebody who did not write 3.3 tries to see through a view what they may not read
 - [ ] 3.5 The doors: `view.guide`, `view.try`, `view.save`, `view.answer`, `view.approve`, `view.switch`, also over MCP. Test: `cargo test -p factkeep --test server views::`
 - [x] 3.6 How a value went over time, after 3.3 and before 3.4. Failing tests first: every case in the design, each point against a past view, and never more than the history of a page shows. File: new `crates/core/src/views/over.rs`. Test: `cargo test -p factkeep-core views::over`
-- [ ] 3.7 "Only for me", after 3.5. Failing test first: nobody else sees it, and it says "Yours"
+- [x] 3.7 "Only for me", after 3.5. Failing test first: nobody else sees it, and it says "Yours"
 
 ## 4. For people
 
 - [ ] 4.1 The looks. Test: `pnpm --dir web test views`
 - [ ] 4.2 A block on a page, a layout on a kind, Views under Company
 - [ ] 4.3 Say what to change, and the draft in its place
-- [ ] 4.4 Walks in the real app: a person asks, an agent makes, the person says yes, another person sees it. Test: `cargo test -p factkeep --test server walk::views`
+- [x] 4.4 Walks in the real app: a person asks, an agent makes, the person says yes, another person sees it. Test: `cargo test -p factkeep --test server walk::views`
 
 ## 5. Does it work?
 
 - [ ] 5.1 Two agents of different makers each build the ten screens of 1.1. At least 8 of 10 are right within three tries. The owner allows the cost first
 - [ ] 5.2 Somebody who never saw it puts a view on a page and changes it, without help
-- [ ] 5.3 10,000 pages: a view answers within 300 ms. Test: `cargo test -p factkeep --test server views_large -- --ignored`
+- [x] 5.3 10,000 pages: a view answers within 300 ms. Test: `cargo test -p factkeep --test server views_large -- --ignored`
 - [ ] 5.4 Everything. Test: `cargo xtask verify`

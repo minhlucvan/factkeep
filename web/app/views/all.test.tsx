@@ -104,3 +104,26 @@ test("a page offers a view only if there is one that others would see too", () =
 test("only what stands right below the views is one", () => {
   expect(["views/low-stock", "views", "views/a/b", "shop/views/a"].map(isView)).toEqual([true, false, false, false]);
 });
+
+test("a view only for me says Yours in the list, on its page, and when the view for all changed", () => {
+  const line: ViewLine = { ...LOW, title: "My low", yours: true };
+  const { columns, rows } = linesOf([line], {});
+  expect(columns?.map(({ name }) => name)).toEqual(["View", "State"]);
+  expect(rows?.[0]?.cells[0]?.words).toEqual(["My low", "Yours"]);
+  const html = open(line, { ...shown, title: "My low", yours: true });
+  expect(words(html)).toContain("Yours");
+  expect(words(html)).toContain("Look at the one for all");
+  expect(words(html)).not.toContain("Keep mine");
+  const changed = { ...shown, title: "My low", yours: true, all_changed: "2026-12-03T09:00:00Z" };
+  const note = drawn(<OneView name={line.view} query={new URLSearchParams()} />, { [VIEWS]: { views: [line] }, [viewOf({ view: line.view, set: {} })]: changed });
+  expect(words(note)).toContain("The view for all changed on 3 December 2026.");
+  expect(words(note)).toContain("Take it");
+  expect(words(note)).toContain("Keep mine");
+  // The one for all offers the reader's own when there is one.
+  expect(words(open(LOW, { ...shown, has_mine: true }))).toContain("Look at mine");
+  // One that only she ever made has no one for all to look at.
+  const only: ViewLine = { view: "views/only-mine", title: "Mine only", yours: true };
+  const personal = drawn(<OneView name={only.view} query={new URLSearchParams()} />, { [VIEWS]: { views: [only] }, [viewOf({ view: only.view, set: {} })]: { ...shown, title: "Mine only", yours: true } });
+  expect(words(personal)).toContain("Yours");
+  expect(words(personal)).not.toContain("Look at the one for all");
+});

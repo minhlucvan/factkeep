@@ -29,6 +29,7 @@ mod reading;
 mod stand_in;
 mod trial;
 mod trust;
+mod views;
 mod ways;
 mod work;
 mod writing;

@@ -120,3 +120,16 @@ test("a view in a view has nothing to turn, and does not say that a version wait
   const inner: ShownView = { ...view({ look: "text", text: "Inside" }), title: "Two", can_set: [{ name: "below", label: "Below", type: "number", now: 5 }], waits: { version: 2, by: "agents/buyer", at, reads: "" } };
   expect(words(drawn(view({ look: "view", view: inner }), { onTurn: () => {} }))).toBe("One Two Inside");
 });
+
+test("only mine says Yours beside its title, and says when the view for all changed", () => {
+  const it: ShownView = { ...view({ look: "text", text: "Inside" }), yours: true, has_mine: true, all_changed: "2026-12-03T09:00:00Z" };
+  const html = drawn(it, { onAll: () => {}, onTake: () => {}, onKeep: () => {} });
+  expect(words(html)).toContain("Yours");
+  expect(words(html)).toContain("The view for all changed on 3 December 2026.");
+  expect(words(html)).toContain("Look at the one for all");
+  expect(html).toContain("Take it");
+  expect(html).toContain("Keep mine");
+  // What is not mine says no such thing, and the one for all offers mine when there is one.
+  expect(words(drawn(view({ look: "text", text: "Inside" })))).not.toContain("Yours");
+  expect(words(drawn({ ...view({ look: "text", text: "Inside" }), has_mine: true }, { onMine: () => {} }))).toContain("Look at mine");
+});
