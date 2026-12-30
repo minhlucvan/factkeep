@@ -2733,6 +2733,47 @@
         ],
         "type": "object"
       },
+      "Came": {
+        "description": "What was written.",
+        "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a task: the number of its claim from now on, for `claim` in `held`."
+          },
+          "drafts": {
+            "description": "The same if it is a draft. It goes to its place when a person approves it.",
+            "items": {
+              "$ref": "#/components/schemas/Drafted"
+            },
+            "type": "array"
+          },
+          "unseen": {
+            "description": "What nobody can look into for keys and passwords.",
+            "items": {
+              "$ref": "#/components/schemas/Unseen"
+            },
+            "type": "array"
+          },
+          "written": {
+            "description": "The document with its version.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "written"
+        ],
+        "type": "object"
+      },
       "CanMean": {
         "description": "A page that a link can mean.",
         "properties": {
@@ -9662,6 +9703,182 @@
         ],
         "type": "object"
       },
+      "FileLook": {
+        "description": "What can be seen of one file. It holds words and never the file, so whoever shows it opens no Office file.",
+        "properties": {
+          "cells": {
+            "description": "The cells of the sheet that hold something, row by row.",
+            "items": {
+              "$ref": "#/components/schemas/LookedCell"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "How many cells or paragraphs stand before the first one here.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LookedKind",
+            "description": "What it is."
+          },
+          "name": {
+            "description": "Its name or path, only to show.",
+            "type": "string"
+          },
+          "next": {
+            "description": "Where the next part begins, for `from`. Nothing if this is the end.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "not_compared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotCompared"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nobody can say what changed, although somebody asked."
+          },
+          "not_shown": {
+            "description": "What the file has and nobody sees here. Name it before you ask for a yes.",
+            "items": {
+              "$ref": "#/components/schemas/NotShown"
+            },
+            "type": "array"
+          },
+          "paragraphs": {
+            "description": "The paragraphs of a document or of all slides, in order. Empty ones are left out.",
+            "items": {
+              "$ref": "#/components/schemas/LookedParagraph"
+            },
+            "type": "array"
+          },
+          "search": {
+            "$ref": "#/components/schemas/InSearch",
+            "description": "How much of its words a search finds."
+          },
+          "sha256": {
+            "description": "The SHA-256 of its bytes, if they are kept outside the fact.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheet": {
+            "description": "The sheet whose cells these are.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "description": "The sheets of a workbook, in their order. Those that are gone come last.",
+            "items": {
+              "$ref": "#/components/schemas/LookedSheet"
+            },
+            "type": "array"
+          },
+          "signed": {
+            "description": "Whether it is signed.",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "How many bytes it has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slides": {
+            "description": "The slides of a presentation, in the order of the show.",
+            "items": {
+              "$ref": "#/components/schemas/LookedSlide"
+            },
+            "type": "array"
+          },
+          "unopened": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unopened"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing of it can be shown. Then only the download is left."
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "kind",
+          "search"
+        ],
+        "type": "object"
+      },
+      "FileLookedOfPage": {
+        "description": "Something about one page, and which one it is.",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileLook",
+            "description": "The file."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older address that the question named."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older version that it is compared with, if somebody asked for that."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the page that was looked at."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "file"
+        ],
+        "type": "object"
+      },
       "FileShown": {
         "description": "One file of a folder, and how it differs from an older version.",
         "properties": {
@@ -10148,7 +10365,7 @@
             "$ref": "#/components/schemas/Key"
           },
           "line": {
-            "description": "The line of its text that has the most of the words, cut if it is long.",
+            "description": "The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.",
             "type": [
               "string",
               "null"
@@ -10157,6 +10374,17 @@
           "opens": {
             "description": "Whether it is a text.",
             "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the line stands, if it is in a file of the page. The files of drafts are not looked into."
           },
           "table": {
             "description": "Whether it is a table.",
@@ -10251,7 +10479,7 @@
             "$ref": "#/components/schemas/Key"
           },
           "line": {
-            "description": "The line of its text that has the most of the words, cut if it is long.",
+            "description": "The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.",
             "type": [
               "string",
               "null"
@@ -10260,6 +10488,17 @@
           "opens": {
             "description": "Whether it is a text.",
             "type": "boolean"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place2"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the line stands, if it is in a file of the page. The files of drafts are not looked into."
           },
           "table": {
             "description": "Whether it is a table.",
@@ -10309,6 +10548,12 @@
             },
             "type": "array"
           },
+          "files_wait": {
+            "description": "How many pages have files whose words nobody has read yet. While it is not 0, ask again in a second or two: more\npages can be found then.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "found": {
             "items": {
               "$ref": "#/components/schemas/FoundPage"
@@ -10347,6 +10592,7 @@
         "required": [
           "found",
           "total",
+          "files_wait",
           "complete",
           "upto"
         ],
@@ -11364,6 +11610,26 @@
           }
         ]
       },
+      "InSearch": {
+        "description": "How much of the words of a file a search finds.",
+        "oneOf": [
+          {
+            "const": "all",
+            "description": "All words that are shown here.",
+            "type": "string"
+          },
+          {
+            "const": "beginning",
+            "description": "Only those at the beginning, because there are too many.",
+            "type": "string"
+          },
+          {
+            "const": "nothing",
+            "description": "None.",
+            "type": "string"
+          }
+        ]
+      },
       "InStep": {
         "description": "Whether a page and its file are the same.",
         "oneOf": [
@@ -11393,6 +11659,35 @@
             "type": "string"
           }
         ]
+      },
+      "InTable": {
+        "description": "A cell of a table in a text. All numbers count from 1.",
+        "properties": {
+          "column": {
+            "description": "The column. A cell that is wider than one has its first.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "number": {
+            "description": "Which table of its text. One inside a cell belongs to the table around it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "row": {
+            "description": "The row.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "row",
+          "column"
+        ],
+        "type": "object"
       },
       "Inbox": {
         "description": "What waits for an agent.",
@@ -14187,6 +14482,323 @@
         ],
         "type": "object"
       },
+      "LookedArea": {
+        "description": "The text of a file that a paragraph belongs to.",
+        "oneOf": [
+          {
+            "const": "body",
+            "description": "The text itself.",
+            "type": "string"
+          },
+          {
+            "const": "header",
+            "description": "What stands above each page.",
+            "type": "string"
+          },
+          {
+            "const": "footer",
+            "description": "What stands below each page.",
+            "type": "string"
+          },
+          {
+            "const": "footnotes",
+            "description": "The notes at the foot of a page.",
+            "type": "string"
+          },
+          {
+            "const": "endnotes",
+            "description": "The notes at the end.",
+            "type": "string"
+          },
+          {
+            "const": "slide",
+            "description": "A slide.",
+            "type": "string"
+          },
+          {
+            "const": "slide_notes",
+            "description": "The notes for whoever speaks.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedCell": {
+        "description": "A cell that holds something.",
+        "properties": {
+          "at": {
+            "description": "Its address in the sheet, such as `B7`.",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookedChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed here since the older version."
+          },
+          "column": {
+            "description": "Its column, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cut": {
+            "description": "Whether something of it is cut, because it is very long.",
+            "type": "boolean"
+          },
+          "formula": {
+            "description": "Its formula, without the `=`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_value": {
+            "description": "Whether that is a number, a date or the like, and no words.",
+            "type": "boolean"
+          },
+          "row": {
+            "description": "Its row, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shows": {
+            "description": "What it shows. Nothing if it is a formula that nobody calculated yet, or if it is gone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was": {
+            "description": "What it showed in the older version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was_formula": {
+            "description": "The formula of the older version, if it was another one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "row",
+          "column"
+        ],
+        "type": "object"
+      },
+      "LookedChange": {
+        "description": "What an older version had at a place.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "Nothing stood there.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "Something else stood there, and `was` says what.",
+            "type": "string"
+          },
+          {
+            "const": "follows",
+            "description": "The formula is the same and has another result, because something else changed.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It is only in the older version, and `was` says what stood there.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedKind": {
+        "description": "What a file is, by its content for Office files and by its name for all others.",
+        "oneOf": [
+          {
+            "const": "excel",
+            "description": "An Excel workbook.",
+            "type": "string"
+          },
+          {
+            "const": "word",
+            "description": "A Word document. What is shown is a simple view: pictures, colours and places are missing.",
+            "type": "string"
+          },
+          {
+            "const": "powerpoint",
+            "description": "A PowerPoint presentation, as a simple view too.",
+            "type": "string"
+          },
+          {
+            "const": "office",
+            "description": "An Office file that could not be opened.",
+            "type": "string"
+          },
+          {
+            "const": "pdf",
+            "description": "A PDF. The browser opens it, in a closed frame.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Something else, which other parts of the app show.",
+            "type": "string"
+          }
+        ]
+      },
+      "LookedParagraph": {
+        "description": "A paragraph with words.",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/LookedArea",
+            "description": "The text that it belongs to."
+          },
+          "at": {
+            "description": "Where it stands, such as `paragraph 3` or `slide 2, paragraph 1`. One that is gone has its place in the older\nversion, so two can have the same.",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookedChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed here since the older version."
+          },
+          "cut": {
+            "description": "Whether something of it is cut, because it is very long.",
+            "type": "boolean"
+          },
+          "level": {
+            "description": "Its level from 1, if it is a heading.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shows": {
+            "description": "Its words. Nothing if it is gone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slide": {
+            "description": "The slide that it stands on.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InTable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cell of a table that it stands in."
+          },
+          "was": {
+            "description": "Its words in the older version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "area"
+        ],
+        "type": "object"
+      },
+      "LookedSheet": {
+        "description": "A sheet of a workbook.",
+        "properties": {
+          "cells": {
+            "description": "How many cells hold something.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "How many cells are new, changed or gone, without those that only follow from others.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "formulas": {
+            "description": "How many of them hold a formula.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "gone": {
+            "description": "Whether only the older version has it.",
+            "type": "boolean"
+          },
+          "hidden": {
+            "description": "Whether Excel hides it. Its cells can be seen here.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "cells"
+        ],
+        "type": "object"
+      },
+      "LookedSlide": {
+        "description": "A slide of a presentation.",
+        "properties": {
+          "hidden": {
+            "description": "Whether the show leaves it out.",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "Its number in the show, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Its title, if it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "type": "object"
+      },
       "Made": {
         "additionalProperties": false,
         "description": "An artifact or a tip to push.",
@@ -16860,6 +17472,115 @@
         ],
         "type": "object"
       },
+      "NotCompared": {
+        "description": "Why two versions of a file were not compared.",
+        "oneOf": [
+          {
+            "const": "new",
+            "description": "The older version of the page did not have this file.",
+            "type": "string"
+          },
+          {
+            "const": "other_kind",
+            "description": "It was a file of another kind.",
+            "type": "string"
+          },
+          {
+            "const": "old_unopened",
+            "description": "The older one cannot be opened.",
+            "type": "string"
+          }
+        ]
+      },
+      "NotShown": {
+        "description": "Something that a file has and that is not shown.",
+        "properties": {
+          "count": {
+            "description": "How many there are, if that can be told.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "parts": {
+            "description": "The parts of the package that hold it, at most ten.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "what": {
+            "$ref": "#/components/schemas/NotShownKind",
+            "description": "What it is."
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "type": "object"
+      },
+      "NotShownKind": {
+        "description": "The kinds of things that are not shown.",
+        "oneOf": [
+          {
+            "const": "comment",
+            "description": "Comments and notes that somebody put beside the text.",
+            "type": "string"
+          },
+          {
+            "const": "tracked_change",
+            "description": "Words that a tracked change took out. Those that one put in are shown as if they were accepted.",
+            "type": "string"
+          },
+          {
+            "const": "chart",
+            "description": "A chart.",
+            "type": "string"
+          },
+          {
+            "const": "picture",
+            "description": "A picture, a sound or a film.",
+            "type": "string"
+          },
+          {
+            "const": "drawing",
+            "description": "Shapes, which can hold words.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "A pivot table with its data. The cells that it filled are shown.",
+            "type": "string"
+          },
+          {
+            "const": "file_inside",
+            "description": "Another file inside this one.",
+            "type": "string"
+          },
+          {
+            "const": "macro",
+            "description": "Macros. They never run here.",
+            "type": "string"
+          },
+          {
+            "const": "no_result",
+            "description": "Formulas without a result, until Excel opens the file.",
+            "type": "string"
+          },
+          {
+            "const": "link_outside",
+            "description": "Links that lead out of the file. None is ever followed.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Other parts, which seldom hold words for people.",
+            "type": "string"
+          }
+        ]
+      },
       "OfWork": {
         "description": "The work that a result belongs to.",
         "properties": {
@@ -18390,6 +19111,26 @@
             "type": "object"
           }
         ]
+      },
+      "Place2": {
+        "description": "Where some words stand in the files of a page.",
+        "properties": {
+          "at": {
+            "description": "The place in it, such as `May!A7`, `paragraph 3` or `line 4`. `/v1/page/look` takes it as `at` for Excel, Word and\nPowerPoint.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The file, if the page is a folder of files.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "type": "object"
       },
       "PlaceLine": {
         "description": "A page, a place with pages in it, or both.",
@@ -27734,6 +28475,49 @@
         ],
         "type": "object"
       },
+      "Unopened": {
+        "description": "Why a file was not opened.",
+        "properties": {
+          "says": {
+            "description": "The same in words, with what to do next.",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/UnopenedWhy",
+            "description": "The reason."
+          }
+        },
+        "required": [
+          "why",
+          "says"
+        ],
+        "type": "object"
+      },
+      "UnopenedWhy": {
+        "description": "The reasons why a file is not opened.",
+        "oneOf": [
+          {
+            "const": "too_large",
+            "description": "It is over a limit.",
+            "type": "string"
+          },
+          {
+            "const": "locked",
+            "description": "It needs a password.",
+            "type": "string"
+          },
+          {
+            "const": "old",
+            "description": "It is from before 2007, or a binary one.",
+            "type": "string"
+          },
+          {
+            "const": "damaged",
+            "description": "It is damaged, or no Office file at all.",
+            "type": "string"
+          }
+        ]
+      },
       "Unreadable": {
         "description": "A fact that is in the store but cannot be read.",
         "properties": {
@@ -31802,6 +32586,174 @@
         },
         "summary": "Lists the pages that approved bundles bring into the app.",
         "x-role": "read"
+      }
+    },
+    "/v1/bytes": {
+      "put": {
+        "operationId": "bytes_put",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Came"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `looks_like_a_key`, `old_client`, `old_server`, `wrong_size`.",
+            "x-codes": [
+              "invalid",
+              "looks_like_a_key",
+              "old_client",
+              "old_server",
+              "wrong_size"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `not_open`.",
+            "x-codes": [
+              "not_open"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `lost`, `moved`, `name_taken`, `names_no_task`, `place_taken`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "names_no_task",
+              "place_taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "Takes the bytes of one file once. The tool `push` of `/mcp` gives the secret for `Authorization: Bearer`, and no other key opens this."
       }
     },
     "/v1/changes": {
@@ -53092,6 +54044,266 @@
           }
         },
         "summary": "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
+        "x-role": "read"
+      }
+    },
+    "/v1/page/look": {
+      "get": {
+        "operationId": "page_file_look",
+        "parameters": [
+          {
+            "description": "A place to begin at, such as `May!B7`, as a search gives it. It counts instead of `sheet` and `from`.",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The `next` of the part before. Name the same sheet with it.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "default": null,
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "What the page is, wherever it stands.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FactId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where it stands, or stood before. Name this or the `id`.",
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Where the file stands, if the page is a folder of files.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The sheet of a workbook. Without it, the first one that is not hidden.",
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The older version to compare with. Without it, nothing is marked as changed.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Without it, the newest.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileLookedOfPage"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Shows a part of a file for Excel, Word or PowerPoint in words, what changed since an older version, and what is not shown. Name the page by `id` or `key`.",
         "x-role": "read"
       }
     },
