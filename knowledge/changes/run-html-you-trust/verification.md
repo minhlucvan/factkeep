@@ -42,8 +42,11 @@ the frame led itself to an address its view does not name: http://127.0.0.1:6127
 The frame target became the unnamed address after `location.href`. `navigate-to` was removed from CSP and is not
 supported by Chrome or Safari; `frame-src 'none'` does not govern a frame's own navigation. The spec scenario
 "An address that is not named" says the browser refuses what a script "calls, loads from or leads to"; this case is not
-refused. No app-side fix is known that prevents the request before it leaves. **Owner decision needed**; task 1.4 is
-not ticked and the change is not archived.
+refused. The Navigation API was tried as a frame-side guard: `window.navigation` is an object and a `navigate` listener
+registers, but in Chrome 159 headless a `location.href` jump from the sandboxed frame fires no `navigate` event (a
+beacon to the named catcher recorded nothing), even to a same-origin URL, so it cannot cancel the jump. No app-side fix
+is known that prevents the request before it leaves. **Owner decision needed**; task 1.4 is not ticked and the change is
+not archived.
 
 **Attack-suite corrections.** The suite was never run before the joined tree, so some expectations were never
 exercised. Corrected in the joined tree only where they contradicted the documented behaviour or Chrome's actual
