@@ -126,6 +126,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
 - [[changes/give-tasks-to-people/proposal|give-tasks-to-people]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
+- [[changes/hand-over-a-page/proposal|hand-over-a-page]]
 - [[changes/keep-a-space-as-code/proposal|keep-a-space-as-code]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-mandates-in-folders/proposal|keep-mandates-in-folders]]
