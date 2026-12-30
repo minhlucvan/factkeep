@@ -7,7 +7,7 @@ import { Refusal } from "../../client/wire.ts";
 import type { Space } from "../../client/space.ts";
 import { Company } from "../frame/places.tsx";
 import { offersFor, viewsOf } from "../page/editor/offers.ts";
-import { placesIn, VIEWS, viewOf } from "../questions.ts";
+import { AGENTS, AT_WORK, placesIn, tasksOf, VIEWS, viewOf } from "../questions.ts";
 import { GoingContext, OpeningContext, SpaceContext, TellingContext, type Going, type Opening, type Telling } from "../using.tsx";
 import { isView } from "../words.ts";
 import { linesOf, OneView, ViewsHere } from "./index.tsx";
@@ -36,6 +36,26 @@ test("the page of all views has one line for each, and each leads to its view", 
   const { columns, rows } = linesOf([LOW, { ...LOW, top_of: "types/seed" }], { "types/seed": "Seed" });
   expect(columns?.map(({ name }) => name)).toEqual(["View", "On top of", "State"]);
   expect(rows?.map(({ cells }) => cells[1])).toEqual([{}, { words: ["Seed"], leads: ["types/seed"] }]);
+});
+
+test("what an agent was asked for has a line and a page at its address, until the draft is there", () => {
+  const task = { key: "sys/tasks/a1", version: 1, title: "Spring orders", state: "open", stage: "ready", asked_by: "people/ana", scope: DRAFT.view, changed_at: shown.at };
+  const lines = { lines: [task] };
+  const own = <OneView name={DRAFT.view} query={new URLSearchParams()} />;
+  const [all, one] = [tasksOf({ scope: "views", asked_by: "people/ana" }), tasksOf({ scope: DRAFT.view, asked_by: "people/ana" })];
+  const list = drawn(<ViewsHere />, { [VIEWS]: { views: [] }, [all]: lines });
+  expect(words(list)).toContain("Spring orders Nobody has begun");
+  expect(list).toContain('href="/pages/views/spring"');
+  const page = drawn(own, { [VIEWS]: { views: [] }, [one]: lines });
+  expect(words(page)).toContain("Nobody has begun. Open the task");
+  expect(page).toContain('href="/t/a1"');
+  expect(words(drawn(own, { [VIEWS]: { views: [DRAFT] }, [one]: lines }))).not.toContain("Nobody has begun");
+});
+
+test("a new view is offered only to whoever may ask, and only if there is an agent", () => {
+  const agent = { agent: "agents/buyer", approved: 1, seat: { place: "writes" }, stands: "in" };
+  const page = (agents: object[], role?: string) => words(drawn(<ViewsHere />, { [VIEWS]: { views: [] }, [AGENTS]: { agents }, [AT_WORK]: { agents: [] } }, role));
+  expect([page([agent], "work"), page([], "work"), page([agent], "read")]).toEqual(["No views yet. New view", "No views yet.", "No views yet."]);
 });
 
 test("Views stand under Company as soon as this person may read one", () => {

@@ -1013,7 +1013,10 @@ const DOORS: [(&str, &str); 4] = [
         "How to write a view, and the properties there are. `manual` with the topic `views` says the rest",
     ),
     ("view.try", "The question is the text of `view.toml`: what is wrong with it, or what it would show"),
-    ("view.save", "Hands in a view: `view`, `file`, `words`, and `saw` to change one, as JSON"),
+    (
+        "view.save",
+        "Hands in a view: `view`, `file`, `words`, the `held` of your task, and `saw` to change one, as JSON",
+    ),
     ("view.answer", "What a view shows now: `view`, as JSON"),
 ];
 
@@ -1042,9 +1045,17 @@ async fn view_door(
         }
         "view.answer" => json!(views::answered(server, caller, view_question(question)?).await?),
         "view.save" => {
-            let ask: SaveView = view_question(question)?;
-            let work =
-                move |caller: &Caller| Ok(block_on(caller.workspace.team.save_view(&caller.who, &ask))?);
+            let mut asked: Value = view_question(question)?;
+            let held = asked.as_object_mut().and_then(|asked| asked.remove("held"));
+            let mut ask: SaveView = view_question(&asked.to_string())?;
+            // The claim says in which of its windows an agent works, as with every other tool.
+            let mut who = caller.who.clone();
+            if let Some(held) = held.filter(|held| !held.is_null()) {
+                let (held, by) = open_held(caller, held)?;
+                ask.held = Some(held);
+                who = by;
+            }
+            let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.save_view(&who, &ask))?);
             // It holds nothing that others wrote.
             return Ok(json!(caller.run(server, work).await?).to_string());
         }

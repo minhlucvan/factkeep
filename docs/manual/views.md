@@ -10,7 +10,7 @@ You reach these doors through `query`: put the name of the door in `tool`.
 | --- | --- | --- |
 | `view.guide` | nothing, or `{"kind": "seed"}` | How a file is written, every look, the kinds of pages with their properties, and three examples |
 | `view.try` | the text of `view.toml` itself | What is wrong, each with its line, or what it would show, in words. It stores nothing |
-| `view.save` | `{"view": "views/NAME", "file": "…", "words": "…"}` | The stored version. It waits for a person |
+| `view.save` | `{"view": "views/NAME", "file": "…", "words": "…", "held": {…}}` | The stored version. It waits for a person |
 | `view.answer` | `{"view": "views/NAME"}` | What the view shows to you now |
 
 ## Example
@@ -23,7 +23,7 @@ You reach these doors through `query`: put the name of the door in `tool`.
 
 1. `view.guide` says which properties there are. Never guess one.
 2. Write the file, and send it to `view.try` until there are no faults. Read `in_words`: is this what the person wanted?
-3. `view.save` hands it in. `words` is the text of `README.md`.
+3. `view.save` hands it in. `words` is the text of `README.md`. Copy the whole `held` of your task, or whoever asked does not see the draft.
 4. End your task with `push` and `done`. A person looks at the view and says yes.
 
 To change one, ask `view.answer` with `"file": true`. It gives the text and the version in `view`. Name that version as `saw` in `view.save`. With `"draft": true` you see your version that still waits.

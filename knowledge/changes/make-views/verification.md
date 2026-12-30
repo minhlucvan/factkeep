@@ -285,6 +285,12 @@ What came after a first reading by somebody else, also without a build of the Ru
 
 **No test holds the list of links of a page against a closed view.** The server cannot close a place yet: `Caller::may_see` says yes to everything. At the doors only a draft can be out of sight, and `a_view_that_somebody_may_not_see_is_none_at_each_door` holds that. Whoever brings closed places to the server writes the test for the links.
 
+### 4.3, the first screen: asking for a new view
+
+"New view" on the page of all views, the row while an agent makes it, and the page at its address. Tried in a browser with answers that were made up, light, dark and on a phone. No agent made a view yet. **An agent that has no name of its own for its window could not hand in a view with its claim,** because the window was not read from `held`. So whoever asked would not have seen the draft. It is mended, and `whoever_asked_an_agent_for_a_view_sees_its_draft` holds it. Neither was compiled.
+
+Asking from "/" and saying what to change come after the first screen is accepted.
+
 What 200 views cost is not measured yet: `what_many_views_cost` does it.
 
 ### Task 2.2b

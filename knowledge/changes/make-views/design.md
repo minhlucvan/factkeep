@@ -584,6 +584,7 @@ The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must d
 
 - **"Add to this page" and "/"** have "A view", and the next step lists the approved ones by name. Without any there is no such line. "Say what you want to see" comes with 4.3. No builder with forms at first.
 - **Views under Company** is an ordinary page: people can write on it, and the views stand below as rows. The line at the side is there as soon as this person may read one.
+- **"New view"** stands below the views and opens the window and the box of "New page". The words become a task for the team, and nobody is chosen. Its place (`scope`) is the address that the view will have, so the agent writes only there, and the app finds the task by that address. Until the draft is there, the row and the page at that address say how far it is, for whoever asked.
 - **On a block:** another look, what can be turned, "Say what to change", and open the view. Four things.
 - **The page of a view** shows it live. If a version waits, one line below the title says so, and "Look at it" shows that version with what it reads and the button for the yes. The file is behind "See the file".
 - **On each page of a kind** its layout stands on top, without a name, because the page is what it is about. The text that people wrote always stays below, whole. The list of views says which kind each is on top of.

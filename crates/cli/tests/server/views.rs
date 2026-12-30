@@ -567,6 +567,20 @@ fn a_view_that_somebody_may_not_see_is_none_at_each_door() {
     assert_ne!(tried("low"), "null");
 }
 
+/// Scenario: views: A draft on a page
+///
+/// Kim may not approve, and asked for it. The agent names its claim as `claim` gave it, with the window that it works in.
+#[test]
+fn whoever_asked_an_agent_for_a_view_sees_its_draft() {
+    let all = World::new();
+    let task = json!({"name": "view", "title": "What is low", "goal": "What is low", "scope": LOW});
+    act(&all.server, &all.kim, "task.assign", &json!({"tasks": [task]})).is(200);
+    let held = all.server.tool(&all.agent, "claim", &json!({})).unwrap()["held"].clone();
+    let file = json!({"view": LOW, "file": FILE, "held": held}).to_string();
+    all.server.tool(&all.agent, "query", &json!({"tool": "view.save", "question": file})).unwrap();
+    all.ask(&all.kim, &json!({"view": LOW, "draft": true})).is(200);
+}
+
 /// Another space has other views, and says of these what it says of none.
 #[test]
 fn nobody_reaches_a_view_of_another_space() {
