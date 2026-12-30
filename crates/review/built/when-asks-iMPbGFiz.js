@@ -1,0 +1,1 @@
+import{B as e}from"./words-oMKK-TqU.js";function t({on:t,at:n,scope:r}){return t===`time`?`Every day at ${n} UTC`:t===`changed`?`When something changes in ${e(r??``)}`:`When a person says yes to something in ${e(r??``)}`}export{t};
