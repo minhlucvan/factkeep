@@ -132,6 +132,11 @@ export class Wire {
     return this.#post<Value>(path, body);
   }
 
+  /** Keeps a file by the SHA-256 of its bytes. No page has it yet. */
+  keepFile(sha256: string, bytes: Blob, signal: AbortSignal): Promise<{ new: boolean }> {
+    return this.#read(this.#send(`${this.#space}/v1/files/${sha256}`, { method: "PUT", body: bytes, signal }));
+  }
+
   /** What is stored, as the bytes that it is. */
   async file(path: string): Promise<Blob> {
     return (await this.#send(this.#space + path, {})).blob();

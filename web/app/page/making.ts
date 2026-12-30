@@ -7,7 +7,7 @@ import { UNTITLED } from "../../design/title.tsx";
 import type { PartOf } from "../folder/index.tsx";
 import { firstKeys } from "./first-keys.ts";
 import { belowOf, KINDS as KINDS_ASKED, placesIn, touchedBy } from "../questions.ts";
-import { nameFrom } from "../words.ts";
+import { letters, nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
 /** So many pages of one name in one place are enough. */
@@ -104,8 +104,6 @@ export async function keepTyped(space: Space, key: string, title: string, lines:
   const left = [...(doc?.content ?? []).map((_, same) => ({ same })), ...added];
   await space.act<PageSaved>("/api/page/save", { key, saw: version, title: called || before, left }, touchedBy(key));
 }
-
-const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");
 
 /** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
 const seen = (part: Doc): Doc => ({

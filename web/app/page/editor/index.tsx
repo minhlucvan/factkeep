@@ -23,10 +23,11 @@ import { drawn, itemView, toggleView, type Beside } from "./looks.ts";
 import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { Adding } from "./adding-here.tsx";
-import type { Beyond } from "./offers.ts";
+import { endOf, type Beyond } from "./offers.ts";
 import { partsHere, partView, type Here as PartHere } from "./part-view.ts";
 import { addTab, chooseTab, moveTab, nameTab, nowIn, only, tabsIn, takeTabAway, turnTo } from "./tabs.ts";
-import { pasting } from "./pasting.ts";
+import { filesIn, pasting } from "./pasting.ts";
+import { chooseFiles, lineBeside, putting, Puts, type PutFile } from "./putting.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
@@ -63,7 +64,7 @@ export function Left({ writing }: { writing: Writing }) {
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
  * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, onFile, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; onFile?: PutFile | undefined; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
@@ -77,9 +78,12 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     isAll.current = opensAll;
     plans.current = { isPlan, beside, seen };
     knows.current = known;
+    putter.current = onFile;
     wanted.current = tab;
     tells.current = { onTabs, onParts };
   });
+  const putter = useRef(onFile);
+  const chooses = useRef<(isAtEnd: boolean) => void>(() => undefined);
   const wanted = useRef(tab);
   const tells = useRef({ onTabs, onParts });
   const place = useRef<HTMLDivElement>(null);
@@ -122,6 +126,11 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
         attributes: { "aria-label": "Text of the page", "aria-describedby": help, ...(writes ? { role: "textbox", "aria-multiline": "true" } : { role: "document" }) },
         handleClickOn(view, _, node, at, event) {
           if (node.type.name !== "mention" || event.button) return false;
+          // On a line of a file there are no words to write in, so one press opens it.
+          if ((event.target as Element).closest(".file-line")) {
+            opener.current(String(node.attrs["text"]));
+            return true;
+          }
           return follow(hereAt(view.state, at));
         },
         handleClick(view, at, event) {
@@ -144,7 +153,14 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     made.registerPlugin(only(() => wanted.current, () => made.isEditable));
     made.registerPlugin(keymap({ "Mod-a": chooseTab }));
     for (const plugin of plugins(first, () => isAll.current)) made.registerPlugin(plugin);
-    made.registerPlugin(pasting((words) => speak.current(words)));
+    made.registerPlugin(putting);
+    const puts = new Puts(made.view, (file, stop) => putter.current!(file, stop), lineBeside, (words) => speak.current(words));
+    const takes = (files: Parameters<Puts["take"]>[0], at?: number) => {
+      if (putter.current) void puts.take(files, at);
+      else speak.current("Nothing was put in, because a file cannot stand here. Put it on a page.");
+    };
+    chooses.current = (isAtEnd) => chooseFiles((files) => !made.isDestroyed && takes(files, isAtEnd ? endOf(made) : undefined));
+    made.registerPlugin(pasting((words) => speak.current(words), takes));
     made.view.dispatch(atWords(made.state));
     const hide = writing.show({
       get state() {
@@ -166,6 +182,14 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
     const press = () => void (beside.up(getSelection()?.isCollapsed ?? true) && made.view.focus());
     around?.addEventListener("mousedown", pressed);
     around?.addEventListener("click", press);
+    /** Beside the text it stands at the end of the page. The text takes what is dropped in it. */
+    const dropped = (event: DragEvent) => {
+      const files = event.defaultPrevented || !event.dataTransfer ? undefined : filesIn(event.dataTransfer);
+      if (!files) return;
+      event.preventDefault();
+      takes(files, endOf(made));
+    };
+    around?.addEventListener("drop", dropped);
     const settled = () => writing.settled();
     made.view.dom.addEventListener("compositionend", settled);
     made.view.dom.addEventListener(BEGIN, () => {
@@ -201,6 +225,8 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       setEditor(undefined);
       around?.removeEventListener("mousedown", pressed);
       around?.removeEventListener("click", press);
+      around?.removeEventListener("drop", dropped);
+      puts.end();
       hide();
       made.destroy();
     };
@@ -213,6 +239,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
   }, [editor, opensAll, isPlan, beside, seen, known.values]);
+  const all: Beyond = { ...beyond, onFile: onFile && ((isAtEnd) => chooses.current(isAtEnd)) };
   const count = editor ? notesIn(editor.state.doc).length : 0;
   const isShown = editor !== undefined && areShown(editor.state);
   return (
@@ -225,7 +252,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       {clash && writes && <Both clash={clash} onChoose={(whose) => writing.choose(whose)} />}
       <div id="doc" ref={place} />
       {editor && partsHere(editor).map((one) => createPortal(drawPart(one), one.dom, String(one.id)))}
-      {editor && writes && <Adding editor={editor} beyond={beyond} />}
+      {editor && writes && <Adding editor={editor} beyond={all} />}
       {writes && (
         <p id={help} className="unseen">
           Escape and then Tab leaves the text. Alt and Enter opens the menu of a part, or the value or the link where you are. Control or Command and Enter ticks a to-do, and opens or closes a part in whose title you are.
@@ -236,7 +263,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
         writes &&
         createPortal(
           <>
-            <Asking editor={editor} first={first} beyond={beyond} onMake={onMake} say={say} />
+            <Asking editor={editor} first={first} beyond={all} onMake={onMake} say={say} />
             <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />

@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { hiddenIn } from "../../../client/plain.ts";
 import type { Doc } from "../../../client/shapes.ts";
+import { isFileLine } from "../../file-line.ts";
 import { noteOn, wordsOfItem, type SeenNotes } from "../../handed.ts";
 import { isReadLine, stepItems, stepsIn, stepsNamed } from "../../plans.ts";
 import { around } from "./acts.ts";
@@ -63,6 +64,7 @@ export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<nu
       const note = noteOn(wordsOfItem(node.toJSON() as Doc), seen);
       if (note) all.push(Decoration.widget(at + 1 + (node.firstChild?.nodeSize ?? 0), () => seenBeside(note), { side: -1, ignoreSelection: true, key: `seen ${note.words}` }));
     }
+    if (node.type.name === "paragraph" && node.childCount === 1 && isFileLine(node.toJSON() as Doc)) all.push(Decoration.node(at, at + node.nodeSize, { class: "file-line" }));
     if (steps && node.type.name === "paragraph") {
       const line = node.textBetween(0, node.content.size, " ", " ");
       if (isReadLine(line)) {

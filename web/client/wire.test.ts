@@ -136,3 +136,15 @@ test("a line that is refused says why", async () => {
   await expect(wire.open(undefined, () => {}, new AbortController().signal)).rejects.toMatchObject({ status: 429, code: "busy" });
   expect(asked[0]?.path).toBe("/v1/news");
 });
+
+test("the bytes of a file go to the address with their name, as they are", async () => {
+  const sent: [string, RequestInit | undefined][] = [];
+  const wire = new Wire("/s/tea", async (path, how) => {
+    sent.push([String(path), how]);
+    return new Response('{"new":true}', { status: 201 });
+  });
+  const [file, stop] = [new Blob(["tea"]), new AbortController().signal];
+  await wire.keepFile("ab12", file, stop);
+  expect(sent).toMatchObject([["/s/tea/v1/files/ab12", { method: "PUT", signal: stop }]]);
+  expect(sent[0]?.[1]?.body).toBe(file);
+});

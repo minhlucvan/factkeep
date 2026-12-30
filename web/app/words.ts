@@ -76,6 +76,9 @@ export function nameFrom(title: string): string {
   return name || "page";
 }
 
+/** Some letters by chance, for a name that nobody has. */
+export const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");
+
 /** The whole way to a place, for where two of them end the same. */
 export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
 

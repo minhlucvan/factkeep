@@ -13,6 +13,7 @@ import { Openings } from "./opening.tsx";
 import { fetchPage, OnePage } from "./page/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
 import { changeHistory } from "./history.ts";
+import { catchesFiles } from "./dropped.ts";
 import { asksToLeave } from "./leaving.ts";
 import { Nothing } from "./nothing.tsx";
 import { newAddress, placeIn } from "./questions.ts";
@@ -139,6 +140,7 @@ function Inside({ space }: { space: Space }) {
 
   useEffect(() => asksToLeave(space), [space]);
   useEffect(() => hearCopies(), []);
+  useEffect(() => catchesFiles((says) => setSaid({ says })), []);
 
   const { state } = space.access;
   if (state.is === "covered") {

@@ -40,6 +40,7 @@ import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
+import { mayHoldFiles, putFile } from "./put-in.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
 import { storedAddress, To, When } from "./parts.tsx";
@@ -338,6 +339,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       {!text ? null : writing && editor ? (
         <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
           onMake={(title) => makePage(space, title, key)}
+          onFile={mayHoldFiles(key) ? (file, stop) => putFile(space, file, key, stop) : undefined}
           tab={tab}
           onTabs={(now) => {
             setLive(now);

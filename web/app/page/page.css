@@ -1238,3 +1238,28 @@ main:has(> #pan) > :is(#bar, #news) {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* A link to a file that stands alone in its line. */
+.file-line {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.file-line .men {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* A file on its way, or why it did not come. */
+.putting {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.putting p {
+  margin: 4px 0;
+}
+.putting button {
+  padding: 4px 0;
+  color: var(--act);
+}

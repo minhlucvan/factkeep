@@ -6,6 +6,7 @@ import { isOurCopy, wasCopied } from "../../../client/copied.ts";
 import { around } from "./acts.ts";
 import { cellsOf } from "./cells.ts";
 import { textOnly } from "./keys.ts";
+import type { Given as Files } from "./putting.ts";
 import { isLostIn, isUnseen, schema, seenIn, wordsOf } from "./schema.ts";
 
 /** Our own form on the clipboard. Any other site can write it too. */
@@ -71,8 +72,24 @@ export function pasted(state: EditorState, data: Given): { tr: Transaction; isWh
   return { tr: tr.replaceSelection(new Slice(Fragment.from(parts), 1, 1)), isWhole };
 }
 
+type Brought = Given & Partial<Pick<DataTransfer, "files" | "items">>;
+
+/** The files in what is pasted or dropped. Nothing if words are meant: a program for tables puts a picture beside them. */
+export function filesIn(data: Brought): Files | undefined {
+  if (!data.files?.length || (data.getData("text/plain") && data.types.includes("text/html")) || data.getData(OURS)) return undefined;
+  const all: { files: File[]; folders: string[] } = { files: [], folders: [] };
+  for (const one of data.items ?? []) {
+    const file = one.kind === "file" ? one.getAsFile() : null;
+    if (!file) continue;
+    // A folder comes as a file that nobody can read.
+    if (one.webkitGetAsEntry()?.isDirectory) all.folders.push(file.name);
+    else all.files.push(file);
+  }
+  return all;
+}
+
 /** The clipboard, before ProseMirror reads it: it would have the browser read the HTML, which our rules refuse. */
-export const pasting = (say: (words: string) => void): Plugin => {
+export const pasting = (say: (words: string) => void, onFiles: (files: Files) => void = () => undefined): Plugin => {
   const keep = (view: EditorView, event: ClipboardEvent) => {
     const { empty } = view.state.selection;
     if (empty || !event.clipboardData) return false;
@@ -87,6 +104,11 @@ export const pasting = (say: (words: string) => void): Plugin => {
   };
   const take = (view: EditorView, event: Event, data: DataTransfer | null) => {
     event.preventDefault();
+    const files = data && filesIn(data);
+    if (files) {
+      if (view.editable) onFiles(files);
+      return true;
+    }
     const made = view.editable && data ? pasted(view.state, data) : undefined;
     if (!made) return true;
     view.dispatch(made.tr.scrollIntoView());

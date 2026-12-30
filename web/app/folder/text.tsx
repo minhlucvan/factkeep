@@ -10,6 +10,7 @@ import { addressOf } from "../frame/index.tsx";
 import { useGoing } from "../using.tsx";
 import { calledBox } from "../words.ts";
 import { held } from "./asked.ts";
+import { isFileLine } from "../file-line.ts";
 import { noteOn, wordsOfItem, type SeenNotes } from "../handed.ts";
 import { toldOf } from "../moved.ts";
 import { isReadLine, stepItems, stepsNamed, toStep } from "../plans.ts";
@@ -78,7 +79,7 @@ function Part({ one, ...leads }: { one: Doc } & Leads) {
   switch (type) {
     case "paragraph":
       if (leads.steps && isReadLine(saidIn(one))) return <p className="read-line">{content?.every(({ type, marks }) => type === "text" && !marks?.length) ? <ToSteps line={saidIn(one)} steps={leads.steps} /> : words}</p>;
-      return <p>{words}</p>;
+      return <p className={isFileLine(one) ? "file-line" : undefined}>{words}</p>;
     case "heading": {
       const level = Number(attrs["level"]) || 1;
       const Heading = `h${Math.min(level + 1, 6)}` as "h2";
