@@ -9,7 +9,8 @@ moss-nursery/
 ├── space.toml              name, version of the form
 ├── types/
 │   ├── variety/
-│   │   ├── README.md       what it is, and how a new one begins
+│   │   ├── README.md       what it is
+│   │   ├── begins.md       the text that a new page begins with
 │   │   ├── kind.toml       properties, relations, limits, what is worked out
 │   │   └── rules.toml      what it does, sentence and rule
 │   └── order/ …
@@ -61,6 +62,10 @@ What a person reads in Today, and never as lines of a file:
 - **What gives power is named one by one.** A rule, a mandate or a script that decides stands on its own line with "Look closely". A mandate is never given by the one yes: it keeps its own question, as today.
 - **`try` is a store in the memory of the program that runs it,** filled with what the agent may read. It sends nothing, starts no agent and makes no task.
 - **Taking back is a new commit** with the content of before. If pages use what would go, such as a property that is filled, the answer says so first. Their values stay in the pages.
+- **A file holds no ids.** It names a property by its word in the pages, and `was = ["old"]` says that a word is only new. So the same folder fits another space, also as a plugin.
+- **Comments stay in the folder of whoever wrote them.** The store has no place for them, so another agent that gets the space does not see them. When something changes in the app, the comments in a folder that is there already stay.
+- **What the reader may not read is closed.** In its place stands "something here is closed to you", whatever it is: a kind, a person, an agent or a whole sum. What is stored there stays. A hand-in that edits or drops such a line is refused, and names the line.
+- **How a new page begins is a file of its own,** `begins.md`, because it is a page of its own in the space.
 - **No keys in these files.** The check that finds them in a folder in step is used here too.
 - **A folder in step never writes these files by itself.** They give power, so they come only with `get`. This keeps the promise of [docs/folder.md](../../../docs/folder.md#what-is-never-written-from-a-page).
 

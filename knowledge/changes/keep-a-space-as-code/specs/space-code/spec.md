@@ -18,6 +18,21 @@
 - **WHEN** there is a kind in a place that the agent may not read
 - **THEN** it is neither in the files nor named in any answer
 
+#### Scenario: Something closed inside a kind that the agent may read
+- **GIVEN** a kind with a sum over pages of a kind that the agent may not read
+- **WHEN** the agent gets the space, changes another property and hands it in
+- **THEN** the file says "something here is closed to you" in that place, in the same words for a kind, a person and an agent
+- **AND** the sum is stored as it was
+
+#### Scenario: Somebody edits the closed line
+- **WHEN** an agent changes the line that is closed to it, or takes it out
+- **THEN** the hand-in is refused with the file and the line, the closed part is neither changed nor deleted, and the answer does not say what it is
+
+#### Scenario: Comments of another agent
+- **GIVEN** an agent wrote comments into its folder and handed in
+- **WHEN** another agent gets the space for the first time
+- **THEN** the files say the same without these comments, and the first folder still has them
+
 ### Requirement: One hand-in is one change
 A hand-in SHALL be stored as one commit, and nothing of it MUST count before a person who may approve all of it says yes to exactly this commit.
 
