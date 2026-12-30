@@ -17,6 +17,9 @@ pub struct GiveTask {
     pub task: Key,
     /// The version of its page that was on the screen. If there is a newer one, nothing is handed over.
     pub saw: Version,
+    /// Whether the person wants to say yes to a plan before anything is written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plan: bool,
 }
 
 /// The order that whoever claims a task gets.
@@ -141,6 +144,9 @@ pub struct WorkPage {
     /// What an agent wants to know before it begins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<WorkQuestion>,
+    /// The agent that asks them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub questions_by: Option<Key>,
 }
 
 /// The version of a page that is the order.

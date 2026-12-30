@@ -477,14 +477,14 @@ fn a_page_that_is_work() {
         json!({"page": page, "title": "Letters", "approved": true, "works_by": 2, "inside": inside});
     let seen = json!({"box": "It is short", "is": true, "saw": "152 words", "by": "agents/writer", "at": AT});
     let work = json!({
-        "task": with(line(), json!({"writing": true, "nobody_took": true})), "is": "waits", "writing": true,
+        "task": with(line(), json!({"writing": true, "nobody_took": true, "asks": 2})), "is": "waits", "writing": true,
         "may_give": true, "order": {"version": 2, "by": "people/ana", "at": AT},
         "changed": {"version": 3, "by": "agents/checker", "at": AT}, "works_by": 1, "follows": follows, "boxes_to_add": 1,
         "boxes": [{"box": "It is short", "heading": "Done when", "ticked": false, "seen": seen}],
-        "questions": [{"text": "Which month?", "answers": ["May"]}],
+        "questions": [{"text": "Which month?", "answers": ["May"]}], "questions_by": "agents/writer",
     });
     agrees::<WorkPage>(&[work]);
-    agrees::<GiveTask>(&[json!({"task": "sys/tasks/1", "saw": 2})]);
+    agrees::<GiveTask>(&[json!({"task": "sys/tasks/1", "saw": 2, "plan": true})]);
     let gone = |why: &str| json!({"approved": false, "missing": why});
     agrees::<FollowedPage>(&[follows, gone("gone"), gone("closed")]);
     let answer = json!({"question": "Which month?", "answer": "May", "by": "people/ana", "at": AT});

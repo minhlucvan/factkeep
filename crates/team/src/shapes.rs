@@ -290,6 +290,9 @@ pub struct Line {
     /// Whether a person still writes it, so that nobody can take it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub writing: bool,
+    /// How many questions an agent has asked before it begins. They stand on its page.
+    #[serde(default, skip_serializing_if = "none")]
+    pub asks: usize,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,

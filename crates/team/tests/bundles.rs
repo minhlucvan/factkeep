@@ -668,7 +668,7 @@ fn a_page_that_is_still_written_asks_nothing<S: Store>(world: World<S>) {
     };
     types(1, "What does brown sugar cost?");
     assert_eq!(shop.fire(), Triggered::default(), "nobody hears of what she still writes");
-    let give = GiveTask { task: job.task, saw: Version(2) };
+    let give = GiveTask { task: job.task, saw: Version(2), plan: false };
     block_on(shop.world.team.give_task(&ana(), &give, &Around::default())).unwrap();
     types(2, "What does white sugar cost?");
     assert_eq!(shop.fire().asked.len(), 1, "from then on it is a page like any other");

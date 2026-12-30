@@ -18,6 +18,8 @@ use serde_json::json;
 over_both! {
     ana_still_writes
     handed_over
+    handed_over_with_a_wish_for_a_plan
+    an_empty_page
     the_page_changed_meanwhile
     only_a_title
     pressed_twice
@@ -95,7 +97,7 @@ fn version<S: Store>(world: &World<S>, name: &Key) -> Version {
 }
 
 fn give<S: Store>(world: &World<S>, by: &Who, task: &Key, page: &Key) -> Result<Line, Error> {
-    let ask = GiveTask { task: task.clone(), saw: version(world, page) };
+    let ask = GiveTask { task: task.clone(), saw: version(world, page), plan: false };
     block_on(world.team.give_task(by, &ask, &Around::default()))
 }
 
@@ -252,10 +254,32 @@ fn handed_over<S: Store>(world: World<S>) {
     assert!(world.claim(&agent("checker")).is_none(), "only one takes it");
 }
 
+/// Scenario: work-pages: Handed over
+fn handed_over_with_a_wish_for_a_plan<S: Store>(world: World<S>) {
+    let (task, page) = begun(&world, LETTER);
+    let ask = GiveTask { task: task.clone(), saw: version(&world, &page), plan: true };
+    block_on(world.team.give_task(&ana(), &ask, &Around::default())).unwrap();
+    let held = claimed(&world, &task).held;
+    let error = refused(&world, || hands_in(&world, &held, Vec::new()));
+    assert!(error.to_string().contains("plan"), "she wants to see a plan first: {error}");
+}
+
+/// Scenario: work-pages: Ana still writes
+fn an_empty_page<S: Store>(world: World<S>) {
+    let ask = BeginJob { writing: true, ..BeginJob::default() };
+    let job = block_on(world.team.begin_job(&ana(), &ask)).unwrap();
+    assert_eq!(job.title, "Untitled");
+    let page = job.page.unwrap().key;
+    types(&world, &ana(), &page, "A letter", "");
+    assert_eq!(shown(&world, &page).task.title, "A letter", "the task is called like its page");
+    // As a message, it says nothing.
+    refused(&world, || block_on(world.team.begin_job(&ana(), &BeginJob::default())));
+}
+
 /// Scenario: work-pages: The page changed meanwhile
 fn the_page_changed_meanwhile<S: Store>(world: World<S>) {
     let (task, page) = begun(&world, LETTER);
-    let ask = GiveTask { task: task.clone(), saw: version(&world, &page) };
+    let ask = GiveTask { task: task.clone(), saw: version(&world, &page), plan: false };
     types(&world, &tom(), &page, "A letter", "Something else.");
     let error = refused(&world, || block_on(world.team.give_task(&ana(), &ask, &Around::default())));
     let Error::Conflict(moved) = error else { panic!("{error}") };
@@ -411,7 +435,7 @@ fn pages_inside_and_links<S: Store>(world: World<S>) {
     page(&world, &ana(), &inside[0], "More than before");
     let around =
         Around { links: [("/lamps/blue".to_owned(), key("lamps/blue"))].into(), ..Around::default() };
-    let ask = GiveTask { task: task.clone(), saw: version(&world, &own) };
+    let ask = GiveTask { task: task.clone(), saw: version(&world, &own), plan: false };
     block_on(world.team.give_task(&ana(), &ask, &around)).unwrap();
     let claimed = claimed(&world, &task);
     let version = |name: &str| claimed.task.inputs.iter().find(|one| one.key == key(name)).unwrap().version;
@@ -782,7 +806,8 @@ fn four_questions<S: Store>(world: World<S>) {
     assert_eq!(work.questions[0], question(WHEN, &["Friday", "Monday"]));
     let today = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap();
     let [line] = today.questions.as_slice() else { panic!("one line: {:?}", today.questions) };
-    assert_eq!(line.key, task);
+    assert_eq!((&line.key, line.asks), (&task, 4));
+    assert_eq!(work.questions_by, Some(key("agents/writer")));
     let State::Waiting(why) = &line.state else { panic!("{line:?}") };
     assert!(why.contains(WHEN) && why.contains(PRICE), "a program that knows no list reads them here: {why}");
     assert!(world.claim(&writer()).is_none());

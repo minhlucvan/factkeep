@@ -11,10 +11,11 @@ use super::{Held, Line, PageAt, UnsureStep};
 #[serde(deny_unknown_fields)]
 pub struct BeginJob {
     /// What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for
-    /// that one. Else any agent of the space can take it. It can be empty if there is a `title`.
+    /// that one. Else any agent of the space can take it. It can be empty for a page that is still
+    /// written.
     #[serde(default)]
     pub text: String,
-    /// What it is called. Without one, the first words of `text`.
+    /// What it is called. Without one, the first words of `text`, or "Untitled" for a page that is still written and empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Whether the person still writes on its page. Then nobody can take it before it is handed over with `task.give`. The

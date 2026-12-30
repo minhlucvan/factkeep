@@ -869,6 +869,7 @@ impl Index {
             of_brief: entry.brief.is_some(),
             nobody_took: false,
             writing: false,
+            asks: 0,
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
