@@ -4,17 +4,19 @@
 //! only what is here reads it, and each reader hears of it only as far as their own rights go.
 
 use factkeep_app::{
-    Difference, HandedProblem, HandedShown, KindDiffers, SpaceNow, SpaceProblem, ToWrite, names_in,
+    Difference, HandedProblem, HandedShown, KindDiffers, Search, SpaceNow, SpaceProblem, ToWrite, names_in,
     taken_address,
 };
 use factkeep_contract::{
-    Act, Artifact, At, Collection, Dependency, Expected, Fact, HandIn, HandInEnd, HandInEnded, HandedPart,
-    Key, Kind, Record, Review, Status, Store, StoreError, Unreadable, Version, Write, beginning_of,
-    place_of_views, views_of,
+    Act, Artifact, At, Body, Collection, Dependency, Expected, Fact, HandIn, HandInEnd, HandInEnded,
+    HandedNow, HandedPart, Key, Kind, Mandate, Record, Review, Status, Store, StoreError, TYPE_WORD,
+    Unreadable, Version, Write, beginning_of, place_of_views, type_name, view_name, views_of,
 };
 use std::collections::BTreeSet;
 
-use factkeep_core::{Approval, CLOSED, OnlyPeople, approval, artifacts, looks_like_a_key};
+use factkeep_core::{
+    Approval, CLOSED, FieldValue, OnlyPeople, approval, artifacts, fields, looks_like_a_key,
+};
 use serde_json::json;
 
 use crate::Error;
@@ -22,8 +24,8 @@ use crate::asking::too_long;
 use crate::files::Hash;
 use crate::index::{below, by_a_person, cannot_be_read, is_below};
 use crate::shapes::{
-    DecideHandIn, HandInShown, HandInSpace, HandIns, HandedIn, Role, Who, WillBe, WillDiffer, WillSay,
-    WithdrawHandIn,
+    BackHandIn, DecideHandIn, HandInShown, HandInSpace, HandIns, HandedBack, HandedIn, PageUsing, Role, Who,
+    WillBe, WillDiffer, WillSay, WithdrawHandIn,
 };
 use crate::team::{ROUNDS, Team};
 
@@ -69,7 +71,12 @@ impl<S: Store> Team<S> {
         }
         for _ in 0..ROUNDS {
             self.refresh().await?;
-            let space = SpaceNow::read(self.store(), |key| !self.knows_of(who, key, &may_see)).await?;
+            let space = SpaceNow::read_with_files(
+                self.store(),
+                |sha256| self.small_file(sha256),
+                |key| !self.knows_of(who, key, &may_see),
+            )
+            .await?;
             // Before all else, so that no other answer says how the address is taken.
             let new = space.new_kinds(&ask.got, &ask.here);
             let beside = |kind: Key| [views_of(Some(&kind)), kind].into_iter();
@@ -123,7 +130,8 @@ impl<S: Store> Team<S> {
             return Ok(all);
         }
         waits.sort_by_key(|found| found.first.commit);
-        let space = SpaceNow::read(self.store(), |_| false).await?;
+        let space =
+            SpaceNow::read_with_files(self.store(), |sha256| self.small_file(sha256), |_| false).await?;
         all.hand_ins = waits.iter().map(|found| self.as_read(who, &space, found, &may_see)).collect();
         Ok(all)
     }
@@ -138,7 +146,8 @@ impl<S: Store> Team<S> {
         self.may(who, Role::Read, "looking at what was handed in")?;
         self.refresh().await?;
         let found = self.find_hand_in(key).await?;
-        let space = SpaceNow::read(self.store(), |_| false).await?;
+        let space =
+            SpaceNow::read_with_files(self.store(), |sha256| self.small_file(sha256), |_| false).await?;
         Ok(self.as_read(who, &space, &found, &may_see))
     }
 
@@ -193,7 +202,8 @@ impl<S: Store> Team<S> {
                 }
                 continue;
             }
-            let space = SpaceNow::read(self.store(), |_| false).await?;
+            let space =
+                SpaceNow::read_with_files(self.store(), |sha256| self.small_file(sha256), |_| false).await?;
             let all = space
                 .to_write(&found.one.parts, |key| self.knows_of(who, key, &may_see))
                 .map_err(|problem| not_now(&problem))?;
@@ -231,13 +241,23 @@ impl<S: Store> Team<S> {
         // What stands there already is no news to a rule that begins now.
         let (_, upto) = self.news(found.first.commit, |_| false).await?;
         let (mut writes, mut expected) = (Vec::new(), Vec::new());
-        for ToWrite { key, saw, page } in all {
+        for ToWrite { key, saw, page, files } in all {
+            for text in files.values() {
+                self.keep_file(text.as_bytes()).map_err(Error::Invalid)?;
+            }
             let version = saw.map_or(Version(1), next);
             let fact = Fact::new(page.to_value(), Kind::Derived, Status::Proposed);
             if let Some(kind) = place_of_views(&key) {
                 let now = Collection::read(&fact).and_then(Result::ok);
                 let now = now.ok_or_else(|| Error::Invalid(BROKEN.into()))?;
                 beside.extend(self.yes_to_kind(who, &kind, &now, version, upto).await?);
+            } else if view_name(&key).is_some() {
+                if let Some((yes, unmoved)) = self.yes_to_view(who, &key, version).await? {
+                    writes.push(yes);
+                    expected.push(unmoved);
+                }
+            } else if Mandate::is_place(&key) {
+                // A mandate is never given by the one yes: it waits for its own.
             } else if let Some((yes, unmoved)) = self.yes_to_text(who, &key, &page, version).await? {
                 writes.push(yes);
                 expected.push(unmoved);
@@ -255,6 +275,172 @@ impl<S: Store> Team<S> {
             }
         }
         Ok(self.write_with(who, writes, expected, beside).await?.is_some())
+    }
+
+    /// Takes back an approved hand-in as one whole change. A person who may approve does this.
+    ///
+    /// Without `yes` it only says what would go and which pages use it. With `yes` it writes the content of before as
+    /// new versions, and leaves every page as it is.
+    pub async fn take_back_hand_in(&self, who: &Who, ask: &BackHandIn) -> Result<HandedBack, Error> {
+        self.may_as_a_person(who, OnlyPeople::Decide)?;
+        for _ in 0..ROUNDS {
+            self.refresh().await?;
+            let found = self.find_hand_in(&ask.hand_in).await?;
+            match found.one.ended.as_ref().map(|ended| ended.how) {
+                Some(HandInEnd::Yes) => {}
+                Some(HandInEnd::No) => {
+                    return Err(Error::Invalid(
+                        "a person said no to it: nothing was approved to take back".into(),
+                    ));
+                }
+                Some(HandInEnd::Withdrawn) => {
+                    return Err(Error::Invalid(
+                        "whoever handed it in took it back: nothing was approved to take back".into(),
+                    ));
+                }
+                Some(HandInEnd::Back) => {
+                    return Err(Error::Invalid("it was taken back already".into()));
+                }
+                None => {
+                    return Err(Error::Invalid(
+                        "it waits for a person, and nothing was approved yet: say no or withdraw it".into(),
+                    ));
+                }
+            }
+            let (mut writes, mut expected) = (Vec::new(), Vec::new());
+            let (mut gone, mut added): (Vec<String>, Vec<(Key, Vec<factkeep_contract::Property>)>) =
+                (Vec::new(), Vec::new());
+            for part in &found.one.parts {
+                let versions = self.history(std::slice::from_ref(&part.key)).await?.pop().unwrap_or_default();
+                let current = versions.last().ok_or_else(|| Error::NotFound(part.key.clone()))?;
+                if current.commit != found.newest.commit {
+                    return Err(Error::Invalid(format!(
+                        "`{}` changed after the yes, so it stays as it is: take back what is there again",
+                        part.key
+                    )));
+                }
+                let next = match part.saw {
+                    Some(saw) => versions
+                        .iter()
+                        .find(|one| one.version == saw)
+                        .map(|one| one.fact.clone())
+                        .ok_or_else(|| {
+                        Error::Invalid(format!(
+                            "the version before the yes of `{}` is not here, so it cannot be taken back",
+                            part.key
+                        ))
+                    })?,
+                    None => {
+                        let mut next = current.fact.clone();
+                        if let Some(artifact) = Artifact::read(&current.fact).and_then(Result::ok) {
+                            next.value = Artifact { trashed: true, asks: None, ..artifact }.to_value();
+                            next.status = Status::Proposed;
+                        }
+                        next
+                    }
+                };
+                expected.push(Expected { key: part.key.clone(), version: Some(current.version) });
+                writes.push(Write::new(part.key.clone(), next));
+                if let HandedNow::Kind(handed) = &part.now
+                    && let Some(kind) = place_of_views(&part.key)
+                    && let Some(saw) = part.saw
+                {
+                    let before = versions
+                        .iter()
+                        .find(|one| one.version == saw)
+                        .and_then(|one| Collection::read(&one.fact).and_then(Result::ok))
+                        .unwrap_or_default();
+                    let props: Vec<_> = handed
+                        .properties
+                        .iter()
+                        .filter(|one| !one.removed)
+                        .filter(|one| !before.properties.iter().any(|old| old.id == one.id && !old.removed))
+                        .cloned()
+                        .collect();
+                    for one in &props {
+                        let called = type_name(&kind).unwrap_or("the kind");
+                        gone.push(format!("{}: {}", called, one.called()));
+                    }
+                    if !props.is_empty() {
+                        added.push((kind, props));
+                    }
+                }
+            }
+            let mut pages = Vec::new();
+            if !added.is_empty() {
+                let all = self.facts().find(&Search::default(), usize::MAX).await?;
+                let index = self.index();
+                for seen in &all.facts {
+                    let record = &seen.record;
+                    if record.trashed || !self.sees_place(who, &index, &record.key) {
+                        continue;
+                    }
+                    let Some(Ok(artifact)) = Artifact::read(&record.fact) else { continue };
+                    let Body::Markdown(text) = &artifact.body else { continue };
+                    let has = fields(text);
+                    let Some(word) =
+                        has.iter().find(|one| one.name == TYPE_WORD).and_then(|one| match &one.held {
+                            FieldValue::One(word) => Some(word.as_str()),
+                            _ => None,
+                        })
+                    else {
+                        continue;
+                    };
+                    for (kind, props) in &added {
+                        if type_name(kind) != Some(word) {
+                            continue;
+                        }
+                        for property in props {
+                            let Some(field) =
+                                has.iter().find(|one| one.name == property.field || one.name == property.id)
+                            else {
+                                continue;
+                            };
+                            let value = match &field.held {
+                                FieldValue::One(one) if !one.trim().is_empty() => one.clone(),
+                                FieldValue::Many(all) if !all.is_empty() => all.join(", "),
+                                FieldValue::AsIs(one) if !one.trim().is_empty() => one.clone(),
+                                _ => continue,
+                            };
+                            let called = property.called().to_owned();
+                            if !pages
+                                .iter()
+                                .any(|one: &PageUsing| one.page == record.key && one.property == called)
+                            {
+                                pages.push(PageUsing {
+                                    page: record.key.clone(),
+                                    title: artifact.title.clone(),
+                                    property: called,
+                                    value,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            if !ask.yes {
+                return Ok(HandedBack {
+                    hand_in: ask.hand_in.clone(),
+                    title: found.one.title.clone(),
+                    gone,
+                    pages,
+                    done: false,
+                });
+            }
+            let (end, end_expected) = found.ends(self.end_by(who, HandInEnd::Back, String::new()));
+            writes.push(end);
+            expected.push(end_expected);
+            if self.commit(who, writes, expected).await?.is_some() {
+                return Ok(HandedBack {
+                    hand_in: ask.hand_in.clone(),
+                    title: found.one.title.clone(),
+                    gone,
+                    pages,
+                    done: true,
+                });
+            }
+        }
+        Err(Error::Busy)
     }
 
     /// The yes to a text, if the version before has one. A text that waited for its own yes goes on waiting, because the
@@ -283,6 +469,28 @@ impl<S: Store> Team<S> {
         yes.rests_on = vec![Dependency::new(key.clone(), version)];
         let expected = Expected { key: decision.clone(), version: Some(last.version) };
         let write = Write { anew: !newest.before.is_empty(), ..Write::new(decision, yes) };
+        Ok(Some((write, expected)))
+    }
+
+    /// The yes to a view that is part of a hand-in. The view counts with the one yes, and waits for nothing more.
+    async fn yes_to_view(
+        &self,
+        who: &Who,
+        key: &Key,
+        version: Version,
+    ) -> Result<Option<(Write, Expected)>, Error> {
+        let decision = Review::decision_key(key);
+        let history = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();
+        let last = history.last();
+        let mut yes = Fact::new(
+            Review::new(Act::Approve, who.name.to_string()).to_value(),
+            Kind::Asserted,
+            Status::Supported,
+        );
+        yes.rests_on = vec![Dependency::new(key.clone(), version)];
+        let expected = Expected { key: decision.clone(), version: last.map(|one| one.version) };
+        let write =
+            Write { anew: last.is_some_and(|one| !one.before.is_empty()), ..Write::new(decision, yes) };
         Ok(Some((write, expected)))
     }
 
@@ -330,6 +538,7 @@ impl<S: Store> Team<S> {
             Some(HandInEnd::Yes) => "a person said yes to it already, and all of it counts",
             Some(HandInEnd::No) => "a person said no to it already: hand in the space again",
             Some(HandInEnd::Withdrawn) => "whoever handed it in took it back: hand in the space again",
+            Some(HandInEnd::Back) => "it was taken back after its yes: hand in the space again",
         };
         Err(Error::Invalid(problem.into()))
     }

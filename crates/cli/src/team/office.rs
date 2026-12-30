@@ -515,6 +515,13 @@ impl Office {
         self.does("hand_in.decide", ask, |team, who| block_on(team.decide_hand_in(who, ask, |_| true)))
     }
 
+    pub fn take_back_hand_in(
+        &self,
+        ask: &factkeep_team::shapes::BackHandIn,
+    ) -> Answered<factkeep_team::shapes::HandedBack> {
+        self.does("hand_in.back", ask, |team, who| block_on(team.take_back_hand_in(who, ask)))
+    }
+
     /// What was handed in and waits.
     pub fn hand_ins(&self) -> Answered<HandIns> {
         match &self.side {

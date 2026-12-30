@@ -52,7 +52,8 @@ pub use following::{
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use hand_ins::{
-    DecideHandIn, HandInShown, HandInSpace, HandIns, HandedIn, WillBe, WillDiffer, WillSay, WithdrawHandIn,
+    BackHandIn, DecideHandIn, HandInShown, HandInSpace, HandIns, HandedBack, HandedIn, PageUsing, WillBe,
+    WillDiffer, WillSay, WithdrawHandIn,
 };
 pub use handing::{
     AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, NotHere, OrderShown, OrderText,

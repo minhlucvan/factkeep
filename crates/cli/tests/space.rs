@@ -8,6 +8,44 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+const VIEW: &str = r#"# What Ana looks at each morning.
+view = 1
+title = 'What to order'
+
+[read.low]
+kind = "variety"
+only = [ { property = 'Stock', test = "under", value = 100 } ]
+fields = ["title", "Stock"]   # the number that counts
+
+[[show]]
+look = "table"
+rows = "low"
+"#;
+
+const MANDATE: &str = "covers = { from = [\"agents\"] }\nuntil = \"2027-06-30\"\n";
+
+fn keep_file(here: &Path, text: &str) -> Value {
+    let hash = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
+    let folder = here.join("facts.db.files").join(&hash[..2]);
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join(&hash), text).unwrap();
+    json!({"sha256": hash, "size": text.len()})
+}
+
+fn folder(title: &str, files: &[(&str, &str)], here: &Path) -> Value {
+    let all: serde_json::Map<String, Value> =
+        files.iter().map(|(name, text)| ((*name).to_owned(), keep_file(here, text))).collect();
+    page(title, &json!({"folder": all}))
+}
+
+/// A view and a mandate in the store of this folder, with their files kept beside it.
+fn with_view_and_mandate(here: &Path) -> Value {
+    json!([
+        {"key": "views/to-order", "set": folder("What to order", &[("README.md", "# What to order\n"), ("view.toml", VIEW)], here)},
+        {"key": "mandates/small-orders", "set": folder("Small orders", &[("README.md", "# Small orders\n"), ("mandate.toml", MANDATE)], here)},
+    ])
+}
+
 /// Runs it, and gives its code with its JSON, or with the JSON of its error.
 fn run(folder: &Path, args: &[&str]) -> (i32, Value) {
     run_as(folder, None, args)
@@ -223,4 +261,127 @@ fn a_folder_with_other_things_is_left_alone() {
     let (code, said) = run(here, &["space", "get", "vault/space", "--store", "vault://vault"]);
     assert_eq!(code, 2, "{said}");
     assert!(!here.join("vault/space").exists());
+}
+
+/// Scenario: space-code: There and back
+#[test]
+fn views_and_mandates_come_as_files_and_are_handed_in() {
+    let folder = nursery();
+    let here = folder.path();
+    apply(here, &with_view_and_mandate(here));
+    let (code, said) = space(here, "get");
+    assert_eq!(code, 0, "{said}");
+    let view = here.join("nursery/views/to-order/view.toml");
+    let mandate = here.join("nursery/mandates/small-orders/mandate.toml");
+    assert_eq!(fs::read_to_string(&view).unwrap(), VIEW);
+    assert_eq!(fs::read_to_string(&mandate).unwrap(), MANDATE);
+    let (code, said) = space(here, "check");
+    assert_eq!((code, &said["wrong"], &said["differs"]), (0, &json!([]), &json!([])), "{said}");
+    edit(&view, "# What Ana", "# What Bo");
+    edit(&here.join("nursery/mandates/small-orders/README.md"), "# Small", "# Tiny");
+    let as_one = |name, args: &[&str]| {
+        let all = [&["space"], args, &["--store", "sqlite://facts.db"]].concat();
+        run_as(here, Some(name), &all)
+    };
+    let (agent, person) = (("FACTKEEP_AGENT", "writer"), ("FACTKEEP_PERSON", "ana"));
+    let (code, said) = as_one(agent, &["hand-in", "A view and a mandate", "nursery"]);
+    let on = said["hand_in"]["key"].as_str().unwrap();
+    assert_eq!(code, 0, "{said}");
+    let shown = as_one(person, &["show", on]).1;
+    let says: String = shown["differs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["says"].as_str().unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        says.contains("The view What to order changes") && says.contains("asks for its own yes"),
+        "{says}"
+    );
+    let word = shown["shown"].as_str().unwrap();
+    let (code, said) = as_one(person, &["yes", on, "--shown", word]);
+    assert_eq!(code, 0, "{said}");
+    let (code, said) = space(here, "get");
+    assert_eq!(code, 0, "{said}");
+    assert!(fs::read_to_string(&view).unwrap().contains("# What Bo"));
+    assert_eq!(
+        fs::read_to_string(here.join("nursery/mandates/small-orders/README.md")).unwrap(),
+        "# Tiny orders\n"
+    );
+    let (code, said) = space(here, "check");
+    assert_eq!((code, &said["wrong"], &said["differs"]), (0, &json!([]), &json!([])), "{said}");
+}
+
+/// Scenario: space-code: A view that needs something that is gone
+#[test]
+fn a_view_that_loses_a_property_keeps_its_word_and_names_the_line() {
+    let folder = nursery();
+    let here = folder.path();
+    apply(here, &with_view_and_mandate(here));
+    assert_eq!(space(here, "get").0, 0);
+    let mut gone = beside(100);
+    let properties = gone["value"]["_artifact"]["body"]["json"]["properties"].as_array_mut().unwrap();
+    properties[0]["removed"] = json!(true);
+    apply(here, &json!([{"key": "types/variety/collection.views", "saw": 1, "set": gone}]));
+    let (code, said) = space(here, "get");
+    assert_eq!(code, 0, "{said}");
+    let view = here.join("nursery/views/to-order/view.toml");
+    assert_eq!(fs::read_to_string(&view).unwrap(), VIEW, "the old word stays");
+    let fault = &said["faults"][0];
+    assert_eq!((&fault["file"], &fault["line"]), (&json!("views/to-order/view.toml"), &json!(7)), "{said}");
+    assert!(fault["why"].as_str().unwrap().contains("Stock"), "{fault}");
+    let (code, said) = space(here, "check");
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said["wrong"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|one| one["file"] == "views/to-order/view.toml" && one["line"] == json!(7)),
+        "{said}"
+    );
+}
+
+/// Scenario: space-code: Back
+#[test]
+fn an_approved_change_is_taken_back_with_space_back() {
+    let folder = nursery();
+    let here = folder.path();
+    let kind = here.join("nursery/types/variety/kind.toml");
+    let text = fs::read_to_string(&kind).unwrap();
+    fs::write(&kind, format!("{text}\n[[property]]\nname = \"Size\"\nfield = \"size\"\ntype = \"number\"\n"))
+        .unwrap();
+    let one = |title: &str, size: u64| {
+        page(title, &json!({"markdown": format!("---\ntype: variety\nsize: {size}\n---\n")}))
+    };
+    apply(
+        here,
+        &json!([
+            {"key": "varieties/a", "set": one("A", 4)},
+            {"key": "varieties/b", "set": one("B", 7)},
+        ]),
+    );
+    let as_one = |name, args: &[&str]| {
+        let all = [&["space"], args, &["--store", "sqlite://facts.db"]].concat();
+        run_as(here, Some(name), &all)
+    };
+    let (agent, person) = (("FACTKEEP_AGENT", "writer"), ("FACTKEEP_PERSON", "ana"));
+    let (code, said) = as_one(agent, &["hand-in", "Add Size", "nursery"]);
+    let on = said["hand_in"]["key"].as_str().unwrap();
+    assert_eq!(code, 0, "{said}");
+    let shown = as_one(person, &["show", on]).1;
+    let word = shown["shown"].as_str().unwrap();
+    let (code, said) = as_one(person, &["yes", on, "--shown", word]);
+    assert_eq!(code, 0, "{said}");
+    let (code, said) = as_one(person, &["back", on]);
+    assert_eq!((code, &said["done"]), (0, &json!(false)), "{said}");
+    assert_eq!(said["pages"].as_array().unwrap().len(), 2, "{said}");
+    assert!(fs::read_to_string(&kind).unwrap().contains("field = \"size\""), "nothing was written yet");
+    let (code, said) = as_one(person, &["back", on, "--yes"]);
+    assert_eq!((code, &said["done"]), (0, &json!(true)), "{said}");
+    let kind_now = run(here, &["get", "types/variety/collection.views", "--store", "sqlite://facts.db"]).1;
+    assert!(!kind_now.to_string().contains("\"field\":\"size\""), "{kind_now}");
+    let a_now = run(here, &["get", "varieties/a", "--store", "sqlite://facts.db"]).1;
+    assert!(a_now.to_string().contains("size: 4"), "{a_now}");
 }

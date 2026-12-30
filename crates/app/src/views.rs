@@ -21,7 +21,7 @@ use crate::{Error, Facts, Seen, View, from_toml};
 
 mod text;
 
-pub use text::{ViewText, view_from_text, view_text_now};
+pub use text::{ViewProblem, ViewText, view_from_text, view_text_now};
 
 /// All that one reader may read for views, at one moment.
 ///
