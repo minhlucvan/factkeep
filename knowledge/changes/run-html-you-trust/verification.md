@@ -81,7 +81,7 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   **199,330** bytes packed of 200,000; PDF reader **515,673** of 530,000.
 - `cargo clippy --quiet --workspace --all-targets --locked -- -D warnings`: exit 0 (after fixing the merge-order lint in
   `crates/contract/src/reserved.rs`, the missing `Options` fields in store-remote tests, and test lints).
-- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `cd4618a1`, with
+- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `67a5d51d`, with
   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. It printed 17 checks ok; app types,
   app types of the views, app tests and the app build passed (first load 199,330 of 200,000; PDF 515,673 of 530,000);
   workspace tests **5,414 passed, 0 failed, 1,246 ignored** across 162 suites (the server suite alone: 939 passed,
