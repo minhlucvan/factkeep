@@ -1,7 +1,7 @@
 [package]
 name = "factkeep-desktop"
-description = "The trial of a window for Factkeep. It is no part of a release"
-version = "0.0.0"
+description = "Factkeep in a window of its own, with its server inside"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
@@ -11,11 +11,18 @@ publish = false
 
 [features]
 # Lets a test run a script in the page. Never in an app that a person gets.
-trial = ["dep:serde_json"]
+trial = []
 
 [dependencies]
 tauri = { version = "2", default-features = false, features = ["wry"] }
-serde_json = { version = "1", optional = true }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"
 
 [build-dependencies]
 tauri-build = { version = "2", default-features = false }

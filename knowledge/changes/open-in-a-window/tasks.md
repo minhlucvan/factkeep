@@ -15,10 +15,10 @@
 
 - [x] 2.0 First: more than 100 changes of the history in 10 seconds leave the page as it is, and opening a page writes only what is new. `pnpm --dir web test`, and the walks in Safari's engine
 - [ ] 2.1 Signing in the window: a link that works once, for a short time, from this computer. `cargo test -p factkeep-server window::` and `cargo test -p factkeep --test server window::`. Written with its tests on 30 December 2026, and not compiled yet
-- [ ] 2.2 Starting, watching and stopping the server: the port, one app at a time, a server that already runs, a shell that was killed. `cargo test --manifest-path desktop/Cargo.toml server`
-- [ ] 2.3 The window: other addresses, no rights for pages, its place and size after a new start. `cargo test --manifest-path desktop/Cargo.toml window`
-- [ ] 2.4 The menu, the question before quitting, and notices. A closed window leaves the app in the Dock, and a click there brings the window back. `cargo test --manifest-path desktop/Cargo.toml notices`
-- [ ] 2.5 The first start: choose a folder in the window of the system, and go on with the steps that a new space has. `cargo test --manifest-path desktop/Cargo.toml first`
+- [ ] 2.2 Starting, watching and stopping the server: the port, one app at a time, a server that already runs, a shell that was killed. `cargo test --manifest-path desktop/Cargo.toml server` Written, and not compiled yet
+- [ ] 2.3 The window: other addresses, no rights for pages, its place and size after a new start. `cargo test --manifest-path desktop/Cargo.toml window` Written, and not compiled yet
+- [ ] 2.4 The menu, the question before quitting, and notices. A closed window leaves the app in the Dock, and a click there brings the window back. `cargo test --manifest-path desktop/Cargo.toml notices` Written, and not compiled yet
+- [ ] 2.5 The first start: choose a folder in the window of the system, and go on with the steps that a new space has. `cargo test --manifest-path desktop/Cargo.toml first` Written, and not compiled yet
 - [x] 2.6 Asking for a page before the click, without counting it as seen. `pnpm --dir web test`
 
 ## 3. Guard

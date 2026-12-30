@@ -110,3 +110,13 @@ fn there_is_no_code_before_the_first_space() {
     let why = String::from_utf8_lossy(&refused.stderr).into_owned();
     assert!(why.contains("factkeep server new"), "{why}");
 }
+
+/// Scenario: desktop-app: A server already runs on the folder
+#[test]
+fn the_lock_says_which_program_listens_where() {
+    let space = Space::start();
+    let lock = std::fs::read_to_string(space.temp.path().join("team/server.lock")).unwrap();
+    let (program, address) = lock.trim().split_once(' ').unwrap();
+    assert!(program.parse::<u32>().is_ok(), "{lock}");
+    assert_eq!(address, space.server.address);
+}

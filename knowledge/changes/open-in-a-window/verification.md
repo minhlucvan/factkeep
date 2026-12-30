@@ -111,3 +111,10 @@ The owner read this on 30 December 2026 and said "Build it". The two hours are d
 **Red:** `answers.ahead is not a function`, twice, and `Cannot find module './ahead.ts'`. **Green:** `vitest` 1,097 passed, `tsc` clean, first load 192,415 of 200,000 bytes.
 
 In Chrome, with the screens of this branch over the program 0.2.0: resting on a link asked for the page and for what lies in it, and nothing said that it was looked at. The press asked for neither again before it counted as seen. Not measured yet: what it saves with a server 100 ms away.
+
+## 2.2 to 2.5: written on 30 December 2026, and nothing of it is compiled yet
+
+The tests in `desktop/tests/packed.rs` and in the modules of `desktop/src` were written with the code, so **there is no red run of them yet**. They and the code wait for the turn to build. Known before that:
+
+- A notice cannot open its page yet, and Quit in the Dock ends the app without a way back. Both need an object of the system that calls our code, and Rust calls that unsafe code, which `desktop/Cargo.toml` forbids. Until the owner decides, a click on a notice should only bring the app to the front, and Quit in the Dock asks whether the server shall go on alone.
+- The chosen folder gives the new space its name. It does not come in by itself: that goes on with the steps of a new space, where an agent suggests what comes in and a person says yes.

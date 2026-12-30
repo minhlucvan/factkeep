@@ -74,7 +74,7 @@ flowchart LR
 - **Other addresses open in the browser.** The window goes only to the own server and to servers that the person added.
 - **Signing in:** the shell asks `factkeep server window FOLDER` for a code, sends it to `/sign-in` and gives the window the cookie. The code works once, for a minute, and never behind a proxy. The server forgets logins when it starts again, so the shell asks for a new code each time, also after a long rest. It needs no key, and none lies in a file. It signs in whoever made the first space there, to the spaces that they made. Whoever can write in that folder can make keys anyway, so the code gives them nothing new. Rejected: an address that the window opens, because the engine may hold back the cookie of a page that another scheme opened, and an address stands in more places.
 - **The port stays the same** after the first start, because agents know it. If another program has it, the app says which port and what to do, and does not move silently.
-- **One app at a time.** A second start brings the first window. If a server already runs on that folder, the app uses it and does not stop it later.
+- **One app at a time.** A second start brings the first window. If a server already runs on that folder, the app uses it and does not stop it later. It finds that server by the lock of the folder, in which the server writes its process and its address. One that the app itself left behind after a fault is stopped at the next quit.
 - **Data:** in the usual folder of the system for apps. The person's notes stay where they are.
 
 ## Limits for speed

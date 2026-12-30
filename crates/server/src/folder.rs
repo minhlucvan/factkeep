@@ -1,7 +1,8 @@
 //! The folder of a server: its workspaces, its keys, and the lock that keeps a second server out.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Seek, Write};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -29,7 +30,17 @@ pub struct Folder {
 }
 
 /// While this lives, no other server can use the folder. It ends with the program, however that ends.
-pub(crate) struct Lock(#[expect(dead_code, reason = "holding the open file is all it does")] File);
+pub(crate) struct Lock(File);
+
+impl Lock {
+    /// Writes down which program holds it and where that listens, so that the desktop app finds a server that runs
+    /// already. It is true only as long as the lock is held.
+    pub(crate) fn tell(&mut self, address: SocketAddr) -> std::io::Result<()> {
+        self.0.set_len(0)?;
+        self.0.rewind()?;
+        writeln!(self.0, "{} {address}", std::process::id())
+    }
+}
 
 impl Folder {
     /// Makes the folder of a new server. Only you can read it.
