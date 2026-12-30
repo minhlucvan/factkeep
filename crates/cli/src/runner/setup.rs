@@ -154,7 +154,7 @@ pub fn run(
     let limit = limit(name)?;
 
     // An agent gets its login only after a person said yes to its handbook. The server sees to that.
-    login::agent(agent, Some(&address), None, &desktop.here, author, false)?;
+    login::agent(agent, None, Some(&address), None, &desktop.here, author, false)?;
     let folders = [harness, programs.node.clone()];
     let rules = rules::set_up(
         file,

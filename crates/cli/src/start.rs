@@ -192,12 +192,11 @@ struct CameBack {
 /// Takes the place of another window of this agent. Until the server says so, this window is nobody.
 fn come_back(name: &Key, word: &str, desktop: &Desktop) -> Result<Came, Problem> {
     let Desktop { typed, here, author, clock } = desktop;
-    agent(name, None, typed.as_deref(), here, author, false)?;
+    let mut named = new_name("back", author)?;
+    agent(name, named.as_deref(), None, typed.as_deref(), here, author, false)?;
     let Address::Remote(server) = locate::locate(typed.as_deref(), here)?.address else {
         return Err(Error::Invalid("only on a server a window takes the place of another one".into()).into());
     };
-    let has_a_name = locate::variable("FACTKEEP_INSTANCE")?.is_some() || author.session.is_some();
-    let mut named = (!has_a_name).then(|| settings::new_instance("back"));
     let (own, came) = loop {
         let own = named.clone().map_or_else(|| locate::instance(author), Ok)?;
         let client = locate::client_of(name, &server, &own)?.ok_or_else(|| no_login(name))?;
@@ -212,6 +211,12 @@ fn come_back(name: &Key, word: &str, desktop: &Desktop) -> Result<Came, Problem>
     };
     settings::take_place(&server, name, &came.copy, &own, clock())?;
     Ok(Came { named, words: goes_on(&came) })
+}
+
+/// A name for a window whose program gives it none. Without one, all such windows of a person would be the same.
+fn new_name(what: &str, author: &Author) -> Result<Option<String>, Problem> {
+    let has_one = locate::variable("FACTKEEP_INSTANCE")?.is_some() || author.session.is_some();
+    Ok((!has_one).then(|| settings::new_instance(what)))
 }
 
 /// What a new window goes on with. That more can lie on the other computer stands first, because nothing else says it.
@@ -252,16 +257,15 @@ fn no_login(name: &Key) -> Problem {
 fn be(order: &Order, name: &Key, came: Option<&Came>, desktop: &Desktop) -> Result<String, Problem> {
     let Desktop { typed, here, author, .. } = desktop;
     let once = matches!(order, Order::Agent { once: true, .. });
-    agent(name, None, typed.as_deref(), here, author, !once)?;
-    let mut copy = came.and_then(|came| came.named.clone());
+    let copy = match came {
+        Some(came) => came.named.clone(),
+        None => new_name("window", author)?,
+    };
+    agent(name, copy.as_deref(), None, typed.as_deref(), here, author, !once)?;
     let own = copy.clone().map_or_else(|| locate::instance(author), Ok)?;
     let (office, _) = desktop.office_of_agent_as(name, own)?.ok_or_else(|| no_login(name))?;
     if let Some(why) = office.me()?.replaced {
-        if locate::variable("FACTKEEP_INSTANCE")?.is_some() || author.session.is_some() {
-            return Err(Problem::new("replaced", why));
-        }
-        // All windows without a name were replaced here, so from now on each gets one.
-        copy = Some(settings::new_instance("window"));
+        return Err(Problem::new("replaced", why));
     }
     let named = locate::named_agent()?;
     let is_known = named.map_or(!once && author.session.is_some(), |named| named == *name);

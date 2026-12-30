@@ -924,7 +924,7 @@ A **tip** says what to do when something comes up again. It lies in a folder `ti
 
 ### Copies of one agent
 
-A claim belongs to one running copy. The folder of a task knows its copy, so any program can go on there. Elsewhere, the name is `FACTKEEP_INSTANCE`, else the session, else one name for you on this computer. If you start many copies with one key, give each its own `FACTKEEP_INSTANCE`, or start them with the loop in `kits/agent-team`.
+A claim belongs to one running copy. The folder of a task knows its copy, so any program can go on there. Elsewhere, the name is `FACTKEEP_INSTANCE`, else the session, else one name for you on this computer. `factkeep start agent` gives a window a name if its program gives it none, and the order says how to set it. If you start many copies with one key, give each its own `FACTKEEP_INSTANCE`, or start them with the loop in `kits/agent-team`.
 
 ### Large files
 

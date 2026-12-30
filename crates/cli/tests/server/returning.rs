@@ -209,6 +209,31 @@ fn refused(output: &Output, part: &str) {
     );
 }
 
+/// Scenario: agent-return: Two windows of a program without names
+#[test]
+fn two_windows_without_names_do_not_share_a_task() {
+    let (space, someone) = with_a_writer();
+    give(&space.server, &space.key, "report", "agents/writer");
+    let begin = || {
+        let order = text(&someone.command(&someone.work, &["start", "agent", "writer"]).output().unwrap());
+        name_in(&order)
+    };
+    let (one, two) = (begin(), begin());
+    assert_ne!(one, two);
+    let pull = |copy: &str, into: &str| {
+        nameless(&someone, &someone.work, Some(copy), &["pull", "report", "--into", into])
+    };
+    text(&pull(&one, "first"));
+    let second = pull(&two, "second");
+    assert!(!second.status.success() && !someone.work.join("second").exists(), "{}", err(&second));
+    // The start itself leaves no window behind that nobody opened.
+    let all = space.server.get_once(&space.key, "/v1/agent/copies?agent=agents/writer").is(200).json();
+    let all = all["copies"].as_array().unwrap();
+    assert!(all.iter().all(|copy| copy["nameless"] == false), "{all:?}");
+    // In the folder of the task a forgotten name does no harm.
+    text(&nameless(&someone, &someone.work.join("first"), None, &["push", "--done", "--note", "Finished"]));
+}
+
 /// Scenario: agent-return: Two windows in one folder
 /// Scenario: agent-return: The new window forgets its name
 /// Scenario: agent-return: The next window
@@ -217,8 +242,8 @@ fn refused(output: &Output, part: &str) {
 fn a_program_without_names_gets_one() {
     let (space, someone) = with_a_writer();
     let start = ["start", "agent", "writer"];
-    let first = text(&someone.command(&someone.work, &start).output().unwrap());
-    assert!(!first.contains("FACTKEEP_INSTANCE"), "nobody was replaced: {first}");
+    // A window of a program from before, which gave no names.
+    text(&someone.command(&someone.work, &["login", "--as", "writer"]).output().unwrap());
     give(&space.server, &space.key, "report", "agents/writer");
     let folder: PathBuf = someone.work.join("report");
     text(&pull(&someone, None, &folder));

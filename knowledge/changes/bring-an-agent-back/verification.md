@@ -26,7 +26,11 @@ With the program of 0.3.0, a throwaway server and the login of an invented perso
 | 3 | The same window renews in the folder that the first one pulled | It works, as `cli-…`. **The folder wins over the name** |
 | 4 | A third window without a name elsewhere pulls the same task | It gets the task too, with a second folder. **Two windows without a name work on one task, and neither hears of the other** |
 
-Number 4 is so today, also without this change.
+Number 4 is so in 0.3.0. Since then `factkeep start agent` gives each window without a name one of its own, also if nobody is replaced. The test for it is `returning::two_windows_without_names_do_not_share_a_task`. **It was written before the code, and neither is compiled yet, so nobody saw it fail.**
+
+## What task 1.3 would take
+
+Whether an agent keeps the name in its commands, in a program without names of its own: one run with 50 commands, and one shortened conversation in it. What a run costs is not measured, so there is no number of tokens here. The owner names an amount first, and the run stops at it.
 
 ## Red
 

@@ -70,7 +70,7 @@ You closed the window of an agent, or do not know where it is. Press **Bring it 
 - **Nothing changes before you paste the line.** It works once, for ten minutes. There is no key in it, and it opens nothing on a computer without a login.
 - **The old window writes nothing more.** If it wakes up, it says that you brought the agent back, and stops. It can still read.
 - **What the old window did not hand in is still on its computer.** Nobody else can see it, and nothing is deleted.
-- **If the agent works in several windows,** you choose which one is replaced. The others go on. Windows of a program that gives them no name cannot be told apart. They stand there as "Every other window", and all of them stop.
+- **If the agent works in several windows,** you choose which one is replaced. The others go on. Windows from before 0.4 of a program that gives them no name cannot be told apart. They stand there as "Every other window", and all of them stop.
 - **Factkeep cannot see whether a window is closed.** It says when the agent was last heard.
 - **This is no lock.** The old window has the same login. To keep a computer out for sure, end its login under [Logins and keys](settings.md#safety).
 
