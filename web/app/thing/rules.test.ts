@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Block, Mark, Reviewed } from "../../client/shapes.ts";
 import { placeName } from "../words.ts";
-import { askedOf, changesOf, filesOf, mayDecide, meansOf, nameOfThing, officeSays, strangeIn, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
+import { askedOf, besideFile, changesOf, filesOf, mayDecide, meansOf, nameOfThing, officeSays, strangeIn, tipsBeside, withoutTitle, type FolderRule } from "./rules.ts";
 
 const review = (own: Partial<Reviewed>) => ({ key: "prices/milk", kind: "fact", version: 2, latest: 2, title: null, standing: "waiting", moved: [], gone: false, unchecked: false, ...own }) as Reviewed;
 
@@ -43,6 +43,15 @@ test("the handbook comes first, then its rights, and each file says whether it c
     gone: ["old.md"],
   });
   expect(filesOf(review({ kind: "folder" }))).toEqual({ all: [], gone: [] });
+});
+
+test("nobody hears that a change cannot be marked while its mark stands there", () => {
+  const cannot = "the two versions differ in a way that this page cannot mark";
+  const file = (only_bytes?: boolean) => review({ not_compared: cannot, file: { name: "may.xlsx", media: "", size: 1, ...(only_bytes && { only_bytes }) } });
+  expect(besideFile(file(true), true).not_compared).toBeNull();
+  expect(besideFile(file(true), false).not_compared).toBe(cannot);
+  // Its name changed too, and no mark in the file says that.
+  expect(besideFile(file(), true).not_compared).toBe(cannot);
 });
 
 test("an address says which version, since which one, and how", () => {

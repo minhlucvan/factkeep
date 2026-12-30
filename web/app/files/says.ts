@@ -52,6 +52,9 @@ export function notShown({ not_shown = [] }: Pick<FileLook, "not_shown">): strin
 export const changedIn = ({ sheets = [], cells = [], paragraphs = [] }: FileLook): number =>
   sheets.length ? sheets.reduce((sum, { changed = 0 }) => sum + changed, 0) : cells.filter(isMarked).length + paragraphs.filter(({ change }) => change).length;
 
+/** Whether a person sees here what changed. A change that has no mark, such as another chart, is none of these. */
+export const isChangeMarked = (file: FileLook, since: number | null | undefined): boolean => Boolean(since) && !file.unopened && file.not_compared === undefined && changedIn(file) > 0;
+
 export const notCompared = ({ not_compared }: Pick<FileLook, "not_compared">, since: number): string | undefined =>
   not_compared === undefined ? undefined : not_compared === "new" ? `Version ${since} did not have this file.` : `Nobody can tell here what changed since version ${since}.`;
 

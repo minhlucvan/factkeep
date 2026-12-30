@@ -23,7 +23,7 @@ import { Comments } from "./comments.tsx";
 import { FolderWords } from "./folder.tsx";
 import { About, Inside, kindOf, MadeFile, MadePage, Picture, shownBy } from "./made.tsx";
 import { MayDo } from "./may.tsx";
-import { askedOf, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Aim, type Asked, type FileAt } from "./rules.ts";
+import { askedOf, besideFile, changesOf, tipsBeside, filesOf, isDraft, isHandbook, mayDecide, meansOf, nameOfThing, ruleIn, strangeIn, withoutTitle, type Aim, type Asked, type FileAt } from "./rules.ts";
 import "./thing.css";
 
 export { filesOf, MadeFile, MadePage, withoutTitle };
@@ -142,6 +142,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
   const { value: before, why: whyNotBefore } = useAnswer<unknown>((isRule || isTip) && since !== null ? allOf(key, since) : null);
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const [isMarked, setMarked] = useState(false);
   const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
@@ -174,8 +175,8 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
-        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
-        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={withoutTitle(review)} isWhole />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} onMarked={() => setMarked(true)} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isMarked)} isWhole />}
       </>
     );
   return (

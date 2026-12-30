@@ -362,6 +362,9 @@ impl<S: Store> Desk<S> {
                 "the two versions differ in a way that this page cannot mark: see “Everything that is stored”"
                     .into(),
             );
+            if let (Some(old), Some(file)) = (old, &mut view.file) {
+                file.only_bytes = only_bytes_differ(&old.fact, &record.fact);
+            }
         }
         Ok(view)
     }
@@ -493,7 +496,8 @@ impl<S: Store> Desk<S> {
                         Show::Nothing => ShownAs::None,
                     };
                     let (name, media) = (file.name.clone(), file.media.clone());
-                    view.file = Some(FileInfo { name, media, size: files::size(file), show });
+                    view.file =
+                        Some(FileInfo { name, media, size: files::size(file), show, only_bytes: false });
                 }
                 _ => {}
             }
@@ -794,6 +798,19 @@ fn also(old: &Record, new: &Record) -> Vec<Differs> {
     );
     compare("due", date(json!(was.due)), date(json!(now.due)), was.due != now.due);
     found
+}
+
+/// Whether both are a file, and the same but for its bytes.
+fn only_bytes_differ(old: &Fact, new: &Fact) -> bool {
+    let (Some(Ok(mut was)), Some(Ok(now))) = (Artifact::read(old), Artifact::read(new)) else { return false };
+    let (Body::File(before), Body::File(after)) = (&mut was.body, &now.body) else { return false };
+    if before.bytes == after.bytes {
+        return false;
+    }
+    before.bytes = after.bytes.clone();
+    let mut same = old.clone();
+    same.value = new.value.clone();
+    was == now && same == *new
 }
 
 /// Whether the page has found no change to show.

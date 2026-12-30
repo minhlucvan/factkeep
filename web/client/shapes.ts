@@ -196,7 +196,8 @@ export type PlaceIn = { passage: { quote: string; before?: string; after?: strin
 
 /** `GET /api/artifact`: what a yes to one version of a page is about. `shown` names exactly this, and a yes gives it back. */
 /** `show` is `frame` for a page and `image` for a picture. Nothing else can be shown. */
-export type FileInfo = { name: string; media: string; size: number; show?: string | null };
+/** With `only_bytes`, nothing else of it differs from the older version. */
+export type FileInfo = { name: string; media: string; size: number; show?: string | null; only_bytes?: boolean };
 export type Reviewed = Comparison & {
   /** What this app does not use. */
   by: string;

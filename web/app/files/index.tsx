@@ -7,12 +7,12 @@ import { Tabs } from "../../design/tabs.tsx";
 import { lookedAt } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { many, sentence, whyOf } from "../words.ts";
-import { changedIn, isOpening, noWords, notCompared, notShown, whyUnopened } from "./says.ts";
+import { changedIn, isChangeMarked, isOpening, noWords, notCompared, notShown, whyUnopened } from "./says.ts";
 import { Grid, Simple } from "./shown.tsx";
 import "./files.css";
 
 type Lies = { name: string; version: number; path?: string };
-type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined };
+type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Says that what changed has its mark in here. */ onMarked?: (() => void) | undefined };
 
 /** A file for Excel, Word or PowerPoint in words, as the server read it. No such file is ever opened in the browser. */
 export function Office(own: Own) {
@@ -20,7 +20,7 @@ export function Office(own: Own) {
   return <Look key={lookedAt(own.at.name, own.at.version, { path: own.at.path, since: own.since, at: own.aim })} {...own} />;
 }
 
-function Look({ at: { name, version, path }, since, aim, onRead }: Own) {
+function Look({ at: { name, version, path }, since, aim, onRead, onMarked }: Own) {
   const { value, why } = useAnswer<FileLooked>(lookedAt(name, version, { path, since }));
   // The answer begins at the place, and names its sheet. Without that place in this version, the file is shown as always.
   const { value: found, why: whyNotFound } = useAnswer<FileLooked>(aim === undefined ? null : lookedAt(name, version, { path, since, at: aim }));
@@ -32,6 +32,11 @@ function Look({ at: { name, version, path }, since, aim, onRead }: Own) {
     if (isRead) onRead?.();
     // It is told once, and `onRead` is a new one with each drawing.
   }, [isRead]);
+  const hasMarks = value !== undefined && isChangeMarked(value.file, since);
+  useEffect(() => {
+    if (hasMarks) onMarked?.();
+    // The same.
+  }, [hasMarks]);
   if (isUnknown) return <p role="alert">{whyUnopened()}</p>;
   if (!value) return isOpening(why) ? <p className="soft">Opening…</p> : <p role="alert">{sentence(whyOf(why))}</p>;
   if (aim !== undefined && !found && isOpening(whyNotFound)) return <p className="soft">Opening…</p>;

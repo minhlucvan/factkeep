@@ -5,7 +5,7 @@ import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.
 import { Refusal } from "../../client/wire.ts";
 import { columnName, linesOf, nextChanged, step, whatOf } from "./grid.ts";
 import { Grid, Simple } from "./shown.tsx";
-import { changedIn, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
+import { isChangeMarked, changedIn, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
 
 const cell = (at: string, row: number, column: number, more: Partial<LookedCell> = {}): LookedCell => ({ at, row, column, shows: at, ...more });
 const words = (at: string, shows: string, more: Partial<LookedParagraph> = {}): LookedParagraph => ({ at, area: "body", shows, ...more });
@@ -74,6 +74,16 @@ test("a text shows its headings, words and tables in order", () => {
   expect(html.indexOf("<h2><bdi>Weekly plan</bdi></h2>")).toBeGreaterThan(-1);
   expect(html.indexOf("Order milk.")).toBeLessThan(html.indexOf("<table"));
   expect(html.indexOf("</table>")).toBeLessThan(html.indexOf("Done."));
+});
+
+test("a change counts as marked only where a mark stands", () => {
+  const sheets = [{ name: "May", cells: 2, changed: 1 }];
+  expect(isChangeMarked(look({ sheets }), 1)).toBe(true);
+  expect(isChangeMarked(look({ sheets }), undefined)).toBe(false);
+  // Such as another chart, a file that nobody can open, or an older one that nobody can read.
+  expect(isChangeMarked(look({ sheets: [{ name: "May", cells: 2 }] }), 1)).toBe(false);
+  expect(isChangeMarked(look({ sheets, not_compared: "old_unopened" }), 1)).toBe(false);
+  expect(isChangeMarked(look({ sheets, unopened: { why: "damaged", says: "" } }), 1)).toBe(false);
 });
 
 test("a search leads to one cell or one paragraph", () => {

@@ -11,8 +11,8 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, At, Body, Cite, Commit, Committed, Dependency, Fact, Key, Kind, Page, Period, Record, Review,
-    Status, Store, StoreError, Table, Version,
+    Act, At, Body, Bytes, Cite, Commit, Committed, Dependency, Fact, File, Key, Kind, Page, Period, Record,
+    Review, Status, Store, StoreError, Table, Version,
 };
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -191,6 +191,26 @@ fn rows(rows: Value) -> Fact {
 fn also<'a>(view: &'a Value, name: &str) -> &'a Value {
     let all = view["also"].as_array().unwrap();
     all.iter().find(|one| one["name"] == name).unwrap_or(&Value::Null)
+}
+
+/// The app can mark what changed in a file, and then nobody has to hear that it cannot. Without the app, or if more than
+/// the bytes changed, the warning stands.
+#[test]
+fn a_file_says_whether_only_its_bytes_changed() {
+    let file = |name: &str, media: &str, bytes: &str| {
+        let bytes = Bytes::Base64(bytes.into());
+        artifact("May", Body::File(File { name: name.into(), media: media.into(), bytes }), vec![], &[])
+    };
+    let plain = "application/octet-stream";
+    let seen = between(file("may.xlsx", plain, "YQ=="), file("may.xlsx", plain, "Yg=="));
+    assert!(seen["not_compared"].is_string(), "{seen}");
+    assert_eq!(seen["file"]["only_bytes"], true, "{seen}");
+    for (name, media) in [("june.xlsx", plain), ("may.xlsx", "application/zip")] {
+        let seen = between(file("may.xlsx", plain, "YQ=="), file(name, media, "Yg=="));
+        assert!(seen["not_compared"].is_string() && seen["file"]["only_bytes"].is_null(), "{seen}");
+    }
+    let seen = between(text("Words."), file("may.xlsx", plain, "Yg=="));
+    assert!(seen["file"]["only_bytes"].is_null(), "{seen}");
 }
 
 /// Scenario: review-app: A change that the text does not show
