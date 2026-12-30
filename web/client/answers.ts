@@ -56,6 +56,11 @@ export class Answers {
     return end;
   }
 
+  /** Asks for what somebody will probably look at next. If nobody does, the next change drops it. */
+  ahead(question: string): void {
+    this.#start(question);
+  }
+
   /** The space stands at this commit now: by news, or by a change of one's own. */
   changed(at: Commit): void {
     if (at <= this.#least) return;
@@ -118,6 +123,8 @@ export class Answers {
       const isFresh = this.#isFresh(kept);
       kept.tries = isFresh ? 0 : kept.tries + 1;
       this.#watchers.tell(question);
+      // Nobody saw it fail, so whoever opens it next begins with nothing.
+      if (kept.why !== undefined && !this.#watchers.has(question) && this.#kept.get(question) === kept) return void this.#kept.delete(question);
       if (isFresh || age !== this.#age || !this.#watchers.has(question)) return;
       if (turn !== kept.turn) return this.#start(question);
       this.#later(waitAfter(kept.tries), () => {

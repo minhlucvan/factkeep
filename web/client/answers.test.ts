@@ -171,3 +171,34 @@ test("an answer that comes between drawing and watching is told", async () => {
   expect(told, "who saw it already needs no second telling").toBe(1);
   end();
 });
+
+/// Scenario: desktop-app: A page is asked for before the click
+test("what is asked ahead is there for whoever watches next, and is not asked twice", async () => {
+  const { answers, line, server, settle } = stage();
+  answers.ahead("page");
+  answers.ahead("page");
+  expect(line).toHaveLength(1);
+  line.shift()!.give({ at: server.now, value: "text" });
+  await settle();
+  const end = answers.watch("page", () => undefined);
+  expect(answers.read("page")).toMatchObject({ state: "fresh", answer: { value: "text" } });
+  expect(server.asked).toBe(1);
+  end();
+});
+
+test("what was asked ahead and changed meanwhile is asked anew, and never shown as the newest", async () => {
+  const { answers, line, server, settle } = stage();
+  answers.ahead("page");
+  line.shift()!.give({ at: server.now, value: "old" });
+  await settle();
+  server.now = 2;
+  answers.changed(2);
+  expect(answers.read("page")).toEqual({ state: "asking" });
+  // One that did not come is no failure of a page that nobody opened.
+  answers.ahead("page");
+  line.shift()!.fail(new Error("no line"));
+  await settle();
+  expect(answers.read("page")).toEqual({ state: "asking" });
+  answers.watch("page", () => undefined);
+  expect(line).toHaveLength(1);
+});

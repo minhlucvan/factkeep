@@ -61,3 +61,10 @@ While the window is closed, the app SHALL show a notice of the system when somet
 - **GIVEN** a closed window, and a person who allowed notices
 - **WHEN** an agent hands in a page that this person may approve
 - **THEN** a notice names who asks, and choosing it opens that page
+
+### Requirement: A page is asked for before the click
+When a pointer or the keyboard rests on a link to a page of the same space, the app SHALL ask for that page. This MUST NOT count as having looked at it, and an answer that got old meanwhile MUST NOT be shown as the newest.
+
+#### Scenario: A page is asked for before the click
+- **WHEN** a person rests on a link to a page and then presses it
+- **THEN** the page was asked for before the press, and once, and it counts as seen only after the press

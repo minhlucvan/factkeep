@@ -93,7 +93,7 @@ These five fail each time. `people_and_agents_work_together`, `folder::a_page_ha
 
 ## Beside the limits, for the owner
 
-1.4 stays open until the owner has read this, and until somebody used the app for two hours.
+The owner read this on 30 December 2026 and said "Build it". The two hours are done on the finished app.
 
 | | Limit | Packed app | |
 | --- | --- | --- | --- |
@@ -105,3 +105,9 @@ These five fail each time. `people_and_agents_work_together`, `folder::a_page_ha
 | Memory after a rest | 400 MB | 369 MB | kept, and near |
 | Memory during work, three minutes | none was set | up to 527 MB | not a limit yet |
 | Two hours of use | the same limits | not run | missing |
+
+## 2.6 Asking for a page before the click
+
+**Red:** `answers.ahead is not a function`, twice, and `Cannot find module './ahead.ts'`. **Green:** `vitest` 1,097 passed, `tsc` clean, first load 192,415 of 200,000 bytes.
+
+In Chrome, with the screens of this branch over the program 0.2.0: resting on a link asked for the page and for what lies in it, and nothing said that it was looked at. The press asked for neither again before it counted as seen. Not measured yet: what it saves with a server 100 ms away.
