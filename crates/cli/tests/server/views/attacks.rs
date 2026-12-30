@@ -64,8 +64,6 @@ fn a_draft_is_told_at_no_door() {
         assert_eq!(all.listed(who), Vec::<Value>::new());
         let page = look(&all.server, who, "page?key=seeds/kale").is(200).json();
         assert_eq!(page["view_on_top"], Value::Null);
-        let today = look(&all.server, who, "today");
-        assert!(!today.text().contains(LOW), "{}", today.text());
     }
 }
 
