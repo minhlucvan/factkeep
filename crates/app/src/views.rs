@@ -9,10 +9,11 @@ use factkeep_contract::{
     ViewNames, is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem, standard, view_follows, view_results, view_rows, view_went, with_view_names, ViewColumns, ViewPiece, ViewReads, ViewStep, too_many_followed, too_many_versions, view_columns, view_faults, view_names, view_reads, view_said
+    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, standard, view_follows, view_results, view_rows, view_went, with_view_names, ViewColumns, ViewPiece, ViewReads, ViewStep, too_many_followed, too_many_versions, view_columns, view_faults, view_names, view_reads, view_said
 };
 
-use crate::load::Wanted;
+use toml::de::{DeTable, DeValue};
+
 use crate::{Error, Facts, Seen, View, from_toml};
 
 mod text;
@@ -561,12 +562,6 @@ fn respelled(text: &str, changed: &[(Vec<ViewStep>, String)]) -> Option<String> 
         now.replace_range(span, &toml::Value::String(new.clone()).to_string());
     }
     Some(now)
-}
-
-/// The line of a place in the file, from 1. A word has the line where it is written.
-fn line(text: &str, table: &DeTable<'_>, at: &[ViewStep]) -> Option<usize> {
-    let (start, _) = found(table, at)?;
-    Some(1 + text.get(..start)?.matches('\n').count())
 }
 
 /// Where a place begins in the file, and where its value stands.

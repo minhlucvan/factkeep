@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
+use crate::routes::Json;
 use crate::space::{Named, place, split};
 use crate::{
     Server, app, app_keys, asking, body, collection, comparing, editor, favourites, holds, join, listing, login, start, texts, trash, inside
@@ -145,7 +146,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
 /// What the keys of the app do, as data for whoever asks for that and else as a text.
 fn keys_of_app(headers: &HeaderMap) -> Response {
     let mut response = if takes(headers, &ACCEPT, "application/json") {
-        app_keys::all().map(|commands| axum::Json(json!({"commands": commands})).into_response())
+        app_keys::all().map(|commands| Json(json!({"commands": commands})).into_response())
     } else {
         let media = if takes(headers, &ACCEPT, "text/html") { PLAIN } else { MARKDOWN };
         app_keys::text().map(|text| as_words(text, media))
