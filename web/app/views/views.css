@@ -75,6 +75,14 @@ button.v-turn:hover {
   container-type: inline-size;
   margin: 8px 0 14px;
 }
+.v-table-switch {
+  margin: 0 0 8px;
+}
+.v-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .v-one h4 {
   margin: 0 0 6px;
   font-size: 0.875rem;

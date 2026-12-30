@@ -344,6 +344,44 @@ fn a_version_names_what_it_may_reach() {
     assert!(policy(&framed).contains("connect-src 'self' *"), "{}", framed.text());
 }
 
+/// A view in HTML shows each read as a table too, also before anybody trusted its scripts.
+#[test]
+fn a_view_in_html_shows_its_reads_as_a_table() {
+    let all = World::new();
+    all.save_view(&["https://cdn.example.org"], "index.html").is(200);
+    let asked = all.server.post(&all.ben, "/v1/ask/view", &json!({"view": VIEW})).is(200).json();
+    let show = asked["show"].as_array().unwrap_or_else(|| panic!("no looks: {asked}"));
+    assert!(show.iter().any(|one| one["look"] == json!("html") && one["file"] == json!("index.html")), "{asked}");
+    assert!(show.iter().all(|one| one["look"] != json!("table")), "{asked}");
+    let tables = asked["tables"].as_array().unwrap_or_else(|| panic!("no tables: {asked}"));
+    assert_eq!(tables.len(), 1, "{asked}");
+    assert_eq!(tables[0]["look"], json!("table"), "{asked}");
+    assert_eq!(tables[0]["label"], json!("beds"), "{asked}");
+    assert_eq!(tables[0]["columns"].as_array().unwrap().len(), 3, "{asked}");
+    assert_eq!(tables[0]["rows"].as_array().unwrap().len(), 2, "{asked}");
+    let text = tables[0].to_string();
+    assert!(text.contains("north") && text.contains("kale") && text.contains("south"), "{text}");
+    // Its rows come with the rights of whoever looks, like every other read.
+    let guest = all.server.post(&all.guest, "/v1/ask/view", &json!({"view": VIEW})).is(200).json();
+    assert_eq!(guest["tables"], asked["tables"], "{guest}");
+}
+
+/// A trusted frame gets the client script that its scripts call; a closed frame does not.
+#[test]
+fn a_trusted_frame_loads_the_frame_client() {
+    let all = World::new();
+    all.save_view(&["https://cdn.example.org"], "index.html").is(200);
+    all.trust(&all.ana, VIEW, 1, "everybody", true).is(200);
+    let address = all.frame(&all.ben, VIEW, 1);
+    let framed = all.get_frame(&all.ben, &address).is(200);
+    assert!(framed.text().contains("<script src=\"/built/frame-client"), "{}", framed.text());
+    // A frame whose scripts are off does not get it, and so nothing can call the bridge.
+    let closed = World::new();
+    let address = closed.frame(&closed.ben, PAGE, 1);
+    let framed = closed.get_frame(&closed.ben, &address).is(200);
+    assert!(!framed.text().contains("frame-client"), "{}", framed.text());
+}
+
 /// Whoever runs the server can switch scripts off for one space or for all.
 #[test]
 fn the_server_can_switch_scripts_off() {

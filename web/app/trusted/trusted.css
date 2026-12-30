@@ -1,0 +1,36 @@
+/* The line above a page in HTML and the question that lets its scripts run. */
+.trusted-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+}
+.trusted-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.trusted-points {
+  margin: 0 0 12px;
+  padding-inline-start: 18px;
+}
+.trusted-points li {
+  margin-block: 4px;
+}
+.trusted-acts {
+  margin-top: 12px;
+}
+.trusted-script {
+  margin-top: 12px;
+}
+.trusted-script h4 {
+  margin: 10px 0 4px;
+}
+.trusted-script pre {
+  max-height: 340px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

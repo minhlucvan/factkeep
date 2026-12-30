@@ -202,7 +202,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
-        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} who={review.by} onRead={seen} onTold={() => setTold(true)} onHidden={() => hide("")} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} who={review.by} onRead={seen} onTold={() => setTold(true)} onHidden={() => hide("")} /> : review.frame && <MadePage at={{ name: key, version }} kind="page" onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : !isOwn && (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
       </>
     );
@@ -267,7 +267,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, aim, on
         <bdi>{path}</bdi>
         {change && <span className="soft">, {change === "new" ? "new" : "changed"}</span>}
       </summary>
-      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
+      {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} {...(byName === "page" ? { kind: "page" as const } : {})} /> : by ? (
         <>
           <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} isNamed kind={kindOf(path)} size={value.size} />
           <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} size={value.size} isOther={value.change === "changed"} onRead={() => onRead(path)} onHidden={() => onHidden?.(path)} />

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Space } from "../../client/space.ts";
+import type { ScriptTrustShown } from "../../client/shapes.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { kindOf, MadeFile, shownBy, sizeOf } from "./made.tsx";
 
@@ -14,9 +15,10 @@ test("a file says in words what it is, and how large", () => {
   expect([sizeOf(12), sizeOf(4300), sizeOf(25_400_000)]).toEqual(["12 bytes", "4.3 KB", "25 MB"]);
 });
 
+const trust: ScriptTrustShown = { key: "suppliers/logo", version: 1, title: "Logo", made_by: "people/ana", kind: "page", may_reach: [], scripts_off: false, can: { me: true, everybody: false }, mine: false, mine_for_everybody: false, runs: false };
 const drawn = (title: string, file: Parameters<typeof MadeFile>[0]["file"]): string =>
   renderToStaticMarkup(
-    <SpaceContext value={{ me: { name: "people/ben" } } as Space}>
+    <SpaceContext value={{ me: { name: "people/ben" }, answers: { read: () => ({ state: "fresh", answer: { at: 1, value: trust } }), watch: () => () => undefined } } as unknown as Space}>
       <GoingContext value={{ place: { before: "" } } as unknown as Going}>
         <TellingContext value={{} as Telling}>
           <MadeFile at={{ name: "suppliers/logo", version: 1 }} file={file} title={title} who="people/ana" />
@@ -35,7 +37,11 @@ test("the name of a file stands in the heading of its page, and not once more be
 test("a drawing that somebody put in is no page that an agent made", () => {
   expect(drawn("Logo.svg", { name: "Logo.svg", media: "image/svg+xml", size: 164, show: "frame" })).not.toContain("agent");
   // Of a page it is said, as its words can look like those of the app.
-  for (const show of ["frame", "none"]) expect(drawn("Offer.html", { name: "Offer.html", media: "text/html", size: 164, show })).toContain("Ana put this page in. It is shown without scripts, forms or network.");
+  for (const show of ["frame", "none"]) {
+    const page = drawn("Offer.html", { name: "Offer.html", media: "text/html", size: 164, show });
+    expect(page).toContain("Ana put this page in. Its scripts are off.");
+    expect(page).toContain("Run it");
+  }
 });
 
 /// Scenario: file-views: Nothing to show

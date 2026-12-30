@@ -9,7 +9,7 @@ export type ShownColumn = { name: string; type: Kind; unit?: string };
 export type ShownRow = { page?: string; icon?: string; color?: string; cells: ShownValue[]; group?: number };
 /** What must be known to read it right. `page` is there if it is about one page that this reader may open. */
 export type ShownNote = { words: string; page?: string };
-export type ViewLook = "number" | "table" | "board" | "cards" | "list" | "calendar" | "bars" | "line" | "progress" | "text" | "columns" | "stack" | "view";
+export type ViewLook = "number" | "table" | "board" | "cards" | "list" | "calendar" | "bars" | "line" | "progress" | "text" | "columns" | "stack" | "view" | "html";
 export type Shown = {
   look: ViewLook;
   label?: string;
@@ -22,6 +22,8 @@ export type Shown = {
   more?: number;
   mark?: ShownValue;
   text?: string;
+  /** The file of an `html` look, such as `index.html`. */
+  file?: string;
   view?: ShownView;
   in?: Shown[];
   notes?: ShownNote[];
@@ -31,4 +33,6 @@ export type ViewWaits = { version: number; by: string; at: string; reads: string
 /** One line of `/v1/views`. `waits` is the version that waits, for whoever may see it. */
 export type ViewLine = { view: string; title: string; approved?: number; waits?: number; is_off?: true; top_of?: string };
 export type ViewList = { views: ViewLine[] };
-export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[] };
+/** A view as one reader sees it. `tables` are each read as a table, when the view has an `html` look: the fallback that is
+ * always there for whoever cannot use the page. */
+export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; tables?: Shown[]; problems?: string[] };

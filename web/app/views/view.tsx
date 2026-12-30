@@ -30,14 +30,19 @@ type Own = {
   rest?: ShownView | undefined;
   /** Its name stands above it already. */
   isAlone?: boolean;
+  /** Whether it is a view of a past day, where scripts stay off unless the viewer trusted them for themselves. */
+  past?: boolean | undefined;
 };
 
 /** A view where it stands on a page. Its name leads to its own page, and all else is what the page wants to show. */
-export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false }: Own) {
+export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false, past = false }: Own) {
+  const [isTable, setTable] = useState(false);
   const name = it.view ? <To to={pageAddress(it.view.key)}>{it.title}</To> : it.title;
   const menu = ACTS.map((group) => ({ items: group.filter(({ id }) => acts[id]) })).filter(({ items }) => items.length);
   if (it.is_off && isAlone) return null;
   if (it.is_off) return <p className="v-off">{name}</p>;
+  const tables = it.tables ?? [];
+  const showingTables = isTable && tables.length > 0;
   return (
     <section className={isAlone ? "view v-alone" : "view"} aria-label={it.title}>
       {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0) && <header>
@@ -51,14 +56,28 @@ export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = fa
           {onLook && <Button kind="quiet" onClick={onLook}>Look at it</Button>}
         </p>
       )}
-      <Inside it={it} rest={rest} onMore={onMore} />
+      {tables.length > 0 && (
+        <p className="v-table-switch">
+          <Button kind="quiet" onClick={() => setTable(!showingTables)}>{showingTables ? "Show the page" : "Show as a table"}</Button>
+        </p>
+      )}
+      {showingTables ? <TablesFallback it={it} rest={rest} onMore={onMore} /> : <Inside it={it} rest={rest} onMore={onMore} past={past} />}
     </section>
   );
 }
 
-function Inside({ it: { problems = [], show = [] }, rest, onMore }: Pick<Own, "it" | "rest" | "onMore">) {
+/** Each read of a view in HTML as a table. It is always there for whoever cannot use the page. */
+export function TablesFallback({ it, rest, onMore }: Pick<Own, "it" | "rest" | "onMore">) {
+  return (
+    <div className="v-tables">
+      {(it.tables ?? []).map((one, at) => <OneLook key={at} it={one} rest={rest?.tables?.[at]} onMore={onMore} />)}
+    </div>
+  );
+}
+
+function Inside({ it: { problems = [], show = [], view }, rest, onMore, past = false }: Pick<Own, "it" | "rest" | "onMore" | "past">) {
   if (problems.length) return problems.map((why) => <p key={why} className="soft">{sentence(why)}</p>);
-  return show.map((one, at) => <OneLook key={at} it={one} rest={rest?.show?.[at]} onMore={onMore} />);
+  return show.map((one, at) => <OneLook key={at} it={one} rest={rest?.show?.[at]} onMore={onMore} view={view} past={past} />);
 }
 
 /** A view within another one: its name and what it shows, with nothing to turn. That a version of it waits stands

@@ -12,7 +12,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{ViewReads, nesting_problem, setting_problem};
 
-use super::drawing::{and, draw, in_words, settings, value_of};
+use super::drawing::{and, draw, has_html, in_words, settings, tables, value_of};
 use super::{Kept, Loaded};
 use crate::Error;
 use crate::day::may_be_ahead;
@@ -361,6 +361,9 @@ impl<S: Store> Seeing<'_, S> {
                 return Ok((reads, ShownView { problems: vec![says], ..shown }));
             }
             shown.show = draw(&answer, &self.ground, &mut inner.into_iter(), self.whole);
+            if has_html(&answer.view.show) {
+                shown.tables = tables(&answer, &self.ground, self.whole);
+            }
             Ok((reads, shown))
         })
     }
@@ -461,6 +464,7 @@ fn nothing(title: String, at: Timestamp) -> ShownView {
         waits: None,
         can_set: Vec::new(),
         show: Vec::new(),
+        tables: Vec::new(),
         problems: Vec::new(),
         file: None,
     }

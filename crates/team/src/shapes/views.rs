@@ -203,6 +203,10 @@ pub struct ShownView {
     /// What people see, from the top down. Nothing if it is off or does not work.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub show: Vec<Shown>,
+    /// Each read of a view as a table, when the view has an `html` look. It is the fallback that is always there, for
+    /// whoever cannot use the page and also before its scripts are trusted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<Shown>,
     /// Why it does not work, in sentences for people, such as `This needs Stock, which was taken off Variety.`
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<String>,

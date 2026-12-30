@@ -72,7 +72,7 @@ export function Whole({ one, onRead, onHidden, children }: { one: WaitingOne; /*
       <Warnings review={old ? { ...review, moved: [] } : review} />
       {children}
       {review.unreadable !== undefined && <p role="alert">{sentence(review.unreadable)}</p>}
-      {!trashed && isMade && <div className="review-whole">{review.file ? <MadeFile at={at} file={review.file} since={before} title={one.title} who={review.by} onRead={() => seen("")} onHidden={() => onHidden?.("")} /> : <MadePage at={at} onRead={() => seen("")} />}</div>}
+      {!trashed && isMade && <div className="review-whole">{review.file ? <MadeFile at={at} file={review.file} since={before} title={one.title} who={review.by} onRead={() => seen("")} onHidden={() => onHidden?.("")} /> : <MadePage at={at} kind="page" onRead={() => seen("")} />}</div>}
       {files && <div className="review-whole thing"><Files review={review} since={before ?? null} all={files} onRead={seen} onHidden={onHidden} /></div>}
       {!trashed && !isMade && !files && (isNew || hidesMore(one, told)) && (
         <section className="review-whole" aria-label={isNew ? "The whole text" : "All that changed"}>

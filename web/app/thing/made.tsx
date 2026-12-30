@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { FileInfo } from "../../client/shapes.ts";
+import type { FileInfo, ScriptKind } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { coming } from "../on-need.ts";
+import { HtmlFrame } from "../trusted/index.tsx";
 import { Refusal } from "../../client/wire.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { large, nameOf, sentence, whyOf } from "../words.ts";
@@ -11,8 +12,28 @@ import { large, nameOf, sentence, whyOf } from "../words.ts";
 export type Lies = { name: string; version: number; path?: string };
 type Own = { at: Lies; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Says that nobody can see anything of it here. */ onHidden?: (() => void) | undefined };
 
-/** A page that an agent made or somebody put in, or a drawing. It stands in a closed frame: no scripts, no forms, no network and no way out. */
-export function MadePage({ at: { name, version, path }, drawing, by, instead, children, onRead }: Own & { /** The name of a drawing. */ drawing?: string | undefined; /** Who put this file in. */ by?: string | undefined; /** What stands there if the server does not open it in the frame. */ instead?: ReactNode; /** What stands below the page. */ children?: ReactNode }) {
+/** A page that an agent made or somebody put in, or a drawing. A page in HTML has its trust line; a drawing stands in a
+ * closed frame: no scripts, no forms, no network and no way out. */
+export function MadePage(own: Own & { /** The name of a drawing. */ drawing?: string | undefined; /** Who put this file in. */ by?: string | undefined; /** What stands there if the server does not open it in the frame. */ instead?: ReactNode; /** What stands below the page. */ children?: ReactNode; /** A page in HTML, which may run its scripts when trusted. */ kind?: ScriptKind | undefined }) {
+  if (own.kind) {
+    return (
+      <HtmlFrame
+        at={{ name: own.at.name, version: own.at.version, ...(own.at.path !== undefined && { path: own.at.path }) }}
+        kind={own.kind}
+        by={own.by}
+        title={own.drawing ?? (own.by ? "The page" : "The page that an agent made")}
+        onRead={own.onRead}
+        instead={own.instead}
+      >
+        {own.children}
+      </HtmlFrame>
+    );
+  }
+  return <ClosedPage {...own} />;
+}
+
+/** A drawing, or a page in HTML that is not trusted yet: a closed frame, with its words. */
+function ClosedPage({ at: { name, version, path }, drawing, by, instead, children, onRead }: Own & { /** The name of a drawing. */ drawing?: string | undefined; /** Who put this file in. */ by?: string | undefined; /** What stands there if the server does not open it in the frame. */ instead?: ReactNode; /** What stands below the page. */ children?: ReactNode }) {
   const { me } = useSpace();
   const space = useSpace();
   const { before } = useGoing().place;
@@ -129,7 +150,7 @@ export function MadeFile({ at, file: { name, media, size, show, only_bytes = fal
     <>
       <About at={at} name={name} isNamed={title === name} kind={kind} size={size} />
       {by === "page" ? (
-        <MadePage at={at} by={who} onRead={onRead} instead={<SourceOnly {...inside} onRead={onRead} onHidden={onHidden} />}>
+        <MadePage at={at} by={who} kind="page" onRead={onRead} instead={<SourceOnly {...inside} onRead={onRead} onHidden={onHidden} />}>
           {/* What changed can be out of sight in the page. */}
           {since && <Inside {...inside} by="source" />}
         </MadePage>

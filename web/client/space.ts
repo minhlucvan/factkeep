@@ -105,9 +105,10 @@ export class Space {
     return this.#watched(this.#wire.part(address));
   }
 
-  /** Where a closed frame finds a page that an agent made. The address is good for a short time. */
-  async framed(key: string, version: number, path?: string): Promise<string> {
-    return (await this.#watched(this.#wire.act<{ frame: string }>("/api/frame", { key, version, ...(path !== undefined && { path }) }))).frame;
+  /** Where a frame finds a page that an agent made or a view's page in HTML. The address is good for a short time.
+   * `past` says that it is a view of a past day, where scripts stay off unless the viewer trusted them for themselves. */
+  async framed(key: string, version: number, path?: string, past = false): Promise<string> {
+    return (await this.#watched(this.#wire.act<{ frame: string }>("/api/frame", { key, version, ...(path !== undefined && { path }), ...(past && { past: true }) }))).frame;
   }
 
   /** Says that this person has looked at a page as it was at `upto`: it is no news for them any more. What came later stays
