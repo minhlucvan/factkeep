@@ -1280,3 +1280,41 @@ textarea#title::placeholder {
 .untrue b {
   font-weight: 600;
 }
+
+/* Whole parts that are selected, and what can be done with them. */
+#doc [data-taken] {
+  border-radius: 4px;
+  background: var(--sel);
+  box-shadow: 0 0 0 4px var(--sel);
+  scroll-margin: 80px 0 90px;
+}
+#parts {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  max-width: calc(100vw - 20px);
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--bg);
+  box-shadow: 0 6px 22px #0003;
+}
+#parts[data-carries] {
+  border-color: var(--act);
+}
+#parts button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 0.90625rem;
+}
+#parts button:hover {
+  background: var(--hover);
+}
+#parts .main {
+  background: var(--act);
+  color: var(--on);
+  font-weight: 600;
+}

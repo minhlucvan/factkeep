@@ -26,6 +26,8 @@ import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { Adding } from "./adding-here.tsx";
 import { endOf, type Beyond } from "./offers.ts";
+import { showsParts } from "./parts.ts";
+import { Parts } from "./parts.tsx";
 import { partsHere, partView, type Here as PartHere } from "./part-view.ts";
 import { addTab, chooseTab, moveTab, nameTab, nowIn, only, tabsIn, takeTabAway, turnTo } from "./tabs.ts";
 import { filesIn, pasting } from "./pasting.ts";
@@ -171,6 +173,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
     made.registerPlugin(keymap({ "Mod-a": chooseTab }));
     for (const plugin of plugins(first, () => isAll.current)) made.registerPlugin(plugin);
     made.registerPlugin(putting);
+    made.registerPlugin(showsParts);
     const puts = new Puts(made.view, (file, stop) => putter.current!(file, stop), lineBeside, (words) => speak.current(words));
     const takes = (files: Parameters<Puts["take"]>[0], at?: number) => {
       if (putter.current) void puts.take(files, at);
@@ -284,6 +287,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
             <Asking editor={editor} first={first} beyond={all} onMake={onMake} say={say} />
             <Bubble editor={editor} onComment={onComment} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
+            <Parts editor={editor} />
             <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,
           document.body,

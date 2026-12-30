@@ -41,5 +41,13 @@
   { "id": "journal", "name": "Go to the journal", "short": "Journal", "keys": ["g j"], "sign": "pen", "also": "history happened", "where": "everywhere" },
   { "id": "give", "name": "Hand over", "keys": ["mod+Enter"], "where": "everywhere", "from": "work", "careful": true, "call": "task_give" },
   { "id": "graph-find", "name": "Find in the graph", "keys": ["/"], "where": "graph" },
-  { "id": "graph-back", "name": "Back to the whole graph", "keys": ["Escape"], "where": "graph" }
+  { "id": "graph-back", "name": "Back to the whole graph", "keys": ["Escape"], "where": "graph" },
+  { "id": "part", "name": "Select this part, or more of the text", "short": "Select", "keys": ["x"], "sign": "tick", "also": "choose block paragraph", "where": "page parts", "from": "work" },
+  { "id": "part-more", "name": "Take in the next part too", "short": "One more", "keys": ["shift+ArrowDown"], "held": true, "where": "parts", "from": "work" },
+  { "id": "part-less", "name": "Take in the part above, or one less", "short": "One less", "keys": ["shift+ArrowUp"], "held": true, "where": "parts", "from": "work" },
+  { "id": "part-edit", "name": "Write in the selected part", "short": "Edit", "keys": ["e"], "sign": "pen", "where": "parts", "from": "work" },
+  { "id": "part-enter", "name": "Write in the selected part", "short": "Edit", "keys": ["Enter"], "where": "parts", "from": "work" },
+  { "id": "part-move", "name": "Carry the selected parts", "short": "Move", "keys": ["m"], "sign": "move", "also": "order", "where": "parts", "from": "work" },
+  { "id": "part-delete", "name": "Delete the selected parts", "short": "Delete", "keys": ["d", "Backspace", "Delete"], "sign": "trash", "also": "remove", "where": "parts", "from": "work" },
+  { "id": "part-put", "name": "Put the parts here", "short": "Put it here", "keys": ["Enter"], "where": "carry", "from": "work" }
 ]

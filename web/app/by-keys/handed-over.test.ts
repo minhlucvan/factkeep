@@ -20,6 +20,14 @@ test("the page goes along in the version that was seen, and the result waits for
   expect(workOf("Compare the prices", { who, chosen: new Map(), pages: [], isOnlyHere: true })).toEqual({ name: "work", title: "Compare the prices", goal: "Compare the prices", after: [], needs_yes: true });
 });
 
+/// Scenario: keyboard: Work about selected parts
+test("the words of the parts that are selected go along, and never more than the work can hold", () => {
+  const with_ = (about: string) => workOf("Make it shorter", { who, chosen: new Map(), pages: [page], isOnlyHere: false, about });
+  expect(with_("Sow\n\nIn May")).toMatchObject({ title: "Make it shorter", goal: "Make it shorter\n\nIt is about these words of the page:\n\n> Sow\n> \n> In May" });
+  expect(with_("a".repeat(20_000))!.goal.length).toBeLessThan(3_100);
+  expect(with_("")).toMatchObject({ goal: "Make it shorter" });
+});
+
 /// Scenario: keyboard: Only this page
 test("only who wants it narrows the work to the page in front", () => {
   expect(workOf("Shorten it", { who, chosen: new Map(), pages: [page], isOnlyHere: true })).toMatchObject({ scope: "teas/green" });

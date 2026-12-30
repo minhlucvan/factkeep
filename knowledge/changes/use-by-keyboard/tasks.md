@@ -46,8 +46,8 @@ Part 1 is in 0.3. The owner said yes to the page that one can play on 30 Decembe
 
 A step of its own, after the others.
 
-- [ ] 6.1 A choice of whole parts in the editor, with `X`, arrows and `⇧`, the handle, and the bar below it
-- [ ] 6.2 Edit, delete and carry, for several parts too, each as one step of the editor's own history
-- [ ] 6.3 `Z` outside of the text takes back what was last, in the text or not
+- [x] 6.1 A choice of whole parts in the editor, with `X`, arrows and `⇧`, the handle, and the bar below it
+- [x] 6.2 Edit, delete and carry, for several parts too, each as one step of the editor's own history
+- [x] 6.3 `Z` outside of the text takes back what was last, in the text or not
 - [ ] 6.4 Plan in `page-threads`: a thread on several parts, and an answer in the place of the words that it is about
 - [ ] 6.5 Change with AI over such a thread, with "Take it" and "Keep mine"

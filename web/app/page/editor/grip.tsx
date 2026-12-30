@@ -8,6 +8,7 @@ import { isColor, type Color } from "../../../design/tile.tsx";
 import { COLORS } from "../icon.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
+import { chosenParts, take } from "./parts.ts";
 import { LOST } from "./pasting.ts";
 import { isLostIn } from "./schema.ts";
 import { shownIn } from "./tabs.ts";
@@ -110,6 +111,8 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
   }, [opens]);
 
   const dispatch = view.dispatch;
+  /** Whoever has parts selected goes on with them, and everybody else writes. */
+  const goesOn = () => (chosenParts(editor.state) ? document.getElementById("parts")?.focus({ preventScroll: true }) : view.focus());
   const add = () => {
     if (over === undefined) return;
     const part = doc.child(over);
@@ -139,10 +142,16 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
     pressed.current = undefined;
     setTarget(undefined);
     if (!own) return;
-    if (!own.moves) return setMenu({ at: own.from, spot: event.currentTarget.getBoundingClientRect() });
-    carry(own.from, gapAt(rows(), event.clientY, first, last))(editor.state, dispatch);
+    const taken = chosenParts(editor.state);
+    const isTaken = taken !== undefined && own.from >= taken.from && own.from < taken.to;
+    if (!own.moves) {
+      if (!isTaken || event.shiftKey) take(own.from, event.shiftKey)(editor.state, dispatch);
+      return event.shiftKey ? undefined : setMenu({ at: own.from, spot: event.currentTarget.getBoundingClientRect() });
+    }
+    const [from, end] = isTaken ? [taken.from, taken.to] : [own.from, own.from + 1];
+    carry(from, gapAt(rows(), event.clientY, first, last), end)(editor.state, dispatch);
     setOver(undefined);
-    view.focus();
+    goesOn();
   };
   const act = (id: string) => {
     if (!menu) return;
@@ -151,14 +160,14 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
     if (menu.step === "tone") {
       const color = id.replace("tone:", "");
       if (isColor(color)) setTone(menu.at, color)(editor.state, dispatch);
-      return view.focus();
+      return goesOn();
     }
     chooseOnly(menu.at)(editor.state, dispatch);
     const all = { double: duplicate, up: move(-1), down: move(1), remove }[id];
     if (id === "double" && doc.maybeChild(menu.at) && isLostIn(doc.child(menu.at).content)) say(LOST);
     if (all) all(editor.state, dispatch);
     else if (kindOf(editor.state) !== id) turnInto(id as Kind)(editor.state, dispatch);
-    view.focus();
+    goesOn();
   };
   const part = menu && doc.maybeChild(menu.at);
   const canTurn = !!part && !part.isAtom && part.type.name !== "table";
@@ -191,7 +200,7 @@ export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: 
           onChoose={act}
           onClose={() => {
             setMenu(undefined);
-            view.focus();
+            goesOn();
           }}
         />
       )}

@@ -208,6 +208,8 @@ export class Keys {
     const letter = letterOf(event);
     // Whoever needs Shift or Option to write a sign holds it for that. With a letter it is another key.
     if (/^\p{L}$/u.test(letter) ? altKey || (mod && shiftKey) : altKey && !mod) return undefined;
+    // With Shift an arrow takes in more, and without parts of a page that belongs to the browser.
+    if (shiftKey && letter.startsWith("Arrow")) return mod ? undefined : `shift+${letter}`;
     return mod ? `mod+${letter}` : letter;
   }
 

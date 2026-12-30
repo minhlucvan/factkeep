@@ -108,3 +108,11 @@ What is told is only work that was handed over in this window since it was loade
 In a real Chrome, as above, in a table of five teas: a value set by hand in one row, `.` on another one, `Z` that takes it back, a recorded value and "down", played with `Q` `Q` and with a letter, `R` refused as a letter, a stop before "Hand work to the team", a stop where nothing can take the value, and the macro still there after loading anew. The first run found two faults, which are mended: opening an entry beside the table was no step, and `Esc` there was none either.
 
 A page is read before its value is changed, so what somebody else wrote meanwhile is refused as `both`, as with the mouse.
+
+## Selecting parts of a page (6.1 to 6.3)
+
+`app/page/editor/parts.test.ts` was written before its code, but both ran for the first time together, so nobody saw it red.
+
+In a real Chrome, as above: `X` for a part, for all below its heading and for the whole text, arrows with and without Shift, `Esc`, a part carried and put back, one carried and taken back with a single `Z`, two deletions taken back one by one, `Z` for the text from outside of it, also after the line at the top is gone, `H` with the words of the part, the handle, and the handle with Shift. Looked at in light at 1280 and at 375 pixels.
+
+Not tried: copying and cutting selected parts in a browser, dragging several with the mouse, the same in a page that is open beside a table, dark, and Safari's engine. Changing with AI (6.4, 6.5) is not built.

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Agents, Assigned, AtWork, MovedTask, Page, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { useAtNames } from "../at-names.tsx";
+import { front } from "../front.ts";
 import { toPage } from "../heights.ts";
 import { useWhom } from "../page/whom.ts";
 import { AGENTS, AT_WORK, pageOf, taskOf, TODAY } from "../questions.ts";
@@ -23,6 +24,7 @@ export function Hand({ all, version, onClose, onMade }: { all: ReadonlyMap<strin
   const space = useSpace();
   const [words, setWords] = useWords("", "hand work over");
   const [along, setAlong] = useState(all);
+  const [about, setAbout] = useState(front.words);
   const [isOnlyHere, setOnlyHere] = useState(false);
   const [why, setWhy] = useState("");
   const isSending = useRef(false);
@@ -60,7 +62,7 @@ export function Hand({ all, version, onClose, onMade }: { all: ReadonlyMap<strin
 
   const send = async () => {
     const pages = keys.map((key) => ({ key, ...(keys.length === 1 && page && { version: page.version }) }));
-    const work = workOf(words, { who, chosen: names.chosen.current, pages, isOnlyHere });
+    const work = workOf(words, { who, chosen: names.chosen.current, pages, isOnlyHere, about });
     if (!work || isSending.current) return;
     isSending.current = true;
     try {
@@ -123,6 +125,23 @@ export function Hand({ all, version, onClose, onMade }: { all: ReadonlyMap<strin
               title="Leave it out"
               onClick={() => {
                 setAlong(new Map());
+                setAbout("");
+                box.current?.focus();
+              }}
+            >
+              ×
+            </button>
+          </span>
+        )}
+        {about && (
+          <span className="along">
+            <bdi title={about}>“{about.replace(/\s+/g, " ").slice(0, 40).trim()}{about.length > 40 && "…"}”</bdi>
+            <button
+              type="button"
+              aria-label="Leave these words out"
+              title="Leave these words out"
+              onClick={() => {
+                setAbout("");
                 box.current?.focus();
               }}
             >

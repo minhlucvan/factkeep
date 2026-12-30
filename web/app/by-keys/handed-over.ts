@@ -10,17 +10,24 @@ export type Along = {
   pages: readonly { key: string; version?: number }[];
   /** Whether the work may change only this page and what is below it. */
   isOnlyHere: boolean;
+  /** The parts of the page that it is about. */
+  about?: string;
 };
+/** So much of them goes along. The page has the rest. */
+const LONGEST = 3_000;
+const quoted = (about: string): string => `\n\nIt is about these words of the page:\n\n${(about.length > LONGEST ? `${about.slice(0, LONGEST)}…` : about).replace(/^/gm, "> ")}`;
 
 /** What a person says is the work, and it is for the team unless they name somebody. Without words there is none. */
-export function workOf(words: string, { who, chosen, pages, isOnlyHere }: Along): NewTask | undefined {
+export function workOf(words: string, { who, chosen, pages, isOnlyHere, about }: Along): NewTask | undefined {
   const [named] = mentionsIn(words, who, chosen);
   // A name at the edge only says for whom it is. In the middle it is a part of the sentence.
   const said = named ? words.trim().replace(/^@[\p{L}\p{N}_-]+[\s,:]*|\s*@[\p{L}\p{N}_-]+$/gu, "").trim() : words.trim();
   if (!said) return undefined;
   const [page] = pages.length === 1 ? pages : [];
+  const task = taskOfWords(said, { who: named ?? null, page: page?.key ?? null, until: null });
   return {
-    ...taskOfWords(said, { who: named ?? null, page: page?.key ?? null, until: null }),
+    ...task,
+    ...(about && { goal: task.goal + quoted(about) }),
     ...(pages.length > 0 && { inputs: pages.map(({ key, version }) => ({ key, ...(version !== undefined && { version }) })) }),
     ...(page && isOnlyHere && { scope: page.key }),
   };
