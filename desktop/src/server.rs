@@ -107,7 +107,7 @@ impl Server {
                 }
                 _ => Whose::Theirs,
             };
-            let server = Self { port, folder, log, whose };
+            let server = Self { port, folder, log: log.clone(), whose };
             if has_space(data) {
                 return Ok((server, None));
             }
