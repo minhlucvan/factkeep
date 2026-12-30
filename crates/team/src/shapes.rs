@@ -105,8 +105,8 @@ pub use threads::{
 };
 pub use views::{
     ApproveView, AskView, AskViewGuide, SaveView, SavedView, Shown, ShownColumn, ShownNote, ShownRow,
-    ShownSetting, ShownValue, ShownView, SwitchView, TriedView, TryView, ViewGuide, ViewLine, ViewList,
-    ViewWaits,
+    ShownSetting, ShownValue, ShownView, SwitchView, TriedView, TryView, ViewGuide, ViewInNeed, ViewLine,
+    ViewList, ViewWaits,
 };
 
 /// What a key allows. Each role may do what the ones before it may.
