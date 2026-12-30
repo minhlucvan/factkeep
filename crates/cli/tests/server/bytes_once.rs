@@ -52,6 +52,18 @@ impl Office {
         self.server.with(secret, "PUT", BYTES, bytes)
     }
 
+    /// Sends without a word about the size, as `curl` does with what it reads from its input.
+    fn stream(&self, secret: &str, bytes: &[u8]) -> Answer {
+        let mut stream = self.server.connect();
+        let head = format!(
+            "PUT {BYTES} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {secret}\r\n\
+             Transfer-Encoding: chunked\r\n\r\n{:x}\r\n",
+            bytes.len()
+        );
+        stream.write_all(&[head.as_bytes(), bytes, b"\r\n0\r\n\r\n"].concat()).unwrap();
+        Answer::read(stream, false).expect("no answer")
+    }
+
     /// Begins to send, and waits until the server has the first bytes.
     fn begin(&self, secret: &str, size: usize, first: &[u8]) -> TcpStream {
         let mut stream = self.server.connect();
@@ -152,7 +164,7 @@ fn a_file_comes_in_and_waits_for_a_yes() {
     let got = office.server.post(&office.ana, "/v1/store/get", &json!({"keys": ["offers/may"]})).json();
     let record = &got["records"][0];
     assert_eq!(record["fact"]["status"], "proposed");
-    assert_eq!(record["by"]["person"], "agents/writer", "{record}");
+    assert_eq!(record["by"]["agent"], "agents/writer", "{record}");
     assert_eq!(record["fact"]["value"]["_artifact"]["body"]["file"]["name"], "quote.pdf");
     assert_eq!(record["fact"]["rests_on"][0]["version"], 1, "{record}");
     assert_eq!(Browser::new(&office.server, &office.ana).artifact("offers/may")["unseen"], json!([""]));
@@ -223,22 +235,21 @@ fn only_the_named_size_comes_in() {
         assert!(said.contains(&PDF.len().to_string()), "{said}");
         is_not_open(&office.send(&secret, PDF));
     }
-    // Without a word about the size, and one byte too many.
-    let secret = office.open(&office.writer, "offers/may", None, PDF);
-    let mut stream = office.server.connect();
-    let head = format!(
-        "PUT {BYTES} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {secret}\r\n\
-         Transfer-Encoding: chunked\r\n\r\n{:x}\r\n",
-        more.len()
-    );
-    stream.write_all(&[head.as_bytes(), &more, b"\r\n0\r\n\r\n"].concat()).unwrap();
-    assert_eq!(Answer::read(stream, false).unwrap().status, 400);
+    // Without a word about the size, one byte too many and one too few.
+    for bytes in [&more[..], &PDF[1..]] {
+        let secret = office.open(&office.writer, "offers/may", None, PDF);
+        office.stream(&secret, bytes).refused(400, "wrong_size");
+    }
     // The line breaks.
     let secret = office.open(&office.writer, "offers/may", None, PDF);
     drop(office.begin(&secret, PDF.len(), &PDF[..5]));
     office.has_only(&BTreeSet::new());
     is_not_open(&office.send(&secret, PDF));
     assert_eq!(office.version("offers/may"), json!(null));
+    // The right number is enough.
+    let secret = office.open(&office.writer, "offers/may", None, PDF);
+    office.stream(&secret, PDF).is(200);
+    assert_eq!(office.version("offers/may"), 1);
 }
 
 /// Scenario: agent-documents: Other bytes than announced
@@ -306,21 +317,25 @@ fn the_right_of_now_counts() {
 /// Scenario: agent-documents: The task is gone
 #[test]
 fn a_task_that_went_back_takes_no_file() {
-    let office = Office::new();
-    let other = office.folder.key("acme", "agents/other", "work").1;
-    let task = json!({"tasks": [{"name": "may", "title": "May", "goal": "Do it", "scope": "offers"}]});
-    office.server.tool(&office.ana, "assign", &task).unwrap();
-    for somebody_took_it in [false, true] {
+    for who_took_it in ["nobody", "the same", "another"] {
+        let office = Office::new();
+        let other = office.folder.key("acme", "agents/other", "work").1;
+        let task = json!({"tasks": [{"name": "may", "title": "May", "goal": "Do it", "scope": "offers"}]});
+        office.server.tool(&office.ana, "assign", &task).unwrap();
         let claim = office.server.tool_as(&office.writer, Some("run-1"), "claim", &json!({})).unwrap();
         let mut ask = file("offers/may", None, "quote.pdf", PDF.len());
         ask["held"] = claim["held"].clone();
         let secret = secret(&office.push(&office.writer, &ask).unwrap());
         let back = json!({"held": claim["held"], "note": "Not mine"});
         office.server.post(&office.writer, "/v1/team/give_up", &back).is(200);
-        if somebody_took_it {
-            office.server.tool_as(&other, Some("run-9"), "claim", &json!({})).unwrap();
-        }
-        office.refused(&secret, "offers/may", PDF);
+        let took = match who_took_it {
+            "the same" => office.server.tool_as(&office.writer, Some("run-1"), "claim", &json!({})).unwrap(),
+            "another" => office.server.tool_as(&other, Some("run-9"), "claim", &json!({})).unwrap(),
+            _ => json!({"task": {}}),
+        };
+        assert!(!took.is_null(), "{who_took_it} got no task");
+        let said = office.refused(&secret, "offers/may", PDF);
+        assert!(said.contains("\"lost\""), "{who_took_it}: {said}");
     }
 }
 
@@ -337,9 +352,20 @@ fn a_file_is_part_of_a_task() {
     ask["done"] = json!(true);
     assert!(office.push(&office.writer, &ask).unwrap_err().to_string().contains("`done`"));
     ask["done"] = json!(false);
-    office.send(&secret(&office.push(&office.writer, &ask).unwrap()), PDF).is(200);
-    assert_eq!(office.version("offers/may"), 1);
-    let more = json!({"held": claim["held"], "done": true, "note": "Here it is"});
+    // Two addresses of one task, and each file changes the number of its claim.
+    let mut second = file("offers/june", None, "quote.pdf", PDF.len());
+    second["held"] = claim["held"].clone();
+    let both = [&ask, &second].map(|ask| secret(&office.push(&office.writer, ask).unwrap()));
+    // Outside the task there is no address.
+    let mut outside = file("notes/may", None, "quote.pdf", PDF.len());
+    outside["held"] = claim["held"].clone();
+    assert_eq!(office.push(&office.writer, &outside).unwrap_err()["code"], "outside_scope");
+    office.send(&both[0], PDF).is(200);
+    let last = office.send(&both[1], PDF).is(200).json();
+    assert_eq!((office.version("offers/may"), office.version("offers/june")), (json!(1), json!(1)));
+    let mut held = claim["held"].clone();
+    held["claim"] = last["claim"].clone();
+    let more = json!({"held": held, "done": true, "note": "Here it is"});
     office.push(&office.writer, &more).unwrap();
 }
 
@@ -405,7 +431,9 @@ fn the_secret_opens_nothing_else_and_is_nowhere() {
     let hash = factkeep_team::files::Hash::of(secret.as_bytes()).to_string();
     let to = office.folder.path.parent().unwrap().join("copy");
     said(&["server", "backup", office.folder.text(), to.to_str().unwrap()]);
-    office.send(&format!("{}0", &secret[..secret.len() - 1]), PDF);
+    // Almost the secret, with another last digit.
+    let last = if secret.ends_with('0') { '1' } else { '0' };
+    is_not_open(&office.send(&format!("{}{last}", &secret[..secret.len() - 1]), PDF));
     let is_clean = |bytes: &[u8]| !contains(bytes, &secret[3..]) && !contains(bytes, &hash);
     for (path, bytes) in everything(&office.folder.path).into_iter().chain(everything(&to)) {
         assert!(is_clean(&bytes), "{}", path.display());
@@ -529,7 +557,8 @@ fn asking_again_ends_only_the_own_older_address() {
     let ask = file("offers/may", None, "quote.pdf", PDF.len());
     let as_run =
         |run: Option<&str>| secret(&office.server.tool_as(&office.writer, run, "push", &ask).unwrap());
-    let (other, nameless) = (as_run(Some("run-2")), as_run(None));
+    // Two that say no name can be two programs.
+    let (other, nameless, nameless_too) = (as_run(Some("run-2")), as_run(None), as_run(None));
     let of_ana = office.open(&office.ana, "offers/may", None, PDF);
     let (older, newer) = (as_run(Some("run-1")), as_run(Some("run-1")));
     is_not_open(&office.send(&older, PDF));
@@ -539,7 +568,7 @@ fn asking_again_ends_only_the_own_older_address() {
     stream.write_all(&PDF[5..]).unwrap();
     Answer::read(stream, false).unwrap().is(200);
     // All others are still open, and hear that a page stands there now.
-    for secret in [other, nameless, of_ana, newest] {
+    for secret in [other, nameless, nameless_too, of_ana, newest] {
         office.send(&secret, PDF).refused(409, "conflict");
     }
     assert_eq!(office.version("offers/may"), 1);

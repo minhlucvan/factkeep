@@ -37,15 +37,16 @@ Only MCP asks it, for a new document without a task. The command line and HTTP d
 
 Over MCP, `push` takes one document with `file`, its name and size, in place of the text. It writes nothing and gives the path `/v1/bytes`, a secret and the time when it ends. The agent sends the file there from its shell. Over HTTP nothing is new: whoever has a key uses `PUT /v1/files/{sha}` and `push`.
 
-**What it holds,** only in the memory of the server, by the SHA-256 of the secret: the key by its id, the space, the name and the running copy, the document with the version seen or that nothing stood there, the name of the file, its exact size, the title, the sources with their versions, the claim if there is one, and when it was made. Never `done`. So no backup and no past view can hold it, and a restart ends all of them.
+**What it holds,** only in the memory of the server, by the SHA-256 of the secret: the key by its id, the space, the name and the running copy, the document with the version seen or that nothing stood there, the name of the file, its exact size, the title, the sources with their versions, the claim if there is one, and when it ends. Never `done`. So no backup and no past view can hold it, and a restart ends all of them.
 
 **What happens when bytes come:**
 
 1. It is taken out under one lock, so one of two wins. It is used up from here, also if the line breaks.
 2. The key is asked for again, with its role of now and whether the agent is out. The same once more after the last byte.
 3. The bytes go into the folder for unfinished files. It ends at the first byte too many, after 20 seconds without a byte, and when the ten minutes are over.
-4. The whole push is tried while the file has no name yet. If it is refused, the unfinished file goes.
-5. The file gets its name, and the same `push_told` as at every other door writes it. A small text becomes a page, as with `artifact put`.
+4. A claim is followed to its number of now, because each push of its holder counts it up. Whoever gave it back and claimed it again holds a new one, and the file is refused.
+5. The whole push is tried while the file has no name yet. If it is refused, the unfinished file goes.
+6. The file gets its name, and the same push as at every other door writes it. The look for keys was in step 5, at the same bytes. A small text becomes a page, as with `artifact put`, and then no file is kept.
 
 **What it says and does not say:**
 
@@ -63,8 +64,9 @@ Over MCP, `push` takes one document with `file`, its name and size, in place of 
 
 **What stays open, and is accepted:**
 
-- **A file without a version.** If somebody changes the page between 4 and 5, the push is refused and the file keeps its name in the folder. `PUT /v1/files` leaves the same after each refused push today. It is not removed, because another push may name the same bytes just then, and a backup counts on it that no named file goes. No document names it. Whoever has a key of this space and knows the SHA-256 of all its bytes can get it with `GET /v1/files/{sha}`, as every other file of the space. Nobody else can.
+- **A file without a version.** If somebody changes the page between 5 and 6, the push is refused and the file keeps its name in the folder. `PUT /v1/files` leaves the same after each refused push today. It is not removed, because another push may name the same bytes just then, and a backup counts on it that no named file goes. No document names it. Whoever has a key of this space and knows the SHA-256 of all its bytes can get it with `GET /v1/files/{sha}`, as every other file of the space. Nobody else can.
 - **The secret stands in the answer of MCP,** so also in what the agent's own program keeps of its conversation. It works once and for ten minutes.
+- **One person can take all places.** Four of the largest files that come slowly keep everybody else from sending for up to ten minutes. No address is lost by that. A share for each person was not in this design.
 - **An agent behind our wall cannot use it.** It reaches only its proxy, and that passes on only the model and `/mcp`. All else gets 403. This was read in the code and not tried. No wall was opened for it.
 
 ## Office files in a folder that is kept in step

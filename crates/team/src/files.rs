@@ -97,6 +97,37 @@ impl Coming {
         self.hasher.update(bytes);
         self.file.write_all(bytes).map_err(FilesError::Writing)
     }
+
+    /// Ends it after the last piece, without giving it a name.
+    pub fn end(self) -> Unnamed {
+        let Self { file, hasher, size, .. } = self;
+        Unnamed { file, kept: Kept { sha256: Hash(hasher.finalize().into()), size } }
+    }
+}
+
+/// A file whose last byte is here. It has no name yet, so nobody can ask for it, and dropping it leaves nothing behind.
+#[derive(Debug)]
+pub struct Unnamed {
+    file: tempfile::NamedTempFile,
+    kept: Kept,
+}
+
+impl Unnamed {
+    /// Its hash and its size.
+    pub fn kept(&self) -> Kept {
+        self.kept
+    }
+
+    /// All of it, to look into it.
+    pub(crate) fn whole(&self) -> Result<Vec<u8>, String> {
+        if self.kept.size > DOCUMENT {
+            return Err(format!("it has {} bytes, and at most {DOCUMENT} are read", self.kept.size));
+        }
+        let mut bytes = Vec::new();
+        let mut file = self.file.reopen().map_err(|error| error.to_string())?;
+        file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+        Ok(bytes)
+    }
 }
 
 /// Where bytes wait until they are whole. No hash has this name, so nobody can ask for one of them.
@@ -212,8 +243,13 @@ impl Files {
 
     /// Stores a file whose last piece is there, as [`Files::put`] does. It says whether the file is new.
     pub fn finish(&self, coming: Coming, expected: Option<&Hash>) -> Result<bool, FilesError> {
-        let Coming { file, hasher, size, .. } = coming;
-        self.keep(file, Kept { sha256: Hash(hasher.finalize().into()), size }, expected)
+        let Unnamed { file, kept } = coming.end();
+        self.keep(file, kept, expected)
+    }
+
+    /// Gives a file its name, so that documents can name it.
+    pub fn name(&self, unnamed: Unnamed) -> Result<bool, FilesError> {
+        self.keep(unnamed.file, unnamed.kept, None)
     }
 
     fn keep(

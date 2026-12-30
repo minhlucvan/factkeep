@@ -68,7 +68,7 @@ use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
 use crate::trust::Trust;
-use crate::{Server, join, mcp, page, routes, space};
+use crate::{Server, bytes, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
 pub(crate) const UNCHANGED: u16 = 304;
@@ -390,6 +390,20 @@ pub(crate) const ROUTES: &[Route] = &[
             "file_put",
             "Keeps a file, if its bytes have this SHA-256.",
             || put(routes::file_put),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        takes: Holds::Bytes,
+        gives: json::<bytes::Came>(),
+        refuses: bytes::REFUSES,
+        ..Route::new(
+            "PUT",
+            bytes::PATH,
+            "bytes_put",
+            "Takes the bytes of one file once. The tool `push` of `/mcp` gives the secret for `Authorization: Bearer`, and \
+             no other key opens this.",
+            || put(bytes::take_in),
         )
     },
     Route {

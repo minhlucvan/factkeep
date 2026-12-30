@@ -97,6 +97,10 @@
           "documents": {
             "items": {
               "properties": {
+                "file": {
+                  "description": "{\"name\", \"size\"} from your disk: the answer says how to send it",
+                  "type": "object"
+                },
                 "html": {
                   "type": "string"
                 },
@@ -142,7 +146,7 @@
             "type": "array"
           },
           "facts": {
-            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Else as in `write`",
+            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Else as in `write`",
             "items": {
               "properties": {
                 "key": {
@@ -173,18 +177,17 @@
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: key (sales/tips/ask), title, when, do, why, ends_if",
+            "description": "Tips: key (sales/tips/ask), title, when, do, why, ends_if",
             "items": {
               "type": "object"
             },
             "type": "array"
           },
           "note": {
-            "description": "What you did, what is left",
             "type": "string"
           },
           "stays": {
-            "description": "Wanted keys that need no change, with why",
+            "description": "Wanted keys without change, with why",
             "type": "object"
           },
           "suggest": {
@@ -192,7 +195,6 @@
             "type": "object"
           },
           "used": {
-            "description": "Tips you used",
             "items": {
               "type": "string"
             },

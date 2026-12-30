@@ -229,14 +229,18 @@ pub(crate) async fn enter(State(server): State<Arc<Server>>, request: Request, n
 #[derive(Clone)]
 pub(crate) struct LogName(pub String);
 
+/// What stands behind `Authorization: Bearer`.
+pub(crate) fn secret_in(headers: &HeaderMap) -> Option<String> {
+    let (scheme, secret) = headers.get(AUTHORIZATION)?.to_str().ok()?.split_once(' ')?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
+}
+
 /// The key in the header, if one was sent.
 async fn in_header(server: &Arc<Server>, headers: &HeaderMap) -> Result<Option<KeyLine>, Refused> {
-    let Some(given) = headers.get(AUTHORIZATION) else { return Ok(None) };
-    let secret = given.to_str().ok().and_then(|text| {
-        let (scheme, secret) = text.split_once(' ')?;
-        scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
-    });
-    let secret = secret.ok_or_else(Refused::no_key)?;
+    if !headers.contains_key(AUTHORIZATION) {
+        return Ok(None);
+    }
+    let secret = secret_in(headers).ok_or_else(Refused::no_key)?;
     let line = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await?;
     line.map(Some).ok_or_else(Refused::no_key)
 }
@@ -329,9 +333,30 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
         model: said(MODEL)?,
     };
+    let agent = (request.uri.path() != WHO_IT_IS).then(|| line.name.clone());
+    opened(server, line, who, named, signed_in, agent).await
+}
+
+/// Whoever asked for something that is done only now, such as a file that comes in. What counts is what the key may do now,
+/// so all of it is looked up again.
+pub(crate) async fn again(server: &Arc<Server>, key: &str, who: &Who) -> Result<Caller, Refused> {
+    let line = server.still_good(key.to_owned()).await?.ok_or_else(Refused::no_key)?;
+    let who = Who { name: line.name.clone(), role: line.role, ..who.clone() };
+    let agent = Some(line.name.clone());
+    opened(server, line, who, true, false, agent).await
+}
+
+/// Takes a turn and opens the space. An agent that is named here must not be out.
+async fn opened(
+    server: &Arc<Server>,
+    line: KeyLine,
+    who: Who,
+    named: bool,
+    in_browser: bool,
+    agent: Option<Key>,
+) -> Result<Caller, Refused> {
     let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
-    let agent = (request.uri.path() != WHO_IT_IS).then(|| line.name.clone());
     let open = move |server: &Server| {
         let workspace = server.workspace(&name)?;
         if let Some(agent) = agent {
@@ -340,7 +365,7 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         Ok(workspace)
     };
     let workspace = server.blocking(open).await?;
-    Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn, is_searching: false })
+    Ok(Caller { key: line, who, named, in_browser, workspace, turn, is_searching: false })
 }
 
 /// A browser sends a cookie for whatever page asks, so a page must show that it is ours.

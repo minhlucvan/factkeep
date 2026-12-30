@@ -634,7 +634,7 @@ impl<S: Store> Team<S> {
     }
 }
 
-fn is_mine(claim: &Claim, who: &Who) -> bool {
+pub(crate) fn is_mine(claim: &Claim, who: &Who) -> bool {
     claim.by == who.name.as_str() && claim.instance == who.instance
 }
 

@@ -259,9 +259,36 @@ Red with `cargo test -p factkeep-team --test editing`, each over the memory and 
 
 Green: `editing` passes with 46 tests, and its three new ones pass on a vault too. All other tests of `factkeep-app` and `factkeep-team` passed, and 79 of the server for documents, MCP, the manual, small edits, scopes and the list of allowed commands. `cargo clippy` for `factkeep-app`, `factkeep-team` and `factkeep`, `cargo fmt --check`, `cargo xtask check` and `openspec validate` are clean. The words of the yes in `web/app/thing/rules.ts` and their test did not run here.
 
-## 2.3 The address for bytes, before the code
+## 2.3 The address for bytes
 
-18 tests stand in `crates/cli/tests/server/bytes_once.rs`. **They were never compiled and never run.** That an address ends after ten minutes, also in the middle of a file, is not among them: the server that these tests start has the clock of the computer. That test comes with the code, where a clock can be given.
+On 30 December 2026, over `release/0.3.0` at `0b7e284f`.
+
+**Red, before the code:** `cargo test -p factkeep --test server bytes_once::` gave 17 failed and 1 passed. `push` did not know `file`. The one that passed only asks for refusals, so without the code it proves nothing:
+
+```
+assertion `left == right` failed
+  left: (0, 40)
+ right: (32, 8)
+test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered out
+```
+
+**Green:** the 18 in `crates/cli/tests/server/bytes_once.rs`, and 6 beside the code in `crates/server/src/bytes.rs`, where a clock can be given: it ends after ten minutes, also in the middle of a file.
+
+**Changed in the tests since the red run,** each for a reason:
+
+- The author of an agent stands in `by.agent`. The test looked for `by.person`.
+- The claim of a task has another number after each push. The test sent the old one, and the answer to an upload now says the new one.
+- An almost right secret was made with a 0 as its last digit. One secret in 16 ends with 0, so the test failed now and then. Found by running all of them 48 times, eight at once.
+
+**Found by the tests:** two addresses of one task did not work, because the first file changed the number of the claim. And the list of the tools called `file` required.
+
+**Broken on purpose,** 9 places: two at once may use it, the key is not asked again after the last byte, the push is not tried first, a claim counts after it was given back, sources without a version, a refusal that quotes, too few bytes, copies without a name, and no look for keys. Seven were noticed at once. **Too few bytes** without a stated length and **two copies without a name** were not. Both have a test now, and it noticed them.
+
+**All together:** `cargo test --workspace --no-fail-fast` passed 4,600 tests, 2 failed, 1,032 did not run. Both failures say that `docs/openapi.json` lacks `/v1/bytes` and `Came`. That file is written when this is joined. With it written for a moment, `factkeep-server --lib` passed 153 and `factkeep --test server` passed 812, none failed. That run also found that the test of an agent that is out must know `/v1/bytes` as an address that takes no key. After the big run only the words for a full disk, one test for them and that line changed. `cargo clippy --workspace --all-targets -- -D warnings`, `cargo xtask check` and `openspec validate --all --strict` found nothing.
+
+**With the real `curl`,** by hand: the command from the answer sent a file of 90 MB from a path with a space and a `$` in 9 seconds, in a build without optimisation, and the same bytes came back. With one byte more than announced it got `wrong_size`.
+
+**Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run. Nobody else has tried to misuse it yet.
 
 ## Everything, together with release/0.3.0
 

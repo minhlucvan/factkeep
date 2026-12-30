@@ -3,6 +3,7 @@
 //! [`shapes`] holds what every way in shares: the server, the MCP tools, the command line and the web app.
 //! [`Team`] does the work, and checks what each [`shapes::Who`] may do.
 
+mod arriving;
 mod artifact;
 mod asking;
 mod briefing;
@@ -46,6 +47,7 @@ mod under;
 pub mod workspace;
 mod writing;
 
+pub use arriving::{NotTaken, announced};
 pub use error::{Error, Moved, Report};
 pub use factkeep_core::{
     MOST_PER_DAY, Power, Someone, Used, answer_problem, day_of, host_problem, is_asked_for, may_reach,

@@ -9,7 +9,7 @@
 - [x] 2.0 A push that is refused because somebody was faster says what differs. File: `crates/team`. Test: `cargo test -p factkeep-team --test editing`
 - [x] 2.1 HTTP and the command line. Test: `cargo test -p factkeep --test server documents::`
 - [x] 2.2 MCP, below the limit of 10,000 characters, with the guide. Test: `cargo test -p factkeep --test server tools::`
-- [ ] 2.3 The address for bytes. Test: `cargo test -p factkeep --test server bytes_once::`. **Stop:** somebody else tries to misuse it
+- [x] 2.3 The address for bytes. Test: `cargo test -p factkeep --test server bytes_once::` and `cargo test -p factkeep-server --lib bytes::`. **Stop:** somebody else tries to misuse it
 - [ ] 2.4 Putting a file in with the browser
 - [ ] 3.1 Ten jobs, done by the same agent with our calls and with Claude artifacts: a report, five edits, a page of three files, a workbook, a conflict. Count right results, calls and tokens. The owner allows the cost first
 - [ ] 3.2 Everything. Test: `cargo xtask verify`

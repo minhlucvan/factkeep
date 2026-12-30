@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
+use std::time::Instant;
 
 use factkeep_app::{Decision, Place, Source, UnderMandate, is_office};
 use factkeep_contract::{
@@ -11,6 +12,7 @@ use factkeep_contract::{
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_review::OnlyPeople;
+use factkeep_team::announced;
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow, Followable, GiveUp,
     Given, Held, Inbox, Line, LockedPage, Made, NameResult, NewTask, NewWords, PageSteps, PlaybookLine,
@@ -25,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::Server;
+use crate::bytes::{self, Addresses, Asked};
 use crate::caller::Caller;
 use crate::files::{Part, parts};
 use crate::keys::random;
@@ -263,18 +266,18 @@ struct PushInput {
     #[serde(default)]
     #[schemars(with = "Vec<Map<String, Value>>")]
     edits: Vec<EditedPage>,
-    /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
+    /// What you found, such as {"key": "sales/may", "value": 443, "kind": "derived", "rests_on":
     /// ["shops/may"]}. Else as in `write`
     #[serde(default)]
     #[schemars(with = "Vec<FactInput>")]
     facts: Vec<Value>,
-    /// Tips you used
+    // `claim` says it beside the tips.
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: key (sales/tips/ask), title, when, do, why, ends_if
+    /// Tips: key (sales/tips/ask), title, when, do, why, ends_if
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
-    /// Wanted keys that need no change, with why
+    /// Wanted keys without change, with why
     #[serde(default)]
     stays: BTreeMap<Key, String>,
     #[serde(default)]
@@ -291,7 +294,6 @@ struct PushInput {
     #[serde(default)]
     #[schemars(skip)]
     tried: Option<Key>,
-    /// What you did, what is left
     // `claim` asks for it, and without a task there is nowhere to keep it.
     #[serde(default)]
     note: String,
@@ -319,8 +321,19 @@ struct Document {
     markdown: Option<String>,
     html: Option<String>,
     json: Option<Value>,
+    /// {"name", "size"} from your disk: the answer says how to send it
+    #[schemars(with = "Option<Map<String, Value>>")]
+    file: Option<FileOnItsWay>,
     /// Keys, or key@3
     rests_on: Option<Vec<String>>,
+}
+
+/// A file of which the bytes come later, to the address that the answer gives.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileOnItsWay {
+    name: String,
+    size: u64,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -502,6 +515,7 @@ pub(crate) async fn call(
     }
     let (name, claims) = (name.to_owned(), name == "claim");
     let now = (server.clock())();
+    let (addresses, most_file) = (Arc::clone(&server.addresses), server.most_file);
     let done = move |caller: &Caller| {
         let (space, who) = (&*caller.workspace, &caller.who);
         Ok(match name.as_str() {
@@ -531,6 +545,9 @@ pub(crate) async fn call(
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;
+                if given.documents.iter().any(|one| one.file.is_some()) {
+                    return Ok(announce(caller, given, &addresses, most_file, now)?.to_string());
+                }
                 if given.held.is_null() {
                     return Ok(hand_in(caller, given)?.to_string());
                 }
@@ -640,6 +657,21 @@ pub(crate) async fn call(
 /// Takes documents that belong to no task. It allows what `factkeep artifact put` allows with the same login, and whoever
 /// holds a task has to name it, or its work would be lost for the task.
 fn hand_in(caller: &Caller, given: PushInput) -> Result<Value, Refused> {
+    without_a_task(caller, &given)?;
+    let has_note = !given.note.trim().is_empty();
+    let push = push(given, None, Writes::Proposals)?;
+    few_parts(&push)?;
+    let pushed = block_on(caller.workspace.team.push_told(&caller.who, &push))?;
+    let mut shown = json!({"written": pushed.written});
+    tell_of_documents(&mut shown, &pushed);
+    if has_note {
+        shown["note"] = json!("your `note` was not kept, because it belongs to a task");
+    }
+    Ok(shown)
+}
+
+/// Refuses a push without a claim if the caller holds a task, or if something in it needs one.
+fn without_a_task(caller: &Caller, given: &PushInput) -> Result<(), Refused> {
     let (team, who) = (&caller.workspace.team, &caller.who);
     let nothing = "Nothing was written";
     if let Some(task) = block_on(team.has_to_name(who))?.first() {
@@ -654,17 +686,7 @@ fn hand_in(caller: &Caller, given: PushInput) -> Result<Value, Refused> {
              claim still stands"
         )));
     }
-    let of_a_task = [
-        ("done", given.done),
-        ("used", !given.used.is_empty()),
-        ("learned", !given.learned.is_empty()),
-        ("facts", !given.facts.is_empty()),
-        ("stays", !given.stays.is_empty()),
-        ("words", given.words.is_some()),
-        ("suggest", given.suggest.is_some()),
-        ("tried", given.tried.is_some()),
-    ];
-    if let Some((name, _)) = of_a_task.into_iter().find(|(_, is_there)| *is_there) {
+    if let Some(name) = given.of_a_task() {
         let instead = if name == "facts" { ". Without a task, use `write` for facts" } else { "" };
         return Err(Refused::invalid(format!(
             "`{name}` belongs to a task, so it needs the `held` that `claim` gave{instead}. {nothing}"
@@ -677,16 +699,88 @@ fn hand_in(caller: &Caller, given: PushInput) -> Result<Value, Refused> {
             silent.key
         )));
     }
-    let has_note = !given.note.trim().is_empty();
-    let push = push(given, None, Writes::Proposals)?;
-    few_parts(&push)?;
-    let pushed = block_on(team.push_told(who, &push))?;
-    let mut shown = json!({"written": pushed.written});
-    tell_of_documents(&mut shown, &pushed);
-    if has_note {
-        shown["note"] = json!("your `note` was not kept, because it belongs to a task");
+    Ok(())
+}
+
+impl PushInput {
+    /// The first of its fields that is there and belongs to a task.
+    fn of_a_task(&self) -> Option<&'static str> {
+        let all = [
+            ("done", self.done),
+            ("used", !self.used.is_empty()),
+            ("learned", !self.learned.is_empty()),
+            ("facts", !self.facts.is_empty()),
+            ("stays", !self.stays.is_empty()),
+            ("words", self.words.is_some()),
+            ("suggest", self.suggest.is_some()),
+            ("tried", self.tried.is_some()),
+        ];
+        all.into_iter().find(|(_, is_there)| *is_there).map(|(name, _)| name)
     }
-    Ok(shown)
+}
+
+/// Gives an address for the bytes of one file, and writes nothing. All that needs no bytes is checked now, where the
+/// reason can be told in full: whoever sends the bytes hears less.
+fn announce(
+    caller: &Caller,
+    given: PushInput,
+    addresses: &Addresses,
+    most_file: u64,
+    now: Timestamp,
+) -> Result<Value, Refused> {
+    let alone = |other: &str| {
+        Refused::invalid(format!(
+            "a file is sent alone: leave out {other}, and push that when the file is there. Nothing was written"
+        ))
+    };
+    if given.documents.len() != 1 {
+        return Err(alone("the other documents"));
+    }
+    if let Some(other) = given.of_a_task() {
+        return Err(alone(&format!("`{other}`")));
+    }
+    if !given.edits.is_empty() {
+        return Err(alone("`edits`"));
+    }
+    if !given.note.trim().is_empty() {
+        return Err(alone("`note`"));
+    }
+    let Some(FileOnItsWay { name, size }) = given.documents.iter().find_map(|one| one.file.as_ref()) else {
+        return Err(alone("the other documents"));
+    };
+    let (name, size) = (name.clone(), *size);
+    if !(1..=most_file).contains(&size) {
+        return Err(Refused::invalid(format!(
+            "`file.size` is {size}, and it must be the number of bytes of the file, from 1 to {most_file}. Nothing was \
+             written"
+        )));
+    }
+    let (held, who) = if given.held.is_null() {
+        without_a_task(caller, &given)?;
+        (None, caller.who.clone())
+    } else {
+        let (held, who) = open_held(caller, given.held.clone())?;
+        (Some(held), who)
+    };
+    // The name that came with a claim is as good as one in the header.
+    let named = caller.named || held.is_some();
+    let push = block_on(caller.workspace.team.announce(&who, &push(given, held, Writes::Proposals)?))?;
+    let secret = addresses.open(Asked::new(&caller.key, who, named, push, size)?, Instant::now())?;
+    let lives = i64::try_from(bytes::LIVES.as_millis()).unwrap_or_default();
+    let path = bytes::PATH;
+    Ok(json!({
+        "send": {
+            "path": path,
+            "header": format!("Authorization: Bearer {secret}"),
+            "file": name,
+            "size": size,
+            "ends": Timestamp::from_millis(now.as_millis() + lives).ok(),
+            "command": format!("curl -T FILE -H @- SERVER{path}"),
+        },
+        "note": "nothing is written yet. Send the file from your shell: in `command`, FILE is its path in quotes and SERVER the \
+                 address of this server, and `header` goes to its input, not into the command. It works once, and only \
+                 for these bytes. Keep `header` to yourself",
+    }))
 }
 
 /// What the answer to a push says of its documents, beside their versions.
@@ -1385,13 +1479,17 @@ fn tip(mut given: Map<String, Value>) -> Result<Made, Refused> {
     Ok(Made { key, saw, artifact: json!({"_tip": given}) })
 }
 
-fn made(Document { key, saw, title, markdown, html, json, .. }: Document) -> Result<Made, Refused> {
-    let body = match (markdown, html, json) {
-        (Some(text), None, None) => json!({"markdown": text}),
-        (None, Some(text), None) => json!({"html": text}),
-        (None, None, Some(data)) => json!({"json": data}),
+fn made(Document { key, saw, title, markdown, html, json, file, .. }: Document) -> Result<Made, Refused> {
+    let body = match (markdown, html, json, file) {
+        (Some(text), None, None, None) => json!({"markdown": text}),
+        (None, Some(text), None, None) => json!({"html": text}),
+        (None, None, Some(data), None) => json!({"json": data}),
+        (None, None, None, Some(file)) => {
+            let artifact = announced(&title, &file.name).map_err(Refused::invalid)?;
+            return Ok(Made { key, saw, artifact });
+        }
         _ => {
-            let help = format!("give `{key}` its content once, as `markdown`, `html` or `json`");
+            let help = format!("give `{key}` its content once, as `markdown`, `html`, `json` or `file`");
             return Err(Refused::invalid(help));
         }
     };
