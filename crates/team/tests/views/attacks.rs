@@ -80,6 +80,10 @@ how = "count"
 [[show]]
 look = "number"
 value = "{count}"
+
+[[show]]
+look = "table"
+rows = "all"
 "#;
 
 /// Ben, who may say yes. Everything that is closed is closed for Ben alone.
@@ -136,7 +140,7 @@ fn rare(space: &Space, price: &str) {
 
 /// Stores a view as Ana and gives its version.
 fn stored(space: &Space, view: &str, file: &str) -> Version {
-    let saw = space.get(view).map(|record| record.version);
+    let saw = space.get(view).filter(|now| now.key == key(view)).map(|record| record.version);
     let save = SaveView { view: key(view), saw, file: file.into(), words: None, held: None };
     block_on(space.team.save_view(&ana(), &save)).unwrap().version
 }
