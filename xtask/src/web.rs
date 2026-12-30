@@ -83,6 +83,9 @@ const KEEPING: &[&str] = &[
     "serviceWorker",
 ];
 const ASKING: &[&str] = &["fetch", "XMLHttpRequest", "EventSource", "WebSocket", "sendBeacon"];
+/// Here one method may have the name `fetch`. PDF.js calls it to get a part that a file needs, and the method asks the app
+/// for it through the closed channel. A call still fails, also in here. The owner allowed exactly this on 30 December 2026.
+const HANDS_PARTS: &str = "web/app/pdf/inside.ts";
 const CLASSES: &[&str] = &["getElementsByClassName", "classList", ". className"];
 
 /// One file below `web/`.
@@ -309,6 +312,10 @@ fn wrong_words(source: &Source) -> Vec<Finding> {
             "asks the server",
             "ask through `client`; only web/client/wire.ts speaks to the server",
         );
+    }
+    if source.at == HANDS_PARTS {
+        // Only a method can have both words on one line. A call after `async` would stand on the next one.
+        found.retain(|(at, _, _)| !(text[*at..].starts_with("fetch(") && text[..*at].ends_with(" async ")));
     }
     for word in ["querySelectorAll", "querySelector", "closest", "matches"] {
         let always = word.starts_with("query");
@@ -970,6 +977,35 @@ mod tests {
             passes(words, "web/client/wire.ts", &format!("{word}(a)"));
             passes(words, "web/client/wire.test.ts", &format!("{word}(a)"));
             assert_eq!(found(words, &[("web/app/client/wire.ts", &format!("{word}(a)"))]).len(), 1);
+        }
+    }
+
+    #[test]
+    fn one_method_may_have_the_name_that_the_pdf_reader_asks_for() {
+        let method = "class Parts {\n  async fetch({ kind }: { kind: string }): Promise<Uint8Array> {}\n}";
+        passes(words, "web/app/pdf/inside.ts", method);
+        // It asks nobody. A call would, and a line that ends with `async` begins none of these.
+        for call in [
+            "fetch(a)",
+            "await fetch(a)",
+            "new Parts().fetch(a)",
+            "this.fetch(a)",
+            "async\nfetch(a)",
+            "fetch(a) {",
+        ] {
+            let found = found(words, &[("web/app/pdf/inside.ts", call)]);
+            assert!(found.len() == 1 && found[0].contains("`fetch` asks the server"), "{call}: {found:?}");
+        }
+        fails(words, "web/app/pdf/inside.ts", 1, "  async fetch(a = fetch(b)) {}", "`fetch` asks the server");
+        fails(words, "web/app/pdf/inside.ts", 1, "const a = { b: fetch };", "`fetch` asks the server");
+        fails(words, "web/app/pdf/inside.ts", 1, "new WebSocket(a)", "`WebSocket` asks the server");
+        for other in [
+            "web/app/pdf/index.tsx",
+            "web/app/pdf/inside.tsx",
+            "web/app/files/inside.ts",
+            "web/app/pdf/inside/index.ts",
+        ] {
+            fails(words, other, 2, method, "`fetch` asks the server");
         }
     }
 
