@@ -184,7 +184,7 @@ fn a_space_is_handed_in_and_decided_in_today() {
         std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(ended["ended"]["how"], "yes", "the yes was stored");
-    let page = tab.get("/v1/store/get?keys=types/order&at=latest");
+    let page = tab.post("/v1/store/get", &json!({"keys": ["types/order"], "at": "latest"}));
     assert!(page.to_string().contains("Order"), "{page}");
     tab.ends_clean();
     space_commands_end_to_end();
