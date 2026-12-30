@@ -48,6 +48,7 @@ over_both! {
     an_ordinary_yes_is_refused
     the_job_is_dropped
     an_agent_throws_the_plan_away
+    a_yes_to_the_plan_is_none_to_the_trash
     the_plan_is_thrown_away
     a_plan_without_a_yes_is_thrown_away
 }
@@ -818,12 +819,8 @@ fn an_agent_throws_the_plan_away<S: Store>(world: World<S>) {
     let there = plan_page(&world, &page);
     assert_eq!((there.trashed, there.asks), (false, Some(Asks::Trash)), "it stays until Ana says yes");
     assert_eq!(asks_about(&world, &page), [(Wants::Page, Some(Asks::Trash))], "and she is asked, once");
-    // A yes to the plan is no yes to the trash.
     let asked = job(&world, &shown.task);
     assert!(!asked.plan.as_ref().unwrap().may_start && !part(&world).may_start);
-    let same = start(&world, &ana(), &yes_to(&asked));
-    assert!(matches!(same, Err(Error::Invalid(_))), "{same:?}");
-    assert!(!plan_page(&world, &page).trashed);
     let first = world.claim(&agent("writer")).unwrap().held;
     assert_eq!(first.task, shown.tasks[0].line.key, "the tasks go on meanwhile");
 
@@ -844,6 +841,19 @@ fn an_agent_throws_the_plan_away<S: Store>(world: World<S>) {
     types(&world, &now, &PLAN.replace("one page of the files", "two pages of the files"));
     assert_eq!(asks_about(&world, &page), [(Wants::Plan, None)]);
     assert!(part(&world).may_start);
+}
+
+/// Scenario: task-plans: An agent throws the plan away
+fn a_yes_to_the_plan_is_none_to_the_trash<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    throws(&world, &agent("checker"), &page, true);
+    let before = world.last();
+    let same = start(&world, &ana(), &yes_to(&job(&world, &shown.task)));
+    assert!(!plan_page(&world, &page).trashed, "starting the plan threw it away");
+    let error = same.unwrap_err().to_string();
+    assert!(error.contains("trash") && error.contains("answer that first"), "{error}");
+    assert_eq!(world.last(), before, "nothing was written");
 }
 
 /// Scenario: task-plans: The plan is thrown away
