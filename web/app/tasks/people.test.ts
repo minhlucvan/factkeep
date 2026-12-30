@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine } from "../../client/shapes.ts";
-import { byPage, byPerson, dayName, mayMove, movesOf, underOf, whereIs } from "./people.ts";
+import { byPage, byPerson, dayName, mayMove, movesOf, standsOf, underOf, whereIs } from "./people.ts";
 
 const line = (more: Partial<TaskLine> = {}): TaskLine => ({ key: "sys/tasks/1", version: 1, title: "Weigh the peas", state: "open", asked_by: "people/ana", changed_at: "2026-12-29T09:00:00Z", ...more });
 const ana = { name: "people/ana", role: "work" } as const;
@@ -42,6 +42,17 @@ test("one moves what is one's own, and nobody moves what an agent works on or wh
   // An agent begins its own.
   expect(movesOf(line({ for: "agents/stock" }), ana)).toEqual(["done", "dropped"]);
   expect(movesOf(line(), ana)).toEqual(["in_work", "done", "dropped"]);
+});
+
+// Scenario: work-pages: Taken back
+test("what was handed over as a page can be taken back, also while an agent works on it", () => {
+  const paged = { own_page: "peas" };
+  expect(movesOf(line(paged), ana)).toEqual(["writing", "in_work", "done", "dropped"]);
+  expect(movesOf(line({ ...paged, is: "in_work", state: { claimed: { by: "agents/stock", instance: "a", until: "2026-12-29T10:00:00Z" } } }), ana)).toEqual(["writing", "dropped"]);
+  expect(movesOf(line({ ...paged, writing: true }), ana), "handing over names a version, so no list does it").toEqual(["in_work", "done", "dropped"]);
+  expect(whereIs(line({ writing: true })), "it stands on the board with what is to do").toBe("to_do");
+  expect(standsOf(line({ writing: true }))).toBe("writing");
+  expect(standsOf(line({ writing: true, is: "in_work" }))).toBe("in_work");
 });
 
 test("below its title stand the page and whoever asked, but not what the list says already", () => {

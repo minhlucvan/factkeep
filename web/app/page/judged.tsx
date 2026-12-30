@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { give } from "../../client/handed.ts";
 import { isPlanned, jobOf, type JobShown, planOf, start as startOf } from "../../client/jobs.ts";
 import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
@@ -7,12 +8,13 @@ import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { partsOf } from "../folder/index.tsx";
+import { seenIn, type SeenNotes } from "../handed.ts";
 import { notesOf, planSays } from "../plans.ts";
 import { calledOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
-import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
-import { runWith } from "../words.ts";
+import { runWith, whyOf } from "../words.ts";
 import { Above, RulesRest } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
@@ -21,7 +23,11 @@ import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";
 import { State } from "./state.tsx";
 import { Marked } from "./warnings.tsx";
+import { WorkLine, WorkQuestions } from "./work.tsx";
 import { Said } from "./yes.tsx";
+
+/** So long one waits until typed words have arrived. */
+const ARRIVES = 5_000;
 
 /** Whether this page is a result that is still with its work. The yes to it is the signature of that work, or somebody
  * could pass the signature. Only a step that waits for a yes itself gets it on the page. */
@@ -46,6 +52,8 @@ export type Judged = {
   below: ReactNode;
   /** What there is to know about each step of a plan that waits. It stands beside the step. */
   beside: readonly (readonly string[])[] | undefined;
+  /** What an agent saw for the boxes in the text. */
+  seen: SeenNotes;
   review: Reviewed | undefined;
   /** What one can do about a yes that nobody asks for. */
   menu: MenuGroup["items"];
@@ -112,25 +120,65 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     // What begins now stands with the task.
     if (isDone) go(taskAddress(plan.task));
   };
+  const isCurrent = !isBehind && isSaved;
+  const work = isPlain || page.trashed ? undefined : (page.work ?? undefined);
+  const isSeen = useMemo(() => seenIn(work), [work]);
+  const { say, tell } = useTelling();
+  /** Whether this person pressed "Hand over", and the last words are still on their way. */
+  const [giving, setGiving] = useState<"work" | "plan">();
+  const isGiving = giving !== undefined;
+  const giveNow = (what: "work" | "plan" = "work") => {
+    if (isBehind) return tell("This page changed. Read what is new, and hand it over then.");
+    writing?.now();
+    setGiving(what);
+  };
+  useEffect(() => {
+    if (!isGiving) return;
+    // What came in between is read first, and then this person presses again.
+    if (!hasRead || isBehind || !work) return setGiving(undefined);
+    if (!isCurrent) {
+      const timer = setTimeout(() => (setGiving(undefined), tell("Your last words are not saved yet. Try it again in a moment.")), ARRIVES);
+      return () => clearTimeout(timer);
+    }
+    if (isStarting.current) return;
+    isStarting.current = true;
+    const { path, body } = give(work.task.key, version, giving === "plan");
+    void space
+      .act(path, body, [...touched, taskOf(work.task.key), TODAY])
+      .then(
+        () => say({ says: giving === "plan" ? "Handed over. The plan waits for your yes before anything is written." : "Handed over." }),
+        (why: unknown) => {
+          tell(whyOf(why));
+          // If the page is another one now, what is different stands there.
+          for (const question of touched) space.answers.again(question);
+        },
+      )
+      .finally(() => {
+        isStarting.current = false;
+        setGiving(undefined);
+      });
+  }, [isGiving, isCurrent, isBehind, hasRead, version]);
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
   const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
-  const isCurrent = !isBehind && isSaved;
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
   const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
-  const { value: work } = useAnswer<RunStory>(run ? runOf(run) : null);
+  const { value: runs } = useAnswer<RunStory>(run ? runOf(run) : null);
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
   const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
-  // The line of a plan says how it stands.
-  const state = plan ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={work && signedBy(work)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  // The line of a plan says how it stands. Work is handed over, and a second press beside that one would only be in the way: the
+  // yes to its words is in the menu.
+  const state = plan || (work && stands === "nothing") ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={runs && signedBy(runs)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
       {own && <Marked review={own} />}
       {version > 0 && !page.trashed && <Doubt name={key} title={page.title} version={version} review={own} />}
       <RulesRest page={page} />
+      {work && <WorkLine page={page} work={work} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isGiving} onSeen={() => setSeen(seenOf(page))} onGive={() => giveNow()} touched={touched} />}
+      {work && <WorkQuestions page={page} work={work} touched={[...touched, taskOf(work.task.key), TODAY]} />}
       {plan ? (
         !page.trashed && <PlanLine says={says} notes={notes?.above ?? []} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
       ) : (
@@ -172,14 +220,16 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       {!isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />}
     </>
   );
-  const menu = isPlain || page.trashed || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
+  const ofYes = isPlain || page.trashed || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
+  const menu = work?.writing && work.may_give ? [{ id: "plan", name: "Hand over, plan first", sign: "list" as const }, ...ofYes] : ofYes;
   const onMenu = (id: string): boolean => {
-    if (id === "yes") setWanted(version);
+    if (id === "plan") giveNow("plan");
+    else if (id === "yes") setWanted(version);
     else if (id === "no") refuse();
     else return false;
     return true;
   };
-  return { state, above, below, beside: notes?.beside, review, menu, onMenu };
+  return { state, above, below, beside: notes?.beside, seen: isSeen, review, menu, onMenu };
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */

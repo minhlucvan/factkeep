@@ -11,7 +11,7 @@ import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import type { One } from "../people/index.tsx";
 import { harnessOf, messagesOf, workOf } from "../questions.ts";
-import { GiveWork } from "../tasks/index.tsx";
+import { useNewWork } from "../new-work.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { nameOf, setupAddress } from "../words.ts";
 import { isHalted, isOff, isPlace, limitsOf, notYet, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
@@ -158,15 +158,11 @@ function Halting({ stand, needsWord, isSending, onSay }: { stand: Stand; needsWo
 }
 
 function Give({ agent, isMain }: { agent: string; isMain: boolean }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = useState(false);
+  const begin = useNewWork();
   return (
-    <>
-      <Button ref={button} kind={isMain ? "main" : "line"} aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
-        Give work
-      </Button>
-      <GiveWork agent={agent} at={() => button.current} isOpen={isOpen} onClose={() => setOpen(false)} />
-    </>
+    <Button kind={isMain ? "main" : "line"} onClick={() => void begin({ who: agent })}>
+      Give work
+    </Button>
   );
 }
 
