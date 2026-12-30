@@ -5,7 +5,8 @@
 ## 1. First, find out
 
 - [ ] 1.1 The shapes: where the replaced copies stand, and whether an older program keeps or loses them. The program of 0.3.0 against a server with this. `cargo test -p factkeep-contract`
-- [ ] 1.2 Measure which agent programs give each window a name of its own: Claude Code with a new window, `/clear` and a conversation that goes on, Codex, and a bare terminal. **Stop** if most do not: then the design changes
+- [x] 1.2 Which agent programs give each window a name of its own, as far as it can be read on one Mac. The numbers are in `verification.md`
+- [ ] 1.3 Whether an agent keeps the name in its commands: 50 commands in a program without names, one of them after its conversation was shortened. It costs money, so the owner names the limit first
 
 ## 2. Build
 

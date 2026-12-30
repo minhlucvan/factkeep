@@ -52,10 +52,27 @@ Only the copy that a person chose SHALL be replaced.
 - **WHEN** a person asks for the line without saying which one it replaces
 - **THEN** they get no line, and see both with what each holds and when it was last heard
 
-#### Scenario: Two windows with one name
-- **GIVEN** an agent program that gives its windows no names of their own
-- **WHEN** a new window runs the line on the same computer
-- **THEN** no copy is refused, and the window says that the old one must be closed by hand
+### Requirement: The new window has a name of its own
+The new window SHALL get a name that no other copy has, also if its program gives its windows none. This name MUST count more than the one in the folder of a task.
+
+#### Scenario: Two windows in one folder
+- **GIVEN** a program that gives its windows no names, and an old window in the folder of the task that it pulled
+- **WHEN** a new window runs the line in the same folder, and then both hand in
+- **THEN** the new one can, and the old one is refused
+
+#### Scenario: The new window forgets its name
+- **WHEN** the new window runs a command without its name
+- **THEN** it is refused like the old copy, and it reads that it has to set its name
+
+#### Scenario: The next window
+- **GIVEN** that the windows without a name on a computer were replaced
+- **WHEN** a person starts the agent there once more in the ordinary way
+- **THEN** it has a name of its own and can write
+
+#### Scenario: The old window is cleared
+- **GIVEN** a window of Claude Code with the hook, whose copy was replaced
+- **WHEN** the person types `/clear` in it
+- **THEN** it is still refused
 
 ### Requirement: Only a person who answers for the agent does this
 Bringing an agent back SHALL need a person who may say yes in the space, or through whose login the replaced copy came in.
