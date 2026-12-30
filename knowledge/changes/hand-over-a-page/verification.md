@@ -45,7 +45,7 @@ $ cargo test -p factkeep --test server walk:: -- --ignored
 - `cargo clippy --workspace --all-targets -- -D warnings`: nothing. `cargo xtask check`: all ok.
 - The app: 989 tests passed, and its types are right.
 - The descriptions of the tools stay below 9,700 characters, which their test holds.
-- Six walks opened the window for a new task, or the one with a question. Both are pages now, so these walks go through the page. Two walks are new: a plan from its first yes to its second one, with the question about the trash between them, and an agent that asks and says what it saw.
+- Nine walks opened the window for a new task, or the one with a question. Both are pages now, so these walks go through the page. Two walks are new: a plan from its first yes to its second one, with the question about the trash between them, and an agent that asks and says what it saw.
 
 ## Not run
 
