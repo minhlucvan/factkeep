@@ -17,7 +17,7 @@ The owner described this on 26 December 2026 and accepted the plan `start-with-o
 - **No key in the pasted text.** It stays in the history of a chat. The computer asks to join, and a person types its code on the page.
 - **The runner may start agents for ordinary tasks,** if the settings of its own computer say so. This widens [[D-a-runner-does-the-work]]. The computer decides which agents may run and within which limits, and no page can widen that. A page can stop an agent. Since 28 December 2026, a message from a person may also wake one within these limits: [[D-the-wall-is-ours]].
 - **We do not build a manager of our own** with org charts and budgets. We work under those that exist, as [[D-beside-the-teams-tools]] says of trackers.
-- **The desktop app waits.** It comes up again when people who tried the service still miss it.
+- **The desktop app waits.** It comes up again when people who tried the service still miss it. **Changed on 30 December 2026:** the owner said "join desktop release in v0.4", read what the trial measured, and said "Build it". So 0.4 has one, with Tauri and for the Mac on which it is built. Signing, updates, giving it to others and other systems each wait for a word of their own. Pasting a text stays the first way for agents.
 
 ## Why
 

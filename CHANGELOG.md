@@ -4,6 +4,14 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. Agents go on when you close the window. You build it yourself, for your own computer. [The desktop app](docs/desktop.md).
+
+### Changed
+
+- A page is there faster: the app asks for it as soon as the pointer or the keyboard rests on its link.
+
 ## [0.3.0] - 2026-12-30
 
 Each piece of work is a page now: write what you want, hand it over, and answer what the agent asks. Files open in the app. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how. The first start after the update takes longer, because the server builds its index anew.

@@ -1,7 +1,7 @@
 //! The packed app, started as a person starts it, with a script in its page. First pack it with `--trial`:
 //!
 //! ```bash
-//! FACTKEEP_APP=$(desktop/pack.sh target/release/factkeep --trial) cargo test --manifest-path desktop/Cargo.toml
+//! FACTKEEP_APP=$(desktop/pack.sh target/release/factkeep --trial) cargo test --manifest-path desktop/Cargo.toml -- --ignored
 //! ```
 
 use std::fs::File;
@@ -193,6 +193,7 @@ const SEEN: &str = "for (let i = 0; i < 200 && !document.body.innerText.includes
 
 /// Scenario: desktop-app: A later start
 #[test]
+#[ignore = "needs the packed app"]
 fn a_packed_app_shows_the_space_and_stays_signed_in() {
     let place = Place::new("shows");
     let script = format!(
@@ -205,6 +206,7 @@ fn a_packed_app_shows_the_space_and_stays_signed_in() {
 
 /// Scenario: desktop-app: A page calls the shell
 #[test]
+#[ignore = "needs the packed app"]
 fn a_page_may_call_nothing() {
     let place = Place::new("calls");
     let mark = place.0.join("mark");
@@ -225,6 +227,7 @@ fn a_page_may_call_nothing() {
 
 /// Scenario: desktop-app: A link to another site
 #[test]
+#[ignore = "needs the packed app"]
 fn another_address_does_not_open_in_the_window() {
     let place = Place::new("leaves");
     let other = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -250,6 +253,7 @@ fn another_address_does_not_open_in_the_window() {
 
 /// Scenario: desktop-app: The shell ends by a fault
 #[test]
+#[ignore = "needs the packed app"]
 fn nothing_runs_after_quitting() {
     let place = Place::new("quits");
     let port = place.run(&format!("{SEEN} return location.port"), &[]);
@@ -264,6 +268,7 @@ const ASKS: &str =
 
 /// Scenario: desktop-app: The first start
 #[test]
+#[ignore = "needs the packed app"]
 fn a_first_start_asks_for_a_folder_and_shows_the_page_that_makes_a_space() {
     let place = Place::empty("first");
     let script = "for (let i = 0; i < 200 && !document.querySelector('[name=code]')?.value; i++) await new Promise(r => setTimeout(r, 50));
@@ -277,6 +282,7 @@ fn a_first_start_asks_for_a_folder_and_shows_the_page_that_makes_a_space() {
 
 /// Scenario: desktop-app: The port is taken
 #[test]
+#[ignore = "needs the packed app"]
 fn a_taken_port_is_named_and_no_other_is_used() {
     let place = Place::new("taken");
     let port = place.run(&format!("{SEEN} {PORT}"), &[]);
@@ -293,6 +299,7 @@ fn a_taken_port_is_named_and_no_other_is_used() {
 
 /// Scenario: desktop-app: A server already runs on the folder
 #[test]
+#[ignore = "needs the packed app"]
 fn a_server_of_a_person_is_used_and_goes_on() {
     let place = Place::new("theirs");
     let (mut server, port) = place.serve("run", 0);
@@ -303,6 +310,7 @@ fn a_server_of_a_person_is_used_and_goes_on() {
 
 /// Scenario: desktop-app: The shell ends by a fault
 #[test]
+#[ignore = "needs the packed app"]
 fn a_killed_shell_leaves_one_server_that_the_next_start_stops() {
     let place = Place::new("killed");
     let app = place.start(&format!("{SEEN} {PORT}"), &[("FACTKEEP_TRIAL_END", "stay")]);
@@ -320,6 +328,7 @@ fn a_killed_shell_leaves_one_server_that_the_next_start_stops() {
 
 /// A server that ends by a fault begins again, and the window is signed in to it.
 #[test]
+#[ignore = "needs the packed app"]
 fn a_server_that_ended_begins_again() {
     let place = Place::new("again");
     let app = place.start(&format!("{SEEN} {PORT}"), &[("FACTKEEP_TRIAL_END", "stay")]);
@@ -333,6 +342,7 @@ fn a_server_that_ended_begins_again() {
 
 /// Scenario: desktop-app: Quitting while an agent works
 #[test]
+#[ignore = "needs the packed app"]
 fn quitting_names_the_agent_at_work_and_stops_only_after_a_yes() {
     let place = Place::new("asks");
     let agent = place.agent();
@@ -362,6 +372,7 @@ fn quitting_names_the_agent_at_work_and_stops_only_after_a_yes() {
 /// Scenario: desktop-app: The window is closed
 /// Scenario: desktop-app: An agent hands in a page
 #[test]
+#[ignore = "needs the packed app"]
 fn notices_come_while_the_window_is_closed_and_show_no_page() {
     let place = Place::new("notices");
     let agent = place.agent();

@@ -23,8 +23,8 @@
 
 ## 3. Guard
 
-- [ ] 3.1 `cargo xtask verify` also checks `desktop/`: its tests, and that no setting gives a page a right. A computer without the packages of Tauri says "not run", and never "passed"
-- [ ] 3.2 `docs/desktop.md`, `docs/limits.md`, and [[D-paste-first-manager-if-wanted]] with the owner's decision. `cargo xtask verify`
+- [ ] 3.1 `cargo xtask verify` also checks `desktop/`: its tests, and that no setting gives a page a right. A computer without the packages of Tauri says "not run", and never "passed" Written, and not run yet
+- [ ] 3.2 `docs/desktop.md`, `docs/limits.md`, and [[D-paste-first-manager-if-wanted]] with the owner's decision. `cargo xtask verify` Written, and not run yet
 
 - [ ] 3.3 Two hours of use of the finished app: each limit again, and memory each minute. `python3 evals/speed/window.py --bin PROGRAM --app PATH --soak 120`
 

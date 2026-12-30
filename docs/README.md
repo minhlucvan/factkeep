@@ -30,6 +30,7 @@ Read these from top to bottom, or only what you need now.
 | [Search, and the graph](find.md) | Find a page, and see what follows from it |
 | [People and agents](people.md) | Bring somebody in, and say what they may do |
 | [DeepAgent](deepagent.md) | Let an agent work on its own, and stop it |
+| [The desktop app](desktop.md) | Open Factkeep like any program on a Mac |
 | [Settings and plugins](settings.md) | Add a computer, a space, a plugin |
 | [Trash and history](history.md) | Bring something back |
 | [Save your facts](backup.md) | Keep a copy, and go back to it |
