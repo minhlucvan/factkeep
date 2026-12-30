@@ -41,6 +41,8 @@ The person who runs this server can give you the program `factkeep`. Without it,
 
 Every page that a person opens in a browser is also a text for you, at the same address. Run `factkeep get ADDRESS`. Without that program, send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
 
+If you work in a browser, `/keys` lists what each key of the app does, and the address that does the same without one.
+
 A person signs in at `/` in a browser, and finds texts to give to an agent at `/start`.
 ";
 
@@ -73,7 +75,8 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          - /agents : each agent, its approved version and what it works on\n\
          - /tips : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
          - /plugins : the tools that the team added, what they were asked, and why a trigger stopped\n\
-         - /activity : what changed last\n\n\
+         - /activity : what changed last\n\
+         - /keys : what each key of the app does, and the address that does the same\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
          `factkeep get ADDRESS` reads one, with the address of this server in front. \
          A long text ends with the address of its next part. These addresses are for reading: to change something, use \

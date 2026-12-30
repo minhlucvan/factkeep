@@ -57,6 +57,12 @@ pub const ALL: &[Check] = &[
         run: web::keys,
     },
     Check {
+        name: "web hands",
+        why: "what only the hand can press is lost to whoever uses the keyboard or a screen reader",
+        blind_spot: "a click that a part of ours passes on, and whether the way with keys is a good one",
+        run: web::hands,
+    },
+    Check {
         name: "packages",
         why: "each package of the app is code from strangers, and brings more of them",
         blind_spot: "that a package on the list is harmless, or that its licence is the one written there",
