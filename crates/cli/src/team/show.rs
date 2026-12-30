@@ -82,8 +82,11 @@ fn new_words(words: &NewWords) -> String {
     let NewWords { version, by, title, goal, order } = words;
     let name = order.map_or_else(|| format!("--words {}", version.0), |order| format!("--order {}", order.0));
     // It came after the claim, so it is not in the folder.
-    let linked =
-        if order.is_some() { "What is linked there comes with `factkeep artifact get KEY`.\n" } else { "" };
+    let linked = if order.is_some() {
+        "What is linked there comes with `factkeep artifact get KEY --into scratch/NAME.md`.\n"
+    } else {
+        ""
+    };
     format!(
         "{} changed the task: {}\n  {}\n{linked}If your work follows this, say so: factkeep push {name}\n",
         visible(by),
@@ -447,6 +450,10 @@ pub fn sent(sent: &Sent) -> String {
     }
     text += &words.as_ref().map(new_words).unwrap_or_default();
     text += match (finished, all.is_empty() && tasks.is_empty()) {
+        (true, _) if !drafts.is_empty() => {
+            "The task is finished. You see a mistake of your own? Correct the file and push again, as long as no person has \
+             decided.\n"
+        }
         (true, _) => "The task is finished.\n",
         (false, true) => "Nothing has changed.\n",
         (false, false) => "You still hold the task. When its goal is reached: factkeep push --done\n",

@@ -43,8 +43,8 @@ pub(crate) struct No {
 }
 
 /// What people said about an artifact, and the newest version of it and of the decision.
-struct Judged {
-    said: Verdicts,
+pub(crate) struct Judged {
+    pub said: Verdicts,
     newest: Option<Version>,
     decision: Expected,
 }
@@ -77,7 +77,7 @@ impl First {
 }
 
 impl<S: Store> Team<S> {
-    async fn judged(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Judged>, Error> {
+    pub(crate) async fn judged(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Judged>, Error> {
         let both: Vec<Key> = keys.iter().flat_map(|key| [key.clone(), Review::decision_key(key)]).collect();
         let histories = self.history(&both).await?;
         let judged = |(key, both): (Key, &[Vec<Record>])| {

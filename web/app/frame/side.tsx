@@ -4,7 +4,7 @@ import type { Favourites, Page, Today } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
-import { standsAtTasks, taskOfDraft } from "../handed.ts";
+import { isMarkedAtTasks, taskOfDraft } from "../handed.ts";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES, pageOf, TODAY } from "../questions.ts";
@@ -89,12 +89,12 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   );
 }
 
-/** Whether the page that is open is work that stands in no other page, or its plan, or what came out of one and has no place
+/** Whether the page that is open is work or its plan, which the list below does not have, or what came out of one and has no place
  * yet. The page itself asks the same, so this costs nothing. */
 function useIsAtTasks(here: string | null): boolean {
-  const isPlace = here !== null && (here.endsWith("/plan") || !here.includes("/")) && !isApart(here);
+  const isPlace = here !== null && !isApart(here);
   const { value } = useAnswer<Page>(isPlace ? pageOf(here) : null);
-  return (here !== null && taskOfDraft(here) !== undefined) || (value !== undefined && standsAtTasks(value));
+  return (here !== null && taskOfDraft(here) !== undefined) || (value !== undefined && isMarkedAtTasks(value));
 }
 
 /** A place that is no page. It has a sign and no tile. */

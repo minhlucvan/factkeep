@@ -10,6 +10,7 @@ mod briefing;
 mod by_hand;
 mod claiming;
 mod control;
+mod correcting;
 mod day;
 mod differing;
 mod editing;
@@ -57,6 +58,7 @@ pub use factkeep_core::{
     most_tokens, needs_yes, power_of,
 };
 pub use folders::is_looked_at;
+pub use handing::results_below;
 pub use mandates::{MandateFiles, Unread, mandate_from, name_in_words, read_mandate};
 pub use members::is_quiet;
 pub use planning::JobWants;

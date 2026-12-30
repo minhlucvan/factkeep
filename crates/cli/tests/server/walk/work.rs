@@ -396,6 +396,65 @@ fn an_agent_asks_and_says_what_it_saw_on_the_page() {
     tab.ends_clean();
 }
 
+/// Scenario: work-pages: From the work to its result
+/// Scenario: work-pages: An answer with several lines
+/// Before the yes and after it, one press on the page of the work opens what came out of it, and the order stays.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_result_is_one_press_away_from_its_work() {
+    let (mut tab, address) = a_shop();
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let ask =
+        json!({"title": "Spring letter", "text": "Write to our customers about spring.", "writing": true});
+    let job = tab.post("/v1/do/job.begin", &ask);
+    tab.post("/v1/do/task.give", &json!({"task": job["task"], "saw": job["page"]["version"]}));
+    let own = job["page"]["key"].as_str().unwrap().to_owned();
+    tool(&tab, &writer, |held| json!({"held": held, "do": "ask", "questions": [{"text": "Which plants?"}]}));
+
+    // A list that is typed stays a list on the page.
+    let line = "document.querySelector('.answering textarea')";
+    tab.go(&format!("/pages/{own}"), line);
+    tab.run(&format!("{line}.focus()"));
+    tab.browser.write("- Hosta");
+    tab.browser.press(&["Shift+Enter"]);
+    tab.browser.write("- Fern");
+    tab.browser.press(&["Enter"]);
+    tab.until("!document.querySelector('.answering')");
+    let items = "[...document.querySelectorAll('#doc li')].map((it) => it.innerText.trim()).join()";
+    tab.until(&format!("{items} === 'Hosta,Fern'"));
+    let order = tab.run("document.querySelector('#doc').innerText");
+
+    let letter = json!({"key": format!("{own}/letter"), "title": "Letter to our customers", "markdown": "Dear customers"});
+    {
+        let server = tab.door.server();
+        let server = server.as_ref().unwrap();
+        let held = server.tool(&writer, "claim", &json!({})).unwrap()["held"].clone();
+        let push = json!({"held": held, "done": true, "note": "It is there", "documents": [letter]});
+        server.tool(&writer, "push", &push).unwrap();
+    }
+    let link = |within: &str| {
+        format!(
+            "[...document.querySelectorAll('{within} a')].find((it) => it.innerText.includes('Letter to our customers'))"
+        )
+    };
+    let waits = link("[aria-label=\"What came out of it\"]");
+    tab.until(&waits);
+    tab.run(&format!("{waits}.click()"));
+    let yes = press("Yes, take it");
+    tab.until(&format!(
+        "document.querySelector('#main').innerText.includes('Dear customers') && {yes} && !{yes}.disabled"
+    ));
+    tab.run(&format!("{yes}.click()"));
+    tab.until(&format!("!{yes}"));
+
+    let result = link("[aria-label=\"Work\"]");
+    tab.go(&format!("/pages/{own}"), &result);
+    assert_eq!(tab.run("document.querySelector('#doc').innerText"), order, "the order is as it was");
+    tab.run(&format!("{result}.click()"));
+    tab.until(&format!("location.pathname === '/pages/{own}/letter' && document.querySelector('#main').innerText.includes('Dear customers')"));
+    tab.ends_clean();
+}
+
 /// The button with these words.
 fn press(words: &str) -> String {
     format!(

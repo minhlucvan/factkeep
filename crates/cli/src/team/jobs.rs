@@ -68,6 +68,12 @@ fn said(file: &Path) -> Result<Vec<ThreadAnswer>, Problem> {
     })?)
 }
 
+/// Words of a person or an agent, each line with this space before it. An empty line stays empty.
+fn in_lines(space: &str, words: &str) -> String {
+    let line = |line: &str| if line.is_empty() { "\n".into() } else { format!("{space}{}\n", visible(line)) };
+    words.lines().map(line).collect()
+}
+
 /// A job in words, with what can be done next.
 fn whole(job: &JobShown) -> String {
     let is = match job.is {
@@ -79,7 +85,7 @@ fn whole(job: &JobShown) -> String {
         JobIs::Done => "done",
         JobIs::Dropped => "dropped",
     };
-    let mut text = format!("{}  version {}, {is}\n  {}\n", job.task, job.version.0, visible(&job.want));
+    let mut text = format!("{}  version {}, {is}\n{}", job.task, job.version.0, in_lines("  ", &job.want));
     if let Some(page) = &job.page {
         let _ = writeln!(text, "  its page is {}", page.key);
     }
@@ -87,7 +93,7 @@ fn whole(job: &JobShown) -> String {
         let _ = writeln!(text, "  done when: {}", visible(line));
     }
     if !job.note.is_empty() {
-        let _ = writeln!(text, "  {}", visible(&job.note));
+        text += &in_lines("  ", &job.note);
     }
     if let Some(plan) = &job.plan {
         text += &planned(plan);
@@ -96,7 +102,7 @@ fn whole(job: &JobShown) -> String {
         let who = task.who.as_ref().map(|who| format!(", {who}")).unwrap_or_default();
         let _ = writeln!(text, "- {}  {}{who}", task.line.key, visible(&task.line.title));
         if let Some(why) = &task.why {
-            let _ = writeln!(text, "    {}", visible(why));
+            text += &in_lines("    ", why);
         }
     }
     if let Some(plan) = job.plan.as_ref().filter(|plan| plan.may_start) {
@@ -127,7 +133,11 @@ fn planned(plan: &PlanShown) -> String {
     for question in &plan.questions {
         let answer = question.answer.as_ref();
         let answer = answer.map_or("no answer yet".to_owned(), |one| format!("{}: {}", one.by, one.answer));
-        let _ = writeln!(text, "  it asks: {} ({})", visible(&question.text), visible(&answer));
+        if answer.contains('\n') {
+            let _ = write!(text, "  it asks: {}\n{}", visible(&question.text), in_lines("    ", &answer));
+        } else {
+            let _ = writeln!(text, "  it asks: {} ({})", visible(&question.text), visible(&answer));
+        }
     }
     for agent in &plan.agents {
         let _ =

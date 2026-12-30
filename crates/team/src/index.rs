@@ -1042,6 +1042,11 @@ impl Index {
         all
     }
 
+    /// Each page as which a task was opened, with that task.
+    pub fn opened(&self) -> impl Iterator<Item = (&Key, &Key)> {
+        self.opened.iter()
+    }
+
     /// The task that was opened as this page, and what it is called.
     pub fn opened_as(&self, page: &Key) -> Option<(&Key, &str)> {
         let task = self.opened.get(page)?;

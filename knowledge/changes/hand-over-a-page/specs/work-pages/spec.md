@@ -35,21 +35,22 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 - **THEN** nothing was made: no task and no page
 - **AND** both are made with the first word, property, cover or comment
 
-### Requirement: Work without a place stands with the tasks
-The own page of a task that stands in no other page SHALL be found with the tasks. The list of pages in the app MUST NOT show or count it, and `/v1/pages` SHALL say which task a page belongs to.
+### Requirement: Work stands with the tasks
+The own page of a task SHALL be found with the tasks, wherever it stands. The list of pages in the app MUST NOT show or count it or what lies in it, and `/v1/pages` SHALL have it and say which task a page belongs to.
 
 #### Scenario: The list at the side
-- **GIVEN** a page of work that stands in no other page, with a page inside
+- **GIVEN** a page of work with a page inside
 - **WHEN** Ana looks at the pages at the side
 - **THEN** neither is there, and the total does not count them
 - **AND** an agent finds the page in `/v1/pages`, with its task
 
 #### Scenario: Put into another page
 - **WHEN** Ana puts the page of work into another page
-- **THEN** it stands there at the side
+- **THEN** the side shows it there no more than before, and does not count it below that page
+- **AND** whoever is on the page of the work finds what lies in it
 
 #### Scenario: Open without a place
-- **WHEN** Ana reads a page of work that stands in no other page
+- **WHEN** Ana reads a page of work
 - **THEN** Tasks is marked at the side, and no page is
 
 #### Scenario: An agent splits its work
@@ -166,6 +167,52 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 - **WHEN** somebody with a key of another space asks for the page, or hands it over
 - **THEN** they hear that nothing is there
 
+### Requirement: A result never takes the place of its order
+A push for work MUST NOT write the page that is the order of that work. For a step of a plan that is the page of the job. A result SHALL have a page of its own, and the page of the work SHALL lead to it.
+
+#### Scenario: A result in the place of its order
+- **WHEN** an agent hands in its result under the name of the page that was handed over to it
+- **THEN** nothing is written, and it hears that this page is its order, and the name to give its file
+- **AND** with that name it can hand in the same words, also after a person answered its questions
+
+#### Scenario: A step of a plan leaves the page of its job
+- **GIVEN** a step that may write below the page of its job
+- **WHEN** an agent hands in its result as the page of the job
+- **THEN** nothing is written, and it hears of a name below that page
+
+#### Scenario: From the work to its result
+- **GIVEN** a letter that waits for a yes
+- **WHEN** Ana says yes
+- **THEN** the letter stands below the page of the work, and one press there opens it, as before the yes
+- **AND** the page of the work has the words that she handed over
+
+### Requirement: An agent corrects its own result until somebody decides
+After a task has ended, whoever handed in a result SHALL be able to hand in the same page again, as long as nobody decided about it. The new version takes the place of the one that waits, and the task stays finished. No other change MUST come with it. For a step of a plan or a run, or an answer to a question, a correction is a new task, because others may have gone on from it.
+
+#### Scenario: An agent sees its own mistake
+- **GIVEN** a letter that waits for a yes
+- **WHEN** the agent that wrote it corrects the file and pushes again
+- **THEN** one letter waits, in its new version, and the note of the work says in one line which version it was before
+- **AND** a yes to the old version is refused, and that version stays in the history
+
+#### Scenario: A person has decided
+- **GIVEN** a letter to which Ana said yes
+- **WHEN** the agent that wrote it pushes a correction
+- **THEN** nothing is written, and it hears how to say under the letter what is wrong
+
+#### Scenario: A correction brings nothing else
+- **WHEN** a push after the end has another page, a fact or a task, or comes from another agent or another copy of the same one
+- **THEN** nothing is written
+
+### Requirement: A link in a result leads to a page
+A link in a result to a file that came into the folder from a page SHALL lead to that page. An address that the folder does not know MUST stay as it is written, and so does the file of the agent.
+
+#### Scenario: A link to a file of the folder
+- **GIVEN** a folder with a page as a file in `inputs/`
+- **WHEN** a result has a Markdown link to that file, or to the key of its page
+- **THEN** on the page of the result the link leads to that page
+- **AND** each other address, and what looks like a link in code, stays as it is
+
 ### Requirement: Work can follow a page of the handbook
 A page of work SHALL be able to name one page that it follows. An agent MUST get the version of that page that a person approved, and be told which pages lie in it.
 
@@ -237,13 +284,22 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 #### Scenario: What it asks first
 - **WHEN** an agent takes a page of work
 - **THEN** it is told to look for the answers itself, and to ask first what it did not find of these: why it is wanted and for whom, an earlier one that went well and one that did not, what must not happen, and how one sees that it is good
+- **AND** it is told to ask with them what the result needs and stands nowhere
+
+#### Scenario: A job named like a question
+- **WHEN** an agent takes a job with the title "Ten questions"
+- **THEN** its order tells it to hand in as always, and names the one command by which it knows a question under a page
 
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open
 - **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open
 
+#### Scenario: An answer with several lines
+- **WHEN** Ana answers with a list of three lines
+- **THEN** the list stands below the question on the page as a list, and the agent and a terminal get its lines too
+
 #### Scenario: An agent writes the page anew
-- **WHEN** an agent writes the page of the work anew and leaves out an answer of Ana that stands there
+- **WHEN** an agent that does not do this work writes the page of the work anew and leaves out an answer of Ana that stands there
 - **THEN** nothing is written, and it hears which words are missing. With them it can write, in another form too
 
 #### Scenario: Begin without the answers

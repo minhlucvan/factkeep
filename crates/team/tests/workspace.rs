@@ -251,11 +251,13 @@ impl Desk for Office {
         let held = push.held.clone().unwrap();
         let mut task = self.task();
         let (before, learned) = (task.outputs.len(), task.tips.learned.len());
-        if self.newest(TASK).unwrap().version != held.claim || !matches!(task.state, State::Claimed(_)) {
+        let is_over = task.state == State::Done;
+        let now = self.newest(TASK).unwrap().version;
+        if if is_over { push.artifacts.is_empty() } else { now != held.claim } {
             return Err(refusal("lost"));
         }
         let mut writes = Vec::new();
-        let mut expected = vec![Expected { key: held.task.clone(), version: Some(held.claim) }];
+        let mut expected = vec![Expected { key: held.task.clone(), version: Some(now) }];
         for made in &push.artifacts {
             let fact = Fact::new(made.artifact.clone(), Kind::Observed, Status::Proposed);
             writes.push(Write::new(made.key.clone(), fact));
@@ -287,7 +289,7 @@ impl Desk for Office {
             return Err(refusal("network"));
         }
         let claim = Version(held.claim.0 + 1);
-        let held = (!push.done).then_some(Held { claim, ..held });
+        let held = (!push.done && !is_over).then_some(Held { claim, ..held });
         let mut written = task.outputs.split_off(before);
         written.extend(task.tips.learned.split_off(learned));
         Ok(Pushed {
@@ -704,6 +706,66 @@ fn a_push_that_never_heard_the_answer() {
     done("over").unwrap_err();
     done("over").unwrap();
     assert_eq!((office.pushes.get(), office.task().state), (4, State::Done));
+}
+
+/// Scenario: work-pages: An agent sees its own mistake
+#[test]
+fn a_finished_folder_sends_a_correction() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    put(root, "outputs/week.md", "mine");
+    let done = || Workspace::open(root).unwrap().push(&office, true, "");
+    assert!(done().unwrap().finished);
+    let pushes = office.pushes.get();
+    assert!(done().unwrap().written.is_empty(), "nothing is new");
+    assert_eq!(office.pushes.get(), pushes);
+    put(root, "outputs/week.md", "mine, and right");
+    // The answer gets lost, and the same words are not sent twice.
+    office.dies_after_commit.set(true);
+    done().unwrap_err();
+    let sent = done().unwrap();
+    assert!(sent.finished && sent.written.len() == 1, "{sent:?}");
+    assert_eq!((office.pushes.get(), office.version("week")), (pushes + 1, 2));
+    // It never arrived, so it is sent again.
+    put(root, "outputs/week.md", "mine, and right.");
+    assert_eq!(push(&office, root).unwrap(), ["week 3"]);
+    // All else needs a new task.
+    put(root, "facts.json", r#"[{"key": "a", "set": {"value": 1}}]"#);
+    let error = done().unwrap_err().to_string();
+    assert!(error.contains("the task is finished") && error.contains("ask for a new task"), "{error}");
+}
+
+/// Scenario: work-pages: A link to a file of the folder
+#[test]
+fn a_link_to_a_file_leads_to_its_page() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path();
+    pull(&office, &claimed, root).unwrap();
+    let inputs = office.task().inputs;
+    let (key, path) = (&inputs[0].key, format!("inputs/{}.md", inputs[0].key));
+    assert!(root.join(&path).exists(), "{path}");
+    let text = |to: &str| format!("See [the offer]({to}) and `[x]({to})`.\n");
+    for to in [format!("../../{path}"), path.clone(), format!("/{key}"), key.to_string()] {
+        put(root, "outputs/shop/week.md", &text(&to));
+        push(&office, root).unwrap();
+        let page = office.newest("shop/week").unwrap().fact.value;
+        let wanted = format!("See [the offer](/{key}.md) and `[x]({to})`.\n");
+        assert_eq!(page["_artifact"]["body"]["markdown"], json!(wanted), "{to}");
+        assert_eq!(
+            fs::read_to_string(root.join("outputs/shop/week.md")).unwrap(),
+            text(&to),
+            "its file stays"
+        );
+    }
+    for to in ["../../inputs/other.md", "/no/such", "https://example.com/inputs/a.md", "#part"] {
+        put(root, "outputs/shop/week.md", &text(to));
+        push(&office, root).unwrap();
+        let page = office.newest("shop/week").unwrap().fact.value;
+        assert_eq!(page["_artifact"]["body"]["markdown"], json!(text(to)));
+    }
 }
 
 /// Scenario: agent-workspace: A push stops after the commit

@@ -75,7 +75,7 @@ export function Answering({ page, all, touched, onAnswer, without, onSent }: Own
   const send = () => {
     const { answers, talk } = sortedOut(all, (text) => space.words.at(page.key, boxOf(text)), people);
     if (answers.length && !decides) return tell("Only a person who may approve can answer. With @ you can ask one.");
-    if (!answers.length && !talk.length) return form.current?.querySelector<HTMLElement>("input")?.focus();
+    if (!answers.length && !talk.length) return form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
     const whom = [...new Set(talk.flatMap(({ mentions }) => mentions))].map(nameOf).join(" and ");
     // Answers let the agent go on, and it would not wait for whoever was asked.
     const waits = without !== undefined && talk.length > 0 && answers.length > 0;
@@ -92,12 +92,12 @@ export function Answering({ page, all, touched, onAnswer, without, onSent }: Own
     });
   };
   /** Enter goes on to the next question, and never sends the ones below unseen. */
-  const onEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onEnter = (event: KeyboardEvent<HTMLElement>) => {
     event.preventDefault();
     if (event.metaKey || event.ctrlKey || all.length === 1) return send();
     const groups = [...(form.current?.querySelectorAll<HTMLElement>("[role=group]") ?? [])];
     const next = groups[groups.findIndex((one) => one.contains(event.currentTarget)) + 1];
-    (next?.querySelector<HTMLElement>("input:checked") ?? next?.querySelector<HTMLElement>("input") ?? form.current?.querySelector<HTMLElement>("button[type=submit]"))?.focus();
+    (next?.querySelector<HTMLElement>("input:checked") ?? next?.querySelector<HTMLElement>("input, textarea") ?? form.current?.querySelector<HTMLElement>("button[type=submit]"))?.focus();
   };
   return (
     <form
@@ -129,9 +129,9 @@ export function Answering({ page, all, touched, onAnswer, without, onSent }: Own
   );
 }
 
-function One({ page, one: { text, choices = [] }, role, people, onEnter }: { page: string; one: OneQuestion; role: "answers" | "asks" | "reads"; people: readonly string[]; onEnter: (event: KeyboardEvent<HTMLInputElement>) => void }) {
+function One({ page, one: { text, choices = [] }, role, people, onEnter }: { page: string; one: OneQuestion; role: "answers" | "asks" | "reads"; people: readonly string[]; onEnter: (event: KeyboardEvent<HTMLElement>) => void }) {
   const [words, setWords] = useWords(page, boxOf(text));
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const names = useAtNames({ words, setWords, who: people, input });
   const group = useId();
   const offers = role === "answers" ? choices : [];
@@ -166,7 +166,8 @@ function One({ page, one: { text, choices = [] }, role, people, onEnter }: { pag
       )}
       {role !== "reads" && (
         <div className="cw">
-          <input ref={input} aria-label={`Answer: ${text}`} placeholder={hint} maxLength={10000} autoComplete="off" {...names.field} value={offers.includes(words) ? "" : words} onChange={({ target }) => names.onType(target)} onKeyDown={(event) => !names.onKeyDown(event) && event.key === "Enter" && !event.nativeEvent.isComposing && onEnter(event)} />
+          {/* Shift and Enter begin a new line, and a list that somebody pastes stays one. */}
+          <textarea ref={input} rows={1} aria-label={`Answer: ${text}`} placeholder={hint} maxLength={10000} autoComplete="off" {...names.field} value={offers.includes(words) ? "" : words} onChange={({ target }) => names.onType(target)} onKeyDown={(event) => !names.onKeyDown(event) && event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && onEnter(event)} />
           {names.shown}
         </div>
       )}

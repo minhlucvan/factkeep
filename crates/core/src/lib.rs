@@ -67,8 +67,8 @@ pub use collections::{
 };
 pub use editing::{
     Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, PagePart, Part, Row, Says, Shows,
-    Side, Unsaved, Word, as_tab, below, boxed, is_only_a_path, joined, link_as_written, links, parts, saved,
-    tab_of, tone,
+    Side, Unsaved, Word, as_tab, below, boxed, is_only_a_path, joined, led_on, link_as_written, links, parts,
+    path_beside, saved, tab_of, tone,
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{

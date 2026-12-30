@@ -13,11 +13,11 @@ The owner read this plan and said on 30 December 2026: "Build it for 0.3". The c
 
 ## 2. The app
 
-- [ ] 2.1 "New task" opens the page. The small window goes, and all that it could do is on the page. `pnpm --dir web test`
-- [ ] 2.2 "Hand over", "Follows", and the line when somebody else wrote. A walk from an empty page to a finished letter
-- [ ] 2.3 The questions, the same part for a plan. Also with keys only, and at 390 pixels
-- [ ] 2.4 What was seen beside each box, with the one that is not true first
-- [ ] 2.5 The first load stays below its limit
+- [x] 2.1 "New task" opens the page. The small window goes, and all that it could do is on the page. `pnpm --dir web test`
+- [x] 2.2 "Hand over", "Follows", and the line when somebody else wrote. A walk from an empty page to a finished letter
+- [x] 2.3 The questions, the same part for a plan. Also with keys only, and at 390 pixels
+- [x] 2.4 What was seen beside each box, with the one that is not true first
+- [x] 2.5 The first load stays below its limit
 
 ## 3. The words for agents
 
@@ -25,8 +25,8 @@ The owner read this plan and said on 30 December 2026: "Build it for 0.3". The c
 
 ## 4. Is it good
 
-- [ ] 4.1 The checks for a table of prices, written before anything runs
-- [ ] 4.2 Both trials and the 30 hard cases. The numbers go into `verification.md`, also if they are bad. Below the line in the design it does not come out. A run that costs money waits for the owner
+- [x] 4.1 The checks for a table of prices, written before anything runs
+- [x] 4.2 Both trials and the 30 hard cases. The numbers go into `verification.md`, also if they are bad. Below the line in the design it does not come out. A run that costs money waits for the owner
 
 ## 5. The end
 

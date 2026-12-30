@@ -17,7 +17,7 @@ pub use boxes::{Boxed, Fold, boxed, tone};
 pub use join::joined;
 pub(crate) use join::{changes, stayed};
 pub(crate) use links::{Here, in_brackets, links_here, links_to_places};
-pub use links::{Leads, Link, Names, is_only_a_path, link_as_written, links};
+pub use links::{Leads, Link, Names, is_only_a_path, led_on, link_as_written, links, path_beside};
 pub(crate) use read::front;
 pub use read::parts;
 pub use shown::{PagePart, Shows, as_tab, tab_of};

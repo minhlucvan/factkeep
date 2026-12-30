@@ -1031,8 +1031,7 @@ impl<S: Store> Team<S> {
                 step.writes.push(own.clone());
                 step.has_no_place = true;
                 let why =
-                    "it does not say where it writes, so it may write at the page of this job and below"
-                        .into();
+                    "it does not say where it writes, so it may write below the page of this job".into();
                 read.unsure.push(PlanDoubt { step: Some(at), why });
             }
             if read.done_when.is_empty() && !has_boxes {
@@ -1260,7 +1259,8 @@ fn answered<'a>(needs: &[String], answers: &'a [PlanAnswer]) -> impl Iterator<It
 }
 
 fn as_note(one: &PlanAnswer) -> String {
-    format!("{}\n{} answered: {}", one.question, called(&one.by), one.answer)
+    let between = if one.answer.contains('\n') { "\n" } else { " " };
+    format!("{}\n{} answered:{between}{}", one.question, called(&one.by), one.answer)
 }
 
 /// Lets a task wait while one of its questions has no answer. One that someone works on goes on, and one that waits for

@@ -33,8 +33,11 @@ export const taskOfDraft = (key: string): string | undefined => {
   return task && `sys/tasks/${task}`;
 };
 
-/** Whether this is a page of work that nobody has put into another page, or the plan below one. It is found under Tasks. */
+/** Whether this is a page of work that nobody has put into another page, or the plan below one. Its way begins at Tasks. */
 export const standsAtTasks = ({ key, work, job }: Pick<Page, "key" | "work" | "job">): boolean => (!!work && !key.includes("/")) || (job?.part === "plan" && key.split("/").length === 2);
+
+/** Whether this page is work or its plan, wherever it stands. The list at the side has none of them, and marks Tasks. */
+export const isMarkedAtTasks = ({ work, job }: Pick<Page, "work" | "job">): boolean => !!work || job?.part === "plan";
 
 /** Whether there is a plan for this work, which stands with its task. An agent that works without one plans nothing. */
 export const hasPlan = ({ is, approved }: Partial<Pick<NonNullable<Page["job"]>, "is" | "approved">>): boolean => approved != null || is === "plan_waits";

@@ -70,6 +70,12 @@ over_both! {
     four_questions
     ana_answers
     an_agent_writes_the_page_anew
+    a_result_in_the_place_of_its_order
+    from_the_work_to_its_result
+    an_agent_corrects_what_waits
+    a_correction_after_the_decision
+    a_correction_brings_nothing_else
+    an_answer_with_several_lines
     begin_without_the_answers
     six_questions
     somebody_else_types_in_the_page_meanwhile
@@ -1101,6 +1107,160 @@ fn an_agent_writes_the_page_anew<S: Store>(world: World<S>) {
     // Ana may take her own words out. Nobody has to bring them back.
     writes(&ana(), "All new").unwrap();
     writes(&writer(), "Newer still").unwrap();
+}
+
+/// Scenario: work-pages: A result in the place of its order
+fn a_result_in_the_place_of_its_order<S: Store>(world: World<S>) {
+    let (task, page) = asked(&world);
+    answers(&world, &ana(), &task, &[(TONE, "Like to a neighbour.")]).unwrap();
+    let held = claimed(&world, &task).held;
+    let now = version(&world, &page).0;
+    let letter = |name: &str, saw| made(name, saw, "Dear customer");
+    let below = format!("{page}/result");
+    let of = |artifacts, held| Push { artifacts, ..nothing(held) };
+    for push in [
+        of(vec![letter(page.as_str(), Some(now))], Some(&held)),
+        of(vec![letter(page.as_str(), None)], Some(&held)),
+        // What is good in the same push is not written either.
+        of(vec![letter(&below, None), letter(page.as_str(), Some(now))], Some(&held)),
+        // It leaves out the claim, and it works on it all the same.
+        of(vec![letter(page.as_str(), Some(now))], None),
+    ] {
+        let error = refused(&world, || world.push(&writer(), &push)).to_string();
+        assert!(
+            error.contains("page with your order") && error.contains(&format!("`outputs/{below}.md`")),
+            "{error}"
+        );
+        assert!(!error.contains("Like to a neighbour."), "that is not what is wrong: {error}");
+    }
+    // An agent that has nothing to do with it may still suggest other words, with the answers in them.
+    let words = format!("{}\n\nOne more sentence.", text(&world, &page));
+    types(&world, &agent("checker"), &page, "A letter", &words);
+    world.push(&writer(), &Push { artifacts: vec![letter(&below, None)], ..done(&held) }).unwrap();
+    assert_eq!(text(&world, &page), words);
+}
+
+/// A yes to the first version of a page.
+fn yes_to(page: &Key) -> Judge {
+    Judge {
+        key: page.clone(),
+        saw: Version(1),
+        act: Act::Approve,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    }
+}
+
+/// Scenario: work-pages: An agent sees its own mistake
+fn an_agent_corrects_what_waits<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    let first = Push { artifacts: vec![made(&below, None, "Dear custommer")], ..done(&held) };
+    world.push(&writer(), &Push { note: "The day is open".into(), ..first }).unwrap();
+    // It may see a second mistake too, and it need not say again that it is done.
+    for (saw, words) in [(1, "Dear customer"), (2, "Dear customer,")] {
+        let push = Push { artifacts: vec![made(&below, Some(saw), words)], ..nothing(Some(&held)) };
+        world.push(&writer(), &push).unwrap();
+        let task = shown(&world, &page).task;
+        assert_eq!((task.is, task.decide.len()), (Some(TaskIs::Waits), 1), "{task:?}");
+        assert_eq!(task.decide[0].version.0, saw + 1);
+    }
+    let waits = shown(&world, &page).task.decide.remove(0);
+    let note = world.task(&task).note;
+    assert!(note.starts_with("The day is open\n") && note.matches(&below).count() == 2, "{note}");
+    let judge = |saw| Judge { saw: Version(saw), ..yes_to(&waits.key) };
+    refused(&world, || block_on(world.team.review(&ana(), &judge(1))));
+    block_on(world.team.review(&ana(), &judge(3))).unwrap();
+    assert_eq!(text(&world, &key(&below)), "Dear customer,");
+}
+
+/// Scenario: work-pages: A person has decided
+fn a_correction_after_the_decision<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    world.push(&writer(), &Push { artifacts: vec![made(&below, None, "Dear all")], ..done(&held) }).unwrap();
+    let waits = shown(&world, &page).task.decide.remove(0);
+    block_on(world.team.review(&ana(), &yes_to(&waits.key))).unwrap();
+    // By the name that it knows, and by that of the draft.
+    for name in [below.as_str(), waits.key.as_str()] {
+        let push = Push { artifacts: vec![made(name, Some(1), "Dear customer")], ..done(&held) };
+        let error = refused(&world, || world.push(&writer(), &push)).to_string();
+        let way = format!("factkeep thread begin {below}@1");
+        assert!(error.contains("decided") && error.contains(&way), "{error}");
+    }
+
+    // After a no, the task is open again, and whoever wants to go on takes it as always.
+    let (task, page) = handed(&world, "Write to the shop.");
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    world.push(&writer(), &Push { artifacts: vec![made(&below, None, "Dear all")], ..done(&held) }).unwrap();
+    let waits = shown(&world, &page).task.decide.remove(0);
+    let no = Judge { act: Act::Refuse, text: "Say who".into(), ..yes_to(&waits.key) };
+    block_on(world.team.review(&ana(), &no)).unwrap();
+    let push = Push { artifacts: vec![made(&below, Some(1), "Dear customer")], ..done(&held) };
+    assert!(matches!(refused(&world, || world.push(&writer(), &push)), Error::Lost { .. }));
+}
+
+/// Scenario: work-pages: A correction brings nothing else
+fn a_correction_brings_nothing_else<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    world.push(&writer(), &Push { artifacts: vec![made(&below, None, "Dear all")], ..done(&held) }).unwrap();
+    let again = || Push { artifacts: vec![made(&below, Some(1), "Dear customer")], ..done(&held) };
+    let more = |push: Push| refused(&world, || world.push(&writer(), &push));
+    let other = made(&format!("{page}/other"), None, "Another one");
+    let more = [
+        more(Push { artifacts: vec![other.clone()], ..again() }),
+        more(Push { artifacts: [again().artifacts, vec![other]].concat(), ..again() }),
+        more(Push { next: vec![new("more")], ..again() }),
+        more(Push { facts: vec![json!({"key": "shop/a", "set": {"value": 1}})], ..again() }),
+        more(Push { artifacts: Vec::new(), ..again() }),
+        // Another copy of it, and another agent, never had this claim.
+        refused(&world, || world.push(&who("agents/writer", Role::Work, "other"), &again())),
+        refused(&world, || world.push(&agent("checker"), &again())),
+    ];
+    assert!(more.iter().all(|error| matches!(error, Error::Lost { .. } | Error::Invalid(_))), "{more:?}");
+    assert!(more[0].to_string().contains("is none of its results"), "{}", more[0]);
+    world.push(&writer(), &again()).unwrap();
+}
+
+/// Scenario: work-pages: From the work to its result
+fn from_the_work_to_its_result<S: Store>(world: World<S>) {
+    let (task, page) = handed(&world, LETTER);
+    let held = claimed(&world, &task).held;
+    let below = format!("{page}/letter");
+    let push = Push { artifacts: vec![made(&below, None, "Dear customer")], ..done(&held) };
+    world.push(&writer(), &push).unwrap();
+    let waits = shown(&world, &page).task.decide;
+    assert_eq!(waits.len(), 1, "{waits:?}");
+    block_on(world.team.review(&ana(), &yes_to(&waits[0].key))).unwrap();
+    let work = shown(&world, &page);
+    let made: Vec<&str> = work.task.made.iter().map(|one| one.key.as_str()).collect();
+    assert_eq!((made, work.task.decide.len()), (vec![below.as_str()], 0));
+    assert_eq!(text(&world, &key(&below)), "Dear customer");
+    assert_eq!((text(&world, &page).as_str(), version(&world, &page)), (LETTER, Version(1)));
+}
+
+/// Scenario: work-pages: An answer with several lines
+fn an_answer_with_several_lines<S: Store>(world: World<S>) {
+    let list = "- Three plants for the shade\n- One plant leads each part\n\nNo prices.";
+    let (task, page) = asked(&world);
+    answers(&world, &ana(), &task, &[(WHEN, " Friday\n"), (TONE, list)]).unwrap();
+    let now = text(&world, &page);
+    assert!(now.contains(&format!("**{WHEN}** Friday\n")), "a choice stays in its line: {now}");
+    assert!(now.contains(&format!("**{TONE}**\n\n{list}")), "{now}");
+    let claimed = claimed(&world, &task);
+    assert!(claimed.task.note.contains(&format!("answered:\n{list}")), "{}", claimed.task.note);
+    // The words of somebody else come beside the order, and stay a list there.
+    let (task, _) = asked(&world);
+    answers(&world, &who("people/bea", Role::Approve, "page"), &task, &[(TONE, list)]).unwrap();
+    assert_eq!(order(&world, &task).answers[0].answer, list);
 }
 
 /// Scenario: work-pages: Begin without the answers

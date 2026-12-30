@@ -757,7 +757,7 @@ main:has(> #pan) > :is(#bar, #news) {
   align-items: center;
   padding: 5px 0;
 }
-.cw input {
+.cw :is(input, textarea) {
   flex: 1;
   min-width: 0;
   outline: 0;
@@ -1183,6 +1183,12 @@ main:has(> #pan) > :is(#bar, #news) {
 .answering h2 {
   margin: 0 0 4px;
   font-size: 1.125rem;
+}
+.answering textarea {
+  field-sizing: content;
+  max-height: 40vh;
+  border: 0;
+  resize: none;
 }
 .answering > .choices {
   margin-top: 12px;
