@@ -295,8 +295,10 @@ pub enum FrameSource {
 }
 
 /// The policy of a frame. Untrusted pages are closed. A trusted page runs scripts, but never has the origin of the app.
+/// `with_base` is for a trusted view whose document carries the server's `<base>` for its own files: that base is
+/// this same server, and nothing else passes. Every other frame keeps `base-uri 'none'`.
 #[must_use]
-pub fn frame_policy(trusted: bool, may_reach: &[String]) -> String {
+pub fn frame_policy(trusted: bool, may_reach: &[String], with_base: bool) -> String {
     if !trusted {
         return CLOSED.to_owned();
     }
@@ -307,10 +309,11 @@ pub fn frame_policy(trusted: bool, may_reach: &[String]) -> String {
     let reach = sources.join(" ");
     let with = |base: &str| if reach.is_empty() { base.to_owned() } else { format!("{base} {reach}") };
     let connect = if reach.is_empty() { "'self'".to_owned() } else { format!("'self' {reach}") };
+    let base = if with_base { "'self'" } else { "'none'" };
     format!(
         "sandbox allow-scripts; default-src 'none'; script-src {}; style-src {}; img-src {}; font-src {}; \
          media-src {}; connect-src {connect}; worker-src 'none'; object-src 'none'; frame-src 'none'; \
-         base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+         base-uri {base}; form-action 'none'; frame-ancestors 'self'",
         with("'self' 'unsafe-inline'"),
         with("'self' 'unsafe-inline'"),
         with("'self' data: blob:"),
@@ -361,11 +364,12 @@ pub fn closed_frame(source: FrameSource) -> Answer {
     }
 }
 
-/// A trusted frame: scripts may run, and only the addresses in `may_reach` may be reached.
+/// A trusted frame: scripts may run, and only the addresses in `may_reach` may be reached. `with_base` allows the
+/// server's own `<base>` in a trusted view; see [`frame_policy`].
 #[must_use]
-pub fn open_frame(source: FrameSource, may_reach: &[String]) -> Answer {
+pub fn open_frame(source: FrameSource, may_reach: &[String], with_base: bool) -> Answer {
     match source {
-        FrameSource::Page(html) => Answer::new(HTML, frame_policy(true, may_reach), html),
+        FrameSource::Page(html) => Answer::new(HTML, frame_policy(true, may_reach, with_base), html),
         FrameSource::Drawing(html) => Answer::new(HTML, CLOSED, html),
     }
 }

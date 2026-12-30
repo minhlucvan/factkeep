@@ -324,9 +324,7 @@ impl Browser {
 
     /// The tabs that the browser has open, as its debugging port lists them.
     pub fn tabs(&self) -> Vec<Value> {
-        asks(&self.door, "GET", "/json/list")
-            .and_then(|all| all.as_array().cloned())
-            .unwrap_or_default()
+        asks(&self.door, "GET", "/json/list").and_then(|all| all.as_array().cloned()).unwrap_or_default()
     }
 
     /// How many pages the browser has open, counting this one.

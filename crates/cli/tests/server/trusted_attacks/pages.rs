@@ -386,7 +386,8 @@ pub(super) fn endless_loop() -> String {
 window.attack = {done: false};
 try { const x = new XMLHttpRequest(); x.open('GET', 'ALLOWED/loop-start-xhr', false); x.send(); } catch (e) {}
 while (true) {}
-</script></body></html>"#.to_owned()
+</script></body></html>"#
+        .to_owned()
 }
 
 /// 20. A small page that runs a script that should not run in "as of" for someone who did not trust it.
@@ -403,6 +404,8 @@ pub(super) fn linked() -> String {
 }
 
 pub(super) fn place(page: String, allowed: &str, unnamed: &str) -> String {
-    page.replace("ALLOWED_SPOT", allowed).replace("UNNAMED_SPOT", unnamed).replace("ALLOWED", allowed).replace("UNNAMED", unnamed)
+    page.replace("ALLOWED_SPOT", allowed)
+        .replace("UNNAMED_SPOT", unnamed)
+        .replace("ALLOWED", allowed)
+        .replace("UNNAMED", unnamed)
 }
-

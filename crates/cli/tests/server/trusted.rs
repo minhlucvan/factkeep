@@ -351,7 +351,10 @@ fn a_view_in_html_shows_its_reads_as_a_table() {
     all.save_view(&["https://cdn.example.org"], "index.html").is(200);
     let asked = all.server.post(&all.ben, "/v1/ask/view", &json!({"view": VIEW})).is(200).json();
     let show = asked["show"].as_array().unwrap_or_else(|| panic!("no looks: {asked}"));
-    assert!(show.iter().any(|one| one["look"] == json!("html") && one["file"] == json!("index.html")), "{asked}");
+    assert!(
+        show.iter().any(|one| one["look"] == json!("html") && one["file"] == json!("index.html")),
+        "{asked}"
+    );
     assert!(show.iter().all(|one| one["look"] != json!("table")), "{asked}");
     let tables = asked["tables"].as_array().unwrap_or_else(|| panic!("no tables: {asked}"));
     assert_eq!(tables.len(), 1, "{asked}");

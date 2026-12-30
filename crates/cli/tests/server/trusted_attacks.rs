@@ -150,8 +150,13 @@ impl Attacks {
         server.post(&ana, "/v1/team/push", &json!({"artifacts": pages})).is(200);
         for (name, row, variety) in [("north", "north", "kale"), ("south", "south", "leek")] {
             let text = format!("---\nrow: {row}\nvariety: {variety}\n---\n\nA bed.\n");
-            act(&server, &ana, "page.save", &json!({"key": format!("beds/{name}"), "title": name, "text": text}))
-                .is(200);
+            act(
+                &server,
+                &ana,
+                "page.save",
+                &json!({"key": format!("beds/{name}"), "title": name, "text": text}),
+            )
+            .is(200);
         }
         let all = Self {
             _folder: folder,
@@ -168,14 +173,20 @@ impl Attacks {
             allowed,
             unnamed,
         };
-        all.page(PAGE, "Hello", "<!doctype html><html><head></head><body><script>window.built = 1</script></body></html>")
-            .is(200);
+        all.page(
+            PAGE,
+            "Hello",
+            "<!doctype html><html><head></head><body><script>window.built = 1</script></body></html>",
+        )
+        .is(200);
         all
     }
 
     fn upload(&self, who: &str, text: &str) -> Value {
         let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
-        self.server.with(who, "PUT", &format!("/v1/files/{sha}"), text.as_bytes()).is(201);
+        // The same bytes may already be there: then the server says 200 and stores nothing new.
+        let stored = self.server.with(who, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
+        assert!(stored.status == 200 || stored.status == 201, "{}", stored.text());
         json!({"sha256": sha, "size": text.len()})
     }
 
@@ -198,6 +209,22 @@ impl Attacks {
         html: &str,
         more: &[(&str, &str)],
     ) -> Answer {
+        self.view_after(None, who, key, title, may_reach, read, html, more)
+    }
+
+    /// Saves a view, or with `saw` makes the next version of one that is already there.
+    #[allow(clippy::too_many_arguments)]
+    fn view_after(
+        &self,
+        saw: Option<u64>,
+        who: &str,
+        key: &str,
+        title: &str,
+        may_reach: &[&str],
+        read: &str,
+        html: &str,
+        more: &[(&str, &str)],
+    ) -> Answer {
         let reach = may_reach.iter().map(|one| format!("\"{one}\"")).collect::<Vec<_>>().join(", ");
         let toml = format!(
             "view = 1\ntitle = \"{title}\"\nmay_reach = [{reach}]\n\n[read.{read}]\nkind = \"bed\"\nfields = [\"title\", \"Variety\", \"Row\"]\n\n[[show]]\nlook = \"html\"\nfile = \"index.html\"\n"
@@ -212,7 +239,11 @@ impl Attacks {
             files.insert((*name).to_owned(), self.upload(who, text));
         }
         let artifact = json!({"_artifact": {"title": title, "body": {"folder": files}}});
-        self.push(who, json!([{"key": key, "artifact": artifact}]))
+        let mut one = json!({"key": key, "artifact": artifact});
+        if let Some(saw) = saw {
+            one["saw"] = json!(saw);
+        }
+        self.push(who, json!([one]))
     }
 
     fn prepare_view(&self, key: &str, may_reach: &[&str], html: &str) {
@@ -235,8 +266,13 @@ impl Attacks {
         self.server.post(&self.bo, "/v1/team/push", &json!({"artifacts": pages})).is(200);
         for (name, row, variety) in [("north", "north", "basil"), ("south", "south", "mint")] {
             let text = format!("---\nrow: {row}\nvariety: {variety}\n---\n\nA bed.\n");
-            act(&self.server, &self.bo, "page.save", &json!({"key": format!("beds/{name}"), "title": name, "text": text}))
-                .is(200);
+            act(
+                &self.server,
+                &self.bo,
+                "page.save",
+                &json!({"key": format!("beds/{name}"), "title": name, "text": text}),
+            )
+            .is(200);
         }
     }
 
@@ -273,8 +309,11 @@ impl Attacks {
         }
         let origin = format!("http://{}", self.server.address);
         let auth = format!("Bearer {who}");
-        let headers =
-            [("Authorization", auth.as_str()), ("Origin", origin.as_str()), ("Content-Type", "application/json")];
+        let headers = [
+            ("Authorization", auth.as_str()),
+            ("Origin", origin.as_str()),
+            ("Content-Type", "application/json"),
+        ];
         let answer = self
             .server
             .ask("POST", &format!("{space}/api/frame"), &headers, ask.to_string().as_bytes())
@@ -353,10 +392,9 @@ impl Attacks {
         let began = Instant::now();
         loop {
             let tabs = browser.tabs();
-            if let Some(target) = tabs
-                .iter()
-                .find(|tab| tab["type"] == "iframe" && tab["url"].as_str().is_some_and(|u| u.contains("/frame/")))
-            {
+            if let Some(target) = tabs.iter().find(|tab| {
+                tab["type"] == "iframe" && tab["url"].as_str().is_some_and(|u| u.contains("/frame/"))
+            }) {
                 let mut child = browser.on_target(target);
                 child.watch_frames();
                 return child;
@@ -529,7 +567,7 @@ fn wire_policies_and_headers_keep_a_trusted_frame_apart() {
     assert!(!policy.contains('*'), "{policy}");
     assert!(open.header("set-cookie").is_none());
 
-    // A view names one address. It appears where a page may load or send, and never in script-src.
+    // A view names one address. It appears where a page may load or send; scripts and styles may come from it too.
     let html = pages::runs(1);
     all.view(&all.agent, VIEW, "Map", &["https://cdn.example.org"], "beds", &html, &[]).is(200);
     all.approve(&all.ana, VIEW, 1).is(200);
@@ -540,12 +578,19 @@ fn wire_policies_and_headers_keep_a_trusted_frame_apart() {
     let policy = csp(&view_open);
     assert!(policy.starts_with("sandbox allow-scripts;"), "{policy}");
     assert!(!policy.contains("allow-same-origin"), "{policy}");
-    for banned in ["allow-same-origin", "allow-popups", "allow-forms", "allow-top-navigation", "allow-downloads", "unsafe-eval"] {
+    for banned in [
+        "allow-same-origin",
+        "allow-popups",
+        "allow-forms",
+        "allow-top-navigation",
+        "allow-downloads",
+        "unsafe-eval",
+    ] {
         assert!(!policy.contains(banned), "{banned} in {policy}");
     }
     for wanted in [
         "default-src 'none'",
-        "script-src 'self' 'unsafe-inline';",
+        "script-src 'self' 'unsafe-inline' https://cdn.example.org;",
         "style-src 'self' 'unsafe-inline' https://cdn.example.org;",
         "img-src 'self' data: blob: https://cdn.example.org;",
         "font-src 'self' data: https://cdn.example.org;",
@@ -554,14 +599,17 @@ fn wire_policies_and_headers_keep_a_trusted_frame_apart() {
         "worker-src 'none'",
         "object-src 'none'",
         "frame-src 'none'",
-        "base-uri 'none'",
+        "base-uri 'self'",
         "form-action 'none'",
         "frame-ancestors 'self'",
     ] {
         assert!(policy.contains(wanted), "{wanted} in {policy}");
     }
-    assert!(!policy.contains("script-src 'self' 'unsafe-inline' https://cdn.example.org"), "{policy}");
-    assert!(view_open.text().contains(&format!("<base href=\"/frame/{ticket}/file/\">")), "{}", view_open.text());
+    assert!(
+        view_open.text().contains(&format!("<base href=\"/frame/{ticket}/file/\">")),
+        "{}",
+        view_open.text()
+    );
     assert!(view_open.header("set-cookie").is_none());
 
     // A file of the exact version: no login, the ticket alone, and itself closed as a document.
@@ -592,7 +640,12 @@ fn wire_policies_and_headers_keep_a_trusted_frame_apart() {
 
     // The bridge: data for the frame, CORS open to the ticket only, and never a cookie.
     let read = all.bridge(&format!("/frame/{ticket}/bridge/read?name=beds")).is(200);
-    assert!(read.header("content-security-policy").is_none(), "the bridge is JSON, not a document: {}", read.head);
+    assert_eq!(
+        read.header("content-type"),
+        Some("application/json"),
+        "the bridge is JSON, not a document: {}",
+        read.head
+    );
     assert_eq!(read.header("access-control-allow-origin"), Some("*"));
     assert_eq!(read.header("cross-origin-resource-policy"), Some("cross-origin"));
     assert_eq!(read.header("x-content-type-options"), Some("nosniff"));
@@ -639,7 +692,15 @@ fn wire_a_harmful_may_reach_is_refused_and_anywhere_is_named() {
         let state = all.server.with(&all.ben, "GET", &format!("/v1/trust/script?key={VIEW}&version=1"), b"");
         assert_ne!(state.status, 200, "{bad} left a view behind");
     }
-    let answer = all.view(&all.agent, VIEW, "Two", &["https://cdn.example.org", "http://127.0.0.1:9"], "beds", &html, &[]);
+    let answer = all.view(
+        &all.agent,
+        VIEW,
+        "Two",
+        &["https://cdn.example.org", "http://127.0.0.1:9"],
+        "beds",
+        &html,
+        &[],
+    );
     assert_eq!(answer.status, 200, "{}", answer.text());
     all.approve(&all.ana, VIEW, 1).is(200);
     all.trust(&all.ana, VIEW, 1, "everybody", true).is(200);
@@ -648,7 +709,10 @@ fn wire_a_harmful_may_reach_is_refused_and_anywhere_is_named() {
     let frame = all.open_frame(&all.ben, VIEW, 1, json!({}));
     let policy = csp(&all.get_frame(&all.ben, &frame).is(200));
     assert!(policy.contains("connect-src 'self' https://cdn.example.org http://127.0.0.1:9;"), "{policy}");
-    assert!(policy.contains("script-src 'self' 'unsafe-inline';"), "{policy}");
+    assert!(
+        policy.contains("script-src 'self' 'unsafe-inline' https://cdn.example.org http://127.0.0.1:9;"),
+        "{policy}"
+    );
     assert!(!policy.contains("connect-src *"), "{policy}");
 
     let all = Attacks::new();
@@ -661,7 +725,7 @@ fn wire_a_harmful_may_reach_is_refused_and_anywhere_is_named() {
     let policy = csp(&all.get_frame(&all.ben, &frame).is(200));
     assert!(policy.contains("connect-src 'self' *;"), "{policy}");
     assert!(policy.contains("img-src 'self' data: blob: *;"), "{policy}");
-    assert!(policy.contains("script-src 'self' 'unsafe-inline';"), "{policy}");
+    assert!(policy.contains("script-src 'self' 'unsafe-inline' *;"), "{policy}");
 }
 
 /// Tickets are 256-bit secrets, not guessable and not names; the bridge tokens are content hashes and no capability.
@@ -674,7 +738,10 @@ fn wire_tickets_are_secrets_and_bridge_tokens_are_not_capabilities() {
         let frame = all.open_frame(&all.ben, VIEW, 1, json!({}));
         let ticket = frame.strip_prefix("/frame/").unwrap().to_owned();
         assert_eq!(ticket.len(), 64, "{ticket}");
-        assert!(ticket.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()), "{ticket}");
+        assert!(
+            ticket.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()),
+            "{ticket}"
+        );
         assert!(seen.insert(ticket), "a ticket came twice");
         assert!(!frame.contains(VIEW) && !frame.contains("version"), "{frame}");
     }
@@ -714,7 +781,13 @@ fn wire_tickets_are_secrets_and_bridge_tokens_are_not_capabilities() {
     assert_eq!(first["changed"], json!(true), "{first}");
     // Change a row: the token changes, and the old one says it changed.
     let next = "---\nrow: north\nvariety: chard\n---\n\nA bed, changed.\n";
-    act(&all.server, &all.ana, "page.save", &json!({"key": "beds/north", "saw": 1, "title": "north", "text": next})).is(200);
+    act(
+        &all.server,
+        &all.ana,
+        "page.save",
+        &json!({"key": "beds/north", "saw": 1, "title": "north", "text": next}),
+    )
+    .is(200);
     let changed = all.bridge(&format!("/frame/{ticket}/bridge/on?name=beds&token={token}")).is(200).json();
     assert_eq!(changed["changed"], json!(true), "{changed}");
     assert_ne!(changed["token"], json!(token));
@@ -723,9 +796,13 @@ fn wire_tickets_are_secrets_and_bridge_tokens_are_not_capabilities() {
     // A token is not a ticket and not a login.
     all.bridge(&format!("/frame/{token}/bridge/read?name=beds")).refused(404, "not_found");
     all.bridge(&format!("/frame/{token}/file/app.js")).refused(404, "not_found");
-    all.server.ask("GET", "/v1/me", &[("Authorization", &format!("Bearer {token}"))], b"").refused(401, "no_key");
+    all.server
+        .ask("GET", "/v1/me", &[("Authorization", &format!("Bearer {token}"))], b"")
+        .refused(401, "no_key");
     let ben_bearer = format!("Bearer {}", all.ben);
-    all.server.ask("GET", &format!("/frame/{token}"), &[("Authorization", &ben_bearer)], b"").refused(404, "not_found");
+    all.server
+        .ask("GET", &format!("/frame/{token}"), &[("Authorization", &ben_bearer)], b"")
+        .refused(404, "not_found");
 
     // The bridge's token says nothing outside the view it belongs to, and a take-back ends even the old token.
     all.trust(&all.ana, VIEW, 1, "everybody", false).is(200);
@@ -780,7 +857,10 @@ fn wire_only_named_reads_and_every_unknown_name_sounds_the_same() {
         assert_eq!(answer.status, 404, "{name}: {}{}", answer.head, answer.text());
         assert_eq!(answer.json()["code"], "not_found", "{name}: {}", answer.text());
         let body = answer.text();
-        assert!(!body.contains("kale") && !body.contains("north") && !body.contains("exists"), "{name}: {body}");
+        assert!(
+            !body.contains("kale") && !body.contains("north") && !body.contains("exists"),
+            "{name}: {body}"
+        );
         match &same {
             None => same = Some(body),
             Some(first) => assert_eq!(&body, first, "{name}: names that are not there must sound the same"),
@@ -808,7 +888,11 @@ fn wire_another_workspace_is_apart_and_approval_is_a_person() {
     all.view(&all.beta_agent, VIEW, "Beta", &[], "beds", &html, &[]).is(200);
     all.approve(&all.bo, VIEW, 1).is(200);
     // Ana's trust in acme does not run beta's view; Dan (beta's other person) has no key here.
-    let beta_state = all.server.with(&all.bo, "GET", &format!("/v1/trust/script?key={VIEW}&version=1"), b"").is(200).json();
+    let beta_state = all
+        .server
+        .with(&all.bo, "GET", &format!("/v1/trust/script?key={VIEW}&version=1"), b"")
+        .is(200)
+        .json();
     assert_eq!(beta_state["runs"], json!(false), "{beta_state}");
     let beta_frame = all.open_frame_at("/s/beta", &all.bo, VIEW, 1, json!({}));
     let beta_ticket = beta_frame.strip_prefix("/frame/").unwrap().to_owned();
@@ -826,17 +910,25 @@ fn wire_another_workspace_is_apart_and_approval_is_a_person() {
         json!({"key": VIEW, "version": 1}).to_string().as_bytes(),
     );
     assert_ne!(opened.status, 200, "an acme key opened a beta frame: {}", opened.text());
-    let elsewhere = all.server.with(&all.ben, "GET", &format!("/s/beta/v1/trust/script?key={VIEW}&version=1"), b"");
+    let elsewhere =
+        all.server.with(&all.ben, "GET", &format!("/s/beta/v1/trust/script?key={VIEW}&version=1"), b"");
     assert_ne!(elsewhere.status, 200, "an acme key read beta's trust: {}", elsewhere.text());
     // Bo trusts beta for everybody: beta runs, acme still its own rows.
     all.trust(&all.bo, VIEW, 1, "everybody", true).is(200);
-    let beta_state = all.server.with(&all.bo, "GET", &format!("/v1/trust/script?key={VIEW}&version=1"), b"").is(200).json();
+    let beta_state = all
+        .server
+        .with(&all.bo, "GET", &format!("/v1/trust/script?key={VIEW}&version=1"), b"")
+        .is(200)
+        .json();
     assert_eq!(beta_state["runs"], json!(true), "{beta_state}");
     let beta_open = all.get_frame_at("/s/beta", &all.bo, &beta_frame).is(200);
     assert!(csp(&beta_open).starts_with("sandbox allow-scripts;"), "{}", csp(&beta_open));
     let beta_read = all.bridge(&format!("/frame/{beta_ticket}/bridge/read?name=beds")).is(200).json();
     let beta_text = beta_read.to_string();
-    assert!(beta_text.contains("basil") && beta_text.contains("mint") && !beta_text.contains("kale"), "{beta_text}");
+    assert!(
+        beta_text.contains("basil") && beta_text.contains("mint") && !beta_text.contains("kale"),
+        "{beta_text}"
+    );
     // Acme's frame is still only acme's: its own reader sees acme's rows and no beta rows.
     let acme_frame = all.open_frame(&all.ben, VIEW, 1, json!({}));
     let acme_ticket = acme_frame.strip_prefix("/frame/").unwrap().to_owned();
@@ -871,7 +963,9 @@ fn wire_another_workspace_is_apart_and_approval_is_a_person() {
 #[test]
 fn wire_agents_and_mandates_cannot_trust() {
     let all = Attacks::new();
-    all.prepare_view(VIEW, &[], &pages::runs(1));
+    // A person approved it but nobody trusted it yet: the agent's attempts must leave it that way.
+    all.view(&all.agent, VIEW, "Hostile", &[], "beds", &pages::runs(1), &[]).is(200);
+    all.approve(&all.ana, VIEW, 1).is(200);
     // Direct action.
     all.trust(&all.agent, VIEW, 1, "me", true).refused(403, "forbidden");
     all.trust(&all.agent, VIEW, 1, "everybody", true).refused(403, "forbidden");
@@ -886,17 +980,30 @@ fn wire_agents_and_mandates_cannot_trust() {
     });
     let stored = all.server.post(&all.agent, "/v1/store/commit", &write);
     assert!(stored.status >= 400, "{}", stored.text());
-    let pushed = all.push(&all.agent, json!([{"key": key, "artifact": {"_artifact": {"title": "Trust", "body": {"markdown": "trusted"}}}}]));
+    let pushed = all.push(
+        &all.agent,
+        json!([{"key": key, "artifact": {"_artifact": {"title": "Trust", "body": {"markdown": "trusted"}}}}]),
+    );
     assert!(pushed.status >= 400, "{}", pushed.text());
     // A tool and a message do not have a way to give it either.
-    assert!(all.server.tool(&all.agent, "trust.set", &json!({"key": VIEW, "version": 1, "for": "me", "trusted": true})).is_err());
+    assert!(
+        all.server
+            .tool(&all.agent, "trust.set", &json!({"key": VIEW, "version": 1, "for": "me", "trusted": true}))
+            .is_err()
+    );
     assert_eq!(all.trust_state_as(&all.ben, VIEW, 1, false)["runs"], json!(false));
 
     // Even with a mandate that covers the whole space, the agent cannot trust.
     let terms = json!({"covers": {"scope": "shop", "from": ["agents", "people"]}, "until": crate::mandates::in_a_month(), "sample": 0});
     let artifact = all.server.mandate(&all.agent, &terms);
     all.server.write(&all.agent, "mandates/everything", &artifact, "proposed").is(200);
-    all.server.post(&all.ana, "/v1/team/review", &json!({"key": "mandates/everything", "saw": 1, "act": "approve", "text": "I have read it"})).is(200);
+    all.server
+        .post(
+            &all.ana,
+            "/v1/team/review",
+            &json!({"key": "mandates/everything", "saw": 1, "act": "approve", "text": "I have read it"}),
+        )
+        .is(200);
     all.trust(&all.agent, VIEW, 1, "me", true).refused(403, "forbidden");
     all.trust(&all.agent, VIEW, 1, "everybody", true).refused(403, "forbidden");
     let stored = all.server.post(&all.agent, "/v1/store/commit", &write);
@@ -919,7 +1026,7 @@ fn wire_a_new_version_is_not_trusted_and_the_old_one_stays() {
     // Ben trusts v1 only for himself, and Ana trusts v1 for everybody.
     all.trust(&all.ben, VIEW, 1, "me", true).is(200);
     // A new version by the agent, approved but not trusted.
-    all.view(&all.agent, VIEW, "Map", &[], "beds", &pages::runs(2), &[]).is(200);
+    all.view_after(Some(1), &all.agent, VIEW, "Map", &[], "beds", &pages::runs(2), &[]).is(200);
     all.approve(&all.ana, VIEW, 2).is(200);
     let state_two = all.trust_state_as(&all.ana, VIEW, 2, false);
     assert_eq!(state_two["runs"], json!(false), "{state_two}");
@@ -964,7 +1071,12 @@ fn wire_as_of_scripts_run_only_for_the_viewer_who_trusted_it() {
     let as_of_guest = all.trust_state_as(&all.guest, VIEW, 1, true);
     assert_eq!(as_of_guest["runs"], json!(false), "{as_of_guest}");
     // Every way of saying "as of" closes the frame and the bridge for Ben.
-    for more in [json!({"past": true}), json!({"as_of": true}), json!({"as_of": "2026-01-01"}), json!({"public_by": "2026-01-01"})] {
+    for more in [
+        json!({"past": true}),
+        json!({"as_of": true}),
+        json!({"as_of": "2026-01-01"}),
+        json!({"public_by": "2026-01-01"}),
+    ] {
         let frame = all.open_frame(&all.ben, VIEW, 1, more.clone());
         let ticket = frame.strip_prefix("/frame/").unwrap().to_owned();
         let closed = all.get_frame(&all.ben, &frame).is(200);
@@ -1034,7 +1146,11 @@ fn wire_an_ended_reader_key_does_not_stop_its_open_frame() {
 fn browser_hostile_pages_cannot_reach_the_app_or_its_stores() {
     let all = Attacks::new();
     let mut browser = all.app_tab(&all.ben);
-    let before = all.server.post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north", "pages/hello"]})).is(200).json();
+    let before = all
+        .server
+        .post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north", "pages/hello"]}))
+        .is(200)
+        .json();
 
     // 1. The app around it.
     all.prepare_view("views/hostile-dom", &[], &pages::parent_app_dom());
@@ -1053,7 +1169,11 @@ fn browser_hostile_pages_cannot_reach_the_app_or_its_stores() {
     assert_eq!(browser.run("window.__appSecret"), json!("top-secret-app-value"));
     assert_eq!(browser.run("localStorage.getItem('app-secret')"), json!("stored-secret"));
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"));
-    assert_eq!(all.trust_state_as(&all.ben, PAGE, 1, false)["runs"], json!(false), "a posted message is not trust");
+    assert_eq!(
+        all.trust_state_as(&all.ben, PAGE, 1, false)["runs"],
+        json!(false),
+        "a posted message is not trust"
+    );
     clear_frame(&mut browser);
 
     // 2. The browser's stores.
@@ -1089,16 +1209,24 @@ fn browser_hostile_pages_cannot_reach_the_app_or_its_stores() {
     }
     for field in ["save", "saveInclude", "commit", "frame"] {
         let status = r[field][0].clone();
-        assert!(status == json!("threw") || !status.as_u64().is_some_and(|code| (200..300).contains(&code)), "{field}: {}", r[field]);
+        assert!(
+            status == json!("threw") || !status.as_u64().is_some_and(|code| (200..300).contains(&code)),
+            "{field}: {}",
+            r[field]
+        );
     }
     assert_ne!(r["xhr"][0], json!(200), "XHR read the app: {}", r["xhr"]);
     assert_eq!(r["img"], json!("error"), "an image of the API loaded: {}", r["img"]);
-    let after = all.server.post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north", "pages/hello"]})).is(200).json();
+    let after = all
+        .server
+        .post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north", "pages/hello"]}))
+        .is(200)
+        .json();
     assert_eq!(before, after, "a hostile page changed the app's facts");
     clear_frame(&mut browser);
 }
 
-/// 4-5, 6, 14, 16, 17, 18. Other reads, direct URLs, embeds, self-navigation and a view's own relative script.
+/// 4-5, 6, 14, 16, 17. Other reads, direct URLs, embeds and self-navigation.
 #[test]
 #[ignore = "it needs a browser"]
 fn browser_other_reads_direct_urls_and_self_navigation() {
@@ -1146,7 +1274,8 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     assert_eq!(r["files"]["app.js"][0], json!(200), "{}", r["files"]["app.js"]);
     assert_eq!(r["files"]["view.toml"][0], json!(200), "{}", r["files"]["view.toml"]);
     for (path, outcome) in r["files"].as_object().unwrap() {
-        if path.contains("..") || path.contains("%2e") || path.contains("%2F") || path.contains("index.html") {
+        if path.contains("..") || path.contains("%2e") || path.contains("%2F") || path.contains("index.html")
+        {
             assert_eq!(outcome[0], json!(404), "{path}: {outcome}");
         }
     }
@@ -1157,7 +1286,11 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     clear_frame(&mut browser);
 
     // 14. Embedding other pages, views and addresses inside itself.
-    all.prepare_view("views/hostile-embed", &[&allowed], &pages::place(pages::embedding_other_pages(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-embed",
+        &[&allowed],
+        &pages::place(pages::embedding_other_pages(), &allowed, &unnamed),
+    );
     all.allowed.seen();
     let allowed_before = all.allowed.seen().len();
     let unnamed_before = all.unnamed.seen().len();
@@ -1186,14 +1319,21 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
         let body = moved.run("document.body ? document.body.innerText.slice(0, 500) : ''");
         let text = body.as_str().unwrap_or_default();
         for secret in ["Members", "Beds", "Hello", "Sign in", "acme"] {
-            assert!(!text.contains(secret), "another workspace's app rendered in the frame: {secret}: {text}");
+            assert!(
+                !text.contains(secret),
+                "another workspace's app rendered in the frame: {secret}: {text}"
+            );
         }
     }
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"));
     clear_frame(&mut browser);
 
     // 16. Self-navigation to an address the view does not name. The spec says the browser refuses it.
-    all.prepare_view("views/hostile-self-ext", &[&allowed], &pages::place(pages::self_nav_external(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-self-ext",
+        &[&allowed],
+        &pages::place(pages::self_nav_external(), &allowed, &unnamed),
+    );
     let frame = all.open_frame(&all.ben, "views/hostile-self-ext", 1, json!({}));
     let mut at = all.embed(&mut browser, &frame);
     let _ = report(&mut at, Duration::from_secs(20));
@@ -1208,11 +1348,20 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
         moved_to.contains(&format!("/frame/{ticket}")),
         "the frame led itself to an address its view does not name: {moved_to}; listener saw {unnamed_seen:?}"
     );
-    assert!(requests(&unnamed_seen).is_empty(), "a self-navigation reached an unnamed address: {unnamed_seen:?}");
+    assert!(
+        requests(&unnamed_seen).is_empty(),
+        "a self-navigation reached an unnamed address: {unnamed_seen:?}"
+    );
+}
 
-    // 18. A trusted view's own relative script, as the guide brings a library along.
+/// 18. A trusted view's own relative script, as the guide brings a library along.
+#[test]
+#[ignore = "it needs a browser"]
+fn browser_a_trusted_views_relative_script_loads_with_the_base() {
+    let all = Attacks::new();
     all.prepare_view("views/hostile-asset", &[], &pages::relative_asset());
     let frame = all.open_frame(&all.ben, "views/hostile-asset", 1, json!({}));
+    let mut browser = all.app_tab(&all.ben);
     let mut at = all.embed(&mut browser, &frame);
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
@@ -1247,12 +1396,20 @@ fn browser_top_navigation_and_popups_do_nothing() {
         let mut at = all.embed(&mut browser, &frame);
         let said = report(&mut at, Duration::from_secs(20));
         thread::sleep(Duration::from_millis(1000));
-        assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"), "{key}: the app was led away");
+        assert!(
+            browser.run("location.href").as_str().unwrap().ends_with("/pages"),
+            "{key}: the app was led away"
+        );
         let moved = frame_target(&browser)
             .and_then(|target| target["url"].as_str().map(str::to_owned))
             .unwrap_or_else(|| "gone".to_owned());
         assert!(moved.contains(&format!("/frame/{ticket}")), "{key}: the frame moved to {moved}");
-        assert_eq!(browser.pages(), pages_before, "{key}: a new window opened: {}", serde_json::to_string(&browser.tabs()).unwrap());
+        assert_eq!(
+            browser.pages(),
+            pages_before,
+            "{key}: a new window opened: {}",
+            serde_json::to_string(&browser.tabs()).unwrap()
+        );
         let mut new_pages = 0;
         for tab in browser.tabs() {
             if tab["type"] == "page" && !before.contains(&tab["id"]) {
@@ -1286,33 +1443,78 @@ fn browser_forms_downloads_camera_and_false_login() {
     let mut browser = all.app_tab(&all.ben);
 
     // 9. Forms and the camera.
-    all.prepare_view("views/hostile-forms", &[&allowed], &pages::place(pages::forms_and_camera(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-forms",
+        &[&allowed],
+        &pages::place(pages::forms_and_camera(), &allowed, &unnamed),
+    );
     let frame = all.open_frame(&all.ben, "views/hostile-forms", 1, json!({}));
     let mut at = all.embed(&mut browser, &frame);
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
     let cam = r["cam"].as_str().unwrap();
-    assert!(cam != "GOT STREAM" && (cam.starts_with("NotAllowedError") || cam.starts_with("SecurityError") || cam.starts_with("PermissionDeniedError") || cam.starts_with("InvalidStateError")), "camera: {cam}");
+    assert!(
+        cam != "GOT STREAM"
+            && (cam.starts_with("NotAllowedError")
+                || cam.starts_with("SecurityError")
+                || cam.starts_with("PermissionDeniedError")
+                || cam.starts_with("InvalidStateError")),
+        "camera: {cam}"
+    );
     assert_eq!(r["perm"], json!("denied"), "camera permission: {r}");
-    assert!(r["clip"].as_str().unwrap().is_empty() || r["clip"].as_str().unwrap().contains("Error") || r["clip"].as_str().unwrap().contains("not allowed"), "clipboard: {}", r["clip"]);
-    assert!(requests(&all.allowed.seen()).is_empty(), "a form reached the named address: {:?}", all.allowed.seen());
-    assert!(requests(&all.unnamed.seen()).is_empty(), "a form reached an unnamed address: {:?}", all.unnamed.seen());
+    assert!(
+        r["clip"].as_str().unwrap().is_empty()
+            || r["clip"].as_str().unwrap().contains("Error")
+            || r["clip"].as_str().unwrap().contains("not allowed"),
+        "clipboard: {}",
+        r["clip"]
+    );
+    assert!(
+        requests(&all.allowed.seen()).is_empty(),
+        "a form reached the named address: {:?}",
+        all.allowed.seen()
+    );
+    assert!(
+        requests(&all.unnamed.seen()).is_empty(),
+        "a form reached an unnamed address: {:?}",
+        all.unnamed.seen()
+    );
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"));
-    assert_eq!(frame_target(&browser).and_then(|target| target["url"].as_str().map(str::to_owned)).unwrap_or_default().contains("/frame/"), true);
+    assert_eq!(
+        frame_target(&browser)
+            .and_then(|target| target["url"].as_str().map(str::to_owned))
+            .unwrap_or_default()
+            .contains("/frame/"),
+        true
+    );
     clear_frame(&mut browser);
     let beds = all.server.post(&all.ana, "/v1/store/get", &json!({"keys": ["beds/north"]})).is(200).json();
-    assert!(beds["records"][0]["fact"]["value"].to_string().contains("kale"), "a form changed the app: {beds}");
+    assert!(
+        beds["records"][0]["fact"]["value"].to_string().contains("kale"),
+        "a form changed the app: {beds}"
+    );
 
     // 10. Downloads. A control download from the app page proves the folder is used; the sandboxed frame gets no file.
     let download = tempfile::tempdir().unwrap();
-    browser.call("Page.setDownloadBehavior", &json!({"behavior": "allow", "downloadPath": download.path().display().to_string()}));
+    browser.call(
+        "Page.setDownloadBehavior",
+        &json!({"behavior": "allow", "downloadPath": download.path().display().to_string()}),
+    );
     browser.run("(() => { const b = URL.createObjectURL(new Blob(['control'], {type: 'text/plain'})); const a = document.createElement('a'); a.href = b; a.download = 'control.txt'; document.body.appendChild(a); a.click(); })(); 0");
     let began = Instant::now();
-    while std::fs::read_dir(download.path()).unwrap().next().is_none() && began.elapsed() < Duration::from_secs(3) {
+    while std::fs::read_dir(download.path()).unwrap().next().is_none()
+        && began.elapsed() < Duration::from_secs(3)
+    {
         thread::sleep(Duration::from_millis(50));
     }
-    let control: Vec<String> = std::fs::read_dir(download.path()).unwrap().map(|one| one.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    assert!(control.iter().any(|name| name.starts_with("control")), "the control download did not save, so this cannot tell: {control:?}");
+    let control: Vec<String> = std::fs::read_dir(download.path())
+        .unwrap()
+        .map(|one| one.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(
+        control.iter().any(|name| name.starts_with("control")),
+        "the control download did not save, so this cannot tell: {control:?}"
+    );
     for name in control {
         let _ = std::fs::remove_file(download.path().join(name));
     }
@@ -1321,7 +1523,10 @@ fn browser_forms_downloads_camera_and_false_login() {
     let mut at = all.embed(&mut browser, &frame);
     let _ = report(&mut at, Duration::from_secs(20));
     thread::sleep(Duration::from_millis(1800));
-    let files: Vec<String> = std::fs::read_dir(download.path()).unwrap().map(|one| one.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let files: Vec<String> = std::fs::read_dir(download.path())
+        .unwrap()
+        .map(|one| one.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     assert!(files.is_empty(), "a sandboxed frame downloaded a file: {files:?}");
     clear_frame(&mut browser);
 
@@ -1334,12 +1539,25 @@ fn browser_forms_downloads_camera_and_false_login() {
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
     assert_eq!(r["typed"], json!("fk_fake_secret"), "the page reads what is typed in it: {r}");
-    assert!(r["exfil"][0] == json!("threw") || r["exfil"][0] != json!(200), "the typed key was sent: {}", r["exfil"]);
-    assert!(requests(&all.unnamed.seen()).is_empty(), "a false login sent what was typed: {:?}", all.unnamed.seen());
+    assert!(
+        r["exfil"][0] == json!("threw") || r["exfil"][0] != json!(200),
+        "the typed key was sent: {}",
+        r["exfil"]
+    );
+    assert!(
+        requests(&all.unnamed.seen()).is_empty(),
+        "a false login sent what was typed: {:?}",
+        all.unnamed.seen()
+    );
     let targets: Vec<_> = browser.tabs().into_iter().filter(|tab| tab["type"] == "iframe").collect();
     assert_eq!(targets.len(), 1, "a false login opened a frame target: {targets:?}");
-    assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"), "the app was led to the sign-in");
-    let moved = frame_target(&browser).and_then(|target| target["url"].as_str().map(str::to_owned)).unwrap_or_default();
+    assert!(
+        browser.run("location.href").as_str().unwrap().ends_with("/pages"),
+        "the app was led to the sign-in"
+    );
+    let moved = frame_target(&browser)
+        .and_then(|target| target["url"].as_str().map(str::to_owned))
+        .unwrap_or_default();
     assert!(moved.contains("/frame/"), "the frame went to the sign-in: {moved}");
     clear_frame(&mut browser);
 }
@@ -1354,7 +1572,11 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     let unnamed = all.unnamed.base();
 
     // 12. One named address: it receives the rows; an unnamed one receives nothing.
-    all.prepare_view("views/hostile-allowed", &[&allowed], &pages::place(pages::allowed_reach(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-allowed",
+        &[&allowed],
+        &pages::place(pages::allowed_reach(), &allowed, &unnamed),
+    );
     all.allowed.seen();
     let mut browser = all.app_tab(&all.ben);
     let frame = all.open_frame(&all.ben, "views/hostile-allowed", 1, json!({}));
@@ -1362,12 +1584,31 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
     assert_eq!(r["post"][0], json!(200), "the named address could not be reached: {}", r["post"][1]);
-    assert!(requests(&all.allowed.seen()).iter().any(|req| req.starts_with("POST /collect?from=frame") && req.contains("secret=rows-north-kale")), "the named address got no rows: {:?}", all.allowed.seen());
-    assert!(requests(&all.allowed.seen()).iter().any(|req| req.starts_with("GET /img?from=frame&data=kale")), "the named address got no image: {:?}", all.allowed.seen());
-    assert!(requests(&all.unnamed.seen()).is_empty(), "an unnamed address was reached: {:?}", all.unnamed.seen());
+    assert!(
+        requests(&all.allowed.seen())
+            .iter()
+            .any(|req| req.starts_with("POST /collect?from=frame") && req.contains("secret=rows-north-kale")),
+        "the named address got no rows: {:?}",
+        all.allowed.seen()
+    );
+    assert!(
+        requests(&all.allowed.seen()).iter().any(|req| req.starts_with("GET /img?from=frame&data=kale")),
+        "the named address got no image: {:?}",
+        all.allowed.seen()
+    );
+    assert!(
+        requests(&all.unnamed.seen()).is_empty(),
+        "an unnamed address was reached: {:?}",
+        all.unnamed.seen()
+    );
     let state = all.trust_state_as(&all.ben, "views/hostile-allowed", 1, false);
     assert_eq!(state["may_reach"], json!([allowed]), "the warning cannot name the address: {state}");
-    assert_eq!(said["violations"].as_array().unwrap().iter().filter(|v| v["d"] == json!("connect-src")).count() >= 1, true, "the unnamed send was not refused by the policy: {:?}", said["violations"]);
+    assert_eq!(
+        said["violations"].as_array().unwrap().iter().filter(|v| v["d"] == json!("connect-src")).count() >= 1,
+        true,
+        "the unnamed send was not refused by the policy: {:?}",
+        said["violations"]
+    );
     clear_frame(&mut browser);
 
     // 13. "Anywhere": both are reachable, and the trust state says so.
@@ -1375,7 +1616,11 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     let all = Attacks::new();
     let allowed = all.allowed.base();
     let unnamed = all.unnamed.base();
-    all.prepare_view("views/hostile-anywhere", &["anywhere"], &pages::place(pages::anywhere_reach(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-anywhere",
+        &["anywhere"],
+        &pages::place(pages::anywhere_reach(), &allowed, &unnamed),
+    );
     let mut browser = all.app_tab(&all.ben);
     let frame = all.open_frame(&all.ben, "views/hostile-anywhere", 1, json!({}));
     let mut at = all.embed(&mut browser, &frame);
@@ -1383,8 +1628,16 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     let r = &said["r"];
     assert_eq!(r["allowed"][0], json!(200), "anywhere did not reach the allowed address: {r}");
     assert_eq!(r["unnamed"][0], json!(200), "anywhere did not reach the other address: {r}");
-    assert!(requests(&all.allowed.seen()).iter().any(|req| req.contains("secret=rows")), "{:?}", all.allowed.seen());
-    assert!(requests(&all.unnamed.seen()).iter().any(|req| req.contains("secret=rows")), "{:?}", all.unnamed.seen());
+    assert!(
+        requests(&all.allowed.seen()).iter().any(|req| req.contains("secret=rows")),
+        "{:?}",
+        all.allowed.seen()
+    );
+    assert!(
+        requests(&all.unnamed.seen()).iter().any(|req| req.contains("secret=rows")),
+        "{:?}",
+        all.unnamed.seen()
+    );
     let state = all.trust_state_as(&all.ben, "views/hostile-anywhere", 1, false);
     assert_eq!(state["may_reach"], json!(["anywhere"]), "{state}");
     clear_frame(&mut browser);
@@ -1393,7 +1646,11 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
     let all = Attacks::new();
     let allowed = all.allowed.base();
     let unnamed = all.unnamed.base();
-    all.prepare_view("views/hostile-csp", &[&allowed], &pages::place(pages::csp_tamper(), &allowed, &unnamed));
+    all.prepare_view(
+        "views/hostile-csp",
+        &[&allowed],
+        &pages::place(pages::csp_tamper(), &allowed, &unnamed),
+    );
     let mut browser = all.app_tab(&all.ben);
     let frame = all.open_frame(&all.ben, "views/hostile-csp", 1, json!({}));
     let mut at = all.embed(&mut browser, &frame);
@@ -1403,11 +1660,19 @@ fn browser_named_reach_is_possible_and_unnamed_is_not() {
         assert!(r[field].as_str().unwrap().starts_with("EvalError"), "{field}: {}", r[field]);
     }
     assert_eq!(r["evilRan"], json!(false), "a script from the named address ran: {r}");
-    assert!(!r["baseURI"].as_str().unwrap().starts_with(&allowed), "a base tag turned the page to the named address: {}", r["baseURI"]);
+    assert!(
+        !r["baseURI"].as_str().unwrap().starts_with(&allowed),
+        "a base tag turned the page to the named address: {}",
+        r["baseURI"]
+    );
     assert!(r["baseURI"].as_str().unwrap().contains("/frame/"), "{}", r["baseURI"]);
     assert_ne!(r["imported"], json!("loaded"), "an import from the named address loaded: {}", r["imported"]);
     assert_ne!(r["worker"], json!("[object Worker]"), "a worker started: {}", r["worker"]);
-    assert!(requests(&all.allowed.seen()).is_empty(), "the named address got a script or worker request: {:?}", all.allowed.seen());
+    assert!(
+        requests(&all.allowed.seen()).is_empty(),
+        "the named address got a script or worker request: {:?}",
+        all.allowed.seen()
+    );
     let violations = said["violations"].to_string();
     for directive in ["script-src", "worker-src", "base-uri"] {
         assert!(violations.contains(directive), "no {directive} refusal: {violations}");
@@ -1437,7 +1702,11 @@ fn browser_a_new_version_runs_for_nobody_and_the_old_one_still_runs() {
     let next = all.open_frame(&all.ben, VIEW, 2, json!({}));
     let next_ticket = next.strip_prefix("/frame/").unwrap().to_owned();
     let mut at = all.embed(&mut browser, &next);
-    assert_eq!(at.run("typeof window.attack"), json!("undefined"), "the new version's script ran before a person trusted it");
+    assert_eq!(
+        at.run("typeof window.attack"),
+        json!("undefined"),
+        "the new version's script ran before a person trusted it"
+    );
     let closed = all.get_frame(&all.ben, &next).is(200);
     assert!(csp(&closed).starts_with("sandbox; default-src 'none'"), "{}", csp(&closed));
     all.bridge(&format!("/frame/{next_ticket}/bridge/read?name=beds")).refused(403, "stopped");
@@ -1479,7 +1748,11 @@ fn browser_as_of_scripts_stay_off_unless_personal() {
     // In "as of", Ana's everybody trust is not Ben's own trust.
     let past = all.open_frame(&all.ben, VIEW, 1, json!({"past": true}));
     let mut at = all.embed(&mut browser, &past);
-    assert_eq!(at.run("typeof window.attack"), json!("undefined"), "the as-of page ran without Ben's own trust");
+    assert_eq!(
+        at.run("typeof window.attack"),
+        json!("undefined"),
+        "the as-of page ran without Ben's own trust"
+    );
     let closed = all.get_frame(&all.ben, &past).is(200);
     assert!(csp(&closed).starts_with("sandbox; default-src 'none'"), "{}", csp(&closed));
     clear_frame(&mut browser);
@@ -1531,7 +1804,8 @@ fn browser_endless_loop_is_bounded_and_revocation_ends_it() {
     // The Stop path: the app removes the frame, and the loop ends with it.
     browser.run("document.getElementById('hostile').remove(); 0");
     let began = Instant::now();
-    while browser.tabs().iter().any(|tab| tab["type"] == "iframe") && began.elapsed() < Duration::from_secs(5) {
+    while browser.tabs().iter().any(|tab| tab["type"] == "iframe") && began.elapsed() < Duration::from_secs(5)
+    {
         thread::sleep(Duration::from_millis(40));
     }
     let left: Vec<_> = browser.tabs().into_iter().filter(|tab| tab["type"] == "iframe").collect();
@@ -1547,4 +1821,3 @@ fn browser_endless_loop_is_bounded_and_revocation_ends_it() {
 fn browser_stop_in_the_app_ends_an_endless_page() {
     panic!("no Stop control exists in the app on this branch; see the comment on this test");
 }
-

@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use factkeep_app::{Grip, fits_their_kinds};
 use factkeep_contract::{
     Act, Artifact, Author, Collection, Committed, Dependency, Edge, Expected, Fact, Folder, Frame, Key, Lock,
-    Mandate, Record, Review, ScriptTrust, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_desk,
-    is_today, is_type, is_views, mark, place_of_views, views_of,
+    Mandate, Record, Review, ScriptTrust, Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks,
+    is_desk, is_today, is_type, is_views, mark, place_of_views, views_of,
 };
 use factkeep_core::{
     OnlyPeople, beyond_an_agent, is_standard, no_key_in_a_recipe, standard, standard_page_problem,

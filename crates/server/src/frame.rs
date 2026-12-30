@@ -57,6 +57,8 @@ struct Open {
     workspace: Arc<Workspace>,
     workspace_name: String,
     who: Who,
+    /// The key of whoever opened the frame. Every bridge read and file load asks again whether it is still good.
+    reader: String,
     key: Key,
     version: Version,
     path: Option<String>,
@@ -193,7 +195,8 @@ fn rendered(source: FrameSource, runs: bool, meta: &Meta, ticket: Option<&str>) 
             if let Some(client) = factkeep_review::built_named(CLIENT) {
                 html = inject_head(&html, &format!("<script src=\"/built/{client}\"></script>"));
             }
-            open_frame(FrameSource::Page(html), &meta.may_reach)
+            let with_base = ticket.is_some() && meta.document_path.is_some();
+            open_frame(FrameSource::Page(html), &meta.may_reach, with_base)
         }
         FrameSource::Drawing(html) => closed_frame(FrameSource::Drawing(html)),
     }
@@ -216,6 +219,7 @@ pub(crate) fn open(
             workspace: Arc::clone(&caller.workspace),
             workspace_name: caller.key.workspace.clone(),
             who: caller.who.clone(),
+            reader: caller.key.id.clone(),
             key: ask.key,
             version: ask.version,
             path: meta.document_path,
@@ -248,10 +252,36 @@ pub(crate) fn document(
     Ok(rendered(source, state.runs, &meta, Some(ticket)))
 }
 
-/// Refuses unless the frame's version is still trusted for the reader whose ticket it is.
-async fn trusted(server: &Arc<Server>, opened: &Open) -> Result<(), Refused> {
+/// Refuses when the login that opened this frame has ended, or when its agent is out, and gives who looks now.
+async fn opener(server: &Arc<Server>, opened: &Open) -> Result<Who, Refused> {
+    let Some(line) = server
+        .still_good(opened.reader.clone())
+        .await?
+        .filter(|line| line.workspace == opened.workspace_name && line.name == opened.who.name)
+    else {
+        return Err(Refused::new(
+            StatusCode::FORBIDDEN,
+            "stopped",
+            "the login that opened this frame has ended: open the page again",
+        ));
+    };
     let workspace = Arc::clone(&opened.workspace);
-    let who = opened.who.clone();
+    let name = line.name.clone();
+    let out = server.blocking(move |_| Ok(block_on(workspace.team.reads_nothing(&name))?)).await?;
+    if out {
+        return Err(TeamError::Out(line.name).into());
+    }
+    let mut who = opened.who.clone();
+    who.role = line.role;
+    Ok(who)
+}
+
+/// Refuses unless the login behind the ticket is still good and the version is still trusted for that reader.
+/// Gives who looks now, with the role the key has now.
+async fn trusted(server: &Arc<Server>, opened: &Open) -> Result<Who, Refused> {
+    let who = opener(server, opened).await?;
+    let workspace = Arc::clone(&opened.workspace);
+    let for_trust = who.clone();
     let key = opened.key.clone();
     let version = opened.version;
     let past = opened.past;
@@ -259,7 +289,7 @@ async fn trusted(server: &Arc<Server>, opened: &Open) -> Result<(), Refused> {
     server
         .blocking(move |_| {
             let ask = ScriptTrustAsk { key, version: Some(version), as_of: past };
-            let state = block_on(workspace.team.script_trust(&who, &ask, off))?;
+            let state = block_on(workspace.team.script_trust(&for_trust, &ask, off))?;
             if state.runs {
                 Ok(())
             } else {
@@ -270,13 +300,19 @@ async fn trusted(server: &Arc<Server>, opened: &Open) -> Result<(), Refused> {
                 ))
             }
         })
-        .await
+        .await?;
+    Ok(who)
 }
 
 /// One named read through a frame's bridge, with the rights of whoever opened the frame.
-async fn read_one(server: &Arc<Server>, opened: &Open, name: String) -> Result<ViewReadShown, Refused> {
+async fn read_one(
+    server: &Arc<Server>,
+    opened: &Open,
+    who: &Who,
+    name: String,
+) -> Result<ViewReadShown, Refused> {
     let workspace = Arc::clone(&opened.workspace);
-    let who = opened.who.clone();
+    let who = who.clone();
     let key = opened.key.clone();
     let version = opened.version;
     server
@@ -335,11 +371,11 @@ pub(crate) async fn bridge_read(
     let query = query.unwrap_or_default();
     let result = async {
         let opened = server.bridges.lookup(&ticket).ok_or_else(closed)?;
-        trusted(&server, &opened).await?;
+        let who = trusted(&server, &opened).await?;
         let name = field(&query, "name")
             .filter(|name| !name.is_empty())
             .ok_or_else(|| Refused::invalid("say which read: `name` is missing"))?;
-        let read = read_one(&server, &opened, name).await?;
+        let read = read_one(&server, &opened, &who, name).await?;
         let (value, _) = with_token(&read)?;
         Ok::<_, Refused>(value)
     }
@@ -359,11 +395,11 @@ pub(crate) async fn bridge_on(
     let query = query.unwrap_or_default();
     let result = async {
         let opened = server.bridges.lookup(&ticket).ok_or_else(closed)?;
-        trusted(&server, &opened).await?;
+        let who = trusted(&server, &opened).await?;
         let name = field(&query, "name")
             .filter(|name| !name.is_empty())
             .ok_or_else(|| Refused::invalid("say which read: `name` is missing"))?;
-        let read = read_one(&server, &opened, name.clone()).await?;
+        let read = read_one(&server, &opened, &who, name.clone()).await?;
         let (_, token) = with_token(&read)?;
         let after = field(&query, "token").or_else(|| field(&query, "after"));
         let changed = after.as_deref() != Some(token.as_str());
