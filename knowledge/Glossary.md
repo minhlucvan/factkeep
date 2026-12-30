@@ -64,6 +64,7 @@ One word for each thing, in code, specs and talk.
 | Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
 | Tip | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, playbook, note |
 | Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome | workflow, team play, routine |
+| Session | What one agent on one runner keeps between tasks and messages, and after a new start of the runner, as long as the harness remembers it: its talk and its folder of work | thread, context |
 | Message | Words of a person to an agent that a harness runs, or Stop, with what became of it | chat, prompt |
 | Live work | What an agent that a harness runs does right now. A server holds it in memory and never stores it | log, trace |
 | Suggestion | Other words for a page, which one agent tries in its own work while the page stays as it is. A person decides whether they count for everybody | proposal, experiment, test |
