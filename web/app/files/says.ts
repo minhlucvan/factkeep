@@ -40,12 +40,14 @@ function nameOf({ what, count, parts = [] }: NotShown): string {
   return count === undefined ? called[1] : many(count, ...called);
 }
 
-/** What the file has and nobody sees here. */
-export function notShown({ not_shown = [] }: Pick<FileLook, "not_shown">): string | undefined {
+/** What the file has and nobody sees here. Beside another version nobody can tell whether that changed as well, and whoever
+ * says yes has to know it. */
+export function notShown({ not_shown = [], not_compared }: Pick<FileLook, "not_shown" | "not_compared">, since?: number | null): string | undefined {
   const all = not_shown.map(nameOf);
   const last = all.pop();
   if (last === undefined) return undefined;
-  return `Not shown here: ${all.length ? `${all.join(", ")} and ` : ""}${last}.`;
+  const isOne = not_shown.length === 1 && not_shown[0]?.count === 1 && (not_shown[0].what === "no_result" || CALLED[not_shown[0].what] !== undefined);
+  return `Not shown here: ${all.length ? `${all.join(", ")} and ` : ""}${last}.${since && not_compared === undefined ? ` ${isOne ? "It" : "They"} may have changed too.` : ""}`;
 }
 
 /** How many places are another than in the older version. */

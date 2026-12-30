@@ -5,7 +5,7 @@ import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.
 import { Refusal } from "../../client/wire.ts";
 import { columnName, linesOf, nextChanged, step, whatOf } from "./grid.ts";
 import { Grid, Simple } from "./shown.tsx";
-import { isChangeMarked, changedIn, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
+import { changedIn, isChangeMarked, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
 
 const cell = (at: string, row: number, column: number, more: Partial<LookedCell> = {}): LookedCell => ({ at, row, column, shows: at, ...more });
 const words = (at: string, shows: string, more: Partial<LookedParagraph> = {}): LookedParagraph => ({ at, area: "body", shows, ...more });
@@ -107,6 +107,20 @@ test("a slide without words is one too, and a slide that is gone is not left out
   for (const said of ["Slide 1", "Slide 2", "Slide 3, gone", "Ask Ben"]) expect(html).toContain(said);
   // While more is to come, nobody says that a slide has no words.
   expect(renderToStaticMarkup(<Simple slides={slides} paragraphs={all.slice(0, 1)} isPart />)).not.toContain("Slide 2");
+});
+
+/// Scenario: file-views: A chart and a comment
+test("beside another version, what is not shown may have changed too, and a person hears it", () => {
+  const chart = { not_shown: [{ what: "chart" as const, count: 1 }] };
+  expect(notShown(look(chart), 1)).toBe("Not shown here: 1 chart. It may have changed too.");
+  expect(notShown(look({ not_shown: [{ what: "chart", count: 2 }] }), 1)).toBe("Not shown here: 2 charts. They may have changed too.");
+  expect(notShown(look({ not_shown: [...chart.not_shown, { what: "macro" }] }), 1)).toBe("Not shown here: 1 chart and macros. They may have changed too.");
+  expect(notShown(look({ not_shown: [{ what: "no_result", count: 1 }] }), 1)).toBe("Not shown here: the result of 1 formula. It may have changed too.");
+  expect(notShown(look({ not_shown: [{ what: "other", parts: ["a.xml"] }] }), 1)).toBe("Not shown here: other parts (a.xml). They may have changed too.");
+  // Nothing was compared, and that is said beside it.
+  for (const not_compared of ["new", "old_unopened", "other_kind"] as const) expect(notShown(look({ ...chart, not_compared }), 1)).toBe("Not shown here: 1 chart.");
+  expect(notShown(look(chart), null)).toBe("Not shown here: 1 chart.");
+  expect(notShown(look({}), 1)).toBeUndefined();
 });
 
 /// Scenario: file-views: A chart and a comment

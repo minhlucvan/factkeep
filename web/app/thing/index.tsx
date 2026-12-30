@@ -239,7 +239,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, aim, on
       {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
         <>
           <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} kind={kindOf(path)} size={value.size} />
-          <Inside at={at} by={by} since={since} aim={aim} title={path} onRead={() => onRead(path)} />
+          <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} onRead={() => onRead(path)} />
         </>
       ) : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
     </details>

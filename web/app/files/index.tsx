@@ -45,7 +45,7 @@ function Look({ at: { name, version, path }, since, aim, onRead, onMarked }: Own
   const nothing = noWords(file);
   const { sheets = [] } = file;
   const sheet = chosen ?? found?.file.sheet ?? file.sheet;
-  const missing = notShown(file);
+  const missing = notShown(file, since);
   const uncompared = since ? notCompared(file, since) : undefined;
   const changed = since && !uncompared ? changedIn(file) : undefined;
   return (
