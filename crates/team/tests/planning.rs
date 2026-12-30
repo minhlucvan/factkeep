@@ -53,6 +53,7 @@ over_both! {
     the_plan_is_thrown_away
     a_plan_without_a_yes_is_thrown_away
     a_waiting_plan_with_words_of_a_person
+    what_lies_in_the_page_of_the_job
 }
 
 const WORDS: &str = "Our holiday rules are in nine files.\n\nMake *one* page of them.";
@@ -923,6 +924,43 @@ fn a_plan_without_a_yes_is_thrown_away<S: Store>(world: World<S>) {
     assert!(asked.thrown_away, "an answer does not help, so it is no question");
     throws(&world, &ana(), &page, false);
     assert_eq!(start(&world, &ana(), &yes_to(&job(&world, &waits.task))).unwrap().tasks.len(), 3);
+}
+
+/// Scenario: task-plans: What lies in the page of the job
+fn what_lies_in_the_page_of_the_job<S: Store>(world: World<S>) {
+    let job = begins(&world);
+    let own = job.page.as_ref().unwrap().key.clone();
+    let puts = |name: &str| {
+        let made = made(&format!("{own}/{name}"), None, "A price list");
+        world.push(&ana(), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+        key(&format!("{own}/{name}"))
+    };
+    let before = puts("before");
+    let held = world.claim(&admin()).unwrap().held;
+    let job = gives(&world, &held, PLAN, None);
+    let (meanwhile, closed) = (puts("meanwhile"), puts("closed"));
+    // Ana may read it, and no agent.
+    let id = world.get(closed.as_str()).unwrap().id.unwrap();
+    let may =
+        move |who: &Who, page: &factkeep_contract::FactId| *page != id || who.name.as_str() == "people/ana";
+    let team =
+        factkeep_team::Team::new(std::sync::Arc::clone(&world.store), world.clock.clone()).with_walls(may);
+    let world = World { team, ..world };
+    start(&world, &ana(), &yes_to(&job)).unwrap();
+    let after = made(&format!("{own}/after"), None, "Another one");
+    world.push(&ana(), &Push { artifacts: vec![after], ..nothing(None) }).unwrap();
+
+    let step = world.claim(&agent("writer")).unwrap().task;
+    assert!(step.planned.is_some());
+    let has = |page: &Key| step.inputs.iter().filter(|input| input.key == *page).count();
+    assert_eq!(
+        (has(&before), has(&meanwhile), has(&key(&format!("{own}/after")))),
+        (1, 1, 1),
+        "{:?}",
+        step.inputs
+    );
+    assert_eq!(has(&closed), 0, "the yes of Ana opens nothing to an agent");
+    assert_eq!(has(&step.planned.as_ref().unwrap().plan.key), 0, "each step stands in its own words");
 }
 
 /// Scenario: task-plans: An agent throws away a plan in which Ana wrote

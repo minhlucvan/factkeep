@@ -49,8 +49,8 @@ pub use following::{
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use handing::{
-    AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, OrderShown, OrderText, PageInside,
-    SawBox, WorkPage,
+    AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, NotHere, OrderShown, OrderText,
+    PageInside, SawBox, WorkPage,
 };
 pub use kinds::{
     ApproveRule, BeginPage, ChangeKind, ChangedKind, CheckMeanwhile, CheckRests, DoesStand, KindChange,
@@ -603,6 +603,9 @@ pub struct Claimed {
     /// The page that says how such work is done, if it follows one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<FollowedPage>,
+    /// What else lies in its page, or in the page of its job, if not everything came along.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_here: Option<NotHere>,
 }
 
 /// A tip that comes with a task.

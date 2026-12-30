@@ -47,6 +47,39 @@ $ cargo test -p factkeep --test server walk:: -- --ignored
 - The descriptions of the tools stay below 9,700 characters, which their test holds.
 - Nine walks opened the window for a new task, or the one with a question. Both are pages now, so these walks go through the page. Two walks are new: a plan from its first yes to its second one, with the question about the trash between them, and an agent that asks and says what it saw.
 
+## After that
+
+What a walk on a real server and a second reading of the code asked for. Red, each time with one part of the code taken out:
+
+```text
+$ cargo test --workspace --test work_pages --test planning
+opening a task asks for a yes                     192 passed; 2 failed: a_task_that_needed_no_yes
+writing on an opened page changes nothing         190 passed; 4 failed: also ana_writes_on_an_opened_page_while_an_agent_works
+the words of an agent count too                   192 passed; 2 failed: a_task_that_needed_no_yes
+no line says who had it                           192 passed; 2 failed: who_had_it_last
+no line says that it was thrown away              190 passed; 4 failed: the_page_of_the_work_is_thrown_away, a_plan_without_a_yes_is_thrown_away
+an answer may be dropped                          192 passed; 2 failed: an_agent_writes_the_page_anew
+the words of a person do not count at a plan      192 passed; 2 failed: a_waiting_plan_with_words_of_a_person
+a message asks for no yes                         3 failed: what_came_of_a_message, what_an_agent_makes_of_a_message_waits_for_a_yes
+$ cargo test --workspace --test server
+the side lists work without a place               1 failed: a_page_of_work_without_a_place_is_with_the_tasks
+no place names its task                           1 failed: the same
+nothing says what to ask first                    1 failed: the_folder_says_what_to_ask_first
+```
+
+Files in a page of work, with the code as it was:
+
+```text
+what_lies_in_the_page_of_the_job: a file put in before the yes to the plan reached no step
+what_does_not_come_along_is_said: nobody said that 3 of 23 pages stayed away
+one_large_file_does_not_stop_the_work: version 1 of `reports/film` cannot be put into a folder: 104857601 bytes
+a_real_file_comes_with_the_work: the new words did not say how to get what is linked in them
+```
+
+A file that was put in before the claim came with each byte already.
+
+Green, at 91278b0f: all tests, 4913 passed and none failed. The walks, 182 passed and 1 failed: `a_plan_is_started_on_its_page` waited for a button that the app no longer shows after a no. It was corrected, and the 7 walks for work passed. The app: 1014 tests passed. After the four mends for files, only the crates that they changed were tested: 3344 passed, none failed.
+
 ## Not run
 
 - Four tests of the runner that the owner has not allowed: `what_left_the_agent_ends_with_it`, `a_message_is_not_given_twice_when_the_runner_is_killed`, `stop_ends_the_work_and_gives_the_task_back` and `an_agent_that_uses_too_much_is_stopped`.

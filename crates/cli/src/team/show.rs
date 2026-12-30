@@ -81,8 +81,11 @@ fn lines(all: &[Line]) -> String {
 fn new_words(words: &NewWords) -> String {
     let NewWords { version, by, title, goal, order } = words;
     let name = order.map_or_else(|| format!("--words {}", version.0), |order| format!("--order {}", order.0));
+    // It came after the claim, so it is not in the folder.
+    let linked =
+        if order.is_some() { "What is linked there comes with `factkeep artifact get KEY`.\n" } else { "" };
     format!(
-        "{} changed the task: {}\n  {}\nIf your work follows this, say so: factkeep push {name}\n",
+        "{} changed the task: {}\n  {}\n{linked}If your work follows this, say so: factkeep push {name}\n",
         visible(by),
         visible(title),
         visible(goal),

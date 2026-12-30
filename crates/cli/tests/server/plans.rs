@@ -200,6 +200,80 @@ fn what_an_agent_makes_of_a_message_waits_for_a_yes() {
     waits(&ana.json(&["job", "begin", WORDS])["task"]);
 }
 
+/// Scenario: work-pages: Pages inside and links
+/// Scenario: work-pages: More lies in it than comes along
+/// Scenario: work-pages: A file put in while an agent works
+#[test]
+fn a_real_file_comes_with_the_work() {
+    let office = office();
+    let ana = person(&office.server, &office.ana);
+    let writer = Someone::logged_in(&office.server, &office.writer);
+    let ask = json!({"title": "Prices", "text": "Read the list.", "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let own = job["page"]["key"].as_str().unwrap().to_owned();
+    let bytes: Vec<u8> = (0..=255).cycle().take(3000).collect();
+    std::fs::write(ana.work.join("list.pdf"), &bytes).unwrap();
+    std::fs::write(ana.work.join("note.md"), "# Note\n\nFor May.\n").unwrap();
+    ana.json(&["artifact", "put", &format!("{own}/a-list"), "list.pdf"]);
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    act(&office.server, &office.ana, "task.give", &give).is(200);
+
+    writer.json(&["pull", "--into", "job"]);
+    let folder = writer.work.join("job");
+    let came = std::fs::read(folder.join(format!("inputs/{own}/a-list.pdf"))).unwrap();
+    assert_eq!(came, bytes, "each byte is there");
+    let said = std::fs::read_to_string(folder.join("TASK.md")).unwrap();
+    assert!(said.contains(&format!("{own}/a-list")) && !said.contains("more page"), "{said}");
+
+    // What Ana puts in now is linked in her new words, and one command brings it, a page or a file.
+    ana.json(&["artifact", "put", &format!("{own}/later"), "list.pdf"]);
+    ana.json(&["artifact", "put", &format!("{own}/note"), "note.md"]);
+    let text = format!("Read [the list](/{own}/later) too.");
+    let page = json!({"key": own, "saw": 1, "artifact": {"_artifact": {"title": "Prices", "body": {"markdown": text}}}});
+    office.server.post(&office.ana, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
+    let renewed = writer.run_in(&folder, &["renew"]);
+    let told = String::from_utf8(renewed.stdout).unwrap();
+    assert!(told.contains("Read [the list]") && told.contains("factkeep artifact get KEY"), "{told}");
+    for name in ["later", "note"] {
+        writer.json(&["artifact", "get", &format!("{own}/{name}")]);
+    }
+    assert_eq!(std::fs::read(writer.work.join("later.pdf")).unwrap(), bytes);
+    assert!(std::fs::read_to_string(writer.work.join("note.md")).unwrap().contains("For May."));
+}
+
+/// Scenario: work-pages: More lies in it than comes along
+#[test]
+fn what_does_not_come_along_is_said() {
+    let office = office();
+    let gives = || {
+        let ask = json!({"title": "Prices", "text": "Read them all.", "writing": true});
+        let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+        let own = job["page"]["key"].as_str().unwrap().to_owned();
+        let page = |n: usize| json!({"key": format!("{own}/p{n:02}"), "artifact": {"_artifact": {"title": "One", "body": {"markdown": "Words"}}}});
+        let pages: Vec<Value> = (0..23).map(page).collect();
+        office.server.post(&office.ana, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+        let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+        act(&office.server, &office.ana, "task.give", &give).is(200);
+        own
+    };
+    let own = gives();
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    let left = &claimed["not_here"];
+    assert_eq!((&left["page"], &left["more"]), (&json!(own), &json!(3)), "{claimed}");
+    assert_eq!(left["pages"][0]["key"], json!(format!("{own}/p20")), "{left}");
+
+    let own = gives();
+    let writer = Someone::logged_in(&office.server, &office.writer);
+    writer.json(&["pull", "--into", "job"]);
+    let said = std::fs::read_to_string(writer.work.join("job/TASK.md")).unwrap();
+    let line =
+        said.lines().find(|line| line.contains("more pages lie in")).unwrap_or_else(|| panic!("{said}"));
+    assert!(line.starts_with("3 more") && line.contains("factkeep artifact get KEY"), "{line}");
+    for name in ["p20", "p21", "p22"] {
+        assert!(line.contains(&format!("`{own}/{name}`")), "{line}");
+    }
+}
+
 /// Scenario: work-pages: The list at the side
 /// Scenario: work-pages: Put into another page
 #[test]

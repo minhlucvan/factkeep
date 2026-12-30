@@ -7538,6 +7538,17 @@
             ],
             "description": "What a person changed about it since it was claimed. The words of the claim still count, until a push names these."
           },
+          "not_here": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotHere"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What else lies in its page, or in the page of its job, if not everything came along."
+          },
           "on_trial": {
             "description": "Whether this agent is on trial, so that a person must approve what it gives.",
             "type": "boolean"
@@ -17896,6 +17907,34 @@
             "type": "string"
           }
         ]
+      },
+      "NotHere": {
+        "description": "Pages that lie in the page of a task and did not come with it, because there are many.",
+        "properties": {
+          "more": {
+            "description": "How many there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page that they lie in."
+          },
+          "pages": {
+            "description": "The first ones.",
+            "items": {
+              "$ref": "#/components/schemas/PageInside"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "more",
+          "pages"
+        ],
+        "type": "object"
       },
       "NotShown": {
         "description": "Something that a file has and that is not shown.",
