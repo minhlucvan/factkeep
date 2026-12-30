@@ -240,6 +240,12 @@ A person SHALL be able to ask an agent to change what is selected. The answer SH
 - **WHEN** the answer comes and the person takes it
 - **THEN** nothing is replaced, and the app says that the words changed and shows both
 
+#### Scenario: Who only reads
+
+- **GIVEN** a person who may read this page and not write on it
+- **WHEN** they select a part of it, or an agent answered somebody else
+- **THEN** other words are neither offered nor can they be taken
+
 #### Scenario: The yes to the page stays apart
 
 - **GIVEN** a page that waits for a yes, with an answer for one paragraph that nobody took yet

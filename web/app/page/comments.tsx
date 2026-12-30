@@ -22,7 +22,7 @@ import { To, When } from "./parts.tsx";
 import { Face, Say } from "./say.tsx";
 import { passageOf } from "./says.ts";
 import type { Suggesting } from "./editor/suggested.tsx";
-import { askFor, suggestionOf } from "./suggested.ts";
+import { mayAsk, askFor, suggestionOf } from "./suggested.ts";
 import { useWhom } from "./whom.ts";
 import { says } from "../key-names.ts";
 import { apartIn, passageIn, sorted, threadsOf } from "./threads.ts";
@@ -170,7 +170,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   const who = isAgent(me) ? people : [...people, ...able.map(({ agent }) => agent)];
   const first = able[0]?.agent;
   const suggesting: Suggesting | undefined =
-    speaks && page.writes && !page.frame.locked && !changes && !isAgent(me)
+    !isOff && mayAsk({ role: space.me.role, me, writes: page.writes, isTrashed: Boolean(page.trashed), isLocked: Boolean(page.frame.locked), isPlanChanged: changes !== undefined })
       ? {
           all: suggested, page: key, me, who, agents,
           ask: async (wish, about, mentions) => {

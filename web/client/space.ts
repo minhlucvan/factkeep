@@ -1,6 +1,6 @@
 import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
-import { keepMacros } from "./kept.ts";
+import { forgetMacros, keepMacros } from "./kept.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
 import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
@@ -34,6 +34,8 @@ export class Space {
     this.#at = this.#shown = at;
     this.#wire = wire;
     this.#tab = tab;
+    // Whoever was here before may have lost their login while no page was open.
+    forgetMacros((who) => who.startsWith(`${me.workspace} `) && who !== `${me.workspace} ${me.name}`);
     wire.stay(`/s/${me.workspace}`);
     wire.heard(at);
     this.answers = new Answers(async (question) => {
@@ -248,6 +250,8 @@ export class Space {
   }
 
   #turned(state: State): void {
+    // The login is for all spaces, so with it go the macros of all.
+    if (state.is === "covered" || (state.is === "left" && state.why !== "no longer in")) forgetMacros();
     if (state.is === "here") this.#listen();
     else this.#news?.end();
     this.#watchers.tell("");

@@ -134,3 +134,17 @@ Carrying saved the page on the way, against "no version of the page was written"
 - **Found by it:** on a low window the answer of an agent came below the edge. Whoever has those parts selected sees it now.
 - **Not done of 4.2:** the walk as a Rust test, Safari's engine, dark and 375 pixels for the whole day, Vietnamese and Japanese by hand, VoiceOver.
 - **4.1:** the docs are written, and New page, Settings, Comments, Members, Tasks and Journal say their command too. The Rust part is not compiled.
+
+### After the join with the views (42c4037e), on 30 December 2026
+
+- **Red, then green:** macros stayed in the browser when a login ran out, and nothing ever removed them if it ran out while no page was open. `no macro is left when a person signs out, or when the server refuses their login` and `macros of whoever used this space here before are gone when somebody else opens it` failed first:
+
+  ```text
+  AssertionError: signs out: expected [ …(2) ] to deeply equal [ 'factkeep-look' ]
+  AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]
+  ```
+
+- **Change with AI:** `if the words changed, or stand there twice, nothing can be replaced` and `other words are offered only to a person who may write on this page now`. The rule of the second was there before, inside of a component. It is a function of its own now, so its red run said only that the function is missing.
+- **In Chrome, light and dark:** two parts are copied, cut, brought back with `Z` and dragged together.
+- `tsc` clean, `vitest` 1,157 passed.
+- **First load:** 192,207 bytes without the keyboard and 195,735 with it. Macros, carrying and other words load later already, so loading them at the first use gives nothing more. What is left are the keys themselves and the list of commands. Leaving names and search words out of that list would give about 1,200 at most.

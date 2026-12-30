@@ -1,4 +1,5 @@
-import type { Thread, ThreadSaid } from "../../client/shapes.ts";
+import type { Role, Thread, ThreadSaid } from "../../client/shapes.ts";
+import { isAgent } from "../words.ts";
 
 /** What tells an agent that these words are to be other ones, and the app which thread this is. */
 const ASKS = "Suggest other words for this part of the page. Answer only with the new words, in Markdown, and change nothing in the page. Its links and looks stand in the page itself.";
@@ -57,3 +58,7 @@ export function newWords(was: string, now: string): Place[] {
   }
   return found;
 }
+
+/** Whether this person can ask for other words, and take them. A comment on a plan changes the plan, so there it is not. */
+export const mayAsk = ({ role, me, writes, isTrashed, isLocked, isPlanChanged }: { role: Role; me: string; writes: boolean; isTrashed: boolean; isLocked: boolean; isPlanChanged: boolean }): boolean =>
+  role !== "read" && !isAgent(me) && writes && !isTrashed && !isLocked && !isPlanChanged;

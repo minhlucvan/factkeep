@@ -41,5 +41,13 @@ const macrosOf = (who: string): string => `factkeep-macros ${who}`;
 export const keptMacros = (who: string): unknown => quietly(() => JSON.parse(localStorage.getItem(macrosOf(who)) ?? "[]") as unknown);
 export const keepMacros = (who: string, all: readonly unknown[]): void => quietly(() => (all.length ? localStorage.setItem(macrosOf(who), JSON.stringify(all)) : localStorage.removeItem(macrosOf(who))));
 
+/** Forgets the macros of everybody, or only those that `isGone` says yes to. */
+export const forgetMacros = (isGone: (who: string) => boolean = () => true): void =>
+  quietly(() => {
+    const all = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at) ?? "");
+    const begin = macrosOf("");
+    for (const name of all) if (name.startsWith(begin) && isGone(name.slice(begin.length))) localStorage.removeItem(name);
+  });
+
 /** What `factkeep review` gave this browser to sign in. The pages of today wrote it. */
 export const secret = (): string | undefined => quietly(() => localStorage.getItem("factkeep-secret")) ?? undefined;

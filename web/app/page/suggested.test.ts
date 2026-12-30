@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Thread } from "../../client/shapes.ts";
-import { askFor, newWords, suggestionOf } from "./suggested.ts";
+import { askFor, mayAsk, newWords, suggestionOf } from "./suggested.ts";
 
 const thread = (text: string, said: Partial<Thread["said"][number]>[] = []): Thread =>
   ({ thread: "comments/1", about: 3, may_resolve: true, said: [{ key: "comments/1", version: 1, by: "ana", at: "2026-12-30T08:00:00Z", text }, ...said] }) as Thread;
@@ -31,4 +31,14 @@ test("new words are marked, and the others are not", () => {
   expect(newWords("Red Kuri is sweet.", now).map(([from, to]) => now.slice(from, to))).toEqual(["very", "and small"]);
   expect(newWords("One two", "One two")).toEqual([]);
   expect(newWords("", "All new")).toEqual([[0, 7]]);
+});
+
+// Scenario: keyboard: Who only reads
+test("other words are offered only to a person who may write on this page now", () => {
+  const open = { role: "work", me: "people/ana", writes: true, isTrashed: false, isLocked: false, isPlanChanged: false } as const;
+  expect(mayAsk(open)).toBe(true);
+  expect(mayAsk({ ...open, role: "read" })).toBe(false);
+  expect(mayAsk({ ...open, me: "agents/stock" })).toBe(false);
+  expect(mayAsk({ ...open, writes: false })).toBe(false);
+  for (const why of ["isTrashed", "isLocked", "isPlanChanged"] as const) expect(mayAsk({ ...open, [why]: true }), why).toBe(false);
 });
