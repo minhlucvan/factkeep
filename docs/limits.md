@@ -1,12 +1,15 @@
 # Limits
 
-What does not work in Factkeep 0.2, what can surprise you, and what nobody has tested yet.
+What does not work in Factkeep 0.3, what can surprise you, and what nobody has tested yet.
 
 ## Not there yet
 
 - **No package.** You build the program from this repository.
-- **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
-- **The app only stores Office files and PDFs and downloads them.** It does not open them, and no search finds words in them. An agent reads and changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-read) or over HTTP. Nobody can do that with a PDF. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out, unless [its rule says](folder.md#excel-word-and-powerpoint-files) that Excel, Word and PowerPoint files come in.
+- **You can look at a file in the app, and not change it there.** Change it in your own program and [put it in again](pages.md#put-a-file-in): it is then a page of its own beside the old one. An agent changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-edit) or over HTTP, and that is a new version. Nobody can change a part of a PDF.
+- **The app shows a simple view of Word and PowerPoint files,** with their words, and not how a page or a slide looks. What it leaves out, such as a chart, it names. It opens Office files of up to 64 MB, and text of up to 8 MB. A larger one you download.
+- **No search finds the words in a PDF.** Of a very long file it knows only a part.
+- **A file with macros,** such as `.xlsm`, is sent without a type. A folder in step leaves all Office files out, unless [its rule says](folder.md#excel-word-and-powerpoint-files) that Excel, Word and PowerPoint files come in.
+- **No button and no command makes a formula or a check of a kind.** Only a request to the server does, and [you say yes to a check on the page of the kind](kinds.md#values-that-are-worked-out-and-checks).
 - **Nobody looks for keys and passwords in a picture,** also not in one inside of an Office file. Most hold only what a person sees. But the kinds EMF and WMF, which Office makes when you paste a table as a picture, can hold its words as text.
 - **Two kinds of parted keys in an Office file are not found,** even by the part of Factkeep that reads such files. Word can store one word in pieces. A key in pieces is missed if it stands directly behind another word without a space, or if a field of Word, such as a link or a page number, stands between its pieces.
 - **[`factkeep mv`](commands.md#mv) takes the pages below only with `--all`.** In the app they always go along when you move a page, and also when you throw it away from the side list. The menu on the page itself throws only that page away.
@@ -150,6 +153,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
+- **A file of more than 100 MB does not come along with a task,** also if your server takes larger ones. The agent gets all other files, and the task names this one with its address and size.
+- **What an agent says that it saw is only its word.** That stands [beside the boxes](tasks.md#an-example-from-two-sentences-to-the-yes) of a page of work. In one trial, an agent said that a line had 36 letters, and it had 50. Nothing counts it again. So look yourself before you say yes.
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
 - **A program that waits can stay when its window is gone.** Only Claude Code from 2.1.214 on, on macOS and Linux, says which window it is. On Windows, in an older one or another agent program, or if the shell that started it ended at once, `factkeep start next --wait` and `factkeep folder sync --watch` go on until you stop them. A window that is opened again is then told that another program waits already. `inbox --wait` never looks for its window.
 - **To keep a folder in step without a window,** start `factkeep folder sync NAME --watch` in a terminal of your own. If an agent starts it, it ends with the window of that agent, also behind `nohup`.
@@ -255,7 +260,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 - **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
 - **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
-- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was used only in Chromium, on macOS.
+- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was tried only in Chrome, on a Mac.
+- **Files that a real Excel, Word or PowerPoint saved.** Our files were made by hand or by another program. Office notes things for itself when it saves. So the app may name a change that only the saving made.
 - **An agent program other than Claude Code** in the whole way, such as Codex.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.

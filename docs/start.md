@@ -12,7 +12,7 @@ Only want facts and notes, without agents or a server? Go to [Facts in a folder 
 
 ## Install
 
-You need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. This is version 0.2, and you build it yourself. Go into a copy of this repository, and type:
+You need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. This is version 0.3, and you build it yourself. Go into a copy of this repository, and type:
 
 ```sh
 cargo install --path crates/cli --locked
@@ -98,7 +98,7 @@ To ask something about a page, open it, write in the line **Add a comment**, and
 
 For one agent and one project you need no admin. The page `/start` of your space, such as `http://127.0.0.1:4600/start`, shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes. Only `how-we-work`, the rules for every agent, waits there for your yes.
 
-In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press **Yes, take it**, and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
+In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page says that it waits for your yes. Press **Yes, take it**, and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
