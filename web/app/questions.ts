@@ -15,6 +15,8 @@ export const setupOf = (agent: string): string => `/v1/agent/setup?${new URLSear
 export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
+/** How far a question to a plugin is, and its answer. */
+export const answerOf = (task: string): string => `/v1/tool-answer?${new URLSearchParams({ task })}`;
 /** The texts that begin the work of an agent. */
 export const WAYS_TO_START = "/api/start";
 export const SPACES = "/v1/spaces";

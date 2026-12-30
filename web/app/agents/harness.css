@@ -419,3 +419,18 @@
   padding-block: 4px;
   color: inherit;
 }
+.found-last {
+  margin-bottom: 26px;
+}
+.found-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.found-head h2 {
+  margin: 0;
+}
+.found-head .button {
+  margin-inline-start: auto;
+}

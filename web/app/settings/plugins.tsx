@@ -11,7 +11,8 @@ import { PLUGINS } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, placeName, plainTitle, sentence, whyOf } from "../words.ts";
-import { howEnded, pluginCard, whenAsks } from "./lines.ts";
+import { whenAsks } from "../when-asks.ts";
+import { howEnded, pluginCard } from "./lines.ts";
 import { Way, type Goes } from "./way.tsx";
 
 /** What the team brought in, as cards. One that is pressed says what it may read, who used it, and where it runs. */
@@ -26,7 +27,9 @@ export function Plugins({ onGo }: Goes) {
   const shown = value.plugins.map((line) => ({ key: line.key, card: pluginCard(line) })).filter(({ card }) => `${card.name} ${card.says}`.toLowerCase().includes(asked));
   return (
     <>
-      <p className="soft">Bring in what your team already uses. You choose what each one may see.</p>
+      <p className="soft">
+        Bring in what your team already uses. You choose what each one may see. <Way to="/marketplace" onGo={onGo} isInText>Find more in the marketplace</Way>
+      </p>
       {value.plugins.length > 0 && <input className="plugin-find" type="search" value={words} placeholder="Search plugins" aria-label="Search plugins" onChange={(event) => setWords(event.target.value)} />}
       <div className="plugins">
         {shown.map(({ key, card }) => (

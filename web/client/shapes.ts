@@ -316,8 +316,10 @@ export type AtWork = {
 
 /** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
 export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
-/** `GET /v1/offers`: the agents that come with the program. */
-export type Offered = { offers: { name: string; about: string; handbook: string }[] };
+/** `GET /v1/offers`: the agents and the plugins that come with the program. */
+export type Offered = { offers: { name: string; about: string; handbook: string; writes: boolean }[]; plugins: { key: string; title: string; about: string; files: string[] }[] };
+/** `GET /v1/tool-answer`: how far a question to a plugin is, and its answer in Markdown. */
+export type ToolAnswer = { task: string; tool: string; stage: Stage; why?: string; answer?: { key: string; version: number; report: string } };
 
 /** `POST /v1/team/beginning`: how far a new space is with a folder that a team brings in. */
 export type Beginning = { is_new: boolean; folders?: { key: string; approved: boolean; pages: number }[] };
@@ -993,9 +995,9 @@ export type Messages = { agent: string; halted?: Halt; messages: MessageLine[]; 
 /** One tool of a plugin: what it answers, and the places whose pages it gets. */
 export type PluginTool = { about: string; reads?: string[]; run?: string[]; agent?: string | null };
 /** When a plugin asks by itself: each day at `at` in UTC, or when something in `scope` changed or got its yes. */
-export type PluginTrigger = { on: string; at?: string; scope?: string; question?: string };
+export type PluginTrigger = { on: string; ask?: string; at?: string; scope?: string; question?: string };
 /** One question to a plugin, and how it ended. */
-export type PluginAsked = { task: string; title: string; asked_by: string; asked_at: string; stage: Stage; why?: string; refused?: boolean };
+export type PluginAsked = { task: string; tool?: string; title: string; asked_by: string; asked_at: string; stage: Stage; why?: string; refused?: boolean };
 /** What it asked by itself today, and why it does not any more. Only a new yes ends too many failures. */
 export type PluginAsks = { asked: number; most: number; last: PluginAsked[]; stopped: { by: "failures" | "day" | "depth"; why: string } | null };
 export type PluginVersion = {

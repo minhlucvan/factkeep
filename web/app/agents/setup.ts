@@ -20,24 +20,3 @@ export function costOf(tokens: number): string {
   const cents = Math.ceil((tokens * CENTS) / 1e6);
   return `${cents % 100 ? (cents / 100).toFixed(2) : cents / 100} USD`;
 }
-
-export type HandbookPart = { shape: "heading" | "words" | "list"; lines: string[] };
-/** A handbook that is no page yet. Its title stands on the page already. */
-export function partsOf(text: string): HandbookPart[] {
-  const parts: HandbookPart[] = [];
-  let isOpen = false;
-  for (const line of text.split("\n").map((one) => one.trim())) {
-    if (!line) {
-      isOpen = false;
-      continue;
-    }
-    if (/^# /.test(line)) continue;
-    const shape = /^#{2,} /.test(line) ? "heading" : /^(- |\d+\. )/.test(line) ? "list" : "words";
-    const words = line.replace(shape === "heading" ? /^#+ / : shape === "list" ? /^(- |\d+\. )/ : "", "").replaceAll(/\*\*|`/g, "");
-    const last = parts.at(-1);
-    if (last && isOpen && last.shape === shape && shape !== "heading") last.lines.push(words);
-    else parts.push({ shape, lines: [words] });
-    isOpen = true;
-  }
-  return parts;
-}

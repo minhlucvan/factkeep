@@ -1320,7 +1320,7 @@ const samples = /* samples */ {
     "pages": [{ "bundle": "plugins/box", "name": "agents", "title": "DeepAgent", "shows": "agents" }],
     "complete": true, "upto": 9
   },
-  "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin" }] },
+  "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin", "writes": true }], "plugins": [{ "key": "plugins/care", "title": "Morning round", "about": "Asks admin", "files": ["plugin.toml"] }] },
   "agent_setup": {
     "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "beside": [], "computer": "laptop",
     "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }

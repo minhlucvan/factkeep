@@ -979,7 +979,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/offers",
             "offers",
-            "Lists the agents that come with the program, each with its handbook.",
+            "Lists the agents that come with the program, each with its handbook, and the plugins.",
             || get(read_people::offers),
         )
     },
@@ -1515,7 +1515,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/offer.take",
             "offer_take",
-            "Takes an agent that comes with the program. Its handbook then waits for a yes.",
+            "Takes an agent or a plugin that comes with the program. It then waits for a yes.",
             || post(actions::offers::take),
         )
     },
