@@ -1,7 +1,7 @@
 //! The file of a view as text: what it says, and the same with the words of now.
 
 use factkeep_contract::{ViewFile, ViewNames};
-use factkeep_core::{ViewFault, ViewStep, ViewWorld, view_faults};
+use factkeep_core::{ViewFault, ViewStep, ViewWorld, view_faults, with_view_names, with_view_words};
 use toml::de::{DeTable, DeValue};
 
 use crate::from_toml;
@@ -29,8 +29,21 @@ pub fn view_from_text(name: &str, text: &str, world: &ViewWorld<'_>) -> Result<V
 /// The stored text of a view with the words that people use now. `names` is what its words meant when it was stored.
 #[must_use]
 pub fn view_text_now(text: &str, names: &ViewNames, world: &ViewWorld<'_>) -> ViewText {
-    let _ = (names, world);
-    ViewText { text: text.to_owned(), faults: Vec::new() }
+    let as_it_was = |faults| ViewText { text: text.to_owned(), faults };
+    let view: ViewFile = match from_toml(text) {
+        Ok(view) => view,
+        Err(wrong) => return as_it_was(vec![wrong]),
+    };
+    let now = with_view_names(&view, names, world);
+    // Another text is given only if it says exactly what the view says now.
+    let written = with_view_words(text, &now.changed)
+        .filter(|written| from_toml::<ViewFile>(written).is_ok_and(|read| read == now.view));
+    match written {
+        Some(written) => ViewText { faults: with_lines(&written, &now.faults), text: written },
+        None => as_it_was(vec![
+            "a property has another name now, and it could not be put into this file: write the new name into it".into(),
+        ]),
+    }
 }
 
 fn with_lines(text: &str, faults: &[ViewFault]) -> Vec<String> {
