@@ -1125,7 +1125,11 @@ fn claim_shown(
             shown
         })
         .collect();
-    let how_to_plan = how_to_plan(&task);
+    let asks_first = order.is_some() && task.planned.is_none();
+    let boxes = order.as_ref().map(|order| order.boxes.clone()).unwrap_or_default();
+    let seen = if boxes.is_empty() { "" } else { SEEN };
+    let first = if asks_first { ASK_FIRST } else { "" };
+    let how_to_plan = how_to_plan(&task, seen, first);
     let mut own = Own::of(space, &task);
     let is_agent = who.name.as_str().starts_with("agents/");
     let until = if let State::Claimed(claim) = &task.state { Some(claim.until) } else { None };
@@ -1136,8 +1140,6 @@ fn claim_shown(
         // The goal says what the order does, with its answers.
         None => (order.as_ref().map_or(task.title, |order| order.title.clone()), task.goal, None),
     };
-    let asks_first = order.is_some() && task.planned.is_none();
-    let boxes = order.as_ref().map(|order| order.boxes.clone()).unwrap_or_default();
     ClaimShown {
         who_you_are: own.as_ref().map(Own::who).or_else(|| is_agent.then(|| Own::nobody(&who.name))),
         your_instructions: own.as_mut().and_then(Own::take_instructions),
@@ -1179,8 +1181,6 @@ fn claim_shown(
             let draft = if !yes.is_empty() && is_free { DRAFT } else { "" };
             let named = if task.gives.is_empty() { "" } else { GIVES };
             let asks = if task.brief.is_some() { ASKS } else { "" };
-            let seen = if boxes.is_empty() { "" } else { SEEN };
-            let first = if asks_first { ASK_FIRST } else { "" };
             let tip = if task.tips.needed { NEEDS } else { "" };
             format!("{HAND_IN}{named}{seen}{tip}{yes}{draft}{asks}{first}")
         },
@@ -1213,13 +1213,14 @@ fn follows_shown(follows: &FollowedPage) -> Value {
     shown
 }
 
-/// What the agent does with a job, as far as its plan is. Nothing for all other tasks.
-fn how_to_plan(task: &Task) -> Option<String> {
+/// What the agent does with a job, as far as its plan is. Nothing for all other tasks. `seen` and `first` are said of its
+/// order: what to say of each box, and what to ask.
+fn how_to_plan(task: &Task, seen: &str, first: &str) -> Option<String> {
     let page = task.plan.as_ref()?.page.as_ref().map(Key::as_str).unwrap_or_default();
     Some(match JobWants::of(task)? {
         JobWants::Plan => format!("{PLAN_FIRST}{PLAN}"),
-        JobWants::WorkOrPlan => format!("{HAND_IN}{PLAN_MAYBE}{PLAN}"),
-        JobWants::LastLook => format!("{LAST_LOOK}{HAND_IN}"),
+        JobWants::WorkOrPlan => format!("{HAND_IN}{seen}{first}{PLAN_MAYBE}{PLAN}"),
+        JobWants::LastLook => format!("{LAST_LOOK}{HAND_IN}{seen}"),
         JobWants::OtherPlan => format!("{PLAN_AGAIN}\"{page}@3\". The rest as before, {PLAN}"),
     })
 }
