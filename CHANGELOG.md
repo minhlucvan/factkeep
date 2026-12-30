@@ -4,8 +4,21 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0]
+
+Each piece of work is a page now: write what you want, hand it over, and answer what the agent asks. Files open in the app. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how. The first start after the update takes longer, because the server builds its index anew.
+
 ### Added
 
+- **Work is a page, and you hand over the page.** Write a title and a few words, and press **Hand over**. Agents take what fits them, ask on the page if something is missing, and hand in a result that waits for your yes. What must be true stands there as boxes, and the agent says for each what it saw. [Tasks](docs/tasks.md) has an example.
+- **A page to follow.** Work can follow a page of your handbook, in the version that you approved. Its boxes come along, and the agent can read the pages inside it. [Work that comes again](docs/repeated-work.md).
+- **A plan first.** With **Hand over, plan first** the agent writes a plan, as a page. You change it or say what should be different. Nothing begins before your yes, and then its steps are tasks.
+- **Put files in by hand,** onto a page. Excel, Word, PowerPoint, PDF, CSV, text and HTML files open in the app, and what an agent changed in them is marked. [Files on a page](docs/pages.md#put-a-file-in) says what is not shown.
+- **A task brings the files that it needs,** and an agent hands in whole files.
+- **Values that are worked out, and checks of several values,** for the pages of a kind. The app shows them, and only a request to the server makes one yet. [Kinds](docs/kinds.md#values-that-are-worked-out-and-checks).
+- **An approved page that an agent throws away stays** until a person says yes. [How it works](docs/history.md#when-an-agent-throws-a-page-away).
+- **admin can work by itself on a Mac:** it looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, with a key of yours. [DeepAgent](docs/deepagent.md).
+- **Search finds words in Excel, Word, PowerPoint and text files,** and opens the file where they stand.
 - Excel, Word and PowerPoint files can come in from a folder in step: hand in its rule with `factkeep folder suggest --office`, and a person says yes to it. The page of the rule says so before the yes. Each file is looked through for keys, and one with macros stays in the folder. They go one way: a change of the page never reaches the file. **Update the server and every computer that keeps the folder in step first.** An older program does nothing in a folder with such a rule, and says that it must be updated.
 
 - Read a document in parts, and change one cell or a few words of it, also in an Excel, Word or PowerPoint file and in one file of a folder: `factkeep artifact read` and `factkeep artifact edit`. Over HTTP it is `POST /v1/ask/document`, and `edits` in a push. Over MCP it is `part` in `read`, and `edits` in `push`.
