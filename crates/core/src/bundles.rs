@@ -131,6 +131,11 @@ fn harness_problem(harness: &Harness) -> Option<String> {
             "`keeps` names at most {MOST_KEPT} places inside the home folder of the agent, such as .dsh/sessions"
         ));
     }
+    if let Some(bad) = harness.calls.iter().find(|call| Harness::CALLS.iter().all(|(name, ..)| name != call))
+    {
+        let all: Vec<_> = Harness::CALLS.iter().map(|(name, ..)| *name).collect();
+        return Some(format!("`calls` names `{bad}`: a harness can ask only for {}", all.join(", ")));
+    }
     harness.hosts.iter().find_map(|host| host_problem(host)).map(|problem| format!("`hosts`: {problem}"))
 }
 
@@ -442,7 +447,7 @@ mod tests {
         };
         assert_eq!(only(|_| ()), None);
         type Change = fn(&mut serde_json::Value);
-        let changes: [(Change, &str); 14] = [
+        let changes: [(Change, &str); 16] = [
             (|harness| harness["about"] = json!(" "), "`about`"),
             (|harness| harness["about"] = json!("a\nb"), "`about`"),
             (|harness| harness["lock"] = json!("../package-lock.json"), "`lock`"),
@@ -452,6 +457,8 @@ mod tests {
             (|harness| harness["keeps"] = json!(["/etc"]), "`keeps`"),
             (|harness| harness["keeps"] = json!([""]), "`keeps`"),
             (|harness| harness["keeps"] = json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]), "`keeps`"),
+            (|harness| harness["calls"] = json!(["page.decide"]), "`page.decide`"),
+            (|harness| harness["calls"] = json!(["/v1/me"]), "`/v1/me`"),
             (|harness| harness["run"] = json!([]), "`run`"),
             (|harness| harness["run"] = json!(["a\0"]), "`run`"),
             (|harness| harness["hosts"] = json!(["*.deepseek.com"]), "`*.deepseek.com`"),

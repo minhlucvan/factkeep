@@ -214,6 +214,7 @@ impl Harnessed {
                 facts: from.store.clone(),
                 login,
                 instance: from.instance.clone(),
+                calls: if name.as_str() == Harness::OFFICE { harness.calls } else { Vec::new() },
                 limit: *limit,
             },
         }))
@@ -273,7 +274,10 @@ impl Harnessed {
         let bundle = &self.from.0;
         let install = "install the harness again with that file, and name its folder first in `programs`";
         match std::fs::read(file) {
-            Ok(here) if Hash::of(&here).to_string() == *approved => None,
+            Ok(here) if Hash::of(&here).to_string() == *approved => {
+                let why = changed_program(file, self.run.first().map_or("", String::as_str), &here)?;
+                Some(format!("{why}, so it is not what a person approved in `{bundle}`: {install}"))
+            }
             Ok(_) => Some(format!(
                 "{} is another one than the approved file of `{bundle}`, so the harness here can be another version: \
                  {install}",
@@ -338,6 +342,60 @@ fn free_at(folder: &Path) -> Option<u64> {
 #[cfg(not(unix))]
 fn free_at(_folder: &Path) -> Option<u64> {
     None
+}
+
+/// A lock file that ends with `.sha256` names each program and its hash, as `shasum -a 256` writes them. Then the programs
+/// themselves are looked at, and not only the file that names them. `starts` is the one that the harness starts, so it must be
+/// among them, and no other file may be found before it. Says what is wrong.
+fn changed_program(lock: &Path, starts: &str, text: &[u8]) -> Option<String> {
+    if lock.extension().is_none_or(|end| !end.eq_ignore_ascii_case("sha256")) {
+        return None;
+    }
+    let text = String::from_utf8_lossy(text);
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty()).peekable();
+    if lines.peek().is_none() {
+        return Some(format!("{} names no program", lock.display()));
+    }
+    let mut is_named = false;
+    let wrong = lines.find_map(|line| {
+        let Some((hash, name)) = line.split_once("  ").filter(|(_, name)| !name.contains(['/', '\\'])) else {
+            return Some(format!("{} has a line that is no hash and name", lock.display()));
+        };
+        is_named |= name == starts;
+        let program = lock.with_file_name(name);
+        match std::fs::read(&program) {
+            Ok(here) if Hash::of(&here).to_string() == hash => None,
+            Ok(_) => Some(format!("{} is another program", program.display())),
+            Err(error) => Some(format!("{} cannot be read: {error}", program.display())),
+        }
+    });
+    if wrong.is_some() {
+        return wrong;
+    }
+    if !is_named {
+        return Some(format!("{} does not name `{starts}`, which the harness starts", lock.display()));
+    }
+    // The wall looks for programs in these places too: in the first two before, and in others if this one cannot start.
+    let program = lock.with_file_name(starts);
+    let before = wall::INSIDE.iter().filter(|inside| !inside.is_empty());
+    before
+        .map(|inside| lock.with_file_name(inside).join(starts))
+        .find(|other| other.symlink_metadata().is_ok())
+        .map(|other| format!("{} would start instead of {}", other.display(), program.display()))
+        .or_else(|| {
+            (!can_start(&program)).then(|| format!("{} is no program that can start", program.display()))
+        })
+}
+
+#[cfg(unix)]
+fn can_start(program: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    program.metadata().is_ok_and(|about| about.is_file() && about.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn can_start(program: &Path) -> bool {
+    program.is_file()
 }
 
 /// The agent could write all that is here, so a place that cannot be measured is as bad as one that is too large.
@@ -453,6 +511,65 @@ mod tests {
     #[test]
     fn the_host_of_a_model_is_known() {
         assert_eq!(host_of("https://api.model.example:443/anthropic"), Some("api.model.example"));
+    }
+
+    /// Scenario: agent-wall: Another program under the approved name
+    #[cfg(unix)]
+    #[test]
+    fn a_list_of_hashes_holds_for_the_programs_that_it_names() {
+        use std::os::unix::fs::PermissionsExt;
+        let place = tempfile::tempdir().unwrap();
+        let lock = place.path().join("agent.sha256");
+        std::fs::write(place.path().join("agent"), "one").unwrap();
+        std::fs::set_permissions(place.path().join("agent"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let good = format!("{}  agent\n", Hash::of(b"one"));
+        assert_eq!(changed_program(&lock, "agent", good.as_bytes()), None);
+        assert!(changed_program(&lock, "agent", b"\n").unwrap().contains("names no program"));
+        for bad in ["one", &format!("{}  ../agent", Hash::of(b"one"))] {
+            assert!(
+                changed_program(&lock, "agent", bad.as_bytes()).unwrap().contains("no hash and name"),
+                "{bad}"
+            );
+        }
+        std::fs::write(place.path().join("agent"), "two").unwrap();
+        assert!(changed_program(&lock, "agent", good.as_bytes()).unwrap().contains("another program"));
+        std::fs::remove_file(place.path().join("agent")).unwrap();
+        assert!(changed_program(&lock, "agent", good.as_bytes()).unwrap().contains("cannot be read"));
+        assert_eq!(changed_program(&lock.with_file_name("package-lock.json"), "agent", b"{}"), None);
+    }
+
+    /// Scenario: agent-wall: A program that the list does not name
+    #[cfg(unix)]
+    #[test]
+    fn the_program_that_starts_is_the_one_that_was_compared() {
+        use std::os::unix::fs::PermissionsExt;
+        let place = tempfile::tempdir().unwrap();
+        let put = |name: &str, mode| {
+            let file = place.path().join(name);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, "one").unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+            file
+        };
+        for name in ["agent", "other"] {
+            put(name, 0o755);
+        }
+        let list = format!("{}  agent\n", Hash::of(b"one"));
+        for lock in ["agent.sha256", "agent.SHA256"].map(|name| place.path().join(name)) {
+            let wrong = |starts| changed_program(&lock, starts, list.as_bytes());
+            assert_eq!(wrong("agent"), None);
+            for starts in ["other", "./agent", ""] {
+                assert!(wrong(starts).is_some_and(|why| why.contains("does not name")), "{starts}");
+            }
+            for name in ["bin/agent", "node_modules/.bin/agent"] {
+                let first = put(name, 0o755);
+                assert!(wrong("agent").is_some_and(|why| why.contains("instead of")), "{name}");
+                std::fs::remove_file(first).unwrap();
+            }
+            put("agent", 0o644);
+            assert!(wrong("agent").is_some_and(|why| why.contains("can start")));
+            put("agent", 0o755);
+        }
     }
 
     /// Only what the bundle keeps comes into the next session, and no link leads out of the folder.

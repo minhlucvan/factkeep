@@ -16,6 +16,7 @@ use crate::plain::short;
 
 mod exact;
 mod kinds;
+mod known;
 mod pages;
 pub(crate) mod reading;
 mod units;
@@ -23,6 +24,7 @@ mod units;
 use exact::Unmoved;
 pub use exact::{Exact, Moment};
 pub use kinds::{KindOf, Settled, added_in_words, formula_in_words, settled, settled_anew};
+pub use known::{KnownPage, KnownPages, as_if_written};
 pub use pages::{KindPage, LeadsTo, worked_values};
 use reading::{Gives, Said, Sign, Unread, kind_of};
 use units::Unit;
