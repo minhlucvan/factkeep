@@ -10,7 +10,8 @@ import { offersFor, viewsOf } from "../offers.ts";
 import { AGENTS, AT_WORK, placesIn, tasksOf, VIEWS, viewOf } from "../questions.ts";
 import { GoingContext, OpeningContext, SpaceContext, TellingContext, type Going, type Opening, type Telling } from "../using.tsx";
 import { isView } from "../words.ts";
-import { linesOf, OneView, ViewsHere } from "./index.tsx";
+import { linesOf, OneView, ViewOnPage, ViewsHere } from "./index.tsx";
+import { onlyForMe } from "./making.ts";
 import { View } from "./view.tsx";
 
 const LOW: ViewLine = { view: "views/low-stock", title: "What to order", approved: 1 };
@@ -126,4 +127,51 @@ test("a view only for me says Yours in the list, on its page, and when the view 
   const personal = drawn(<OneView name={only.view} query={new URLSearchParams()} />, { [VIEWS]: { views: [only] }, [viewOf({ view: only.view, set: {} })]: { ...shown, title: "Mine only", yours: true } });
   expect(words(personal)).toContain("Yours");
   expect(words(personal)).not.toContain("Look at the one for all");
+});
+
+/// Scenario: views: A view only for me
+test("a person says Only for me where the view or its draft stands", () => {
+  const file = "view = 1\ntitle = \"Spring\"\n";
+  expect(onlyForMe("views/spring", file)).toEqual({ path: "/v1/do/view.save", body: { view: "views/spring", file, only_for_me: true } });
+  const withFile = (line: ViewLine, answer: ShownView, asked: object, role = "work") =>
+    drawn(
+      <OneView name={line.view} query={new URLSearchParams()} />,
+      {
+        [VIEWS]: { views: [line] },
+        [viewOf({ view: line.view, set: {}, ...asked })]: answer,
+        [viewOf({ view: line.view, set: {}, ...asked, file: true })]: { ...answer, file },
+      },
+      role,
+    );
+  const waits = { version: 2, by: "agents/buyer", at: shown.at, reads: "It reads all pages below `shop`. It changes nothing." };
+  const draft: ViewLine = { view: "views/spring", title: "Spring", waits: 2 };
+  const draftAnswer: ShownView = { ...shown, title: "Spring", view: { key: draft.view, version: 2 }, waits, file };
+  // A waiting draft offers it to whoever may write, even when they may not approve.
+  const waiting = withFile(draft, draftAnswer, { draft: true });
+  expect(words(waiting)).toContain("Only for me");
+  expect(waiting).toContain('<button type="button" class="button quiet">Only for me</button>');
+  // An approved view offers it beside its title, to whoever may write.
+  const approved = withFile(LOW, { ...shown, file }, {});
+  expect(approved).toContain('<button type="button" class="button quiet">Only for me</button>');
+  // Whoever may only read is offered no such thing.
+  expect(words(withFile(LOW, { ...shown, file }, {}, "read"))).not.toContain("Only for me");
+  expect(words(withFile(draft, draftAnswer, { draft: true }, "read"))).not.toContain("Only for me");
+  // Once the view is theirs, it says Yours and offers no second copy.
+  const mine = withFile({ ...LOW, yours: true }, { ...shown, yours: true }, {});
+  expect(words(mine)).toContain("Yours");
+  expect(words(mine)).not.toContain("Only for me");
+});
+
+test("Only for me is offered where a view stands on a page too", () => {
+  const view = "views/low";
+  const main = viewOf({ view, on: "notes/may", set: {} });
+  const withFile = viewOf({ view, on: "notes/may", set: {}, file: true });
+  const answer = { ...shown, view: { key: view, version: 1 } };
+  const html = drawn(<ViewOnPage view={view} on="notes/may" title="Low" />, { [main]: answer, [withFile]: { ...answer, file: "view = 1\ntitle = \"Low\"\n" } });
+  expect(html).toContain('<button type="button" class="button quiet">Only for me</button>');
+  // Whoever may only read is offered no such thing.
+  expect(words(drawn(<ViewOnPage view={view} on="notes/may" title="Low" />, { [main]: answer }, "read"))).not.toContain("Only for me");
+  // Once this reader has their own, the block offers no second copy.
+  expect(words(drawn(<ViewOnPage view={view} on="notes/may" title="Low" />, { [main]: { ...answer, yours: true, has_mine: true } }))).toContain("Yours");
+  expect(words(drawn(<ViewOnPage view={view} on="notes/may" title="Low" />, { [main]: { ...answer, yours: true, has_mine: true } }))).not.toContain("Only for me");
 });

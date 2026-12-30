@@ -34,6 +34,8 @@ type Own = {
   onAll?: (() => void) | undefined;
   /** Look at the reader's own, when this is the one for all. */
   onMine?: (() => void) | undefined;
+  /** Keep the version that stands here only for oneself, when it is not mine yet. */
+  onOnly?: (() => void) | undefined;
   /** Take the new one for all as one's own, or keep one's own. */
   onTake?: (() => void) | undefined;
   onKeep?: (() => void) | undefined;
@@ -42,18 +44,19 @@ type Own = {
 };
 
 /** A view where it stands on a page. Its name leads to its own page, and all else is what the page wants to show. */
-export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false, onAll, onMine, onTake, onKeep, hidesYours = false }: Own) {
+export function View({ it, onTurn, acts = {}, onLook, onMore, rest, isAlone = false, onAll, onMine, onOnly, onTake, onKeep, hidesYours = false }: Own) {
   const name = it.view ? <To to={pageAddress(it.view.key)}>{it.title}</To> : it.title;
   const menu = ACTS.map((group) => ({ items: group.filter(({ id }) => acts[id]) })).filter(({ items }) => items.length);
   if (it.is_off && isAlone) return null;
   if (it.is_off) return <p className="v-off">{name}{it.yours && <small className="v-yours soft"> Yours</small>}</p>;
   return (
     <section className={isAlone ? "view v-alone" : "view"} aria-label={it.title}>
-      {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0 || it.yours || (it.has_mine && !it.yours)) && <header>
+      {(!isAlone || menu.length > 0 || (it.can_set?.length ?? 0) > 0 || it.yours || (it.has_mine && !it.yours) || onOnly) && <header>
         {!isAlone && <h3>{name}</h3>}
         {it.yours && !hidesYours && <small className="v-yours soft">Yours</small>}
         {it.yours && onAll && <Button kind="quiet" onClick={onAll}>Look at the one for all</Button>}
         {!it.yours && it.has_mine && onMine && <Button kind="quiet" onClick={onMine}>Look at mine</Button>}
+        {!it.yours && onOnly && <Button kind="quiet" onClick={onOnly}>Only for me</Button>}
         {it.can_set?.map((one) => <Turn key={one.name} one={one} onTurn={onTurn && ((now) => onTurn({ [one.name]: now }))} />)}
         {menu.length > 0 && <Menu trigger={<SignButton sign="more" name={`What to do with ${it.title}`} />} groups={menu} onChoose={(id) => acts[id as keyof ViewActs]?.()} />}
       </header>}

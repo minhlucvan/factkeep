@@ -15,6 +15,13 @@ export function askFor(words: string, view: string, { who = null, isNew = false 
 /** An address for a new view. The letters are there because somebody may have a draft of that name that this person does not see. */
 export const addressFor = (words: string, letters: string): string => `views/${[nameFrom(taskOfWords(words, { who: null, page: null, until: null }).title), letters].join("-")}`;
 
+/** What keeps the version that this person looks at only for themselves. It is a new page on their desk, so it sends no
+ * `saw`: there is no version of their own copy to expect yet. */
+export const onlyForMe = (view: string, file: string): { path: string; body: { view: string; file: string; only_for_me: true } } => ({
+  path: "/v1/do/view.save",
+  body: { view, file, only_for_me: true },
+});
+
 /** The views that agents were asked for and that are not there yet. */
 export const comingIn = (tasks: readonly TaskLine[], views: readonly ViewLine[]): TaskLine[] =>
   tasks.filter((task) => task.state !== "done" && stageOf(task) !== "dropped" && !views.some(({ view }) => view === task.scope));
