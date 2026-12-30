@@ -24,7 +24,7 @@ test("each property is one line in plain words", () => {
 test("a place has its name, and leads there, and two with the same name are told apart", () => {
   const where = (scope: string, called = {}) => termsOf({ ...SAYS, covers: { scope, from: ["agents"] } }, called)[0]!;
   expect(where("notes/suppliers")).toMatchObject({ words: "Suppliers", held: "notes/suppliers", place: "notes/suppliers" });
-  expect(where("notes/suppliers", { "notes/suppliers": "Who we buy from" }).words).toBe("Who we buy from");
+  expect(where("notes/suppliers", { "notes/suppliers": "Who sells to us" }).words).toBe("Who sells to us");
   expect(termsOf({ until: "2026-06-30", covers: { from: ["agents"] } })[0]!.place).toBeUndefined();
   expect(wasIn(where("notes/suppliers"), where("notes/suppliers"))).toBeUndefined();
   expect(wasIn(where("notes/customers"), where("notes/suppliers"))).toBe("Suppliers");

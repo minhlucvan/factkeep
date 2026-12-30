@@ -107,6 +107,6 @@ On 30 December 2026, on a branch from e8124227. Only the app changed, and no pac
 
 **Not proven.**
 
-- The server refuses the closed frame for a single HTML file ("this is not a page"), so the app shows its source and says so. The frame itself was seen only with the same page out of a folder, put in its place in the browser. That is task 1.10.
+- The server gives the closed frame for a single HTML file since task 1.10, and a test in `crates/review/tests/access.rs` holds it. In a browser the frame was seen only with the same page out of a folder.
 - That server was too old to say that only the bytes differ. So the warning about what cannot be marked still stood below the marks. A test covers the rule, and nobody saw it with the server of today.
 - The walks and `cargo xtask verify` did not run.
