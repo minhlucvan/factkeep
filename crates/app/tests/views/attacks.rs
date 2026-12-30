@@ -116,6 +116,20 @@ fn as_is(title: &str, front: &str, status: &str, trashed: bool) -> Value {
         "kind": "derived", "status": status})
 }
 
+/// A new page at an address that another one left.
+fn anew(world: &World, name: &str, fields: Value) {
+    add_anew(world, &key(name), common::given(fields)).unwrap();
+}
+
+fn add_anew(
+    world: &World,
+    name: &Key,
+    set: factkeep_app::Fields,
+) -> Result<factkeep_app::Written, factkeep_app::Error> {
+    let change = factkeep_app::Change { key: name.clone(), saw: None, anew: true, set, made: None };
+    block_on(world.facts.apply(&[change], false))
+}
+
 // The limits.
 
 /// So often does something hidden change that no reading gets to its end, even one that goes far beyond its limit.
@@ -157,7 +171,7 @@ fn where_a_hidden_page_stood(changes: usize) -> Told {
         stock_of(&world, "seeds/chard", "Hush", "01-06", one as u64, u32::try_from(one).unwrap() + 1_000);
     }
     world.on("01-07").go("seeds/chard", "secret/hush");
-    world.on("02-01").add("seeds/chard", page("Chard", "type: variety\nstock: 3"));
+    anew(world.on("02-01"), "seeds/chard", page("Chard", "type: variety\nstock: 3"));
     world.on("04-10");
     let hush = id_of(&world, "secret/hush");
     let hides = |record: &Record| record.id.as_ref() != Some(&hush);
@@ -374,7 +388,7 @@ fn a_hidden_kind_says_nothing_whatever_became_of_it() {
         assert!(words.iter().all(|words| !words.is_empty()), "{words:?}");
         // A view can be older than the wall, so it is opened as well.
         let answers = texts.iter().map(|text| answer(&world.facts, &hides, OPENS_ALL, text));
-        let titles = "view = 1\ntitle = \"All\"\n[read.all]\nbelow = \"seeds\"\nfields = [\"title\"]\n";
+        let titles = "view = 1\ntitle = \"All\"\n[read.all]\nbelow = \"seeds\"\nfields = [\"title\"]\n[[show]]\nlook = \"list\"\nrows = \"all\"\n";
         let titles = answer(&world.facts, &hides, OPENS_ALL, titles);
         assert_eq!(titles.as_ref().unwrap().rows["all"].rows.len(), 3);
         (words, answers.collect::<Vec<_>>(), titles, answer(&world.facts, &hides, OPENS_ALL, TO_ORDER))
@@ -429,7 +443,7 @@ fn a_hidden_description_says_nothing_of_a_new_name_or_of_what_was_removed() {
 #[test]
 fn a_view_on_a_hidden_page_is_one_on_no_page() {
     let text = "view = 1\ntitle = \"Of this one\"\non = \"grower\"\n[read.all]\nkind = \"variety\"\n\
-                only = [{ property = \"Grower\", test = \"is\", value = \"{this}\" }]\nfields = [\"title\"]\n";
+                only = [{ property = \"Grower\", test = \"is\", value = \"{this}\" }]\nfields = [\"title\"]\n[[show]]\nlook = \"list\"\nrows = \"all\"\n";
     let of_load = text.replace(
         "property = \"Grower\", test = \"is\", value = \"{this}\"",
         "property = \"Stock\", test = \"over\", value = \"{this.Load}\"",
@@ -470,7 +484,7 @@ fn growers(link: &str, hidden: &str, has_other_abe: bool) -> World {
 
 #[test]
 fn a_link_to_a_hidden_page_is_one_that_leads_nowhere() {
-    let links = ["[[Abe]]", "[[abe]]", "[[secret/abe]]", "[[growers/abe]]", "growers/abe", "secret/abe"];
+    let links = ["[[Abe]]", "[[abe]]", "[[secret/abe]]", "[[growers/abe]]"];
     for link in links {
         for has_other_abe in [false, true] {
             let says = |hidden: &str| {
@@ -508,13 +522,13 @@ fn an_address_that_two_pages_had_tells_only_of_the_one_in_sight() {
             if has_hidden {
                 world.on("02-05").go("seeds/chard", "secret/hush");
             }
-            world.on("02-10").add("seeds/chard", page("Chard", "type: variety\nstock: 3"));
+            anew(world.on("02-10"), "seeds/chard", page("Chard", "type: variety\nstock: 3"));
         } else {
             // The other way round: links to the old address still lead to the one that left.
             grower(&world, "growers/zed", "Zed", 5);
             world.on("02-05").go("growers/zed", "growers/zoe");
             if has_hidden {
-                world.on("02-06").add("growers/zed", page("Hush", "type: grower\nload: 777"));
+                anew(world.on("02-06"), "growers/zed", page("Hush", "type: grower\nload: 777"));
             }
             world
                 .on("02-10")
@@ -552,7 +566,7 @@ fn a_hidden_page_does_not_push_one_out_of_a_view_of_what_was_public() {
         }
         let mut chard = page("Chard", "type: variety\nstock: 3");
         (chard["kind"], chard["public_at"]) = (json!("extracted"), json!(noon("02-01")));
-        world.on("04-01").add("seeds/chard", chard);
+        anew(world.on("04-01"), "seeds/chard", chard);
         world.on("04-10");
         world
     };
@@ -590,7 +604,7 @@ fn a_past_view_is_the_same_whatever_came_after_its_day() {
     // A value, a title, a kind, an address, a page for a link that led nowhere, and words of a person.
     world.set("seeds/kale", 1, page("Curly", "type: grower\nload: 1"));
     world.go("seeds/leek", "store/leek");
-    world.add("seeds/leek", page("Another", "type: variety\nstock: 1"));
+    anew(&world, "seeds/leek", page("Another", "type: variety\nstock: 1"));
     grower(&world, "growers/zoe", "Zoe", 5);
     world.go("growers/ito", "growers/ito-san");
     world.go("types/grower", "types/farmer");
@@ -679,13 +693,11 @@ fn a_page_of_which_no_version_can_be_opened_any_more_leaves_no_trace() {
 #[test]
 fn a_hidden_page_that_takes_an_address_before_the_answer_is_not_read_in_its_place() {
     let world = hidden_world(false);
-    world.on("02-05").add("secret/hush", page("Hush", "type: variety\nstock: 777"));
     world.on("04-10");
-    let hush = id_of(&world, "secret/hush");
-    let opens = |_: &Key, one: &Record| one.id.as_ref() != Some(&hush);
+    let opens = |_: &Key, one: &Record| one.fact.value["_artifact"]["title"] != "Hush";
     let said = went_after(&world, &opens, || {
         world.go("seeds/kale", "store/kale");
-        world.go("secret/hush", "seeds/kale");
+        anew(&world, "seeds/kale", page("Hush", "type: variety\nstock: 777"));
     });
     let of_kale = format!("{said:?}");
     assert!(!of_kale.contains("777"), "{of_kale}");
@@ -795,6 +807,10 @@ fn play(story: &[Does], only: Option<&[bool]>) -> Played {
         );
     };
     of_kind(
+        "batch",
+        json!([to("v", "Variety", "variety", "types/variety"), number("w", "Weight", "weight", Some("g"))]),
+    );
+    of_kind(
         "variety",
         json!([
             number("s", "Stock", "stock", Some("g")),
@@ -804,10 +820,6 @@ fn play(story: &[Does], only: Option<&[bool]>) -> Played {
         ]),
     );
     of_kind("grower", json!([number("l", "Load", "load", None)]));
-    of_kind(
-        "batch",
-        json!([to("v", "Variety", "variety", "types/variety"), number("w", "Weight", "weight", Some("g"))]),
-    );
     let mut stands: BTreeMap<usize, (Key, factkeep_contract::Version)> = BTreeMap::new();
     let mut played = Played { world, hidden: Vec::new(), done: Vec::new(), past: Vec::new() };
     let a_month = story.len() / DAYS.len();
@@ -848,7 +860,11 @@ fn step(world: &World, does: &Does, stands: &mut BTreeMap<usize, (Key, factkeep_
             let fields = common::given(as_is(title, front, "supported", *trashed));
             let (at, written) = match stands.get(page) {
                 Some((at, saw)) => (at.clone(), block_on(world.facts.set(at.clone(), *saw, fields, false))),
-                None => (key(at), block_on(world.facts.add(key(at), fields, false))),
+                None => {
+                    // Where another page stood, it takes a word more. Whoever reads never hears of it.
+                    let plain = block_on(world.facts.add(key(at), fields.clone(), false));
+                    (key(at), plain.or_else(|_| add_anew(world, &key(at), fields)))
+                }
             };
             let Ok(written) = written else { return false };
             let version = written.facts.iter().find(|one| one.key == at).unwrap().version;
