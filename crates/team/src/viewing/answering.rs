@@ -205,7 +205,7 @@ impl<S: Store> Team<S> {
             if view_name(&key).is_none() {
                 continue;
             }
-            all.extend(self.view_kept(who, &key).await?);
+            all.extend(self.view_here(who, key).await?);
         }
         Ok(all)
     }

@@ -283,6 +283,8 @@ What came after a first reading by somebody else, also without a build of the Ru
 - **Storing at the address of a closed view answered that it had moved,** with its version. Now it answers as if there were none. Test: `a_closed_view_is_none_at_each_door`. It did not run.
 - **A closed view inside a view** has a test too, `a_closed_view_inside_a_view_is_none`. It did not run.
 
+- **A closed view hid one that had left its address.** The old address led nowhere, and so told that something came there. Now only what this reader may open counts, also within a view. Found by checker by reading. Test: `a_closed_view_does_not_stand_before_one_that_left`. It did not run.
+
 **No test holds the list of links of a page against a closed view.** The server cannot close a place yet: `Caller::may_see` says yes to everything. At the doors only a draft can be out of sight, and `a_view_that_somebody_may_not_see_is_none_at_each_door` holds that. Whoever brings closed places to the server writes the test for the links.
 
 ### 4.3, the first screen: asking for a new view

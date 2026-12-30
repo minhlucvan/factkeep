@@ -18,6 +18,7 @@ over_both! {
     a_page_is_not_closed_because_a_closed_one_stood_there
     a_closed_view_is_none_at_each_door
     a_closed_view_inside_a_view_is_none
+    a_closed_view_does_not_stand_before_one_that_left
 }
 
 const DAY: i64 = 24 * 60;
@@ -183,6 +184,23 @@ fn a_closed_view_inside_a_view_is_none<S: Store>(world: World<S>) {
     };
     assert_ne!(tried("notes"), "");
     assert_eq!(tried("notes").replace("notes", "never"), tried("never"));
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+///
+/// A view left its address, and a closed one came there. The old address goes on leading to the first one.
+fn a_closed_view_does_not_stand_before_one_that_left<S: Store>(world: World<S>) {
+    shop(&world);
+    world.move_page("views/notes", "views/shop-notes");
+    approved(&world, "views/notes", &FILE.replace("Notes", "Secret"));
+    let team = closed_for_ben(&world, "views/notes");
+    let shown = block_on(team.view_answer(&ben(), &asked("views/notes"))).unwrap();
+    assert_eq!(shown.view.unwrap().key, key("views/shop-notes"));
+    let theirs = block_on(team.view_answer(&ana(), &asked("views/notes"))).unwrap();
+    assert_eq!(theirs.title, "Secret");
+    // It stands in the list once, and nothing tells of the other one.
+    let all = block_on(team.views(&ben())).unwrap().views;
+    assert_eq!(all.iter().map(|line| line.view.as_str()).collect::<Vec<_>>(), ["views/shop-notes"]);
 }
 
 /// What the views cost whoever opens a page with a kind, and whoever stores one. Run it with

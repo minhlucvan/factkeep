@@ -220,7 +220,7 @@ impl<S: Store> Team<S> {
             if writes.iter().any(|write| write.key == key) {
                 continue;
             }
-            let Some(kept) = self.view_kept(who, &key).await? else { continue };
+            let Some(kept) = self.view_here(who, key.clone()).await? else { continue };
             let Some(newest) = kept.versions.last() else { continue };
             let saw = yes.fact.rests_on.first().map(|link| link.version);
             if saw != Some(newest.version) {
@@ -254,9 +254,15 @@ impl<S: Store> Team<S> {
             && record.id.as_ref().is_some_and(|page| self.reads_page(who, page))
     }
 
-    /// The view at this address, or `None` if there is none that this person may read. It says no more than that.
+    /// The view at this address, or the one that left it. `None` if there is none that this person may read, and it says no
+    /// more than that: a closed one does not stand before one that they may read.
     pub(crate) async fn view_kept(&self, who: &Who, key: &Key) -> Result<Option<Kept>, Error> {
-        let key = self.index().went(key).cloned().unwrap_or_else(|| key.clone());
+        let key = self.index().place_among(key, |page| self.reads_page(who, page));
+        self.view_here(who, key).await
+    }
+
+    /// The view that stands at exactly this address now, if this person may read it.
+    pub(crate) async fn view_here(&self, who: &Who, key: Key) -> Result<Option<Kept>, Error> {
         if view_name(&key).is_none() {
             return Ok(None);
         }
@@ -400,7 +406,7 @@ impl<S: Store> Team<S> {
     async fn also_asked(&self, who: &Who, record: &Record, asked: &BTreeSet<Key>) -> Result<(), Error> {
         let Some(sha256) = file_of(&record.fact).filter(|_| !asked.is_empty()) else { return Ok(()) };
         for _ in 0..ROUNDS {
-            let Some(kept) = self.view_kept(who, &record.key).await? else { return Ok(()) };
+            let Some(kept) = self.view_here(who, record.key.clone()).await? else { return Ok(()) };
             // Without names there is nothing beside which the askers could stand.
             let Some(known) = self.kept_words(&kept.addresses(), &sha256).await? else { return Ok(()) };
             let (write, expected) = self.keep_names(&kept.key, &sha256, known.names, asked).await?;
