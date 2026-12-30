@@ -226,10 +226,10 @@ export const flows = [
       world.as('keeper', 'artifact', 'put', BOOK, '../what-we-buy.xlsx', '--title', 'What we buy'); await world.yes(BOOK); await o.open('/pages/' + BOOK); await o.see('Lowfield Sensors');
     },
     beats: [
-      { seconds: 3, words: 'Your workbook opens in the app.', play: async o => { await o.w(1500); await o.still(); } },
+      { seconds: 3, words: 'Your workbook opens in the app.', play: async o => { await o.w(700); await o.fr(`document.querySelector('#scroll').scrollBy({top:225,behavior:'smooth'})`); await o.w(1100); await o.still(); } },
       { seconds: 4, words: 'An agent changed two cells. You see which.', face: true,
         before: async o => { o.world.as('keeper', 'artifact', 'edit', BOOK, '--saw', '1', '--cell', 'Parts!C2', '--value', '13.20'); o.world.as('keeper', 'artifact', 'edit', BOOK, '--saw', '2', '--cell', 'Parts!D2', '--value', '792'); await o.open('/pages/' + BOOK); await o.see('792'); },
-        play: async o => { await o.w(1600); await o.still(); await o.w(800); } },
+        play: async o => { await o.w(600); await o.fr(`document.querySelector('#scroll').scrollBy({top:225,behavior:'smooth'})`); await o.w(700); await o.press({ css: 'button', has: 'Next change' }, 300); await o.w(500); await o.still(); await o.w(900); } },
       { seconds: 2.6, words: 'You say yes, or no.', play: async o => { await o.w(400); await o.still(); await o.calm({ css: 'button', has: 'Yes' }); await o.w(900); await counts(o, BOOK); } },
     ] },
 
