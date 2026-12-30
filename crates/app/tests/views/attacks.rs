@@ -874,6 +874,19 @@ fn step(world: &World, does: &Does, stands: &mut BTreeMap<usize, (Key, factkeep_
     }
 }
 
+/// The story with its hidden pages and without them. All else happens in both: a step that is refused in one of them, such as
+/// a link that would lead a page to itself, is taken out of both.
+fn both(mut story: Vec<Does>) -> (Vec<Does>, Played, Played) {
+    loop {
+        let with = play(&story, None);
+        let without = play(&story, Some(&with.done));
+        let differs = |at: &usize| !is_hidden(story[*at].page()) && with.done[*at] != without.done[*at];
+        let Some(at) = (0..story.len()).find(differs) else { return (story, with, without) };
+        // Nobody has this page, so nothing happens.
+        story[at] = Does::Goes { page: PAGES + 1, to: "seeds/a".into() };
+    }
+}
+
 /// Everything that whoever may not read these pages can ask.
 fn everything(facts: &Facts<Arc<MemoryStore>>, hidden: &[FactId]) -> Vec<Told> {
     let sees = |record: &Record| !record.id.as_ref().is_some_and(|id| hidden.contains(id));
@@ -892,9 +905,7 @@ fn everything_on(world: &World, day: &str, hidden: &[FactId]) -> Vec<Told> {
 fn no_space_tells_of_its_hidden_pages() {
     let (mut stories, mut told_ana, mut had_answers) = (0, 0, 0);
     for seed in 0..120 {
-        let story = story(seed);
-        let with = play(&story, None);
-        let without = play(&story, Some(&with.done));
+        let (story, with, without) = both(story(seed));
         assert!(without.hidden.is_empty(), "story {seed}");
         // In a few of them no address was free for a hidden page.
         if with.hidden.is_empty() {
