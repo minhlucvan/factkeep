@@ -23,6 +23,7 @@ mod settings;
 mod shapes;
 mod space;
 mod surfaces;
+mod views;
 mod words;
 mod yeses;
 
@@ -60,6 +61,7 @@ pub use space::{
     ToWrite, both_sides, names_in, space_file,
 };
 pub use surfaces::Surfaces;
+pub use views::{ViewAnswer, ViewGround, ViewOpened, ViewSight};
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
 

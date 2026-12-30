@@ -109,7 +109,7 @@ pub fn versions_public_by(history: &[Record], date: Timestamp) -> Vec<Record> {
 }
 
 /// The moves of a fact until `date`.
-fn left_by(newest: &Record, date: Timestamp) -> &[Address] {
+pub(crate) fn left_by(newest: &Record, date: Timestamp) -> &[Address] {
     let count = newest.addresses.iter().take_while(|left| left.moved_at <= date).count();
     &newest.addresses[..count]
 }

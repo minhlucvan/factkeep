@@ -368,7 +368,7 @@ Rejected: a lock in the server, because two programs can use one store. Rejected
 
 ## How a value went over time
 
-**A plan, agreed with the lead on 29 December 2026. Nothing of it is built.** We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
+**A plan, agreed with the lead on 29 December 2026.** The first step is built: see `verification.md`. We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
 
 ### The file
 
@@ -425,7 +425,7 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **When it was true** | `valid` moves nothing. A stock of March that somebody types in May stands in May, and the chart says "as it was recorded" below. If a company brings in old numbers, they all begin on that day |
 | **Only proposed** | Not drawn. At each point the newest version counts that had a yes by then, from a person or a mandate. If nobody had said yes to any version of the page by then, the newest one counts that is not `proposed` |
 | **Refused or taken back** | From that day the version before counts again, or nothing. The points before stay, because that is what stood there |
-| **Something waits now** | Below the chart: "2 pages have a newer value that waits." So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
+| **Something waits now** | Below the chart: "2 pages have a newer value that waits." A page that was only ever proposed counts there too. So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
 | **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
 | **Open now, hidden then** | Its old versions are drawn, **if this reader can open them today in the history of the page.** Whoever takes down a wall is told already that everybody can then read the page "with its older versions" |
 | **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then |
@@ -439,6 +439,14 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Taken off** | The view says "This needs Stock, which was taken off Variety", as every view does. The values stay in the pages, and the whole line is back with the property |
 | **Worked out** | Refused at first, with the reason. The value depends on the formula of that day and, for a sum, on every page that led there. **Most sums over time need none:** read the Batches with `over` and add up their Weight by `page.day` |
 | **A step, as in `Who.Hours`** | Refused at first. It would need the story of the other page too |
+
+### What the first step leaves out
+
+- **A read with `over` knows only `title`, `page`, `page.place`, `page.day` and the properties of the page.** Who changed it and what waits is known for now alone, so `page.state` and `page.changed` are refused there.
+- **More than 10,000 rows give no sum.** 500 pages on 60 days are 30,000 rows. Then the view says that it has only a part, as every read does. To sum page by page, without rows, comes with the index.
+- **A page that is `wrong` or `superseded` now has no points,** also none of the days before, because no read shows it.
+- **"Public by" says no "since when",** because the day of recording is no answer there.
+- **If the versions of one page cannot be read, there is no line,** and the view names that page.
 
 ### Never more than the history
 
@@ -620,6 +628,11 @@ For 3.3, 3.5 and the sums that "kinds" builds:
 - **One way to add up.** It gets the values of one property with its unit, and `count`, `sum`, `average`, `smallest` or `largest`. It answers with the exact result and with how many values were empty. `share` is worked out from two of its answers.
 - **A property that is worked out must say that it is a number,** as every other one does with its type. Then a view needs to know nothing about formulas.
 - **Before anything is worked out, `part_problem` is asked.** A read that takes the rows of a cut read is cut too, however few rows it keeps.
+- **A row with several values, such as tags, is in each of their groups** and once in the whole. The answer says how many rows that are, because the groups together are then more than the whole.
+- **A page or a person is grouped by where it stands now,** however the link is written.
+- **A worked-out value is judged as it is shown.** If the sum in it left out two pages, a condition takes that sum. The answer says once by which sums rows were judged so, also if a row is not there because of it, and never how many. It says nothing if another condition decides anyway.
+- **No count tells of a hidden page.** What was left out is counted among the pages that the reader may read, and nothing else reaches the rule. So whoever works out the values of a kind counts for each reader too. A link to a hidden page is counted with those that lead nowhere. The test compares the whole answer in two worlds, one of them without the hidden pages.
+- **A month without rows is no group.** Whoever draws a line leaves its place free, or two months far from each other would look like neighbours.
 - **The yes names all that is asked for,** also what stands only in a condition or in the order. `fields` alone would leave out "Amount" of a view that shows who earns more than 5,000.
 - **`core` names the place of a fault, and `crates/app` its line,** because only `app` may read TOML.
 
