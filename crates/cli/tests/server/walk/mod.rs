@@ -13,6 +13,7 @@ mod browser;
 mod day;
 mod demo;
 mod door;
+mod files;
 mod folder;
 mod frame;
 mod graph;

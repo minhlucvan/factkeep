@@ -81,3 +81,16 @@ test a_file_says_whether_only_its_bytes_changed ... FAILED
 - No test has a file that is small enough to read and too large to compare.
 - The browser walks, the web tests and `cargo xtask verify` did not run here.
 - `docs/openapi.json` was written for the run, passed, and was put back. It is written where the branches are joined.
+
+## 1.3, 1.5 and 1.7: the app with the real server
+
+On 30 December 2026, on 4ba78431, with the app and `docs/openapi.json` built from it.
+
+- Web: 1,013 tests passed, `tsc` found nothing. Each part is within its size: the first load has 190,433 of 200,000 bytes, the reader of PDFs 515,654 of 530,000.
+- `cargo test` for `xtask` and `factkeep-review`: none failed. `cargo xtask check`: nothing found.
+- Walks in Chrome, without optimising: 164 passed at first. 18 failed, because the two pages for trying the parts were not built (`pnpm --dir web run trial` and `sample`). With them all 18 passed.
+- New: `walk::files`. An agent hands in a workbook, Ana reads it and says yes. The next version lacks its chart, the page says so, and she says yes again. A PDF of three pages is drawn in its closed frame, which the app cannot look into. The walk of the workbook passed at once. That of the PDF failed first, because the test took small pages to be as wide as the frame.
+
+**Looked at by hand,** light, dark and 390 px wide, 18 files: a changed cell, a chart taken out, bold letters, a file saved again, a chart that got a row more, Word, PowerPoint, a folder, a damaged file, and PDFs with two kinds of scan, JPEG 2000, Chinese letters, signs, scripts, a password, damage and many pages. Nothing was wider than the screen, and the browser named no error. A search led to the paragraph in the slide, the Word file and the file in a folder.
+
+**Not run:** `cargo xtask verify`, the walk with five thousand pages, the one that makes the demo space, those that take pictures, and any browser but Chrome.

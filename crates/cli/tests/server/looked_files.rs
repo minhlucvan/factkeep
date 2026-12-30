@@ -8,7 +8,7 @@ use crate::client::{Answer, Folder, Server};
 pub const SALES: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl.xlsx");
 pub const PLAN: &[u8] = include_bytes!("../../../office/tests/files/by-python-docx.docx");
 pub const DECK: &[u8] = include_bytes!("../../../office/tests/files/by-python-pptx.pptx");
-const NO_CHART: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl-no-chart.xlsx");
+pub const NO_CHART: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl-no-chart.xlsx");
 const SAVED_AGAIN: &[u8] = include_bytes!("../../../office/tests/files/by-openpyxl-saved-again.xlsx");
 const PDF: &[u8] = b"%PDF-1.7 invented";
 
