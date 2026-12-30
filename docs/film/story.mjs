@@ -78,7 +78,7 @@ const agentSees = (o, text) => o.st('file', 'The window of your agent', text);
 async function asks(o) { await o.open('/tasks'); await o.press({ css: 'button', has: 'New task' }, 300); await o.until('the page for the work', () => o.fr(`return !!document.querySelector('#title')&&document.activeElement?.id==='title'`)); }
 /** They say what they want, in a title and a few words, and hand it over. */
 async function says(o, title, words) {
-  await o.type(title, 26); await o.key('Enter'); await o.type(words, 20); await o.until('it is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved'`)); await o.w(300); await o.still();
+  await o.type(title, 26); await o.key('Enter'); await o.fr(`document.querySelector('#scroll').scrollBy(0,85)`); await o.type(words, 20); await o.until('it is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved'`)); await o.w(300); await o.still();
   await o.calm({ css: 'button', is: 'Hand over' }); await o.see('To do'); await o.w(500);
 }
 /** Asks the program whether the yes on the picture really happened, and whether the page is up to date with it. */
@@ -208,7 +208,7 @@ export const flows = [
     before: async o => { await asks(o); },
     beats: [
       { seconds: 4.4, words: 'You ask for a plan, not for the work.', play: async o => {
-        await o.type('Get us ready for the boat show', 26); await o.key('Enter'); await o.type('12 to 14 March. Mia goes. What do we have to do?', 20); await o.until('it is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved'`)); await o.w(300); await o.still();
+        await o.type('Get us ready for the boat show', 26); await o.key('Enter'); await o.fr(`document.querySelector('#scroll').scrollBy(0,85)`); await o.type('12 to 14 March. Mia goes. What do we have to do?', 20); await o.until('it is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved'`)); await o.w(300); await o.still();
         await o.press({ css: 'button', is: 'More' }, 300); await o.calm({ css: '[role=menuitem]', has: 'plan first' }); await o.w(500); } },
       { seconds: 4, words: 'The plan is a page. You can change it.', face: true,
         before: async o => {
@@ -260,7 +260,7 @@ export const flows = [
         play: async o => { await o.w(1200); await o.still(); } },
       { seconds: 3, words: 'You ask an agent for the new text.',
         before: async o => { await asks(o); },
-        play: async o => { await says(o, 'Bring our costs up to date.'); } },
+        play: async o => { await says(o, 'Bring our costs up to date', 'The battery has a new price.'); } },
       { seconds: 3.4, words: 'You read it, and approve it.',
         before: async o => { await costs(o.world, null, '11.40', '13.20', '36.90', '38.70'); await o.open('/today'); await o.see('What a sensor costs us', 'main'); },
         play: async o => {
