@@ -116,8 +116,7 @@ pub fn with_closed(
     let one = |(key, mut now): (Key, Collection)| {
         let old = stands.get(&key);
         if old.is_some() && !may_read(&key) {
-            let why = "no new kind can stand at this address: give the folder another name".into();
-            return Err(FileProblem { key, file: KindFiles::KIND, line: None, why });
+            return Err(FileProblem::taken(key));
         }
         let old = old.unwrap_or(&nothing);
         let around = Around { key: &key, files: files.get(&key).unwrap_or(&no_files) };

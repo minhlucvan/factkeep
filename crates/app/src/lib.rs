@@ -58,7 +58,7 @@ pub use shapes::{
 };
 pub use space::{
     HandedProblem, HandedShown, HandedText, SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText,
-    ToWrite, both_sides, names_in, space_file,
+    ToWrite, both_sides, names_in, space_file, taken as taken_address,
 };
 pub use surfaces::Surfaces;
 pub use views::{ViewAnswer, ViewGround, ViewOpened, ViewSight, ViewText, view_from_text, view_text_now};

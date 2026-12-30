@@ -53,6 +53,16 @@ impl KindFiles {
     }
 }
 
+impl FileProblem {
+    /// A new kind stands where something else stands or stood. It never says which, because that can be closed to the
+    /// reader.
+    #[must_use]
+    pub fn taken(key: Key) -> Self {
+        let why = "no new kind can stand at this address: give the folder another name".into();
+        Self { key, file: KindFiles::KIND, line: None, why }
+    }
+}
+
 /// What is wrong with a file of a kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileProblem {
