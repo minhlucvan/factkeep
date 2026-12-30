@@ -93,12 +93,14 @@ test("one line says what changed, also in what nobody sees here", () => {
 
 test("what can do harm or was hidden comes first, and what nobody knows has a name too", () => {
   const said = (...unseen_changes: NonNullable<FileLook["unseen_changes"]>) => whatChanged(may(0, { unseen_changes }), 1, true)?.replace(/^.*: /, "");
-  expect(said({ what: "formatting", change: "changed" }, { what: "other", change: "changed" }, { what: "hidden", change: "new" }, { what: "link_outside", change: "changed" }, { what: "picture", change: "new", count: 2 }, { what: "macro", change: "new" })).toBe("macros are new, links that lead out changed, something is hidden now, formatting changed, 2 pictures, sounds or films are new, something else in the file.");
+  expect(said({ what: "formatting", change: "changed" }, { what: "other", change: "changed" }, { what: "hidden", change: "new" }, { what: "link_outside", change: "changed" }, { what: "picture", change: "new", count: 2 }, { what: "macro", change: "new" })).toBe("some macros are new, some links that lead out changed, something is hidden now, formatting changed, 2 pictures, sounds or films are new, something else in the file.");
   expect(said({ what: "hidden", change: "gone" }, { what: "hidden", change: "changed" })).toBe("something is no longer hidden, what is hidden changed.");
-  expect(said({ what: "chart", change: "changed", count: 1 }, { what: "tracked_change", change: "gone" }, { what: "comment", change: "new" })).toBe("1 chart changed, tracked changes are gone, comments are new.");
+  expect(said({ what: "chart", change: "changed", count: 1 }, { what: "tracked_change", change: "gone" }, { what: "comment", change: "new" })).toBe("1 chart changed, some tracked changes are gone, some comments are new.");
   // A server that is newer than this page can name a kind that it does not know. Nobody has to hear that twice.
   expect(said({ what: "hologram" as "chart", change: "new", count: 3 }, { what: "constructor" as "chart", change: "new" }, { what: "other", change: "gone" })).toBe("something else in the file.");
-  expect(said({ what: "macro", change: "moved" as "new" })).toBe("macros changed.");
+  expect(said({ what: "macro", change: "moved" as "new" })).toBe("some macros changed.");
+  // Without a number it can be one of several, and nobody may think that none is left.
+  expect(said({ what: "macro", change: "gone" })).toBe("some macros are gone.");
 });
 
 test("the warning goes only if all that changed is told", () => {

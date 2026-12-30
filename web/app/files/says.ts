@@ -73,7 +73,8 @@ function unseenOf({ what, change, count }: Unseen): string {
   if (what === "hidden") return HIDDEN[change] ?? "what is hidden changed";
   const called = UNSEEN.get(what);
   if (!called) return ELSE;
-  const name = count === undefined ? called[1] : many(count, ...called);
+  // Without a number it can be one of several, so nobody hears that all of them are gone.
+  const name = count === undefined ? `some ${called[1]}` : many(count, ...called);
   return change === "new" || change === "gone" ? `${name} ${count === 1 ? "is" : "are"} ${change}` : `${name} changed`;
 }
 
