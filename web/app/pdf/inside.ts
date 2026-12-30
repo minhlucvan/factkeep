@@ -70,7 +70,6 @@ class Leaf {
     canvas.width = Math.floor(seen.width * sharp);
     canvas.height = Math.floor(seen.height * sharp);
     const words = document.createElement("div");
-    words.className = "words";
     words.style.setProperty("--total-scale-factor", String(scale));
     this.box.replaceChildren(canvas, words);
     this.#drawing = page.render({ canvas, viewport: page.getViewport({ scale: scale * sharp }), annotationMode: AnnotationMode.ENABLE });

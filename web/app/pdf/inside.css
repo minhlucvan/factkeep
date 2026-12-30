@@ -24,7 +24,7 @@ canvas {
   height: 100%;
 }
 /* The words lie unseen on the drawing, so that a person can mark them and a screen reader can read them. */
-.words {
+section > div {
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -35,24 +35,24 @@ canvas {
   --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
-.words :is(span, br) {
+section > div :is(span, br) {
   position: absolute;
   color: transparent;
   white-space: pre;
   cursor: text;
   transform-origin: 0 0;
 }
-.words > :not(.markedContent),
-.words .markedContent span:not(.markedContent) {
+section > div > :not(.markedContent),
+section > div .markedContent span:not(.markedContent) {
   --font-height: 0;
   --scale-x: 1;
   --rotate: 0deg;
   font-size: calc(var(--text-scale-factor) * var(--font-height));
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
-.words .markedContent {
+section > div .markedContent {
   display: contents;
 }
-.words ::selection {
+section > div ::selection {
   background: #3b82f655;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { MAPS } from "./maps.ts";
 import { whereIs } from "./parts.ts";
 import { lacks, told, whyNot } from "./told.ts";
 
@@ -17,7 +18,10 @@ test("the closed frame gets only the few files that a PDF can need, each by its 
   expect(told({ is: "wants", what: "jbig2.wasm" })).toEqual({ is: "wants", what: "jbig2.wasm" });
   expect(told({ is: "wants", what: 4 })).toBeUndefined();
   for (const name of ["jbig2.wasm", "openjpeg.wasm", "FoxitSymbol.pfb", "FoxitDingbats.pfb", "UniGB-UCS2-H.bcmap", "V.bcmap"]) expect(whereIs(name), name).toBeTruthy();
-  for (const other of ["", "/v1/me", "../v1/me", "quickjs-eval.wasm", "openjpeg_nowasm_fallback.js", "constructor", "__proto__", "./V.bcmap"]) expect(whereIs(other), other).toBeUndefined();
+  for (const other of ["", "/v1/me", "../v1/me", "pdf.sandbox.min.mjs", "openjpeg_nowasm_fallback.js", "constructor", "__proto__", "./V.bcmap"]) expect(whereIs(other), other).toBeUndefined();
+  // Two maps under each other's names would show wrong letters, and nobody would hear of it.
+  for (const [name, address] of Object.entries(MAPS)) expect(address).toMatch(new RegExp(`/${name}$`));
+  expect(Object.keys(MAPS)).toHaveLength(168);
 });
 
 /// Scenario: file-views: Too large, locked or damaged
