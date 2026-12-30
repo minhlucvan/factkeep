@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 import { carry, chooseOnly, duplicate, insert, kindOf, move, placeOf, remove, setTone, turnInto, type BlockName, BLOCKS, type Kind } from "./acts.ts";
 import { isColor, type Color } from "../../../design/tile.tsx";
-import { COLORS } from "../icon.ts";
+import { COLORS } from "../../icon.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
 import { chosenParts, take } from "./parts.ts";

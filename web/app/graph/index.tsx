@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { Graph, Places, Today } from "../../client/shapes.ts";
+import type { Graph, HandIns, Places, Today } from "../../client/shapes.ts";
 import { DrawingButton } from "../../design/drawing.tsx";
 import { Drawing, isWho, trace, useLaid, type Board, type Laid, type Thing } from "../drawing/index.ts";
 import { SideButton, useIsBehind, Waiting } from "../frame/index.tsx";
 import { useCommands } from "../keys.ts";
-import { graphOf, placesIn, TODAY } from "../questions.ts";
+import { graphOf, HAND_INS, placesIn, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { withToday } from "../waits.ts";
 import { many, placeName } from "../words.ts";
@@ -30,6 +30,7 @@ export function GraphPage({ query }: { query: URLSearchParams }) {
   const decides = maySayYes(me.role);
   const { value: sent, why } = useAnswer<Graph>(graphOf(place));
   const { value: day, why: whyNoDay } = useAnswer<Today>(TODAY);
+  const { value: handed } = useAnswer<HandIns>(decides ? HAND_INS : null);
   // Until Today is known, nobody can say what waits for this person.
   const isKnown = !decides || day !== undefined || whyNoDay !== undefined;
   const value = useMemo(() => (isKnown && sent ? withToday(sent, day, decides) : undefined), [sent, day, decides, isKnown]);
@@ -40,7 +41,7 @@ export function GraphPage({ query }: { query: URLSearchParams }) {
   const laid = useLaid(isTooMuch ? undefined : value, names);
   if (value && isTooMuch) return <TooMuch place={place} graph={value} names={names} />;
   if (!laid || !value) return <Empty>{<Waiting why={why} />}</Empty>;
-  return <Drawn key={place ?? ""} laid={laid} total={place === null ? waitsIn(day, decides) : 0} isWhole={value.complete} query={query} />;
+  return <Drawn key={place ?? ""} laid={laid} total={place === null ? waitsIn(day, decides, handed?.hand_ins) : 0} isWhole={value.complete} query={query} />;
 }
 
 function Empty({ children }: { children: ReactNode }) {

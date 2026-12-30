@@ -21,6 +21,7 @@ use crate::api::reads::named::{named_or_today, there, there_or_today, to_change,
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, Turned, is_page};
+use crate::inside::{FileSaved, SaveFile, save as save_file};
 use crate::refused::Refused;
 use crate::routes::Answered;
 use crate::{Server, app, day, faces, holds, trash, values};
@@ -309,4 +310,13 @@ pub(crate) async fn show(
         Ok(Framed { frame: frame.to_owned() })
     })
     .await
+}
+
+/// Saves one Markdown file of a folder of a page, as a new version of the folder.
+pub(crate) async fn file_save(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<FileSaved>> {
+    act_as(&server, &caller, request, |caller, ask: SaveFile| Ok(save_file(caller, ask)?)).await
 }

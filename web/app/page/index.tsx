@@ -14,7 +14,7 @@ export { actOn, beginHere, begunIn, letterKey } from "./begun.ts";
 export const useBesideYes = coming(() => import("./beside-yes.ts"));
 /** One thread of a page, for whoever goes through what waits. */
 export const useTalk = coming(() => import("./talk.tsx"));
-export { threadsOf } from "./threads.ts";
+export { threadsOf } from "../threads.ts";
 export type BesideYes = NonNullable<ReturnType<typeof useBesideYes>["part"]>;
 
 /** One file of a folder in the editor, such as the handbook of an agent. */

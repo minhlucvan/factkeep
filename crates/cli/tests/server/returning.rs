@@ -44,8 +44,7 @@ impl Team {
     /// The task that this copy claimed, as `held`.
     fn claims(&self, copy: &str, task: &str) -> Value {
         give(&self.server, &self.ana, task, "agents/writer");
-        by(&self.server, &self.writer, copy, "/v1/do/task.claim", &json!({})).is(200).json()["held"]
-            .clone()
+        by(&self.server, &self.writer, copy, "/v1/do/task.claim", &json!({})).is(200).json()["held"].clone()
     }
 
     fn copies(&self, key: &str) -> Vec<Value> {
@@ -86,7 +85,8 @@ fn a_new_window_takes_the_place_of_the_old_one() {
     let word = team.word(None);
     // Nothing changed so far.
     let more = json!({"held": held, "minutes": 40});
-    let held = by(&team.server, &team.writer, "old", "/v1/do/task.renew", &more).is(200).json()["held"].clone();
+    let held =
+        by(&team.server, &team.writer, "old", "/v1/do/task.renew", &more).is(200).json()["held"].clone();
 
     let came = team.comes("new", &word).is(200).json();
     assert_eq!((&came["by"], &came["copy"]), (&json!("people/ana"), &json!("old")));

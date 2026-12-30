@@ -4,7 +4,7 @@ import type { Agents, Called, FollowableList, Found } from "../../client/shapes.
 import { Finder } from "../../design/finder.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
-import { Caps } from "../by-keys/caps.tsx";
+import { Caps } from "../caps.tsx";
 import { hears, keys } from "../keys.ts";
 import { AGENTS, calledOf, folderAddress, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";

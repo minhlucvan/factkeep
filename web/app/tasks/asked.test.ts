@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Agents, AtWork } from "../../client/shapes.ts";
-import { again, takeTasks, taskFor, taskOfWords } from "./asked.ts";
+import { again, takeTasks, taskFor, taskOfWords } from "../task-asked.ts";
 
 test("one line is a task, and it ends with the yes of a person", () => {
   expect(taskFor("agents/writer", "  Three lines \n for the poster ")).toEqual({ name: "work", title: "Three lines for the poster", goal: "Three lines for the poster", after: [], for: "agents/writer", needs_yes: true });

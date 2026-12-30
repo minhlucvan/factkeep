@@ -19,7 +19,7 @@ import { OnceMore } from "./giving.tsx";
 import { isJob, Job } from "./job.tsx";
 import { useTaskActs } from "./moving.ts";
 import { doerOf, movesOf } from "./people.ts";
-import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
+import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "../task-says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 

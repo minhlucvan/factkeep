@@ -9,7 +9,10 @@ use factkeep_contract::{
     ViewNames, is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, standard, view_follows, view_results, view_rows, view_went, with_view_names, ViewColumns, ViewPiece, ViewReads, ViewStep, too_many_followed, too_many_versions, view_columns, view_faults, view_names, view_reads, view_said
+    Field, FieldValue, KnownPage, KnownPages, ViewColumns, ViewFollow, ViewHistory, ViewLand, ViewPiece,
+    ViewReader, ViewReads, ViewResult, ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent,
+    ViewWorld, Worked, day_of, standard, too_many_followed, too_many_versions, view_columns, view_faults,
+    view_follows, view_names, view_reads, view_results, view_rows, view_said, view_went, with_view_names,
 };
 
 use toml::de::{DeTable, DeValue};

@@ -4,7 +4,7 @@ import { Sign } from "../../design/signs.tsx";
 import { useAtNames } from "../at-names.tsx";
 import { useWords } from "../using.tsx";
 import { isAgent, nameOf } from "../words.ts";
-import { mentionsIn } from "./threads.ts";
+import { mentionsIn } from "../threads.ts";
 
 /** The sign of a person or an agent beside what they said. */
 export const Face = ({ who }: { who: string }) => (

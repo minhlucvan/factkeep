@@ -1,4 +1,4 @@
-import type { Few, Graph, GraphThing, NeedsYes, Today, WaitsForMe } from "../client/shapes.ts";
+import type { Few, Graph, GraphThing, HandInShown, NeedsYes, Today, WaitsForMe } from "../client/shapes.ts";
 
 /** What needs this person, the oldest first: what waits for a yes, and the steps of work that are theirs. */
 export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | WaitsForMe> {
@@ -10,8 +10,9 @@ export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | W
 /** What waits for an answer and not for a yes: words that name this person, and the pages that an agent would make. */
 export const asksOf = ({ mentions = [], mentions_total = mentions.length, briefs = [] }: Pick<Today, "mentions" | "mentions_total" | "briefs">): number => mentions_total + briefs.length;
 
-/** How many things wait for this person. The number at the side is the one that Today shows. */
-export const waitsForMe = (day: Today, decides: boolean): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0) + asksOf(day);
+/** How many things wait for this person. The number at the side is the one that Today shows. `handed` are the files of a
+ * space that somebody handed in, which the server names apart from Today. */
+export const waitsForMe = (day: Today, decides: boolean, handed: readonly HandInShown[] = []): number => needed(day, decides).total + (decides ? (day.stopped?.total ?? 0) + handed.length : 0) + (day.questions?.total ?? 0) + asksOf(day);
 
 const NONE: Few<NeedsYes> = { list: [], total: 0, complete: true };
 

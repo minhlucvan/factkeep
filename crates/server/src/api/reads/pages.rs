@@ -28,6 +28,7 @@ use crate::caller::Caller;
 use crate::comparing::{Compared, named};
 use crate::editor::{self, Opened, TRIES, Versions};
 use crate::favourites::{self, Favourites};
+use crate::inside::{FileOpened, OpenFile, open as open_file};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::today::{not_begun, own_today};
@@ -396,4 +397,13 @@ pub(crate) async fn start_text(
         app::start_text(server, caller, ask, &address)
     };
     on(server, &caller, query, work).await
+}
+
+/// One Markdown file of a folder of a page, as the editor holds it.
+pub(crate) async fn file_edit(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<FileOpened> {
+    on(server, &caller, query, |_, caller, ask: &OpenFile| Ok(open_file(caller, ask)?)).await
 }

@@ -15,7 +15,26 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveRule, Ask, AskBrief, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign, Assigned, BeginJob, BeginPage, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection, ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind, ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecideHandIn, DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk, Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandInSpace, HandIns, HandOver, HandedIn, HarnessAgents, HarnessAsk, HearMessage, Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage, ApproveView, AskView, AskViewGuide, SaveView, SavedView, ShownView, SwitchView, TriedView, TryView, ViewGuide, ViewList
+    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveRule, ApproveView, Ask, AskBrief,
+    AskForMandate, AskPage, AskView, AskViewGuide, AskedForMandate, AskedPage, Assign, Assigned, BeginJob,
+    BeginPage, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief,
+    ChangeCollection, ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind,
+    ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk,
+    DecideHandIn, DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound,
+    Follow, FollowableAsk, Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandInSpace, HandIns,
+    HandOver, HandedIn, HarnessAgents, HarnessAsk, HearMessage, Inbox, JobAsk, JobShown, KeepAnswer,
+    KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk,
+    MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask,
+    PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk,
+    PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom,
+    ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
+    SaidInThread, SavePage, SaveView, SavedPage, SavedView, SeenAsk, SendBack, SetLook, SetMember,
+    SetProperty, SettleComment, ShowPage, ShownView, Sign, Skip, Start, StartPlan, Started, StepDone,
+    StillRight, Stop, SuggestPages, SwitchView, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread,
+    Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace, TriedView, TriggerAsk, Triggered,
+    TryMandate, TryView, TurnPage, TurnThread, TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk,
+    ValueStory, ViewGuide, ViewList, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk,
+    WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -41,6 +60,7 @@ use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
 use crate::graph::{Graph, GraphAsk};
+use crate::inside::{FileOpened, FileSaved, OpenFile, SaveFile};
 use crate::join::Typed;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
@@ -693,6 +713,29 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_file",
             "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
             || get(pages::file),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<OpenFile>),
+        gives: json::<FileOpened>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/page/file/edit",
+            "page_file_edit",
+            "Gives one Markdown file of a page that is a folder, as the editor holds it. Name the page by `key` and the file by `path`.",
+            || get(pages::file_edit),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SaveFile>(),
+        gives: json::<Did<FileSaved>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.file.save",
+            "page_file_save",
+            "Saves one Markdown file of a folder of a page as a new version of the folder.",
+            || post(actions::pages::file_save),
         )
     },
     Route {

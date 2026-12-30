@@ -123,6 +123,7 @@ function Own({ line }: { line: ViewLine }) {
   };
   const next = value?.waits;
   const { part: yesses } = useBesideYes(next !== undefined);
+  const Yesses = yesses!;
   // What somebody said yes to is what they saw, so the yes names that version.
   const seen = isDraft ? value?.view?.version : undefined;
   const yes = async () => {
@@ -142,17 +143,17 @@ function Own({ line }: { line: ViewLine }) {
   return (
     <Page look={LOOKS.view} title={value?.title ?? line.title} way={WAY} tools={tools} isMid>
       {next && yesses && (
-        <yesses.Box
+        <Yesses.Box
           label="This view waits"
           at={next.at}
           title={<><b><bdi>{nameOf(next.by)}</bdi></b>{` ${isNew ? "made" : "changed"} it, and it waits for ${decides ? "your yes" : "the yes of a person"}.`}</>}
           more={isDraft && [next.reads, next.reads_more?.length && `New is ${next.reads_more.join(", ")}.`].filter(Boolean).join(" ")}
         >
-          <yesses.Acts>
-            {isDraft && decides && <yesses.Press kind="solid" disabled={seen !== next.version || (value?.problems?.length ?? 0) > 0} onClick={() => void yes()}>Approve</yesses.Press>}
-            {!isNew && <yesses.Press aria-expanded={isDraft} onClick={() => setWants(!isDraft)}>{isDraft ? "Show the approved one" : "Look at it"}</yesses.Press>}
-          </yesses.Acts>
-        </yesses.Box>
+          <Yesses.Acts>
+            {isDraft && decides && <Yesses.Press kind="solid" disabled={seen !== next.version || (value?.problems?.length ?? 0) > 0} onClick={() => void yes()}>Approve</Yesses.Press>}
+            {!isNew && <Yesses.Press aria-expanded={isDraft} onClick={() => setWants(!isDraft)}>{isDraft ? "Show the approved one" : "Look at it"}</Yesses.Press>}
+          </Yesses.Acts>
+        </Yesses.Box>
       )}
       {isOff && !isDraft ? (
         <p className="soft">It is off, and shows nothing wherever it stands.</p>

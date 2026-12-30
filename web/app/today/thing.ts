@@ -9,7 +9,7 @@ import { useNames } from "../tasks/index.tsx";
 import { useAnswer, useSpace } from "../using.tsx";
 import { calledAs, many, nameOf } from "../words.ts";
 import type { OneThing } from "./going.ts";
-import { askRow, inSentences, mineRow, pageOfSteps, saysOfAsk, yesRow } from "./rows.ts";
+import { askRow, handedRow, inSentences, mineRow, pageOfSteps, saysOfAsk, yesRow } from "./rows.ts";
 
 /** One thing that waits, as a row says it: its name, who made it, what happened, and where all of it stands. `did` is what
  * happened alone, if that is no reason. */
@@ -28,6 +28,10 @@ export function useRowOf(thing: OneThing): ThingRow {
   const called = useNames(thing.is === "talk" ? [thing.one.page.key] : []);
   if (thing.is === "talk") return { name: called(thing.one.page.key), look: { sign: "ask", tone: "blue" }, who: thing.one.by, says: `${nameOf(thing.one.by)} wrote to you`, to: talkAddress(thing.one) };
   if (thing.is === "brief") return { name: thing.one.text, look: LOOKS.agent, who: thing.one.for, says: `${agentOf(thing.one)} would make ${many(thing.one.pages.length, "page")}`, to: undefined };
+  if (thing.is === "handed") {
+    const { name, look, says } = handedRow(thing.one, me.name);
+    return { name, look, who: null, did: thing.one.title, says: inSentences(says), to: undefined };
+  }
   if (thing.is === "mine") {
     const { name, look, says, to } = mineRow(thing.one);
     return { name, look, who: null, says: inSentences(says), to };

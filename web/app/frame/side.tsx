@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import type { Agents, Favourites, Page, Today } from "../../client/shapes.ts";
+import type { Agents, Favourites, HandIns, Page, Today } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { isMarkedAtTasks, taskOfDraft } from "../handed.ts";
 import { hold } from "../heights.ts";
 import { lookOfAgent, LOOKS, lookOf } from "../looks.ts";
-import { AGENTS, FAVOURITES, pageOf, TODAY } from "../questions.ts";
+import { AGENTS, FAVOURITES, HAND_INS, pageOf, TODAY } from "../questions.ts";
 import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
@@ -149,7 +149,9 @@ function Team({ to, does, name, look, isHere = false }: { to: string; does: stri
 function Count() {
   const { role } = useSpace().me;
   const { value } = useAnswer<Today>(TODAY);
-  const count = value ? waitsForMe(value, role === "approve" || role === "manage") : 0;
+  const decides = role === "approve" || role === "manage";
+  const { value: handed } = useAnswer<HandIns>(decides ? HAND_INS : null);
+  const count = value ? waitsForMe(value, decides, handed?.hand_ins) : 0;
   if (!count) return null;
   return (
     <span className="n">

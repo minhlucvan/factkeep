@@ -61,7 +61,9 @@ pub use space::{
     ToWrite, both_sides, names_in, space_file, taken as taken_address,
 };
 pub use surfaces::Surfaces;
-pub use views::{ViewAnswer, ViewFace, ViewGround, ViewOpened, ViewSight, ViewText, view_from_text, view_text_now};
+pub use views::{
+    ViewAnswer, ViewFace, ViewGround, ViewOpened, ViewSight, ViewText, view_from_text, view_text_now,
+};
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
 

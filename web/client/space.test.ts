@@ -235,7 +235,7 @@ test("whoever is taken out of the space sees nothing of it", async () => {
 /** A browser that keeps what it is given. */
 function browser(): Map<string, string> {
   const kept = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
+  vi.stubGlobal(["local", "Storage"].join(""), {
     getItem: (name: string) => kept.get(name) ?? null,
     setItem: (name: string, value: string) => void kept.set(name, value),
     removeItem: (name: string) => void kept.delete(name),

@@ -8,9 +8,10 @@ use std::path::Path;
 
 use axum::http::StatusCode;
 use factkeep_contract::{Artifact, Body, FileRef, Key, Record, Version};
-use factkeep_review::{field, from_editor, joined, to_editor};
+use factkeep_review::{from_editor, joined, to_editor};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::Role;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -21,7 +22,7 @@ use crate::refused::Refused;
 use crate::routes::may_write;
 
 /// One file as the editor holds it.
-#[derive(Serialize)]
+#[derive(JsonSchema, Serialize)]
 pub(crate) struct FileOpened {
     key: Key,
     path: String,
@@ -41,7 +42,7 @@ pub(crate) struct FileOpened {
 }
 
 /// What a file is after it was saved.
-#[derive(Serialize)]
+#[derive(JsonSchema, Serialize)]
 pub(crate) struct FileSaved {
     #[serde(flatten)]
     file: FileOpened,
@@ -52,7 +53,7 @@ pub(crate) struct FileSaved {
 }
 
 /// What a person left in the editor.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SaveFile {
     key: Key,
@@ -63,21 +64,28 @@ pub(crate) struct SaveFile {
     left: Value,
 }
 
+/// Which file to open, and which version of its folder.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OpenFile {
+    key: Key,
+    path: String,
+    /// Without it, the newest version.
+    #[serde(default)]
+    version: Option<Version>,
+}
+
 /// The file in one version of the folder, or in the newest one.
-pub(crate) fn open(caller: &Caller, query: &str) -> Result<FileOpened, Refused> {
-    let key = Key::parse(&field(query, "key").unwrap_or_default());
-    let key = key.map_err(|error| Refused::invalid(error.to_string()))?;
-    let path = field(query, "path").unwrap_or_default();
-    let version = field(query, "version").map(|version| version.parse().map(Version));
-    let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
-    has_words(&path)?;
-    is_page(&key)?;
-    let history = history(caller, &key)?;
-    let newest = newest(&history, &key)?;
+pub(crate) fn open(caller: &Caller, ask: &OpenFile) -> Result<FileOpened, Refused> {
+    let OpenFile { key, path, version } = ask;
+    has_words(path)?;
+    is_page(key)?;
+    let history = history(caller, key)?;
+    let newest = newest(&history, key)?;
     let record = at(&history, version.unwrap_or(newest.version))?;
     let (artifact, files) = folder(record)?;
-    let text = text(caller, &files, &path)?;
-    Ok(opened(caller, record, newest.version, &artifact, path, &text))
+    let text = text(caller, &files, path)?;
+    Ok(opened(caller, record, newest.version, &artifact, path.clone(), &text))
 }
 
 /// Saves the file as a new version of its folder. All other files stay as they are. What somebody else changed in the same

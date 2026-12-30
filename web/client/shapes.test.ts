@@ -1340,7 +1340,7 @@ const samples = /* samples */ {
     "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }, { "type": "paragraph", "content": [{ "type": "text", "text": "Writes short texts." }] }] }
   },
   "file_saved": {
-    "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {}, "written": false, "joined": false,
+    "commit": 4, "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {}, "written": false, "joined": false,
     "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }, { "type": "paragraph", "content": [{ "type": "text", "text": "Writes short texts." }] }] }
   },
   "harness_agents": {

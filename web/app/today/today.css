@@ -516,3 +516,16 @@
   color: inherit;
   text-decoration: underline;
 }
+/* What a hand-in makes different, a sentence each. */
+.differs p {
+  margin: 0;
+}
+.differs p + p,
+.differs ul + p {
+  margin-top: 8px;
+}
+.differs ul {
+  margin-block: 2px 0;
+  padding-inline-start: 18px;
+  color: var(--soft);
+}

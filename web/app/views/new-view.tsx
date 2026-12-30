@@ -6,7 +6,7 @@ import { Sign } from "../../design/signs.tsx";
 import { Box } from "../box.tsx";
 import { namedIn, withoutName } from "../brief.ts";
 import { AGENTS, AT_WORK, TODAY } from "../questions.ts";
-import { takeTasks } from "../tasks/asked.ts";
+import { takeTasks } from "../task-asked.ts";
 import { useAnswer, useSpace, useWords } from "../using.tsx";
 import { letters, whyOf } from "../words.ts";
 import { addressFor, askFor } from "./making.ts";

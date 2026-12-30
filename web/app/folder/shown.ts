@@ -1,9 +1,9 @@
 import type { Column, Doc, LeadsTo } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { withLayout, type Rows } from "./asked.ts";
-import { partIn, type PartOf } from "./part-in.ts";
+import { partIn, type PartOf } from "../part-in.ts";
 
-export { partIn, SHOWS, type PartOf, type Shows } from "./part-in.ts";
+export { partIn, SHOWS, type PartOf, type Shows } from "../part-in.ts";
 
 /** Where links of a text lead, as the server says it. */
 export type Links = Readonly<Record<string, LeadsTo>>;

@@ -6,8 +6,8 @@ import { Button } from "../../design/button.tsx";
 import { useAtNames } from "../at-names.tsx";
 import { useSpace, useTelling, useWords } from "../using.tsx";
 import { many, nameOf, whyOf } from "../words.ts";
-import { mentionsIn, threadsOf } from "./threads.ts";
-import { useWhom } from "./whom.ts";
+import { mentionsIn, threadsOf } from "../threads.ts";
+import { useWhom } from "../whom.ts";
 
 export type OneQuestion = { text: string; choices?: readonly string[] | undefined };
 export type Answered = { question: string; answer: string };

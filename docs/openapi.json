@@ -7367,6 +7367,68 @@
         ],
         "type": "object"
       },
+      "DidFileSaved": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "doc": {
+            "description": "A document of `ProseMirror`."
+          },
+          "joined": {
+            "description": "Whether somebody else changed the folder meanwhile.",
+            "type": "boolean"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "links": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LeadsTo"
+            },
+            "description": "Where each link leads, by how it is written there.",
+            "type": "object"
+          },
+          "links_unknown": {
+            "description": "Whether nobody can say yet where the links lead.",
+            "type": "boolean"
+          },
+          "newest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version of the folder."
+          },
+          "path": {
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the folder that this file is from."
+          },
+          "writes": {
+            "description": "Whether whoever asks may change it.",
+            "type": "boolean"
+          },
+          "written": {
+            "description": "Whether that made a version.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "path",
+          "version",
+          "newest",
+          "writes",
+          "doc",
+          "links",
+          "written",
+          "joined"
+        ],
+        "type": "object"
+      },
       "DidFollowed": {
         "description": "What an action did.",
         "properties": {
@@ -10572,6 +10634,53 @@
           "key",
           "version",
           "file"
+        ],
+        "type": "object"
+      },
+      "FileOpened": {
+        "description": "One file as the editor holds it.",
+        "properties": {
+          "doc": {
+            "description": "A document of `ProseMirror`."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "links": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LeadsTo"
+            },
+            "description": "Where each link leads, by how it is written there.",
+            "type": "object"
+          },
+          "links_unknown": {
+            "description": "Whether nobody can say yet where the links lead.",
+            "type": "boolean"
+          },
+          "newest": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version of the folder."
+          },
+          "path": {
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the folder that this file is from."
+          },
+          "writes": {
+            "description": "Whether whoever asks may change it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "path",
+          "version",
+          "newest",
+          "writes",
+          "doc",
+          "links"
         ],
         "type": "object"
       },
@@ -24268,6 +24377,32 @@
           "at",
           "mandate",
           "under"
+        ],
+        "type": "object"
+      },
+      "SaveFile": {
+        "additionalProperties": false,
+        "description": "What a person left in the editor.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "left": {
+            "description": "For each part, `same` or what stands there now."
+          },
+          "path": {
+            "type": "string"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the folder that was opened."
+          }
+        },
+        "required": [
+          "key",
+          "path",
+          "saw",
+          "left"
         ],
         "type": "object"
       },
@@ -43575,6 +43710,190 @@
         "x-role": "approve"
       }
     },
+    "/v1/do/page.file.save": {
+      "post": {
+        "operationId": "page_file_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidFileSaved"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `does_not_fit`, `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "does_not_fit",
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `name_taken`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "name_taken",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Saves one Markdown file of a folder of a page as a new version of the folder.",
+        "x-role": "work"
+      }
+    },
     "/v1/do/page.look": {
       "post": {
         "operationId": "page_look",
@@ -59172,6 +59491,179 @@
           }
         },
         "summary": "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
+        "x-role": "read"
+      }
+    },
+    "/v1/page/file/edit": {
+      "get": {
+        "operationId": "page_file_edit",
+        "parameters": [
+          {
+            "description": null,
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": null,
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Without it, the newest version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOpened"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives one Markdown file of a page that is a folder, as the editor holds it. Name the page by `key` and the file by `path`.",
         "x-role": "read"
       }
     },

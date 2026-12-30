@@ -44,7 +44,24 @@ const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
 const VALUES: &[&str] = &[
-    ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, STEPS, FOLDER, MEMBER, RULING, TALLY, SUGGESTION, MESSAGE, HAND_IN, VIEW, VIEW_SWITCH,
+    ARTIFACT,
+    REVIEW,
+    TASK,
+    LOCK,
+    TIP,
+    EDGE,
+    TRIGGERS,
+    RUN,
+    STEPS,
+    FOLDER,
+    MEMBER,
+    RULING,
+    TALLY,
+    SUGGESTION,
+    MESSAGE,
+    HAND_IN,
+    VIEW,
+    VIEW_SWITCH,
 ];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
@@ -60,7 +77,8 @@ const PLACES: &[&str] = &[
     Tally::SCOPE,
     Suggestion::SCOPE,
     Message::SCOPE,
-    HandIn::SCOPE, VIEWS_KEPT,
+    HandIn::SCOPE,
+    VIEWS_KEPT,
     TODAY,
 ];
 

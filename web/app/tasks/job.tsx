@@ -12,7 +12,7 @@ import { useTaskWay } from "./item.tsx";
 import { useTaskActs, type TaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
 import { dayName, doerName, STANDS } from "./people.ts";
-import type { Said } from "./says.ts";
+import type { Said } from "../task-says.ts";
 import { Written } from "./words.tsx";
 
 /** Whether somebody wants a plan for this task, also before there is one. */

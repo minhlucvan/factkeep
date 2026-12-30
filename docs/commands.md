@@ -450,6 +450,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | --- | --- |
 | `factkeep space get FOLDER` | Writes the files, or brings them up to date. What you changed there stays, also your comments. If the space changed the same lines, both stand in the file between marks, and the command ends with 1 |
 | `factkeep space check FOLDER` | Says in plain words what the folder would change. If something is wrong it names the file and the line, and ends with 1 |
+| `factkeep space try FOLDER` | Tries the folder on a copy in memory: a person says yes there, then each `--set PAGE:PROPERTY=VALUE` changes a value (or makes a page that is not there), and the rules run for `--days` at most. It writes nothing to the space, makes no task and starts no agent |
 | `factkeep space hand-in TITLE FOLDER` | Hands in what the folder would change, as one change that waits for a person |
 | `factkeep space list` | What waits |
 | `factkeep space show KEY` | All that a yes would change, with each new text. It gives the word for `--shown` |

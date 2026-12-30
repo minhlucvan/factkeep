@@ -527,8 +527,7 @@ fn choices(old: &Property, new: &Property, say: &mut impl FnMut(String, bool)) {
             }
             Some(other) => {
                 if other.word != one.word {
-                    let fact =
-                        format!("the choice {} is now called {}", safe(&other.word), safe(&one.word));
+                    let fact = format!("the choice {} is now called {}", safe(&other.word), safe(&one.word));
                     renamed.push((fact, false));
                 }
                 if other.was != one.was {

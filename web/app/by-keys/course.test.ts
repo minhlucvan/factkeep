@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { COMMANDS } from "../commands.ts";
-import { after, COURSE } from "./course.ts";
+import { after, COURSE } from "../course.ts";
 
 /// Scenario: keyboard: Someone learns to say yes
 test("a step is over only when its own command ran", () => {

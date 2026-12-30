@@ -1,7 +1,7 @@
 import type { Editor, NodeViewRenderer } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 
-import { partIn, type PartOf } from "../../folder/part-in.ts";
+import { partIn, type PartOf } from "../../part-in.ts";
 import type { PartActs } from "../part.tsx";
 import { changePart, movePart, takeOff } from "./adding.ts";
 import { anywhere } from "./tabs.ts";

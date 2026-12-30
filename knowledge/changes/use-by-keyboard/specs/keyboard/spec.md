@@ -70,6 +70,12 @@ Whoever may give work SHALL be able to hand it to the team from each place, in t
 - **WHEN** an agent hands in a change of another page
 - **THEN** it is refused, as for each task with this scope
 
+#### Scenario: Work about selected parts
+
+- **GIVEN** a person who selected parts of the page in front
+- **WHEN** they press `H`, say what they want and press `Enter`
+- **THEN** the task carries only the words of those parts, and no more than the work can hold
+
 #### Scenario: Someone who only reads
 
 - **WHEN** a person with the role to read presses `H`, or looks for it in the box
@@ -129,6 +135,12 @@ The arrows to the left and right SHALL go to the area on that side: the side lis
 
 - **WHEN** a person presses `Tab` until a button is marked, and then `Enter`
 - **THEN** they came to each control in the order in which one sees it, and the button did what a click does
+
+#### Scenario: Areas
+
+- **GIVEN** a list of entries, such as Today or a table
+- **WHEN** a person presses the arrow down or up
+- **THEN** the next or the previous entry has the keyboard, and at either end it stays where it is
 
 ### Requirement: Each press gets an answer
 
@@ -206,6 +218,18 @@ When a letter without a use at this place comes, all letters MUST do nothing unt
 ### Requirement: Parts of a page can be selected
 
 A person SHALL be able to select a part of a text, all below its heading, or the whole text, with one key or with the mouse, and then edit, move or delete what is selected. Each act SHALL be one step to take back, in the history that the text has already. What is selected MUST be seen, and each act MUST have a button.
+
+#### Scenario: Three parts of a page
+
+- **GIVEN** a page with a heading and text below it
+- **WHEN** a person presses the key to select once, then twice more, and uses the arrows with and without Shift
+- **THEN** the part with the cursor, then all below its heading, then the whole text are selected; the arrows go to another part and Shift takes in more or gives one up; what is done applies to all that are selected
+
+#### Scenario: Carrying a part
+
+- **GIVEN** a person who picked up a part and carried it over several places
+- **WHEN** they press `Z`
+- **THEN** the whole carrying is taken back in one step, and two deletions one after the other are two steps
 
 #### Scenario: More with each press
 

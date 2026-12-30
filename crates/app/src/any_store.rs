@@ -77,6 +77,11 @@ pub enum AnyStore {
 }
 
 impl AnyStore {
+    /// An empty store that is gone with the program.
+    pub fn in_memory(clock: Clock) -> Self {
+        Self::Memory(MemoryStore::new(clock))
+    }
+
     /// Opens a store that exists. A missing file or folder is an error, so a typing mistake never looks like an
     /// empty store.
     pub fn open(address: &Address, clock: Clock) -> Result<Self, Error> {
@@ -120,7 +125,7 @@ impl AnyStore {
 
     fn connect(address: &Address, clock: Clock) -> Result<Self, Error> {
         Ok(match address {
-            Address::Memory => Self::Memory(MemoryStore::new(clock)),
+            Address::Memory => Self::in_memory(clock),
             Address::Sqlite(file) => Self::Sqlite(SqliteStore::open(file, clock)?),
             Address::Vault(folder) => Self::Vault(VaultStore::open(folder, clock)?),
             Address::Remote(address) => {

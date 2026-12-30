@@ -27,6 +27,9 @@ export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
 /** The tasks of this person. The day is theirs, which can be another one than that of the server. */
 export const myTasks = (day: string): string => `/v1/my-tasks?${new URLSearchParams({ day })}`;
+/** What somebody handed in as files of this space. Only who may decide it asks for it. */
+export const HAND_INS = "/v1/hand-ins";
+export const handInOf = (key: string): string => `/v1/hand-in?${new URLSearchParams({ key })}`;
 /** What a yes to one thing that waits would change. */
 export const oneWaiting = (key: string): string => `/v1/today/one?${new URLSearchParams({ key })}`;
 /** One part of the trash, the newest pages first. A cursor belongs to one question, so each part asks the same as the first. */

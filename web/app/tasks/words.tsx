@@ -1,4 +1,4 @@
-import { codeIn } from "./says.ts";
+import { codeIn } from "../task-says.ts";
 
 /** What someone wrote, with its code marked. It is never more than text. */
 export function Written({ words }: { words: string }) {

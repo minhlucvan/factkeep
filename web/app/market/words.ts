@@ -32,7 +32,8 @@ export function found(all: readonly Ware[], shelf: Shelf, words: string): Ware[]
 
 /** A folder of a person's computer has at most so many files. More is a whole project, chosen by mistake. */
 export const MOST = 200;
-export type Chosen = { key: string; files: { path: string; file: File }[]; left: number };
+import type { Chosen } from "../chosen.ts";
+export type { Chosen } from "../chosen.ts";
 
 /** What a chosen folder brings, or why it brings nothing. The browser names each file with the folder in front. */
 export function chosen(all: readonly File[]): Chosen | { why: string } {

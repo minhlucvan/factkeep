@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, AllAlike, Aside, Beginning as Space, BriefShown, Doubt, Doubts, Few, Graph, MandateDay, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, Undecided, WaitingOne } from "../../client/shapes.ts";
+import type { Accepted, AllAlike, Aside, Beginning as Space, BriefShown, Doubt, Doubts, Few, Graph, HandIns, MandateDay, Mentioned, MyTasks, NeedsYes, PageAt, PastDay, TaskLine, Today as Answer, Undecided, WaitingOne } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -12,7 +12,7 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { agentOf } from "../brief.ts";
 import { useNewPage } from "../new-page.tsx";
 import { useAll } from "../parts.ts";
-import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
+import { acceptedBy, ALIKE, BEGINNING, DOUBTS, graphOf, HAND_INS, INBOX, minutesAhead, myTasks, oneWaiting, pastDay, stepsWith, TODAY } from "../questions.ts";
 import { dayName, NewWork, TaskItem, useNames, useTaskActs, whereIs } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { dayId, daysAgo, isUnknown, mandateAddress, mandateName, many, nameOf, wayName, wholeTime, whyOf } from "../words.ts";
@@ -94,14 +94,15 @@ function useThings(day: Answer | undefined, decides: boolean): { things: OneThin
   const { answers } = useSpace();
   const few = day && needed(day, decides);
   const alike = useAnswer<AllAlike>(decides ? ALIKE : null);
+  const handed = useAnswer<HandIns>(decides ? HAND_INS : null);
   const steps = (few?.list ?? []).flatMap((one) => ("run" in one ? [] : (pageOfSteps(one) ?? []))).map(stepsWith);
   useWatching(steps);
   const told = (question: string) => answers.read(question);
   if (!day || !few) return { things: [], total: 0, isReady: false };
   const pageWith = (id: string) => (told(stepsWith(id)).answer?.value as { page: PageAt } | undefined)?.page.key;
   const once = oncePerPage(few, pageWith);
-  const isReady = (!decides || alike.value !== undefined || alike.why !== undefined) && steps.every((question) => told(question).answer !== undefined || told(question).why !== undefined);
-  return { things: allThatWaits(day, decides, once, alike.value?.groups), total: once.total + (decides ? (day.stopped?.total ?? 0) : 0) + (day.questions?.total ?? 0) + asksOf(day), isReady };
+  const isReady = (!decides || [alike, handed].every(({ value, why }) => value !== undefined || why !== undefined)) && steps.every((question) => told(question).answer !== undefined || told(question).why !== undefined);
+  return { things: allThatWaits(day, decides, once, alike.value?.groups, handed.value?.hand_ins), total: once.total + (decides ? (day.stopped?.total ?? 0) + (handed.value?.hand_ins.length ?? 0) : 0) + (day.questions?.total ?? 0) + asksOf(day), isReady };
 }
 
 /** Yesterday, this day and six more. A dot says that something waits on that day, or ends on it. */

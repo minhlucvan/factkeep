@@ -22,7 +22,7 @@ test("what a person writes goes into that one file, on top of the version that t
   const fileAsStored = vi.fn(async () => file());
   const server = serverOf({ act, fileAsStored } as unknown as Parameters<typeof serverOf>[0], { of: "agents/scribe", path: "skills/count/SKILL.md" }, "count");
   expect((await server.save(2, [{ same: 0 }], "Another title")).version).toBe(3);
-  expect(act).toHaveBeenCalledWith("/api/page/file/save", { key: "agents/scribe", path: "skills/count/SKILL.md", saw: 2, left: [{ same: 0 }] }, expect.arrayContaining(["/api/page?key=agents%2Fscribe"]));
+  expect(act).toHaveBeenCalledWith("/v1/do/page.file.save", { key: "agents/scribe", path: "skills/count/SKILL.md", saw: 2, left: [{ same: 0 }] }, expect.arrayContaining(["/api/page?key=agents%2Fscribe"]));
   await server.read();
   expect(fileAsStored).toHaveBeenCalledWith("agents/scribe", "skills/count/SKILL.md");
 });

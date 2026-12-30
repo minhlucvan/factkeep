@@ -1,7 +1,7 @@
 import type { NewTask, TaskLine } from "../../client/shapes.ts";
 import type { ViewLine } from "../../client/views.ts";
-import { taskOfWords } from "../tasks/asked.ts";
-import { holderOf, stageOf } from "../tasks/says.ts";
+import { taskOfWords } from "../task-asked.ts";
+import { holderOf, stageOf } from "../task-says.ts";
 import { nameFrom, nameOf } from "../words.ts";
 
 /** A view that an agent was asked for, or a change of one. Its place is the address of the view, so the draft comes there and

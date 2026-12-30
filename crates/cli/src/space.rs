@@ -8,8 +8,9 @@ use factkeep_app::{
     Address, AnyStore, Difference, KindDiffers, SpaceCheck, SpaceNow, SpaceText, both_sides, space_file,
     visible,
 };
-use factkeep_contract::{Dependency, HandInEnd, Key};
+use factkeep_contract::{Clock, Dependency, HandInEnd, Key};
 use factkeep_team::shapes::{DecideHandIn, HandInShown, HandInSpace, WillBe, WillSay, WithdrawHandIn};
+use factkeep_team::{SpaceTried, TryAs, TrySpace, try_space};
 use pollster::block_on;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -46,8 +47,33 @@ What you changed there stays. If the space changed the same lines, both stand in
         #[arg(default_value = ".")]
         folder: PathBuf,
     },
+    /// Try a folder on a copy in memory, and say what its rules would do. The space stays as it is
+    #[command(after_help = "\
+Example: factkeep space try nursery --set varieties/krim:stock=40
+In the copy a person said yes, and then these values change. No task is made, and nobody hears of it.")]
+    Try {
+        /// The folder that `space get` wrote
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+        /// A value that changes in the copy, as PAGE:PROPERTY=VALUE. A page that is not there is new
+        #[arg(long, value_name = "CHANGE", value_parser = change)]
+        set: Vec<TryAs>,
+        /// So many days go by in the copy, for rules that wait
+        #[arg(long, default_value_t = 0)]
+        days: u32,
+    },
     #[command(flatten)]
     Hand(HandCommand),
+}
+
+/// Reads a change such as `varieties/krim:stock=40`.
+fn change(text: &str) -> Result<TryAs, String> {
+    let parts = text.split_once(':').and_then(|(page, rest)| Some((page, rest.split_once('=')?)));
+    let Some((page, (word, value))) = parts.filter(|(_, (word, _))| !word.trim().is_empty()) else {
+        return Err("write it as PAGE:PROPERTY=VALUE, such as `varieties/krim:stock=40`".into());
+    };
+    let page = Key::parse(page).map_err(|error| error.to_string())?;
+    Ok(TryAs { page, word: word.trim().into(), value: value.into() })
 }
 
 /// What needs to know who does it.
@@ -218,6 +244,7 @@ pub fn space(
     store: &AnyStore,
     address: &Address,
     here: &Path,
+    clock: &Clock,
 ) -> Result<Said, Problem> {
     let name = address.to_string();
     // Everybody in a space reads every kind. A server that closes some leaves them out itself.
@@ -232,6 +259,16 @@ pub fn space(
             let root = here.join(folder);
             let (got, files) = both(&root, &name)?;
             Ok(checked(&read()?.check(&got, &files)))
+        }
+        SpaceCommand::Try { folder, set, days } => {
+            let (got, files) = both(&here.join(folder), &name)?;
+            let check = read()?.check(&got, &files);
+            if !check.wrong.is_empty() {
+                return Ok(checked(&check));
+            }
+            let ask = TrySpace { got, here: files, set: set.clone(), days: *days };
+            let done = block_on(try_space(store, AnyStore::in_memory, clock(), &ask));
+            Ok(tried(&check, &done.map_err(|error| crate::team::office::refused(&error))?))
         }
         SpaceCommand::Hand(_) => Err(wrong("this needs to know who you are: run it as `factkeep space`")),
     }
@@ -421,6 +458,39 @@ fn told(one: &Difference) -> Value {
         KindDiffers::Gone => "gone",
     };
     json!({"how": how, "key": one.key, "says": one.says, "more": one.more, "look": one.look})
+}
+
+/// What a folder would do. It is what a person wants to know before they hand it in.
+fn tried(check: &SpaceCheck, done: &SpaceTried) -> Said {
+    let mut text = String::new();
+    for one in &check.differs {
+        text += &format!("{}{}\n", if one.look { "! " } else { "" }, visible(&one.says));
+    }
+    for one in &done.refused {
+        text += &format!("{} would not change: {}\n", one.page, visible(&one.why));
+    }
+    for one in &done.would {
+        let whom = match &one.agent {
+            Some(name) => format!(" for {name}"),
+            None if one.by_who_says_yes => " for whoever says yes".into(),
+            None => String::new(),
+        };
+        let page = one.page.as_ref().map(|page| format!(", about {page}")).unwrap_or_default();
+        text += &format!("It would make a task{whom}{page}: {}\n", visible(&one.title));
+    }
+    text.extend(done.stops.iter().map(|why| format!("A rule would stop: {}\n", visible(why))));
+    text.extend(done.quiet.iter().map(|why| format!("A rule would do nothing: {}\n", visible(why))));
+    if done.would.is_empty() {
+        text += "No rule would do anything.\n";
+    }
+    if done.left_out > 0 {
+        text += &format!("{} facts could not be read, so no rule saw them.\n", done.left_out);
+    }
+    text += "This was a copy, and nothing of it is in the space.\n";
+    let mut json = json!(done);
+    json["wrong"] = json!([]);
+    json["differs"] = check.differs.iter().map(told).collect();
+    Said { found_problems: !done.refused.is_empty(), ..Said::new(text, json) }
 }
 
 fn checked(check: &SpaceCheck) -> Said {

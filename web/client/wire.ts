@@ -118,7 +118,7 @@ export class Wire {
 
   /** One file of a page that is a folder, for the editor. */
   opened(key: string, path: string): Promise<FileOpened> {
-    return this.#get<FileOpened>(`/api/page/file?${new URLSearchParams({ key, path })}`);
+    return this.#get<FileOpened>(`/v1/page/file/edit?${new URLSearchParams({ key, path })}`);
   }
 
   /** A question that is written as its address, and behind a space what is sent with it, if something is. */

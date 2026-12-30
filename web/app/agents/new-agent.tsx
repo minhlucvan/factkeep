@@ -13,7 +13,7 @@ import { Page } from "../frame/index.tsx";
 import { LetIn, type Stage } from "../let-in.tsx";
 import { To } from "../link.tsx";
 import { lookOfAgent, LOOKS, PROGRAMS } from "../looks.ts";
-import { bring } from "../market/bring.ts";
+import { bring } from "../bring.ts";
 import { ADMIN, useEveryone } from "../people/index.tsx";
 import { AGENTS, AT_WORK, OFFERED, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";

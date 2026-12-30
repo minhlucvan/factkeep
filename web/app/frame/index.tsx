@@ -5,7 +5,7 @@ export { SideButton, useIsBehind } from "./side-button.tsx";
 export { Adds, NewProperty, PageMenu, type PageLook, type KindOfProperty, Star, VersionLines, Versions } from "./tools.tsx";
 export { Waiting } from "./waiting.tsx";
 export { useFinder } from "./finder.ts";
-export { addressOf, isApart, wayTo } from "./places.tsx";
+export { addressOf, Company, isApart, wayTo } from "./places.tsx";
 export { usePlaceActs, usePlaceMenu, writeTitle } from "./place-menu.tsx";
 export { footOf, movedSays, placeItems, putInto, targetsFor, type OnePlace } from "./place-items.ts";
 export { NewSpace } from "./account.tsx";

@@ -260,11 +260,11 @@ export type Reviewed = Comparison & {
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
 export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean; /** Values that do not fit the kind of the page. The page has what stood there before. */ not_taken?: { name: string; fits: string }[] };
 
-/** `GET /api/page/file`: one file with words in a page that is a folder, as the editor holds it. `version` is that of the folder. */
+/** `GET /v1/page/file/edit`: one file with words in a page that is a folder, as the editor holds it. `version` is that of the folder. */
 export type FileOpened = Pick<Page, "key" | "version" | "newest" | "writes" | "links" | "links_unknown"> & { path: string; doc: Doc };
 
-/** `POST /api/page/file/save` */
-export type FileSaved = FileOpened & { written: boolean; joined: boolean };
+/** `POST /v1/do/page.file.save` */
+export type FileSaved = FileOpened & { commit: Commit; written: boolean; joined: boolean };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
@@ -1076,3 +1076,13 @@ export type BriefShown = {
 };
 /** `/v1/briefs`: those that this person began and that still wait for an agent or for them. */
 export type Briefs = { briefs: BriefShown[] };
+
+/** One thing that a hand-in makes different, in a sentence of the server. `look` says that a person must look at it closely:
+ * it decides something by itself, or takes something away. */
+export type WillDiffer = { how: "new" | "changed" | "gone"; key: string; says: string; more?: string[]; look: boolean };
+/** `/v1/hand-ins`: what somebody handed in as files of a space, as far as this person may read it. `closed` and `stuck` are
+ * sentences that say why there is no yes. `ended` is there when somebody decided it. */
+export type HandInShown = PageAt & { title?: string; by?: string; at: string; differs?: WillDiffer[]; texts?: { what: string; before?: string; now: string }[]; closed?: string; stuck?: string; ended?: { how: "yes" | "no" | "withdrawn"; by: string; at: string; text?: string }; basis?: string };
+export type HandIns = { hand_ins: HandInShown[]; unreadable?: { key: string }[] };
+/** `/v1/hand-in`. A yes sends `shown` back, so that it holds only for what stood there. */
+export type HandInRead = HandInShown & { shown: string };

@@ -4,7 +4,7 @@ mod args;
 mod briefs;
 mod jobs;
 mod mandates;
-mod office;
+pub(crate) mod office;
 mod playbooks;
 mod show;
 mod suggestions;

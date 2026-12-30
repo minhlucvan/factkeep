@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { Face } from "../../client/shapes.ts";
 import { Tile, type Look } from "../../design/tile.tsx";
-import { chosenIn, colorId, iconId, lookNow, withChoice } from "./icon.ts";
+import { chosenIn, colorId, iconId, lookNow, withChoice } from "../icon.ts";
 
 const RULE: Look = { sign: "folder", tone: "teal" };
 

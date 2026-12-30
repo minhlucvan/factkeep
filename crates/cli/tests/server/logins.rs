@@ -254,10 +254,10 @@ impl World<'_> {
                 200,
             ),
             // Without a page and a file there is nothing to open.
-            ("GET", "/api/page/file", Value::Null, 400),
+            ("GET", "/v1/page/file/edit", Value::Null, 400),
             (
                 "POST",
-                "/api/page/file/save",
+                "/v1/do/page.file.save",
                 json!({"key": "agents/none", "path": "AGENTS.md", "saw": 1, "left": []}),
                 404,
             ),

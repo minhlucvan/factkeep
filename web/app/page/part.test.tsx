@@ -6,7 +6,7 @@ import type { ShownView } from "../../client/views.ts";
 import { Refusal } from "../../client/wire.ts";
 import type { PartOf } from "../folder/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Telling } from "../using.tsx";
-import { ViewOnPage } from "../views/on-page.tsx";
+import { ViewOnPage } from "../views/index.tsx";
 import { PartOfPage } from "./part.tsx";
 
 const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;

@@ -12,7 +12,7 @@ import { Plain } from "../plain.tsx";
 import { AGENTS, AT_WORK, OFFERED, PLUGINS, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, setupAddress, whyOf } from "../words.ts";
-import { bring } from "./bring.ts";
+import { bring } from "../bring.ts";
 import { chosen, found, SAYS, waresOf, type Shelf, type Ware } from "./words.ts";
 import "./market.css";
 

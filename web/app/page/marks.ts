@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 import type { Thread } from "../../client/shapes.ts";
 import { reveal } from "./aim.ts";
-import { passageIn, rangesOf } from "./threads.ts";
+import { passageIn, rangesOf } from "../threads.ts";
 
 /** What holds words itself. A list or a cell can hold a paragraph, and then only that one counts. */
 const partOf = (words: Node): HTMLElement | null => words.parentElement?.closest<HTMLElement>("p, h1, h2, h3, h4, h5, h6, li, td, th, pre, summary") ?? null;

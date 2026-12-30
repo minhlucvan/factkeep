@@ -23,6 +23,8 @@ import { calledAs, daysAgo, missesIn, parents, whyOf, wholeTime } from "../words
 import { besideWork, allIsNew, countOf, DID, fromElse, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Decided, type Decision, type Done, type Undo } from "./decided.ts";
+import { Answers, Change, Note } from "./answers.tsx";
+import { Handed } from "./hand-in.tsx";
 import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
@@ -272,6 +274,7 @@ function One(own: Own) {
   if (thing.is === "ask" && !thing.one.nobody_took && thing.one.own_page && (thing.one.asks ?? 0) > 0) return <AskedOnPage {...own} head={head} name={row.name} open={open} page={thing.one.own_page} />;
   if (thing.is === "ask" && !thing.one.nobody_took) return <Asked {...own} head={head} name={row.name} open={open} />;
   if (thing.is === "talk") return <Talked {...own} one={thing.one} head={head} name={row.name} open={open} />;
+  if (thing.is === "handed") return <Handed one={thing.one} head={head} name={row.name} onDone={own.onDone} />;
   if (thing.is === "brief") return <Suggested one={thing.one} head={head} says={row.says} />;
   if (thing.is === "mine" || thing.is === "ask" || isElsewhere(thing.one)) {
     return (
@@ -291,22 +294,6 @@ function One(own: Own) {
 }
 const isOnItsPage = (thing: OneThing): boolean => thing.is === "mine" || (thing.is === "yes" && isElsewhere(thing.one));
 
-/** The answers stand below the text, and letters do the same. Whoever writes only writes. A click on the one before may have
- * been a double one, and its second half belongs to no button that came in its place. */
-function Answers({ does = {}, children }: { does?: Parameters<typeof useCommands>[0]; children: ReactNode }) {
-  useCommands(does);
-  const stop = (event: MouseEvent) => {
-    if (!holding.isTooSoon(event.nativeEvent)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  return (
-    <div className="review-answers" onClickCapture={stop}>
-      {children}
-    </div>
-  );
-}
-
 const LATER = "/v1/do/today.later";
 /** One after the other, so that none of them comes in the way of another. When the page closes nobody waits for an answer, so
  * all of them go at once. */
@@ -320,8 +307,8 @@ async function each<One, Got>(all: readonly One[], isLeaving: boolean, send: (on
 function PutAside({ thing, canWait, name, onDecide }: Pick<Own, "thing" | "canWait" | "onDecide"> & { name: string }) {
   const space = useSpace();
   const [isOpen, setOpen] = useState(false);
-  useCommands(canWait && thing.is !== "mine" ? { later: () => setOpen(true) } : {});
-  if (!canWait || thing.is === "mine") return null;
+  useCommands(canWait && thing.is !== "mine" && thing.is !== "handed" ? { later: () => setOpen(true) } : {});
+  if (!canWait || thing.is === "mine" || thing.is === "handed") return null;
   const all: readonly PageAt[] = thing.is === "ask" ? [thing.one] : yesesOf(thing);
   const put = (until: string) =>
     onDecide(
@@ -762,36 +749,6 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   );
 }
 
-function Note({ label, hint, words, type, onSend, onStop, isFirst = false }: { label: string; hint: string; words: string; type: (words: string) => void; onSend: () => void; /** Leaves the words where they are. */ onStop?: () => void; isFirst?: boolean }) {
-  const { say } = useTelling();
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (isFirst) box.current?.focus();
-  }, [isFirst]);
-  return (
-    <textarea
-      ref={box}
-      rows={2}
-      aria-label={label}
-      placeholder={hint}
-      value={words}
-      data-unsent=""
-      onChange={({ target }) => type(target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && onStop && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          onStop();
-          document.querySelector<HTMLElement>("[data-open] h1")?.focus();
-          return words.trim() ? say({ says: "Not sent yet. Your words stay here" }) : undefined;
-        }
-        if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        onSend();
-      }}
-    />
-  );
-}
-
 /** What stands there now, and what would stand there. */
 function Changes({ one }: { one: WaitingOne }) {
   const { before, changes = [], more, trashed, asks } = one;
@@ -802,21 +759,7 @@ function Changes({ one }: { one: WaitingOne }) {
   return (
     <>
       {changes.map(({ property, called, before: was, after, ...is }, at) => (
-        <div key={at} className="change" role="group" aria-label={property ? calledAs(property, called) : "The text"}>
-          {property && (
-            <h2>
-              <bdi>{calledAs(property, called)}</bdi>
-            </h2>
-          )}
-          <div>
-            <small>Now</small>
-            <bdi className={property && "value"}>{valueRead(was, is) ?? <span className="soft">Nothing</span>}</bdi>
-          </div>
-          <div>
-            <small>New</small>
-            <bdi className={property && "value"}>{valueRead(after, is) ?? <span className="soft">It goes away</span>}</bdi>
-          </div>
-        </div>
+        <Change key={at} name={property && calledAs(property, called)} was={valueRead(was, is)} now={valueRead(after, is)} isValue={property !== undefined} />
       ))}
       {more > 0 && <p className="soft">{`${more} more changes stand below, with these.`}</p>}
     </>

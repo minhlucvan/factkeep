@@ -80,3 +80,9 @@ An agent SHALL be able to ask what there is to build with, and to try a file wit
 #### Scenario: A try
 - **WHEN** an agent tries a file
 - **THEN** it gets the faults, or what would be shown in words with the first rows, and nothing is stored
+
+#### Scenario: An agent makes one over MCP
+
+- **GIVEN** an agent that may ask views
+- **WHEN** it reaches the view doors through `query`
+- **THEN** it can ask the guide, try a view, save one and read its answer, and it cannot approve or switch a view; a person approves it

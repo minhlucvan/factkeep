@@ -1,8 +1,8 @@
-import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, ViewInNeed, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Few, HandInShown, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, ViewInNeed, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, missesIn, nameOf, pageRead, parents, placeName } from "../words.ts";
+import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, missesIn, nameOf, pageRead, parents, placeName, sentence } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -37,6 +37,12 @@ const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.s
 /** A step of work that waits for this person. */
 export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe): DayRow {
   return { id: run, look: WORK, name: title, to: pageAddress(page.key), says: [doing ? `Waits for you: ${doing}` : "Waits for you"], ...(reason && { about: reason }), by: null, at, isTimeless: true };
+}
+
+/** Files of a space that somebody handed in. Whoever may not read a part of them hears no title of it. */
+export function handedRow({ key, title, by, at, closed }: HandInShown, me: string): DayRow {
+  const who = whoDid(by, me);
+  return { id: key, look: lookOf("types", null), name: `${who} ${who === "You" ? "want" : "wants"} to change how the space is built`, to: undefined, says: title ? [title] : closed ? [sentence(closed)] : [], by: null, at };
 }
 
 /** The steps that were read from a page are kept below its id, and a person reads them on the page itself. */

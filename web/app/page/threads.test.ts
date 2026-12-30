@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Doc, Thread } from "../../client/shapes.ts";
 import { offered } from "../at-names.tsx";
-import { apartIn, mentionsIn, rangesOf, sorted } from "./threads.ts";
+import { apartIn, mentionsIn, rangesOf, sorted } from "../threads.ts";
 
 const WHO = ["people/tom", "agents/stock", "agents/tom", "agents/price-check"];
 

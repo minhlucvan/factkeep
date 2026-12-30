@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import examples from "../../../crates/team/src/shapes/views/examples.json";
+import examples from "./examples.json";
 import type { Shown, ShownView } from "../../client/views.ts";
 import { GoingContext, type Going } from "../using.tsx";
 import { amountOf, lineOf, numberWords, scaleOf } from "./values.ts";
@@ -99,7 +99,7 @@ test("what is left out can be pressed, and a note about one page leads to it", (
   expect(html).toMatch(/<button[^>]*>and 2 more<\/button>/);
   expect(html).toMatch(/<a href="\/pages\/varieties\/bean"[^>]*>1 page has no Stock\.<\/a>/);
   expect(html).toContain("<span>Some have two.</span>");
-  // Where nobody can fetch the rest, it does not look like a button.
+  // Where nobody can ask for the rest, it does not look like a button.
   expect(drawn(view(FEW))).not.toContain("<button");
 });
 

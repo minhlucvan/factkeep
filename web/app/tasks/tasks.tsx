@@ -17,7 +17,7 @@ import { TaskCard, TaskItem } from "./item.tsx";
 import { useTaskActs, type TaskActs } from "./moving.ts";
 import { useNames } from "./names.ts";
 import { byPage, byPerson, columnName, COLUMNS, movesOf, STANDS, whereIs } from "./people.ts";
-import { behind, countOf, isStage, isWanted, STAGES } from "./says.ts";
+import { behind, countOf, isStage, isWanted, STAGES } from "../task-says.ts";
 import "./tasks.css";
 
 /** What one can choose, by its name in the address, with its name on the server. */

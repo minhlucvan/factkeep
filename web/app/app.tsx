@@ -30,7 +30,7 @@ const PEOPLE = new Part(() => import("./people/index.tsx"));
 const THING = new Part(() => import("./thing/index.tsx"));
 const TODAY = new Part(() => import("./today/index.tsx"));
 /** These come only when somebody opens them. */
-const LESSON = new Part(() => import("./by-keys/lesson.tsx"));
+const LESSON = new Part(() => import("./lesson.tsx"));
 const GRAPH = new Part(() => import("./graph/index.tsx"));
 const MARKET = new Part(() => import("./market/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));

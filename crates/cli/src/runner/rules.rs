@@ -660,7 +660,12 @@ mod tests {
     fn a_setup_changes_its_own_lines_and_no_others() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("runner.toml");
-        let me = Me { name: "people/ana".into(), store: "http://a".into(), workspace: Some("acme".into()), replaced: None };
+        let me = Me {
+            name: "people/ana".into(),
+            store: "http://a".into(),
+            workspace: Some("acme".into()),
+            replaced: None,
+        };
         let key = |text: &str| Key::parse(text).unwrap();
         let (agent, one) = (key("agents/admin"), Hash::of(b"1"));
         let bundles = [(key("plugins/dsh"), one), (key("plugins/care"), one)];
@@ -697,8 +702,12 @@ mod tests {
 
     #[test]
     fn a_version_is_allowed_beside_what_stands_there() {
-        let me =
-            Me { name: "agents/runner".into(), store: "http://a".into(), workspace: Some("acme".into()), replaced: None };
+        let me = Me {
+            name: "agents/runner".into(),
+            store: "http://a".into(),
+            workspace: Some("acme".into()),
+            replaced: None,
+        };
         let key = |text: &str| Key::parse(text).unwrap();
         let (one, two) = (Hash::of(b"1"), Hash::of(b"2"));
         let first = with(None, &me, &key("plugins/a"), one);

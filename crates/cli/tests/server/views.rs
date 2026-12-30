@@ -594,7 +594,10 @@ fn nobody_reaches_a_view_of_another_space() {
     act(&all.server, &eve, "view.switch", &json!({"view": LOW, "on": false})).refused(404, "not_found");
     let guide = look(&all.server, &eve, "views/guide").is(200).json();
     let kinds = guide["kinds"].as_object().unwrap();
-    assert_eq!(kinds.keys().map(String::as_str).collect::<Vec<_>>(), ["decision", "mandate", "meeting", "project", "task"]);
+    assert_eq!(
+        kinds.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["decision", "mandate", "meeting", "project", "task"]
+    );
     assert!(guide["more"].as_array().is_none_or(Vec::is_empty), "{guide}");
     assert_eq!(all.rows(&all.kim, &json!({})), ["bean", "leek"]);
 }

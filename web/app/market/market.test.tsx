@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { Refusal } from "../../client/wire.ts";
 import { GoingContext, SpaceContext, type Going } from "../using.tsx";
-import { bring } from "./bring.ts";
+import { bring } from "../bring.ts";
 import { One, Shelves } from "./index.tsx";
 import { chosen, found, MOST, waresOf } from "./words.ts";
 

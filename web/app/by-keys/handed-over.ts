@@ -1,6 +1,6 @@
 import type { Agents, AtWork, NeedsYes, NewTask, Today } from "../../client/shapes.ts";
-import { mentionsIn } from "../page/threads.ts";
-import { taskOfWords, takeTasks } from "../tasks/asked.ts";
+import { mentionsIn } from "../threads.ts";
+import { taskOfWords, takeTasks } from "../task-asked.ts";
 
 /** What goes along with the words. A page without a version goes along as it is when somebody takes the work. */
 export type Along = {

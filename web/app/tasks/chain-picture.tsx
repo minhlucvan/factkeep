@@ -5,7 +5,7 @@ import { taskAddress } from "../journal/index.tsx";
 import { useGoing } from "../using.tsx";
 import { plainTitle } from "../words.ts";
 import { drawn, SIZE } from "./chain.ts";
-import { labelOf, stageOf, whoHas } from "./says.ts";
+import { labelOf, stageOf, whoHas } from "../task-says.ts";
 
 /** More boxes than these are no picture any more, and then their names stand there. */
 const MOST = 60;

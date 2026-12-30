@@ -88,7 +88,7 @@ enum Side {
 
 pub type Answered<T> = Result<T, Box<Refusal>>;
 
-fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
+pub(crate) fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     let report = error.report();
     Box::new(Refusal { taken: report.taken, ..*refusal(report.code, report.message) })
 }

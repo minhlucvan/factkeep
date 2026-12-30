@@ -1,0 +1,1 @@
+import{ht as e,vt as t}from"./using-Co4AzNZ9.js";import{c as n}from"./main-ChKCc7xM.js";var r=t(e(),1),i=new n,a=`askable`,o;function s(e){return o=e,i.tell(a),()=>{o===e&&(o=void 0,i.tell(a))}}var c=()=>o,l=e=>i.add(a,e),u=()=>r.useSyncExternalStore(l,c),d=(e,t)=>[e.trim(),t.trim()].filter(Boolean).join(` `);export{u as i,d as n,s as r,c as t};

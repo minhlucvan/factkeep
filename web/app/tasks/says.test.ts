@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
-import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, stageOf, textOf, whereTo } from "./says.ts";
+import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, stageOf, textOf, whereTo } from "../task-says.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";

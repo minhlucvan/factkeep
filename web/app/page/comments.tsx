@@ -23,9 +23,9 @@ import { Face, Say } from "./say.tsx";
 import { passageOf } from "./says.ts";
 import type { Suggesting } from "./editor/suggested.tsx";
 import { mayAsk, askFor, suggestionOf } from "./suggested.ts";
-import { useWhom } from "./whom.ts";
+import { useWhom } from "../whom.ts";
 import { says } from "../key-names.ts";
-import { apartIn, passageIn, sorted, threadsOf } from "./threads.ts";
+import { apartIn, passageIn, sorted, threadsOf } from "../threads.ts";
 
 /** What stands in the small window at words: a thread, or the words that a person begins one on. */
 type AtWords = { place: Range; takes: boolean } & ({ thread: string } | { at: PlaceIn });

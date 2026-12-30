@@ -24,7 +24,7 @@ export function storedFile({ version, doc, links, links_unknown }: FileOpened, w
 
 /** Where the editor reads such a file and saves it. Each save is a version of the whole folder. */
 export const serverOf = (space: Pick<Space, "act" | "fileAsStored">, { of, path }: Which, without: string): Server => ({
-  save: async (saw, left) => storedFile(await space.act<FileSaved>("/api/page/file/save", { key: of, path, saw, left }, touchedBy(of)), without),
+  save: async (saw, left) => storedFile(await space.act<FileSaved>("/v1/do/page.file.save", { key: of, path, saw, left }, touchedBy(of)), without),
   read: async () => storedFile(await space.fileAsStored(of, path), without),
 });
 

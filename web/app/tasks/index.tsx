@@ -6,6 +6,6 @@ export { useNames } from "./names.ts";
 export { dayName, doerName, doerOf, isHeld, mayMove, STANDS, standsOf, waitsWords, whereIs } from "./people.ts";
 export { Written } from "./words.tsx";
 export { Box as Grows, OneTask } from "./task.tsx";
-export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "./says.ts";
+export { holderOf, labelOf, STAGES, stageOf, until, type Said } from "../task-says.ts";
 export { Tasks } from "./tasks.tsx";
 export { TasksHere } from "./here.tsx";

@@ -164,7 +164,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     let store = open(&address, typed.as_deref(), &here, &author, instance.as_deref(), clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
     if let Command::Space { command } = &cli.command {
-        return Ok((space(command, &store, &address, &here)?, None));
+        return Ok((space(command, &store, &address, &here, &clock)?, None));
     }
     if let Command::Review { by, files } = cli.command {
         let by = by.or(author.person);

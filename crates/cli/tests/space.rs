@@ -174,6 +174,38 @@ fn a_folder_is_handed_in_and_gets_a_yes() {
     assert_eq!((code, &said["differs"]), (0, &json!([])), "{said}");
 }
 
+/// Scenario: space-code: A rule in the copy
+#[test]
+fn a_folder_is_tried_and_nothing_of_it_is_real() {
+    let folder = nursery();
+    let here = folder.path();
+    let krim = page("Krim", &json!({"markdown": "---\ntype: variety\nstock: 60\n---\n"}));
+    apply(here, &json!([{"key": "varieties/krim", "set": krim}]));
+    let rules = here.join("nursery/types/variety/rules.toml");
+    let rule = "[[rule]]\nsays = \"Order in time\"\nwhen = { property = \"stock\", becomes = \"under\", value = \"50\" }\n\
+                then = { task = \"Order again\" }\n";
+    fs::write(&rules, rule).unwrap();
+    let before = fs::read(here.join("facts.db")).unwrap();
+    let as_one = |args: &[&str]| {
+        let all = [&["space", "try", "nursery"], args, &["--store", "sqlite://facts.db"]].concat();
+        run(here, &all)
+    };
+    let (code, said) = as_one(&["--set", "varieties/krim:stock=40"]);
+    assert_eq!((code, said["would"].as_array().unwrap().len()), (0, 1), "{said}");
+    assert_eq!(
+        (&said["would"][0]["title"], &said["would"][0]["page"]),
+        (&json!("Order again"), &json!("varieties/krim"))
+    );
+    assert_eq!(said["differs"].as_array().unwrap().len(), 1, "{said}");
+    // What cannot be there is said, and nothing is right about it.
+    let (code, said) = as_one(&["--set", "varieties/krim:stock=400"]);
+    assert_eq!((code, &said["refused"][0]["page"]), (1, &json!("varieties/krim")), "{said}");
+    assert_eq!(as_one(&["--set", "varieties/krim"]).0, 2);
+    let waits = run(here, &["get", "sys/tasks/", "--store", "sqlite://facts.db"]).1;
+    assert_eq!(waits["facts"].as_array().map_or(0, Vec::len), 0, "{waits}");
+    assert_eq!(fs::read(here.join("facts.db")).unwrap(), before);
+}
+
 /// Nothing of somebody else is written over.
 #[test]
 fn a_folder_with_other_things_is_left_alone() {

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { Face } from "../../client/shapes.ts";
 import { COVERS, CoverPicture } from "../../design/covers.tsx";
-import { coverOf, imageOf, NONE, withCover, withPicture } from "./cover.ts";
+import { coverOf, imageOf, NONE, withCover, withPicture } from "../cover.ts";
 
 test("another cover leaves the sign and the colour alone", () => {
   const look: Face = { icon: "cup", color: "yellow", cover: "sea" };

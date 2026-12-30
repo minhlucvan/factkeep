@@ -157,6 +157,20 @@ The question for the yes SHALL say in plain words what is new, what changes and 
 - **WHEN** a choice is taken off that 12 pages have
 - **THEN** the question says so before the yes, and leads to those that the person may read
 
+#### Scenario: It waits in Today
+- **GIVEN** a hand-in of an agent that waits
+- **WHEN** a person who may approve opens Today
+- **THEN** one line says that this agent wants to change how the space is built, and the number of what waits counts it
+- **AND** opened, it lists what is new, what changes and what goes, and marks each rule and each check as something that acts by itself
+
+#### Scenario: Something moved while it was read
+- **WHEN** another change moves what a hand-in would do, while a person reads it
+- **THEN** what they read stays, it says that something changed, and there is no yes before they see how it is now
+
+#### Scenario: Nothing to say yes to
+- **WHEN** a hand-in changes something closed to the person, or is out of date
+- **THEN** one sentence says so in the place of the yes, and a no with words is still possible
+
 ### Requirement: It can be tried without any effect
 `space try` MUST work on a copy, and MUST NOT write to the space, make a task, tell anybody or start an agent.
 

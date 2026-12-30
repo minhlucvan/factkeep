@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { COMMANDS, type Command } from "../commands.ts";
 import { SEND } from "../key-names.ts";
 import { keys } from "../keys.ts";
-import { Caps } from "./caps.tsx";
+import { Caps } from "../caps.tsx";
 
 /** These hold at every place, and have a part of their own. */
 const ALWAYS = ["down", "up", "left", "right", "back", "look", "undo", "find", "hand", "keys", "side", "settings", "give"];

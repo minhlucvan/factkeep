@@ -221,7 +221,7 @@ export function Parts({ editor, onSettled, suggesting }: { editor: Editor; onSet
   const copy = (isCut: boolean) => (event: React.ClipboardEvent) => {
     const { dom, text } = view.serializeForClipboard(editor.state.selection.content());
     event.preventDefault();
-    event.clipboardData.setData("text/html", dom.innerHTML);
+    event.clipboardData.setData("text/html", new XMLSerializer().serializeToString(dom));
     event.clipboardData.setData("text/plain", text);
     if (isCut) erase();
   };

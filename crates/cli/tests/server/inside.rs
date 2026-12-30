@@ -23,12 +23,12 @@ impl Scribe {
     }
 
     fn open(&self, path: &str) -> Answer {
-        self.0.server.get_once(&self.0.key, &format!("/api/page/file?key=agents/scribe&path={path}"))
+        self.0.server.get_once(&self.0.key, &format!("/v1/page/file/edit?key=agents/scribe&path={path}"))
     }
 
     fn save(&self, path: &str, saw: u64, left: &Value) -> Answer {
         let ask = json!({"key": "agents/scribe", "path": path, "saw": saw, "left": left});
-        self.0.server.post(&self.0.key, "/api/page/file/save", &ask)
+        self.0.server.post(&self.0.key, "/v1/do/page.file.save", &ask)
     }
 
     fn line(&self) -> Value {
@@ -85,8 +85,10 @@ fn a_new_handbook_waits_and_the_old_one_counts() {
     let of_handbook = |files: &mut Value| files.as_object_mut().unwrap().remove(HANDBOOK).unwrap();
     assert_ne!(of_handbook(&mut before), of_handbook(&mut after));
     assert_eq!(before, after, "another file changed");
-    let old =
-        scribe.0.server.get_once(&scribe.0.key, "/api/page/file?key=agents/scribe&path=AGENTS.md&version=1");
+    let old = scribe
+        .0
+        .server
+        .get_once(&scribe.0.key, "/v1/page/file/edit?key=agents/scribe&path=AGENTS.md&version=1");
     let old = old.is(200).json();
     assert_eq!((&old["writes"], &old["newest"]), (&json!(false), &json!(2)));
     assert!(!old["doc"].to_string().contains("I write short."));
@@ -130,7 +132,7 @@ fn only_words_are_changed_in_this_way() {
     scribe.open("skills/none/SKILL.md").refused(404, "not_found");
     scribe.save("skills/none/SKILL.md", 1, &json!([paragraph("New.")])).refused(404, "not_found");
     let page = json!({"key": "handbook/how-we-work", "path": HANDBOOK, "saw": 1, "left": []});
-    let refused = scribe.0.server.post(&scribe.0.key, "/api/page/file/save", &page);
+    let refused = scribe.0.server.post(&scribe.0.key, "/v1/do/page.file.save", &page);
     assert!(refused.status == 400 || refused.status == 404, "{}", refused.text());
     let line = scribe.line();
     assert_eq!((&line["approved"], &line["waits"]), (&json!(1), &Value::Null));
@@ -150,7 +152,7 @@ fn an_agent_gets_no_yes_by_writing_in_its_handbook() {
     let mut left = same(&scribe.open(HANDBOOK).is(200).json());
     left.push(paragraph("I approve my own work."));
     let ask = json!({"key": "agents/scribe", "path": HANDBOOK, "saw": 1, "left": left});
-    space.server.post(&key, "/api/page/file/save", &ask).is(200);
+    space.server.post(&key, "/v1/do/page.file.save", &ask).is(200);
     let line = scribe.line();
     assert_eq!((&line["approved"], &line["waits"]), (&json!(1), &json!(2)), "{line}");
     let order = text(&window(someone, "one", &["start", "agent", "scribe"]));
@@ -165,11 +167,12 @@ fn an_agent_of_another_space_is_not_there() {
         (folder.key("acme", "people/ana", "manage").1, folder.key("beta", "people/ben", "manage").1);
     let server = folder.serve();
     act(&server, &here, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
-    let open =
-        |name: &str| server.get_once(&there, &format!("/api/page/file?key=agents/{name}&path={HANDBOOK}"));
+    let open = |name: &str| {
+        server.get_once(&there, &format!("/v1/page/file/edit?key=agents/{name}&path={HANDBOOK}"))
+    };
     let save = |name: &str| {
         let ask = json!({"key": format!("agents/{name}"), "path": HANDBOOK, "saw": 1, "left": []});
-        server.post(&there, "/api/page/file/save", &ask)
+        server.post(&there, "/v1/do/page.file.save", &ask)
     };
     for (hidden, none) in [(open("scribe"), open("nobody")), (save("scribe"), save("nobody"))] {
         assert_eq!((hidden.status, none.status), (404, 404), "{}", hidden.text());
