@@ -59,7 +59,10 @@ export function PageBeside({ place }: { place: string }) {
   const onKeyDown = (event: KeyboardEvent) => {
     const on = event.target as HTMLElement;
     // A menu above it and a box to write in have an Escape of their own.
-    if (event.key === "Escape" && event.currentTarget.contains(on) && !on.matches("input, textarea, [contenteditable=true]")) close();
+    if (event.key === "Escape" && event.currentTarget.contains(on) && !on.matches("input, textarea, [contenteditable=true]")) {
+      event.preventDefault();
+      close();
+    }
   };
   const space = useSpace();
   const writes = page !== undefined && page.writes && page.version === page.newest && !page.trashed && !page.frame.locked && page.doc !== undefined;

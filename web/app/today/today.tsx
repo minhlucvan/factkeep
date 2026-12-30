@@ -151,7 +151,7 @@ function Waits({ things, all, decides, day: { aside = [], briefs = [], mentions 
       }
     >
       {all ? (
-        <ul className="rows" aria-label="What waits for you">
+        <ul data-list="" className="rows" aria-label="What waits for you">
           {things.filter(({ is }) => is !== "brief" && is !== "talk").map((thing) => (
             <OneRow key={thing.id} thing={thing} known={values.find(({ key }) => key === thing.id)} />
           ))}
@@ -221,7 +221,7 @@ function LookAgain({ all }: { all: readonly Doubt[] }) {
   const called = useNames(all.flatMap(({ key, because }) => [key, because.key]));
   return (
     <Section name="Is this still right?">
-      <ul className="rows" aria-label="Is this still right?">
+      <ul data-list="" className="rows" aria-label="Is this still right?">
         {all.map(({ key, version, because }) => {
           const { href, onOpen } = link(`/w/${key}?v=${version}`);
           return (
@@ -303,7 +303,7 @@ function Quiet({ says, list, total = list.length }: { says: string; list: readon
   return (
     <details className="own-changes soft small">
       <summary>{says}</summary>
-      <ul aria-label={says}>
+      <ul data-list="" aria-label={says}>
         {list.map((one) => (
           <li key={one.key}>{way(one)}</li>
         ))}
@@ -422,7 +422,7 @@ function DayBefore({ past, why }: { past: PastDay | undefined; why: unknown }) {
       <div className="news">
         {rows.length ? (
           <section>
-            <ul aria-label={name}>
+            <ul data-list="" aria-label={name}>
               {rows.map((row) => (
                 <Row key={row.id} row={row} />
               ))}
@@ -465,7 +465,7 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
   const called = useNames(groups.flatMap(({ lines }) => lines.flatMap(({ page, made = [] }) => [...(page ? [page] : []), ...made.map(({ key }) => key)])));
   const list = ({ name, lines, total, isMine }: Group) => (
     <>
-      <ul className="tls" aria-label={name}>
+      <ul data-list="" className="tls" aria-label={name}>
         {lines.map((line) => (
           <TaskItem key={line.key} line={line} called={called} acts={acts} more={isMine && <ForToday line={line} mine={mine} acts={acts} />} />
         ))}
@@ -631,7 +631,7 @@ function Part<One>({ name, few, row, first = Infinity, children }: { name: strin
       <h3 id={title}>
         {name}
       </h3>
-      <ul aria-label={name}>
+      <ul data-list="" aria-label={name}>
         {shown.map((one) => {
           const known = row(one);
           return <Row key={known.id} row={known} />;

@@ -37,7 +37,7 @@ export function Line({ look, face, name, href, onOpen, beside, says }: Own) {
 
 export function Lines({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul className="lst" aria-label={label}>
+    <ul data-list="" className="lst" aria-label={label}>
       {children}
     </ul>
   );

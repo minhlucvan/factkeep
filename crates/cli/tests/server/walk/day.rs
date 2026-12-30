@@ -126,7 +126,7 @@ fn small_changes_come_with_a_tick_each() {
     };
     assert_eq!(left(&tab), ["buying/oolong"], "the yes counts for those with a tick and for no other");
     tab.run(
-        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent === 'Undo').click()",
+        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent.includes('Take back')).click()",
     );
     tab.until("document.querySelectorAll('.alike li').length === 3");
     assert_eq!(left(&tab), ["buying/assam", "buying/oolong", "buying/sencha"]);
@@ -174,7 +174,7 @@ fn a_comment_is_gone_through_and_opens_at_its_words() {
     tab.until(&format!("{row}.innerText.includes('You resolved it')"));
     assert_eq!(left(&tab), 0);
     tab.run(
-        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent === 'Undo').click()",
+        "[...document.querySelectorAll('.toast button')].find((it) => it.textContent.includes('Take back')).click()",
     );
     tab.until(&format!("{step}.includes('is this still so?') && !{row}.innerText.includes('resolved')"));
     assert_eq!(left(&tab), 1);

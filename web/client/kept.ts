@@ -2,7 +2,7 @@
  * answer or a word that someone typed. */
 
 /** The choices, and what each may be. Anything else there is as if nothing was chosen. */
-const CHOICES = { look: ["light", "dark"], letters: ["off"] } as const;
+const CHOICES = { look: ["light", "dark"], letters: ["off"], keys: ["shown"] } as const;
 
 export type Choice = keyof typeof CHOICES;
 export type Chosen<Name extends Choice> = (typeof CHOICES)[Name][number];
@@ -31,6 +31,10 @@ export function choose<Name extends Choice>(name: Name, value: Chosen<Name> | un
  * today keep it under the same name. */
 export const areStepsHidden = (space: string): boolean => quietly(() => localStorage.getItem(`steps hidden ${space}`) !== null) ?? false;
 export const hideSteps = (space: string): void => quietly(() => localStorage.setItem(`steps hidden ${space}`, "1"));
+
+/** Whether this person was told once that a command has a key. */
+export const isTold = (command: string): boolean => quietly(() => localStorage.getItem(`factkeep-told ${command}`) !== null) ?? true;
+export const setTold = (command: string): void => quietly(() => localStorage.setItem(`factkeep-told ${command}`, "1"));
 
 /** What `factkeep review` gave this browser to sign in. The pages of today wrote it. */
 export const secret = (): string | undefined => quietly(() => localStorage.getItem("factkeep-secret")) ?? undefined;

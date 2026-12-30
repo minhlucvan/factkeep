@@ -38,7 +38,7 @@ export function Table({ name, first, sign, columns, rows, heading, onOpen }: { n
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody data-list="">
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">

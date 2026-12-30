@@ -1,0 +1,218 @@
+/* The keys, as they look on a keyboard. */
+.caps {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+:is(#keys, #chain, .finder, .toast) kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--edge, var(--line));
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.finder .caps {
+  margin-inline-start: auto;
+}
+
+/* The panel stands below the page and the side, so it covers nothing. Its height is always the same, or what stands above
+   it would move when other keys work. */
+body:has(#keys) {
+  height: 100dvh;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+body:has(#keys) main {
+  height: 100%;
+  min-height: 0;
+}
+#keys {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 14px;
+  height: 126px;
+  padding: 7px 40px 9px 12px;
+  overflow: auto hidden;
+  border-top: 1px solid var(--line);
+  background: var(--side);
+  font-size: 0.875rem;
+}
+#keys > section {
+  flex: none;
+}
+#keys h3 {
+  margin: 0;
+  padding: 0 6px 1px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+#keys section > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, 28px);
+  column-gap: 4px;
+}
+#keys :is(section button, p) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+#keys section button:hover {
+  background: var(--hover);
+}
+#keys .used kbd {
+  background: var(--green);
+}
+#keys .lit {
+  background: var(--sel);
+}
+#keys > .ib {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+}
+
+/* What can come next in a chain. */
+#chain {
+  position: fixed;
+  z-index: 40;
+  bottom: 22px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.90625rem;
+  translate: -50% 0;
+}
+#chain:is([hidden], :empty) {
+  display: none;
+}
+body:has(#keys) #chain {
+  bottom: 142px;
+}
+#chain button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  color: inherit;
+}
+#chain button kbd {
+  border-color: currentColor;
+  background: none;
+  color: inherit;
+}
+
+/* What is in an entry, beside the list. */
+#look {
+  position: fixed;
+  z-index: 30;
+  inset: 62px 16px 16px auto;
+  width: min(420px, calc(100vw - 32px));
+  overflow: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 20px 50px -12px #0005;
+}
+body:has(#keys) #look {
+  bottom: 142px;
+}
+#look h2 {
+  margin: 0 0 6px;
+  font-size: 1.3125rem;
+  line-height: 1.2;
+}
+
+/* Where the keyboard is. */
+[data-list] > li:has(:focus-visible) {
+  position: relative;
+  isolation: isolate;
+}
+[data-list] > li:has(:focus-visible)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--sel);
+}
+[data-list] > tr:is(:has(:focus-visible), [data-picked]) > :is(th, td),
+[data-list] > li[data-picked] {
+  background: var(--sel);
+}
+[data-list] > li[data-picked],
+[data-list] > tr[data-picked] > :first-child {
+  box-shadow: inset 3px 0 0 var(--act);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#chain, #look) {
+    animation: comes 0.09s ease-out;
+  }
+  #chain[data-wrong] {
+    animation: shakes 0.17s;
+  }
+}
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shakes {
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+@media (max-width: 800px) {
+  #keys {
+    height: 84px;
+  }
+  #keys section > div {
+    grid-template-rows: 44px;
+  }
+  body:has(#keys) #chain {
+    bottom: 100px;
+  }
+  #look {
+    inset: auto 16px 16px;
+    max-height: 60dvh;
+  }
+}
+@media (forced-colors: active) {
+  :is(#keys, #chain, #look) {
+    border: 1px solid;
+  }
+  [data-list] > :has(:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+}

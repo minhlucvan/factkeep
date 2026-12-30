@@ -102,6 +102,12 @@ a.nav {
 #bar .crumbs a:hover {
   background: var(--hover);
 }
+/* There is no word "Saved" on a phone that would push the buttons to the edge. */
+@media (max-width: 800px) {
+  #bar .crumbs {
+    margin-inline-end: auto;
+  }
+}
 .news {
   position: relative;
 }

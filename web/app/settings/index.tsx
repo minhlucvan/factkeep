@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
 
+import { choose, chosen } from "../../client/kept.ts";
 import type { Reviewed, Standing as Stands } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { Choice, Setting } from "../../design/controls.tsx";
+import { Choice, Setting, Switch } from "../../design/controls.tsx";
 import { Window } from "../../design/window.tsx";
 import { NewSpace, SignOut, useSignOut } from "../frame/index.tsx";
 import { coloursNow, setColours, type Colours } from "../look.ts";
@@ -68,18 +69,31 @@ const COLOURS = [
 
 function Look() {
   const [now, setNow] = useState<Colours>(coloursNow);
+  const [hasLetters, setLetters] = useState(() => chosen("letters") !== "off");
   return (
-    <Setting name="Colours" says="Only for you, in this browser">
-      <Choice
-        name="Colours"
-        all={COLOURS}
-        at={now}
-        onChoose={(next) => {
-          setNow(next);
-          setColours(next);
-        }}
-      />
-    </Setting>
+    <>
+      <Setting name="Colours" says="Only for you, in this browser">
+        <Choice
+          name="Colours"
+          all={COLOURS}
+          at={now}
+          onChoose={(next) => {
+            setNow(next);
+            setColours(next);
+          }}
+        />
+      </Setting>
+      <Setting name="Single letters as keys" says="Such as Y for yes. Arrows, Enter, Esc and ⌘K always work">
+        <Switch
+          name="Single letters as keys"
+          isOn={hasLetters}
+          onTurn={(isOn) => {
+            setLetters(isOn);
+            choose("letters", isOn ? undefined : "off");
+          }}
+        />
+      </Setting>
+    </>
   );
 }
 

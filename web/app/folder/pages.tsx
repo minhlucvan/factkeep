@@ -94,7 +94,7 @@ function Some(own: Own & { group: RowGroup }) {
   if (rows.view.layout === "table") return <AsTable {...own} />;
   if (rows.view.layout === "gallery") {
     return (
-      <ul className="gal" aria-label={title}>
+      <ul data-list="" className="gal" aria-label={title}>
         {group.rows.map((row) => (
           <Card key={idOf(row)} {...own} row={row} isPicture />
         ))}
@@ -362,7 +362,7 @@ function Board(own: Own) {
           }}
         >
           <GroupHead {...own} group={group} isColored />
-          <ul>
+          <ul data-list="">
             {group.rows.map((row) => (
               <Card
                 key={idOf(row)}

@@ -4,6 +4,8 @@ import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { useGoing } from "../using.tsx";
 import { SideContext } from "./side.tsx";
+import { says } from "../key-names.ts";
+import { useIsWriting } from "../keys.ts";
 import { useTabName } from "./tab-strip.tsx";
 import { Saved } from "./tools.tsx";
 
@@ -47,12 +49,13 @@ export function Page({ look, title, short = title, heading, way = [], tools, sid
     document.title = `${short} · Factkeep`;
   }, [short]);
   useTabName(short, look.sign);
-  const { isShown, isAbove, turn, button } = useContext(SideContext);
+  const { isShown, isAbove, turn, button, hasKeys, showKeys } = useContext(SideContext);
   const { link } = useGoing();
+  const isWriting = useIsWriting();
   return (
     <>
       <div id="bar" inert={isAbove}>
-        <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
+        <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} {...says("side")} onClick={turn} />
         <SignButton sign="back" name="Back" onClick={() => history.back()} />
         <SignButton sign="forward" name="Forward" onClick={() => history.forward()} />
         <nav className="crumbs" aria-label="Where you are">
@@ -71,8 +74,10 @@ export function Page({ look, title, short = title, heading, way = [], tools, sid
             {short}
           </span>
         </nav>
+        {isWriting && <span id="writing">Writing. Esc when done</span>}
         <Saved />
         {tools}
+        <SignButton sign="keys" name="Keys" aria-pressed={hasKeys} {...says("keys")} onClick={() => showKeys(!hasKeys)} />
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}

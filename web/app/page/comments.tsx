@@ -199,7 +199,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
      * changed before they are sent. */
     const take = (more: string) => {
       const before = space.words.at(letterKey(page), "comment");
-      space.words.type(letterKey(page), "comment", joined(before, !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
+      space.words.type(letterKey(page), "comment", joined(before, more && !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
       box.current?.focus();
       box.current?.scrollIntoView({ block: "center" });
     };

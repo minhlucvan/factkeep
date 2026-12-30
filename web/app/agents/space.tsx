@@ -144,7 +144,7 @@ function Root(own: Own) {
         </a>
       </div>
       <Newer line={line} />
-      <ul className="places" aria-label="In this folder">
+      <ul data-list="" className="places" aria-label="In this folder">
         {PLACES.filter(({ id }) => id !== "space").map(({ id, name, look }) => {
           const { href, onOpen } = link(placeAddress(agent, id));
           return (
@@ -232,7 +232,7 @@ function ItsTasks({ isBoard, ...own }: Own & { isBoard: boolean }) {
             some.length > 0 && (
               <section key={name} aria-label={name}>
                 <h2>{name}</h2>
-                <ul className="lst">
+                <ul data-list="" className="lst">
                   {some.map((one) => (
                     <TaskRowLine key={one.key} row={row(one)} />
                   ))}
@@ -403,7 +403,7 @@ function Drafts(own: Own) {
       {!drafts ? (
         <Waiting why={why} />
       ) : drafts.length ? (
-        <ul className="rows" aria-label="Drafts">
+        <ul data-list="" className="rows" aria-label="Drafts">
           {drafts.map((draft) => (
             <Row key={draft.key} look={lookOf(draft.key, {})} name={draft.name} to={`/w/${draft.key}`} says={whereOf(draft)} />
           ))}
@@ -446,7 +446,7 @@ export function ItsJournal({ agent, most }: { agent: string; most?: number }) {
     days.set(day, [...(days.get(day) ?? []), row]);
   }
   const list = (some: typeof rows): ReactNode => (
-    <ul className="rows">
+    <ul data-list="" className="rows">
       {some.map(({ id, kind, sentence, at, to }) => {
         const { href, onOpen } = link(to);
         return (
@@ -495,7 +495,7 @@ export function InItsSpace(own: Own) {
   const { tips } = useKnowledge(own.agent);
   const skills = skillsIn(folder.value);
   return (
-    <ul className="rows" aria-label="In its space">
+    <ul data-list="" className="rows" aria-label="In its space">
       <Row look={LOOKS.skills} name="Skills" to={placeAddress(own.agent, "skills")} says={skills.length ? `${many(skills.length, "skill")}: ${skills.map(({ name }) => name).join(", ")}` : "none yet"} />
       <Row look={LOOKS.knowledge} name="Knowledge" to={placeAddress(own.agent, "knowledge")} says={tips?.length ? tips.map(({ tip }) => tip.title).join(", ") : "none yet"} />
     </ul>

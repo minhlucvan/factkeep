@@ -70,3 +70,13 @@ AssertionError: expected [ [ '1' ], [], [] ] to deeply equal [ [ '1' ], [], [ 'n
 Green: `vitest run` passed as a whole. `app/today/decided.test.ts` was written together with its code, so it was not seen red.
 
 In a real Chrome, with real clicks and keys, the screens of this branch were laid over an older program (0.2.0), because no program was built here. "why" and "yes" typed at an entry decided nothing. A double click on Yes decided one of five. A click beside the buttons and then "no new price" decided nothing. `Z` took a yes back. A held `Y` counted once. A yes was there after the page was left at once. The app said "you said yes" only after the server had answered. This was a script outside of the repository, and a walk has to hold it.
+
+## The box, areas, looking, writing, the panel and chains (2.1 to 2.8, the rest of 2.11, and 3)
+
+Red: `app/commands.test.ts` failed at 5 places with the new listener and the old list, and was written anew for the new one. `app/by-keys/step.test.ts`, `app/frame/in-order.test.ts` and `app/frame/doable.test.ts` were written together with their code, so nobody saw them red. The first run in Chrome found three real faults, which are mended: `Esc` did not leave a text, so the letters after it were still written into it. In "Go through them" the arrows did not go to the next one, because what holds on every page came before what the page brings. An entry in a table that was chosen was not coloured.
+
+Green, on 30 December 2026: `tsc --noEmit` nothing, `vitest run` 1,115 passed. The first load is about 194,400 of 200,000 bytes.
+
+In a real Chrome, with real keys, and the screens laid over an older program (0.2.0) as above: arrows, `J` and `K`, left and right to the side list and back to the same entry, a look that is pressed, held, and goes along, the panel with one height that covers neither the last entry nor the buttons at 1280 and at 375 pixels, `G` with its hint, a wrong key, and an end by click, `Tab` and `Esc`, `Esc` back to the entry that one came from, a key without a use, `E`, `R`, `C` and `S` `H`, half a comment and half a reason that stay, the box that renames, two pages chosen with `X`, moved with `M` and brought back with `Z`, `Y` that is sent once, and letters turned off. The scripts are outside of the repository, and the walk of 4.2 has to hold what they saw.
+
+Not run yet: the tasks in the search of the server (2.1). The code and its two tests are written, `a_task_is_found_by_its_title` and `a_task_on_a_closed_page`, but nothing of Rust was built. The walks that name "Undo" and "Keys to know" are changed and have not run either.

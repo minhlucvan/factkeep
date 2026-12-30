@@ -13,7 +13,7 @@ Press **Go through them**, or **Look at it** if only one thing waits. One thing 
 | **Yes** | Y | It counts from now on |
 | **No, and say why** | N | It goes back with your words, and whoever made it can do it again |
 | **Later** | L | It waits until the day that you choose. Only for you |
-| **Undo** | Z | Takes your last answer about this thing back |
+| **Take back** | Z | Takes your last answer back |
 
 The next thing comes by itself. The list at the side shows what you said to each, and you can go back to any of them.
 

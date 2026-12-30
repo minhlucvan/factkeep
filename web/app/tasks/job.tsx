@@ -106,7 +106,7 @@ function FromPlan({ name, tasks }: { name: string; tasks: readonly JobTask[] }) 
         <h2>Tasks from the plan</h2>
         <span className="soft">{`${doneOf(tasks)} of ${tasks.length} done`}</span>
       </div>
-      <ul className="tls" aria-label="Tasks from the plan">
+      <ul data-list="" className="tls" aria-label="Tasks from the plan">
         {tasks.map((one) => (
           <OneStep key={one.key} one={one} called={called} acts={acts} />
         ))}

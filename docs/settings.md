@@ -10,7 +10,7 @@ Press the wheel at the foot of the side list. One window has two parts: **You**,
 - **Your account:** your name, what you may do, and **Sign out**. You stay signed in for seven days at most. Then you need your key again.
 - **Your computers:** see below.
 
-"Keys to know", in the menu behind your name, has the keys of the app.
+**Single letters as keys** turns keys such as Y and G off, for example if you speak to your computer. All of them are in the box too, with ⌘K or Ctrl+K.
 
 ### Your computers
 

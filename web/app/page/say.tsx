@@ -43,6 +43,7 @@ export function Say({ id, box, name, hint, me, who, own, onSend }: Own) {
         placeholder={hint}
         maxLength={10000}
         autoComplete="off"
+        data-unsent=""
         {...names.field}
         value={words}
         onChange={({ target }) => names.onType(target)}

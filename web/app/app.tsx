@@ -7,6 +7,8 @@ import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
 import { Frame, TabsHolder, useOpenTabs } from "./frame/index.tsx";
+import { capsOf } from "./key-names.ts";
+import { keys, useCommands } from "./keys.ts";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPageButton, NewPageWindow } from "./new-page.tsx";
 import { Openings } from "./opening.tsx";
@@ -126,8 +128,24 @@ function Inside({ space }: { space: Space }) {
   const [, draw] = useReducer((turn: number) => turn + 1, 0);
   useEffect(() => space.watch(draw), [space]);
   const [said, setSaid] = useState<Said>();
+  /** What `Z` takes back. It stays after the words about it are gone, until something newer can be taken back. */
+  const [before, setBefore] = useState<() => void>();
+  const say = useCallback((said: Said) => {
+    const pressed = said.keys ? "" : keys.pressed;
+    const now: Said = pressed ? { ...said, keys: capsOf(pressed) } : said;
+    const { undo } = now;
+    if (!undo || now.isOwnUndo) return setSaid(now);
+    const once = () => {
+      setBefore(undefined);
+      setSaid(undefined);
+      undo();
+    };
+    setBefore(() => once);
+    setSaid({ ...now, undo: once });
+  }, []);
+  useCommands(before ? { undo: before } : {});
   const [news, setNews] = useState("");
-  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews, untell: (words) => setNews((now) => (now === words ? "" : now)) }), []);
+  const telling = useMemo<Telling>(() => ({ say, tell: setNews, untell: (words) => setNews((now) => (now === words ? "" : now)) }), [say]);
   const inTab = useRef<(to: string, name: string) => void>(() => undefined);
   const onTab = useCallback((to: string, name: string) => inTab.current(to, name), []);
   const going = useWays(() => setNews(""), onTab);

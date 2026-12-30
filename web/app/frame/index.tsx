@@ -7,6 +7,6 @@ export { Waiting } from "./waiting.tsx";
 export { useFinder } from "./finder.ts";
 export { addressOf, isApart, wayTo } from "./places.tsx";
 export { usePlaceActs, usePlaceMenu, writeTitle } from "./place-menu.tsx";
-export { footOf, placeItems, targetsFor, type OnePlace } from "./place-items.ts";
+export { footOf, movedSays, placeItems, putInto, targetsFor, type OnePlace } from "./place-items.ts";
 export { NewSpace } from "./account.tsx";
 export { SignOut, useSignOut } from "./me.tsx";

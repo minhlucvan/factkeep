@@ -435,11 +435,6 @@
 .review-end h1 {
   margin: 0;
 }
-/* The answers stand at the bottom, so what was just done is said above. */
-body:has(.review) .toast p {
-  top: 58px;
-  bottom: auto;
-}
 @media (max-width: 900px) {
   .review {
     grid-template-columns: minmax(0, 1fr);

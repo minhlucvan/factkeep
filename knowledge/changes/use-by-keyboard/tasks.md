@@ -12,22 +12,22 @@ Part 1 is in 0.3. The owner said yes to the page that one can play on 30 Decembe
 ## 2. Begin, and one key
 
 - [ ] 2.1 `⌘K` opens one box: what works here, what works anywhere, pages, tasks and agents, also by everyday words. Tasks have to be found on the server first, and only those that the reader may read. After it closes, the keys work, and what was chosen does not read the box. Each command also has something to click
-- [ ] 2.2 Areas, with the arrows. `Tab` stays, and so does the walk `the_keyboard_never_gets_lost`. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
-- [ ] 2.3 The main things of a page, and `X` for several
-- [ ] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing. A yes, a no and a "later" wait for a moment, are sent when the page closes, and nothing says "Approved" before the server took it
-- [ ] 2.5 The setting that turns letters off.
-- [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
-- [ ] 2.7 `Space` to look, held or pressed
-- [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
+- [x] 2.2 Areas, with the arrows. `Tab` stays, and so does the walk `the_keyboard_never_gets_lost`. Lists that one moves through: Today, pages, tables, tasks, agents, search, the trash. Files: `web/design`
+- [x] 2.3 The main things of a page, and `X` for several
+- [x] 2.4 `Y` decides with one press, and a held key that counts once for all that is `careful`. Typing without a cursor decides nothing. A yes, a no and a "later" wait for a moment, are sent when the page closes, and nothing says "Approved" before the server took it
+- [x] 2.5 The setting that turns letters off.
+- [x] 2.6 "Writing. Esc when done", and nothing that was typed is lost
+- [x] 2.7 `Space` to look, held or pressed
+- [x] 2.8 The panel of keys, instead of the sheet "Keys to know"
 - [ ] 2.9 `H` hands work to the team: what goes along, narrowing it with `scope`, `@` for whoever wants to name one, and nobody is moved
 - [ ] 2.10 That an agent works, at the side list, and once that it is done
-- [ ] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built. Done: the click beside a button, the double click, and the button that comes where another one was. The one about the panel comes with 2.8, and the one about a lesson with 2.12
+- [x] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built. Done: the click beside a button, the double click, and the button that comes where another one was. The one about the panel comes with 2.8, and the one about a lesson with 2.12
 - [ ] 2.12 A lesson with examples of its own, which sends nothing. It begins only when somebody asks for it in the box
 
 ## 3. Chains
 
-- [ ] 3.1 `G`, `A`, `M` and `S`, with the hint, and all that ends an open chain
-- [ ] 3.2 The answer at the top: what was done, the button and `Z` or `⌘Z` to take it back, a key that does nothing, and the one word about a key after the third use of the mouse
+- [x] 3.1 `G`, `A`, `M` and `S`, with the hint, and all that ends an open chain
+- [x] 3.2 The answer at the top: what was done, the button and `Z` or `⌘Z` to take it back, a key that does nothing, and the one word about a key after the third use of the mouse
 
 ## 4. Agents and the film
 

@@ -9,9 +9,9 @@ afterEach(() => void vi.useRealTimers());
 
 /** A person at Today with some things that wait. Each yes takes the next one. */
 function today(waits = 3) {
-  const [sent, back, heard]: [string[], string[], Heard[]] = [[], [], []];
+  const [sent, back, heard]: [string[], string[], Heard["is"][]] = [[], [], []];
   const holding = new Holding();
-  const keys = new Keys(COMMANDS, { isMac: true, hasLetters: () => true, holding, tell: (what) => void heard.push(what) });
+  const keys = new Keys(COMMANDS, { isMac: true, hasLetters: () => true, holding, tell: ({ is }) => void (is === "can" || is === "done" || heard.push(is)) });
   let next = 0;
   let isWriting = false;
   keys.can("yes", () => {

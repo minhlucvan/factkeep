@@ -9,6 +9,7 @@ import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { holding } from "../holding.ts";
+import { says as keysOf } from "../key-names.ts";
 import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
 import { ALIKE, minutesAhead, oneWaiting, pageOf, reviewOf, taskOf, TODAY, touchedBy } from "../questions.ts";
@@ -26,6 +27,7 @@ import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
 const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", restored: "back", said: "check", closed: "check", later: "clock" };
+const SAID: Partial<Record<Choice, string>> = { yes: "Yes to", no: "No to", back: "Sent back:", later: "Later:" };
 const toldOf = ({ choice, isOnItsWay }: Done): string => (isOnItsWay ? "On its way" : DID[choice]);
 
 /** Goes through all that waits, one after the other. What was there at the beginning stays in the list, with what was said
@@ -50,7 +52,9 @@ export function Review({ things, total, start, canWait }: { things: readonly One
       goOn(id, new Map(chosen).set(id, choice));
     },
     done: (id: string, what: Done, name: string) => {
-      const undo = what.undo && { undo: () => void takeBack(id) };
+      const undo = what.undo && { undo: () => void takeBack(id), isOwnUndo: true };
+      // Whoever pressed heard already what they said. That it is approved stands in the list, as soon as it is so.
+      if (told.current.delete(id)) return;
       say({ says: `${name}: ${DID[what.choice].toLowerCase()}.`, ...undo });
     },
     back: (id: string) => setAt(id),
@@ -76,6 +80,7 @@ export function Review({ things, total, start, canWait }: { things: readonly One
     },
   };
   // What was decided goes on while this draws again and again, and it asks the last drawing.
+  const told = useRef(new Set<string>());
   const last = useRef(about);
   useEffect(() => {
     last.current = about;
@@ -105,19 +110,42 @@ export function Review({ things, total, start, canWait }: { things: readonly One
   const takeBack = (id: string) => decided.takeBack(id).catch((error: unknown) => tell(whyOf(error)));
   useCommands(decided.canTakeBack ? { undo: () => void decided.takeBackLast().catch((error: unknown) => tell(whyOf(error))) } : {});
   const move = (by: number) => setAt(ids[(place + by + ids.length) % ids.length] ?? END);
+  const decide = (id: string, name: string, what: Decision) => {
+    decided.decide(id, name, what);
+    told.current.add(id);
+    say({ says: `${SAID[what.choice] ?? "Done with"} ${name}`, undo: () => void decided.takeBackLast().catch((error: unknown) => tell(whyOf(error))), isOwnUndo: true });
+  };
+  const list = useRef<HTMLUListElement>(null);
+  /** The arrows go through what waits from wherever one is, and at an end they stay. */
+  const step = (by: 1 | -1) => () => {
+    if (document.activeElement?.closest("#side, #beside")) return false;
+    const next = ids[place + by];
+    if (next === undefined) return false;
+    setAt(next);
+    return undefined;
+  };
+  useCommands({ down: step(1), up: step(-1) });
+  // Whoever goes through the list stays in it.
+  useEffect(() => {
+    if (list.current?.contains(document.activeElement)) list.current.querySelector<HTMLElement>("[aria-current]")?.focus();
+  }, [at]);
   const now = done.get(at);
   return (
     <Page look={LOOKS.today} title="What waits for you" short="What waits" way={[{ name: "Today", to: "/today" }]} isBare>
       <div className="review">
         <nav aria-label="What waits">
-          <ul>
+          <ul ref={list} data-list="">
             {all.map((one) => (
-              <SideRow key={one.id} thing={one} done={done.get(one.id)} isHere={one.id === at} onOpen={() => setAt(one.id)} />
+              <SideRow key={one.id} thing={one} done={done.get(one.id)} isHere={one.id === at} onOpen={() => {
+                // Whoever opens one goes to it, and whoever moves stays in the list.
+                (document.activeElement as HTMLElement | null)?.blur();
+                setAt(one.id);
+              }} />
             ))}
           </ul>
         </nav>
         {thing ? (
-          <section className="review-main" key={at} aria-label={`${place + 1} of ${ids.length}`}>
+          <section className="review-main" data-open="" key={at} aria-label={`${place + 1} of ${ids.length}`}>
             <div className="review-bar">
               <span className="soft">{`${place + 1} of ${ids.length}`}</span>
               <SignButton sign="back" name="The one before" onClick={() => move(-1)} />
@@ -128,7 +156,7 @@ export function Review({ things, total, start, canWait }: { things: readonly One
               canWait={canWait}
               done={now}
               isGone={isGone}
-              onDecide={(what, name) => decided.decide(at, name, what)}
+              onDecide={(what, name) => decide(at, name, what)}
               onDone={(what, name) => {
                 sends(at, false);
                 about.left(at, what.choice);
@@ -177,7 +205,9 @@ function One(own: Own) {
   const whole = row.to === undefined ? undefined : link(row.to);
   const title = useRef<HTMLHeadingElement>(null);
   // The keyboard goes with whoever goes on, and a screen reader says the name of the next one.
-  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    if (!document.activeElement?.closest("[data-list]")) title.current?.focus({ preventScroll: true });
+  }, []);
   const head = (
     <>
       <div className="review-title">
@@ -223,7 +253,7 @@ function One(own: Own) {
             {done?.words && <bdi>“{done.words}”</bdi>}
             {(done?.undo || done?.isOnItsWay) && (
               <button type="button" className="as-link" onClick={onBack}>
-                Undo
+                Take back
               </button>
             )}
           </p>
@@ -310,7 +340,7 @@ function PutAside({ thing, canWait, name, onDecide }: Pick<Own, "thing" | "canWa
       groups={[{ name: "Bring it back", items }]}
       onChoose={put}
       trigger={
-        <button type="button" className="button line later">
+        <button type="button" className="button line later" {...keysOf("later")}>
           <Sign name="clock" />
           Later
         </button>
@@ -587,7 +617,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
       </div>
       {isBack ? (
         <Answers>
-          <Note label="What should be different" hint={`What should ${who} do differently?`} words={words} type={type} onSend={() => decide("refuse")} isFirst />
+          <Note label="What should be different" hint={`What should ${who} do differently?`} words={words} type={type} onSend={() => decide("refuse")} onStop={() => setBack(false)} isFirst />
           <Button kind="main" disabled={!canSay} onClick={() => decide("refuse")}>
             {chosen.length === group.of.length ? `Send back all ${chosen.length}` : `Send back ${chosen.length}`}
           </Button>
@@ -595,10 +625,10 @@ function Together(own: WithHead & { group: Alike; who: string }) {
         </Answers>
       ) : (
         <Answers does={{ yes: mayYes ? () => decide("approve") : undefined, different: () => setBack(true) }}>
-          <Button kind="main" disabled={!mayYes} onClick={() => decide("approve")}>
+          <Button kind="main" disabled={!mayYes} {...keysOf("yes")} onClick={() => decide("approve")}>
             {chosen.length === group.of.length ? `Yes, all ${chosen.length}` : chosen.length === 1 ? "Yes, this one" : `Yes, these ${chosen.length}`}
           </Button>
-          <Button onClick={() => setBack(true)}>
+          <Button {...keysOf("different")} onClick={() => setBack(true)}>
             No, and say why
           </Button>
           <PutAside {...own} name={name} />
@@ -711,7 +741,7 @@ function Wanted(own: WithHead & { says: string; who: string }) {
       </div>
       {isBack ? (
         <Answers>
-          <Note label="What should be different" hint={`What should ${who === "You" ? "be different" : `${who} do differently`}?`} words={words} type={type} onSend={() => decide("refuse")} isFirst />
+          <Note label="What should be different" hint={`What should ${who === "You" ? "be different" : `${who} do differently`}?`} words={words} type={type} onSend={() => decide("refuse")} onStop={() => setBack(false)} isFirst />
           <Button kind="main" disabled={!canSay} onClick={() => decide("refuse")}>
             Send back
           </Button>
@@ -719,10 +749,10 @@ function Wanted(own: WithHead & { says: string; who: string }) {
         </Answers>
       ) : (
         <Answers does={{ yes: mayYes ? () => decide("approve") : undefined, different: no }}>
-          <Button kind="main" disabled={!mayYes} onClick={() => decide("approve")}>
+          <Button kind="main" disabled={!mayYes} {...keysOf("yes")} onClick={() => decide("approve")}>
             Yes
           </Button>
-          <Button onClick={no}>
+          <Button {...keysOf("different")} onClick={no}>
             {value.asks ? "No" : "No, and say why"}
           </Button>
           <PutAside {...own} name={name} />
@@ -732,7 +762,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   );
 }
 
-function Note({ label, hint, words, type, onSend, isFirst = false }: { label: string; hint: string; words: string; type: (words: string) => void; onSend: () => void; isFirst?: boolean }) {
+function Note({ label, hint, words, type, onSend, onStop, isFirst = false }: { label: string; hint: string; words: string; type: (words: string) => void; onSend: () => void; /** Leaves the words where they are. */ onStop?: () => void; isFirst?: boolean }) {
+  const { say } = useTelling();
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (isFirst) box.current?.focus();
@@ -744,8 +775,15 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
       aria-label={label}
       placeholder={hint}
       value={words}
+      data-unsent=""
       onChange={({ target }) => type(target.value)}
       onKeyDown={(event) => {
+        if (event.key === "Escape" && onStop && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          onStop();
+          document.querySelector<HTMLElement>("[data-open] h1")?.focus();
+          return words.trim() ? say({ says: "Not sent yet. Your words stay here" }) : undefined;
+        }
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
         event.preventDefault();
         onSend();

@@ -394,13 +394,15 @@ p.yellow {
 .toast p {
   position: fixed;
   z-index: 50;
-  bottom: 22px;
+  top: 5px;
   left: 50%;
   display: flex;
   gap: 14px;
   width: max-content;
   max-width: calc(100vw - 24px);
-  padding: 9px 16px;
+  align-items: center;
+  min-height: 36px;
+  padding: 5px 14px;
   border-radius: 9px;
   background: var(--ink);
   color: var(--bg);

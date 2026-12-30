@@ -126,13 +126,13 @@ fn what_can_be_undone_asks_nothing() {
         page.press(&["Enter"]);
         assert_eq!(did(&mut page), "In the trash", "it is done at once");
         let toast = "document.querySelector('.toast')";
-        assert_eq!(page.run(&format!("{toast}.innerText.replace(/\\s+/g, ' ')")), "In the trash. Undo");
-        let place = page.run(&format!("(({{ left, right, bottom }}) => [Math.round(innerHeight - bottom), Math.abs(left - (document.documentElement.clientWidth - right)) < 2])({toast}.querySelector('p').getBoundingClientRect())"));
-        assert_eq!(place, json!([22, true]), "{width}");
+        assert_eq!(page.run(&format!("{toast}.innerText.replace(/\\s+/g, ' ')")), "In the trash Take back");
+        let place = page.run(&format!("(({{ left, right, top }}) => [Math.round(top), Math.abs(left - (document.documentElement.clientWidth - right)) < 2])({toast}.querySelector('p').getBoundingClientRect())"));
+        assert_eq!(place, json!([5, true]), "{width}");
         // Whoever is about to press it still finds it there, however long that takes.
         page.run(&format!("{toast}.querySelector('button').focus()"));
         page.run("new Promise((done) => setTimeout(done, 7000))");
-        has(&page.heard(), "button \"Undo\" focused=true");
+        has(&page.heard(), "button \"Take back\" focused=true");
         page.press(&["Enter"]);
         assert_eq!((did(&mut page), page.at()), (json!("Back again"), "trash".into()), "{width}");
         assert_eq!(page.run(&format!("{toast}.textContent")), "");

@@ -12,6 +12,7 @@ import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
+import { says } from "../key-names.ts";
 import { SideAgents } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
@@ -26,10 +27,11 @@ type Side = {
   turn: () => void;
   /** The button that shows it again. */
   button: RefObject<HTMLButtonElement | null>;
-  /** Shows the keys to know. Afterwards `back` has the keyboard, or what had it before. */
-  showKeys: (back?: RefObject<HTMLElement | null>) => void;
+  /** Whether the panel of keys is open. */
+  hasKeys: boolean;
+  showKeys: (isShown: boolean) => void;
 };
-export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null }, showKeys: () => undefined });
+export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null }, hasKeys: false, showKeys: () => undefined });
 
 /** The list of everything, beside every page. The name of the space stands at its head and who one is at its foot, and only
  * what is between them moves. */
@@ -37,7 +39,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   const { place } = useGoing();
   const { role } = useSpace().me;
   const { newPage } = useOpening();
-  const { showKeys } = useContext(SideContext);
+  const { hasKeys, showKeys } = useContext(SideContext);
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   const here = hereOf(place) ?? place.path;
@@ -55,16 +57,16 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
       <div className="mid" ref={list}>
         <div ref={all}>
-          <button type="button" className="nav" aria-keyshortcuts="Meta+K Control+K" onClick={onFind}>
+          <button type="button" className="nav" {...says("find")} onClick={onFind}>
             <Sign name="find" />
             Search
             <kbd aria-hidden="true">⌘K</kbd>
           </button>
           {adds}
-          <Line to="/today" name="Today" sign="sun">
+          <Line to="/today" name="Today" sign="sun" does="today">
             <Count />
           </Line>
-          <Line to="/graph" name="Graph" sign="graph" />
+          <Line to="/graph" name="Graph" sign="graph" does="graph" />
           <PlaceMenu>
             <Kept />
             <div className="side-head">
@@ -83,7 +85,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
       <div className="ft">
         <Trash />
-        <Me onKeys={showKeys} />
+        <Me onKeys={() => showKeys(!hasKeys)} />
       </div>
     </nav>
   );
@@ -98,11 +100,11 @@ function useIsAtTasks(here: string | null): boolean {
 }
 
 /** A place that is no page. It has a sign and no tile. */
-function Line({ to, name, sign, children }: { to: string; name: string; sign: SignName; children?: ReactNode }) {
+function Line({ to, name, sign, does, children }: { to: string; name: string; sign: SignName; does: string; children?: ReactNode }) {
   const { place, link } = useGoing();
   const isHere = place.path === to;
   return (
-    <a className={isHere ? "nav on" : "nav"} aria-current={isHere ? "page" : undefined} {...onOpenOf(link(to))}>
+    <a className={isHere ? "nav on" : "nav"} aria-current={isHere ? "page" : undefined} {...says(does)} {...onOpenOf(link(to))}>
       <Sign name={sign} />
       <span>{name}</span>
       {children}

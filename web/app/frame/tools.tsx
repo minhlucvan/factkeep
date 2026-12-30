@@ -68,8 +68,10 @@ export function Versions(own: Past) {
     setOpen(false);
     button.current?.focus();
   };
-  const onKeyDown = ({ key }: KeyboardEvent) => {
-    if (isOpen && key === "Escape") close();
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!isOpen || event.key !== "Escape") return;
+    event.preventDefault();
+    close();
   };
   return (
     <>
